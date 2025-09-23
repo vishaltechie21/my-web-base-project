@@ -10,6 +10,8 @@
     "create:admin": "node scripts/create-administrator.mjs",
     "gen:types": "supabase gen types typescript --schema public --linked > supabase/types/database.types.ts",
     "db:push": "npx supabase db push",
+    "fn:deploy": "npx supabase functions deploy",
+    "fn:serve": "npx supabase functions serve",
     "preview": "vite preview"
   },
   "dependencies": {

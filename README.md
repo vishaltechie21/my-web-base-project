@@ -183,6 +183,33 @@ PowerShell (Windows):
 npm run create:admin -- --email="admin@yourco.test" --password="StrongPass#2025" --name="Administrator"
 ```
 
+### 7. Database and Functions (CLI)
+
+- Push DB migrations:
+```bash
+npm run db:push
+```
+
+- Generate TypeScript types from your linked project (writes to `supabase/types/database.types.ts`):
+```bash
+npm run gen:types
+```
+
+- Deploy an Edge Function (requires Docker running):
+```bash
+npm run fn:deploy -- create_org_bundle
+```
+
+- Serve Edge Functions locally (all functions):
+```bash
+npm run fn:serve
+```
+
+Notes:
+- Use `-- <function_folder_name>` after `fn:deploy` to specify which function to deploy.
+- Ensure `supabase login` and `supabase link --project-ref <PROJECT_REF>` are completed before `gen:types`.
+- For Edge Functions deploy/serve, Docker Desktop must be running.
+
 macOS/Linux:
 ```bash
 npm run create:admin -- --email="admin@yourco.test" --password="StrongPass#2025" --name="Administrator"
