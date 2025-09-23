@@ -16,6 +16,10 @@ function App() {
           <img src={reactLogo} className="logo react" alt="React logo" />
         </a>
       </div>
+      <div className="mt-6 rounded-xl bg-blue-600 px-6 py-4 text-white shadow-lg">
+        <p className="text-center text-2xl font-bold">Hello, Tailwind!</p>
+        <p className="mt-1 text-center text-sm opacity-90">If you see this styled, Tailwind is working ✅</p>
+      </div>
       <h1>Vite + React</h1>
       <div className="card">
         <button onClick={() => setCount((count) => count + 1)}>
