@@ -50,14 +50,15 @@ export default function AddOrganization() {
   async function handleSubmit(): Promise<void> {
     setSubmitting(true)
     try {
-      // Placeholder: wire to Edge Function later
-      // prepare request body later when backend is ready
-      void [
-        superAdmin.name,
-        superAdmin.email,
-        superAdmin.password,
-        ...subAdmins.map(({ name, email, password, usersCount }) => `${name}|${email}|${password}|${usersCount}`),
-      ]
+      const res = await fetch('/functions/v1/create_org_bundle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          superAdmin,
+          subAdmins: subAdmins.map(({ id, ...rest }) => (void id, rest)),
+        }),
+      })
+      if (!res.ok) throw new Error((await res.json()).error ?? 'Failed to create organization')
       setStep(1)
       setSuperAdmin({ name: '', email: '', password: '' })
       setSubAdmins([])
