@@ -1,38 +1,22 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
 import './App.css'
+import { Link, Outlet } from 'react-router-dom'
 
 function App() {
-  const [count, setCount] = useState(0)
-
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <div className="mt-6 rounded-xl bg-blue-600 px-6 py-4 text-white shadow-lg">
-        <p className="text-center text-2xl font-bold">Hello, Tailwind!</p>
-        <p className="mt-1 text-center text-sm opacity-90">If you see this styled, Tailwind is working ✅</p>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
+    <div className="min-h-screen bg-gray-50 text-gray-900">
+      <header className="border-b bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between p-4">
+          <Link to="/" className="text-lg font-semibold">RushClick CRM</Link>
+          <nav className="flex gap-4 text-sm">
+            <Link to="/login" className="hover:underline">Login</Link>
+            <Link to="/signup" className="hover:underline">Sign up</Link>
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl p-4">
+        <Outlet />
+      </main>
+    </div>
   )
 }
 
