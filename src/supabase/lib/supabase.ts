@@ -1,0 +1,26 @@
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseUrl = import.meta.env.SUPABASE_URL as string
+const supabaseAnonKey = import.meta.env.SUPABASE_ANON_KEY as string
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.warn('[supabase] Missing SUPABASE_URL or SUPABASE_ANON_KEY')
+}
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+})
+
+export async function connectivityCheck(): Promise<boolean> {
+  try {
+    const { error } = await supabase.from('_introspection').select('*').limit(1)
+    if (error) return true
+    return true
+  } catch {
+    return false
+  }
+}
