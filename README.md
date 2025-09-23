@@ -168,6 +168,47 @@ VITE_APP_URL=http://localhost:5173
 npm run dev
 ```
 
+### 6. Create Initial Administrator
+
+Use the provided script to create the first Administrator user (requires Supabase Service Role):
+
+1) Ensure environment variables are available (from `.env` or shell env):
+- `SUPABASE_URL` (or `VITE_SUPABASE_URL`)
+- `SUPABASE_SERVICE_ROLE` (or `VITE_SUPABASE_SERVICE_ROLE`)
+
+2) Run the script with your desired credentials:
+
+PowerShell (Windows):
+```powershell
+npm run create:admin -- --email="admin@yourco.test" --password="StrongPass#2025" --name="Administrator"
+```
+
+macOS/Linux:
+```bash
+npm run create:admin -- --email="admin@yourco.test" --password="StrongPass#2025" --name="Administrator"
+```
+
+Notes:
+- The script creates a Supabase Auth user (email confirmed) and upserts a profile into `public.users` with role `administrator`.
+- It reads `VITE_SUPABASE_URL`/`VITE_SUPABASE_SERVICE_ROLE` from the environment; `.env` is supported via dotenv.
+
+### 6. Create the first Administrator
+
+Ensure Supabase environment variables are available (either in your shell or a `.env` file loaded by the script):
+
+- VITE_SUPABASE_URL (or VITE_SUPABASE_URL)
+- VITE_SUPABASE_SERVICE_ROLE (or VITE_SUPABASE_SERVICE_ROLE)
+
+Then run:
+
+```bash
+npm run create:admin -- --email="test.admin@rushclick.test" --password="TestAdmin#2025" --name="Administrator"
+```
+
+Notes:
+- The script is idempotent: if the auth user exists, it upserts the profile in `public.users` with role `administrator`.
+- It uses the service role key server-side only; do not expose it in client code.
+
 ## 🔧 Development Workflow
 
 ### Code Standards
