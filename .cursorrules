@@ -30,6 +30,7 @@ supabase_guidelines:
   - Use `supabase` client from `supabase/lib/supabase`.
   - Auth context in `components/layout`: `AuthProvider` plus `auth-context` for hooks/types.
   - Protect pages with `ProtectedRoute`.
+  - Migrations: always add new files with unique timestamped names; never overwrite or reuse an existing version. Validate with `npx supabase db lint` before push when possible.
 
 lint_build_rules:
   - Run `npm run lint` before commits; fix all errors.

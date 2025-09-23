@@ -5,6 +5,8 @@ import AppLayout from './components/layout/AppLayout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Leads from './pages/Leads'
+import AddOrganization from './pages/AddOrganization'
+import Organizations from './pages/Organizations'
 import './App.css'
 
 export default function App() {
@@ -23,6 +25,8 @@ export default function App() {
           >
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/leads" element={<Leads />} />
+            <Route path="/organizations" element={<Organizations />} />
+            <Route path="/organizations/new" element={<AddOrganization />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
