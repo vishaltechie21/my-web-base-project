@@ -1,0 +1,129 @@
+# RushClick CRM – Cursor Rules
+
+project_context:
+  name: RushClick CRM
+  goal: Build a professional CRM with authentication, role hierarchy (Administrator → Super Admin → Sub Admin → User), lead pipeline, and responsive UI. Tech: React + TypeScript + Vite + Tailwind + Supabase + React Router.
+
+coding_principles:
+  - TypeScript: never use `any`; prefer precise types and `unknown` when needed.
+  - Exports: component files should only export React components (vite react-refresh).
+  - Errors first: handle error/edge cases and return early.
+  - State: keep local vs global boundaries clear; avoid prop drilling; use context/state libs later when needed.
+  - Readability: descriptive names; avoid abbreviations; small focused components.
+  - Comments: explain "why" not "what"; add JSDoc for complex functions.
+  - Styling: Tailwind utilities; no inline style objects; responsive first.
+  - Security: use Supabase auth; guard routes; avoid exposing secrets.
+  - Performance: lazy-load route pages when they become larger; avoid unnecessary re-renders.
+
+project_structure:
+  - Keep one component per file under `src/components` or `src/pages`.
+  - Shared context/hooks in `src/components/layout` or future `src/hooks`.
+  - Types live in `src/types`; utilities in `src/utils`.
+
+ui_guidelines:
+  - Layout: sidebar with two entries (Dashboard, Leads); protected routes.
+  - Header: minimal actions (Sign out only) unless specified.
+  - Dashboard: cards + panels; mobile-first spacing.
+  - Leads: table or kanban later; maintain horizontal scroll on small screens.
+
+supabase_guidelines:
+  - Use `supabase` client from `supabase/lib/supabase`.
+  - Auth context in `components/layout`: `AuthProvider` plus `auth-context` for hooks/types.
+  - Protect pages with `ProtectedRoute`.
+
+lint_build_rules:
+  - Run `npm run lint` before commits; fix all errors.
+  - Respect `verbatimModuleSyntax`: type-only imports like `import type { X }`.
+  - Avoid unused vars/params; extract shared code if needed.
+  - Keep code compiling with `npm run build`.
+
+editing_rules:
+  - Preserve file indentation and formatting; match existing style.
+  - Do not generate documentation files unless asked; `.cursorrules` and `.editorconfig` are allowed.
+  - When changing files, prefer minimal edits and keep unrelated code untouched.
+
+cursor_workflow:
+  - Discovery: use semantic search first, then open files.
+  - Plan: for multi-step tasks, keep a brief internal todo and proceed.
+  - Implement: create/edit files with correct imports and types; keep changes lint-clean.
+  - Validate: run/advise `npm run lint` and ensure no react-refresh violations.
+  - Communicate concisely; include run instructions only when needed.
+
+commit_messages:
+  - Use conventional commits: feat, fix, refactor, chore, docs, style, test.
+
+typescript_guidelines:
+  - Never use `any`; define proper interfaces/types for all data.
+  - Use `strict: true`; prefer `unknown` over `any` when type is uncertain.
+  - Create interfaces for API/data models; use generics for reusable logic.
+  - Add narrow, explicit types for function params/returns.
+
+commenting_standards:
+  - Explain "why" decisions; document complex business logic with JSDoc.
+  - Avoid noise; keep comments concise and placed above code.
+
+architecture:
+  folders:
+    - `src/components/layout`: header, sidebar, providers, guards
+    - `src/pages`: route-level pages
+    - `src/hooks`: custom hooks (future)
+    - `src/services`: API and external integrations (future)
+    - `src/store`: global state if we add one later
+    - `src/types`: TypeScript types
+    - `src/utils`: utility functions
+    - `src/constants`: app constants
+
+react_best_practices:
+  - One component per file; default export the component.
+  - Keep components small and focused; extract hooks for complex logic.
+  - Guard clauses and early returns; handle loading/error states.
+  - Maintain minimal props; avoid prop drilling (use context when justified).
+
+hooks_usage:
+  - Encapsulate reusable logic in `use*` hooks.
+  - Always specify effect dependencies and manage cleanup.
+  - Return `{ data, loading, error }` shaped results from async hooks.
+
+styling_guidelines:
+  tailwind:
+    - Use Tailwind utilities; responsive/mobile-first classes.
+    - Keep spacing consistent; avoid inline style objects.
+  shadcn:
+    - Allowed as base building blocks; customize via props/variants only.
+
+dev_tools:
+  eslint:
+    - Fix all errors/warnings; enable React/TS/a11y plugins.
+  prettier:
+    - Ensure format-on-save; do not commit unformatted code.
+
+git_workflow:
+  - Create feature branches; keep commits small and focused.
+  - Use semantic commit messages per `commit_messages`.
+
+testing:
+  - Add unit tests for utils and hooks when logic grows.
+  - Keep a target of ~80% coverage over time.
+
+performance:
+  - Use React.lazy for route code-splitting when pages grow.
+  - Avoid unnecessary re-renders; memoize where beneficial.
+  - Prefer local state for local concerns; global only when truly shared.
+
+security:
+  - Validate/sanitize user inputs; never expose secrets to client.
+  - Use Supabase auth; protect routes with `ProtectedRoute`.
+
+documentation:
+  - Keep README sections accurate; document complex logic inline with JSDoc.
+
+donts:
+  - No `any`; no console.log in committed code; no inline styles.
+  - Do not ignore ESLint errors; do not mutate props/state directly; no `var`.
+
+review_checklist:
+  - Types complete; no `any`; ESLint clean; formatted code.
+  - Errors/loading handled; responsive; accessibility considered.
+  - Security/performance implications reviewed.
+
+
