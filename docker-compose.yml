@@ -1,0 +1,21 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Pass Vite envs at build time
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+        VITE_APP_URL: ${VITE_APP_URL:-http://localhost:5173}
+    image: rushclick-crm:latest
+    container_name: rushclick-crm
+    ports:
+      - "5173:80"
+    restart: unless-stopped
+    environment:
+      # Not required at runtime for static SPA, but kept for reference
+      VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+      VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+      VITE_APP_URL: ${VITE_APP_URL:-http://localhost:5173}
+

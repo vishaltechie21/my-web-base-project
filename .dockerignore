@@ -1,0 +1,16 @@
+node_modules
+.dist
+.git
+.gitignore
+.git/hooks
+.vscode
+.env*
+Dockerfile*
+**/npm-debug.log
+**/yarn-error.log
+**/.DS_Store
+**/Thumbs.db
+coverage
+*.local
+supabase/.temp
+supabase/.branches
