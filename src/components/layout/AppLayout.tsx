@@ -17,8 +17,8 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="flex">
+    <div className="h-screen overflow-hidden bg-slate-50 text-slate-900">
+      <div className="flex h-full">
         <aside className={`hidden ${sidebarCollapsed ? 'w-20' : 'w-72'} shrink-0 border-r bg-white/80 backdrop-blur lg:block transition-all duration-200`}>
           <div className="h-16 border-b px-3 lg:px-6 font-semibold text-red-600 flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -55,8 +55,8 @@ export default function AppLayout() {
           </div>
         )}
 
-        <main className="flex-1">
-          <div className="flex h-16 items-center justify-between border-b bg-white/80 px-3 backdrop-blur lg:px-6">
+        <main className="flex-1 flex flex-col min-h-0">
+          <div className="flex h-16 shrink-0 items-center justify-between border-b bg-white/80 px-3 backdrop-blur lg:px-6">
             <div className="flex items-center gap-3">
               <button aria-label="Open sidebar" className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)}>
                 <i className="fa-solid fa-bars" aria-hidden></i>
@@ -75,7 +75,7 @@ export default function AppLayout() {
               </button>
             </div>
           </div>
-          <div className="p-0 sm:p-4 lg:p-6">
+          <div className="flex-1 overflow-y-auto p-0 sm:p-4 lg:p-6">
             <Outlet />
           </div>
         </main>

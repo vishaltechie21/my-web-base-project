@@ -22,6 +22,7 @@ function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: Re
 
 export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const [orgOpen, setOrgOpen] = useState(false)
+  const [leadsOpen, setLeadsOpen] = useState(false)
   const { signOut } = useAuth()
   async function handleSignOut() {
     await signOut()
@@ -35,10 +36,37 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         )}
         <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to="/dashboard" icon={<i className="fa-solid fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
-          <NavItem to="/leads" icon={<i className="fa-solid fa-magnet" aria-hidden></i>} label="Leads" onClick={onNavigate} collapsed={collapsed} />
         </div>
       </div>
 
+      {/* Collapsible Leads Section */}
+      <div>
+        <button
+          type="button"
+          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-slate-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400`}
+          onClick={() => setLeadsOpen((v) => !v)}
+          aria-expanded={leadsOpen}
+          title="Leads"
+        >
+          <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
+            <span className="text-slate-500 text-lg" aria-hidden><i className="fa-solid fa-magnet"></i></span>
+            {!collapsed && <span className="font-medium">Leads</span>}
+          </span>
+          {!collapsed && (
+            <span className="text-slate-500" aria-hidden>
+              <i className={`fa-solid ${leadsOpen ? 'fa-chevron-down' : 'fa-chevron-right'}`}></i>
+            </span>
+          )}
+        </button>
+        {!collapsed && leadsOpen && (
+          <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
+            <NavItem to="/leads" icon={<i className="fa-solid fa-folder" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
+            <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+          </div>
+        )}
+      </div>
+
+      {/* Collapsible Organizations Section */}
       <div>
         <button
           type="button"
