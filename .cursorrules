@@ -31,6 +31,10 @@ supabase_guidelines:
   - Auth context in `components/layout`: `AuthProvider` plus `auth-context` for hooks/types.
   - Protect pages with `ProtectedRoute`.
   - Migrations: always add new files with unique timestamped names; never overwrite or reuse an existing version. Validate with `npx supabase db lint` before push when possible.
+  - Migration Cleanup: if a migration fails to apply or becomes obsolete during debugging, delete it immediately to avoid migration management issues.
+  - Edge Functions: when debugging, create test scripts in `scripts/test/` with detailed error response reading.
+  - Database Constraints: be aware of timing issues when creating self-referencing records; modify constraints to allow proper creation flow.
+  - Testing: always use unique timestamps/emails in test data to avoid conflicts.
 
 lint_build_rules:
   - Run `npm run lint` before commits; fix all errors.
@@ -48,6 +52,9 @@ cursor_workflow:
   - Plan: for multi-step tasks, keep a brief internal todo and proceed.
   - Implement: create/edit files with correct imports and types; keep changes lint-clean.
   - Validate: run/advise `npm run lint` and ensure no react-refresh violations.
+  - Debug: when Edge Functions fail, create detailed debug scripts to read error response bodies.
+  - Test: always test Edge Functions with unique data to avoid conflicts.
+  - Clean: remove debug files after resolving issues.
   - Communicate concisely; include run instructions only when needed.
 
 commit_messages:

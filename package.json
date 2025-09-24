@@ -7,11 +7,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "prepare": "powershell -ExecutionPolicy Bypass -File setup-pre-commit.ps1 || pwsh -File setup-pre-commit.ps1 || node -e \"console.log('Hook setup skipped (no PowerShell)')\"",
     "create:admin": "node scripts/create-administrator.mjs",
     "gen:types": "supabase gen types typescript --schema public --linked > supabase/types/database.types.ts",
     "db:push": "npx supabase db push",
     "fn:deploy": "npx supabase functions deploy",
     "fn:serve": "npx supabase functions serve",
+    "test:edge": "node scripts/test/test-edge-working.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

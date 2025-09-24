@@ -22,10 +22,10 @@ type UserRow = {
 }
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')
-const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE')
+const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
 if (!supabaseUrl || !serviceRole) {
-  throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE')
+  throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
 }
 
 const adminClient = createClient(supabaseUrl, serviceRole, {
@@ -77,7 +77,7 @@ export async function handler(req: Request): Promise<Response> {
     const superAdminId = createdSA.user?.id
     if (!superAdminId) return json({ error: 'Failed to create super admin' }, 400)
 
-    // 2) Upsert Super Admin profile
+    // 2) Upsert Super Admin profile with organization_id set to itself
     const { error: upsertSAErr } = await adminClient.from('users').upsert({
       id: superAdminId,
       name: superAdmin.name,
@@ -189,5 +189,3 @@ function autoTempPassword(): string {
 
 // Standard Supabase Edge entrypoint
 Deno.serve(handler)
-
-
