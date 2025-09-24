@@ -21,8 +21,18 @@ $isPowerShell = $PSVersionTable.PSVersion.Major -ge 5
 if ($isWindows -and $isPowerShell) {
     Write-Host "✅ Detected Windows with PowerShell. Setting up PowerShell pre-commit hook..." -ForegroundColor Green
     
-    # Copy PowerShell script to pre-commit
-    Copy-Item ".git/hooks/pre-commit.ps1" ".git/hooks/pre-commit" -Force
+    # Ensure destination directory exists
+    if (-not (Test-Path ".git/hooks")) { New-Item -ItemType Directory -Path ".git/hooks" -Force | Out-Null }
+
+    # Copy versioned hook templates from repo into .git/hooks
+    $templatePs1 = Join-Path $PSScriptRoot "scripts/git-hooks/pre-commit.ps1"
+    $templateSh = Join-Path $PSScriptRoot "scripts/git-hooks/pre-commit"
+    if (Test-Path $templatePs1) {
+        Copy-Item $templatePs1 ".git/hooks/pre-commit.ps1" -Force
+    }
+    if (Test-Path $templateSh) {
+        Copy-Item $templateSh ".git/hooks/pre-commit" -Force
+    }
     
     # Set execution policy for current user if needed
     $executionPolicy = Get-ExecutionPolicy -Scope CurrentUser
