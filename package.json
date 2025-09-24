@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "create:admin": "node scripts/create-administrator.mjs",
     "gen:types": "supabase gen types typescript --schema public --linked > supabase/types/database.types.ts",
-    "db:push": "npx supabase db push",
+    "db:push": "npx supabase db push --include-all",
     "fn:deploy": "npx supabase functions deploy",
     "fn:serve": "npx supabase functions serve",
     "test:edge": "node scripts/test/test-edge-working.mjs",

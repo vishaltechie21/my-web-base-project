@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { supabase } from '../../supabase/lib/supabase'
+import { hashPassword, generateTempPassword } from '../utils/hash'
+import type { Database } from '../../supabase/types/database.types'
 
 type SuperAdminForm = {
   name: string
@@ -14,11 +17,34 @@ type SubAdminPlan = {
   usersCount: number
 }
 
+type PlannedUser = {
+  id: string
+  subAdminId: string
+  name: string
+  email: string
+  password?: string
+}
+
 export default function AddOrganization() {
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [superAdmin, setSuperAdmin] = useState<SuperAdminForm>({ name: '', email: '', password: '' })
   const [subAdmins, setSubAdmins] = useState<SubAdminPlan[]>([])
   const [submitting, setSubmitting] = useState(false)
+  const [responseMsg, setResponseMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null)
+  const [actorRole, setActorRole] = useState<Database['public']['Enums']['crm_role'] | null>(null)
+  const [createdSummary, setCreatedSummary] = useState<{ superAdminId: string; subAdmins: Array<{ email: string; usersCreated: number }> } | null>(null)
+  const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
+
+  // Load current actor role; only Administrator can create bundles
+  useState(() => {
+    ;(async () => {
+      const { data: userData } = await supabase.auth.getUser()
+      const userId = userData.user?.id
+      if (!userId) return setActorRole(null)
+      const { data } = await supabase.from('users').select('role').eq('id', userId).single()
+      setActorRole(data?.role ?? null)
+    })()
+  })
   const totalUsers = subAdmins.reduce((acc, s) => acc + s.usersCount, 0)
 
   function addSubAdminRow(): void {
@@ -49,19 +75,117 @@ export default function AddOrganization() {
 
   async function handleSubmit(): Promise<void> {
     setSubmitting(true)
+    setResponseMsg({ type: 'info', text: 'Creating organization…' })
     try {
-      const res = await fetch('/functions/v1/create_org_bundle', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          superAdmin,
-          subAdmins: subAdmins.map(({ id, ...rest }) => (void id, rest)),
-        }),
-      })
-      if (!res.ok) throw new Error((await res.json()).error ?? 'Failed to create organization')
+      setCreatedSummary(null)
+      // Direct DB inserts to public.users without auth users
+      // 1) Insert Super Admin with pre-generated UUID and set organization_id to itself
+      const superAdminId = crypto.randomUUID()
+      const actorId = (await supabase.auth.getUser()).data.user?.id ?? null
+      const { error: saErr } = await supabase
+        .from('users')
+        .insert({
+          id: superAdminId,
+          name: superAdmin.name,
+          email: superAdmin.email,
+          role: 'super_admin',
+          parent_id: actorId,
+          organization_id: superAdminId,
+          status: 'active',
+        })
+      if (saErr) throw new Error(saErr.message)
+      // save password hash for super admin
+      {
+        const saPlain = superAdmin.password || generateTempPassword()
+        const saHash = await hashPassword(saPlain)
+        await supabase.from('passwords').upsert({ user_id: superAdminId, password_hash: saHash })
+      }
+
+      // 2) Create sub admins
+      const createdSubs: Array<{ email: string; usersCreated: number }> = []
+      for (const s of subAdmins) {
+        const subId = crypto.randomUUID()
+        const { error: subErr } = await supabase
+          .from('users')
+          .insert({
+            id: subId,
+            name: s.name,
+            email: s.email,
+            role: 'sub_admin',
+            parent_id: superAdminId,
+            organization_id: superAdminId,
+            status: 'active',
+          })
+        if (subErr) throw new Error(subErr.message ?? 'Failed to create sub admin')
+        // save sub admin password
+        {
+          const subPlain = s.password || generateTempPassword()
+          const subHash = await hashPassword(subPlain)
+          await supabase.from('passwords').upsert({ user_id: subId, password_hash: subHash })
+        }
+
+        // 3) Create users under sub admin. Prefer explicit planned users; else fallback to usersCount
+        let usersCreated = 0
+        const explicit = plannedUsers.filter((u) => u.subAdminId === s.id)
+        if (explicit.length > 0) {
+          for (const u of explicit) {
+            const { error: userErr } = await supabase.from('users').insert({
+              id: crypto.randomUUID(),
+              name: u.name,
+              email: u.email,
+              role: 'user',
+              parent_id: subId,
+              organization_id: superAdminId,
+              status: 'active',
+            })
+            if (userErr) throw new Error(userErr.message)
+            // user password
+            {
+              const plain = u.password && u.password.trim().length >= 6 ? u.password : generateTempPassword()
+              const hash = await hashPassword(plain)
+              const { data: created } = await supabase
+                .from('users')
+                .select('id')
+                .eq('email', u.email)
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .single()
+              if (created?.id) await supabase.from('passwords').upsert({ user_id: created.id, password_hash: hash })
+            }
+            usersCreated++
+          }
+        } else {
+          for (let i = 0; i < s.usersCount; i++) {
+            const newUserId = crypto.randomUUID()
+            const { error: userErr } = await supabase.from('users').insert({
+              id: crypto.randomUUID(),
+              name: `${s.name} User ${i + 1}`,
+              email: `${s.email.split('@')[0]}+user${Date.now().toString().slice(-4)}${i + 1}@${s.email.split('@')[1]}`,
+              role: 'user',
+              parent_id: subId,
+              organization_id: superAdminId,
+              status: 'active',
+            })
+            if (userErr) throw new Error(userErr.message)
+            // assign password
+            {
+              const plain = generateTempPassword()
+              const hash = await hashPassword(plain)
+              await supabase.from('passwords').upsert({ user_id: newUserId, password_hash: hash })
+            }
+            usersCreated++
+          }
+        }
+        createdSubs.push({ email: s.email, usersCreated })
+      }
+      setCreatedSummary({ superAdminId, subAdmins: createdSubs })
+      setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
       setStep(1)
       setSuperAdmin({ name: '', email: '', password: '' })
       setSubAdmins([])
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Something went wrong.'
+      setResponseMsg({ type: 'error', text: msg })
     } finally {
       setSubmitting(false)
     }
@@ -110,6 +234,10 @@ export default function AddOrganization() {
                   <TextField type="password" label="Temp password" value={s.password} onChange={(v) => updateSubAdmin(s.id, { password: v })} />
                   <NumberField label="Users to create" value={s.usersCount} onChange={(n) => updateSubAdmin(s.id, { usersCount: n })} min={0} />
                 </div>
+                <PlannedUsersEditor subId={s.id} onChange={(list) => setPlannedUsers((prev) => {
+                  const others = prev.filter(u => u.subAdminId !== s.id)
+                  return [...others, ...list]
+                })} existing={plannedUsers.filter(u => u.subAdminId === s.id)} />
                 <div className="mt-3 flex justify-end">
                   <button className="rounded-lg border px-3 py-1 text-sm text-red-700" onClick={() => removeSubAdminRow(s.id)}>Remove</button>
                 </div>
@@ -121,7 +249,7 @@ export default function AddOrganization() {
             <div className="flex gap-2">
               <button className="rounded-lg border px-3 py-2 text-sm" onClick={() => setStep(1)}>Back</button>
               <button className="rounded-lg border px-3 py-2 text-sm" onClick={() => setStep(3)} disabled={!canContinueFromStep2()}>
-                Review
+                Next
               </button>
             </div>
           </div>
@@ -130,7 +258,34 @@ export default function AddOrganization() {
 
       {step === 3 && (
         <section className="mt-4 rounded-xl border bg-white p-4">
-          <h2 className="text-sm font-semibold text-slate-700">Review</h2>
+          <h2 className="text-sm font-semibold text-slate-700">Confirm & Create</h2>
+          {actorRole !== 'administrator' && (
+            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              Only an Administrator can create organizations.
+            </div>
+          )}
+          {responseMsg && (
+            <div className={`mt-3 rounded-lg border px-3 py-2 text-sm ${
+              responseMsg.type === 'success'
+                ? 'border-green-200 bg-green-50 text-green-700'
+                : responseMsg.type === 'error'
+                ? 'border-red-200 bg-red-50 text-red-700'
+                : 'border-slate-200 bg-white text-slate-700'
+            }`}>
+              {responseMsg.text}
+            </div>
+          )}
+          {createdSummary && (
+            <div className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+              <div>Super Admin ID: {createdSummary.superAdminId}</div>
+              <div className="mt-1">Sub Admins created: {createdSummary.subAdmins.length}</div>
+              <ul className="mt-1 list-disc pl-5">
+                {createdSummary.subAdmins.map((s, i) => (
+                  <li key={i}>{s.email} — Users: {s.usersCreated}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="rounded-lg border p-3">
               <div className="text-xs font-medium text-slate-500">Super Admin</div>
@@ -143,7 +298,7 @@ export default function AddOrganization() {
           </div>
           <div className="mt-4 flex items-center justify-between text-sm">
             <button className="rounded-lg border px-3 py-2" onClick={() => setStep(2)}>Back</button>
-            <button className="rounded-lg border px-3 py-2" onClick={handleSubmit} disabled={submitting}>
+            <button className="rounded-lg border px-3 py-2" onClick={handleSubmit} disabled={submitting || actorRole !== 'administrator'}>
               {submitting ? 'Creating…' : 'Create'}
             </button>
           </div>
@@ -193,6 +348,43 @@ function NumberField({ label, value, onChange, min = 0 }: { label: string; value
         required
       />
     </label>
+  )
+}
+
+function PlannedUsersEditor({ subId, existing, onChange }: { subId: string; existing: PlannedUser[]; onChange: (list: PlannedUser[]) => void }) {
+  function addUserRow(): void {
+    onChange([...(existing ?? []), { id: crypto.randomUUID(), subAdminId: subId, name: '', email: '', password: '' }])
+  }
+  function removeRow(id: string): void {
+    onChange((existing ?? []).filter((u) => u.id !== id))
+  }
+  function updateRow(id: string, patch: Partial<PlannedUser>): void {
+    onChange((existing ?? []).map((u) => (u.id === id ? { ...u, ...patch } : u)))
+  }
+
+  return (
+    <div className="mt-3 rounded-lg border p-3">
+      <div className="flex items-center justify-between">
+        <div className="text-xs font-medium text-slate-500">Planned Users (optional)</div>
+        <button type="button" className="rounded border px-2 py-1 text-xs" onClick={addUserRow}>Add User</button>
+      </div>
+      {(existing ?? []).length === 0 ? (
+        <div className="mt-2 text-xs text-slate-500">No explicit users. We will auto-generate based on "Users to create".</div>
+      ) : (
+        <div className="mt-2 space-y-2">
+          {existing.map((u, i) => (
+            <div key={u.id} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+              <TextField label={`User ${i + 1} Name`} value={u.name} onChange={(v) => updateRow(u.id, { name: v })} />
+              <TextField label={`User ${i + 1} Email`} type="email" value={u.email} onChange={(v) => updateRow(u.id, { email: v })} />
+              <TextField label={`User ${i + 1} Temp password`} type="password" value={u.password ?? ''} onChange={(v) => updateRow(u.id, { password: v })} />
+              <div className="flex items-end">
+                <button type="button" className="rounded border px-2 py-1 text-xs text-red-700" onClick={() => removeRow(u.id)}>Remove</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

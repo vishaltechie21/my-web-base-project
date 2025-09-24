@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import { useProfile } from '../hooks/useProfile'
 import type { CrmUserProfile } from '../types/user'
+import { generateTempPassword, hashPassword } from '../utils/hash'
 
 export default function Organizations() {
   const { data: me, loading } = useProfile()
@@ -85,12 +86,13 @@ export default function Organizations() {
                       <th className="px-3 py-2 font-medium">Name</th>
                       <th className="px-3 py-2 font-medium">Email</th>
                       <th className="px-3 py-2 font-medium">Users under</th>
+                      <th className="px-3 py-2 font-medium text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {(subsByOrg[org.id] ?? []).length === 0 && (
                       <tr>
-                        <td className="px-3 py-2 text-slate-600" colSpan={3}>No sub admins</td>
+                        <td className="px-3 py-2 text-slate-600" colSpan={4}>No sub admins</td>
                       </tr>
                     )}
                     {(subsByOrg[org.id] ?? []).map((sa) => (
@@ -109,6 +111,9 @@ export default function Organizations() {
 
 function SubAdminRow({ sub }: { sub: CrmUserProfile }) {
   const [count, setCount] = useState<number | null>(null)
+  const [open, setOpen] = useState(false)
+  const [users, setUsers] = useState<CrmUserProfile[] | null>(null)
+  const [adding, setAdding] = useState(false)
   useEffect(() => {
     ;(async () => {
       const { count } = await supabase
@@ -119,12 +124,105 @@ function SubAdminRow({ sub }: { sub: CrmUserProfile }) {
       setCount(count ?? 0)
     })()
   }, [sub.id])
+
+  async function toggleOpen(): Promise<void> {
+    if (!open && users === null) {
+      const { data } = await supabase
+        .from('users')
+        .select('*')
+        .eq('role', 'user')
+        .eq('parent_id', sub.id)
+        .order('created_at', { ascending: false })
+      setUsers((data as unknown as CrmUserProfile[]) ?? [])
+    }
+    setOpen((v) => !v)
+  }
+
+  async function addUsers(n: number): Promise<void> {
+    setAdding(true)
+    try {
+      for (let i = 0; i < n; i++) {
+        const newId = crypto.randomUUID()
+        const name = `${sub.name} User ${Date.now().toString().slice(-4)}-${i + 1}`
+        const email = `${sub.email.split('@')[0]}+user${Date.now().toString().slice(-4)}${i + 1}@${sub.email.split('@')[1]}`
+        const { error } = await supabase.from('users').insert({
+          id: newId,
+          name,
+          email,
+          role: 'user',
+          parent_id: sub.id,
+          organization_id: sub.organization_id,
+          status: 'active',
+        })
+        if (error) throw new Error(error.message)
+        const plain = generateTempPassword()
+        const hash = await hashPassword(plain)
+        await supabase.from('passwords').upsert({ user_id: newId, password_hash: hash })
+      }
+      setCount((c) => (c ?? 0) + n)
+      if (open) {
+        setUsers(null)
+        await toggleOpen()
+      }
+    } finally {
+      setAdding(false)
+    }
+  }
+
   return (
-    <tr className="hover:bg-slate-50">
-      <td className="px-3 py-2 font-medium text-slate-900">{sub.name}</td>
-      <td className="px-3 py-2 text-slate-700">{sub.email}</td>
-      <td className="px-3 py-2 text-slate-700">{count ?? '—'}</td>
-    </tr>
+    <>
+      <tr className="hover:bg-slate-50">
+        <td className="px-3 py-2 font-medium text-slate-900">
+          <button className="mr-2 rounded px-1 text-slate-600 hover:bg-slate-100" aria-label={open ? 'Collapse' : 'Expand'} onClick={toggleOpen}>
+            {open ? '▾' : '▸'}
+          </button>
+          {sub.name}
+        </td>
+        <td className="px-3 py-2 text-slate-700">{sub.email}</td>
+        <td className="px-3 py-2 text-slate-700">{count ?? '—'}</td>
+        <td className="px-3 py-2 text-right">
+          <div className="inline-flex items-center gap-2">
+            <button className="rounded border px-2 py-1 text-xs" disabled={adding} onClick={() => addUsers(1)}>+1 user</button>
+            <button className="rounded border px-2 py-1 text-xs" disabled={adding} onClick={() => addUsers(5)}>+5 users</button>
+          </div>
+        </td>
+      </tr>
+      {open && (
+        <tr>
+          <td colSpan={4} className="bg-slate-50 p-0">
+            <div className="px-3 py-2">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Users</div>
+              <div className="mt-2 overflow-x-auto rounded border bg-white">
+                <table className="min-w-[560px] w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b bg-slate-50 text-slate-600">
+                      <th className="px-3 py-2 font-medium">Name</th>
+                      <th className="px-3 py-2 font-medium">Email</th>
+                      <th className="px-3 py-2 font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {(users ?? []).length === 0 && (
+                      <tr>
+                        <td className="px-3 py-2 text-slate-600" colSpan={3}>No users</td>
+                      </tr>
+                    )}
+                    {(users ?? []).map((u) => (
+                      <tr key={u.id}>
+                        <td className="px-3 py-2">{u.name}</td>
+                        <td className="px-3 py-2">{u.email}</td>
+                        <td className="px-3 py-2">{u.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="p-2 text-xs text-slate-500">Users added. Temporary passwords are stored securely.</div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
   )
 }
 
