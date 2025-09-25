@@ -1,0 +1,262 @@
+import React, { useState } from 'react'
+import * as XLSX from 'xlsx'
+
+export default function ImportLeads() {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [selectedCrm, setSelectedCrm] = useState('')
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (file) {
+      setSelectedFile(file)
+    }
+  }
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    const file = event.dataTransfer.files[0]
+    if (file) {
+      setSelectedFile(file)
+    }
+  }
+
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+  }
+
+  const handleCrmChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    setSelectedCrm(event.target.value)
+  }
+
+  const handleDownloadSample = () => {
+    // Create sample data based on the Excel format shown in the image
+    const sampleData = [
+      {
+        'Id': 'zcrm_9398239832938',
+        'Title': 'Developer',
+        'First Name': 'Matthew',
+        'Last Name': 'Adamson',
+        'Full Name': 'Matthew Adamson',
+        'Company': 'Shoppers',
+        'Street': 'Reed',
+        'City': 'Macquarie',
+        'State': 'Australia 2000 Sydney',
+        'Postal Code': '324',
+        'Country': 'Australia',
+        'Fax': '2834',
+        'Phone': '8239228855',
+        'Activity Time': '12/10/2016 23:33:23',
+        'Currency': 'AUD',
+        'Date Of Birth': '12/06/1987',
+        'EMail': 'matta@mail.com',
+        'Priority': 'Normal',
+        'Private': 'FALSE',
+        'Web Page': 'www.matta.au',
+        'Email Opt Out': '1'
+      },
+      {
+        'Id': 'zcrm_9398239832939',
+        'Title': 'Tester',
+        'First Name': 'Kevin',
+        'Last Name': 'Agent',
+        'Full Name': 'Kevin Agent',
+        'Company': 'Truman Mortgages',
+        'Street': 'Melbourne Mint Street Collins',
+        'City': 'Windsor',
+        'State': 'Alexandria',
+        'Postal Code': '232',
+        'Country': 'Australia',
+        'Fax': '8373',
+        'Phone': '9859658978',
+        'Activity Time': '13/10/2016 14:22:15',
+        'Currency': 'INR',
+        'Date Of Birth': '15/08/1990',  
+        'EMail': 'agentk@mail.com',
+        'Priority': 'High',
+        'Private': 'TRUE',
+        'Web Page': 'www.agentk.com',
+        'Email Opt Out': '0'
+      },
+      {
+        'Id': 'zcrm_9398239832940',
+        'Title': 'Manager',
+        'First Name': 'Rod',
+        'Last Name': 'Alderton',
+        'Full Name': 'Rod Alderton',
+        'Company': 'Command APT',
+        'Street': '2753 Richmond',
+        'City': 'Windsor',
+        'State': 'NSW Suite',
+        'Postal Code': '434',
+        'Country': 'Australia',
+        'Fax': '3454',
+        'Phone': '9585959598',
+        'Activity Time': '14/10/2016 09:45:30',
+        'Currency': 'USD',
+        'Date Of Birth': '22/03/1985',
+        'EMail': 'ralderton@mail.com',
+        'Priority': 'Urgent',
+        'Private': 'FALSE',
+        'Web Page': 'http://www.ralderton.co',
+        'Email Opt Out': '1'
+      }
+    ]
+
+    // Create a new workbook and worksheet
+    const workbook = XLSX.utils.book_new()
+    const worksheet = XLSX.utils.json_to_sheet(sampleData)
+
+    // Add the worksheet to the workbook
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Leads')
+
+    // Generate Excel file buffer
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
+
+    // Create and download the file
+    const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const link = document.createElement('a')
+    const url = URL.createObjectURL(blob)
+    link.setAttribute('href', url)
+    link.setAttribute('download', 'sample_leads_import.xlsx')
+    link.style.visibility = 'hidden'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-6">
+      {/* Header */}
+      <div className="mb-8 flex items-center justify-between">
+        <h1 className="text-3xl font-bold text-slate-800">Import Leads</h1>
+        <a 
+          href="#" 
+          className="flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors"
+        >
+          <i className="fa-solid fa-question-circle"></i>
+          Help
+        </a>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex flex-col lg:flex-row gap-8 max-w-6xl mx-auto">
+        {/* From File Card */}
+        <div className="flex-1 bg-white border border-slate-200 rounded-lg p-8">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-8 h-8 border-2 border-green-500 rounded flex items-center justify-center">
+              <i className="fa-solid fa-file-lines text-green-500 text-sm"></i>
+            </div>
+            <h2 className="text-xl font-semibold text-slate-800">From File</h2>
+          </div>
+
+          {/* Drag and Drop Area */}
+          <div 
+            className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center mb-4 hover:border-slate-400 transition-colors cursor-pointer"
+            onDrop={handleDrop}
+            onDragOver={handleDragOver}
+            onClick={() => document.getElementById('file-input')?.click()}
+          >
+            <p className="text-slate-600 mb-4">Drag and drop your file here.</p>
+            <div className="text-slate-400 text-sm mb-4">- or -</div>
+            <button className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors">
+              Browse
+            </button>
+            <input
+              id="file-input"
+              type="file"
+              accept=".xls,.xlsx,.vcf,.csv"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </div>
+
+          {/* Selected File Display */}
+          {selectedFile && (
+            <div className="mb-4 p-3 bg-slate-50 rounded-md">
+              <p className="text-sm text-slate-600">
+                Selected: <span className="font-medium">{selectedFile.name}</span>
+              </p>
+            </div>
+          )}
+
+          {/* Sample File Downloads */}
+          <div className="mb-6">
+            <p className="text-slate-600 mb-2">Download sample file</p>
+            <div className="flex gap-4">
+              <button 
+                onClick={handleDownloadSample}
+                className="text-blue-600 hover:text-blue-800 transition-colors cursor-pointer"
+              >
+                XLSX
+              </button>
+            </div>
+          </div>
+
+          {/* Import Instructions */}
+          <p className="text-sm text-slate-600">
+            You can import up to 5000 records through an .xls, .xlsx, .vcf or .csv file. 
+            To import more than 5000 records at a time, use a .csv file.
+          </p>
+        </div>
+
+        {/* Divider */}
+        <div className="flex items-center justify-center lg:flex-col">
+          <div className="w-px h-32 bg-slate-300 lg:w-32 lg:h-px"></div>
+          <div className="mx-4 lg:my-4">
+            <span className="text-slate-400 font-medium">or</span>
+          </div>
+          <div className="w-px h-32 bg-slate-300 lg:w-32 lg:h-px"></div>
+        </div>
+
+        {/* From other CRMs Card */}
+        <div className="flex-1 bg-white border border-slate-200 rounded-lg p-8">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-8 h-8 border-2 border-green-500 rounded flex items-center justify-center">
+              <i className="fa-solid fa-users text-green-500 text-sm"></i>
+            </div>
+            <h2 className="text-xl font-semibold text-slate-800">From other CRMs</h2>
+          </div>
+
+          {/* CRM Selection */}
+          <div className="mb-6">
+            <label className="block text-blue-600 font-medium mb-3">
+              Which CRM are you coming from?
+            </label>
+            <select
+              value={selectedCrm}
+              onChange={handleCrmChange}
+              className="w-full p-3 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="">Select a CRM</option>
+              <option value="salesforce">Salesforce</option>
+              <option value="hubspot">HubSpot</option>
+              <option value="pipedrive">Pipedrive</option>
+              <option value="zoho">Zoho CRM</option>
+              <option value="microsoft-dynamics">Microsoft Dynamics</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          {/* Description */}
+          <p className="text-sm text-slate-600">
+            Choose a CRM from which you would like to import. Importing data from other CRMs is made easy. 
+            It is just a click away.
+          </p>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="flex justify-end gap-4 mt-8 max-w-6xl mx-auto">
+        <button className="px-6 py-2 border border-slate-300 text-slate-700 rounded-md hover:bg-slate-50 transition-colors">
+          Cancel
+        </button>
+        <button 
+          className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+          disabled={!selectedFile && !selectedCrm}
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  )
+}

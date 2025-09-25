@@ -1,6 +1,8 @@
 // src/pages/Lead/LeadForm.tsx
 
 import React, { useMemo, useState } from 'react';
+import { supabase } from '../../../supabase/lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
 
 type LeadFormState = {
   company: string;
@@ -59,6 +61,7 @@ const defaultState: LeadFormState = {
 const LeadForm: React.FC = () => {
   const [form, setForm] = useState<LeadFormState>(defaultState);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const { data: me } = useProfile();
 
   const leadSourceOptions = useMemo(
     () => [
@@ -154,14 +157,51 @@ const LeadForm: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
 
-    // Submit stub: integrate with backend or Supabase here
-    // For now, log and reset
-    // eslint-disable-next-line no-console
-    console.log('Lead Created:', form);
+    // Ensure we have current user and organization
+    if (!me || !me.id || !me.organization_id) {
+      setErrors({ company: 'Unable to identify current organization/user' });
+      return;
+    }
+
+    const payload = {
+      organization_id: me.organization_id,
+      owner_id: me.id,
+      company: form.company,
+      salutation: form.salutation || null,
+      first_name: form.firstName || null,
+      last_name: form.lastName,
+      title: form.title || null,
+      email: form.email || null,
+      phone: form.phone || null,
+      mobile: form.mobile || null,
+      website: form.website || null,
+      lead_source: form.leadSource || null,
+      status: form.leadStatus || null,
+      industry: form.industry || null,
+      annual_revenue: form.annualRevenue ? Number(form.annualRevenue) : null,
+      employees: form.employees ? Number(form.employees) : null,
+      rating: form.rating || null,
+      skype_id: form.skypeId || null,
+      secondary_email: form.secondaryEmail || null,
+      twitter: form.twitter || null,
+      street: form.street || null,
+      city: form.city || null,
+      state: form.state || null,
+      zip: form.zip || null,
+      country: form.country || null,
+      description: form.description || null,
+    };
+
+    const { error } = await supabase.from('leads').insert(payload);
+    if (error) {
+      setErrors({ company: error.message });
+      return;
+    }
+
     setForm(defaultState);
     setErrors({});
   };
