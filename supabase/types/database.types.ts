@@ -14,44 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      audit_logs: {
-        Row: {
-          action: string
-          actor_user_id: string
-          created_at: string
-          entity: string
-          entity_id: string | null
-          id: string
-          payload: Json | null
-        }
-        Insert: {
-          action: string
-          actor_user_id: string
-          created_at?: string
-          entity: string
-          entity_id?: string | null
-          id?: string
-          payload?: Json | null
-        }
-        Update: {
-          action?: string
-          actor_user_id?: string
-          created_at?: string
-          entity?: string
-          entity_id?: string | null
-          id?: string
-          payload?: Json | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "audit_logs_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       users: {
         Row: {
           created_at: string
@@ -60,6 +22,7 @@ export type Database = {
           name: string
           organization_id: string | null
           parent_id: string | null
+          password_hash: string | null
           permissions: string[] | null
           role: Database["public"]["Enums"]["crm_role"]
           status: Database["public"]["Enums"]["crm_user_status"]
@@ -68,10 +31,11 @@ export type Database = {
         Insert: {
           created_at?: string
           email: string
-          id: string
+          id?: string
           name: string
           organization_id?: string | null
           parent_id?: string | null
+          password_hash?: string | null
           permissions?: string[] | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
@@ -84,6 +48,7 @@ export type Database = {
           name?: string
           organization_id?: string | null
           parent_id?: string | null
+          password_hash?: string | null
           permissions?: string[] | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
@@ -114,8 +79,17 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
+      crm_lead_priority: "Normal" | "High" | "Urgent"
       crm_role: "administrator" | "super_admin" | "sub_admin" | "user"
       crm_user_status: "active" | "inactive" | "suspended"
+      lead_status:
+        | "Not Contacted"
+        | "Attempted to Contact"
+        | "Contacted"
+        | "Qualified"
+        | "Unqualified"
+        | "Junk Lead"
+        | "Lost Lead"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -243,8 +217,18 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      crm_lead_priority: ["Normal", "High", "Urgent"],
       crm_role: ["administrator", "super_admin", "sub_admin", "user"],
       crm_user_status: ["active", "inactive", "suspended"],
+      lead_status: [
+        "Not Contacted",
+        "Attempted to Contact",
+        "Contacted",
+        "Qualified",
+        "Unqualified",
+        "Junk Lead",
+        "Lost Lead",
+      ],
     },
   },
 } as const

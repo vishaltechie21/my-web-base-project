@@ -3,6 +3,17 @@
 project_context:
   name: RushClick CRM
   goal: Build a professional CRM with authentication, role hierarchy (Administrator → Super Admin → Sub Admin → User), lead pipeline, and responsive UI. Tech: React + TypeScript + Vite + Tailwind + Supabase + React Router.
+engineering_guidelines:
+  supabase:
+    rls: false
+    triggers_allowed: false
+    rpc_allowed: false
+    db_functions_allowed: false
+    rationale: |
+      Keep backend logic simple and visible in the app layer. Prefer doing
+      data validation, transformations, and workflows in the client/server
+      code using the Supabase JS client. This improves traceability and makes
+      code review, diffing, and debugging easier for the team.
 
 coding_principles:
   - TypeScript: never use `any`; prefer precise types and `unknown` when needed.
@@ -14,6 +25,9 @@ coding_principles:
   - Styling: Tailwind utilities; no inline style objects; responsive first.
   - Security: use Supabase auth; guard routes; avoid exposing secrets.
   - Performance: lazy-load route pages when they become larger; avoid unnecessary re-renders.
+  coding:
+    prefer_client_side_logic: true
+    avoid_hidden_db_logic: true
 
 project_structure:
   - Keep one component per file under `src/components` or `src/pages`.
@@ -135,3 +149,5 @@ review_checklist:
   - Security/performance implications reviewed.
 
 
+process:
+  always_read_repo_rules_first: true

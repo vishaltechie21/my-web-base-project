@@ -1,9 +1,74 @@
 import React, { useState } from 'react'
 import * as XLSX from 'xlsx'
+import { supabase } from '../../../supabase/lib/supabase'
+import type { Database } from '../../../supabase/types/database.types'
+import LeadsPreviewTable from '../../components/LeadsPreviewTable'
+
+type LeadsInsert = Database['public']['Tables']['leads']['Insert']
+
+type ExcelRow = Record<string, unknown>
+
+function parseBoolean(value: unknown): boolean | null {
+  if (value === null || value === undefined) return null
+  const s = String(value).trim().toLowerCase()
+  if (s === 'true' || s === '1' || s === 'yes') return true
+  if (s === 'false' || s === '0' || s === 'no') return false
+  return null
+}
+
+function parseDob(value: unknown): string | null {
+  if (!value) return null
+  const s = String(value).trim()
+  // Expect dd/mm/yyyy
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  if (!m) return null
+  const [_, dd, mm, yyyy] = m
+  return `${yyyy}-${mm}-${dd}`
+}
+
+function parseDateTime(value: unknown): string | null {
+  if (!value) return null
+  const s = String(value).trim()
+  // Expect dd/mm/yyyy HH:MM:SS
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/)
+  if (!m) return null
+  const [_, dd, mm, yyyy, HH, MM, SS] = m
+  // Build ISO string in local timezone; Supabase accepts without Z
+  return `${yyyy}-${mm}-${dd}T${HH}:${MM}:${SS}`
+}
+
+function mapExcelRowToDb(row: ExcelRow): LeadsInsert {
+  return {
+    id: String(row['Id'] ?? '').trim(),
+    title: row['Title'] ? String(row['Title']) : null,
+    first_name: row['First Name'] ? String(row['First Name']) : null,
+    last_name: row['Last Name'] ? String(row['Last Name']) : null,
+    full_name: row['Full Name'] ? String(row['Full Name']) : null,
+    company: row['Company'] ? String(row['Company']) : null,
+    street: row['Street'] ? String(row['Street']) : null,
+    city: row['City'] ? String(row['City']) : null,
+    state: row['State'] ? String(row['State']) : null,
+    postal_code: row['Postal Code'] ? String(row['Postal Code']) : null,
+    country: row['Country'] ? String(row['Country']) : null,
+    fax: row['Fax'] ? String(row['Fax']) : null,
+    phone: row['Phone'] ? String(row['Phone']) : null,
+    activity_time: row['Activity Time'] ? parseDateTime(row['Activity Time']) : null,
+    currency: row['Currency'] ? String(row['Currency']) : null,
+    date_of_birth: row['Date Of Birth'] ? parseDob(row['Date Of Birth']) : null,
+    email: row['EMail'] ? String(row['EMail']) : null,
+    priority: row['Priority'] ? (String(row['Priority']) as Database['public']['Enums']['crm_lead_priority']) : null,
+    private: parseBoolean(row['Private']),
+    web_page: row['Web Page'] ? String(row['Web Page']) : null,
+    email_opt_out: parseBoolean(row['Email Opt Out']),
+  }
+}
 
 export default function ImportLeads() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [selectedCrm, setSelectedCrm] = useState('')
+  const [previewData, setPreviewData] = useState<ExcelRow[] | null>(null)
+  const [isImporting, setIsImporting] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -124,6 +189,52 @@ export default function ImportLeads() {
     document.body.removeChild(link)
   }
 
+  const parseSelectedFile = async () => {
+    if (!selectedFile) return []
+    const buffer = await selectedFile.arrayBuffer()
+    const workbook = XLSX.read(buffer)
+    const sheetName = workbook.SheetNames[0]
+    const worksheet = workbook.Sheets[sheetName]
+    const json = XLSX.utils.sheet_to_json<ExcelRow>(worksheet, { defval: '' })
+    setPreviewData(json)
+    return json
+  }
+
+  const handleImport = async () => {
+    setMessage(null)
+    if (!selectedFile) {
+      setMessage('Please select a file first.')
+      return
+    }
+    setIsImporting(true)
+    try {
+      const rows = await parseSelectedFile()
+      if (rows.length === 0) {
+        setMessage('No rows found in the file.')
+        setIsImporting(false)
+        return
+      }
+      const mapped: LeadsInsert[] = rows
+        .map(mapExcelRowToDb)
+        .filter((r) => r.id && r.id.length > 0)
+
+      const { error } = await supabase
+        .from('leads')
+        .upsert(mapped, { onConflict: 'id' })
+
+      if (error) {
+        setMessage(`Import failed: ${error.message}`)
+      } else {
+        setMessage(`Imported ${mapped.length} rows successfully.`)
+      }
+    } catch (e) {
+      const err = e as Error
+      setMessage(`Import failed: ${err.message}`)
+    } finally {
+      setIsImporting(false)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 p-6">
       {/* Header */}
@@ -170,13 +281,18 @@ export default function ImportLeads() {
             />
           </div>
 
-          {/* Selected File Display */}
+          {/* Selected File Display */
+          }
           {selectedFile && (
             <div className="mb-4 p-3 bg-slate-50 rounded-md">
               <p className="text-sm text-slate-600">
                 Selected: <span className="font-medium">{selectedFile.name}</span>
               </p>
             </div>
+          )}
+
+          {previewData && previewData.length > 0 && (
+            <LeadsPreviewTable data={previewData as unknown as any[]} maxRows={5} />
           )}
 
           {/* Sample File Downloads */}
@@ -250,12 +366,23 @@ export default function ImportLeads() {
         <button className="px-6 py-2 border border-slate-300 text-slate-700 rounded-md hover:bg-slate-50 transition-colors">
           Cancel
         </button>
-        <button 
-          className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
-          disabled={!selectedFile && !selectedCrm}
-        >
-          Next
-        </button>
+        <div className="flex items-center gap-4">
+          <button 
+            className="px-6 py-2 bg-slate-600 text-white rounded-md hover:bg-slate-700 transition-colors"
+            onClick={async () => { await parseSelectedFile() }}
+            disabled={!selectedFile}
+          >
+            Preview
+          </button>
+          <button 
+            className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
+            onClick={handleImport}
+            disabled={!selectedFile || isImporting}
+          >
+            {isImporting ? 'Importing...' : 'Import'}
+          </button>
+          {message && <span className="text-sm text-slate-700">{message}</span>}
+        </div>
       </div>
     </div>
   )
