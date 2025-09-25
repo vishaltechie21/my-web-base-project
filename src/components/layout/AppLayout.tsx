@@ -57,8 +57,8 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="flex">
+    <div className="h-screen overflow-hidden bg-slate-50 text-slate-900">
+      <div className="flex h-full">
         <aside className={`hidden ${sidebarCollapsed ? 'w-20' : 'w-72'} shrink-0 border-r bg-white/80 backdrop-blur lg:block transition-all duration-200 relative overflow-visible`}>
           <div className={`h-16 border-b px-3 lg:px-6 font-semibold text-red-600 flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between'} relative`}>
             <div className={`flex items-center gap-3 ${sidebarCollapsed ? 'justify-center' : ''}`}>
@@ -82,7 +82,10 @@ export default function AppLayout() {
             <div className="absolute inset-0 bg-black/30" onClick={() => setSidebarOpen(false)}></div>
             <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">
               <div className="h-16 border-b px-6 font-semibold text-red-600 flex items-center justify-between">
-                <span>Administrator</span>
+                <div className="flex items-center gap-3">
+                  <img src="/logo.png" alt="RushClick" className="h-7 w-7 rounded" />
+                  <span>RushClick CRM</span>
+                </div>
                 <button aria-label="Close sidebar" title="Close"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                   onClick={() => setSidebarOpen(false)}
@@ -95,8 +98,8 @@ export default function AppLayout() {
           </div>
         )}
 
-        <main className="flex-1">
-          <div className="flex h-16 items-center justify-between border-b bg-white/80 px-3 backdrop-blur lg:px-6">
+        <main className="flex-1 flex flex-col min-h-0">
+          <div className="flex h-16 shrink-0 items-center justify-between border-b bg-white/80 px-3 backdrop-blur lg:px-6">
             <div className="flex items-center gap-3">
               <button aria-label="Open sidebar" className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)}>
                 <i className="fa-solid fa-bars" aria-hidden></i>
@@ -121,7 +124,7 @@ export default function AppLayout() {
               </button>
             </div>
           </div>
-          <div className="p-0 sm:p-4 lg:p-6">
+          <div className="flex-1 overflow-y-auto p-0 sm:p-4 lg:p-6">
             <Outlet />
           </div>
         </main>

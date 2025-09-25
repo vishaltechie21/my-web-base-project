@@ -7,7 +7,11 @@ import Dashboard from './pages/Dashboard'
 import Leads from './pages/Leads'
 import AddOrganization from './pages/AddOrganization'
 import Organizations from './pages/Organizations'
+
 import './App.css'
+import CreateLead from './pages/Lead/CreateLead'
+import LeadForm from './pages/Lead/LeadForm'
+import ImportLeads from './pages/Lead/ImportLeads'
 
 export default function App() {
   return (
@@ -27,6 +31,9 @@ export default function App() {
             <Route path="/leads" element={<Leads />} />
             <Route path="/organizations" element={<Organizations />} />
             <Route path="/organizations/new" element={<AddOrganization />} />
+            <Route path="/leads/new" element={<CreateLead />} />
+            <Route path="/leads/create-form" element={<LeadForm />} />
+            <Route path="/leads/import" element={<ImportLeads />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
