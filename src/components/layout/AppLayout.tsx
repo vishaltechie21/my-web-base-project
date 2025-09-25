@@ -8,27 +8,48 @@ import type { Database } from '../../../supabase/types/database.types'
 // Nav items rendered via SidebarNav
 
 export default function AppLayout() {
-  const { signOut, user } = useAuth()
+  const { signOut } = useAuth()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [role, setRole] = useState<Database["public"]["Enums"]["crm_role"] | null>(null)
+  const [userData, setUserData] = useState<{ name: string; role: string } | null>(null)
 
   useEffect(() => {
     let isMounted = true
     ;(async () => {
-      const { data: userData } = await supabase.auth.getUser()
-      const userId = userData.user?.id
-      if (!userId) {
-        if (isMounted) setRole(null)
+      // Get user session from localStorage for non-admin users
+      const savedSession = localStorage.getItem('user_session')
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession)
+          const { data } = await supabase
+            .from('users')
+            .select('name, role')
+            .eq('id', parsed.user_id)
+            .single()
+          if (isMounted && data) {
+            setUserData({ name: data.name, role: data.role })
+          }
+        } catch (e) {
+          localStorage.removeItem('user_session')
+          console.warn('Invalid session data cleared:', e)
+        }
         return
       }
+
+      // For admin users, get from Supabase auth
+      const { data: authData } = await supabase.auth.getUser()
+      if (!authData.user?.id) return
+      
       const { data } = await supabase
         .from('users')
-        .select('role')
-        .eq('id', userId)
+        .select('name, role')
+        .eq('id', authData.user.id)
         .single()
-      if (isMounted) setRole(data?.role ?? null)
+      
+      if (isMounted && data) {
+        setUserData({ name: data.name, role: data.role })
+      }
     })()
     return () => {
       isMounted = false
@@ -104,14 +125,10 @@ export default function AppLayout() {
               <button aria-label="Open sidebar" className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)}>
                 <i className="fa-solid fa-bars" aria-hidden></i>
               </button>
-              <span className="hidden lg:grid h-8 w-8 rounded-full overflow-hidden border border-slate-200 bg-white text-slate-600 place-items-center">
-                {user?.user_metadata?.avatar_url ? (
-                  <img src={user.user_metadata.avatar_url as string} alt={user.email ?? 'Profile'} className="h-full w-full object-cover" />
-                ) : (
-                  <i className="fa-solid fa-user" aria-hidden></i>
-                )}
-              </span>
-              <span className="font-semibold hidden lg:inline">{formatRoleLabel(role)}</span>
+              <div className="hidden lg:block">
+                <div className="text-sm font-semibold">Welcome, {userData?.name || 'User'}</div>
+                <div className="text-xs text-slate-500">{formatRoleLabel(userData?.role as Database["public"]["Enums"]["crm_role"])}</div>
+              </div>
             </div>
             <div className="flex items-center gap-3">
               <button

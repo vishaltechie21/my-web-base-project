@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useAuth } from './auth-context'
 import { useProfile } from '../../hooks/useProfile'
 
@@ -103,10 +103,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           type="button"
           onClick={handleSignOut}
           className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : ''} ${collapsed ? 'gap-0 px-0' : 'gap-3 px-4'} rounded-xl border border-red-200 bg-red-50 py-3 text-sm font-medium text-red-700 shadow-sm hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400`}
-          title="Logout"
+          title="Sign out"
         >
           <i className="fa-solid fa-right-from-bracket text-lg" aria-hidden></i>
-          {!collapsed && <span>Logout</span>}
+          {!collapsed && <span>Sign out</span>}
         </button>
       </div>
     </div>

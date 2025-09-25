@@ -23,42 +23,93 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let isMounted = true
 
     async function init() {
-      // Try to load custom session first
-      const savedSession = localStorage.getItem('user_session')
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession) as CustomSession
-          setCustomSession(parsed)
+      try {
+        // First try to get the Supabase session
+        const { data: { session: supabaseSession } } = await supabase.auth.getSession()
+        
+        if (supabaseSession) {
+          // We have a valid Supabase session
+          if (isMounted) {
+            setSession(supabaseSession)
+            setUser(supabaseSession.user)
+            
+            // Verify if this is an admin user
+            const { data: userData } = await supabase
+              .from('users')
+              .select('role')
+              .eq('id', supabaseSession.user.id)
+              .single()
+            
+            if (userData?.role === 'administrator') {
+              // Store admin session as backup
+              const adminSession = {
+                user_id: supabaseSession.user.id,
+                email: supabaseSession.user.email,
+                role: 'administrator'
+              }
+              localStorage.setItem('admin_session', JSON.stringify(adminSession))
+            }
+          }
+        } else {
+          // No Supabase session, try custom session
+          const savedSession = localStorage.getItem('user_session')
+          if (savedSession) {
+            try {
+              const parsed = JSON.parse(savedSession) as CustomSession
+              if (isMounted) {
+                setCustomSession(parsed)
+              }
+            } catch (e) {
+              localStorage.removeItem('user_session')
+            }
+          }
+        }
+      } catch (e) {
+        console.error('Error initializing auth:', e)
+      } finally {
+        if (isMounted) {
           setLoading(false)
-          return
-        } catch (e) {
-          localStorage.removeItem('user_session')
         }
       }
-
-      // Fall back to Supabase session
-      const { data } = await supabase.auth.getSession()
-      if (!isMounted) return
-      setSession(data.session)
-      setUser(data.session?.user ?? null)
-      setLoading(false)
     }
 
     init()
 
-    // Listen for Supabase auth changes (for admin users)
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession)
-      setUser(newSession?.user ?? null)
-      // Clear custom session if it exists
-      if (!newSession) {
+    // Listen for Supabase auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+      if (event === 'SIGNED_IN') {
+        setSession(newSession)
+        setUser(newSession?.user ?? null)
+        
+        // If this is an admin, store backup session
+        if (newSession?.user) {
+          const { data: userData } = await supabase
+            .from('users')
+            .select('role')
+            .eq('id', newSession.user.id)
+            .single()
+          
+          if (userData?.role === 'administrator') {
+            const adminSession = {
+              user_id: newSession.user.id,
+              email: newSession.user.email,
+              role: 'administrator'
+            }
+            localStorage.setItem('admin_session', JSON.stringify(adminSession))
+          }
+        }
+      } else if (event === 'SIGNED_OUT') {
+        setSession(null)
+        setUser(null)
         setCustomSession(null)
+        localStorage.removeItem('user_session')
+        localStorage.removeItem('admin_session')
       }
     })
 
     return () => {
+      subscription.unsubscribe()
       isMounted = false
-      listener.subscription.unsubscribe()
     }
   }, [])
 
@@ -86,10 +137,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return { error: 'User not found' }
           }
 
-          // For administrator, use Supabase auth
+          // For administrator, use Supabase auth with session persistence
           if (userData.role === 'administrator') {
-            const { error } = await supabase.auth.signInWithPassword({ email, password })
+            const { error } = await supabase.auth.signInWithPassword({
+              email,
+              password
+            })
             if (error) return { error: error.message }
+            
+            // Store admin data in localStorage as backup
+            const adminSession = {
+              user_id: userData.id,
+              email: userData.email,
+              role: userData.role
+            }
+            localStorage.setItem('admin_session', JSON.stringify(adminSession))
+            
             return { role: 'administrator' }
           }
 
@@ -119,6 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async signOut() {
         setCustomSession(null)
         localStorage.removeItem('user_session')
+        localStorage.removeItem('admin_session')
         await supabase.auth.signOut()
       },
     }
