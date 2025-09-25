@@ -14,6 +14,81 @@ export type Database = {
   }
   public: {
     Tables: {
+      leads: {
+        Row: {
+          activity_time: string | null
+          city: string | null
+          company: string | null
+          country: string | null
+          created_at: string
+          currency: string | null
+          date_of_birth: string | null
+          email: string | null
+          email_opt_out: boolean | null
+          fax: string | null
+          first_name: string | null
+          full_name: string | null
+          id: string
+          last_name: string | null
+          phone: string | null
+          postal_code: string | null
+          priority: Database["public"]["Enums"]["crm_lead_priority"] | null
+          private: boolean | null
+          state: string | null
+          street: string | null
+          title: string | null
+          web_page: string | null
+        }
+        Insert: {
+          activity_time?: string | null
+          city?: string | null
+          company?: string | null
+          country?: string | null
+          created_at?: string
+          currency?: string | null
+          date_of_birth?: string | null
+          email?: string | null
+          email_opt_out?: boolean | null
+          fax?: string | null
+          first_name?: string | null
+          full_name?: string | null
+          id: string
+          last_name?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
+          private?: boolean | null
+          state?: string | null
+          street?: string | null
+          title?: string | null
+          web_page?: string | null
+        }
+        Update: {
+          activity_time?: string | null
+          city?: string | null
+          company?: string | null
+          country?: string | null
+          created_at?: string
+          currency?: string | null
+          date_of_birth?: string | null
+          email?: string | null
+          email_opt_out?: boolean | null
+          fax?: string | null
+          first_name?: string | null
+          full_name?: string | null
+          id?: string
+          last_name?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
+          private?: boolean | null
+          state?: string | null
+          street?: string | null
+          title?: string | null
+          web_page?: string | null
+        }
+        Relationships: []
+      }
       users: {
         Row: {
           created_at: string
