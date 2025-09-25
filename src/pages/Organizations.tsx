@@ -157,7 +157,7 @@ function SubAdminRow({ sub }: { sub: CrmUserProfile }) {
         if (error) throw new Error(error.message)
         const plain = generateTempPassword()
         const hash = await hashPassword(plain)
-        await supabase.from('passwords').upsert({ user_id: newId, password_hash: hash })
+        await supabase.from('users').update({ password_hash: hash }).eq('id', newId)
       }
       setCount((c) => (c ?? 0) + n)
       if (open) {

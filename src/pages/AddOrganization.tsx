@@ -94,11 +94,11 @@ export default function AddOrganization() {
           status: 'active',
         })
       if (saErr) throw new Error(saErr.message)
-      // save password hash for super admin
+      // update super admin with password hash
       {
         const saPlain = superAdmin.password || generateTempPassword()
         const saHash = await hashPassword(saPlain)
-        await supabase.from('passwords').upsert({ user_id: superAdminId, password_hash: saHash })
+        await supabase.from('users').update({ password_hash: saHash }).eq('id', superAdminId)
       }
 
       // 2) Create sub admins
@@ -117,11 +117,11 @@ export default function AddOrganization() {
             status: 'active',
           })
         if (subErr) throw new Error(subErr.message ?? 'Failed to create sub admin')
-        // save sub admin password
+        // update sub admin with password hash
         {
           const subPlain = s.password || generateTempPassword()
           const subHash = await hashPassword(subPlain)
-          await supabase.from('passwords').upsert({ user_id: subId, password_hash: subHash })
+          await supabase.from('users').update({ password_hash: subHash }).eq('id', subId)
         }
 
         // 3) Create users under sub admin. Prefer explicit planned users; else fallback to usersCount
@@ -139,18 +139,11 @@ export default function AddOrganization() {
               status: 'active',
             })
             if (userErr) throw new Error(userErr.message)
-            // user password
+            // update user with password hash
             {
               const plain = u.password && u.password.trim().length >= 6 ? u.password : generateTempPassword()
               const hash = await hashPassword(plain)
-              const { data: created } = await supabase
-                .from('users')
-                .select('id')
-                .eq('email', u.email)
-                .order('created_at', { ascending: false })
-                .limit(1)
-                .single()
-              if (created?.id) await supabase.from('passwords').upsert({ user_id: created.id, password_hash: hash })
+              await supabase.from('users').update({ password_hash: hash }).eq('email', u.email)
             }
             usersCreated++
           }
@@ -171,7 +164,7 @@ export default function AddOrganization() {
             {
               const plain = generateTempPassword()
               const hash = await hashPassword(plain)
-              await supabase.from('passwords').upsert({ user_id: newUserId, password_hash: hash })
+              await supabase.from('users').update({ password_hash: hash }).eq('id', newUserId)
             }
             usersCreated++
           }
