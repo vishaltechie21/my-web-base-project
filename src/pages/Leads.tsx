@@ -43,29 +43,43 @@ export default function Leads() {
           <table className="min-w-[960px] w-full text-left text-sm">
             <thead>
               <tr className="border-b bg-slate-50 text-slate-600">
-                <th className="px-4 py-3 font-medium">Full Name</th>
+                <th className="px-4 py-3 font-medium">Name</th>
                 <th className="px-4 py-3 font-medium">Company</th>
                 <th className="px-4 py-3 font-medium">Email</th>
                 <th className="px-4 py-3 font-medium">Phone</th>
-                <th className="px-4 py-3 font-medium">Priority</th>
-                <th className="px-4 py-3 font-medium">Activity Time</th>
+                <th className="px-4 py-3 font-medium">Source</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Industry</th>
+                <th className="px-4 py-3 font-medium">Created</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {rows.map((row) => (
                 <tr key={row.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-medium text-slate-900">{row.full_name ?? '-'}</td>
+                  <td className="px-4 py-3 font-medium text-slate-900">
+                    {row.salutation ? `${row.salutation} ` : ''}{row.first_name ? `${row.first_name} ` : ''}{row.last_name ?? '-'}
+                  </td>
                   <td className="px-4 py-3 text-slate-700">{row.company ?? '-'}</td>
                   <td className="px-4 py-3 text-slate-700">{row.email ?? '-'}</td>
                   <td className="px-4 py-3 text-slate-700">{row.phone ?? '-'}</td>
+                  <td className="px-4 py-3 text-slate-700">{row.lead_source ?? '-'}</td>
                   <td className="px-4 py-3">
-                    {row.priority ? (
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${row.priority === 'High' ? 'bg-red-50 text-red-700' : row.priority === 'Urgent' ? 'bg-orange-50 text-orange-700' : 'bg-blue-50 text-blue-700'}`}>
-                        {row.priority}
-                      </span>
-                    ) : '-'}
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                      row.status === 'Qualified' 
+                        ? 'bg-green-100/80 text-green-800 ring-1 ring-inset ring-green-500/20'
+                        : row.status === 'Contacted'
+                        ? 'bg-blue-100/80 text-blue-800 ring-1 ring-inset ring-blue-500/20'
+                        : row.status === 'Attempted to Contact'
+                        ? 'bg-yellow-100/80 text-yellow-800 ring-1 ring-inset ring-yellow-500/20'
+                        : row.status === 'Not Contacted'
+                        ? 'bg-slate-100/80 text-slate-800 ring-1 ring-inset ring-slate-500/20'
+                        : 'bg-red-100/80 text-red-800 ring-1 ring-inset ring-red-500/20'
+                    }`}>
+                      {row.status ?? 'Not Contacted'}
+                    </span>
                   </td>
-                  <td className="px-4 py-3 text-slate-700">{row.activity_time ?? '-'}</td>
+                  <td className="px-4 py-3 text-slate-700">{row.industry ?? '-'}</td>
+                  <td className="px-4 py-3 text-slate-700">{new Date(row.created_at).toLocaleDateString()}</td>
                 </tr>
               ))}
             </tbody>
