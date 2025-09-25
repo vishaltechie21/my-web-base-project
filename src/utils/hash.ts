@@ -13,4 +13,9 @@ export function generateTempPassword(): string {
   return `Temp#${part}A1!`
 }
 
+export async function verifyPassword(plain: string, hashedPassword: string): Promise<boolean> {
+  const hashedAttempt = await hashPassword(plain)
+  return hashedAttempt === hashedPassword
+}
+
 
