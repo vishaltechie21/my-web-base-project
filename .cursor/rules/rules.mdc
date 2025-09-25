@@ -1,3 +1,8 @@
+---
+description:
+globs:
+alwaysApply: true
+---
 # RushClick CRM – Cursor Rules
 
 project_context:
