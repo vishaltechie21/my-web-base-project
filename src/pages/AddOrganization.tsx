@@ -227,7 +227,7 @@ export default function AddOrganization() {
                   <TextField type="password" label="Temp password" value={s.password} onChange={(v) => updateSubAdmin(s.id, { password: v })} />
                   <NumberField label="Users to create" value={s.usersCount} onChange={(n) => updateSubAdmin(s.id, { usersCount: n })} min={0} />
                 </div>
-                <PlannedUsersEditor subId={s.id} onChange={(list) => setPlannedUsers((prev) => {
+                <PlannedUsersEditor desiredCount={s.usersCount} subId={s.id} onChange={(list) => setPlannedUsers((prev) => {
                   const others = prev.filter(u => u.subAdminId !== s.id)
                   return [...others, ...list]
                 })} existing={plannedUsers.filter(u => u.subAdminId === s.id)} />
@@ -329,22 +329,59 @@ function TextField({ label, value, onChange, type = 'text' }: { label: string; v
 }
 
 function NumberField({ label, value, onChange, min = 0 }: { label: string; value: number; onChange: (n: number) => void; min?: number }) {
+  const [text, setText] = useState<string>(String(value ?? ''))
+  useState(() => {
+    setText(String(value ?? ''))
+  })
+  function handleChange(raw: string): void {
+    setText(raw)
+    const parsed = raw.trim() === '' ? NaN : Number(raw)
+    if (!Number.isNaN(parsed) && parsed >= (min ?? 0)) onChange(parsed)
+  }
+  function handleBlur(): void {
+    const parsed = text.trim() === '' ? (min ?? 0) : Math.max(Number(text), min ?? 0)
+    setText(String(parsed))
+    onChange(parsed)
+  }
   return (
     <label className="block text-sm">
       <span className="text-slate-700">{label}</span>
       <input
         type="number"
         className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500"
-        value={value}
+        value={text}
         min={min}
-        onChange={(e) => onChange(Number(e.target.value))}
-        required
+        onChange={(e) => handleChange(e.target.value)}
+        onBlur={handleBlur}
       />
     </label>
   )
 }
 
-function PlannedUsersEditor({ subId, existing, onChange }: { subId: string; existing: PlannedUser[]; onChange: (list: PlannedUser[]) => void }) {
+function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { subId: string; existing: PlannedUser[]; onChange: (list: PlannedUser[]) => void; desiredCount?: number }) {
+  useState(() => {
+    const rows = existing ?? []
+    const filled = rows.filter((r) => (r.name?.trim() || r.email?.trim()))
+    const blanks = rows.filter((r) => !(r.name?.trim() || r.email?.trim()))
+    let target = [...filled, ...blanks]
+    if (desiredCount > target.length) {
+      const toAdd = desiredCount - target.length
+      for (let i = 0; i < toAdd; i++) {
+        target.push({ id: crypto.randomUUID(), subAdminId: subId, name: '', email: '', password: '' })
+      }
+      if (toAdd > 0) onChange(target)
+    } else if (desiredCount < target.length) {
+      let diff = target.length - desiredCount
+      for (let i = target.length - 1; i >= 0 && diff > 0; i--) {
+        const r = target[i]
+        if (!(r.name?.trim() || r.email?.trim())) {
+          target.splice(i, 1)
+          diff--
+        }
+      }
+      if (target.length !== rows.length) onChange(target)
+    }
+  })
   function addUserRow(): void {
     onChange([...(existing ?? []), { id: crypto.randomUUID(), subAdminId: subId, name: '', email: '', password: '' }])
   }
