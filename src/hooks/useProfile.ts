@@ -12,20 +12,43 @@ export function useProfile() {
     ;(async () => {
       try {
         setLoading(true)
-        const { data: auth } = await supabase.auth.getUser()
-        const userId = auth.user?.id
+        
+        // First try to get custom session for non-admin users
+        const savedSession = localStorage.getItem('user_session')
+        let userId: string | null = null
+        
+        if (savedSession) {
+          try {
+            const parsed = JSON.parse(savedSession)
+            userId = parsed.user_id
+          } catch (e) {
+            localStorage.removeItem('user_session')
+          }
+        }
+
+        // If no custom session, try Supabase auth
+        if (!userId) {
+          const { data: auth } = await supabase.auth.getUser()
+          userId = auth.user?.id
+        }
+
         if (!userId) {
           setData(null)
           setLoading(false)
           return
         }
+
+        // Get user profile from database
         const { data: rows, error: qErr } = await supabase
           .from('users')
           .select('*')
           .eq('id', userId)
           .limit(1)
         if (qErr) throw qErr
-        setData((rows?.[0] as unknown as CrmUserProfile) ?? null)
+        
+        const profile = (rows?.[0] as unknown as CrmUserProfile) ?? null
+        console.log('Current user profile:', profile) // Debug log
+        setData(profile)
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load profile')
       } finally {

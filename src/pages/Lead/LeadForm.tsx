@@ -17,8 +17,6 @@ type LeadFormState = {
   leadSource: string;
   leadStatus: string;
   industry: string;
-  annualRevenue: string;
-  employees: string;
   rating: string;
   skypeId: string;
   secondaryEmail: string;
@@ -44,8 +42,6 @@ const defaultState: LeadFormState = {
   leadSource: '',
   leadStatus: '',
   industry: '',
-  annualRevenue: '',
-  employees: '',
   rating: '',
   skypeId: '',
   secondaryEmail: '',
@@ -182,8 +178,6 @@ const LeadForm: React.FC = () => {
       lead_source: form.leadSource || null,
       status: form.leadStatus || null,
       industry: form.industry || null,
-      annual_revenue: form.annualRevenue ? Number(form.annualRevenue) : null,
-      employees: form.employees ? Number(form.employees) : null,
       rating: form.rating || null,
       skype_id: form.skypeId || null,
       secondary_email: form.secondaryEmail || null,
@@ -350,27 +344,6 @@ const LeadForm: React.FC = () => {
             </select>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Annual Revenue</label>
-            <input
-              type="number"
-              inputMode="decimal"
-              value={form.annualRevenue}
-              onChange={(e) => updateField('annualRevenue', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700">No. of Employees</label>
-            <input
-              type="number"
-              inputMode="numeric"
-              value={form.employees}
-              onChange={(e) => updateField('employees', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
-            />
-          </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700">Rating</label>

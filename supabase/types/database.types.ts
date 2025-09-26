@@ -29,15 +29,24 @@ export type Database = {
           first_name: string | null
           full_name: string | null
           id: string
+          industry: string | null
           last_name: string | null
+          lead_source: string | null
+          mobile: string | null
           phone: string | null
           postal_code: string | null
           priority: Database["public"]["Enums"]["crm_lead_priority"] | null
           private: boolean | null
+          salutation: string | null
+          secondary_email: string | null
+          skype_id: string | null
           state: string | null
+          status: string | null
           street: string | null
           title: string | null
+          twitter: string | null
           web_page: string | null
+          website: string | null
         }
         Insert: {
           activity_time?: string | null
@@ -53,15 +62,24 @@ export type Database = {
           first_name?: string | null
           full_name?: string | null
           id: string
+          industry?: string | null
           last_name?: string | null
+          lead_source?: string | null
+          mobile?: string | null
           phone?: string | null
           postal_code?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
+          salutation?: string | null
+          secondary_email?: string | null
+          skype_id?: string | null
           state?: string | null
+          status?: string | null
           street?: string | null
           title?: string | null
+          twitter?: string | null
           web_page?: string | null
+          website?: string | null
         }
         Update: {
           activity_time?: string | null
@@ -77,15 +95,24 @@ export type Database = {
           first_name?: string | null
           full_name?: string | null
           id?: string
+          industry?: string | null
           last_name?: string | null
+          lead_source?: string | null
+          mobile?: string | null
           phone?: string | null
           postal_code?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
+          salutation?: string | null
+          secondary_email?: string | null
+          skype_id?: string | null
           state?: string | null
+          status?: string | null
           street?: string | null
           title?: string | null
+          twitter?: string | null
           web_page?: string | null
+          website?: string | null
         }
         Relationships: []
       }
