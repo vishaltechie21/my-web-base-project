@@ -25,29 +25,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async function init() {
       try {
         // First try to get the Supabase session
-        const { data: { session: supabaseSession } } = await supabase.auth.getSession()
+        const { data: { session: supabaseSession }, error: sessionError } = await supabase.auth.getSession()
+        
+        if (sessionError) {
+          console.error('Session error:', sessionError)
+          // Clear any corrupted session data
+          localStorage.removeItem('admin_session')
+          localStorage.removeItem('user_session')
+        }
         
         if (supabaseSession) {
           // We have a valid Supabase session
           if (isMounted) {
-            setSession(supabaseSession)
-            setUser(supabaseSession.user)
-            
-            // Verify if this is an admin user
-            const { data: userData } = await supabase
-              .from('users')
-              .select('role')
-              .eq('id', supabaseSession.user.id)
-              .single()
-            
-            if (userData?.role === 'administrator') {
-              // Store admin session as backup
-              const adminSession = {
-                user_id: supabaseSession.user.id,
-                email: supabaseSession.user.email,
-                role: 'administrator'
+            try {
+              // Verify if this is an admin user
+              const { data: userData, error: userError } = await supabase
+                .from('users')
+                .select('role')
+                .eq('id', supabaseSession.user.id)
+                .single()
+              
+              if (userError || !userData) {
+                // Session exists but user not found in database - clear session
+                console.warn('User not found in database, clearing session')
+                await supabase.auth.signOut()
+                localStorage.removeItem('admin_session')
+                localStorage.removeItem('user_session')
+                return
               }
-              localStorage.setItem('admin_session', JSON.stringify(adminSession))
+              
+              setSession(supabaseSession)
+              setUser(supabaseSession.user)
+              
+              if (userData.role === 'administrator') {
+                // Store admin session as backup
+                const adminSession = {
+                  user_id: supabaseSession.user.id,
+                  email: supabaseSession.user.email,
+                  role: 'administrator'
+                }
+                localStorage.setItem('admin_session', JSON.stringify(adminSession))
+              }
+            } catch (error) {
+              console.error('Error verifying user session:', error)
+              // Clear invalid session
+              await supabase.auth.signOut()
+              localStorage.removeItem('admin_session')
+              localStorage.removeItem('user_session')
             }
           }
         } else {
@@ -66,6 +90,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (e) {
         console.error('Error initializing auth:', e)
+        // Clear any corrupted data on error
+        localStorage.removeItem('admin_session')
+        localStorage.removeItem('user_session')
       } finally {
         if (isMounted) {
           setLoading(false)

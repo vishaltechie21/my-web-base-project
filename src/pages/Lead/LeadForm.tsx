@@ -3,61 +3,87 @@
 import React, { useMemo, useState } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
+import type { Database } from '../../../supabase/types/database.types';
 
 type LeadFormState = {
-  company: string;
-  salutation: string;
+  id: string;
+  title: string;
   firstName: string;
   lastName: string;
-  title: string;
-  email: string;
-  phone: string;
-  mobile: string;
-  website: string;
-  leadSource: string;
-  leadStatus: string;
-  industry: string;
-  rating: string;
-  skypeId: string;
-  secondaryEmail: string;
-  twitter: string;
+  fullName: string;
+  company: string;
   street: string;
   city: string;
   state: string;
-  zip: string;
+  postalCode: string;
   country: string;
-  description: string;
+  fax: string;
+  phone: string;
+  activityTime: string;
+  currency: string;
+  dateOfBirth: string;
+  email: string;
+  priority: string;
+  private: boolean;
+  webPage: string;
+  emailOptOut: boolean;
+  salutation: string;
+  leadSource: string;
+  status: string;
+  industry: string;
+  skypeId: string;
+  secondaryEmail: string;
+  twitter: string;
+  mobile: string;
+  website: string;
 };
 
+type FormErrors = Record<string, string>;
+
+type LeadInsert = Database['public']['Tables']['leads']['Insert'];
+
 const defaultState: LeadFormState = {
-  company: '',
-  salutation: '',
+  id: '',
+  title: '',
   firstName: '',
   lastName: '',
-  title: '',
-  email: '',
-  phone: '',
-  mobile: '',
-  website: '',
-  leadSource: '',
-  leadStatus: '',
-  industry: '',
-  rating: '',
-  skypeId: '',
-  secondaryEmail: '',
-  twitter: '',
+  fullName: '',
+  company: '',
   street: '',
   city: '',
   state: '',
-  zip: '',
+  postalCode: '',
   country: '',
-  description: '',
+  fax: '',
+  phone: '',
+  activityTime: '',
+  currency: 'USD',
+  dateOfBirth: '',
+  email: '',
+  priority: 'Normal',
+  private: false,
+  webPage: '',
+  emailOptOut: false,
+  salutation: '',
+  leadSource: '',
+  status: 'Not Contacted',
+  industry: '',
+  skypeId: '',
+  secondaryEmail: '',
+  twitter: '',
+  mobile: '',
+  website: '',
 };
 
+/**
+ * LeadForm component for creating new leads in the CRM system.
+ * Handles form validation, data submission, and error states.
+ */
 const LeadForm: React.FC = () => {
   const [form, setForm] = useState<LeadFormState>(defaultState);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const { data: me } = useProfile();
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { data: me, loading: profileLoading } = useProfile();
 
   const leadSourceOptions = useMemo(
     () => [
@@ -131,89 +157,226 @@ const LeadForm: React.FC = () => {
     []
   );
 
-  const ratingOptions = useMemo(
-    () => ['', 'Acquired', 'Active', 'Market Failed', 'Project Cancelled', 'Shutdown'],
+  const priorityOptions = useMemo(
+    () => ['Normal', 'High', 'Urgent'],
     []
   );
 
-  const updateField = (key: keyof LeadFormState, value: string) => {
+  const currencyOptions = useMemo(
+    () => ['USD', 'EUR', 'GBP', 'AUD', 'INR', 'CAD', 'JPY', 'CNY'],
+    []
+  );
+
+  /**
+   * Updates a specific form field value
+   * @param key - The field key to update
+   * @param value - The new value for the field
+   */
+  const updateField = (key: keyof LeadFormState, value: string): void => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  /**
+   * Validates the form data and sets error messages
+   * @returns true if form is valid, false otherwise
+   */
   const validate = (): boolean => {
-    const newErrors: Record<string, string> = {};
-    if (!form.company.trim()) newErrors.company = 'Company is required';
-    if (!form.lastName.trim()) newErrors.lastName = 'Last name is required';
+    const newErrors: FormErrors = {};
+    
+    if (!form.company.trim()) {
+      newErrors.company = 'Company is required';
+    }
+    
+    if (!form.lastName.trim()) {
+      newErrors.lastName = 'Last name is required';
+    }
+    
     // Require at least one of email or phone
     if (!form.email.trim() && !form.phone.trim()) {
       newErrors.email = 'Provide email or phone';
       newErrors.phone = 'Provide email or phone';
     }
+    
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validate()) return;
-
-    // Ensure we have current user and organization
-    if (!me || !me.id || !me.organization_id) {
-      setErrors({ company: 'Unable to identify current organization/user' });
-      return;
-    }
-
-    const payload = {
-      organization_id: me.organization_id,
-      owner_id: me.id,
-      company: form.company,
-      salutation: form.salutation || null,
-      first_name: form.firstName || null,
-      last_name: form.lastName,
-      title: form.title || null,
-      email: form.email || null,
-      phone: form.phone || null,
-      mobile: form.mobile || null,
-      website: form.website || null,
-      lead_source: form.leadSource || null,
-      status: form.leadStatus || null,
-      industry: form.industry || null,
-      rating: form.rating || null,
-      skype_id: form.skypeId || null,
-      secondary_email: form.secondaryEmail || null,
-      twitter: form.twitter || null,
-      street: form.street || null,
-      city: form.city || null,
-      state: form.state || null,
-      zip: form.zip || null,
-      country: form.country || null,
-      description: form.description || null,
-    };
-
-    const { error } = await supabase.from('leads').insert(payload);
-    if (error) {
-      setErrors({ company: error.message });
-      return;
-    }
-
+  /**
+   * Resets the form to default state and clears all errors
+   */
+  const handleFormReset = (): void => {
     setForm(defaultState);
     setErrors({});
   };
 
+  /**
+   * Handles form submission with proper error handling and early returns
+   * @param e - Form submission event
+   */
+  const handleSubmit = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault();
+    
+    if (!validate()) {
+      return;
+    }
+
+    // Early return if user context is missing
+    if (!me?.id) {
+      setErrors({ 
+        company: 'Please log in to create leads. Your session may have expired.' 
+      });
+      return;
+    }
+
+    // For administrators, organization_id can be null
+    // For other roles, organization_id is required
+    if (me.role !== 'administrator' && !me.organization_id) {
+      setErrors({ 
+        company: 'Your account is not associated with an organization. Please contact your administrator.' 
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrors({});
+
+    const payload: LeadInsert = {
+      id: form.id || `zcrm_${Date.now()}`,
+      title: form.title || null,
+      first_name: form.firstName || null,
+      last_name: form.lastName,
+      full_name: form.fullName || `${form.firstName} ${form.lastName}`.trim(),
+      company: form.company,
+      street: form.street || null,
+      city: form.city || null,
+      state: form.state || null,
+      postal_code: form.postalCode || null,
+      country: form.country || null,
+      fax: form.fax || null,
+      phone: form.phone || null,
+      activity_time: form.activityTime || null,
+      currency: form.currency || 'USD',
+      date_of_birth: form.dateOfBirth || null,
+      email: form.email || null,
+      priority: (form.priority as Database['public']['Enums']['crm_lead_priority']) || 'Normal',
+      private: form.private,
+      web_page: form.webPage || null,
+      email_opt_out: form.emailOptOut,
+      salutation: form.salutation || null,
+      lead_source: form.leadSource || null,
+      status: form.status || 'Not Contacted',
+      industry: form.industry || null,
+      skype_id: form.skypeId || null,
+      secondary_email: form.secondaryEmail || null,
+      twitter: form.twitter || null,
+      mobile: form.mobile || null,
+      website: form.website || null,
+    };
+
+    try {
+      const { error } = await supabase.from('leads').insert(payload);
+      
+      if (error) {
+        setErrors({ company: error.message });
+        return;
+      }
+
+      // Success: reset form and clear errors
+      setForm(defaultState);
+      setErrors({});
+    } catch (error) {
+      // Handle unexpected errors
+      const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred';
+      setErrors({ company: errorMessage });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
-    <div className="p-6 max-w-5xl mx-auto">
-      <form id="lead-form" onSubmit={handleSubmit} className="bg-white p-6 rounded-xl shadow border">
-        <h2 className="text-lg font-semibold text-gray-900 mb-3">Lead Information</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="p-6 max-w-6xl mx-auto">
+      {/* User Status Indicator */}
+      {profileLoading ? (
+        <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <p className="text-blue-700 text-sm">Loading user profile...</p>
+        </div>
+      ) : !me ? (
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-red-700 text-sm">⚠️ Please log in to create leads</p>
+        </div>
+      ) : me.role !== 'administrator' && !me.organization_id ? (
+        <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+          <p className="text-yellow-700 text-sm">⚠️ Your account is not associated with an organization</p>
+        </div>
+      ) : (
+        <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+          <p className="text-green-700 text-sm">
+            ✅ Logged in as {me.name} ({me.role})
+            {me.role === 'administrator' && ' - System Administrator'}
+          </p>
+        </div>
+      )}
+
+      <form 
+        id="lead-form" 
+        onSubmit={handleSubmit} 
+        className="bg-white p-6 rounded-xl shadow border"
+        aria-labelledby="form-title"
+        noValidate
+      >
+        <h2 id="form-title" className="text-lg font-semibold text-gray-900 mb-6">
+          Lead Information
+        </h2>
+        
+        {/* Basic Information Section */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700">Company<span className="text-red-500"> *</span></label>
+            <label htmlFor="lead-id" className="block text-sm font-medium text-gray-700">
+              ID
+            </label>
             <input
+              id="lead-id"
+              type="text"
+              value={form.id}
+              onChange={(e) => updateField('id', e.target.value)}
+              placeholder="Auto-generated if empty"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              aria-describedby="lead-id-help"
+            />
+            <p id="lead-id-help" className="sr-only">
+              Leave empty to auto-generate a unique ID
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Title</label>
+            <input
+              type="text"
+              value={form.title}
+              onChange={(e) => updateField('title', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="company" className="block text-sm font-medium text-gray-700">
+              Company<span className="text-red-500" aria-label="required"> *</span>
+            </label>
+            <input
+              id="company"
               type="text"
               value={form.company}
               onChange={(e) => updateField('company', e.target.value)}
               className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 ${errors.company ? 'border-red-500' : ''}`}
+              aria-invalid={!!errors.company}
+              aria-describedby={errors.company ? 'company-error' : undefined}
+              required
             />
-            {errors.company && <p className="text-xs text-red-600 mt-1">{errors.company}</p>}
+            {errors.company && (
+              <p id="company-error" className="text-xs text-red-600 mt-1" role="alert">
+                {errors.company}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-4 gap-2">
@@ -254,15 +417,21 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Title</label>
+            <label className="block text-sm font-medium text-gray-700">Full Name</label>
             <input
               type="text"
-              value={form.title}
-              onChange={(e) => updateField('title', e.target.value)}
+              value={form.fullName}
+              onChange={(e) => updateField('fullName', e.target.value)}
+              placeholder="Auto-generated from first + last name"
               className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
             />
           </div>
+        </div>
 
+        {/* Contact Information Section */}
+        <hr className="my-6" />
+        <h3 className="text-md font-semibold text-gray-900 mb-4">Contact Information</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div>
             <label className="block text-sm font-medium text-gray-700">Email</label>
             <input
@@ -296,6 +465,16 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
+            <label className="block text-sm font-medium text-gray-700">Fax</label>
+            <input
+              type="tel"
+              value={form.fax}
+              onChange={(e) => updateField('fax', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            />
+          </div>
+
+          <div>
             <label className="block text-sm font-medium text-gray-700">Website</label>
             <input
               type="url"
@@ -306,64 +485,11 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Lead Source</label>
-            <select
-              value={form.leadSource}
-              onChange={(e) => updateField('leadSource', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
-            >
-              {leadSourceOptions.map((opt) => (
-                <option key={opt} value={opt}>{opt}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Lead Status</label>
-            <select
-              value={form.leadStatus}
-              onChange={(e) => updateField('leadStatus', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
-            >
-              {leadStatusOptions.map((opt) => (
-                <option key={opt} value={opt}>{opt}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Industry</label>
-            <select
-              value={form.industry}
-              onChange={(e) => updateField('industry', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
-            >
-              {industryOptions.map((opt) => (
-                <option key={opt} value={opt}>{opt}</option>
-              ))}
-            </select>
-          </div>
-
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Rating</label>
-            <select
-              value={form.rating}
-              onChange={(e) => updateField('rating', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
-            >
-              {ratingOptions.map((opt) => (
-                <option key={opt} value={opt}>{opt}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Skype ID</label>
+            <label className="block text-sm font-medium text-gray-700">Web Page</label>
             <input
-              type="text"
-              value={form.skypeId}
-              onChange={(e) => updateField('skypeId', e.target.value)}
+              type="url"
+              value={form.webPage}
+              onChange={(e) => updateField('webPage', e.target.value)}
               className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
             />
           </div>
@@ -379,6 +505,16 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
+            <label className="block text-sm font-medium text-gray-700">Skype ID</label>
+            <input
+              type="text"
+              value={form.skypeId}
+              onChange={(e) => updateField('skypeId', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            />
+          </div>
+
+          <div>
             <label className="block text-sm font-medium text-gray-700">Twitter</label>
             <input
               type="text"
@@ -387,13 +523,13 @@ const LeadForm: React.FC = () => {
               className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
             />
           </div>
-
         </div>
 
+        {/* Address Information Section */}
         <hr className="my-6" />
-        <h2 className="text-lg font-semibold text-gray-900 mb-3">Address Information</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="md:col-span-2">
+        <h3 className="text-md font-semibold text-gray-900 mb-4">Address Information</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          <div className="md:col-span-2 lg:col-span-3">
             <label className="block text-sm font-medium text-gray-700">Street</label>
             <input
               type="text"
@@ -424,11 +560,11 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Zip Code</label>
+            <label className="block text-sm font-medium text-gray-700">Postal Code</label>
             <input
               type="text"
-              value={form.zip}
-              onChange={(e) => updateField('zip', e.target.value)}
+              value={form.postalCode}
+              onChange={(e) => updateField('postalCode', e.target.value)}
               className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
             />
           </div>
@@ -444,32 +580,142 @@ const LeadForm: React.FC = () => {
           </div>
         </div>
 
+        {/* Business Information Section */}
         <hr className="my-6" />
-        <h2 className="text-lg font-semibold text-gray-900 mb-3">Description Information</h2>
-        <div>
-          <label className="block text-sm font-medium text-gray-700">Description</label>
-          <textarea
-            rows={4}
-            value={form.description}
-            onChange={(e) => updateField('description', e.target.value)}
-            className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
-          />
+        <h3 className="text-md font-semibold text-gray-900 mb-4">Business Information</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Lead Source</label>
+            <select
+              value={form.leadSource}
+              onChange={(e) => updateField('leadSource', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            >
+              {leadSourceOptions.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Status</label>
+            <select
+              value={form.status}
+              onChange={(e) => updateField('status', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            >
+              {leadStatusOptions.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Industry</label>
+            <select
+              value={form.industry}
+              onChange={(e) => updateField('industry', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            >
+              {industryOptions.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Priority</label>
+            <select
+              value={form.priority}
+              onChange={(e) => updateField('priority', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            >
+              {priorityOptions.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Currency</label>
+            <select
+              value={form.currency}
+              onChange={(e) => updateField('currency', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            >
+              {currencyOptions.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Additional Information Section */}
+        <hr className="my-6" />
+        <h3 className="text-md font-semibold text-gray-900 mb-4">Additional Information</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Activity Time</label>
+            <input
+              type="datetime-local"
+              value={form.activityTime}
+              onChange={(e) => updateField('activityTime', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Date of Birth</label>
+            <input
+              type="date"
+              value={form.dateOfBirth}
+              onChange={(e) => updateField('dateOfBirth', e.target.value)}
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+            />
+          </div>
+
+          <div className="flex items-center space-x-4">
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="private"
+                checked={form.private}
+                onChange={(e) => setForm(prev => ({ ...prev, private: e.target.checked }))}
+                className="h-4 w-4 text-red-600 focus:ring-red-500 border-gray-300 rounded"
+              />
+              <label htmlFor="private" className="ml-2 block text-sm text-gray-900">
+                Private
+              </label>
+            </div>
+
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="emailOptOut"
+                checked={form.emailOptOut}
+                onChange={(e) => setForm(prev => ({ ...prev, emailOptOut: e.target.checked }))}
+                className="h-4 w-4 text-red-600 focus:ring-red-500 border-gray-300 rounded"
+              />
+              <label htmlFor="emailOptOut" className="ml-2 block text-sm text-gray-900">
+                Email Opt Out
+              </label>
+            </div>
+          </div>
         </div>
 
         <div className="mt-6 flex items-center gap-3">
           <button
             type="submit"
-            className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition"
+            disabled={isSubmitting || profileLoading}
+            className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Save
+            {isSubmitting ? 'Saving...' : 'Save Lead'}
           </button>
           <button
             type="button"
-            onClick={() => {
-              setForm(defaultState);
-              setErrors({});
-            }}
-            className="px-4 py-2 rounded border bg-white hover:bg-gray-50"
+            onClick={handleFormReset}
+            disabled={isSubmitting}
+            className="px-4 py-2 rounded border bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Cancel
           </button>

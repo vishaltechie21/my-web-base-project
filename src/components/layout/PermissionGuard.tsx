@@ -1,0 +1,56 @@
+import { ReactNode } from 'react'
+import { usePermissions } from './PermissionProvider'
+import type { SuperAdminPermission } from '../../types/user'
+
+interface PermissionGuardProps {
+  permission: SuperAdminPermission
+  children: ReactNode
+  fallback?: ReactNode
+}
+
+export function PermissionGuard({ permission, children, fallback }: PermissionGuardProps) {
+  const { hasPermission, isLoading } = usePermissions()
+
+  if (isLoading) {
+    return <div className="text-center py-4">Loading...</div>
+  }
+
+  if (!hasPermission(permission)) {
+    return fallback || (
+      <div className="text-center py-8">
+        <div className="text-red-600 font-medium">Access Denied</div>
+        <div className="text-sm text-slate-600 mt-1">
+          You don't have permission to access this feature
+        </div>
+      </div>
+    )
+  }
+
+  return <>{children}</>
+}
+
+interface ActionButtonProps {
+  permission: SuperAdminPermission
+  children: ReactNode
+  onClick?: () => void
+  disabled?: boolean
+  className?: string
+}
+
+export function ActionButton({ permission, children, onClick, disabled, className }: ActionButtonProps) {
+  const { hasPermission } = usePermissions()
+
+  if (!hasPermission(permission)) {
+    return null
+  }
+
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={className}
+    >
+      {children}
+    </button>
+  )
+}
