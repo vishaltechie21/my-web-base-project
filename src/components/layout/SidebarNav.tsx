@@ -71,7 +71,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         {!collapsed && leadsOpen && (
           <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
             <NavItem to="/leads" icon={<i className="fa-solid fa-folder" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
-            <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+            {/* Hide Create Lead for administrators */}
+            {profile?.role !== 'administrator' && (
+              <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+            )}
           </div>
         )}
       </div>
