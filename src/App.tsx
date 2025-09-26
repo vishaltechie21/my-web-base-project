@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './components/layout/AuthProvider'
 import { PermissionProvider } from './components/layout/PermissionProvider'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import AppLayout from './components/layout/AppLayout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -20,9 +21,10 @@ import Users from './pages/team/Users'
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <PermissionProvider>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <PermissionProvider>
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/login" element={<Login />} />
@@ -47,8 +49,9 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
-        </PermissionProvider>
-      </AuthProvider>
-    </BrowserRouter>
+          </PermissionProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   )
 }
