@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import { hashPassword, generateTempPassword } from '../utils/hash'
 import type { Database } from '../../supabase/types/database.types'
+import type { SuperAdminPermission } from '../types/user'
+import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../utils/permissions'
 
 type SuperAdminForm = {
   name: string
   email: string
   password: string
+  permissions: SuperAdminPermission[]
 }
 
 type SubAdminPlan = {
@@ -26,8 +29,13 @@ type PlannedUser = {
 }
 
 export default function AddOrganization() {
-  const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [superAdmin, setSuperAdmin] = useState<SuperAdminForm>({ name: '', email: '', password: '' })
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
+  const [superAdmin, setSuperAdmin] = useState<SuperAdminForm>({ 
+    name: '', 
+    email: '', 
+    password: '', 
+    permissions: [] 
+  })
   const [subAdmins, setSubAdmins] = useState<SubAdminPlan[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [responseMsg, setResponseMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null)
@@ -69,6 +77,10 @@ export default function AddOrganization() {
   }
 
   function canContinueFromStep2(): boolean {
+    return superAdmin.permissions.length > 0
+  }
+
+  function canContinueFromStep3(): boolean {
     if (subAdmins.length === 0) return false
     return subAdmins.every((s) => s.name.trim().length > 1 && s.email.includes('@') && s.password.length >= 8 && s.usersCount >= 0)
   }
@@ -92,6 +104,7 @@ export default function AddOrganization() {
           parent_id: actorId,
           organization_id: superAdminId,
           status: 'active',
+          permissions: superAdmin.permissions,
         })
       if (saErr) throw new Error(saErr.message)
       // update super admin with password hash
@@ -174,7 +187,7 @@ export default function AddOrganization() {
       setCreatedSummary({ superAdminId, subAdmins: createdSubs })
       setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
       setStep(1)
-      setSuperAdmin({ name: '', email: '', password: '' })
+      setSuperAdmin({ name: '', email: '', password: '', permissions: [] })
       setSubAdmins([])
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Something went wrong.'
@@ -191,18 +204,25 @@ export default function AddOrganization() {
       <div className="mt-4 flex flex-wrap gap-2 text-sm">
         <StepBadge label="Super Admin" active={step === 1} done={step > 1} onClick={() => setStep(1)} />
         <StepBadge
-          label="Sub Admins & Users"
+          label="Permissions"
           active={step === 2}
           done={step > 2}
           disabled={!canContinueFromStep1()}
           onClick={() => canContinueFromStep1() && setStep(2)}
         />
         <StepBadge
-          label="Review"
+          label="Sub Admins & Users"
           active={step === 3}
-          done={false}
+          done={step > 3}
           disabled={!canContinueFromStep2()}
           onClick={() => canContinueFromStep2() && setStep(3)}
+        />
+        <StepBadge
+          label="Review"
+          active={step === 4}
+          done={false}
+          disabled={!canContinueFromStep3()}
+          onClick={() => canContinueFromStep3() && setStep(4)}
         />
       </div>
 
@@ -224,6 +244,55 @@ export default function AddOrganization() {
       )}
 
       {step === 2 && (
+        <section className="mt-4 rounded-2xl border bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <h2 className="text-sm font-semibold text-slate-800">Super Admin Permissions</h2>
+          <p className="mt-1 text-xs text-slate-500">Select which permissions to grant to this Super Admin.</p>
+          
+          <div className="mt-4 space-y-3">
+            {getAvailablePermissions().map((permission) => (
+              <label key={permission} className="flex items-start space-x-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={superAdmin.permissions.includes(permission)}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSuperAdmin(prev => ({
+                        ...prev,
+                        permissions: [...prev.permissions, permission]
+                      }))
+                    } else {
+                      setSuperAdmin(prev => ({
+                        ...prev,
+                        permissions: prev.permissions.filter(p => p !== permission)
+                      }))
+                    }
+                  }}
+                  className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-300 rounded"
+                />
+                <div className="flex-1">
+                  <div className="text-sm font-medium text-slate-900">
+                    {permission.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {PERMISSION_DESCRIPTIONS[permission]}
+                  </div>
+                </div>
+              </label>
+            ))}
+          </div>
+          
+          <div className="mt-4 flex justify-between">
+            <button className="rounded-lg px-3 py-2 text-sm font-medium ring-1 ring-inset ring-slate-300 hover:bg-slate-50" onClick={() => setStep(1)}>
+              Back
+            </button>
+            <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" onClick={() => setStep(3)} disabled={!canContinueFromStep2()}>
+              Continue
+            </button>
+          </div>
+        </section>
+      )}
+
+      {step === 3 && (
         <section className="mt-4 rounded-2xl border bg-white p-4 shadow-sm ring-1 ring-slate-200">
           <div className="flex items-center justify-between">
             <div>
@@ -256,8 +325,8 @@ export default function AddOrganization() {
           <div className="mt-4 flex items-center justify-between text-sm">
             <div className="text-slate-600">Totals: {subAdmins.length} sub admins, {totalUsers} users</div>
             <div className="flex gap-2">
-              <button className="rounded-lg px-3 py-2 text-sm font-medium ring-1 ring-inset ring-slate-300 hover:bg-slate-50" onClick={() => setStep(1)}>Back</button>
-              <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" onClick={() => setStep(3)} disabled={!canContinueFromStep2()}>
+              <button className="rounded-lg px-3 py-2 text-sm font-medium ring-1 ring-inset ring-slate-300 hover:bg-slate-50" onClick={() => setStep(2)}>Back</button>
+              <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" onClick={() => setStep(4)} disabled={!canContinueFromStep3()}>
                 Next
               </button>
             </div>
@@ -265,7 +334,7 @@ export default function AddOrganization() {
         </section>
       )}
 
-      {step === 3 && (
+      {step === 4 && (
         <section className="mt-4 rounded-2xl border bg-white p-4 shadow-sm ring-1 ring-slate-200">
           <h2 className="text-sm font-semibold text-slate-700">Confirm & Create</h2>
           {actorRole !== 'administrator' && (
@@ -295,10 +364,19 @@ export default function AddOrganization() {
               </ul>
             </div>
           )}
-          <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="rounded-lg border p-3">
               <div className="text-xs font-medium text-slate-500">Super Admin</div>
               <div className="mt-2 text-sm text-slate-800">{superAdmin.name} — {superAdmin.email}</div>
+            </div>
+            <div className="rounded-lg border p-3">
+              <div className="text-xs font-medium text-slate-500">Permissions</div>
+              <div className="mt-2 text-sm text-slate-800">
+                {superAdmin.permissions.length} permissions selected
+                <div className="text-xs text-slate-500 mt-1">
+                  {superAdmin.permissions.map(p => p.replace(/_/g, ' ')).join(', ')}
+                </div>
+              </div>
             </div>
             <div className="rounded-lg border p-3">
               <div className="text-xs font-medium text-slate-500">Plan</div>
@@ -306,7 +384,7 @@ export default function AddOrganization() {
             </div>
           </div>
           <div className="mt-4 flex items-center justify-between text-sm">
-            <button className="rounded-lg px-3 py-2 font-medium ring-1 ring-inset ring-slate-300 hover:bg-slate-50" onClick={() => setStep(2)}>Back</button>
+            <button className="rounded-lg px-3 py-2 font-medium ring-1 ring-inset ring-slate-300 hover:bg-slate-50" onClick={() => setStep(3)}>Back</button>
             <button className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" onClick={handleSubmit} disabled={submitting || actorRole !== 'administrator'}>
               {submitting ? 'Creating…' : 'Create'}
             </button>

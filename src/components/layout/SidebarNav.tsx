@@ -100,6 +100,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
               <NavItem to="/organizations" icon={<i className="fa-solid fa-folder" aria-hidden></i>} label="View Organizations" onClick={onNavigate} collapsed={collapsed} />
               <NavItem to="/organizations/new" icon={<i className="fa-solid fa-plus" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/super-admin-management" icon={<i className="fa-solid fa-user-shield" aria-hidden></i>} label="Super Admin Management" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>
@@ -127,6 +128,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           </button>
           {!collapsed && teamOpen && (
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
+              <NavItem to="/super-admin-dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
               <NavItem to="/team/sub-admins" icon={<i className="fa-solid fa-user-tie" aria-hidden></i>} label="Sub Admins" onClick={onNavigate} collapsed={collapsed} />
               <NavItem to="/team/users" icon={<i className="fa-solid fa-user" aria-hidden></i>} label="Users" onClick={onNavigate} collapsed={collapsed} />
             </div>
