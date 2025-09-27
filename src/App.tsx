@@ -20,6 +20,7 @@ import SubAdmins from './pages/team/SubAdmins'
 import Users from './pages/team/Users'
 import Integrations from './pages/Integrations'
 import GoogleAdsCallback from './pages/GoogleAdsCallback'
+import MetaAdsCallback from './pages/MetaAdsCallback'
 
 export default function App() {
   return (
@@ -48,6 +49,7 @@ export default function App() {
                 <Route path="/leads/import" element={<ImportLeads />} />
                 <Route path="/integrations" element={<Integrations />} />
                 <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
+                <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />
                 <Route path="/team/sub-admins" element={<SubAdmins />} />
                 <Route path="/team/users" element={<Users />} />
               </Route>

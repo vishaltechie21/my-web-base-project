@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { googleAdsAPI } from '../lib/google-ads-api';
+import { metaAdsAPI } from '../lib/meta-ads-api';
 
 interface AdAccount {
   id: string;
@@ -31,6 +32,7 @@ export default function Integrations() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
+  const [linkingPlatform, setLinkingPlatform] = useState<string | null>(null);
 
   // Load ad accounts and sync logs
   useEffect(() => {
@@ -78,6 +80,7 @@ export default function Integrations() {
 
   const handleLinkGoogleAds = async () => {
     setIsLinking(true);
+    setLinkingPlatform('google_ads');
     setError(null);
 
     try {
@@ -92,6 +95,28 @@ export default function Integrations() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to initiate Google Ads connection');
       setIsLinking(false);
+      setLinkingPlatform(null);
+    }
+  };
+
+  const handleLinkMetaAds = async () => {
+    setIsLinking(true);
+    setLinkingPlatform('meta_ads');
+    setError(null);
+
+    try {
+      // Check if Meta Ads API is properly configured
+      if (!import.meta.env.VITE_META_ADS_CLIENT_ID) {
+        throw new Error('Meta Ads API is not configured. Please contact your administrator.');
+      }
+
+      // Generate OAuth2 URL and redirect
+      const authUrl = metaAdsAPI.generateAuthUrl();
+      window.location.href = authUrl;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to initiate Meta Ads connection');
+      setIsLinking(false);
+      setLinkingPlatform(null);
     }
   };
 
@@ -165,8 +190,15 @@ export default function Integrations() {
           .eq('id', accountId);
       }
 
-      // Fetch leads from Google Ads API
-      const leads = await googleAdsAPI.getLeads(accessToken, account.account_id);
+      // Fetch leads based on platform
+      let leads;
+      if (account.platform === 'google_ads') {
+        leads = await googleAdsAPI.getLeads(accessToken, account.account_id);
+      } else if (account.platform === 'meta_ads') {
+        leads = await metaAdsAPI.getLeads(accessToken, account.account_id);
+      } else {
+        throw new Error(`Unsupported platform: ${account.platform}`);
+      }
       
       // Map and insert leads into CRM
       let importedCount = 0;
@@ -184,16 +216,16 @@ export default function Integrations() {
             city: lead.city,
             country: lead.country,
             postal_code: lead.postalCode,
-            lead_source: 'Google Ads',
+            lead_source: account.platform === 'google_ads' ? 'Google Ads' : 'Meta Ads',
             status: 'New',
             priority: 'Normal',
-            ad_platform: 'google_ads',
+            ad_platform: account.platform,
             ad_campaign_id: lead.campaignId,
             ad_lead_id: lead.leadId,
-            ad_keyword: lead.keyword,
+            ad_keyword: 'keyword' in lead ? lead.keyword || null : null,
             ad_network: lead.adNetwork,
             ad_device: lead.device,
-            ad_click_id: lead.gclid,
+            ad_click_id: 'gclid' in lead ? lead.gclid || lead.leadId : lead.leadId, // Google uses gclid, Meta uses leadId
             created_at: lead.createdTime
           };
 
@@ -397,8 +429,8 @@ export default function Integrations() {
               </button>
             </div>
 
-            {/* Meta Ads - Coming Soon */}
-            <div className="bg-white p-6 rounded-lg shadow border opacity-60">
+            {/* Meta Ads */}
+            <div className="bg-white p-6 rounded-lg shadow border">
               <div className="flex items-center mb-4">
                 <div className="text-3xl mr-3">{getPlatformIcon('meta_ads')}</div>
                 <div>
@@ -408,15 +440,24 @@ export default function Integrations() {
               </div>
               <div className="space-y-3">
                 <div className="text-sm text-slate-600">
-                  <i className="fa-solid fa-clock text-yellow-500 mr-2"></i>
-                  Coming Soon
+                  <i className="fa-solid fa-check text-green-500 mr-2"></i>
+                  Lead form submissions
+                </div>
+                <div className="text-sm text-slate-600">
+                  <i className="fa-solid fa-check text-green-500 mr-2"></i>
+                  Campaign performance data
+                </div>
+                <div className="text-sm text-slate-600">
+                  <i className="fa-solid fa-check text-green-500 mr-2"></i>
+                  Audience insights
                 </div>
               </div>
               <button
-                disabled
-                className="w-full mt-4 bg-gray-400 text-white px-4 py-2 rounded-md cursor-not-allowed"
+                onClick={handleLinkMetaAds}
+                disabled={isLinking && linkingPlatform === 'meta_ads'}
+                className="w-full mt-4 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Coming Soon
+                {isLinking && linkingPlatform === 'meta_ads' ? 'Linking...' : 'Connect Meta Ads'}
               </button>
             </div>
 
