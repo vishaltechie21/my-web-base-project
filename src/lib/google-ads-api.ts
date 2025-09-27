@@ -54,6 +54,11 @@ class GoogleAdsAPI {
     this.clientId = import.meta.env.VITE_GOOGLE_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_GOOGLE_ADS_CLIENT_SECRET || '';
     this.redirectUri = `${window.location.origin}/integrations/google-ads/callback`;
+    
+    // Check if required credentials are present
+    if (!this.clientId || !this.clientSecret) {
+      console.error('Google Ads API credentials not configured');
+    }
   }
 
   /**
