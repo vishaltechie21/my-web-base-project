@@ -1,21 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../../../supabase/lib/supabase'
 import { AuthContext } from './auth-context.tsx'
 import type { AuthContextValue } from './auth-context.tsx'
 import { verifyPassword } from '../../utils/hash'
 
-// Type for our custom session
-type CustomSession = {
+// Unified session type for all users
+type UnifiedSession = {
   user_id: string
   email: string
   role: string
+  name: string
+  status: string
+  permissions?: string[]
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
-  const [user, setUser] = useState<User | null>(null)
-  const [customSession, setCustomSession] = useState<CustomSession | null>(null)
+  const [session, setSession] = useState<UnifiedSession | null>(null)
   const [loading, setLoading] = useState(true)
 
   // Load initial auth state
@@ -24,75 +24,66 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function init() {
       try {
-        // First try to get the Supabase session
-        const { data: { session: supabaseSession }, error: sessionError } = await supabase.auth.getSession()
+        // Check for saved session in localStorage
+        const savedSession = localStorage.getItem('user_session')
         
-        if (sessionError) {
-          console.error('Session error:', sessionError)
-          // Clear any corrupted session data
-          localStorage.removeItem('admin_session')
-          localStorage.removeItem('user_session')
-        }
-        
-        if (supabaseSession) {
-          // We have a valid Supabase session
-          if (isMounted) {
-            try {
-              // Verify if this is an admin user
-              const { data: userData, error: userError } = await supabase
-                .from('users')
-                .select('role')
-                .eq('id', supabaseSession.user.id)
-                .single()
-              
-              if (userError || !userData) {
-                // Session exists but user not found in database - clear session
-                console.warn('User not found in database, clearing session')
-                await supabase.auth.signOut()
-                localStorage.removeItem('admin_session')
-                localStorage.removeItem('user_session')
-                return
-              }
-              
-              setSession(supabaseSession)
-              setUser(supabaseSession.user)
-              
-              if (userData.role === 'administrator') {
-                // Store admin session as backup
-                const adminSession = {
-                  user_id: supabaseSession.user.id,
-                  email: supabaseSession.user.email,
-                  role: 'administrator'
-                }
-                localStorage.setItem('admin_session', JSON.stringify(adminSession))
-              }
-            } catch (error) {
-              console.error('Error verifying user session:', error)
-              // Clear invalid session
-              await supabase.auth.signOut()
-              localStorage.removeItem('admin_session')
+        if (savedSession) {
+          try {
+            const parsed = JSON.parse(savedSession) as UnifiedSession
+            
+            // Validate session by checking if user still exists in database
+            const { data: userData, error: userError } = await supabase
+              .from('users')
+              .select('id, email, name, role, status, permissions')
+              .eq('id', parsed.user_id)
+              .eq('email', parsed.email)
+              .single()
+            
+            if (userError || !userData) {
+              // User not found or invalid - clear session
+              console.warn('User not found in database, clearing session')
               localStorage.removeItem('user_session')
-            }
-          }
-        } else {
-          // No Supabase session, try custom session
-          const savedSession = localStorage.getItem('user_session')
-          if (savedSession) {
-            try {
-              const parsed = JSON.parse(savedSession) as CustomSession
               if (isMounted) {
-                setCustomSession(parsed)
+                setSession(null)
               }
-            } catch (e) {
+            } else if (userData.status !== 'active') {
+              // User is inactive - clear session
+              console.warn('User is inactive, clearing session')
               localStorage.removeItem('user_session')
+              if (isMounted) {
+                setSession(null)
+              }
+            } else {
+              // Valid session - update with fresh data
+              const validSession: UnifiedSession = {
+                user_id: userData.id,
+                email: userData.email,
+                role: userData.role,
+                name: userData.name,
+                status: userData.status,
+                permissions: userData.permissions || []
+              }
+              
+              if (isMounted) {
+                setSession(validSession)
+                // Update localStorage with fresh data
+                localStorage.setItem('user_session', JSON.stringify(validSession))
+              }
+            }
+          } catch (e) {
+            console.error('Error parsing saved session:', e)
+            localStorage.removeItem('user_session')
+            if (isMounted) {
+              setSession(null)
             }
           }
         }
       } catch (e) {
         console.error('Error initializing auth:', e)
-        // Clear any corrupted data on error
-        localStorage.removeItem('admin_session')
         localStorage.removeItem('user_session')
+        if (isMounted) {
+          setSession(null)
+        }
       } finally {
         if (isMounted) {
           setLoading(false)
@@ -102,61 +93,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     init()
 
-    // Listen for Supabase auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, newSession) => {
-      if (event === 'SIGNED_IN') {
-        setSession(newSession)
-        setUser(newSession?.user ?? null)
-        
-        // If this is an admin, store backup session
-        if (newSession?.user) {
-          const { data: userData } = await supabase
-            .from('users')
-            .select('role')
-            .eq('id', newSession.user.id)
-            .single()
-          
-          if (userData?.role === 'administrator') {
-            const adminSession = {
-              user_id: newSession.user.id,
-              email: newSession.user.email,
-              role: 'administrator'
-            }
-            localStorage.setItem('admin_session', JSON.stringify(adminSession))
-          }
-        }
-      } else if (event === 'SIGNED_OUT') {
-        setSession(null)
-        setUser(null)
-        setCustomSession(null)
-        localStorage.removeItem('user_session')
-        localStorage.removeItem('admin_session')
-      }
-    })
-
     return () => {
-      subscription.unsubscribe()
       isMounted = false
     }
   }, [])
 
   const value = useMemo<AuthContextValue>(() => {
     // Determine auth state and role
-    const isAuthenticated = !!(session || customSession)
-    const currentRole = session?.user ? 'administrator' : customSession?.role ?? null
+    const isAuthenticated = !!session
+    const currentRole = session?.role ?? null
 
     return {
-      session,
-      user,
+      session: session ? {
+        user: {
+          id: session.user_id,
+          email: session.email,
+          user_metadata: {
+            name: session.name,
+            role: session.role
+          }
+        } as any
+      } : null,
+      user: session ? {
+        id: session.user_id,
+        email: session.email,
+        user_metadata: {
+          name: session.name,
+          role: session.role
+        }
+      } as any : null,
       loading,
       isAuthenticated,
       currentRole,
       async signInWithPassword({ email, password }: { email: string; password: string }) {
         try {
-          // First check if user exists in users table
+          // Get user from users table
           const { data: userData, error: userError } = await supabase
             .from('users')
-            .select('id, email, password_hash, role')
+            .select('id, email, name, password_hash, role, status, permissions')
             .eq('email', email)
             .single()
           
@@ -164,57 +138,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return { error: 'User not found' }
           }
 
-          // For administrator, use Supabase auth with session persistence
-          if (userData.role === 'administrator') {
-            const { error } = await supabase.auth.signInWithPassword({
-              email,
-              password
-            })
-            if (error) return { error: error.message }
-            
-            // Store admin data in localStorage as backup
-            const adminSession = {
-              user_id: userData.id,
-              email: userData.email,
-              role: userData.role
-            }
-            localStorage.setItem('admin_session', JSON.stringify(adminSession))
-            
-            return { role: 'administrator' }
+          // Check if user is active
+          if (userData.status !== 'active') {
+            return { error: 'Account is inactive' }
           }
 
-          // For other roles, verify password using our hash utility
+          // Verify password using our hash utility
           const isValid = await verifyPassword(password, userData.password_hash)
           
           if (!isValid) {
             return { error: 'Invalid password' }
           }
 
-          // Create a custom session for non-admin users
-          const newCustomSession = {
+          // Create unified session for all users
+          const newSession: UnifiedSession = {
             user_id: userData.id,
             email: userData.email,
-            role: userData.role
+            role: userData.role,
+            name: userData.name,
+            status: userData.status,
+            permissions: userData.permissions || []
           }
           
           // Update state and store in localStorage
-          setCustomSession(newCustomSession)
-          localStorage.setItem('user_session', JSON.stringify(newCustomSession))
+          setSession(newSession)
+          localStorage.setItem('user_session', JSON.stringify(newSession))
           
           return { role: userData.role }
         } catch (err) {
+          console.error('Login error:', err)
           return { error: 'Login failed. Please try again.' }
         }
       },
       async signOut() {
-        setCustomSession(null)
+        setSession(null)
         localStorage.removeItem('user_session')
-        localStorage.removeItem('admin_session')
-        await supabase.auth.signOut()
       },
     }
-  }, [session, user, loading, customSession])
+  }, [session, loading])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
-

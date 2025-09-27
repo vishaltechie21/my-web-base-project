@@ -2,11 +2,9 @@ import { Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import { useEffect, useState } from 'react'
 import SidebarNav from './SidebarNav'
-import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 
 // Nav items rendered via SidebarNav
-
 export default function AppLayout() {
   const { signOut } = useAuth()
   const navigate = useNavigate()
@@ -17,38 +15,18 @@ export default function AppLayout() {
   useEffect(() => {
     let isMounted = true
     ;(async () => {
-      // Get user session from localStorage for non-admin users
+      // Get user session from localStorage (unified for all users)
       const savedSession = localStorage.getItem('user_session')
       if (savedSession) {
         try {
           const parsed = JSON.parse(savedSession)
-          const { data } = await supabase
-            .from('users')
-            .select('name, role')
-            .eq('id', parsed.user_id)
-            .single()
-          if (isMounted && data) {
-            setUserData({ name: data.name, role: data.role })
+          if (isMounted) {
+            setUserData({ name: parsed.name, role: parsed.role })
           }
         } catch (e) {
+          console.error('Error parsing session:', e)
           localStorage.removeItem('user_session')
-          console.warn('Invalid session data cleared:', e)
         }
-        return
-      }
-
-      // For admin users, get from Supabase auth
-      const { data: authData } = await supabase.auth.getUser()
-      if (!authData.user?.id) return
-      
-      const { data } = await supabase
-        .from('users')
-        .select('name, role')
-        .eq('id', authData.user.id)
-        .single()
-      
-      if (isMounted && data) {
-        setUserData({ name: data.name, role: data.role })
       }
     })()
     return () => {
