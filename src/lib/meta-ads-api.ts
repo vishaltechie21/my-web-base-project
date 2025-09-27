@@ -48,7 +48,6 @@ class MetaAdsAPI {
   private clientId: string;
   private clientSecret: string;
   private redirectUri: string;
-  private apiVersion: string = 'v18.0';
 
   constructor() {
     // These should be environment variables in production
@@ -70,7 +69,7 @@ class MetaAdsAPI {
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
       response_type: 'code',
-      scope: 'ads_management,ads_read,leads_retrieval',
+      scope: 'public_profile,email,ads_management,ads_read,leads_retrieval,business_management',
       state: this.generateState()
     });
 
@@ -180,7 +179,7 @@ class MetaAdsAPI {
    * Get lead form submissions (conversions) for a specific account
    * Note: This requires proper lead form setup in Meta Ads Manager
    */
-  async getLeads(accessToken: string, accountId: string, startDate?: string, endDate?: string): Promise<MetaAdsLead[]> {
+  async getLeads(_accessToken: string, _accountId: string, _startDate?: string, _endDate?: string): Promise<MetaAdsLead[]> {
     // For now, return mock data since lead form submissions require
     // proper lead form setup in Meta Ads Manager
     // In production, you would query the leads endpoint
