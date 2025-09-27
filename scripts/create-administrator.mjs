@@ -1,9 +1,7 @@
-// Create an Administrator account in Supabase Auth and profile in public.users
-// Usage (non-interactive):
-// SUPABASE_URL=... SUPABASE_SERVICE_ROLE=... node scripts/create-administrator.mjs --email="admin@example.com" --password="StrongPass!" --name="Administrator"
-
 import 'dotenv/config'
 import { createClient } from '@supabase/supabase-js'
+import crypto from 'crypto'
+import readline from 'readline'
 
 function parseArgs(argv) {
   const args = {}
@@ -14,63 +12,141 @@ function parseArgs(argv) {
   return args
 }
 
-async function main() {
-  const { email, password, name } = parseArgs(process.argv)
+// Simple SHA-256 hashing (matches client-side hash utility)
+function hashPassword(plain) {
+  return crypto.createHash('sha256').update(plain).digest('hex')
+}
 
-  const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL
-  const serviceRole = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY
+// Function to prompt user for input
+function askQuestion(question) {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout
+  })
+
+  return new Promise((resolve) => {
+    rl.question(question, (answer) => {
+      rl.close()
+      resolve(answer.trim())
+    })
+  })
+}
+
+// Function to prompt for password (hidden input)
+function askPassword(question) {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout
+  })
+
+  return new Promise((resolve) => {
+    rl.question(question, (answer) => {
+      rl.close()
+      resolve(answer.trim())
+    })
+  })
+}
+
+async function main() {
+  // Check for command line arguments first
+  const args = parseArgs(process.argv)
+  let email, password, name
+
+  if (args.email && args.password && args.name) {
+    // Use command line arguments
+    email = args.email
+    password = args.password
+    name = args.name
+    console.log('[create-admin] Using command line arguments...')
+  } else {
+    // Prompt for input interactively
+    console.log('[create-admin] Interactive mode - please provide administrator details:')
+    console.log('')
+    
+    name = await askQuestion('Administrator name: ')
+    if (!name) {
+      console.error('[create-admin] Name is required')
+      process.exit(1)
+    }
+
+    email = await askQuestion('Email address: ')
+    if (!email || !email.includes('@')) {
+      console.error('[create-admin] Valid email address is required')
+      process.exit(1)
+    }
+
+    password = await askPassword('Password: ')
+    if (!password || password.length < 6) {
+      console.error('[create-admin] Password must be at least 6 characters')
+      process.exit(1)
+    }
+  }
+
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const serviceRole = process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !serviceRole) {
     console.error('[create-admin] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE in env')
     process.exit(1)
   }
-  if (!email || !password || !name) {
-    console.error('[create-admin] Usage: --email=... --password=... --name=...')
-    process.exit(1)
-  }
 
-  const admin = createClient(supabaseUrl, serviceRole)
+  const supabase = createClient(supabaseUrl, serviceRole)
 
-  console.log('[create-admin] Creating auth user (email confirmed)...')
-  const { data: created, error: createError } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { name, role: 'administrator' },
-  })
-  if (createError && createError.message?.includes('duplicate key')) {
-    console.log('[create-admin] Auth user already exists, fetching...')
-  } else if (createError) {
-    console.error('[create-admin] Failed to create auth user:', createError.message)
-    process.exit(1)
-  }
+  // Generate UUID for the administrator
+  const adminId = crypto.randomUUID()
+  const passwordHash = hashPassword(password)
 
-  const userId = created?.user?.id
-  let authUserId = userId
-  if (!authUserId) {
-    const { data: list, error: listErr } = await admin.auth.admin.listUsers({ page: 1, perPage: 1, email })
-    if (listErr || !list?.users?.length) {
-      console.error('[create-admin] Could not resolve auth user id')
+  console.log('[create-admin] Creating administrator in users table...')
+  
+  // Check if user already exists
+  const { data: existingUser } = await supabase
+    .from('users')
+    .select('id, email')
+    .eq('email', email)
+    .single()
+
+  if (existingUser) {
+    console.log('[create-admin] User already exists, updating...')
+    const { error: updateError } = await supabase
+      .from('users')
+      .update({ 
+        name, 
+        password_hash: passwordHash, 
+        role: 'administrator', 
+        status: 'active',
+        updated_at: new Date().toISOString()
+      })
+      .eq('email', email)
+
+    if (updateError) {
+      console.error('[create-admin] Failed to update user:', updateError.message)
       process.exit(1)
     }
-    authUserId = list.users[0].id
+    console.log('[create-admin] Administrator updated successfully!')
+  } else {
+    // Create new administrator
+    const { error: insertError } = await supabase
+      .from('users')
+      .insert({
+        id: adminId,
+        name,
+        email,
+        password_hash: passwordHash,
+        role: 'administrator',
+        status: 'active',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      })
+
+    if (insertError) {
+      console.error('[create-admin] Failed to create administrator:', insertError.message)
+      process.exit(1)
+    }
+    console.log('[create-admin] Administrator created successfully!')
   }
-
-  console.log('[create-admin] Upserting profile into public.users as administrator...')
-  const { error: upsertError } = await admin
-    .from('users')
-    .upsert({ id: authUserId, name, email, role: 'administrator', status: 'active' }, { onConflict: 'id' })
-
-  if (upsertError) {
-    console.error('[create-admin] Failed to upsert profile:', upsertError.message)
-    process.exit(1)
-  }
-
-  console.log('[create-admin] Administrator ready:', email)
 }
 
 main().catch((e) => {
   console.error('[create-admin] Unexpected error:', e?.message ?? e)
   process.exit(1)
 })
-

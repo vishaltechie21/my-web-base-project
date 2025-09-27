@@ -252,7 +252,66 @@ git commit -m "feat: implement lead assignment functionality"
 git push origin feature/lead-assignment
 ```
 
+## 🔗 Webhook Server
+
+The project includes a dedicated webhook server for Google Ads integration located in the `webhook-server/` directory.
+
+### Webhook Server Features
+- **Google Ads Lead Processing** - Automatically processes leads from Google Ads campaigns
+- **Database Integration** - Stores leads directly in the CRM database
+- **Multiple Data Formats** - Supports various Google Ads webhook payload formats
+- **Data Validation** - Validates and sanitizes incoming lead data
+- **Error Handling** - Comprehensive error handling and logging
+
+### Quick Start (Webhook Server)
+```bash
+cd webhook-server
+npm install
+npm start
+```
+
+### Deployment
+- **Render** (Recommended for webhook server)
+
+See `webhook-server/README.md` and `webhook-server/WEBHOOK_DEPLOYMENT.md` for detailed instructions.
+
 ## 🚀 Deployment
+
+### Docker Deployment (Recommended)
+
+#### Prerequisites
+- Docker and Docker Compose installed
+- Environment variables configured
+
+#### Quick Start with Docker
+```bash
+# Copy environment variables
+cp .env.example .env
+# Edit .env with your actual values
+
+# Build and start all services
+docker-compose up --build
+
+# Run in background
+docker-compose up -d --build
+```
+
+#### Services Included
+- **Web App**: `http://localhost:5173` (React CRM)
+- **Webhook Server**: `http://localhost:3001` (Google Ads webhook)
+
+#### Environment Variables
+Create `.env` file with:
+```env
+# Main App
+VITE_SUPABASE_URL=your_supabase_url
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+VITE_APP_URL=http://localhost:5173
+
+# Webhook Server
+SUPABASE_URL=your_supabase_url
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+```
 
 ### Production Build
 ```bash
@@ -260,8 +319,9 @@ npm run build
 ```
 
 ### Deployment Options
-1. **Vercel** (Recommended for React apps)
-2. **AWS with Docker**
+1. **Docker Compose** (Recommended - includes webhook server)
+2. **Vercel** (React app only)
+3. **AWS with Docker**
 
 
 **Ready to start building?** 🚀

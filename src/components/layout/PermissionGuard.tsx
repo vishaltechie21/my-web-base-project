@@ -1,4 +1,4 @@
-import { ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { usePermissions } from './PermissionProvider'
 import type { SuperAdminPermission } from '../../types/user'
 

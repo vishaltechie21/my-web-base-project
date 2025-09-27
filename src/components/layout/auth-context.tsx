@@ -1,9 +1,8 @@
 import { createContext, useContext } from 'react'
-import type { Session, User } from '@supabase/supabase-js'
 
 export type AuthContextValue = {
-  session: Session | null
-  user: User | null
+  session: { user: { id: string; email: string; user_metadata: { name: string; role: string } } } | null
+  user: { id: string; email: string; user_metadata: { name: string; role: string } } | null
   loading: boolean
   isAuthenticated: boolean
   currentRole: string | null
@@ -18,5 +17,3 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider')
   return ctx
 }
-
-

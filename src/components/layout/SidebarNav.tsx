@@ -75,8 +75,19 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {profile?.role !== 'administrator' && (
               <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
             )}
+            <NavItem to="/leads/import" icon={<i className="fa-solid fa-file-import" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
           </div>
         )}
+      </div>
+
+      {/* Integrations Section */}
+      <div>
+        {!collapsed && (
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Integrations</div>
+        )}
+        <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
+          <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
+        </div>
       </div>
 
       {/* Collapsible Organizations Section - Only shown to administrators */}

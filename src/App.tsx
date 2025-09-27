@@ -18,6 +18,8 @@ import LeadForm from './pages/Lead/LeadForm'
 import ImportLeads from './pages/Lead/ImportLeads'
 import SubAdmins from './pages/team/SubAdmins'
 import Users from './pages/team/Users'
+import Integrations from './pages/Integrations'
+import GoogleAdsCallback from './pages/GoogleAdsCallback'
 
 export default function App() {
   return (
@@ -25,30 +27,32 @@ export default function App() {
       <BrowserRouter>
         <AuthProvider>
           <PermissionProvider>
-          <Routes>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/login" element={<Login />} />
-            <Route
-              element={
-                <ProtectedRoute>
-                  <AppLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/leads" element={<Leads />} />
-              <Route path="/organizations" element={<Organizations />} />
-              <Route path="/organizations/new" element={<AddOrganization />} />
-              <Route path="/super-admin-management" element={<SuperAdminManagement />} />
-              <Route path="/super-admin-dashboard" element={<SuperAdminDashboard />} />
-              <Route path="/leads/new" element={<CreateLead />} />
-              <Route path="/leads/create-form" element={<LeadForm />} />
-              <Route path="/leads/import" element={<ImportLeads />} />
-              <Route path="/team/sub-admins" element={<SubAdmins />} />
-              <Route path="/team/users" element={<Users />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
+            <Routes>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/login" element={<Login />} />
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <AppLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/leads" element={<Leads />} />
+                <Route path="/organizations" element={<Organizations />} />
+                <Route path="/organizations/new" element={<AddOrganization />} />
+                <Route path="/super-admin-management" element={<SuperAdminManagement />} />
+                <Route path="/super-admin-dashboard" element={<SuperAdminDashboard />} />
+                <Route path="/leads/new" element={<CreateLead />} />
+                <Route path="/leads/create-form" element={<LeadForm />} />
+                <Route path="/leads/import" element={<ImportLeads />} />
+                <Route path="/integrations" element={<Integrations />} />
+                <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
+                <Route path="/team/sub-admins" element={<SubAdmins />} />
+                <Route path="/team/users" element={<Users />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
           </PermissionProvider>
         </AuthProvider>
       </BrowserRouter>

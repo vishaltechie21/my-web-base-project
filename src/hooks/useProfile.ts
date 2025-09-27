@@ -13,7 +13,7 @@ export function useProfile() {
       try {
         setLoading(true)
         
-        // First try to get custom session for non-admin users
+        // Get user ID from unified session
         const savedSession = localStorage.getItem('user_session')
         let userId: string | null = null
         
@@ -22,14 +22,9 @@ export function useProfile() {
             const parsed = JSON.parse(savedSession)
             userId = parsed.user_id
           } catch (e) {
+            console.error('Error parsing session:', e)
             localStorage.removeItem('user_session')
           }
-        }
-
-        // If no custom session, try Supabase auth
-        if (!userId) {
-          const { data: auth } = await supabase.auth.getUser()
-          userId = auth.user?.id
         }
 
         if (!userId) {
@@ -44,12 +39,17 @@ export function useProfile() {
           .select('*')
           .eq('id', userId)
           .limit(1)
-        if (qErr) throw qErr
+        
+        if (qErr) {
+          console.error('Database error:', qErr)
+          throw qErr
+        }
         
         const profile = (rows?.[0] as unknown as CrmUserProfile) ?? null
         console.log('Current user profile:', profile) // Debug log
         setData(profile)
       } catch (e) {
+        console.error('Profile loading error:', e)
         setError(e instanceof Error ? e.message : 'Failed to load profile')
       } finally {
         if (mounted) setLoading(false)
@@ -62,5 +62,3 @@ export function useProfile() {
 
   return { data, loading, error }
 }
-
-
