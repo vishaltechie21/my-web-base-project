@@ -276,7 +276,7 @@ class GoogleAdsAPI {
    * Note: This is a simplified version. In production, you'd need to set up
    * conversion tracking and use the appropriate API endpoints.
    */
-  async getLeads(accessToken: string, customerId: string, startDate?: string, endDate?: string): Promise<GoogleAdsLead[]> {
+  async getLeads(_accessToken: string, _customerId: string, _startDate?: string, _endDate?: string): Promise<GoogleAdsLead[]> {
     // For now, return mock data since lead form submissions require
     // proper conversion tracking setup in Google Ads
     // In production, you would query the conversions table
