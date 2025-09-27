@@ -2,11 +2,15 @@
   "name": "google-ads-webhook-server",
   "version": "1.0.0",
   "description": "Express webhook server for Google Ads leads integration",
-  "main": "webhook-server.js",
+  "main": "webhook.js",
   "scripts": {
-    "start": "node webhook-server.js",
-    "dev": "nodemon webhook-server.js",
+    "start": "node webhook.js",
+    "dev": "nodemon webhook.js",
     "test": "node test-webhook.js"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
   },
   "dependencies": {
     "express": "^4.18.2",

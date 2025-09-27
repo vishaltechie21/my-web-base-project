@@ -252,6 +252,29 @@ git commit -m "feat: implement lead assignment functionality"
 git push origin feature/lead-assignment
 ```
 
+## 🔗 Webhook Server
+
+The project includes a dedicated webhook server for Google Ads integration located in the `webhook-server/` directory.
+
+### Webhook Server Features
+- **Google Ads Lead Processing** - Automatically processes leads from Google Ads campaigns
+- **Database Integration** - Stores leads directly in the CRM database
+- **Multiple Data Formats** - Supports various Google Ads webhook payload formats
+- **Data Validation** - Validates and sanitizes incoming lead data
+- **Error Handling** - Comprehensive error handling and logging
+
+### Quick Start (Webhook Server)
+```bash
+cd webhook-server
+npm install
+npm start
+```
+
+### Deployment
+- **Render** (Recommended for webhook server)
+
+See `webhook-server/README.md` and `webhook-server/WEBHOOK_DEPLOYMENT.md` for detailed instructions.
+
 ## 🚀 Deployment
 
 ### Production Build
