@@ -21,6 +21,8 @@ import Users from './pages/team/Users'
 import Integrations from './pages/Integrations'
 import GoogleAdsCallback from './pages/GoogleAdsCallback'
 import MetaAdsCallback from './pages/MetaAdsCallback'
+import LinkedInAdsCallback from './pages/LinkedInAdsCallback'
+import XAdsCallback from './pages/XAdsCallback'
 
 export default function App() {
   return (
@@ -47,9 +49,11 @@ export default function App() {
                 <Route path="/leads/new" element={<CreateLead />} />
                 <Route path="/leads/create-form" element={<LeadForm />} />
                 <Route path="/leads/import" element={<ImportLeads />} />
-                <Route path="/integrations" element={<Integrations />} />
-                <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
-                <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />
+            <Route path="/integrations" element={<Integrations />} />
+            <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
+            <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />
+            <Route path="/integrations/linkedin-ads/callback" element={<LinkedInAdsCallback />} />
+            <Route path="/integrations/x-ads/callback" element={<XAdsCallback />} />
                 <Route path="/team/sub-admins" element={<SubAdmins />} />
                 <Route path="/team/users" element={<Users />} />
               </Route>
