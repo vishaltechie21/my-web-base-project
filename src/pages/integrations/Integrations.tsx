@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../supabase/lib/supabase';
-import { useProfile } from '../hooks/useProfile';
-import { googleAdsAPI } from '../lib/google-ads-api';
-import { metaAdsAPI } from '../lib/meta-ads-api';
-import { linkedinAdsAPI } from '../lib/linkedin-ads-api';
-import { xAdsAPI } from '../lib/x-ads-api';
+import { supabase } from '../../../supabase/lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
+import { googleAdsAPI } from '../../lib/google-ads-api';
+import { metaAdsAPI } from '../../lib/meta-ads-api';
+import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
+import { xAdsAPI } from '../../lib/x-ads-api';
 
 interface AdAccount {
   id: string;

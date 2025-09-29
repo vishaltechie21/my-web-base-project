@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
-import type { Database } from '../../supabase/types/database.types'
+import { supabase } from '../../../supabase/lib/supabase'
+import type { Database } from '../../../supabase/types/database.types'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 

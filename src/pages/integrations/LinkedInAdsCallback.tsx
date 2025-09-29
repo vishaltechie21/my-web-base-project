@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../supabase/lib/supabase';
-import { useProfile } from '../hooks/useProfile';
-import { metaAdsAPI } from '../lib/meta-ads-api';
+import { supabase } from '../../../supabase/lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
+import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 
-export default function MetaAdsCallback() {
+export default function LinkedInAdsCallback() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { data: user, loading: profileLoading } = useProfile();
@@ -27,7 +27,7 @@ export default function MetaAdsCallback() {
       const error = searchParams.get('error');
       // const state = searchParams.get('state'); // TODO: Implement state validation for security
 
-      console.log('Meta OAuth callback received:', { code: !!code, error });
+      console.log('LinkedIn OAuth callback received:', { code: !!code, error });
 
       if (error) {
         throw new Error(`OAuth error: ${error}`);
@@ -44,21 +44,16 @@ export default function MetaAdsCallback() {
 
       console.log('Exchanging code for tokens...');
       // Exchange code for tokens
-      const tokens = await metaAdsAPI.exchangeCodeForTokens(code);
+      const tokens = await linkedinAdsAPI.exchangeCodeForTokens(code);
       console.log('Tokens received:', { hasAccessToken: !!tokens.access_token });
 
-      // Get long-lived token
-      console.log('Getting long-lived token...');
-      const longLivedTokens = await metaAdsAPI.getLongLivedToken(tokens.access_token);
-      console.log('Long-lived token received:', { hasAccessToken: !!longLivedTokens.access_token });
-
-      // Get Meta Ads accounts
-      console.log('Fetching Meta Ads accounts...');
-      const accounts = await metaAdsAPI.getAccounts(longLivedTokens.access_token);
+      // Get LinkedIn Ads accounts
+      console.log('Fetching LinkedIn Ads accounts...');
+      const accounts = await linkedinAdsAPI.getAccounts(tokens.access_token);
       console.log('Accounts received:', accounts.length);
 
       if (accounts.length === 0) {
-        throw new Error('No Meta Ads accounts found');
+        throw new Error('No LinkedIn Ads accounts found');
       }
 
       // For now, we'll link the first account
@@ -71,17 +66,17 @@ export default function MetaAdsCallback() {
         .from('ad_accounts')
         .insert({
           user_id: user.id,
-          platform: 'meta_ads',
+          platform: 'linkedin_ads',
           account_id: account.accountId,
           account_name: account.accountName,
-          refresh_token: longLivedTokens.access_token, // Meta uses long-lived tokens
-          access_token: longLivedTokens.access_token,
-          token_expires_at: new Date(Date.now() + longLivedTokens.expires_in * 1000).toISOString(),
+          refresh_token: tokens.access_token, // LinkedIn uses access tokens
+          access_token: tokens.access_token,
+          token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
           platform_data: {
-            business_id: account.businessId,
             currency: account.currency,
             timezone: account.timezone,
-            account_type: account.accountType
+            account_type: account.type,
+            status: account.status
           }
         });
 
@@ -99,7 +94,7 @@ export default function MetaAdsCallback() {
       }, 2000);
 
     } catch (err) {
-      console.error('Meta OAuth callback error:', err);
+      console.error('LinkedIn OAuth callback error:', err);
       setError(err instanceof Error ? err.message : 'Unknown error occurred');
       setStatus('error');
     }
@@ -111,7 +106,7 @@ export default function MetaAdsCallback() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <h2 className="text-xl font-semibold text-slate-800 mb-2">
-            {profileLoading ? 'Loading user profile...' : 'Connecting to Meta Ads'}
+            {profileLoading ? 'Loading user profile...' : 'Connecting to LinkedIn Ads'}
           </h2>
           <p className="text-slate-600">
             {profileLoading ? 'Please wait while we load your profile...' : 'Please wait while we set up your account...'}
@@ -152,7 +147,7 @@ export default function MetaAdsCallback() {
           </div>
           <h2 className="text-xl font-semibold text-green-800 mb-2">Successfully Connected!</h2>
           <p className="text-green-600 mb-4">
-            Your Meta Ads account has been linked successfully. You'll be redirected to the integrations page shortly.
+            Your LinkedIn Ads account has been linked successfully. You'll be redirected to the integrations page shortly.
           </p>
           <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600 mx-auto"></div>
         </div>
@@ -160,3 +155,4 @@ export default function MetaAdsCallback() {
     </div>
   );
 }
+

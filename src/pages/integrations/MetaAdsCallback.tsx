@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../supabase/lib/supabase';
-import { useProfile } from '../hooks/useProfile';
-import { googleAdsAPI } from '../lib/google-ads-api';
+import { supabase } from '../../../supabase/lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
+import { metaAdsAPI } from '../../lib/meta-ads-api';
 
-export default function GoogleAdsCallback() {
+export default function MetaAdsCallback() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { data: user, loading: profileLoading } = useProfile();
@@ -27,7 +27,7 @@ export default function GoogleAdsCallback() {
       const error = searchParams.get('error');
       // const state = searchParams.get('state'); // TODO: Implement state validation for security
 
-      console.log('OAuth callback received:', { code: !!code, error });
+      console.log('Meta OAuth callback received:', { code: !!code, error });
 
       if (error) {
         throw new Error(`OAuth error: ${error}`);
@@ -44,17 +44,26 @@ export default function GoogleAdsCallback() {
 
       console.log('Exchanging code for tokens...');
       // Exchange code for tokens
-      const tokens = await googleAdsAPI.exchangeCodeForTokens(code);
-      console.log('Tokens received:', { hasAccessToken: !!tokens.access_token, hasRefreshToken: !!tokens.refresh_token });
-      
-      // For now, create a mock account since we don't have developer token
-      const mockAccount = {
-        customerId: '123-456-7890',
-        descriptiveName: 'My Google Ads Account',
-        currencyCode: 'USD',
-        timeZone: 'America/New_York',
-        manager: false
-      };
+      const tokens = await metaAdsAPI.exchangeCodeForTokens(code);
+      console.log('Tokens received:', { hasAccessToken: !!tokens.access_token });
+
+      // Get long-lived token
+      console.log('Getting long-lived token...');
+      const longLivedTokens = await metaAdsAPI.getLongLivedToken(tokens.access_token);
+      console.log('Long-lived token received:', { hasAccessToken: !!longLivedTokens.access_token });
+
+      // Get Meta Ads accounts
+      console.log('Fetching Meta Ads accounts...');
+      const accounts = await metaAdsAPI.getAccounts(longLivedTokens.access_token);
+      console.log('Accounts received:', accounts.length);
+
+      if (accounts.length === 0) {
+        throw new Error('No Meta Ads accounts found');
+      }
+
+      // For now, we'll link the first account
+      // In production, you might want to show a selection UI
+      const account = accounts[0];
 
       console.log('Storing account in database...');
       // Store account in database
@@ -62,17 +71,17 @@ export default function GoogleAdsCallback() {
         .from('ad_accounts')
         .insert({
           user_id: user.id,
-          platform: 'google_ads',
-          account_id: mockAccount.customerId,
-          account_name: mockAccount.descriptiveName,
-          refresh_token: tokens.refresh_token,
-          access_token: tokens.access_token,
-          token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+          platform: 'meta_ads',
+          account_id: account.accountId,
+          account_name: account.accountName,
+          refresh_token: longLivedTokens.access_token, // Meta uses long-lived tokens
+          access_token: longLivedTokens.access_token,
+          token_expires_at: new Date(Date.now() + longLivedTokens.expires_in * 1000).toISOString(),
           platform_data: {
-            customer_id: mockAccount.customerId,
-            currency: mockAccount.currencyCode,
-            timezone: mockAccount.timeZone,
-            manager: mockAccount.manager
+            business_id: account.businessId,
+            currency: account.currency,
+            timezone: account.timezone,
+            account_type: account.accountType
           }
         });
 
@@ -90,7 +99,7 @@ export default function GoogleAdsCallback() {
       }, 2000);
 
     } catch (err) {
-      console.error('OAuth callback error:', err);
+      console.error('Meta OAuth callback error:', err);
       setError(err instanceof Error ? err.message : 'Unknown error occurred');
       setStatus('error');
     }
@@ -102,7 +111,7 @@ export default function GoogleAdsCallback() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <h2 className="text-xl font-semibold text-slate-800 mb-2">
-            {profileLoading ? 'Loading user profile...' : 'Connecting to Google Ads'}
+            {profileLoading ? 'Loading user profile...' : 'Connecting to Meta Ads'}
           </h2>
           <p className="text-slate-600">
             {profileLoading ? 'Please wait while we load your profile...' : 'Please wait while we set up your account...'}
@@ -143,7 +152,7 @@ export default function GoogleAdsCallback() {
           </div>
           <h2 className="text-xl font-semibold text-green-800 mb-2">Successfully Connected!</h2>
           <p className="text-green-600 mb-4">
-            Your Google Ads account has been linked successfully. You'll be redirected to the integrations page shortly.
+            Your Meta Ads account has been linked successfully. You'll be redirected to the integrations page shortly.
           </p>
           <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600 mx-auto"></div>
         </div>
