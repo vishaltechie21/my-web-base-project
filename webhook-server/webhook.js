@@ -192,7 +192,36 @@ app.post('/webhook/google-ads', async (req, res) => {
     // Extract leads from various possible payload structures
     let leads = [];
     
-    if (req.body.leads) {
+    // Handle Google Ads Lead Form Extension format
+    if (req.body.lead_id && req.body.user_column_data) {
+      const googleAdsLead = {
+        lead_id: req.body.lead_id,
+        form_id: req.body.form_id,
+        campaign_id: req.body.campaign_id,
+        adgroup_id: req.body.adgroup_id,
+        creative_id: req.body.creative_id,
+        gcl_id: req.body.gcl_id,
+        google_key: req.body.google_key,
+        is_test: req.body.is_test,
+        api_version: req.body.api_version,
+        // Extract user data from user_column_data
+        firstName: req.body.user_column_data.find(col => col.column_id === 'FULL_NAME')?.string_value?.split(' ')[0],
+        lastName: req.body.user_column_data.find(col => col.column_id === 'FULL_NAME')?.string_value?.split(' ').slice(1).join(' '),
+        email: req.body.user_column_data.find(col => col.column_id === 'EMAIL')?.string_value,
+        phone: req.body.user_column_data.find(col => col.column_id === 'PHONE_NUMBER')?.string_value,
+        city: req.body.user_column_data.find(col => col.column_id === 'CITY')?.string_value,
+        company: req.body.user_column_data.find(col => col.column_name === 'Company')?.string_value,
+        jobTitle: req.body.user_column_data.find(col => col.column_name === 'Job Title')?.string_value,
+        leadSource: 'Google Ads Lead Form',
+        campaignId: req.body.campaign_id,
+        adgroupId: req.body.adgroup_id,
+        creativeId: req.body.creative_id,
+        gclid: req.body.gcl_id
+      };
+      leads = [googleAdsLead];
+    }
+    // Handle other formats
+    else if (req.body.leads) {
       leads = req.body.leads;
     } else if (req.body.lead) {
       leads = [req.body.lead];
