@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../supabase/lib/supabase';
-import { useProfile } from '../hooks/useProfile';
-import { linkedinAdsAPI } from '../lib/linkedin-ads-api';
+import { supabase } from '../../../supabase/lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
+import { xAdsAPI } from '../../lib/x-ads-api';
 
-export default function LinkedInAdsCallback() {
+export default function XAdsCallback() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { data: user, loading: profileLoading } = useProfile();
@@ -27,7 +27,7 @@ export default function LinkedInAdsCallback() {
       const error = searchParams.get('error');
       // const state = searchParams.get('state'); // TODO: Implement state validation for security
 
-      console.log('LinkedIn OAuth callback received:', { code: !!code, error });
+      console.log('X OAuth callback received:', { code: !!code, error });
 
       if (error) {
         throw new Error(`OAuth error: ${error}`);
@@ -44,16 +44,16 @@ export default function LinkedInAdsCallback() {
 
       console.log('Exchanging code for tokens...');
       // Exchange code for tokens
-      const tokens = await linkedinAdsAPI.exchangeCodeForTokens(code);
+      const tokens = await xAdsAPI.exchangeCodeForTokens(code);
       console.log('Tokens received:', { hasAccessToken: !!tokens.access_token });
 
-      // Get LinkedIn Ads accounts
-      console.log('Fetching LinkedIn Ads accounts...');
-      const accounts = await linkedinAdsAPI.getAccounts(tokens.access_token);
+      // Get X Ads accounts
+      console.log('Fetching X Ads accounts...');
+      const accounts = await xAdsAPI.getAccounts(tokens.access_token);
       console.log('Accounts received:', accounts.length);
 
       if (accounts.length === 0) {
-        throw new Error('No LinkedIn Ads accounts found');
+        throw new Error('No X Ads accounts found');
       }
 
       // For now, we'll link the first account
@@ -66,10 +66,10 @@ export default function LinkedInAdsCallback() {
         .from('ad_accounts')
         .insert({
           user_id: user.id,
-          platform: 'linkedin_ads',
+          platform: 'x_ads',
           account_id: account.accountId,
           account_name: account.accountName,
-          refresh_token: tokens.access_token, // LinkedIn uses access tokens
+          refresh_token: tokens.refresh_token || tokens.access_token,
           access_token: tokens.access_token,
           token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
           platform_data: {
@@ -94,7 +94,7 @@ export default function LinkedInAdsCallback() {
       }, 2000);
 
     } catch (err) {
-      console.error('LinkedIn OAuth callback error:', err);
+      console.error('X OAuth callback error:', err);
       setError(err instanceof Error ? err.message : 'Unknown error occurred');
       setStatus('error');
     }
@@ -106,7 +106,7 @@ export default function LinkedInAdsCallback() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <h2 className="text-xl font-semibold text-slate-800 mb-2">
-            {profileLoading ? 'Loading user profile...' : 'Connecting to LinkedIn Ads'}
+            {profileLoading ? 'Loading user profile...' : 'Connecting to X Ads'}
           </h2>
           <p className="text-slate-600">
             {profileLoading ? 'Please wait while we load your profile...' : 'Please wait while we set up your account...'}
@@ -147,7 +147,7 @@ export default function LinkedInAdsCallback() {
           </div>
           <h2 className="text-xl font-semibold text-green-800 mb-2">Successfully Connected!</h2>
           <p className="text-green-600 mb-4">
-            Your LinkedIn Ads account has been linked successfully. You'll be redirected to the integrations page shortly.
+            Your X Ads account has been linked successfully. You'll be redirected to the integrations page shortly.
           </p>
           <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600 mx-auto"></div>
         </div>
@@ -155,4 +155,3 @@ export default function LinkedInAdsCallback() {
     </div>
   );
 }
-

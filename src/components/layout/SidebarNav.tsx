@@ -143,8 +143,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && teamOpen && (
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
               <NavItem to="/super-admin-dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/team/sub-admins" icon={<i className="fa-solid fa-user-tie" aria-hidden></i>} label="Sub Admins" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/team/users" icon={<i className="fa-solid fa-user" aria-hidden></i>} label="Users" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/user-management/sub-admins" icon={<i className="fa-solid fa-user-tie" aria-hidden></i>} label="Sub Admins" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/user-management/users" icon={<i className="fa-solid fa-user" aria-hidden></i>} label="Users" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>

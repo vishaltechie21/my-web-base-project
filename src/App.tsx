@@ -4,25 +4,25 @@ import { PermissionProvider } from './components/layout/PermissionProvider'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import AppLayout from './components/layout/AppLayout'
-import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
-import Leads from './pages/Leads'
-import AddOrganization from './pages/AddOrganization'
-import Organizations from './pages/Organizations'
-import SuperAdminManagement from './pages/SuperAdminManagement'
-import SuperAdminDashboard from './pages/SuperAdminDashboard'
+import Login from './pages/auth/Login'
+import Dashboard from './pages/dashboard/Dashboard'
+import Leads from './pages/leads/Leads'
+import AddOrganization from './pages/organizations/AddOrganization'
+import Organizations from './pages/organizations/Organizations'
+import SuperAdminManagement from './pages/organizations/SuperAdminManagement'
+import SuperAdminDashboard from './pages/dashboard/SuperAdminDashboard'
 
 import './App.css'
-import CreateLead from './pages/Lead/CreateLead'
-import LeadForm from './pages/Lead/LeadForm'
-import ImportLeads from './pages/Lead/ImportLeads'
-import SubAdmins from './pages/team/SubAdmins'
-import Users from './pages/team/Users'
-import Integrations from './pages/Integrations'
-import GoogleAdsCallback from './pages/GoogleAdsCallback'
-import MetaAdsCallback from './pages/MetaAdsCallback'
-import LinkedInAdsCallback from './pages/LinkedInAdsCallback'
-import XAdsCallback from './pages/XAdsCallback'
+import CreateLead from './pages/leads/CreateLead'
+import LeadForm from './pages/leads/LeadForm'
+import ImportLeads from './pages/leads/ImportLeads'
+import SubAdmins from './pages/user-management/SubAdmins'
+import Users from './pages/user-management/Users'
+import Integrations from './pages/integrations/Integrations'
+import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
+import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
+import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
+import XAdsCallback from './pages/integrations/XAdsCallback'
 
 export default function App() {
   return (
@@ -49,13 +49,13 @@ export default function App() {
                 <Route path="/leads/new" element={<CreateLead />} />
                 <Route path="/leads/create-form" element={<LeadForm />} />
                 <Route path="/leads/import" element={<ImportLeads />} />
-            <Route path="/integrations" element={<Integrations />} />
-            <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
-            <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />
-            <Route path="/integrations/linkedin-ads/callback" element={<LinkedInAdsCallback />} />
-            <Route path="/integrations/x-ads/callback" element={<XAdsCallback />} />
-                <Route path="/team/sub-admins" element={<SubAdmins />} />
-                <Route path="/team/users" element={<Users />} />
+                <Route path="/integrations" element={<Integrations />} />
+                <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
+                <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />
+                <Route path="/integrations/linkedin-ads/callback" element={<LinkedInAdsCallback />} />
+                <Route path="/integrations/x-ads/callback" element={<XAdsCallback />} />
+                <Route path="/user-management/sub-admins" element={<SubAdmins />} />
+                <Route path="/user-management/users" element={<Users />} />
               </Route>
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
