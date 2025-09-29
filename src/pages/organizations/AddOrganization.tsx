@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
-import { hashPassword, generateTempPassword } from '../utils/hash'
-import type { Database } from '../../supabase/types/database.types'
-import type { SuperAdminPermission } from '../types/user'
-import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../utils/permissions'
+import { supabase } from '../../../supabase/lib/supabase'
+import { hashPassword, generateTempPassword } from '../../utils/hash'
+import type { Database } from '../../../supabase/types/database.types'
+import type { SuperAdminPermission } from '../../types/user'
+import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 
 type SuperAdminForm = {
   name: string

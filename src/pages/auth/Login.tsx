@@ -1,8 +1,8 @@
 import type { FormEvent, ChangeEvent } from 'react'
 import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../components/layout/auth-context'
-import { supabase } from '../../supabase/lib/supabase'
+import { useAuth } from '../../components/layout/auth-context'
+import { supabase } from '../../../supabase/lib/supabase'
 
 export default function Login() {
   const { signInWithPassword } = useAuth()

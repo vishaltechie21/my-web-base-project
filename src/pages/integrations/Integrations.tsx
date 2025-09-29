@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../supabase/lib/supabase';
-import { useProfile } from '../hooks/useProfile';
-import { googleAdsAPI } from '../lib/google-ads-api';
-import { metaAdsAPI } from '../lib/meta-ads-api';
+import { supabase } from '../../../supabase/lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
+import { googleAdsAPI } from '../../lib/google-ads-api';
+import { metaAdsAPI } from '../../lib/meta-ads-api';
+import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
+import { xAdsAPI } from '../../lib/x-ads-api';
 
 interface AdAccount {
   id: string;
@@ -120,6 +122,48 @@ export default function Integrations() {
     }
   };
 
+  const handleLinkLinkedInAds = async () => {
+    setIsLinking(true);
+    setLinkingPlatform('linkedin_ads');
+    setError(null);
+
+    try {
+      // Check if LinkedIn Ads API is properly configured
+      if (!import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID) {
+        throw new Error('LinkedIn Ads API is not configured. Please contact your administrator.');
+      }
+
+      // Generate OAuth2 URL and redirect
+      const authUrl = linkedinAdsAPI.generateAuthUrl();
+      window.location.href = authUrl;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to initiate LinkedIn Ads connection');
+      setIsLinking(false);
+      setLinkingPlatform(null);
+    }
+  };
+
+  const handleLinkXAds = async () => {
+    setIsLinking(true);
+    setLinkingPlatform('x_ads');
+    setError(null);
+
+    try {
+      // Check if X Ads API is properly configured
+      if (!import.meta.env.VITE_X_ADS_CLIENT_ID) {
+        throw new Error('X Ads API is not configured. Please contact your administrator.');
+      }
+
+      // Generate OAuth2 URL and redirect
+      const authUrl = xAdsAPI.generateAuthUrl();
+      window.location.href = authUrl;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to initiate X Ads connection');
+      setIsLinking(false);
+      setLinkingPlatform(null);
+    }
+  };
+
   const handleUnlinkAccount = async (accountId: string) => {
     if (!confirm('Are you sure you want to unlink this account?')) return;
 
@@ -196,6 +240,10 @@ export default function Integrations() {
         leads = await googleAdsAPI.getLeads(accessToken, account.account_id);
       } else if (account.platform === 'meta_ads') {
         leads = await metaAdsAPI.getLeads(accessToken, account.account_id);
+      } else if (account.platform === 'linkedin_ads') {
+        leads = await linkedinAdsAPI.getLeads(accessToken, account.account_id);
+      } else if (account.platform === 'x_ads') {
+        leads = await xAdsAPI.getLeads(accessToken, account.account_id);
       } else {
         throw new Error(`Unsupported platform: ${account.platform}`);
       }
@@ -216,7 +264,7 @@ export default function Integrations() {
             city: lead.city,
             country: lead.country,
             postal_code: lead.postalCode,
-            lead_source: account.platform === 'google_ads' ? 'Google Ads' : 'Meta Ads',
+            lead_source: account.platform === 'google_ads' ? 'Google Ads' : account.platform === 'meta_ads' ? 'Meta Ads' : account.platform === 'linkedin_ads' ? 'LinkedIn Ads' : 'X Ads',
             status: 'New',
             priority: 'Normal',
             ad_platform: account.platform,
@@ -293,6 +341,8 @@ export default function Integrations() {
         return '📘';
       case 'linkedin_ads':
         return '💼';
+      case 'x_ads':
+        return '🐦';
       case 'twitter_ads':
         return '🐦';
       case 'tiktok_ads':
@@ -314,6 +364,8 @@ export default function Integrations() {
         return 'Meta Ads';
       case 'linkedin_ads':
         return 'LinkedIn Ads';
+      case 'x_ads':
+        return 'X Ads';
       case 'twitter_ads':
         return 'Twitter Ads';
       case 'tiktok_ads':
@@ -461,8 +513,8 @@ export default function Integrations() {
               </button>
             </div>
 
-            {/* LinkedIn Ads - Coming Soon */}
-            <div className="bg-white p-6 rounded-lg shadow border opacity-60">
+            {/* LinkedIn Ads */}
+            <div className="bg-white p-6 rounded-lg shadow border">
               <div className="flex items-center mb-4">
                 <div className="text-3xl mr-3">{getPlatformIcon('linkedin_ads')}</div>
                 <div>
@@ -472,15 +524,56 @@ export default function Integrations() {
               </div>
               <div className="space-y-3">
                 <div className="text-sm text-slate-600">
-                  <i className="fa-solid fa-clock text-yellow-500 mr-2"></i>
-                  Coming Soon
+                  <i className="fa-solid fa-check text-green-500 mr-2"></i>
+                  Lead form submissions
+                </div>
+                <div className="text-sm text-slate-600">
+                  <i className="fa-solid fa-check text-green-500 mr-2"></i>
+                  Campaign performance data
+                </div>
+                <div className="text-sm text-slate-600">
+                  <i className="fa-solid fa-check text-green-500 mr-2"></i>
+                  Professional audience insights
                 </div>
               </div>
               <button
-                disabled
-                className="w-full mt-4 bg-gray-400 text-white px-4 py-2 rounded-md cursor-not-allowed"
+                onClick={handleLinkLinkedInAds}
+                disabled={isLinking && linkingPlatform === 'linkedin_ads'}
+                className="w-full mt-4 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Coming Soon
+                {isLinking && linkingPlatform === 'linkedin_ads' ? 'Linking...' : 'Connect LinkedIn Ads'}
+              </button>
+            </div>
+
+            {/* X Ads */}
+            <div className="bg-white p-6 rounded-lg shadow border">
+              <div className="flex items-center mb-4">
+                <div className="text-3xl mr-3">{getPlatformIcon('x_ads')}</div>
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-800">X Ads</h3>
+                  <p className="text-sm text-slate-600">Import leads from X (Twitter) advertising</p>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <div className="text-sm text-slate-600">
+                  <i className="fa-solid fa-check text-green-500 mr-2"></i>
+                  Lead generation cards
+                </div>
+                <div className="text-sm text-slate-600">
+                  <i className="fa-solid fa-check text-green-500 mr-2"></i>
+                  Campaign performance data
+                </div>
+                <div className="text-sm text-slate-600">
+                  <i className="fa-solid fa-check text-green-500 mr-2"></i>
+                  Real-time engagement metrics
+                </div>
+              </div>
+              <button
+                onClick={handleLinkXAds}
+                disabled={isLinking && linkingPlatform === 'x_ads'}
+                className="w-full mt-4 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isLinking && linkingPlatform === 'x_ads' ? 'Linking...' : 'Connect X Ads'}
               </button>
             </div>
           </div>

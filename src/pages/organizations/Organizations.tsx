@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
-import { useProfile } from '../hooks/useProfile'
-import type { CrmUserProfile } from '../types/user'
+import { supabase } from '../../../supabase/lib/supabase'
+import { useProfile } from '../../hooks/useProfile'
+import type { CrmUserProfile } from '../../types/user'
 
 export default function Organizations() {
   const { data: me, loading } = useProfile()

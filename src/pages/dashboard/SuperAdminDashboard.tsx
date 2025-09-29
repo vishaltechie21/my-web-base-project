@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
-import { usePermissions } from '../components/layout/PermissionProvider'
-import { PermissionGuard, ActionButton } from '../components/layout/PermissionGuard'
+import { supabase } from '../../../supabase/lib/supabase'
+import { usePermissions } from '../../components/layout/PermissionProvider'
+import { PermissionGuard, ActionButton } from '../../components/layout/PermissionGuard'
 
 interface DashboardStats {
   totalLeads: number
