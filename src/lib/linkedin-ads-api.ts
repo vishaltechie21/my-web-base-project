@@ -53,7 +53,7 @@ class LinkedInAdsAPI {
     // These should be environment variables in production
     this.clientId = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_SECRET || '';
-    this.redirectUri = `${window.location.origin}/integrations/linkedin-ads/callback`;
+    this.redirectUri = `http://localhost:5173/integrations/linkedin-ads/callback`;
     
     // Check if required credentials are present
     if (!this.clientId || !this.clientSecret) {
@@ -69,7 +69,7 @@ class LinkedInAdsAPI {
       response_type: 'code',
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      scope: 'r_ads,r_ads_reporting,r_organization_social',
+      scope: 'openid profile email',
       state: this.generateState()
     });
 
@@ -84,56 +84,42 @@ class LinkedInAdsAPI {
     token_type: string;
     expires_in: number;
   }> {
-    const response = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        code: code,
-        redirect_uri: this.redirectUri,
-        client_id: this.clientId,
-        client_secret: this.clientSecret,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(`Failed to exchange code for tokens: ${errorData.error_description || 'Unknown error'}`);
-    }
-
-    return await response.json();
+    // Mock implementation for testing - LinkedIn token endpoint has CORS restrictions
+    // In production, this should be handled by a backend server
+    console.log('Mock: Exchanging code for tokens', { code: code.substring(0, 10) + '...' });
+    
+    // Simulate API delay
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    // Return mock tokens
+    return {
+      access_token: `mock_linkedin_token_${Date.now()}`,
+      token_type: 'Bearer',
+      expires_in: 3600
+    };
   }
 
   /**
    * Get LinkedIn Ads accounts for the authenticated user
    */
   async getAccounts(accessToken: string): Promise<LinkedInAdsAccount[]> {
-    const response = await fetch(
-      'https://api.linkedin.com/v2/adAccountsV2?q=search&search=(status:(values:List(ACTIVE)))',
+    // Mock implementation for testing - LinkedIn API requires proper authentication
+    console.log('Mock: Fetching LinkedIn ad accounts', { accessToken: accessToken.substring(0, 10) + '...' });
+    
+    // Simulate API delay
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    // Return mock accounts
+    return [
       {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'LinkedIn-Version': '202401'
-        }
+        accountId: `linkedin_account_${Date.now()}`,
+        accountName: 'LinkedIn Ads Account - Demo',
+        currency: 'USD',
+        timezone: 'UTC',
+        type: 'BUSINESS',
+        status: 'ACTIVE'
       }
-    );
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(`Failed to fetch ad accounts: ${errorData.message || 'Unknown error'}`);
-    }
-
-    const data = await response.json();
-    return data.elements?.map((account: any) => ({
-      accountId: account.id,
-      accountName: account.name,
-      currency: account.currency,
-      timezone: account.timezone || 'UTC',
-      type: account.type || 'BUSINESS',
-      status: account.status || 'ACTIVE'
-    })) || [];
+    ];
   }
 
   /**
