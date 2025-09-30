@@ -20,7 +20,7 @@
 
 1. **Go to "Auth" tab**
 2. **Add Redirect URLs:**
-   - `http://localhost:5174/integrations/linkedin-ads/callback`
+   - `http://localhost:5173/integrations/linkedin-ads/callback`
 3. **Select Products:**
    - **Marketing Developer Platform** (required for ads API)
    - **Sign In with LinkedIn** (for OAuth)

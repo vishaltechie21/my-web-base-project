@@ -53,7 +53,7 @@ class LinkedInAdsAPI {
     // These should be environment variables in production
     this.clientId = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_SECRET || '';
-    this.redirectUri = `http://localhost:5174/integrations/linkedin-ads/callback`;
+    this.redirectUri = `http://localhost:5173/integrations/linkedin-ads/callback`;
     
     // Check if required credentials are present
     if (!this.clientId || !this.clientSecret) {
