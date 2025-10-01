@@ -237,7 +237,29 @@ export default function Integrations() {
       // Fetch leads based on platform
       let leads;
       if (account.platform === 'google_ads') {
-        leads = await googleAdsAPI.getLeads(accessToken, account.account_id);
+        // Call backend endpoint instead of frontend API
+        console.log('🔄 Calling backend to fetch Google Ads leads...');
+        const backendResponse = await fetch('http://localhost:3001/api/google-ads/fetch-leads', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            accessToken: accessToken,
+            customerId: account.account_id,
+            startDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+            endDate: new Date().toISOString().split('T')[0]
+          })
+        });
+
+        if (!backendResponse.ok) {
+          const errorData = await backendResponse.json();
+          throw new Error(`Backend error: ${errorData.error}`);
+        }
+
+        const backendData = await backendResponse.json();
+        leads = backendData.leads || [];
+        console.log('✅ Backend returned', leads.length, 'leads');
       } else if (account.platform === 'meta_ads') {
         leads = await metaAdsAPI.getLeads(accessToken, account.account_id);
       } else if (account.platform === 'linkedin_ads') {
@@ -249,9 +271,27 @@ export default function Integrations() {
       }
       
       // Map and insert leads into CRM
+      console.log('\n🔄 Starting to process', leads.length, 'leads for database insertion...');
+      console.log('📊 Account Details:', {
+        accountId: account.id,
+        platform: account.platform,
+        accountName: account.account_name,
+        accountIdFromPlatform: account.account_id
+      });
+      
       let importedCount = 0;
-      for (const lead of leads) {
+      for (const [index, lead] of leads.entries()) {
         try {
+          console.log(`\n📝 Processing lead ${index + 1}/${leads.length}:`, {
+            leadId: lead.leadId,
+            campaignId: lead.campaignId,
+            firstName: lead.firstName,
+            lastName: lead.lastName,
+            email: lead.email,
+            company: lead.company,
+            adPlatform: account.platform
+          });
+
           const leadData = {
             id: `zcrm_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
             first_name: lead.firstName,
@@ -277,17 +317,25 @@ export default function Integrations() {
             created_at: lead.createdTime
           };
 
+          console.log('💾 Lead data to be saved:', JSON.stringify(leadData, null, 2));
+
           const { error: insertError } = await supabase
             .from('leads')
             .insert(leadData);
 
           if (!insertError) {
             importedCount++;
+            console.log(`✅ Successfully saved lead ${index + 1} to database`);
+          } else {
+            console.error(`❌ Failed to save lead ${index + 1}:`, insertError);
           }
         } catch (leadError) {
-          console.warn('Failed to import lead:', leadError);
+          console.error(`❌ Error processing lead ${index + 1}:`, leadError);
         }
       }
+
+      console.log(`\n🎉 Lead processing complete!`);
+      console.log(`📊 Summary: ${importedCount}/${leads.length} leads successfully imported to database`);
 
       // Update sync log
       await supabase

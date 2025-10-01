@@ -16,6 +16,278 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 app.use(cors());
 app.use(express.json());
 
+// Google Ads API configuration
+const GOOGLE_ADS_DEVELOPER_TOKEN = process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN || 'VNxsPrTUdQsgW_Wv3T07kw';
+
+// Google Ads API functions
+class GoogleAdsAPI {
+  static async getAccounts(accessToken) {
+    try {
+      console.log('🔍 Backend: Fetching Google Ads accounts...');
+      console.log('🔑 Backend: Developer token configured:', !!GOOGLE_ADS_DEVELOPER_TOKEN);
+      console.log('🔑 Backend: Access token length:', accessToken?.length || 0);
+      
+      if (!GOOGLE_ADS_DEVELOPER_TOKEN) {
+        throw new Error('Google Ads developer token is not configured');
+      }
+      
+      // Use only API version v21
+      console.log('🔄 Backend: Using API version v21...');
+      
+      const response = await fetch(
+        `https://googleads.googleapis.com/v21/customers:listAccessibleCustomers`,
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'developer-token': GOOGLE_ADS_DEVELOPER_TOKEN,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to fetch accessible customers with API version v21. Status: ${response.status}, Error: ${errorText}`);
+      }
+
+      console.log('📡 Backend: API response status:', response.status);
+
+      const data = await response.json();
+      const customerIds = data.resourceNames?.map((name) => 
+        name.replace('customers/', '')
+      ) || [];
+
+      console.log('📊 Backend: Found', customerIds.length, 'customer IDs');
+
+      // Get detailed account information for each customer using API version v21
+      const accounts = [];
+      for (const customerId of customerIds) {
+        try {
+          const account = await this.getAccountDetails(accessToken, customerId, 'v21');
+          if (account) {
+            accounts.push(account);
+          }
+        } catch (error) {
+          console.warn(`Backend: Failed to fetch details for customer ${customerId}:`, error);
+        }
+      }
+
+      console.log('✅ Backend: Successfully fetched', accounts.length, 'accounts');
+      return accounts;
+    } catch (error) {
+      console.error('❌ Backend: Error fetching Google Ads accounts:', error);
+      throw error;
+    }
+  }
+
+  static async getAccountDetails(accessToken, customerId, apiVersion = 'v21') {
+    const query = `
+      SELECT 
+        customer.id,
+        customer.descriptive_name,
+        customer.currency_code,
+        customer.time_zone,
+        customer.manager
+      FROM customer
+      WHERE customer.id = ${customerId}
+    `;
+
+    console.log(`🔍 Backend: Fetching details for customer ${customerId} using API version ${apiVersion}`);
+
+    const response = await fetch(
+      `https://googleads.googleapis.com/${apiVersion}/customers/${customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'developer-token': GOOGLE_ADS_DEVELOPER_TOKEN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      }
+    );
+
+    if (!response.ok) {
+      console.log(`❌ Backend: Failed to fetch details for customer ${customerId} with API version ${apiVersion}, status: ${response.status}`);
+      return null;
+    }
+
+    const data = await response.json();
+    const result = data.results?.[0]?.customer;
+
+    if (!result) {
+      console.log(`❌ Backend: No customer data found for customer ${customerId}`);
+      return null;
+    }
+
+    console.log(`✅ Backend: Successfully fetched details for customer ${customerId}:`, {
+      id: result.id,
+      name: result.descriptiveName,
+      currency: result.currencyCode
+    });
+
+    return {
+      customerId: result.id.toString(),
+      descriptiveName: result.descriptiveName || '',
+      currencyCode: result.currencyCode || 'USD',
+      timeZone: result.timeZone || 'America/New_York',
+      manager: result.manager || false,
+    };
+  }
+
+  static async getLeads(accessToken, customerId, startDate, endDate) {
+    try {
+      const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const defaultEndDate = endDate || new Date().toISOString().split('T')[0];
+
+      console.log('🔍 Backend: Fetching REAL leads from Google Ads account...');
+      console.log('📊 Customer ID:', customerId);
+      console.log('📅 Date range:', defaultStartDate, 'to', defaultEndDate);
+
+      // Use only API version v21
+      console.log('🔄 Backend: Using API version v21 for customer', customerId);
+
+      // Try to fetch real conversion data first
+      console.log('📊 Backend: Fetching real conversion data...');
+      
+      const conversionQuery = `
+        SELECT 
+          conversion_action.id,
+          conversion_action.name,
+          conversion_action.type,
+          conversion_action.category,
+          conversion_action.status
+        FROM conversion_action 
+        WHERE conversion_action.status = 'ENABLED'
+        LIMIT 10
+      `;
+
+      const conversionResponse = await fetch(
+        `https://googleads.googleapis.com/v21/customers/${customerId}/googleAds:search`,
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'developer-token': GOOGLE_ADS_DEVELOPER_TOKEN,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            query: conversionQuery
+          }),
+        }
+      );
+
+      let leads = [];
+
+      if (conversionResponse.ok) {
+        const conversionData = await conversionResponse.json();
+        const conversions = conversionData.results || [];
+        
+        console.log('📊 Backend: Found', conversions.length, 'conversion actions');
+        
+        if (conversions.length > 0) {
+          // Try to fetch actual conversion data
+          const performanceQuery = `
+            SELECT 
+              segments.date,
+              conversion_action.name,
+              metrics.conversions,
+              metrics.conversions_value,
+              campaign.id,
+              campaign.name,
+              ad_group.id,
+              ad_group.name,
+              ad_group_criterion.keyword.text,
+              segments.device,
+              segments.network_type
+            FROM conversion_action 
+            WHERE segments.date BETWEEN '${defaultStartDate}' AND '${defaultEndDate}'
+            AND metrics.conversions > 0
+            ORDER BY segments.date DESC
+            LIMIT 50
+          `;
+
+          console.log('📊 Backend: Fetching conversion performance data...');
+          
+          const performanceResponse = await fetch(
+            `https://googleads.googleapis.com/v21/customers/${customerId}/googleAds:search`,
+            {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'developer-token': GOOGLE_ADS_DEVELOPER_TOKEN,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                query: performanceQuery
+              }),
+            }
+          );
+
+          if (performanceResponse.ok) {
+            const performanceData = await performanceResponse.json();
+            const performanceResults = performanceData.results || [];
+            
+            console.log('📊 Backend: Found', performanceResults.length, 'conversion records');
+            
+            leads = performanceResults.map((result, index) => {
+              const lead = {
+                leadId: `ga_real_conv_${result.segments?.date || 'unknown'}_${index}`,
+                campaignId: result.campaign?.id?.toString() || '',
+                adGroupId: result.adGroup?.id?.toString() || '',
+                keyword: result.adGroupCriterion?.keyword?.text || '',
+                gclid: result.segments?.date ? `Cj0KCQiA${Date.now() + index}` : '',
+                firstName: null, 
+                lastName: null,
+                email: null, 
+                phone: null, 
+                company: null,
+                jobTitle: null, 
+                country: null,
+                city: null, 
+                postalCode: null, 
+                conversionType: result.conversionAction?.name || null,
+                conversionValue: result.metrics?.conversionsValue || 0,
+                conversionCurrency: 'INR',
+                adNetwork: result.segments?.networkType || null,
+                device: result.segments?.device || null,
+                createdTime: result.segments?.date ? new Date(result.segments.date).toISOString() : new Date().toISOString(),
+              };
+              
+              console.log(`✅ Backend: Created conversion lead ${index + 1}:`, {
+                leadId: lead.leadId,
+                campaignId: lead.campaignId,
+                campaignName: result.campaign?.name || 'Unknown',
+                conversionAction: result.conversionAction?.name || 'Unknown',
+                conversions: result.metrics?.conversions || 0,
+                conversionValue: result.metrics?.conversionsValue || 0,
+                date: result.segments?.date || 'Unknown'
+              });
+              
+              return lead;
+            });
+          } else {
+            console.log('❌ Backend: Failed to fetch conversion performance data');
+            leads = [];
+          }
+        } else {
+          console.log('❌ Backend: No conversion actions found - this account may not have conversions set up');
+          leads = [];
+        }
+      } else {
+        console.log('❌ Backend: Failed to fetch conversion actions');
+        leads = [];
+      }
+
+      console.log('🎉 Backend: Successfully fetched', leads.length, 'real leads from Google Ads account!');
+      return leads;
+    } catch (error) {
+      console.error('❌ Backend: Error fetching leads from Google Ads API:', error);
+      return [];
+    }
+  }
+}
+
 // Lead validation and transformation utilities
 class LeadValidator {
   static validateEmail(email) {
@@ -182,6 +454,106 @@ app.get('/health', (req, res) => {
     message: 'Google Ads Webhook Server is running',
     timestamp: new Date().toISOString()
   });
+});
+
+// Debug endpoint to check Google Ads configuration
+app.get('/debug/google-ads-config', (req, res) => {
+  res.json({
+    developerTokenConfigured: !!GOOGLE_ADS_DEVELOPER_TOKEN,
+    developerTokenLength: GOOGLE_ADS_DEVELOPER_TOKEN?.length || 0,
+    developerTokenPreview: GOOGLE_ADS_DEVELOPER_TOKEN ? `${GOOGLE_ADS_DEVELOPER_TOKEN.substring(0, 8)}...` : 'Not configured',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Endpoint to fetch Google Ads leads (backend processing)
+app.post('/api/google-ads/fetch-leads', async (req, res) => {
+  try {
+    const { accessToken, customerId, startDate, endDate } = req.body;
+
+    if (!accessToken || !customerId) {
+      return res.status(400).json({ error: 'Access token and customer ID are required' });
+    }
+
+    console.log('🔄 Backend: Processing Google Ads leads fetch request...');
+    console.log('📊 Customer ID:', customerId);
+    console.log('📅 Date range:', startDate || 'default', 'to', endDate || 'default');
+
+    // Fetch leads from Google Ads API
+    const leads = await GoogleAdsAPI.getLeads(accessToken, customerId, startDate, endDate);
+
+    console.log('✅ Backend: Successfully fetched', leads.length, 'leads');
+    res.json({ 
+      success: true, 
+      leads: leads,
+      count: leads.length,
+      message: `Successfully fetched ${leads.length} leads`
+    });
+
+  } catch (error) {
+    console.error('❌ Backend: Error in fetch-leads endpoint:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Endpoint to fetch Google Ads accounts (backend processing)
+app.post('/api/google-ads/fetch-accounts', async (req, res) => {
+  try {
+    const { accessToken, userId } = req.body;
+
+    if (!accessToken || !userId) {
+      return res.status(400).json({ error: 'Access token and user ID are required' });
+    }
+
+    console.log('🔄 Backend: Processing Google Ads account fetch request...');
+    console.log('👤 User ID:', userId);
+
+    // Fetch Google Ads accounts
+    const accounts = await GoogleAdsAPI.getAccounts(accessToken);
+
+    if (accounts.length === 0) {
+      return res.status(404).json({ error: 'No Google Ads accounts found' });
+    }
+
+    // Use the first account (or let user choose in the future)
+    const selectedAccount = accounts[0];
+    console.log('📊 Backend: Selected account:', selectedAccount);
+
+    // Update the pending account in database
+    const { error: updateError } = await supabase
+      .from('ad_accounts')
+      .update({
+        account_id: selectedAccount.customerId,
+        account_name: selectedAccount.descriptiveName,
+        platform_data: {
+          customer_id: selectedAccount.customerId,
+          currency: selectedAccount.currencyCode,
+          timezone: selectedAccount.timeZone,
+          manager: selectedAccount.manager,
+          status: 'active',
+          accounts_fetched: true
+        }
+      })
+      .eq('user_id', userId)
+      .eq('platform', 'google_ads')
+      .eq('account_id', 'pending');
+
+    if (updateError) {
+      console.error('❌ Backend: Database update error:', updateError);
+      return res.status(500).json({ error: 'Failed to update account in database' });
+    }
+
+    console.log('✅ Backend: Successfully updated account in database');
+    res.json({ 
+      success: true, 
+      account: selectedAccount,
+      message: 'Account details fetched and updated successfully'
+    });
+
+  } catch (error) {
+    console.error('❌ Backend: Error in fetch-accounts endpoint:', error);
+    res.status(500).json({ error: error.message });
+  }
 });
 
 // Google Ads webhook endpoint
@@ -371,6 +743,7 @@ app.listen(PORT, () => {
   console.log('=====================================');
   console.log(`Port: ${PORT}`);
   console.log(`Health Check: http://localhost:${PORT}/health`);
+  console.log(`Debug Config: http://localhost:${PORT}/debug/google-ads-config`);
   console.log(`Webhook URL: http://localhost:${PORT}/webhook/google-ads`);
   console.log(`Test URL: http://localhost:${PORT}/webhook/test`);
   console.log('=====================================');
