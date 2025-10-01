@@ -36,5 +36,5 @@ services:
       PORT: 3001
     depends_on:
       - web
-    command: ["node", "webhook-server/webhook.js"]
+    command: ["node", "custom-backend/dist/server.js"]
 

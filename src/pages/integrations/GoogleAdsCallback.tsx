@@ -47,42 +47,88 @@ export default function GoogleAdsCallback() {
       const tokens = await googleAdsAPI.exchangeCodeForTokens(code);
       console.log('Tokens received:', { hasAccessToken: !!tokens.access_token, hasRefreshToken: !!tokens.refresh_token });
       
-      // For now, create a mock account since we don't have developer token
-      const mockAccount = {
-        customerId: '123-456-7890',
-        descriptiveName: 'My Google Ads Account',
-        currencyCode: 'USD',
-        timeZone: 'America/New_York',
-        manager: false
-      };
-
-      console.log('Storing account in database...');
-      // Store account in database
-      const { error: dbError } = await supabase
+      console.log('Storing tokens in database for backend processing...');
+      
+      // Check if account already exists
+      const { data: existingAccount } = await supabase
         .from('ad_accounts')
-        .insert({
-          user_id: user.id,
-          platform: 'google_ads',
-          account_id: mockAccount.customerId,
-          account_name: mockAccount.descriptiveName,
-          refresh_token: tokens.refresh_token,
-          access_token: tokens.access_token,
-          token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
-          platform_data: {
-            customer_id: mockAccount.customerId,
-            currency: mockAccount.currencyCode,
-            timezone: mockAccount.timeZone,
-            manager: mockAccount.manager
-          }
-        });
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('platform', 'google_ads')
+        .eq('account_id', 'pending')
+        .single();
+
+      let dbError;
+      if (existingAccount) {
+        console.log('Updating existing pending account...');
+        // Update existing account
+        const { error } = await supabase
+          .from('ad_accounts')
+          .update({
+            refresh_token: tokens.refresh_token,
+            access_token: tokens.access_token,
+            token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+            platform_data: {
+              status: 'pending_account_fetch',
+              tokens_exchanged: true
+            }
+          })
+          .eq('id', existingAccount.id);
+        dbError = error;
+      } else {
+        console.log('Creating new account...');
+        // Create new account
+        const { error } = await supabase
+          .from('ad_accounts')
+          .insert({
+            user_id: user.id,
+            platform: 'google_ads',
+            account_id: 'pending', // Will be updated by backend
+            account_name: 'Google Ads Account', // Will be updated by backend
+            refresh_token: tokens.refresh_token,
+            access_token: tokens.access_token,
+            token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+            platform_data: {
+              status: 'pending_account_fetch',
+              tokens_exchanged: true
+            }
+          });
+        dbError = error;
+      }
 
       if (dbError) {
         console.error('Database error:', dbError);
         throw new Error(`Database error: ${dbError.message}`);
       }
 
-      console.log('Account linked successfully');
-      setStatus('success');
+      console.log('Tokens stored successfully - calling backend to fetch account details...');
+      
+      // Call backend to fetch Google Ads accounts
+      try {
+        const backendResponse = await fetch('http://localhost:3002/api/google-ads/fetch-accounts', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            accessToken: tokens.access_token,
+            userId: user.id
+          })
+        });
+
+        if (backendResponse.ok) {
+          const result = await backendResponse.json();
+          console.log('✅ Backend successfully fetched account details:', result);
+          setStatus('success');
+        } else {
+          const error = await backendResponse.json();
+          console.error('❌ Backend error:', error);
+          throw new Error(`Backend error: ${error.error}`);
+        }
+      } catch (backendError) {
+        console.error('❌ Failed to call backend:', backendError);
+        throw new Error(`Failed to fetch account details: ${backendError instanceof Error ? backendError.message : 'Unknown error'}`);
+      }
       
       // Redirect to integrations page after 2 seconds
       setTimeout(() => {
@@ -143,7 +189,7 @@ export default function GoogleAdsCallback() {
           </div>
           <h2 className="text-xl font-semibold text-green-800 mb-2">Successfully Connected!</h2>
           <p className="text-green-600 mb-4">
-            Your Google Ads account has been linked successfully. You'll be redirected to the integrations page shortly.
+            Your Google Ads account has been linked successfully! Account details have been fetched and stored. You'll be redirected to the integrations page shortly.
           </p>
           <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600 mx-auto"></div>
         </div>
