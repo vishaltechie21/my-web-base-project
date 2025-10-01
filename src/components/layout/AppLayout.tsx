@@ -56,70 +56,66 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-slate-50 text-slate-900">
+    <div className="h-screen overflow-hidden bg-gray-50 text-gray-900">
       <div className="flex h-full">
-        <aside className={`hidden ${sidebarCollapsed ? 'w-20' : 'w-72'} shrink-0 border-r bg-white/80 backdrop-blur lg:block transition-all duration-200 relative overflow-visible`}>
-          <div className={`h-16 border-b px-3 lg:px-6 font-semibold text-red-600 flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between'} relative`}>
-            <div className={`flex items-center gap-3 ${sidebarCollapsed ? 'justify-center' : ''}`}>
-              <img src="/logo.png" alt="RushClick" className={`h-7 w-7 rounded ${sidebarCollapsed ? '-translate-x-2 transform' : ''}`} />
-              {!sidebarCollapsed && <span>RushClick CRM</span>}
+        <aside className={`hidden ${sidebarCollapsed ? 'w-20' : 'w-72'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible`}>
+          <div className={`h-16 border-b border-gray-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10`}>
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-md">
+                <i className="fas fa-rocket text-white text-sm"></i>
+              </div>
+              {!sidebarCollapsed && <span className="text-primary font-bold">RushClick CRM</span>}
             </div>
-            <button
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className={`inline-flex items-center justify-center text-slate-600 hover:text-slate-800 ${sidebarCollapsed ? 'absolute right-0 top-1/2 -translate-y-1/2' : ''} p-1`}
-              onClick={() => setSidebarCollapsed(v => !v)}
-            >
-              <i className={`fa-solid ${sidebarCollapsed ? 'fa-angles-right' : 'fa-angles-left'} text-xl`} aria-hidden></i>
-            </button>
           </div>
-          <SidebarNav collapsed={sidebarCollapsed} />
+          <SidebarNav collapsed={sidebarCollapsed} onToggleCollapse={() => setSidebarCollapsed(v => !v)} />
         </aside>
 
         {sidebarOpen && (
           <div className="fixed inset-0 z-40 lg:hidden" aria-hidden="true">
             <div className="absolute inset-0 bg-black/30" onClick={() => setSidebarOpen(false)}></div>
-            <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">
-              <div className="h-16 border-b px-6 font-semibold text-red-600 flex items-center justify-between">
+            <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl">
+              <div className="h-16 border-b border-gray-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
                 <div className="flex items-center gap-3">
-                  <img src="/logo.png" alt="RushClick" className="h-7 w-7 rounded" />
-                  <span>RushClick CRM</span>
+                  <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-md">
+                    <i className="fas fa-rocket text-white text-sm"></i>
+                  </div>
+                  <span className="text-primary font-bold">RushClick CRM</span>
                 </div>
                 <button aria-label="Close sidebar" title="Close"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200"
                   onClick={() => setSidebarOpen(false)}
                 >
                   <i className="fa-solid fa-xmark" aria-hidden></i>
                 </button>
               </div>
-              <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+              <SidebarNav onNavigate={() => setSidebarOpen(false)} onToggleCollapse={() => setSidebarCollapsed(v => !v)} />
             </aside>
           </div>
         )}
 
         <main className="flex-1 flex flex-col min-h-0">
-          <div className="flex h-16 shrink-0 items-center justify-between border-b bg-white/80 px-3 backdrop-blur lg:px-6">
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm">
             <div className="flex items-center gap-3">
-              <button aria-label="Open sidebar" className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)}>
-                <i className="fa-solid fa-bars" aria-hidden></i>
+              <button aria-label="Open sidebar" className="rounded-lg p-2 hover:bg-gray-100 lg:hidden transition-colors duration-200" onClick={() => setSidebarOpen(true)}>
+                <i className="fa-solid fa-bars text-gray-600" aria-hidden></i>
               </button>
               <div className="hidden lg:block">
-                <div className="text-sm font-semibold">Welcome, {userData?.name || 'User'}</div>
-                <div className="text-xs text-slate-500">{formatRoleLabel(userData?.role as Database["public"]["Enums"]["crm_role"])}</div>
+                <div className="text-sm font-semibold text-gray-800">Welcome, {userData?.name || 'User'}</div>
+                <div className="text-xs text-gray-500">{formatRoleLabel(userData?.role as Database["public"]["Enums"]["crm_role"])}</div>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <button
                 onClick={handleSignOut}
                 aria-label="Sign out"
-                className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-medium text-red-700 shadow-sm hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 shadow-sm hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 transition-colors duration-200"
               >
                 <i className="fa-solid fa-right-from-bracket" aria-hidden></i>
                 <span className="hidden sm:inline">Sign out</span>
               </button>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto p-0 sm:p-4 lg:p-6">
+          <div className="flex-1 overflow-y-auto p-0 sm:p-4 lg:p-6 bg-gray-50">
             <Outlet />
           </div>
         </main>

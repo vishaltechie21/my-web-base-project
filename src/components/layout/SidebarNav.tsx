@@ -1,6 +1,5 @@
 import { NavLink } from 'react-router-dom'
 import { useState } from 'react'
-import { useAuth } from './auth-context'
 import { useProfile } from '../../hooks/useProfile'
 
 function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: React.ReactNode; label: string; onClick?: () => void; collapsed?: boolean }) {
@@ -9,43 +8,36 @@ function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: Re
       to={to}
       onClick={onClick}
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm ${
-          isActive ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${
+          isActive 
+            ? 'border-primary/30 bg-primary/10 text-primary shadow-sm' 
+            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:border-primary/20 hover:text-primary'
         }`
       }
       title={label}
     >
-      <span className="text-slate-500 text-lg" aria-hidden>{icon}</span>
+      <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-gray-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
 }
 
-export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
+export default function SidebarNav({ onNavigate, collapsed = false, onToggleCollapse }: { onNavigate?: () => void; collapsed?: boolean; onToggleCollapse?: () => void }) {
   const [orgOpen, setOrgOpen] = useState(false)
   const [leadsOpen, setLeadsOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
-  const { signOut } = useAuth()
   const { data: profile } = useProfile()
   const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'super_admin'
   
-  // Debug logging
-  console.log('Current profile:', profile)
-  console.log('Show team section:', showTeamSection)
-  console.log('Role check:', profile?.role === 'super_admin')
-  async function handleSignOut() {
-    await signOut()
-    if (onNavigate) onNavigate()
-  }
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-6 flex flex-col">
       <div>
         {!collapsed && (
-          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Main Navigation</div>
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Main Navigation</div>
         )}
         <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem to="/dashboard" icon={<i className="fa-solid fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
+          <NavItem to="/dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
         </div>
       </div>
 
@@ -53,27 +45,27 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       <div>
         <button
           type="button"
-          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-slate-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400`}
+          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
           onClick={() => setLeadsOpen((v) => !v)}
           aria-expanded={leadsOpen}
           title="Leads"
         >
           <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-            <span className="text-slate-500 text-lg" aria-hidden><i className="fa-solid fa-magnet"></i></span>
+            <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
             {!collapsed && <span className="font-medium">Leads</span>}
           </span>
           {!collapsed && (
-            <span className="text-slate-500" aria-hidden>
-              <i className={`fa-solid ${leadsOpen ? 'fa-chevron-down' : 'fa-chevron-right'}`}></i>
+            <span className="text-gray-500" aria-hidden>
+              <i className={`fa-solid ${leadsOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
             </span>
           )}
         </button>
         {!collapsed && leadsOpen && (
           <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-            <NavItem to="/leads" icon={<i className="fa-solid fa-folder" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
+            <NavItem to="/leads" icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
             {/* Hide Create Lead for administrators */}
             {profile?.role !== 'administrator' && (
-              <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
             )}
             <NavItem to="/leads/import" icon={<i className="fa-solid fa-file-import" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
           </div>
@@ -83,7 +75,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Integrations Section */}
       <div>
         {!collapsed && (
-          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Integrations</div>
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Integrations</div>
         )}
         <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
@@ -95,25 +87,25 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         <div>
           <button
             type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-slate-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400`}
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
             onClick={() => setOrgOpen((v) => !v)}
             aria-expanded={orgOpen}
             title="Organizations"
           >
             <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-              <span className="text-slate-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
+              <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
               {!collapsed && <span className="font-medium">Organizations</span>}
             </span>
             {!collapsed && (
-              <span className="text-slate-500" aria-hidden>
-                <i className={`fa-solid ${orgOpen ? 'fa-chevron-down' : 'fa-chevron-right'}`}></i>
+              <span className="text-gray-500" aria-hidden>
+                <i className={`fa-solid ${orgOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
               </span>
             )}
           </button>
           {!collapsed && orgOpen && (
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-              <NavItem to="/organizations" icon={<i className="fa-solid fa-folder" aria-hidden></i>} label="View Organizations" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/organizations/new" icon={<i className="fa-solid fa-plus" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations" icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Organizations" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
               <NavItem to="/super-admin-management" icon={<i className="fa-solid fa-user-shield" aria-hidden></i>} label="Super Admin Management" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
@@ -125,18 +117,18 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         <div>
           <button
             type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-slate-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400`}
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
             onClick={() => setTeamOpen((v) => !v)}
             aria-expanded={teamOpen}
             title="Team Management"
           >
             <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-              <span className="text-slate-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
+              <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
               {!collapsed && <span className="font-medium">My Team</span>}
             </span>
             {!collapsed && (
-              <span className="text-slate-500" aria-hidden>
-                <i className={`fa-solid ${teamOpen ? 'fa-chevron-down' : 'fa-chevron-right'}`}></i>
+              <span className="text-gray-500" aria-hidden>
+                <i className={`fa-solid ${teamOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
               </span>
             )}
           </button>
@@ -153,12 +145,19 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       <div className="mt-auto">
         <button
           type="button"
-          onClick={handleSignOut}
-          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : ''} ${collapsed ? 'gap-0 px-0' : 'gap-3 px-4'} rounded-xl border border-red-200 bg-red-50 py-3 text-sm font-medium text-red-700 shadow-sm hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400`}
-          title="Sign out"
+          onClick={onToggleCollapse}
+          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : ''} ${collapsed ? 'gap-0 px-0' : 'gap-3 px-4'} rounded-xl border border-gray-200 bg-white py-3 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
-          <i className="fa-solid fa-right-from-bracket text-lg" aria-hidden></i>
-          {!collapsed && <span>Sign out</span>}
+          <div className="relative w-6 h-6 flex items-center justify-center">
+            <div className="w-5 h-4 rounded border border-gray-400 bg-white shadow-sm flex items-center justify-center">
+              <div className="w-3 h-3 flex">
+                <div className="w-0.5 h-full bg-gray-400 rounded-full"></div>
+                <div className="w-2 h-0.5 bg-gray-400 rounded-full ml-0.5 mt-1"></div>
+              </div>
+            </div>
+          </div>
+          {!collapsed && <span>{collapsed ? 'Expand' : 'Collapse'}</span>}
         </button>
       </div>
     </div>
