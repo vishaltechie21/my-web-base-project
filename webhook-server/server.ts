@@ -1,0 +1,60 @@
+import express from 'express';
+import cors from 'cors';
+import { SERVER_CONFIG } from './src/config/constants.js';
+import googleAdsRoutes from './src/routes/googleAds.js';
+import webhookRoutes from './src/routes/webhooks.js';
+
+const app = express();
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// Routes
+app.use('/api/google-ads', googleAdsRoutes);
+app.use('/webhook', webhookRoutes);
+
+// Start server with proper shutdown handling
+const server = app.listen(SERVER_CONFIG.PORT, () => {
+  console.log('🚀 Google Ads Webhook Server Started');
+  console.log('=====================================');
+  console.log(`Port: ${SERVER_CONFIG.PORT}`);
+  console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
+  console.log(`Debug Config: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/debug/google-ads-config`);
+  console.log(`Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
+  console.log(`Test URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
+  console.log('=====================================');
+  console.log('✅ Server is ready to receive Google Ads webhooks!');
+});
+
+// Graceful shutdown handling
+process.on('SIGTERM', () => {
+  console.log('🛑 SIGTERM received, shutting down gracefully...');
+  server.close(() => {
+    console.log('✅ Server closed');
+    process.exit(0);
+  });
+});
+
+process.on('SIGINT', () => {
+  console.log('🛑 SIGINT received, shutting down gracefully...');
+  server.close(() => {
+    console.log('✅ Server closed');
+    process.exit(0);
+  });
+});
+
+// Handle uncaught exceptions
+process.on('uncaughtException', (err) => {
+  console.error('💥 Uncaught Exception:', err);
+  server.close(() => {
+    process.exit(1);
+  });
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('💥 Unhandled Rejection at:', promise, 'reason:', reason);
+  server.close(() => {
+    process.exit(1);
+  });
+});

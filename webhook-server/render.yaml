@@ -3,8 +3,8 @@ services:
     name: rushclick-webhook
     env: node
     plan: free
-    buildCommand: npm install
-    startCommand: node webhook.js
+    buildCommand: npm install && npm run build
+    startCommand: npm start
     envVars:
       - key: NODE_ENV
         value: production
