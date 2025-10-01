@@ -1,4 +1,6 @@
 // Webhook Types
+import { GoogleAdsLead } from './googleAds.js';
+
 export interface GoogleAdsWebhookPayload {
   lead_id?: string;
   form_id?: string;
@@ -14,11 +16,11 @@ export interface GoogleAdsWebhookPayload {
     column_name?: string;
     string_value?: string;
   }>;
-  leads?: GoogleAdsWebhookLead[];
-  lead?: GoogleAdsWebhookLead;
-  data?: GoogleAdsWebhookLead[];
-  conversionData?: GoogleAdsWebhookLead;
-  formData?: GoogleAdsWebhookLead;
+  leads?: GoogleAdsLead[];
+  lead?: GoogleAdsLead;
+  data?: GoogleAdsLead[];
+  conversionData?: GoogleAdsLead;
+  formData?: GoogleAdsLead;
   // Additional properties that webhook might receive
   firstName?: string;
   lastName?: string;
@@ -49,30 +51,6 @@ export interface GoogleAdsWebhookPayload {
   gclid?: string;
 }
 
-export interface GoogleAdsWebhookLead {
-  lead_id?: string;
-  form_id?: string;
-  campaign_id?: string;
-  adgroup_id?: string;
-  creative_id?: string;
-  gcl_id?: string;
-  google_key?: string;
-  is_test?: boolean;
-  api_version?: string;
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  phone?: string;
-  city?: string;
-  company?: string;
-  jobTitle?: string;
-  leadSource?: string;
-  campaignId?: string;
-  adgroupId?: string;
-  creativeId?: string;
-  gclid?: string;
-}
-
 export interface WebhookResponse {
   message: string;
   processedLeads: number;
@@ -93,6 +71,6 @@ export interface ProcessedLead {
 }
 
 export interface WebhookError {
-  lead: GoogleAdsWebhookLead;
+  lead: GoogleAdsLead;
   error: string;
 }

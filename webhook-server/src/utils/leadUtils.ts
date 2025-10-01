@@ -1,4 +1,4 @@
-import { GoogleAdsWebhookPayload } from '../types/webhook.js';
+import { GoogleAdsLead } from '../types/googleAds.js';
 import { Lead } from '../types/database.js';
 
 export class LeadValidator {
@@ -34,7 +34,7 @@ export class LeadValidator {
 }
 
 export class LeadTransformer {
-  static transformGoogleAdsLead(lead: GoogleAdsWebhookPayload): Partial<Lead> {
+  static transformGoogleAdsLead(lead: GoogleAdsLead): Partial<Lead> {
     const leadId = LeadValidator.generateLeadId();
     
     const firstName = this.extractFirstName(lead);
@@ -53,71 +53,62 @@ export class LeadTransformer {
       phone: phone,
       mobile: phone,
       company: company,
-      title: lead.jobTitle || lead.title || null,
-      website: lead.website || null,
+      title: lead.jobTitle || null,
+      website: null,
       street: address.street,
       city: address.city,
       state: address.state,
       postal_code: address.postalCode,
       country: address.country,
-      industry: lead.industry || null,
-      lead_source: lead.leadSource || 'Google Ads',
-      status: this.mapLeadStatus(lead.leadStatus),
-      priority: this.mapPriority(lead),
-      web_page: lead.website || null,
+      industry: null,
+      lead_source: 'Google Ads',
+      status: 'Not Contacted',
+      priority: 'Normal',
+      web_page: null,
       activity_time: new Date().toISOString(),
-      currency: 'USD',
+      currency: lead.conversionCurrency || 'USD',
       private: false,
       email_opt_out: false,
-      fax: lead.fax || null,
-      secondary_email: lead.email || null,
-      skype_id: lead.skypeId || null,
-      twitter: lead.twitter || null,
+      fax: null,
+      secondary_email: email,
+      skype_id: null,
+      twitter: null,
       salutation: this.determineSalutation(firstName),
     };
 
     return this.cleanLeadData(leadData);
   }
 
-  static extractFirstName(lead: GoogleAdsWebhookPayload): string | null {
+  static extractFirstName(lead: GoogleAdsLead): string | null {
     if (lead.firstName) return LeadValidator.sanitizeString(lead.firstName);
-    if (lead.fullName) {
-      const parts = lead.fullName.split(' ');
-      return parts[0] || null;
-    }
     return null;
   }
 
-  static extractLastName(lead: GoogleAdsWebhookPayload): string | null {
+  static extractLastName(lead: GoogleAdsLead): string | null {
     if (lead.lastName) return LeadValidator.sanitizeString(lead.lastName);
-    if (lead.fullName) {
-      const parts = lead.fullName.split(' ');
-      return parts.slice(1).join(' ') || null;
-    }
     return null;
   }
 
-  static extractEmail(lead: GoogleAdsWebhookPayload): string | null {
+  static extractEmail(lead: GoogleAdsLead): string | null {
     if (lead.email && LeadValidator.validateEmail(lead.email)) {
       return LeadValidator.sanitizeString(lead.email);
     }
     return null;
   }
 
-  static extractPhone(lead: GoogleAdsWebhookPayload): string | null {
-    const phone = lead.phone || lead.mobile || lead.workPhone;
-    if (phone && LeadValidator.validatePhone(phone)) {
-      return LeadValidator.cleanPhone(phone);
+  static extractPhone(lead: GoogleAdsLead): string | null {
+    if (lead.phone && LeadValidator.validatePhone(lead.phone)) {
+      return LeadValidator.cleanPhone(lead.phone);
     }
     return null;
   }
 
-  static extractCompany(lead: GoogleAdsWebhookPayload): string | null {
+  static extractCompany(lead: GoogleAdsLead): string | null {
     if (lead.company) return LeadValidator.sanitizeString(lead.company);
     return null;
   }
 
-  static extractAddress(lead: GoogleAdsWebhookPayload): {
+  static extractAddress(lead: GoogleAdsLead): {
     street: string | null;
     city: string | null;
     state: string | null;
@@ -125,9 +116,9 @@ export class LeadTransformer {
     country: string | null;
   } {
     return {
-      street: lead.address ? LeadValidator.sanitizeString(lead.address) : null,
+      street: null,
       city: lead.city ? LeadValidator.sanitizeString(lead.city) : null,
-      state: lead.state ? LeadValidator.sanitizeString(lead.state) : null,
+      state: null,
       postalCode: lead.postalCode ? LeadValidator.sanitizeString(lead.postalCode) : null,
       country: lead.country ? LeadValidator.sanitizeString(lead.country) : null,
     };
@@ -138,22 +129,6 @@ export class LeadTransformer {
     return fullName || null;
   }
 
-  static mapLeadStatus(status: string | null | undefined): string {
-    const statusMap: Record<string, string> = {
-      'new': 'Not Contacted',
-      'contacted': 'Contacted',
-      'qualified': 'Qualified',
-      'unqualified': 'Unqualified',
-      'junk': 'Junk Lead',
-      'lost': 'Lost Lead',
-    };
-    return statusMap[status?.toLowerCase() || ''] || 'Not Contacted';
-  }
-
-  static mapPriority(lead: GoogleAdsWebhookPayload): string {
-    if (lead.budget && lead.budget.toLowerCase().includes('urgent')) return 'Urgent';
-    return 'Normal';
-  }
 
   static determineSalutation(firstName: string | null): string | null {
     if (firstName) return 'Mr.';

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { GoogleAdsWebhookPayload, WebhookResponse, ProcessedLead, WebhookError } from '../types/webhook.js';
+import { GoogleAdsLead } from '../types/googleAds.js';
 import { LeadValidator, LeadTransformer } from '../utils/leadUtils.js';
 
 export class GoogleAdsWebhook {
@@ -11,47 +12,31 @@ export class GoogleAdsWebhook {
       const payload: GoogleAdsWebhookPayload = req.body;
 
       // Extract leads from various possible payload structures
-      let leads: GoogleAdsWebhookPayload[] = [];
+      let leads: GoogleAdsLead[] = [];
       
       // Handle Google Ads Lead Form Extension format
       if (payload.lead_id && payload.user_column_data) {
-        const googleAdsLead: GoogleAdsWebhookPayload = {
-          lead_id: payload.lead_id,
-          ...(payload.form_id && { form_id: payload.form_id }),
-          ...(payload.campaign_id && { campaign_id: payload.campaign_id }),
-          ...(payload.adgroup_id && { adgroup_id: payload.adgroup_id }),
-          ...(payload.creative_id && { creative_id: payload.creative_id }),
-          ...(payload.gcl_id && { gcl_id: payload.gcl_id }),
-          ...(payload.google_key && { google_key: payload.google_key }),
-          ...(payload.is_test !== undefined && { is_test: payload.is_test }),
-          ...(payload.api_version && { api_version: payload.api_version }),
-          // Extract user data from user_column_data
-          ...(payload.user_column_data.find(col => col.column_id === 'FULL_NAME')?.string_value?.split(' ')[0] && { 
-            firstName: payload.user_column_data.find(col => col.column_id === 'FULL_NAME')!.string_value!.split(' ')[0] 
-          }),
-          ...(payload.user_column_data.find(col => col.column_id === 'FULL_NAME')?.string_value?.split(' ').slice(1).join(' ') && { 
-            lastName: payload.user_column_data.find(col => col.column_id === 'FULL_NAME')!.string_value!.split(' ').slice(1).join(' ') 
-          }),
-          ...(payload.user_column_data.find(col => col.column_id === 'EMAIL')?.string_value && { 
-            email: payload.user_column_data.find(col => col.column_id === 'EMAIL')!.string_value! 
-          }),
-          ...(payload.user_column_data.find(col => col.column_id === 'PHONE_NUMBER')?.string_value && { 
-            phone: payload.user_column_data.find(col => col.column_id === 'PHONE_NUMBER')!.string_value! 
-          }),
-          ...(payload.user_column_data.find(col => col.column_id === 'CITY')?.string_value && { 
-            city: payload.user_column_data.find(col => col.column_id === 'CITY')!.string_value! 
-          }),
-          ...(payload.user_column_data.find(col => col.column_name === 'Company')?.string_value && { 
-            company: payload.user_column_data.find(col => col.column_name === 'Company')!.string_value! 
-          }),
-          ...(payload.user_column_data.find(col => col.column_name === 'Job Title')?.string_value && { 
-            jobTitle: payload.user_column_data.find(col => col.column_name === 'Job Title')!.string_value! 
-          }),
-          leadSource: 'Google Ads Lead Form',
-          ...(payload.campaign_id && { campaignId: payload.campaign_id }),
-          ...(payload.adgroup_id && { adgroupId: payload.adgroup_id }),
-          ...(payload.creative_id && { creativeId: payload.creative_id }),
-          ...(payload.gcl_id && { gclid: payload.gcl_id })
+        const googleAdsLead: GoogleAdsLead = {
+          leadId: payload.lead_id,
+          campaignId: payload.campaign_id || '',
+          adGroupId: payload.adgroup_id || '',
+          keyword: '',
+          gclid: payload.gcl_id || '',
+          firstName: payload.user_column_data.find(col => col.column_id === 'FULL_NAME')?.string_value?.split(' ')[0] || null,
+          lastName: payload.user_column_data.find(col => col.column_id === 'FULL_NAME')?.string_value?.split(' ').slice(1).join(' ') || null,
+          email: payload.user_column_data.find(col => col.column_id === 'EMAIL')?.string_value || null,
+          phone: payload.user_column_data.find(col => col.column_id === 'PHONE_NUMBER')?.string_value || null,
+          company: payload.user_column_data.find(col => col.column_name === 'Company')?.string_value || null,
+          jobTitle: payload.user_column_data.find(col => col.column_name === 'Job Title')?.string_value || null,
+          country: null,
+          city: payload.user_column_data.find(col => col.column_id === 'CITY')?.string_value || null,
+          postalCode: null,
+          conversionType: null,
+          conversionValue: 0,
+          conversionCurrency: 'USD',
+          adNetwork: null,
+          device: null,
+          createdTime: new Date().toISOString()
         };
         leads = [googleAdsLead];
       }
@@ -143,20 +128,31 @@ export class GoogleAdsWebhook {
   }
 
   static async testWebhook(req: Request, res: Response): Promise<void> {
+    const testLead: GoogleAdsLead = {
+      leadId: `test_${Date.now()}`,
+      campaignId: 'test_campaign',
+      adGroupId: 'test_adgroup',
+      keyword: 'test keyword',
+      gclid: `test_gclid_${Date.now()}`,
+      firstName: 'Test',
+      lastName: 'User',
+      email: `test.${Date.now()}@example.com`,
+      phone: `+1${Math.floor(Math.random() * 9000000000) + 1000000000}`,
+      company: `Test Company ${Date.now()}`,
+      jobTitle: 'Test Manager',
+      country: 'USA',
+      city: 'Test City',
+      postalCode: '12345',
+      conversionType: 'Lead',
+      conversionValue: 0,
+      conversionCurrency: 'USD',
+      adNetwork: 'Google',
+      device: 'Desktop',
+      createdTime: new Date().toISOString()
+    };
+
     const testPayload = {
-      lead: {
-        firstName: 'Test',
-        lastName: 'User',
-        email: `test.${Date.now()}@example.com`,
-        phone: `+1${Math.floor(Math.random() * 9000000000) + 1000000000}`,
-        company: `Test Company ${Date.now()}`,
-        jobTitle: 'Test Manager',
-        city: 'Test City',
-        state: 'TS',
-        country: 'USA',
-        industry: 'Technology',
-        leadSource: 'Google Ads Test'
-      }
+      lead: testLead
     };
 
     console.log('🧪 Running test webhook with payload:', testPayload);
