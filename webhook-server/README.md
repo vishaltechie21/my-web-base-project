@@ -49,13 +49,13 @@ npm start
 ### Testing
 ```bash
 # Health check
-curl http://localhost:3001/api/google-ads/health
+curl http://localhost:3002/api/google-ads/health
 
 # Debug config
-curl http://localhost:3001/api/google-ads/debug/google-ads-config
+curl http://localhost:3002/api/google-ads/debug/google-ads-config
 
 # Test webhook
-curl -X POST http://localhost:3001/webhook/test
+curl -X POST http://localhost:3002/webhook/test
 ```
 
 ## API Endpoints
@@ -75,7 +75,7 @@ curl -X POST http://localhost:3001/webhook/test
 - `SUPABASE_URL` - Your Supabase project URL
 - `SUPABASE_SERVICE_ROLE_KEY` - Supabase service role key
 - `GOOGLE_ADS_DEVELOPER_TOKEN` - Google Ads API developer token
-- `PORT` - Server port (default: 3001)
+- `PORT` - Server port (default: 3002)
 - `NODE_ENV` - Environment (production/development)
 
 ## Features

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: rushclick-webhook
+    name: rushclick-custom-backend
     env: node
     plan: free
     buildCommand: npm install && npm run build

@@ -252,28 +252,33 @@ git commit -m "feat: implement lead assignment functionality"
 git push origin feature/lead-assignment
 ```
 
-## 🔗 Webhook Server
+## 🔗 Custom Backend Server
 
-The project includes a dedicated webhook server for Google Ads integration located in the `webhook-server/` directory.
+The project includes a dedicated custom backend server for external API integrations, webhooks, and custom business logic located in the `custom-backend/` directory.
 
-### Webhook Server Features
-- **Google Ads Lead Processing** - Automatically processes leads from Google Ads campaigns
-- **Database Integration** - Stores leads directly in the CRM database
-- **Multiple Data Formats** - Supports various Google Ads webhook payload formats
-- **Data Validation** - Validates and sanitizes incoming lead data
-- **Error Handling** - Comprehensive error handling and logging
+### Custom Backend Features
+- **🔌 External API Integrations** - Google Ads, Meta Ads, LinkedIn Ads, X Ads, Calendly, Zapier
+- **📊 Data Processing & Analytics** - Lead scoring, performance analytics, report generation
+- **🔄 Automation & Workflows** - Lead assignment automation, email sequences, task automation
+- **📧 Communication Services** - Email sending, SMS notifications, WhatsApp integration
+- **🔐 Security & Compliance** - Data encryption, GDPR compliance, audit logging
+- **📁 File Processing** - Document generation, PDF creation, image processing
+- **💰 Payment Processing** - Stripe integration, PayPal webhooks, invoice generation
+- **Webhook Handling** - Process incoming webhooks from various platforms
+- **Database Integration** - Direct integration with Supabase for data storage
+- **Error Handling** - Comprehensive error management and logging
 
-### Quick Start (Webhook Server)
+### Quick Start (Custom Backend)
 ```bash
-cd webhook-server
+cd custom-backend
 npm install
-npm start
+npm run dev
 ```
 
 ### Deployment
-- **Render** (Recommended for webhook server)
+- **Render** (Recommended for custom backend server)
 
-See `webhook-server/README.md` and `webhook-server/WEBHOOK_DEPLOYMENT.md` for detailed instructions.
+See `custom-backend/README.md` for detailed instructions.
 
 ## 🚀 Deployment
 
@@ -298,7 +303,7 @@ docker-compose up -d --build
 
 #### Services Included
 - **Web App**: `http://localhost:5173` (React CRM)
-- **Webhook Server**: `http://localhost:3001` (Google Ads webhook)
+- **Custom Backend**: `http://localhost:3002` (External API integrations & webhooks)
 
 #### Environment Variables
 Create `.env` file with:
@@ -308,7 +313,7 @@ VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 VITE_APP_URL=http://localhost:5173
 
-# Webhook Server
+# Custom Backend
 SUPABASE_URL=your_supabase_url
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 ```
@@ -319,9 +324,10 @@ npm run build
 ```
 
 ### Deployment Options
-1. **Docker Compose** (Recommended - includes webhook server)
+1. **Docker Compose** (Recommended - includes custom backend)
 2. **Vercel** (React app only)
-3. **AWS with Docker**
+3. **Render** (Custom backend)
+4. **AWS with Docker**
 
 
 **Ready to start building?** 🚀
