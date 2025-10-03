@@ -80,6 +80,9 @@ export default function Integrations() {
     }
   };
 
+
+  // google ads integration 
+
   const handleLinkGoogleAds = async () => {
     setIsLinking(true);
     setLinkingPlatform('google_ads');
@@ -101,6 +104,9 @@ export default function Integrations() {
     }
   };
 
+
+
+  // meta ads integration 
   const handleLinkMetaAds = async () => {
     setIsLinking(true);
     setLinkingPlatform('meta_ads');
@@ -122,6 +128,7 @@ export default function Integrations() {
     }
   };
 
+  // linkedin ads integration 
   const handleLinkLinkedInAds = async () => {
     setIsLinking(true);
     setLinkingPlatform('linkedin_ads');
@@ -143,19 +150,21 @@ export default function Integrations() {
     }
   };
 
+
+
+  // X ads integration 
   const handleLinkXAds = async () => {
     setIsLinking(true);
     setLinkingPlatform('x_ads');
     setError(null);
 
     try {
-      // Check if X Ads API is properly configured
       if (!import.meta.env.VITE_X_ADS_CLIENT_ID) {
         throw new Error('X Ads API is not configured. Please contact your administrator.');
       }
 
       // Generate OAuth2 URL and redirect
-      const authUrl = xAdsAPI.generateAuthUrl();
+      const authUrl = await xAdsAPI.generateAuthUrl(); // await is required
       window.location.href = authUrl;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to initiate X Ads connection');
@@ -163,6 +172,26 @@ export default function Integrations() {
       setLinkingPlatform(null);
     }
   };
+  // const handleLinkXAds = async () => {
+  //   setIsLinking(true);
+  //   setLinkingPlatform('x_ads');
+  //   setError(null);
+
+  //   try {
+  //     // Check if X Ads API is properly configured
+  //     if (!import.meta.env.VITE_X_ADS_CLIENT_ID) {
+  //       throw new Error('X Ads API is not configured. Please contact your administrator.');
+  //     }
+
+  //     // Generate OAuth2 URL and redirect
+  //     const authUrl = xAdsAPI.generateAuthUrl();
+  //     window.location.href = authUrl;
+  //   } catch (err) {
+  //     setError(err instanceof Error ? err.message : 'Failed to initiate X Ads connection');
+  //     setIsLinking(false);
+  //     setLinkingPlatform(null);
+  //   }
+  // };
 
   const handleUnlinkAccount = async (accountId: string) => {
     if (!confirm('Are you sure you want to unlink this account?')) return;
@@ -185,7 +214,7 @@ export default function Integrations() {
   const handleSyncLeads = async (accountId: string) => {
     try {
       setError(null);
-      
+
       // Get account details
       const account = adAccounts.find(acc => acc.id === accountId);
       if (!account) {
@@ -218,12 +247,12 @@ export default function Integrations() {
       if (accountError) throw accountError;
 
       let accessToken = accountData.access_token;
-      
+
       // Check if token needs refresh
       if (accountData.token_expires_at && new Date(accountData.token_expires_at) <= new Date()) {
         const refreshedTokens = await googleAdsAPI.refreshAccessToken(accountData.refresh_token);
         accessToken = refreshedTokens.access_token;
-        
+
         // Update stored token
         await supabase
           .from('ad_accounts')
@@ -269,7 +298,7 @@ export default function Integrations() {
       } else {
         throw new Error(`Unsupported platform: ${account.platform}`);
       }
-      
+
       // Map and insert leads into CRM
       console.log('\n🔄 Starting to process', leads.length, 'leads for database insertion...');
       console.log('📊 Account Details:', {
@@ -278,7 +307,7 @@ export default function Integrations() {
         accountName: account.account_name,
         accountIdFromPlatform: account.account_id
       });
-      
+
       let importedCount = 0;
       for (const [index, lead] of leads.entries()) {
         try {
@@ -363,7 +392,7 @@ export default function Integrations() {
     } catch (err) {
       console.error('Sync error:', err);
       setError(err instanceof Error ? err.message : 'Failed to sync leads');
-      
+
       // Update sync log with error
       try {
         await supabase
@@ -542,7 +571,7 @@ export default function Integrations() {
                   <p className="text-gray-600 text-sm">Import leads from Google Ads campaigns</p>
                 </div>
               </div>
-              
+
               <div className="space-y-3 mb-6">
                 <div className="flex items-center text-gray-600 text-sm">
                   <i className="fas fa-check-circle text-green-500 mr-3"></i>
@@ -557,7 +586,7 @@ export default function Integrations() {
                   Keyword tracking & analytics
                 </div>
               </div>
-              
+
               <button
                 onClick={handleLinkGoogleAds}
                 disabled={isLinking && linkingPlatform === 'google_ads'}
@@ -588,7 +617,7 @@ export default function Integrations() {
                   <p className="text-gray-600 text-sm">Import leads from Facebook & Instagram ads</p>
                 </div>
               </div>
-              
+
               <div className="space-y-3 mb-6">
                 <div className="flex items-center text-gray-600 text-sm">
                   <i className="fas fa-check-circle text-green-500 mr-3"></i>
@@ -603,7 +632,7 @@ export default function Integrations() {
                   Audience insights & targeting
                 </div>
               </div>
-              
+
               <button
                 onClick={handleLinkMetaAds}
                 disabled={isLinking && linkingPlatform === 'meta_ads'}
@@ -634,7 +663,7 @@ export default function Integrations() {
                   <p className="text-gray-600 text-sm">Import leads from LinkedIn advertising</p>
                 </div>
               </div>
-              
+
               <div className="space-y-3 mb-6">
                 <div className="flex items-center text-gray-600 text-sm">
                   <i className="fas fa-check-circle text-green-500 mr-3"></i>
@@ -649,7 +678,7 @@ export default function Integrations() {
                   Professional audience insights
                 </div>
               </div>
-              
+
               <button
                 onClick={handleLinkLinkedInAds}
                 disabled={isLinking && linkingPlatform === 'linkedin_ads'}
@@ -680,7 +709,7 @@ export default function Integrations() {
                   <p className="text-gray-600 text-sm">Import leads from X (Twitter) advertising</p>
                 </div>
               </div>
-              
+
               <div className="space-y-3 mb-6">
                 <div className="flex items-center text-gray-600 text-sm">
                   <i className="fas fa-check-circle text-green-500 mr-3"></i>
@@ -695,7 +724,7 @@ export default function Integrations() {
                   Real-time engagement metrics
                 </div>
               </div>
-              
+
               <button
                 onClick={handleLinkXAds}
                 disabled={isLinking && linkingPlatform === 'x_ads'}
@@ -740,17 +769,16 @@ export default function Integrations() {
                       </div>
                     </div>
                     <div className="flex items-center ml-3 flex-shrink-0">
-                      <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center ${
-                        account.is_active 
-                          ? 'bg-green-50 text-green-700 border border-green-200 shadow-sm' 
+                      <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center ${account.is_active
+                          ? 'bg-green-50 text-green-700 border border-green-200 shadow-sm'
                           : 'bg-red-50 text-red-700 border border-red-200 shadow-sm'
-                      }`}>
+                        }`}>
                         <i className={`fas ${account.is_active ? 'fa-check-circle' : 'fa-times-circle'} mr-1.5`}></i>
                         {account.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </div>
                   </div>
-                  
+
                   <div className="space-y-3 mb-6">
                     <div className="flex items-center text-gray-600 text-sm">
                       <i className="fas fa-id-card text-primary mr-3"></i>
@@ -841,22 +869,21 @@ export default function Integrations() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 capitalize">
                           <span className="bg-primary-100 text-primary-800 px-2 py-1 rounded-full text-xs font-semibold">
-                          {log.sync_type}
+                            {log.sync_type}
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(log.status)}`}>
-                            <i className={`fas ${
-                              log.status === 'success' ? 'fa-check-circle' : 
-                              log.status === 'error' ? 'fa-exclamation-circle' : 
-                              'fa-clock'
-                            } mr-1`}></i>
+                            <i className={`fas ${log.status === 'success' ? 'fa-check-circle' :
+                                log.status === 'error' ? 'fa-exclamation-circle' :
+                                  'fa-clock'
+                              } mr-1`}></i>
                             {log.status}
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-semibold">
                           <span className="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">
-                          {log.records_imported} imported
+                            {log.records_imported} imported
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
