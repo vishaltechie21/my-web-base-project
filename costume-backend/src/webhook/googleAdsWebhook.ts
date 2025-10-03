@@ -5,6 +5,7 @@ import { GoogleAdsLead } from '../types/googleAds.js';
 import { LeadValidator, LeadTransformer } from '../utils/leadUtils.js';
 
 export class GoogleAdsWebhook {
+  
   static async handleWebhook(req: Request, res: Response): Promise<void> {
     try {
       console.log('📥 Received Google Ads webhook:', JSON.stringify(req.body, null, 2));

@@ -3,6 +3,8 @@ import cors from 'cors';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import webhookRoutes from './src/routes/webhooks.js';
+import xAdsRoutes from './src/routes/xAds.js';
+import websiteLeadRoutes from './src/routes/websiteLead.js';
 
 const app = express();
 
@@ -13,6 +15,10 @@ app.use(express.json());
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
 app.use('/webhook', webhookRoutes);
+
+// x routes
+app.use('/api/x-ads', xAdsRoutes);
+app.use('/api/website-lead', websiteLeadRoutes);
 
 // Start server with proper shutdown handling
 const server = app.listen(SERVER_CONFIG.PORT, () => {

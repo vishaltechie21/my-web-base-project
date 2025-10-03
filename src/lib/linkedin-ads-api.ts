@@ -51,8 +51,10 @@ class LinkedInAdsAPI {
 
   constructor() {
     // These should be environment variables in production
-    this.clientId = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID || '';
-    this.clientSecret = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_SECRET || '';
+    // this.clientId = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID || '';
+    // this.clientSecret = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_SECRET || '';
+    this.clientId ="86natxejsim78s";
+    this.clientSecret = "WPL_AP1.7ptDw34jR2VN4GPl.VF7wlA==";
     this.redirectUri = `http://localhost:5173/integrations/linkedin-ads/callback`;
     
     // Check if required credentials are present
@@ -69,7 +71,8 @@ class LinkedInAdsAPI {
       response_type: 'code',
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      scope: 'openid profile email',
+      // scope: 'openid profile email',
+      scope: 'w_member_social',
       state: this.generateState()
     });
 
