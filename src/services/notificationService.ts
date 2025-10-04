@@ -1,0 +1,101 @@
+import { supabase } from '../../supabase/lib/supabase';
+import type { Notification, CreateNotificationRequest } from '../types/notification';
+
+export class NotificationService {
+  /**
+   * Create a new notification entry in the database
+   * This will trigger the webhook system
+   */
+  static async createNotification(request: CreateNotificationRequest): Promise<Notification> {
+    const { data, error } = await supabase
+      .from('notification')
+      .insert({
+        user_id: request.user_id,
+        title: request.title,
+        body: request.body,
+        type: request.type,
+        priority: request.priority || 'normal',
+        channels: request.channels || ['in_app', 'push'],
+        send_at: request.send_at || null,
+        lead_id: request.lead_id || null,
+        organization_id: request.organization_id || null,
+        action_type: request.action_type || null,
+        metadata: request.metadata || {}
+      })
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(`Failed to create notification: ${error.message}`);
+    }
+
+    return data as Notification;
+  }
+
+  /**
+   * Get notifications for the current user
+   */
+  static async getNotifications(userId: string, limit = 50): Promise<Notification[]> {
+    const { data, error } = await supabase
+      .from('notification')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      throw new Error(`Failed to fetch notifications: ${error.message}`);
+    }
+
+    return data as Notification[];
+  }
+
+  /**
+   * Mark notification as read
+   */
+  static async markAsRead(notificationId: number): Promise<void> {
+    const { error } = await supabase
+      .from('notification')
+      .update({ read: true, read_at: new Date().toISOString() })
+      .eq('id', notificationId);
+
+    if (error) {
+      throw new Error(`Failed to mark notification as read: ${error.message}`);
+    }
+  }
+
+  /**
+   * Mark notification as sent
+   */
+  static async markAsSent(notificationId: number): Promise<void> {
+    const { error } = await supabase
+      .from('notification')
+      .update({ 
+        delivery_status: 'sent',
+        sent_at: new Date().toISOString()
+      })
+      .eq('id', notificationId);
+
+    if (error) {
+      throw new Error(`Failed to mark notification as sent: ${error.message}`);
+    }
+  }
+
+  /**
+   * Create a test notification
+   */
+  static async createTestNotification(userId: string): Promise<Notification> {
+    return this.createNotification({
+      user_id: userId,
+      title: 'Test Notification',
+      body: 'This is a test push notification from RushClick CRM',
+      type: 'message',
+      priority: 'normal',
+      channels: ['in_app', 'push'],
+      metadata: {
+        source: 'test_button',
+        timestamp: Date.now()
+      }
+    });
+  }
+}

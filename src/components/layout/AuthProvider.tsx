@@ -3,6 +3,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { AuthContext } from './auth-context.tsx'
 import type { AuthContextValue } from './auth-context.tsx'
 import { verifyPassword } from '../../utils/hash'
+import { initializePushNotifications } from '../../utils/pushNotifications'
 
 // Unified session type for all users
 type UnifiedSession = {
@@ -68,6 +69,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setSession(validSession)
                 // Update localStorage with fresh data
                 localStorage.setItem('user_session', JSON.stringify(validSession))
+                
+                // Initialize FCM for the logged-in user
+                initializePushNotifications(validSession.user_id).catch(console.error)
               }
             }
           } catch (e) {
@@ -163,6 +167,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Update state and store in localStorage
           setSession(newSession)
           localStorage.setItem('user_session', JSON.stringify(newSession))
+          
+          // Initialize FCM for the logged-in user
+          initializePushNotifications(newSession.user_id).catch(console.error)
           
           return { role: userData.role }
         } catch (err) {
