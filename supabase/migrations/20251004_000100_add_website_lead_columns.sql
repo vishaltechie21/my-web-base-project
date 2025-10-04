@@ -1,4 +1,5 @@
 begin;
+
 alter table public.leads
   add column if not exists subject text,
   add column if not exists message text,

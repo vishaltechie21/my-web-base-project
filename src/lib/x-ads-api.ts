@@ -69,7 +69,7 @@ class XAdsAPI {
       response_type: 'code',
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      scope: 'tweet.read,users.read,ads.read,ads.write',
+      scope: 'tweet.read users.read ads.read ads.write',
       state: this.generateState()
     });
 
@@ -79,33 +79,81 @@ class XAdsAPI {
   /**
    * Exchange authorization code for tokens
    */
-  async exchangeCodeForTokens(code: string): Promise<{
-    access_token: string;
-    token_type: string;
-    expires_in: number;
-    refresh_token?: string;
-  }> {
-    const response = await fetch('https://api.twitter.com/2/oauth2/token', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Authorization': `Basic ${btoa(`${this.clientId}:${this.clientSecret}`)}`
-      },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        code: code,
-        redirect_uri: this.redirectUri,
-        code_verifier: 'challenge' // In production, use PKCE
-      }),
-    });
+  // async exchangeCodeForTokens(code: string): Promise<{
+  //   access_token: string;
+  //   token_type: string;
+  //   expires_in: number;
+  //   refresh_token?: string;
+  // }> {
+  //   const response = await fetch('https://api.twitter.com/2/oauth2/token', {
+  //     method: 'POST',
+  //     headers: {
+  //       'Content-Type': 'application/x-www-form-urlencoded',
+  //       'Authorization': `Basic ${btoa(`${this.clientId}:${this.clientSecret}`)}`
+  //     },
+  //     body: new URLSearchParams({
+  //       grant_type: 'authorization_code',
+  //       code: code,
+  //       redirect_uri: this.redirectUri,
+  //       code_verifier: 'challenge' // In production, use PKCE
+  //     }),
+  //   });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(`Failed to exchange code for tokens: ${errorData.error_description || 'Unknown error'}`);
-    }
+  //   if (!response.ok) {
+  //     const errorData = await response.json();
+  //     throw new Error(`Failed to exchange code for tokens: ${errorData.error_description || 'Unknown error'}`);
+  //   }
 
-    return await response.json();
+  //   return await response.json();
+
+
+  // }
+
+
+
+// Replace your current exchangeCodeForTokens with this version (calls backend proxy)
+async exchangeCodeForTokens(code: string): Promise<{
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  refresh_token?: string;
+}> {
+  const verifier = sessionStorage.getItem('x_pkce_verifier') || '';
+  if (!verifier) {
+    throw new Error('Missing PKCE verifier. Please restart the authorization flow.');
   }
+
+  const backendUrl =
+    import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002';
+
+  const response = await fetch(`${backendUrl}/api/x-ads/oauth2/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      code,
+      redirect_uri: this.redirectUri,
+      code_verifier: verifier,
+      client_id: this.clientId,
+    }),
+  });
+
+  if (!response.ok) {
+    let detail = 'Unknown error';
+    try {
+      const data = await response.json();
+      detail = data.error_description || data.error || JSON.stringify(data);
+    } catch {
+      detail = await response.text();
+    }
+    throw new Error(`Failed to exchange code for tokens: ${detail}`);
+  }
+
+  const tokens = await response.json();
+  return tokens;
+}
+
+
+
 
   /**
    * Get X Ads accounts for the authenticated user

@@ -7,6 +7,8 @@ import AppLayout from './components/layout/AppLayout'
 import Login from './pages/auth/Login'
 import Dashboard from './pages/dashboard/Dashboard'
 import Leads from './pages/leads/Leads'
+import LeadProfile from './pages/lead_profile/lead_profile'
+import LeadWhatsapp from './pages/lead_profile/lead_whatsapp'
 import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
 import SuperAdminManagement from './pages/organizations/SuperAdminManagement'
@@ -42,6 +44,9 @@ export default function App() {
               >
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/leads" element={<Leads />} />
+                <Route path="/leads/:id" element={<LeadProfile />} />
+                <Route path="/lead_whatsapp/:phoneNumber" element={<LeadWhatsapp />} />
+                
                 <Route path="/organizations" element={<Organizations />} />
                 <Route path="/organizations/new" element={<AddOrganization />} />
                 <Route path="/super-admin-management" element={<SuperAdminManagement />} />

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
 export default function Leads() {
+  const navigate = useNavigate()
   const [rows, setRows] = useState<LeadRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -41,6 +43,10 @@ export default function Leads() {
     
     return matchesSearch && matchesStatus
   })
+
+  const handleRowClick = (leadId: string) => {
+    navigate(`/leads/${leadId}`)
+  }
 
   const getStatusColor = (status: string | null) => {
     switch (status) {
@@ -252,7 +258,11 @@ export default function Leads() {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-gray-50 transition-colors duration-200">
+                  <tr 
+                    key={row.id} 
+                    className="hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+                    onClick={() => handleRowClick(row.id)}
+                  >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
@@ -296,5 +306,3 @@ export default function Leads() {
     </div>
   )
 }
-
-

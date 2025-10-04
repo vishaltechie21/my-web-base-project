@@ -1,9 +1,15 @@
+import dotenv from "dotenv";
+dotenv.config(); 
+
 import express from 'express';
 import cors from 'cors';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import webhookRoutes from './src/routes/webhooks.js';
 import notificationRoutes from './src/routes/notifications.js';
+import xAdsRoutes from './src/routes/xAds.js';
+import websiteLeadRoutes from './src/routes/websiteLead.js';
+import whatsappRoutes from './src/routes/whatsapp.js';
 
 const app = express();
 
@@ -11,10 +17,21 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+
+// server test 
+app.get("/",(req,res)=>{
+  res.send("Server runninng!")
+})
+
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
 app.use('/webhook', webhookRoutes);
 app.use('/webhooks', notificationRoutes);
+
+//  routes
+app.use('/api/x-ads', xAdsRoutes);
+app.use('/api/website-lead', websiteLeadRoutes);
+app.use('/api/whatsapp', whatsappRoutes);
 
 // Start server with proper shutdown handling
 const server = app.listen(SERVER_CONFIG.PORT, () => {
@@ -61,3 +78,7 @@ process.on('unhandledRejection', (reason, promise) => {
     process.exit(1);
   });
 });
+
+console.log('Environment variables check:');
+console.log('WHATSAPP_ACCESS_TOKEN:', process.env.WHATSAPP_ACCESS_TOKEN ? 'Set' : 'Not Set');
+console.log('WHATSAPP_PHONE_NUMBER_ID:', process.env.WHATSAPP_PHONE_NUMBER_ID ? 'Set' : 'Not Set');
