@@ -5,7 +5,11 @@ const serviceAccount = {
   type: "service_account",
   project_id: process.env.FIREBASE_PROJECT_ID || "rushclick-f5035",
   private_key_id: "fbsvc-key-id",
-  private_key: process.env.FIREBASE_PRIVATE_KEY ? `-----BEGIN PRIVATE KEY-----\n${process.env.FIREBASE_PRIVATE_KEY}\n-----END PRIVATE KEY-----\n` : "-----BEGIN PRIVATE KEY-----\nPvV7CjJ9iavimCh4sCmWmjdfvdOh28a6JmmtKSj_nJU\n-----END PRIVATE KEY-----\n",
+  private_key: process.env.FIREBASE_PRIVATE_KEY ? 
+    (process.env.FIREBASE_PRIVATE_KEY.includes('-----BEGIN PRIVATE KEY-----') ? 
+      process.env.FIREBASE_PRIVATE_KEY : 
+      `-----BEGIN PRIVATE KEY-----\n${process.env.FIREBASE_PRIVATE_KEY}\n-----END PRIVATE KEY-----`) :
+    "-----BEGIN PRIVATE KEY-----\nPvV7CjJ9iavimCh4sCmWmjdfvdOh28a6JmmtKSj_nJU\n-----END PRIVATE KEY-----\n",
   client_email: process.env.FIREBASE_CLIENT_EMAIL || "firebase-adminsdk-fbsvc@rushclick-f5035.iam.gserviceaccount.com",
   client_id: "749183492921",
   auth_uri: "https://accounts.google.com/o/oauth2/auth",
@@ -18,11 +22,19 @@ const serviceAccount = {
 if (!admin.apps.length) {
   // Only initialize if we have real credentials (not placeholders)
   if (serviceAccount.project_id !== 'your-project-id') {
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
-      projectId: serviceAccount.project_id
-    });
-    console.log('✅ Firebase Admin initialized with real credentials');
+    try {
+      console.log('🔧 Initializing Firebase Admin with project:', serviceAccount.project_id);
+      console.log('📧 Using client email:', serviceAccount.client_email);
+      
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
+        projectId: serviceAccount.project_id
+      });
+      console.log('✅ Firebase Admin initialized with real credentials');
+    } catch (error) {
+      console.error('❌ Firebase Admin initialization failed:', error);
+      console.log('⚠️  Firebase Admin not initialized - using simulation mode');
+    }
   } else {
     console.log('⚠️  Firebase Admin not initialized - using placeholder credentials');
   }
