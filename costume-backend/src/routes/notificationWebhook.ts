@@ -9,7 +9,9 @@ const router = express.Router();
  */
 router.post('/process', async (req, res) => {
   try {
-    console.log('Raw webhook payload:', JSON.stringify(req.body, null, 2));
+    console.log('🚀 WEBHOOK CALLED - Raw payload:', JSON.stringify(req.body, null, 2));
+    console.log('🚀 WEBHOOK CALLED - Headers:', JSON.stringify(req.headers, null, 2));
+    console.log('🚀 WEBHOOK CALLED - Timestamp:', new Date().toISOString());
     
     // Supabase webhook sends: { type: "INSERT", table: "notification", new_record: {...} }
     // Our frontend sends: { notification: {...} }
