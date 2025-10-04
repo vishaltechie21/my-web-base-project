@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { 
   handleNotificationWebhook, 
   notificationHealthCheck 
-} from '../webhook/notificationWebhook';
+} from '../webhook/notificationWebhook.js';
 
 const router = Router();
 

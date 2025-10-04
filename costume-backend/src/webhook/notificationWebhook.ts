@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { supabase } from '../config/database';
-import { sendFCMNotification } from '../config/firebase';
+import { supabase } from '../config/database.js';
+import { sendFCMNotification } from '../config/firebase.js';
 
 export interface NotificationWebhookPayload {
   id: number;
