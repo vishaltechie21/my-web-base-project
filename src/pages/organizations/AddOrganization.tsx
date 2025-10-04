@@ -44,15 +44,21 @@ export default function AddOrganization() {
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
 
   // Load current actor role; only Administrator can create bundles
-  useState(() => {
+  useEffect(() => {
     ;(async () => {
-      const { data: userData } = await supabase.auth.getUser()
-      const userId = userData.user?.id
-      if (!userId) return setActorRole(null)
-      const { data } = await supabase.from('users').select('role').eq('id', userId).single()
-      setActorRole(data?.role ?? null)
+      // Get user session from localStorage (your custom auth system)
+      const savedSession = localStorage.getItem('user_session')
+      if (!savedSession) return setActorRole(null)
+      
+      try {
+        const session = JSON.parse(savedSession)
+        setActorRole(session.role ?? null)
+      } catch (e) {
+        console.error('Error parsing session:', e)
+        setActorRole(null)
+      }
     })()
-  })
+  }, [])
   const totalUsers = subAdmins.reduce((acc, s) => acc + s.usersCount, 0)
 
   function addSubAdminRow(): void {
@@ -93,7 +99,17 @@ export default function AddOrganization() {
       // Direct DB inserts to public.users without auth users
       // 1) Insert Super Admin with pre-generated UUID and set organization_id to itself
       const superAdminId = crypto.randomUUID()
-      const actorId = (await supabase.auth.getUser()).data.user?.id ?? null
+      // Get actor ID from custom session
+      const savedSession = localStorage.getItem('user_session')
+      let actorId = null
+      if (savedSession) {
+        try {
+          const session = JSON.parse(savedSession)
+          actorId = session.user_id
+        } catch (e) {
+          console.error('Error parsing session:', e)
+        }
+      }
       const { error: saErr } = await supabase
         .from('users')
         .insert({
