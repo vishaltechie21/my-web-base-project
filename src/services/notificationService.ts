@@ -4,7 +4,7 @@ import type { Notification, CreateNotificationRequest } from '../types/notificat
 export class NotificationService {
   /**
    * Create a new notification entry in the database
-   * This will trigger the webhook system
+   * This will automatically trigger push notifications
    */
   static async createNotification(request: CreateNotificationRequest): Promise<Notification> {
     const { data, error } = await supabase
@@ -29,7 +29,29 @@ export class NotificationService {
       throw new Error(`Failed to create notification: ${error.message}`);
     }
 
+    // Automatically trigger push notification
+    await this.triggerPushNotification(data as Notification);
+
     return data as Notification;
+  }
+
+  /**
+   * Trigger push notification via webhook
+   */
+  private static async triggerPushNotification(notification: Notification): Promise<void> {
+    try {
+      const response = await fetch(`http://localhost:3002/webhook/notification/process`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notification })
+      });
+
+      if (!response.ok) {
+        console.warn('Failed to trigger push notification:', await response.text());
+      }
+    } catch (error) {
+      console.error('Error triggering push notification:', error);
+    }
   }
 
   /**

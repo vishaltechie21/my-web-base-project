@@ -10,6 +10,8 @@ import notificationRoutes from './src/routes/notifications.js';
 import xAdsRoutes from './src/routes/xAds.js';
 import websiteLeadRoutes from './src/routes/websiteLead.js';
 import whatsappRoutes from './src/routes/whatsapp.js';
+import fcmPushRoutes from './src/routes/fcmPush.js';
+import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 
 const app = express();
 
@@ -32,6 +34,8 @@ app.use('/webhooks', notificationRoutes);
 app.use('/api/x-ads', xAdsRoutes);
 app.use('/api/website-lead', websiteLeadRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
+app.use('/api/fcm', fcmPushRoutes);
+app.use('/webhook/notification', notificationWebhookRoutes);
 
 // Start server with proper shutdown handling
 const server = app.listen(SERVER_CONFIG.PORT, () => {

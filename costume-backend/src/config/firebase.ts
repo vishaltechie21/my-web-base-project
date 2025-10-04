@@ -77,7 +77,9 @@ export async function sendFCMNotification(
         title: notification.title,
         body: notification.body,
       },
-      data: notification.data || {},
+      data: notification.data ? Object.fromEntries(
+        Object.entries(notification.data).map(([key, value]) => [key, String(value)])
+      ) : {},
       tokens: tokens,
     };
 
