@@ -1,15 +1,15 @@
 import { initializeApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 
-// Firebase configuration
-// TODO: Replace with your actual Firebase config
+// Firebase configuration from environment variables
 const firebaseConfig = {
-  apiKey: "your-api-key-here",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project-id",
-  storageBucket: "your-project.appspot.com",
-  messagingSenderId: "123456789",
-  appId: "your-app-id"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyBTWyQvUi2c8eeKDQR9JUez3Sd6UnWihos",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "rushclick-f5035.firebaseapp.com",
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "rushclick-f5035",
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "rushclick-f5035.firebasestorage.app",
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "749183492921",
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:749183492921:web:b7b042eb1b8db32ee17ee8",
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-RED0FD4VTX"
 };
 
 // Initialize Firebase
@@ -18,9 +18,8 @@ const app = initializeApp(firebaseConfig);
 // Initialize Firebase Cloud Messaging
 export const messaging = getMessaging(app);
 
-// VAPID key for web push
-// TODO: Replace with your actual VAPID key from Firebase Console
-const VAPID_KEY = "your-vapid-key-here";
+// VAPID key for web push from environment variables
+const VAPID_KEY = import.meta.env.VITE_VAPID_KEY || "BASEmZeqi9uSxpF6g_LXLOL5Bid_twgSlnUR0h7wZdLrqUMK-Rlv6zmxaClzmzn7KGl6Z1UkrvY493g7ULgg0PA";
 
 /**
  * Get FCM token for the current user

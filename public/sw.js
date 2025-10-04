@@ -6,15 +6,17 @@
 importScripts('https://www.gstatic.com/firebasejs/9.0.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/9.0.0/firebase-messaging-compat.js');
 
-// Firebase configuration
-// TODO: Replace with your actual Firebase config
+// Firebase configuration for service worker
+// Note: Service workers don't have access to environment variables,
+// so we use the Firebase config directly
 const firebaseConfig = {
-  apiKey: "your-api-key-here",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project-id",
-  storageBucket: "your-project.appspot.com",
-  messagingSenderId: "123456789",
-  appId: "your-app-id"
+  apiKey: "AIzaSyBTWyQvUi2c8eeKDQR9JUez3Sd6UnWihos",
+  authDomain: "rushclick-f5035.firebaseapp.com",
+  projectId: "rushclick-f5035",
+  storageBucket: "rushclick-f5035.firebasestorage.app",
+  messagingSenderId: "749183492921",
+  appId: "1:749183492921:web:b7b042eb1b8db32ee17ee8",
+  measurementId: "G-RED0FD4VTX"
 };
 
 // Initialize Firebase
