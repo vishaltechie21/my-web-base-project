@@ -5,7 +5,7 @@
 create or replace function public.notify_webhook()
 returns trigger as $$
 declare
-  webhook_url text := 'http://localhost:3001/webhooks/notifications';  -- Change this to your actual URL
+  webhook_url text := 'https://rushclick-crm.onrender.com/webhooks/notifications';
   payload jsonb;
 begin
   -- Construct the payload

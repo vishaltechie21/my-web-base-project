@@ -196,14 +196,14 @@ async function markNotificationFailed(notificationId: number, errorMessage: stri
 }
 
 /**
- * Get user's FCM tokens for push notifications from notification table
+ * Get user's FCM tokens for push notifications from users table
  */
 async function getUserFCMTokens(userId: string): Promise<string[]> {
   try {
     const { data, error } = await supabase
-      .from('notification')
+      .from('users')
       .select('fcm_token')
-      .eq('user_id', userId)
+      .eq('id', userId)
       .eq('token_active', true)
       .not('fcm_token', 'is', null);
 
@@ -212,9 +212,7 @@ async function getUserFCMTokens(userId: string): Promise<string[]> {
       return [];
     }
 
-    // Get unique tokens
-    const uniqueTokens = [...new Set(data.map(n => n.fcm_token).filter(Boolean))];
-    return uniqueTokens;
+    return data.map(user => user.fcm_token).filter(Boolean);
   } catch (error) {
     console.error('Error getting user FCM tokens:', error);
     return [];
@@ -222,12 +220,12 @@ async function getUserFCMTokens(userId: string): Promise<string[]> {
 }
 
 /**
- * Deactivate failed FCM tokens in notification table
+ * Deactivate failed FCM tokens in users table
  */
 async function deactivateFailedTokens(failedTokens: string[]): Promise<void> {
   try {
     const { error } = await supabase
-      .from('notification')
+      .from('users')
       .update({ token_active: false })
       .in('fcm_token', failedTokens);
 

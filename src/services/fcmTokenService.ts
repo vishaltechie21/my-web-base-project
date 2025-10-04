@@ -1,21 +1,20 @@
 import { supabase } from '../../supabase/lib/supabase';
 import { getFCMToken, isFCMSupported } from '../lib/firebase';
 
-export interface NotificationWithToken {
-  id: number;
-  user_id: string;
+export interface UserWithToken {
+  id: string;
   fcm_token: string | null;
   device_type: string | null;
   user_agent: string | null;
   token_active: boolean | null;
-  created_at: string;
+  last_token_refresh: string | null;
 }
 
 export class FCMTokenService {
   /**
-   * Register FCM token for the current user by creating a notification entry
+   * Register FCM token for the current user in users table
    */
-  static async registerToken(userId: string): Promise<NotificationWithToken | null> {
+  static async registerToken(userId: string): Promise<UserWithToken | null> {
     if (!isFCMSupported()) {
       console.warn('FCM not supported in this browser');
       return null;
@@ -28,64 +27,26 @@ export class FCMTokenService {
         return null;
       }
 
-      // Check if token already exists in notification table
-      const { data: existingNotification } = await supabase
-        .from('notification')
-        .select('*')
-        .eq('fcm_token', fcmToken)
-        .eq('user_id', userId)
+      // Update user record with FCM token
+      const { data, error } = await supabase
+        .from('users')
+        .update({
+          fcm_token: fcmToken,
+          device_type: 'web',
+          user_agent: navigator.userAgent,
+          token_active: true,
+          last_token_refresh: new Date().toISOString()
+        })
+        .eq('id', userId)
+        .select('id, fcm_token, device_type, user_agent, token_active, last_token_refresh')
         .single();
 
-      if (existingNotification) {
-        // Update existing notification with token info
-        const { data, error } = await supabase
-          .from('notification')
-          .update({
-            token_active: true,
-            user_agent: navigator.userAgent,
-            device_type: 'web'
-          })
-          .eq('fcm_token', fcmToken)
-          .eq('user_id', userId)
-          .select()
-          .single();
-
-        if (error) {
-          console.error('Error updating FCM token:', error);
-          return null;
-        }
-
-        return data as NotificationWithToken;
-      } else {
-        // Create new notification entry with FCM token
-        const { data, error } = await supabase
-          .from('notification')
-          .insert({
-            user_id: userId,
-            title: 'FCM Token Registration',
-            body: 'FCM token registered for push notifications',
-            type: 'system_alert',
-            priority: 'low',
-            channels: ['push'],
-            fcm_token: fcmToken,
-            device_type: 'web',
-            user_agent: navigator.userAgent,
-            token_active: true,
-            metadata: {
-              source: 'fcm_registration',
-              timestamp: Date.now()
-            }
-          })
-          .select()
-          .single();
-
-        if (error) {
-          console.error('Error inserting FCM token:', error);
-          return null;
-        }
-
-        return data as NotificationWithToken;
+      if (error) {
+        console.error('Error updating user FCM token:', error);
+        return null;
       }
+
+      return data as UserWithToken;
     } catch (error) {
       console.error('Error registering FCM token:', error);
       return null;
@@ -93,14 +54,14 @@ export class FCMTokenService {
   }
 
   /**
-   * Get FCM tokens for a user from notification table
+   * Get FCM tokens for a user from users table
    */
   static async getUserTokens(userId: string): Promise<string[]> {
     try {
       const { data, error } = await supabase
-        .from('notification')
+        .from('users')
         .select('fcm_token')
-        .eq('user_id', userId)
+        .eq('id', userId)
         .eq('token_active', true)
         .not('fcm_token', 'is', null);
 
@@ -109,9 +70,7 @@ export class FCMTokenService {
         return [];
       }
 
-      // Get unique tokens
-      const uniqueTokens = [...new Set(data.map(n => n.fcm_token).filter(Boolean))];
-      return uniqueTokens;
+      return data.map(user => user.fcm_token).filter(Boolean);
     } catch (error) {
       console.error('Error getting user FCM tokens:', error);
       return [];
@@ -119,12 +78,30 @@ export class FCMTokenService {
   }
 
   /**
-   * Deactivate FCM token
+   * Deactivate FCM token for a user
+   */
+  static async deactivateUserToken(userId: string): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ token_active: false })
+        .eq('id', userId);
+
+      if (error) {
+        console.error('Error deactivating user FCM token:', error);
+      }
+    } catch (error) {
+      console.error('Error deactivating user FCM token:', error);
+    }
+  }
+
+  /**
+   * Deactivate specific FCM token (for cleanup)
    */
   static async deactivateToken(fcmToken: string): Promise<void> {
     try {
       const { error } = await supabase
-        .from('notification')
+        .from('users')
         .update({ token_active: false })
         .eq('fcm_token', fcmToken);
 
@@ -133,25 +110,6 @@ export class FCMTokenService {
       }
     } catch (error) {
       console.error('Error deactivating FCM token:', error);
-    }
-  }
-
-  /**
-   * Deactivate all tokens for a user
-   */
-  static async deactivateAllUserTokens(userId: string): Promise<void> {
-    try {
-      const { error } = await supabase
-        .from('notification')
-        .update({ token_active: false })
-        .eq('user_id', userId)
-        .not('fcm_token', 'is', null);
-
-      if (error) {
-        console.error('Error deactivating all user FCM tokens:', error);
-      }
-    } catch (error) {
-      console.error('Error deactivating all user FCM tokens:', error);
     }
   }
 
