@@ -4,7 +4,7 @@ import SidebarNav from './SidebarNav'
 import NotificationCentre from '../NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
 import type { Database } from '../../../supabase/types/database.types'
-
+ 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
