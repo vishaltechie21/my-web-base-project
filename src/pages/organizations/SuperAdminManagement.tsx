@@ -3,6 +3,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, SuperAdminPermission } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import Swal from 'sweetalert2'
 
 interface SuperAdminWithPermissions extends CrmUserProfile {
   permissions: SuperAdminPermission[]
@@ -15,6 +16,8 @@ export default function SuperAdminManagement() {
   const [error, setError] = useState<string | null>(null)
   const [selectedSuperAdmin, setSelectedSuperAdmin] = useState<string | null>(null)
   const [showPermissionModal, setShowPermissionModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingSuperAdmin, setEditingSuperAdmin] = useState<SuperAdminWithPermissions | null>(null)
 
   // Load Super Admins
   useEffect(() => {
@@ -61,17 +64,58 @@ export default function SuperAdminManagement() {
         )
       )
 
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Permissions have been updated successfully.',
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      })
+
       setShowPermissionModal(false)
       setSelectedSuperAdmin(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to update permissions')
+      await Swal.fire({
+        title: 'Error!',
+        text: e instanceof Error ? e.message : 'Failed to update permissions',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     }
   }
 
   // Toggle Super Admin status
   const handleToggleStatus = async (superAdminId: string, currentStatus: string) => {
+    const newStatus = currentStatus === 'active' ? 'suspended' : 'active'
+    const superAdmin = superAdmins.find(sa => sa.id === superAdminId)
+    
+    const result = await Swal.fire({
+      title: 'Change Status',
+      html: `
+        <div style="text-align: left;">
+          <p>Are you sure you want to <strong>${newStatus}</strong> "${superAdmin?.name}"?</p>
+          <br>
+          <p>This will ${newStatus === 'suspended' ? 'prevent' : 'allow'} the Super Admin from:</p>
+          <ul style="margin-left: 20px;">
+            <li>Accessing the system</li>
+            <li>Managing their organization</li>
+            <li>Viewing leads and data</li>
+          </ul>
+        </div>
+      `,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: newStatus === 'suspended' ? '#dc2626' : '#16a34a',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: `Yes, ${newStatus} it!`,
+      cancelButtonText: 'Cancel',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (!result.isConfirmed) return
+
     try {
-      const newStatus = currentStatus === 'active' ? 'suspended' : 'active'
       const { error } = await supabase
         .from('users')
         .update({ status: newStatus })
@@ -87,8 +131,78 @@ export default function SuperAdminManagement() {
             : sa
         )
       )
+
+      await Swal.fire({
+        title: 'Success!',
+        text: `Super Admin "${superAdmin?.name}" has been ${newStatus}.`,
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to update status')
+      await Swal.fire({
+        title: 'Error!',
+        text: e instanceof Error ? e.message : 'Failed to update status',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Edit Organization
+  const handleEditOrganization = (superAdmin: SuperAdminWithPermissions) => {
+    setEditingSuperAdmin(superAdmin)
+    setShowEditModal(true)
+  }
+
+  // Update Organization
+  const handleUpdateOrganization = async (updatedData: { name: string; email: string; status: string }) => {
+    if (!editingSuperAdmin) return
+
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({
+          name: updatedData.name,
+          email: updatedData.email,
+          status: updatedData.status,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', editingSuperAdmin.id)
+
+      if (error) throw error
+
+      // Update local state
+      setSuperAdmins(prev => 
+        prev.map(sa => 
+          sa.id === editingSuperAdmin.id 
+            ? { 
+                ...sa, 
+                name: updatedData.name,
+                email: updatedData.email,
+                status: updatedData.status as 'active' | 'suspended'
+              }
+            : sa
+        )
+      )
+
+      await Swal.fire({
+        title: 'Success!',
+        text: `Organization "${updatedData.name}" has been updated successfully.`,
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      })
+
+      setShowEditModal(false)
+      setEditingSuperAdmin(null)
+    } catch (e) {
+      await Swal.fire({
+        title: 'Error!',
+        text: e instanceof Error ? e.message : 'Failed to update organization',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     }
   }
 
@@ -390,6 +504,13 @@ export default function SuperAdminManagement() {
                     <span className="sm:hidden">Manage</span>
                   </button>
                   <button
+                    onClick={() => handleEditOrganization(sa)}
+                    className="px-3 sm:px-4 py-2 bg-green-600 text-white text-xs sm:text-sm font-semibold rounded-lg hover:bg-green-700 transition-colors duration-200"
+                    title="Edit Organization Details"
+                  >
+                    <i className="fas fa-edit"></i>
+                  </button>
+                  <button
                     onClick={() => handleToggleStatus(sa.id, sa.status)}
                     className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors duration-200 ${
                       sa.status === 'active' 
@@ -423,6 +544,18 @@ export default function SuperAdminManagement() {
               setSelectedSuperAdmin(null)
             }}
             onSave={handleUpdatePermissions}
+          />
+        )}
+
+        {/* Edit Organization Modal */}
+        {showEditModal && editingSuperAdmin && (
+          <EditOrganizationModal
+            superAdmin={editingSuperAdmin}
+            onClose={() => {
+              setShowEditModal(false)
+              setEditingSuperAdmin(null)
+            }}
+            onSave={handleUpdateOrganization}
           />
         )}
       </div>
@@ -591,6 +724,201 @@ function PermissionModal({
               >
                 <i className="fas fa-save mr-2"></i>
                 Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Edit Organization Modal Component
+function EditOrganizationModal({ 
+  superAdmin, 
+  onClose, 
+  onSave 
+}: { 
+  superAdmin: SuperAdminWithPermissions
+  onClose: () => void
+  onSave: (data: { name: string; email: string; status: string }) => void
+}) {
+  const [formData, setFormData] = useState({
+    name: superAdmin.name,
+    email: superAdmin.email,
+    status: superAdmin.status
+  })
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    
+    try {
+      await onSave(formData)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  // Handle escape key
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [onClose])
+
+  // Prevent body scroll when modal is open
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = 'unset'
+    }
+  }, [])
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2 sm:p-4">
+      <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden">
+        {/* Modal Header */}
+        <div className="bg-gradient-to-r from-green-600 to-green-700 px-3 sm:px-6 py-3 sm:py-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2 sm:space-x-4">
+              <div className="flex h-8 w-8 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20">
+                <i className="fas fa-edit text-white text-sm sm:text-xl"></i>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Edit Organization</h2>
+                <p className="text-green-100 text-xs sm:text-sm mt-1 truncate">{superAdmin.name}</p>
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0"
+              aria-label="Close modal"
+            >
+              <i className="fas fa-times text-sm sm:text-lg"></i>
+            </button>
+          </div>
+        </div>
+        
+        {/* Modal Content */}
+        <form onSubmit={handleSubmit} className="p-3 sm:p-6">
+          <div className="space-y-4 sm:space-y-6">
+            {/* Organization Name */}
+            <div>
+              <label htmlFor="name" className="block text-sm font-semibold text-gray-900 mb-2">
+                Organization Name
+              </label>
+              <input
+                type="text"
+                id="name"
+                value={formData.name}
+                onChange={(e) => handleInputChange('name', e.target.value)}
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
+                placeholder="Enter organization name"
+                required
+              />
+            </div>
+
+            {/* Email */}
+            <div>
+              <label htmlFor="email" className="block text-sm font-semibold text-gray-900 mb-2">
+                Super Admin Email
+              </label>
+              <input
+                type="email"
+                id="email"
+                value={formData.email}
+                onChange={(e) => handleInputChange('email', e.target.value)}
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
+                placeholder="Enter email address"
+                required
+              />
+            </div>
+
+            {/* Status */}
+            <div>
+              <label htmlFor="status" className="block text-sm font-semibold text-gray-900 mb-2">
+                Organization Status
+              </label>
+              <select
+                id="status"
+                value={formData.status}
+                onChange={(e) => handleInputChange('status', e.target.value)}
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
+              >
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+
+            {/* Organization Info */}
+            <div className="bg-gray-50 p-3 sm:p-4 rounded-lg sm:rounded-xl">
+              <h4 className="text-sm font-semibold text-gray-900 mb-2">Organization Information</h4>
+              <div className="space-y-2 text-xs sm:text-sm text-gray-600">
+                <div className="flex justify-between">
+                  <span>Organization ID:</span>
+                  <span className="font-mono bg-gray-200 px-2 py-1 rounded">
+                    {superAdmin.id.slice(0, 8)}...
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Created:</span>
+                  <span>{new Date(superAdmin.created_at).toLocaleDateString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Permissions:</span>
+                  <span>{superAdmin.permissions?.length || 0} granted</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+        
+        {/* Modal Footer */}
+        <div className="bg-gray-50 px-3 sm:px-6 py-3 sm:py-5 border-t border-gray-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-3 sm:space-y-0">
+            <div className="text-xs sm:text-sm text-gray-600 flex items-center">
+              <i className="fas fa-info-circle mr-2 flex-shrink-0"></i>
+              <span className="hidden sm:inline">Changes will be applied immediately to the organization</span>
+              <span className="sm:hidden">Changes applied immediately</span>
+            </div>
+            <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-all duration-200 hover:shadow-md"
+                disabled={loading}
+              >
+                <i className="fas fa-times mr-2"></i>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                onClick={handleSubmit}
+                disabled={loading}
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-green-600 to-green-700 rounded-lg sm:rounded-xl hover:from-green-700 hover:to-green-800 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-save mr-2"></i>
+                    Save Changes
+                  </>
+                )}
               </button>
             </div>
           </div>

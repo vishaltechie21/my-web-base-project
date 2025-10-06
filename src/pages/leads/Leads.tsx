@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
+import './LeadsTable.css'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -79,9 +80,9 @@ export default function Leads() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <div className="mx-auto w-full max-w-7xl max-h-screen flex flex-col">
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-8 flex-shrink-0">
         <div className="flex items-center mb-4">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-users text-white text-xl"></i>
@@ -180,7 +181,7 @@ export default function Leads() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
+      <div className="bg-white rounded-lg shadow-lg border overflow-hidden flex-1 flex flex-col h-96 relative">
         {loading ? (
           <div className="p-12 text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
@@ -218,13 +219,15 @@ export default function Leads() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+          <div className="overflow-x-auto overflow-y-auto h-full scroll-smooth scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 hover:scrollbar-thumb-gray-400 relative">
+            <table className="min-w-max divide-y divide-gray-200 table-auto">
+              <thead className="bg-gray-50 sticky top-0 z-30">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    <i className="fas fa-user mr-2"></i>
-                    Name
+                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider sticky left-0 bg-gray-50 z-40 w-56">
+                    <div className="flex items-center">
+                      <i className="fas fa-user mr-2"></i>
+                      <span>Name</span>
+                    </div>
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
                     <i className="fas fa-building mr-2"></i>
@@ -263,7 +266,7 @@ export default function Leads() {
                     className="hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
                     onClick={() => handleRowClick(row.id)}
                   >
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4 whitespace-nowrap sticky left-0 bg-white z-10 w-56">
                       <div className="flex items-center">
                         <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
                           <i className="fas fa-user text-primary"></i>
