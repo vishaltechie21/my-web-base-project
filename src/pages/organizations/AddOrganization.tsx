@@ -198,47 +198,88 @@ export default function AddOrganization() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-3 sm:p-4 lg:p-6">
-      <h1 className="text-xl font-semibold text-slate-900 sm:text-2xl">Add Organization</h1>
+    <div className="mx-auto w-full max-w-5xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+          <div className="bg-gradient-primary-header p-8 relative">
+            {/* Background Pattern */}
+            <div className="absolute inset-0 opacity-10">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full -translate-y-32 translate-x-32"></div>
+              <div className="absolute bottom-0 left-0 w-48 h-48 bg-white rounded-full translate-y-24 -translate-x-24"></div>
+              <div className="absolute top-1/2 left-1/2 w-32 h-32 bg-white rounded-full -translate-x-16 -translate-y-16"></div>
+            </div>
+            
+            <div className="relative z-10 flex items-center justify-between">
+              <div>
+                <h1 className="text-3xl font-bold text-white mb-2">Add Organization</h1>
+                <p className="text-purple-100 text-lg">Create a new organization with Super Admin and team members</p>
+              </div>
+              
+              <div className="hidden sm:flex items-center space-x-4">
+                <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
-      <div className="mt-4 flex flex-wrap gap-2 text-sm">
-        <StepBadge label="Super Admin" active={step === 1} done={step > 1} onClick={() => setStep(1)} />
-        <StepBadge
-          label="Permissions"
-          active={step === 2}
-          done={step > 2}
-          disabled={!canContinueFromStep1()}
-          onClick={() => canContinueFromStep1() && setStep(2)}
-        />
-        <StepBadge
-          label="Sub Admins & Users"
-          active={step === 3}
-          done={step > 3}
-          disabled={!canContinueFromStep2()}
-          onClick={() => canContinueFromStep2() && setStep(3)}
-        />
-        <StepBadge
-          label="Review"
-          active={step === 4}
-          done={false}
-          disabled={!canContinueFromStep3()}
-          onClick={() => canContinueFromStep3() && setStep(4)}
-        />
+      {/* Step Navigation */}
+      <div className="mb-8">
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 p-6">
+          <div className="flex flex-wrap gap-3">
+            <StepBadge label="Super Admin" active={step === 1} done={step > 1} onClick={() => setStep(1)} />
+            <StepBadge
+              label="Permissions"
+              active={step === 2}
+              done={step > 2}
+              disabled={!canContinueFromStep1()}
+              onClick={() => canContinueFromStep1() && setStep(2)}
+            />
+            <StepBadge
+              label="Sub Admins & Users"
+              active={step === 3}
+              done={step > 3}
+              disabled={!canContinueFromStep2()}
+              onClick={() => canContinueFromStep2() && setStep(3)}
+            />
+            <StepBadge
+              label="Review"
+              active={step === 4}
+              done={false}
+              disabled={!canContinueFromStep3()}
+              onClick={() => canContinueFromStep3() && setStep(4)}
+            />
+          </div>
+        </div>
       </div>
 
       {step === 1 && (
-        <section className="mt-4 rounded-2xl border bg-white p-4 shadow-sm ring-1 ring-slate-200">
-          <h2 className="text-sm font-semibold text-slate-800">Super Admin details</h2>
-          <p className="mt-1 text-xs text-slate-500">This becomes the organization owner. Credentials can be temporary.</p>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextField label="Organization Name" placeholder="Enter full name" value={superAdmin.name} onChange={(v) => setSuperAdmin((p) => ({ ...p, name: v }))} />
-            <TextField type="email" label="Email" placeholder="name@company.com" value={superAdmin.email} onChange={(v) => setSuperAdmin((p) => ({ ...p, email: v }))} />
-            <TextField type="password" label="Temp password" placeholder="Set a temporary password" value={superAdmin.password} onChange={(v) => setSuperAdmin((p) => ({ ...p, password: v }))} />
+        <section className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+          <div className="bg-gradient-to-r from-purple-50 to-purple-100 px-6 py-4 border-b border-purple-200">
+            <h2 className="text-lg font-semibold text-purple-900 flex items-center">
+              <svg className="w-5 h-5 mr-2 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              Super Admin Details
+            </h2>
+            <p className="mt-1 text-sm text-purple-600">This becomes the organization owner. Credentials can be temporary.</p>
           </div>
-          <div className="mt-4 flex justify-end gap-2">
-            <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" onClick={() => setStep(2)} disabled={!canContinueFromStep1()}>
-              Continue
-            </button>
+          <div className="p-6">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <TextField label="Organization Name" placeholder="Enter full name" value={superAdmin.name} onChange={(v) => setSuperAdmin((p) => ({ ...p, name: v }))} />
+              <TextField type="email" label="Email" placeholder="name@company.com" value={superAdmin.email} onChange={(v) => setSuperAdmin((p) => ({ ...p, email: v }))} />
+              <TextField type="password" label="Temp password" placeholder="Set a temporary password" value={superAdmin.password} onChange={(v) => setSuperAdmin((p) => ({ ...p, password: v }))} />
+            </div>
+            <div className="mt-6 flex justify-end gap-3">
+              <button className="rounded-xl bg-gradient-primary px-6 py-3 text-sm font-medium text-white shadow-lg hover:bg-primary-dark disabled:cursor-not-allowed disabled:bg-slate-300 transition-all duration-200" onClick={() => setStep(2)} disabled={!canContinueFromStep1()}>
+                Continue
+              </button>
+            </div>
           </div>
         </section>
       )}
@@ -401,13 +442,13 @@ export default function AddOrganization() {
 
 function StepBadge({ label, active, done, onClick, disabled = false }: { label: string; active: boolean; done: boolean; onClick?: () => void; disabled?: boolean }) {
   const base = active
-    ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow'
+    ? 'bg-gradient-primary text-white shadow-lg'
     : done
-    ? 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-200'
+    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200'
     : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200'
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={`inline-flex items-center gap-2 rounded-full px-3 py-1 ${base} ${disabled ? 'opacity-60 cursor-not-allowed' : ''}`}>
-      {done && <span>✓</span>}
+    <button type="button" onClick={onClick} disabled={disabled} className={`inline-flex items-center gap-2 rounded-full px-4 py-2 font-medium transition-all duration-200 ${base} ${disabled ? 'opacity-60 cursor-not-allowed' : 'hover:shadow-md'}`}>
+      {done && <span className="text-emerald-600">✓</span>}
       <span>{label}</span>
     </button>
   )
@@ -415,11 +456,11 @@ function StepBadge({ label, active, done, onClick, disabled = false }: { label: 
 
 function TextField({ label, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (v: string) => void; type?: 'text' | 'email' | 'password'; placeholder?: string }) {
   return (
-    <label className="block text-sm">
-      <span className="text-slate-700">{label}</span>
+    <label className="block">
+      <span className="text-sm font-medium text-slate-700 mb-2 block">{label}</span>
       <input
         type={type}
-        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-slate-400"
+        className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm placeholder-slate-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all duration-200"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}

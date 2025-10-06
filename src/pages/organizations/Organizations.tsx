@@ -94,7 +94,7 @@ export default function Organizations() {
       {/* Header Section */}
       <div className="mb-8">
         <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
-          <div className="bg-gradient-to-r from-purple-600 via-purple-700 to-purple-800 p-8 relative">
+          <div className="bg-gradient-primary-header p-8 relative">
             {/* Background Pattern */}
             <div className="absolute inset-0 opacity-10">
               <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full -translate-y-32 translate-x-32"></div>
@@ -207,16 +207,16 @@ export default function Organizations() {
 
 function StatCard({ label, value, icon }: { label: string; value: number; icon: string }) {
   const gradients = {
-    'ORGANIZATIONS': 'from-blue-500 to-blue-600',
-    'SUB ADMINS': 'from-emerald-500 to-emerald-600', 
-    'USERS': 'from-purple-500 to-purple-600'
+    'ORGANIZATIONS': 'bg-gradient-to-r from-blue-500 to-blue-600',
+    'SUB ADMINS': 'bg-gradient-to-r from-emerald-500 to-emerald-600', 
+    'USERS': 'bg-gradient-primary'
   }
   
-  const gradient = gradients[label as keyof typeof gradients] || 'from-purple-500 to-purple-600'
+  const gradient = gradients[label as keyof typeof gradients] || 'bg-gradient-primary'
   
   return (
     <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden group hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-      <div className={`bg-gradient-to-r ${gradient} p-6`}>
+      <div className={`${gradient} p-6`}>
         <div className="flex items-center justify-between">
           <div>
             <div className="text-white/80 text-sm font-medium uppercase tracking-wide">{label}</div>

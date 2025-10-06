@@ -112,11 +112,33 @@ export default function SuperAdminManagement() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Super Admin Management</h1>
-          <p className="text-sm text-slate-600">Manage Super Admin permissions and access</p>
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+          <div className="bg-gradient-primary-header p-8 relative">
+            {/* Background Pattern */}
+            <div className="absolute inset-0 opacity-10">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full -translate-y-32 translate-x-32"></div>
+              <div className="absolute bottom-0 left-0 w-48 h-48 bg-white rounded-full translate-y-24 -translate-x-24"></div>
+              <div className="absolute top-1/2 left-1/2 w-32 h-32 bg-white rounded-full -translate-x-16 -translate-y-16"></div>
+            </div>
+            
+            <div className="relative z-10 flex items-center justify-between">
+              <div>
+                <h1 className="text-3xl font-bold text-white mb-2">Super Admin Management</h1>
+                <p className="text-purple-100 text-lg">Manage Super Admin permissions and access</p>
+              </div>
+              
+              <div className="hidden sm:flex items-center space-x-4">
+                <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -127,76 +149,91 @@ export default function SuperAdminManagement() {
       )}
 
       {loading ? (
-        <div className="text-center py-8">Loading Super Admins...</div>
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 p-12 text-center">
+          <div className="w-16 h-16 bg-gradient-to-br from-purple-100 to-purple-200 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-purple-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </div>
+          <div className="text-lg font-semibold text-slate-900 mb-2">Loading Super Admins...</div>
+          <div className="text-sm text-slate-600">Please wait while we fetch the data</div>
+        </div>
       ) : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+          <table className="min-w-full divide-y divide-purple-200">
+            <thead className="bg-gradient-to-r from-purple-100 to-purple-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                <th className="px-6 py-4 text-left text-sm font-semibold text-purple-900 uppercase tracking-wider">
                   Super Admin
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                <th className="px-6 py-4 text-left text-sm font-semibold text-purple-900 uppercase tracking-wider">
                   Status
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                <th className="px-6 py-4 text-left text-sm font-semibold text-purple-900 uppercase tracking-wider">
                   Permissions
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                <th className="px-6 py-4 text-left text-sm font-semibold text-purple-900 uppercase tracking-wider">
                   Created
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
+                <th className="px-6 py-4 text-left text-sm font-semibold text-purple-900 uppercase tracking-wider">
                   Actions
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-slate-200">
+            <tbody className="bg-white divide-y divide-purple-200/60">
               {superAdmins.map((sa) => (
-                <tr key={sa.id} className="hover:bg-slate-50">
+                <tr key={sa.id} className="hover:bg-purple-50/50 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div>
-                      <div className="text-sm font-medium text-slate-900">{sa.name}</div>
-                      <div className="text-sm text-slate-500">{sa.email}</div>
+                    <div className="flex items-center">
+                      <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-purple-600 rounded-full flex items-center justify-center mr-4">
+                        <span className="text-white font-bold text-sm">
+                          {sa.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                        </span>
+                      </div>
+                      <div>
+                        <div className="text-sm font-medium text-slate-900">{sa.name}</div>
+                        <div className="text-sm text-slate-500">{sa.email}</div>
+                      </div>
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
                       sa.status === 'active' 
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-red-100 text-red-800'
+                        ? 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-500/20' 
+                        : 'bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-500/20'
                     }`}>
                       {sa.status}
                     </span>
                   </td>
                   <td className="px-6 py-4">
                     <div className="text-sm text-slate-900">
-                      {sa.permissions?.length || 0} permissions
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      {sa.permissions?.slice(0, 2).map(p => p.replace(/_/g, ' ')).join(', ')}
-                      {sa.permissions && sa.permissions.length > 2 && '...'}
+                      <div className="font-medium">{sa.permissions?.length || 0} permissions</div>
+                      <div className="text-slate-500 text-xs mt-1">
+                        {sa.permissions?.slice(0, 2).map(p => p.replace(/_/g, ' ')).join(', ')}
+                        {sa.permissions && sa.permissions.length > 2 && '...'}
+                      </div>
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
                     {new Date(sa.created_at).toLocaleDateString()}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <div className="flex space-x-2">
+                    <div className="flex space-x-3">
                       <button
                         onClick={() => {
                           setSelectedSuperAdmin(sa.id)
                           setShowPermissionModal(true)
                         }}
-                        className="text-blue-600 hover:text-blue-900"
+                        className="text-purple-600 hover:text-purple-900 font-medium transition-colors"
                       >
                         Manage Permissions
                       </button>
                       <button
                         onClick={() => handleToggleStatus(sa.id, sa.status)}
-                        className={`${
+                        className={`font-medium transition-colors ${
                           sa.status === 'active' 
                             ? 'text-red-600 hover:text-red-900' 
-                            : 'text-green-600 hover:text-green-900'
+                            : 'text-emerald-600 hover:text-emerald-900'
                         }`}
                       >
                         {sa.status === 'active' ? 'Suspend' : 'Activate'}

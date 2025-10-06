@@ -85,7 +85,7 @@ export default function Dashboard() {
       {/* Header Section */}
       <div className="mb-8">
         <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
-          <div className="bg-gradient-to-r from-purple-600 via-purple-700 to-purple-800 p-8 relative">
+          <div className="bg-gradient-primary-header p-8 relative">
             {/* Background Pattern */}
             <div className="absolute inset-0 opacity-10">
               <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full -translate-y-32 translate-x-32"></div>
@@ -103,12 +103,12 @@ export default function Dashboard() {
                         {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                       </span>
                     </div>
-                    <p className="text-purple-100 text-lg">
-                      Welcome back, <span className="font-semibold text-white">{user.name}</span>
-                    </p>
-                    <div className="px-3 py-1 bg-white/20 rounded-full">
-                      <span className="text-white text-sm font-medium">{formatRoleLabel(user.role)}</span>
-                    </div>
+                <p className="text-white/80 text-lg">
+                  Welcome back, <span className="font-semibold text-white">{user.name}</span>
+                </p>
+                <div className="px-3 py-1 bg-white/20 rounded-full">
+                  <span className="text-white text-sm font-medium">{formatRoleLabel(user.role)}</span>
+                </div>
                   </div>
                 )}
               </div>
@@ -185,9 +185,20 @@ function StatCard({ title, value, trend, trendColor, icon, gradient }: {
   icon: string
   gradient: string
 }) {
+  const getGradientClass = (gradient: string) => {
+    switch (gradient) {
+      case 'primary': return 'bg-gradient-primary'
+      case 'primary-light': return 'bg-gradient-primary-light'
+      case 'success': return 'bg-gradient-to-r from-emerald-500 to-emerald-600'
+      case 'info': return 'bg-gradient-to-r from-blue-500 to-blue-600'
+      case 'warning': return 'bg-gradient-to-r from-orange-500 to-orange-600'
+      default: return 'bg-gradient-primary'
+    }
+  }
+
   return (
     <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden hover:shadow-xl transition-all duration-300 group">
-      <div className={`bg-gradient-to-r ${gradient} p-6 text-white relative overflow-hidden`}>
+      <div className={`${getGradientClass(gradient)} p-6 text-white relative overflow-hidden`}>
         <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full -translate-y-10 translate-x-10"></div>
         <div className="absolute bottom-0 left-0 w-16 h-16 bg-white/10 rounded-full translate-y-8 -translate-x-8"></div>
         
@@ -436,7 +447,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.leads.trendDirection === 'up' ? '▲' : metrics.leads.trendDirection === 'down' ? '▼' : '—'} ${metrics.leads.trend}%`}
             trendColor={metrics.leads.trendDirection === 'up' ? 'text-emerald-600' : metrics.leads.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="🏢"
-            gradient="from-blue-500 to-blue-600"
+            gradient="info"
           />
           <StatCard 
             title="Total Sub Admins" 
@@ -444,7 +455,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.deals.trendDirection === 'up' ? '▲' : metrics.deals.trendDirection === 'down' ? '▼' : '—'} ${metrics.deals.trend}%`}
             trendColor={metrics.deals.trendDirection === 'up' ? 'text-emerald-600' : metrics.deals.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="👨‍💼"
-            gradient="from-emerald-500 to-emerald-600"
+            gradient="success"
           />
           <StatCard 
             title="Total Users" 
@@ -452,7 +463,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.revenue.trendDirection === 'up' ? '▲' : metrics.revenue.trendDirection === 'down' ? '▼' : '—'} ${metrics.revenue.trend}%`}
             trendColor={metrics.revenue.trendDirection === 'up' ? 'text-emerald-600' : metrics.revenue.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="👥"
-            gradient="from-purple-500 to-purple-600"
+            gradient="primary"
           />
         </>
       )
@@ -466,7 +477,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.leads.trendDirection === 'up' ? '▲' : metrics.leads.trendDirection === 'down' ? '▼' : '—'} ${metrics.leads.trend}%`}
             trendColor={metrics.leads.trendDirection === 'up' ? 'text-emerald-600' : metrics.leads.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="👥"
-            gradient="from-blue-500 to-blue-600"
+            gradient="info"
           />
           <StatCard 
             title="Deals" 
@@ -474,7 +485,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.deals.trendDirection === 'up' ? '▲' : metrics.deals.trendDirection === 'down' ? '▼' : '—'} ${metrics.deals.trend}%`}
             trendColor={metrics.deals.trendDirection === 'up' ? 'text-emerald-600' : metrics.deals.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="🤝"
-            gradient="from-emerald-500 to-emerald-600"
+            gradient="success"
           />
           <StatCard 
             title="Revenue" 
@@ -482,7 +493,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.revenue.trendDirection === 'up' ? '▲' : metrics.revenue.trendDirection === 'down' ? '▼' : '—'} ${metrics.revenue.trend}%`}
             trendColor={metrics.revenue.trendDirection === 'up' ? 'text-emerald-600' : metrics.revenue.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="💰"
-            gradient="from-purple-500 to-purple-600"
+            gradient="primary"
           />
           <StatCard 
             title="Activities" 
@@ -490,7 +501,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.activities.trendDirection === 'up' ? '▲' : metrics.activities.trendDirection === 'down' ? '▼' : '—'} ${metrics.activities.trend}%`}
             trendColor={metrics.activities.trendDirection === 'up' ? 'text-emerald-600' : metrics.activities.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="⚡"
-            gradient="from-orange-500 to-orange-600"
+            gradient="warning"
           />
         </>
       )
@@ -504,7 +515,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.leads.trendDirection === 'up' ? '▲' : metrics.leads.trendDirection === 'down' ? '▼' : '—'} ${metrics.leads.trend}%`}
             trendColor={metrics.leads.trendDirection === 'up' ? 'text-emerald-600' : metrics.leads.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="👥"
-            gradient="from-blue-500 to-blue-600"
+            gradient="info"
           />
           <StatCard 
             title="Team Deals" 
@@ -512,7 +523,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.deals.trendDirection === 'up' ? '▲' : metrics.deals.trendDirection === 'down' ? '▼' : '—'} ${metrics.deals.trend}%`}
             trendColor={metrics.deals.trendDirection === 'up' ? 'text-emerald-600' : metrics.deals.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="🤝"
-            gradient="from-emerald-500 to-emerald-600"
+            gradient="success"
           />
           <StatCard 
             title="Team Revenue" 
@@ -520,7 +531,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.revenue.trendDirection === 'up' ? '▲' : metrics.revenue.trendDirection === 'down' ? '▼' : '—'} ${metrics.revenue.trend}%`}
             trendColor={metrics.revenue.trendDirection === 'up' ? 'text-emerald-600' : metrics.revenue.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="💰"
-            gradient="from-purple-500 to-purple-600"
+            gradient="primary"
           />
           <StatCard 
             title="Team Activities" 
@@ -528,7 +539,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.activities.trendDirection === 'up' ? '▲' : metrics.activities.trendDirection === 'down' ? '▼' : '—'} ${metrics.activities.trend}%`}
             trendColor={metrics.activities.trendDirection === 'up' ? 'text-emerald-600' : metrics.activities.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="⚡"
-            gradient="from-orange-500 to-orange-600"
+            gradient="warning"
           />
         </>
       )
@@ -543,7 +554,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.leads.trendDirection === 'up' ? '▲' : metrics.leads.trendDirection === 'down' ? '▼' : '—'} ${metrics.leads.trend}%`}
             trendColor={metrics.leads.trendDirection === 'up' ? 'text-emerald-600' : metrics.leads.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="👥"
-            gradient="from-blue-500 to-blue-600"
+            gradient="info"
           />
           <StatCard 
             title="My Deals" 
@@ -551,7 +562,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.deals.trendDirection === 'up' ? '▲' : metrics.deals.trendDirection === 'down' ? '▼' : '—'} ${metrics.deals.trend}%`}
             trendColor={metrics.deals.trendDirection === 'up' ? 'text-emerald-600' : metrics.deals.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="🤝"
-            gradient="from-emerald-500 to-emerald-600"
+            gradient="success"
           />
           <StatCard 
             title="My Revenue" 
@@ -559,7 +570,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.revenue.trendDirection === 'up' ? '▲' : metrics.revenue.trendDirection === 'down' ? '▼' : '—'} ${metrics.revenue.trend}%`}
             trendColor={metrics.revenue.trendDirection === 'up' ? 'text-emerald-600' : metrics.revenue.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="💰"
-            gradient="from-purple-500 to-purple-600"
+            gradient="primary"
           />
           <StatCard 
             title="My Activities" 
@@ -567,7 +578,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             trend={`${metrics.activities.trendDirection === 'up' ? '▲' : metrics.activities.trendDirection === 'down' ? '▼' : '—'} ${metrics.activities.trend}%`}
             trendColor={metrics.activities.trendDirection === 'up' ? 'text-emerald-600' : metrics.activities.trendDirection === 'down' ? 'text-red-500' : 'text-slate-500'}
             icon="⚡"
-            gradient="from-orange-500 to-orange-600"
+            gradient="warning"
           />
         </>
       )
