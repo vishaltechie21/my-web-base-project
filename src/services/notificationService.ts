@@ -40,7 +40,7 @@ export class NotificationService {
    */
   private static async triggerPushNotification(notification: Notification): Promise<void> {
     try {
-      const response = await fetch(`http://localhost:3002/webhook/notification/process`, {
+      const response = await fetch(`https://rushclick-crm.onrender.com/webhook/notification/process`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notification })

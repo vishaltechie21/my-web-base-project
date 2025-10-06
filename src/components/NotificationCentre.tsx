@@ -79,29 +79,24 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
   };
 
   const testNotification = async () => {
-    if (!user?.id) return;
+    // Fixed user ID for test notifications
+    const testUserId = '6f342817-364a-402b-b90f-df8f45b96941';
     
     try {
+      console.log('🔧 Creating test notification for fixed user:', testUserId);
+      
       // Create notification entry in database
-      const notification = await NotificationService.createTestNotification(user.id);
-      console.log('Test notification created:', notification);
+      // This will trigger the webhook which sends the push notification
+      const notification = await NotificationService.createTestNotification(testUserId);
+      console.log('✅ Test notification created:', notification);
       
-      // Show browser notification if permission granted
-      if (Notification.permission === 'granted') {
-        new Notification('Test Notification', {
-          body: 'This is a test push notification from RushClick CRM',
-          icon: '/logo.png',
-          tag: 'test-notification'
-        });
-      } else {
-        alert('Push notification permission not granted. Please enable notifications in your browser settings.');
-      }
+      alert('Test notification created! Check your device for the push notification.');
       
-      // Reload notifications
+      // Reload notifications to show the new one
       loadNotifications();
     } catch (error) {
-      console.error('Failed to send test notification:', error);
-      alert('Failed to send test notification. Check console for details.');
+      console.error('❌ Failed to send test notification:', error);
+      alert(`Failed to send test notification: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };
 
