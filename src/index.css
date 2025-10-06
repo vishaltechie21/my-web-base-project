@@ -45,10 +45,6 @@
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -74,47 +70,4 @@ body {
 
 #root {
   min-height: 100vh;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: var(--color-text-primary);
-    background-color: var(--color-background-secondary);
-  }
-  a:hover {
-    color: var(--color-primary-dark);
-  }
-}
-
-/* Mobile Sidebar Improvements */
-@media (max-width: 1023px) {
-  /* Prevent zoom on input focus */
-  input, select, textarea {
-    font-size: 16px;
-  }
-  
-  /* Better touch targets */
-  button, a, [role="button"] {
-    min-height: 44px;
-    min-width: 44px;
-  }
-  
-  /* Prevent text selection on buttons */
-  button {
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    user-select: none;
-  }
-  
-  /* Smooth transitions for mobile */
-  * {
-    -webkit-tap-highlight-color: transparent;
-  }
-  
-  /* Mobile sidebar specific improvements */
-  .mobile-sidebar-overlay {
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-  }
 }
