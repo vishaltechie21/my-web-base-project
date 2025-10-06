@@ -60,3 +60,21 @@ export function validatePermissions(permissions: string[]): SuperAdminPermission
   
   return validPermissions
 }
+
+// Format role label for display
+export function formatRoleLabel(role: CrmUserProfile['role'] | null): string {
+  if (!role) return 'Unknown'
+  
+  switch (role) {
+    case 'administrator':
+      return 'Administrator'
+    case 'super_admin':
+      return 'Super Admin'
+    case 'sub_admin':
+      return 'Sub Admin'
+    case 'user':
+      return 'User'
+    default:
+      return 'Unknown'
+  }
+}
