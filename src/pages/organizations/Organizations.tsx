@@ -5,7 +5,6 @@ import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
 
 export default function Organizations() {
-  const navigate = useNavigate()
   const { data: me, loading } = useProfile()
   const [superAdmins, setSuperAdmins] = useState<CrmUserProfile[]>([])
   const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>({})
