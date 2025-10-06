@@ -104,36 +104,17 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       {/* Notification Bell Icon */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 text-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-md"
+        className="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-primary rounded-lg transition-all duration-200"
+        aria-label="Notifications"
       >
-        <svg
-          className="w-6 h-6"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M15 17h5l-5 5v-5zM10.586 10.586a2 2 0 112.828 2.828L10.586 10.586zM15 17c0 1.11-.89 2-2 2H7c-1.11 0-2-.89-2-2V5c0-1.11.89-2 2-2h6c1.11 0 2 .89 2 2v12z"
-          />
-        </svg>
+        <i className="fa-solid fa-bell text-lg" aria-hidden></i>
         
         {/* Unread Count Badge */}
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-semibold shadow-sm">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
-      </button>
-
-      {/* Test Notification Button */}
-      <button
-        onClick={testNotification}
-        className="ml-2 px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
-      >
-        Test Notification
       </button>
 
       {/* Notification Dropdown */}

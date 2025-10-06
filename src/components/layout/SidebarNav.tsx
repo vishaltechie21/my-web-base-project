@@ -33,7 +33,7 @@ function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: Re
   )
 }
 
-export default function SidebarNav({ onNavigate, collapsed = false, onToggleCollapse }: { onNavigate?: () => void; collapsed?: boolean; onToggleCollapse?: () => void }) {
+export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const [orgOpen, setOrgOpen] = useState(false)
   const [leadsOpen, setLeadsOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
