@@ -1,15 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 
 export default function Organizations() {
+  const navigate = useNavigate()
   const { data: me, loading } = useProfile()
   const [superAdmins, setSuperAdmins] = useState<CrmUserProfile[]>([])
   const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>({})
   const [userCountBySub, setUserCountBySub] = useState<Record<string, number>>({})
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const handleOrganizationClick = (organizationId: string, organizationName: string) => {
+    // Navigate to organization details page
+    navigate(`/organizations/${organizationId}`, { 
+      state: { organizationName, organizationId } 
+    })
+  }
 
   useEffect(() => {
     if (!me || me.role !== 'administrator') return
@@ -81,75 +90,114 @@ export default function Organizations() {
   if (loading) return null
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-3 sm:p-4 lg:p-6 bg-slate-50/50">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent sm:text-3xl">Organizations</h1>
-          <p className="text-sm text-slate-600">Track organizations, sub admins, and users at a glance.</p>
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+          <div className="bg-gradient-to-r from-purple-600 via-purple-700 to-purple-800 p-8 relative">
+            {/* Background Pattern */}
+            <div className="absolute inset-0 opacity-10">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full -translate-y-32 translate-x-32"></div>
+              <div className="absolute bottom-0 left-0 w-48 h-48 bg-white rounded-full translate-y-24 -translate-x-24"></div>
+              <div className="absolute top-1/2 left-1/2 w-32 h-32 bg-white rounded-full -translate-x-16 -translate-y-16"></div>
+            </div>
+            
+            <div className="relative z-10 flex items-center justify-between">
+              <div>
+                <h1 className="text-3xl font-bold text-white mb-2">Organizations</h1>
+                <p className="text-purple-100 text-lg">Track organizations, sub admins, and users at a glance</p>
+              </div>
+              
+              <div className="hidden sm:flex items-center space-x-4">
+                <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
       {/* KPI cards */}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 mb-8 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="ORGANIZATIONS" value={superAdmins.length} icon="🏢" />
-        <StatCard label="SUB ADMINS" value={totalSubAdmins} icon="👥" />
-        <StatCard label="USERS" value={totalUsers} icon="👤" />
+        <StatCard label="SUB ADMINS" value={totalSubAdmins} icon="👨‍💼" />
+        <StatCard label="USERS" value={totalUsers} icon="👥" />
       </div>
 
-      <div className="mt-4 space-y-4">
+      <div className="space-y-6">
         {fetching && <div className="text-sm text-slate-600">Loading…</div>}
         {error && <div className="text-sm text-red-700">{error}</div>}
         {empty && (
-          <div className="rounded-2xl border border-dashed bg-white p-8 text-center">
-            <div className="text-2xl mb-2">🏢</div>
-            <div className="text-sm font-medium text-slate-900">No organizations yet</div>
-            <div className="mt-1 text-xs text-slate-600">Organizations you create will appear here</div>
+          <div className="bg-white rounded-2xl shadow-lg border border-slate-200 p-12 text-center">
+            <div className="w-16 h-16 bg-gradient-to-br from-purple-100 to-purple-200 rounded-full flex items-center justify-center mx-auto mb-4">
+              <span className="text-3xl">🏢</span>
+            </div>
+            <div className="text-lg font-semibold text-slate-900 mb-2">No organizations yet</div>
+            <div className="text-sm text-slate-600">Organizations you create will appear here</div>
           </div>
         )}
 
         {superAdmins.map((org) => (
-          <div key={org.id} className="rounded-2xl bg-gradient-to-r from-blue-600/20 via-indigo-500/20 to-violet-500/20 p-[1.5px] group transition-all duration-300 hover:scale-[1.01]">
-          <div className="rounded-2xl bg-white overflow-hidden">
-            <div className="h-1 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 opacity-80" />
-            <div className="p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-lg font-semibold text-slate-900">{org.name}</div>
-                <div className="text-xs text-slate-600">Super Admin: {org.email}</div>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <Badge>{(subsByOrg[org.id] ?? []).length} Sub Admins</Badge>
-                <Badge variant="neutral">{(subsByOrg[org.id] ?? []).reduce((acc, s) => acc + (userCountBySub[s.id] ?? 0), 0)} Users</Badge>
-                <span className="text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">Created: {new Date(org.created_at).toLocaleDateString()}</span>
+          <div key={org.id} className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden group hover:shadow-xl transition-all duration-300 hover:scale-[1.01]">
+            <div className="bg-gradient-to-r from-purple-50 to-purple-100 px-6 py-4 border-b border-purple-200">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg">
+                    <span className="text-white font-bold text-lg">
+                      {org.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                    </span>
+                  </div>
+                  <div>
+                    <button 
+                      onClick={() => handleOrganizationClick(org.id, org.name)}
+                      className="text-xl font-bold text-purple-900 hover:text-purple-700 transition-colors cursor-pointer"
+                    >
+                      {org.name}
+                    </button>
+                    <div className="text-sm text-purple-600">Super Admin: {org.email}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge>{(subsByOrg[org.id] ?? []).length} Sub Admins</Badge>
+                  <Badge variant="neutral">{(subsByOrg[org.id] ?? []).reduce((acc, s) => acc + (userCountBySub[s.id] ?? 0), 0)} Users</Badge>
+                  <span className="text-xs text-slate-500 bg-slate-100 px-3 py-1 rounded-full">Created: {new Date(org.created_at).toLocaleDateString()}</span>
+                </div>
               </div>
             </div>
-
-            <div className="mt-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Sub Admins</h3>
-              <div className="mt-2 overflow-x-auto rounded-xl border bg-slate-50/50">
-                <table className="min-w-[640px] w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b bg-white text-slate-600">
-                      <th className="px-3 py-2 font-medium">Name</th>
-                      <th className="px-3 py-2 font-medium">Email</th>
-                      <th className="px-3 py-2 font-medium">Users under</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200/60">
-                    {(subsByOrg[org.id] ?? []).length === 0 && (
-                      <tr>
-                        <td className="px-3 py-2 text-slate-600" colSpan={3}>No sub admins</td>
+            <div className="p-6">
+              <div className="mt-3">
+                <h3 className="text-sm font-semibold text-purple-900 flex items-center mb-4">
+                  <svg className="w-4 h-4 mr-2 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                  Sub Admins
+                </h3>
+                <div className="overflow-x-auto rounded-xl border border-purple-200 bg-gradient-to-r from-purple-50/50 to-purple-100/50">
+                  <table className="min-w-[640px] w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-purple-200 bg-gradient-to-r from-purple-100 to-purple-50">
+                        <th className="px-4 py-3 font-semibold text-purple-900">Name</th>
+                        <th className="px-4 py-3 font-semibold text-purple-900">Email</th>
+                        <th className="px-4 py-3 font-semibold text-purple-900">Users under</th>
                       </tr>
-                    )}
-                    {(subsByOrg[org.id] ?? []).map((sa) => (
-                      <SubAdminRow key={sa.id} sub={sa} initialCount={userCountBySub[sa.id] ?? 0} />
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-purple-200/60">
+                      {(subsByOrg[org.id] ?? []).length === 0 && (
+                        <tr>
+                          <td className="px-4 py-3 text-slate-600" colSpan={3}>No sub admins</td>
+                        </tr>
+                      )}
+                      {(subsByOrg[org.id] ?? []).map((sa) => (
+                        <SubAdminRow key={sa.id} sub={sa} initialCount={userCountBySub[sa.id] ?? 0} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
-            </div>
-          </div>
           </div>
         ))}
       </div>
@@ -158,14 +206,26 @@ export default function Organizations() {
 }
 
 function StatCard({ label, value, icon }: { label: string; value: number; icon: string }) {
+  const gradients = {
+    'ORGANIZATIONS': 'from-blue-500 to-blue-600',
+    'SUB ADMINS': 'from-emerald-500 to-emerald-600', 
+    'USERS': 'from-purple-500 to-purple-600'
+  }
+  
+  const gradient = gradients[label as keyof typeof gradients] || 'from-purple-500 to-purple-600'
+  
   return (
-    <div className="rounded-2xl bg-gradient-to-r from-blue-600/20 via-indigo-500/20 to-violet-500/20 p-[1.5px] group transition-all duration-300 hover:scale-[1.02]">
-      <div className="rounded-2xl bg-white p-4 h-full">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">{icon}</span>
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">{label}</div>
+    <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden group hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
+      <div className={`bg-gradient-to-r ${gradient} p-6`}>
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-white/80 text-sm font-medium uppercase tracking-wide">{label}</div>
+            <div className="text-3xl font-bold text-white mt-1">{value}</div>
+          </div>
+          <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
+            <span className="text-2xl">{icon}</span>
+          </div>
         </div>
-        <div className="mt-1 text-3xl font-semibold text-slate-900">{value}</div>
       </div>
     </div>
   )
@@ -173,15 +233,16 @@ function StatCard({ label, value, icon }: { label: string; value: number; icon: 
 
 function Badge({ children, variant = 'primary' }: { children: React.ReactNode; variant?: 'primary' | 'neutral' }) {
   const styles = variant === 'primary'
-    ? 'bg-blue-100/80 text-blue-800 ring-1 ring-inset ring-blue-500/20'
-    : 'bg-violet-100/80 text-violet-800 ring-1 ring-inset ring-violet-500/20'
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 ${styles}`}>{children}</span>
+    ? 'bg-purple-100/80 text-purple-800 ring-1 ring-inset ring-purple-500/20'
+    : 'bg-emerald-100/80 text-emerald-800 ring-1 ring-inset ring-emerald-500/20'
+  return <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${styles}`}>{children}</span>
 }
 
 function SubAdminRow({ sub, initialCount }: { sub: CrmUserProfile; initialCount: number }) {
   const [count, setCount] = useState<number>(initialCount)
   const [open, setOpen] = useState(false)
   const [users, setUsers] = useState<CrmUserProfile[] | null>(null)
+  
   useEffect(() => {
     setCount(initialCount)
   }, [initialCount])
@@ -201,10 +262,10 @@ function SubAdminRow({ sub, initialCount }: { sub: CrmUserProfile; initialCount:
 
   return (
     <>
-      <tr className="hover:bg-white transition-colors">
-        <td className="px-3 py-2 font-medium text-slate-900">
+      <tr className="hover:bg-purple-50/50 transition-colors">
+        <td className="px-4 py-3 font-medium text-slate-900">
           <button 
-            className="mr-2 rounded w-5 h-5 inline-flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-transform duration-200" 
+            className="mr-3 rounded w-6 h-6 inline-flex items-center justify-center text-purple-600 hover:bg-purple-100 transition-all duration-200" 
             style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }}
             aria-label={open ? 'Collapse' : 'Expand'} 
             onClick={toggleOpen}
@@ -213,39 +274,44 @@ function SubAdminRow({ sub, initialCount }: { sub: CrmUserProfile; initialCount:
           </button>
           {sub.name}
         </td>
-        <td className="px-3 py-2 text-slate-700">{sub.email}</td>
-        <td className="px-3 py-2">
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{count}</span>
+        <td className="px-4 py-3 text-slate-700">{sub.email}</td>
+        <td className="px-4 py-3">
+          <span className="inline-flex items-center rounded-full bg-purple-100 px-3 py-1 text-xs font-medium text-purple-800">{count}</span>
         </td>
       </tr>
       {open && (
         <tr>
-          <td colSpan={3} className="bg-slate-100/50 p-0">
-            <div className="px-3 py-2">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Users</div>
-              <div className="mt-2 overflow-x-auto rounded-lg border bg-white shadow-sm">
+          <td colSpan={3} className="bg-purple-50/50 p-0">
+            <div className="px-4 py-3">
+              <div className="text-sm font-semibold text-purple-900 flex items-center mb-3">
+                <svg className="w-4 h-4 mr-2 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+                </svg>
+                Users
+              </div>
+              <div className="overflow-x-auto rounded-lg border border-purple-200 bg-white shadow-sm">
                 <table className="min-w-[560px] w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b bg-slate-50/80 text-slate-600">
-                      <th className="px-3 py-2 font-medium">Name</th>
-                      <th className="px-3 py-2 font-medium">Email</th>
-                      <th className="px-3 py-2 font-medium">Status</th>
+                    <tr className="border-b border-purple-200 bg-gradient-to-r from-purple-100 to-purple-50">
+                      <th className="px-4 py-3 font-semibold text-purple-900">Name</th>
+                      <th className="px-4 py-3 font-semibold text-purple-900">Email</th>
+                      <th className="px-4 py-3 font-semibold text-purple-900">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-purple-200/60">
                     {(users ?? []).length === 0 && (
                       <tr>
-                        <td className="px-3 py-2 text-slate-600" colSpan={3}>No users</td>
+                        <td className="px-4 py-3 text-slate-600" colSpan={3}>No users</td>
                       </tr>
                     )}
                     {(users ?? []).map((u) => (
-                      <tr key={u.id} className="hover:bg-slate-50/50">
-                        <td className="px-3 py-2">{u.name}</td>
-                        <td className="px-3 py-2">{u.email}</td>
-                        <td className="px-3 py-2">
-                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                      <tr key={u.id} className="hover:bg-purple-50/50">
+                        <td className="px-4 py-3">{u.name}</td>
+                        <td className="px-4 py-3">{u.email}</td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${
                             u.status === 'active' 
-                              ? 'bg-green-100/80 text-green-800 ring-1 ring-inset ring-green-500/20' 
+                              ? 'bg-emerald-100/80 text-emerald-800 ring-1 ring-inset ring-emerald-500/20' 
                               : 'bg-slate-100/80 text-slate-800 ring-1 ring-inset ring-slate-500/20'
                           }`}>
                             {u.status}
@@ -255,8 +321,8 @@ function SubAdminRow({ sub, initialCount }: { sub: CrmUserProfile; initialCount:
                     ))}
                   </tbody>
                 </table>
-                <div className="border-t p-2 text-xs text-slate-500 bg-slate-50/50">
-                  <span className="inline-flex items-center gap-1">
+                <div className="border-t border-purple-200 p-3 text-xs text-purple-600 bg-purple-50/50">
+                  <span className="inline-flex items-center gap-2">
                     <span>🔒</span>
                     Users added. Temporary passwords are stored securely.
                   </span>
@@ -269,5 +335,3 @@ function SubAdminRow({ sub, initialCount }: { sub: CrmUserProfile; initialCount:
     </>
   )
 }
-
-
