@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
-import { PushNotificationManager } from '../utils/pushNotifications';
 import type { Notification } from '../types/notification';
 
 interface NotificationCentreProps {
@@ -88,16 +87,12 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       console.log('Test notification created:', notification);
       
       // Show browser notification if permission granted
-      const permission = PushNotificationManager.getPermissionStatus();
-      if (permission.granted) {
-        await PushNotificationManager.showNotification(
-          'Test Notification',
-          {
-            body: 'This is a test push notification from RushClick CRM',
-            icon: '/logo.png',
-            tag: 'test-notification'
-          }
-        );
+      if (Notification.permission === 'granted') {
+        new Notification('Test Notification', {
+          body: 'This is a test push notification from RushClick CRM',
+          icon: '/logo.png',
+          tag: 'test-notification'
+        });
       } else {
         alert('Push notification permission not granted. Please enable notifications in your browser settings.');
       }

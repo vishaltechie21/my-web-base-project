@@ -3,7 +3,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { AuthContext } from './auth-context.tsx'
 import type { AuthContextValue } from './auth-context.tsx'
 import { verifyPassword } from '../../utils/hash'
-import { initializePushNotifications } from '../../utils/pushNotifications'
+import { requestNotificationPermission } from '../../notifications/firebase'
 
 // Unified session type for all users
 type UnifiedSession = {
@@ -69,9 +69,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setSession(validSession)
                 // Update localStorage with fresh data
                 localStorage.setItem('user_session', JSON.stringify(validSession))
-                
-                // Initialize FCM for the logged-in user
-                initializePushNotifications(validSession.user_id).catch(console.error)
               }
             }
           } catch (e) {
@@ -101,6 +98,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isMounted = false
     }
   }, [])
+
+  // Initialize notifications when user is validated
+  useEffect(() => {
+    const initializeNotifications = async () => {
+      if (session?.user_id && !loading) {
+        try {
+          console.log('🔔 Initializing notifications for user:', session.user_id)
+          await requestNotificationPermission(session.user_id as string)
+        } catch (error) {
+          console.error('❌ Failed to initialize notifications:', error)
+        }
+      }
+    }
+
+    initializeNotifications()
+  }, [session?.user_id, loading])
 
   const value = useMemo<AuthContextValue>(() => {
     // Determine auth state and role
@@ -167,9 +180,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Update state and store in localStorage
           setSession(newSession)
           localStorage.setItem('user_session', JSON.stringify(newSession))
-          
-          // Initialize FCM for the logged-in user
-          initializePushNotifications(newSession.user_id).catch(console.error)
           
           return { role: userData.role }
         } catch (err) {
