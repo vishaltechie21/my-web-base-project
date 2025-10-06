@@ -79,15 +79,14 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
   };
 
   const testNotification = async () => {
-    // Fixed user ID for test notifications
-    const testUserId = '6f342817-364a-402b-b90f-df8f45b96941';
+    if (!user?.id) return;
     
     try {
-      console.log('🔧 Creating test notification for fixed user:', testUserId);
+      console.log('🔧 Creating test notification for current user:', user.id);
       
-      // Create notification entry in database
+      // Create notification entry in database for the current logged-in user
       // This will trigger the webhook which sends the push notification
-      const notification = await NotificationService.createTestNotification(testUserId);
+      const notification = await NotificationService.createTestNotification(user.id);
       console.log('✅ Test notification created:', notification);
       
       alert('Test notification created! Check your device for the push notification.');
