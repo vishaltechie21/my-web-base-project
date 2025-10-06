@@ -44,15 +44,21 @@ export default function AddOrganization() {
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
 
   // Load current actor role; only Administrator can create bundles
-  useState(() => {
+  useEffect(() => {
     ;(async () => {
-      const { data: userData } = await supabase.auth.getUser()
-      const userId = userData.user?.id
-      if (!userId) return setActorRole(null)
-      const { data } = await supabase.from('users').select('role').eq('id', userId).single()
-      setActorRole(data?.role ?? null)
+      // Get user session from localStorage (your custom auth system)
+      const savedSession = localStorage.getItem('user_session')
+      if (!savedSession) return setActorRole(null)
+      
+      try {
+        const session = JSON.parse(savedSession)
+        setActorRole(session.role ?? null)
+      } catch (e) {
+        console.error('Error parsing session:', e)
+        setActorRole(null)
+      }
     })()
-  })
+  }, [])
   const totalUsers = subAdmins.reduce((acc, s) => acc + s.usersCount, 0)
 
   function addSubAdminRow(): void {
@@ -93,7 +99,17 @@ export default function AddOrganization() {
       // Direct DB inserts to public.users without auth users
       // 1) Insert Super Admin with pre-generated UUID and set organization_id to itself
       const superAdminId = crypto.randomUUID()
-      const actorId = (await supabase.auth.getUser()).data.user?.id ?? null
+      // Get actor ID from custom session
+      const savedSession = localStorage.getItem('user_session')
+      let actorId = null
+      if (savedSession) {
+        try {
+          const session = JSON.parse(savedSession)
+          actorId = session.user_id
+        } catch (e) {
+          console.error('Error parsing session:', e)
+        }
+      }
       const { error: saErr } = await supabase
         .from('users')
         .insert({
@@ -198,240 +214,498 @@ export default function AddOrganization() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
-      {/* Header Section */}
-      <div className="mb-8">
-        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
-          <div className="bg-gradient-primary-header p-8 relative">
-            {/* Background Pattern */}
-            <div className="absolute inset-0 opacity-10">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full -translate-y-32 translate-x-32"></div>
-              <div className="absolute bottom-0 left-0 w-48 h-48 bg-white rounded-full translate-y-24 -translate-x-24"></div>
-              <div className="absolute top-1/2 left-1/2 w-32 h-32 bg-white rounded-full -translate-x-16 -translate-y-16"></div>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 p-6">
+      <div className="mx-auto max-w-5xl">
+        {/* Header Section */}
+        <div className="mb-8">
+          <div className="flex items-center space-x-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-lg">
+              <i className="fas fa-building text-2xl text-white"></i>
             </div>
-            
-            <div className="relative z-10 flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-bold text-white mb-2">Add Organization</h1>
-                <p className="text-purple-100 text-lg">Create a new organization with Super Admin and team members</p>
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">Add Organization</h1>
+              <p className="mt-2 text-lg text-gray-600">Create a new organization with Super Admin and team structure</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Progress Steps */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <StepIndicator step={1} currentStep={step} label="Super Admin" icon="fas fa-user-crown" />
+              <div className="h-px w-16 bg-gray-300"></div>
+              <StepIndicator step={2} currentStep={step} label="Permissions" icon="fas fa-shield-alt" />
+              <div className="h-px w-16 bg-gray-300"></div>
+              <StepIndicator step={3} currentStep={step} label="Team Structure" icon="fas fa-users" />
+              <div className="h-px w-16 bg-gray-300"></div>
+              <StepIndicator step={4} currentStep={step} label="Review" icon="fas fa-check-circle" />
+            </div>
+            <div className="text-sm text-gray-600">
+              Step {step} of 4
+            </div>
+          </div>
+        </div>
+
+        {/* Error/Success Messages */}
+        {responseMsg && (
+          <div className={`mb-6 rounded-xl border p-4 shadow-sm ${
+            responseMsg.type === 'success'
+              ? 'border-green-200 bg-green-50'
+              : responseMsg.type === 'error'
+              ? 'border-red-200 bg-red-50'
+              : 'border-blue-200 bg-blue-50'
+          }`}>
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <i className={`fas ${
+                  responseMsg.type === 'success' ? 'fa-check-circle text-green-400' :
+                  responseMsg.type === 'error' ? 'fa-exclamation-triangle text-red-400' :
+                  'fa-info-circle text-blue-400'
+                }`}></i>
+              </div>
+              <div className="ml-3">
+                <p className={`text-sm font-medium ${
+                  responseMsg.type === 'success' ? 'text-green-800' :
+                  responseMsg.type === 'error' ? 'text-red-800' :
+                  'text-blue-800'
+                }`}>
+                  {responseMsg.text}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Success Summary */}
+        {createdSummary && (
+          <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-6 shadow-sm">
+            <div className="flex items-center mb-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-100">
+                <i className="fas fa-check text-green-600 text-lg"></i>
+              </div>
+              <div className="ml-3">
+                <h3 className="text-lg font-semibold text-green-800">Organization Created Successfully!</h3>
+                <p className="text-sm text-green-600">Your new organization is ready to use</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white rounded-lg p-4">
+                <div className="text-sm font-medium text-gray-600">Super Admin ID</div>
+                <div className="font-mono text-sm text-gray-900">{createdSummary.superAdminId}</div>
+              </div>
+              <div className="bg-white rounded-lg p-4">
+                <div className="text-sm font-medium text-gray-600">Sub Admins Created</div>
+                <div className="text-lg font-semibold text-gray-900">{createdSummary.subAdmins.length}</div>
+              </div>
+            </div>
+            <div className="mt-4">
+              <div className="text-sm font-medium text-gray-600 mb-2">Sub Admin Details:</div>
+              <div className="space-y-2">
+                {createdSummary.subAdmins.map((s, i) => (
+                  <div key={i} className="bg-white rounded-lg p-3 flex items-center justify-between">
+                    <span className="text-sm text-gray-900">{s.email}</span>
+                    <span className="text-sm font-semibold text-blue-600">{s.usersCreated} users</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Step Content */}
+        <div className="rounded-2xl bg-white p-8 shadow-lg ring-1 ring-gray-200">
+          {step === 1 && (
+            <div>
+              <div className="flex items-center mb-6">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100">
+                  <i className="fas fa-user-crown text-blue-600 text-xl"></i>
+                </div>
+                <div className="ml-4">
+                  <h2 className="text-2xl font-bold text-gray-900">Super Admin Details</h2>
+                  <p className="text-gray-600">This person will be the organization owner and have full control</p>
+                </div>
               </div>
               
-              <div className="hidden sm:flex items-center space-x-4">
-                <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-                  <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                  </svg>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <label className="block text-sm font-semibold text-gray-700">Organization Name</label>
+                  <input
+                    type="text"
+                    placeholder="Enter organization name"
+                    value={superAdmin.name}
+                    onChange={(e) => setSuperAdmin((p) => ({ ...p, name: e.target.value }))}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="block text-sm font-semibold text-gray-700">Email Address</label>
+                  <input
+                    type="email"
+                    placeholder="admin@company.com"
+                    value={superAdmin.email}
+                    onChange={(e) => setSuperAdmin((p) => ({ ...p, email: e.target.value }))}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="block text-sm font-semibold text-gray-700">Temporary Password</label>
+                  <input
+                    type="password"
+                    placeholder="Set a secure password"
+                    value={superAdmin.password}
+                    onChange={(e) => setSuperAdmin((p) => ({ ...p, password: e.target.value }))}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                  />
+                  <p className="text-xs text-gray-500">Minimum 8 characters required</p>
                 </div>
               </div>
+              
+              <div className="mt-8 flex justify-end">
+                <button 
+                  onClick={() => setStep(2)} 
+                  disabled={!canContinueFromStep1()}
+                  className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                >
+                  <i className="fas fa-arrow-right mr-2"></i>
+                  Continue to Permissions
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
+          )}
 
-      {/* Step Navigation */}
-      <div className="mb-8">
-        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 p-6">
-          <div className="flex flex-wrap gap-3">
-            <StepBadge label="Super Admin" active={step === 1} done={step > 1} onClick={() => setStep(1)} />
-            <StepBadge
-              label="Permissions"
-              active={step === 2}
-              done={step > 2}
-              disabled={!canContinueFromStep1()}
-              onClick={() => canContinueFromStep1() && setStep(2)}
-            />
-            <StepBadge
-              label="Sub Admins & Users"
-              active={step === 3}
-              done={step > 3}
-              disabled={!canContinueFromStep2()}
-              onClick={() => canContinueFromStep2() && setStep(3)}
-            />
-            <StepBadge
-              label="Review"
-              active={step === 4}
-              done={false}
-              disabled={!canContinueFromStep3()}
-              onClick={() => canContinueFromStep3() && setStep(4)}
-            />
-          </div>
-        </div>
-      </div>
-
-      {step === 1 && (
-        <section className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
-          <div className="bg-gradient-to-r from-purple-50 to-purple-100 px-6 py-4 border-b border-purple-200">
-            <h2 className="text-lg font-semibold text-purple-900 flex items-center">
-              <svg className="w-5 h-5 mr-2 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-              Super Admin Details
-            </h2>
-            <p className="mt-1 text-sm text-purple-600">This becomes the organization owner. Credentials can be temporary.</p>
-          </div>
-          <div className="p-6">
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              <TextField label="Organization Name" placeholder="Enter full name" value={superAdmin.name} onChange={(v) => setSuperAdmin((p) => ({ ...p, name: v }))} />
-              <TextField type="email" label="Email" placeholder="name@company.com" value={superAdmin.email} onChange={(v) => setSuperAdmin((p) => ({ ...p, email: v }))} />
-              <TextField type="password" label="Temp password" placeholder="Set a temporary password" value={superAdmin.password} onChange={(v) => setSuperAdmin((p) => ({ ...p, password: v }))} />
-            </div>
-            <div className="mt-6 flex justify-end gap-3">
-              <button className="rounded-xl bg-gradient-primary px-6 py-3 text-sm font-medium text-white shadow-lg hover:bg-primary-dark disabled:cursor-not-allowed disabled:bg-slate-300 transition-all duration-200" onClick={() => setStep(2)} disabled={!canContinueFromStep1()}>
-                Continue
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {step === 2 && (
-        <section className="mt-4 rounded-2xl border bg-white p-4 shadow-sm ring-1 ring-slate-200">
-          <h2 className="text-sm font-semibold text-slate-800">Super Admin Permissions</h2>
-          <p className="mt-1 text-xs text-slate-500">Select which permissions to grant to this Super Admin.</p>
-          
-          <div className="mt-4 space-y-3">
-            {getAvailablePermissions().map((permission) => (
-              <label key={permission} className="flex items-start space-x-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={superAdmin.permissions.includes(permission)}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setSuperAdmin(prev => ({
-                        ...prev,
-                        permissions: [...prev.permissions, permission]
-                      }))
-                    } else {
-                      setSuperAdmin(prev => ({
-                        ...prev,
-                        permissions: prev.permissions.filter(p => p !== permission)
-                      }))
-                    }
-                  }}
-                  className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-300 rounded"
-                />
-                <div className="flex-1">
-                  <div className="text-sm font-medium text-slate-900">
-                    {permission.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    {PERMISSION_DESCRIPTIONS[permission]}
-                  </div>
-                </div>
-              </label>
-            ))}
-          </div>
-          
-          <div className="mt-4 flex justify-between">
-            <button className="rounded-lg px-3 py-2 text-sm font-medium ring-1 ring-inset ring-slate-300 hover:bg-slate-50" onClick={() => setStep(1)}>
-              Back
-            </button>
-            <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" onClick={() => setStep(3)} disabled={!canContinueFromStep2()}>
-              Continue
-            </button>
-          </div>
-        </section>
-      )}
-
-      {step === 3 && (
-        <section className="mt-4 rounded-2xl border bg-white p-4 shadow-sm ring-1 ring-slate-200">
-          <div className="flex items-center justify-between">
+          {step === 2 && (
             <div>
-              <h2 className="text-sm font-semibold text-slate-800">Sub Admins & planned Users</h2>
-              <p className="text-xs text-slate-500">Optional: pre-create users per sub admin or just set a count.</p>
-            </div>
-            <button className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 ring-1 ring-inset ring-blue-200 hover:bg-blue-100" onClick={addSubAdminRow}>Add Sub Admin</button>
-          </div>
-          <div className="mt-4 space-y-4">
-            {subAdmins.length === 0 && <div className="text-sm text-slate-600">No sub admins added yet.</div>}
-            {subAdmins.map((s, idx) => (
-              <div key={s.id} className="rounded-xl border p-3 shadow-sm ring-1 ring-slate-200">
-                <div className="mb-2 text-xs font-medium text-slate-500">Sub Admin {idx + 1}</div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <TextField label="Name" placeholder="Sub admin name" value={s.name} onChange={(v) => updateSubAdmin(s.id, { name: v })} />
-                  <TextField type="email" label="Email" placeholder="sub@company.com" value={s.email} onChange={(v) => updateSubAdmin(s.id, { email: v })} />
-                  <TextField type="password" label="Temp password" placeholder="Temporary password" value={s.password} onChange={(v) => updateSubAdmin(s.id, { password: v })} />
-                  <NumberField label="Users to create" value={s.usersCount} onChange={(n) => updateSubAdmin(s.id, { usersCount: n })} min={0} />
+              <div className="flex items-center mb-6">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100">
+                  <i className="fas fa-shield-alt text-blue-600 text-xl"></i>
                 </div>
-                <PlannedUsersEditor desiredCount={s.usersCount} subId={s.id} onChange={(list) => setPlannedUsers((prev) => {
-                  const others = prev.filter(u => u.subAdminId !== s.id)
-                  return [...others, ...list]
-                })} existing={plannedUsers.filter(u => u.subAdminId === s.id)} />
-                <div className="mt-3 flex justify-end">
-                  <button className="rounded-lg bg-red-50 px-3 py-1 text-sm font-medium text-red-700 ring-1 ring-inset ring-red-200 hover:bg-red-100" onClick={() => removeSubAdminRow(s.id)}>Remove</button>
+                <div className="ml-4">
+                  <h2 className="text-2xl font-bold text-gray-900">Super Admin Permissions</h2>
+                  <p className="text-gray-600">Select which permissions to grant to this Super Admin</p>
                 </div>
               </div>
-            ))}
-          </div>
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <div className="text-slate-600">Totals: {subAdmins.length} sub admins, {totalUsers} users</div>
-            <div className="flex gap-2">
-              <button className="rounded-lg px-3 py-2 text-sm font-medium ring-1 ring-inset ring-slate-300 hover:bg-slate-50" onClick={() => setStep(2)}>Back</button>
-              <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" onClick={() => setStep(4)} disabled={!canContinueFromStep3()}>
-                Next
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {step === 4 && (
-        <section className="mt-4 rounded-2xl border bg-white p-4 shadow-sm ring-1 ring-slate-200">
-          <h2 className="text-sm font-semibold text-slate-700">Confirm & Create</h2>
-          {actorRole !== 'administrator' && (
-            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              Only an Administrator can create organizations.
-            </div>
-          )}
-          {responseMsg && (
-            <div className={`mt-3 rounded-lg border px-3 py-2 text-sm ${
-              responseMsg.type === 'success'
-                ? 'border-green-200 bg-green-50 text-green-700'
-                : responseMsg.type === 'error'
-                ? 'border-red-200 bg-red-50 text-red-700'
-                : 'border-slate-200 bg-white text-slate-700'
-            }`}>
-              {responseMsg.text}
-            </div>
-          )}
-          {createdSummary && (
-            <div className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-              <div>Super Admin ID: {createdSummary.superAdminId}</div>
-              <div className="mt-1">Sub Admins created: {createdSummary.subAdmins.length}</div>
-              <ul className="mt-1 list-disc pl-5">
-                {createdSummary.subAdmins.map((s, i) => (
-                  <li key={i}>{s.email} — Users: {s.usersCreated}</li>
+              
+              <div className="grid grid-cols-1 gap-4">
+                {getAvailablePermissions().map((permission) => (
+                  <div key={permission} className="group">
+                    <label className="flex items-start space-x-4 p-4 rounded-xl border border-gray-200 hover:border-blue-300 hover:bg-blue-50 transition-all duration-200 cursor-pointer">
+                      <div className="flex-shrink-0 mt-1">
+                        <input
+                          type="checkbox"
+                          checked={superAdmin.permissions.includes(permission)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSuperAdmin(prev => ({
+                                ...prev,
+                                permissions: [...prev.permissions, permission]
+                              }))
+                            } else {
+                              setSuperAdmin(prev => ({
+                                ...prev,
+                                permissions: prev.permissions.filter(p => p !== permission)
+                              }))
+                            }
+                          }}
+                          className="h-5 w-5 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <div className="text-sm font-semibold text-gray-900">
+                            {permission.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                          </div>
+                          <div className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            superAdmin.permissions.includes(permission)
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-gray-100 text-gray-600'
+                          }`}>
+                            {superAdmin.permissions.includes(permission) ? 'Selected' : 'Not Selected'}
+                          </div>
+                        </div>
+                        <div className="mt-1 text-sm text-gray-600">
+                          {PERMISSION_DESCRIPTIONS[permission]}
+                        </div>
+                      </div>
+                    </label>
+                  </div>
                 ))}
-              </ul>
+              </div>
+              
+              <div className="mt-8 flex justify-between">
+                <button 
+                  onClick={() => setStep(1)}
+                  className="px-6 py-3 text-gray-700 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-50 transition-colors duration-200"
+                >
+                  <i className="fas fa-arrow-left mr-2"></i>
+                  Back
+                </button>
+                <button 
+                  onClick={() => setStep(3)} 
+                  disabled={!canContinueFromStep2()}
+                  className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                >
+                  <i className="fas fa-arrow-right mr-2"></i>
+                  Continue to Team Structure
+                </button>
+              </div>
             </div>
           )}
-          <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="rounded-lg border p-3">
-              <div className="text-xs font-medium text-slate-500">Super Admin</div>
-              <div className="mt-2 text-sm text-slate-800">{superAdmin.name} — {superAdmin.email}</div>
-            </div>
-            <div className="rounded-lg border p-3">
-              <div className="text-xs font-medium text-slate-500">Permissions</div>
-              <div className="mt-2 text-sm text-slate-800">
-                {superAdmin.permissions.length} permissions selected
-                <div className="text-xs text-slate-500 mt-1">
-                  {superAdmin.permissions.map(p => p.replace(/_/g, ' ')).join(', ')}
+
+          {step === 3 && (
+            <div>
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100">
+                    <i className="fas fa-users text-blue-600 text-xl"></i>
+                  </div>
+                  <div className="ml-4">
+                    <h2 className="text-2xl font-bold text-gray-900">Team Structure</h2>
+                    <p className="text-gray-600">Create Sub Admins and plan your team hierarchy</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={addSubAdminRow}
+                  className="px-4 py-2 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors duration-200 shadow-lg"
+                >
+                  <i className="fas fa-plus mr-2"></i>
+                  Add Sub Admin
+                </button>
+              </div>
+              
+              <div className="space-y-6">
+                {subAdmins.length === 0 && (
+                  <div className="text-center py-12 bg-gray-50 rounded-xl">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-200 mx-auto mb-4">
+                      <i className="fas fa-users text-gray-400 text-2xl"></i>
+                    </div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">No Sub Admins Added Yet</h3>
+                    <p className="text-gray-600 mb-4">Add Sub Admins to create your team structure</p>
+                    <button 
+                      onClick={addSubAdminRow}
+                      className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors duration-200"
+                    >
+                      <i className="fas fa-plus mr-2"></i>
+                      Add First Sub Admin
+                    </button>
+                  </div>
+                )}
+                
+                {subAdmins.map((s, idx) => (
+                  <div key={s.id} className="rounded-xl border border-gray-200 p-6 bg-gray-50">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center space-x-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100">
+                          <i className="fas fa-user-tie text-blue-600"></i>
+                        </div>
+                        <div>
+                          <h3 className="text-lg font-semibold text-gray-900">Sub Admin {idx + 1}</h3>
+                          <p className="text-sm text-gray-600">Team manager and user creator</p>
+                        </div>
+                      </div>
+                      <button 
+                        onClick={() => removeSubAdminRow(s.id)}
+                        className="px-3 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors duration-200"
+                      >
+                        <i className="fas fa-trash"></i>
+                      </button>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="space-y-2">
+                        <label className="block text-sm font-semibold text-gray-700">Name</label>
+                        <input
+                          type="text"
+                          placeholder="Sub admin name"
+                          value={s.name}
+                          onChange={(e) => updateSubAdmin(s.id, { name: e.target.value })}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="block text-sm font-semibold text-gray-700">Email</label>
+                        <input
+                          type="email"
+                          placeholder="sub@company.com"
+                          value={s.email}
+                          onChange={(e) => updateSubAdmin(s.id, { email: e.target.value })}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="block text-sm font-semibold text-gray-700">Password</label>
+                        <input
+                          type="password"
+                          placeholder="Temporary password"
+                          value={s.password}
+                          onChange={(e) => updateSubAdmin(s.id, { password: e.target.value })}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="block text-sm font-semibold text-gray-700">Users to Create</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={s.usersCount}
+                          onChange={(e) => updateSubAdmin(s.id, { usersCount: parseInt(e.target.value) || 0 })}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                        />
+                      </div>
+                    </div>
+                    
+                    <PlannedUsersEditor 
+                      desiredCount={s.usersCount} 
+                      subId={s.id} 
+                      onChange={(list) => setPlannedUsers((prev) => {
+                        const others = prev.filter(u => u.subAdminId !== s.id)
+                        return [...others, ...list]
+                      })} 
+                      existing={plannedUsers.filter(u => u.subAdminId === s.id)} 
+                    />
+                  </div>
+                ))}
+              </div>
+              
+              <div className="mt-8 flex items-center justify-between">
+                <div className="text-sm text-gray-600">
+                  <span className="font-semibold">{subAdmins.length}</span> Sub Admins, <span className="font-semibold">{totalUsers}</span> Users planned
+                </div>
+                <div className="flex space-x-3">
+                  <button 
+                    onClick={() => setStep(2)}
+                    className="px-6 py-3 text-gray-700 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-50 transition-colors duration-200"
+                  >
+                    <i className="fas fa-arrow-left mr-2"></i>
+                    Back
+                  </button>
+                  <button 
+                    onClick={() => setStep(4)} 
+                    disabled={!canContinueFromStep3()}
+                    className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  >
+                    <i className="fas fa-arrow-right mr-2"></i>
+                    Review & Create
+                  </button>
                 </div>
               </div>
             </div>
-            <div className="rounded-lg border p-3">
-              <div className="text-xs font-medium text-slate-500">Plan</div>
-              <div className="mt-2 text-sm text-slate-800">{subAdmins.length} Sub Admins, {totalUsers} Users</div>
+          )}
+
+          {step === 4 && (
+            <div>
+              <div className="flex items-center mb-6">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100">
+                  <i className="fas fa-check-circle text-green-600 text-xl"></i>
+                </div>
+                <div className="ml-4">
+                  <h2 className="text-2xl font-bold text-gray-900">Review & Create Organization</h2>
+                  <p className="text-gray-600">Review all details before creating the organization</p>
+                </div>
+              </div>
+              
+              {actorRole !== 'administrator' && (
+                <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4">
+                  <div className="flex items-center">
+                    <div className="flex-shrink-0">
+                      <i className="fas fa-exclamation-triangle text-red-400"></i>
+                    </div>
+                    <div className="ml-3">
+                      <h3 className="text-sm font-medium text-red-800">Access Denied</h3>
+                      <p className="text-sm text-red-700">Only an Administrator can create organizations.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <div className="rounded-xl border border-gray-200 p-6 bg-blue-50">
+                  <div className="flex items-center mb-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100">
+                      <i className="fas fa-user-crown text-blue-600"></i>
+                    </div>
+                    <div className="ml-3">
+                      <h3 className="text-lg font-semibold text-gray-900">Super Admin</h3>
+                      <p className="text-sm text-gray-600">Organization Owner</p>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="text-sm font-semibold text-gray-900">{superAdmin.name}</div>
+                    <div className="text-sm text-gray-600">{superAdmin.email}</div>
+                  </div>
+                </div>
+                
+                <div className="rounded-xl border border-gray-200 p-6 bg-green-50">
+                  <div className="flex items-center mb-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-100">
+                      <i className="fas fa-shield-alt text-green-600"></i>
+                    </div>
+                    <div className="ml-3">
+                      <h3 className="text-lg font-semibold text-gray-900">Permissions</h3>
+                      <p className="text-sm text-gray-600">{superAdmin.permissions.length} granted</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {superAdmin.permissions.slice(0, 2).map((p, i) => (
+                      <span key={i} className="inline-flex items-center px-2 py-1 rounded-md bg-green-100 text-green-800 text-xs font-medium">
+                        {p.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                      </span>
+                    ))}
+                    {superAdmin.permissions.length > 2 && (
+                      <span className="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-600 text-xs font-medium">
+                        +{superAdmin.permissions.length - 2} more
+                      </span>
+                    )}
+                  </div>
+                </div>
+                
+                <div className="rounded-xl border border-gray-200 p-6 bg-purple-50">
+                  <div className="flex items-center mb-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100">
+                      <i className="fas fa-users text-purple-600"></i>
+                    </div>
+                    <div className="ml-3">
+                      <h3 className="text-lg font-semibold text-gray-900">Team Structure</h3>
+                      <p className="text-sm text-gray-600">Organization Plan</p>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-sm font-semibold text-gray-900">{subAdmins.length} Sub Admins</div>
+                    <div className="text-sm font-semibold text-gray-900">{totalUsers} Users</div>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="flex justify-between">
+                <button 
+                  onClick={() => setStep(3)}
+                  className="px-6 py-3 text-gray-700 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-50 transition-colors duration-200"
+                >
+                  <i className="fas fa-arrow-left mr-2"></i>
+                  Back
+                </button>
+                <button 
+                  onClick={handleSubmit} 
+                  disabled={submitting || actorRole !== 'administrator'}
+                  className="px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold rounded-xl hover:from-green-700 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                >
+                  {submitting ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Creating Organization...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-check mr-2"></i>
+                      Create Organization
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <button className="rounded-lg px-3 py-2 font-medium ring-1 ring-inset ring-slate-300 hover:bg-slate-50" onClick={() => setStep(3)}>Back</button>
-            <button className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" onClick={handleSubmit} disabled={submitting || actorRole !== 'administrator'}>
-              {submitting ? 'Creating…' : 'Create'}
-            </button>
-          </div>
-        </section>
-      )}
+          )}
+        </div>
+      </div>
     </div>
   )
 
@@ -440,65 +714,31 @@ export default function AddOrganization() {
   }
 }
 
-function StepBadge({ label, active, done, onClick, disabled = false }: { label: string; active: boolean; done: boolean; onClick?: () => void; disabled?: boolean }) {
-  const base = active
-    ? 'bg-gradient-primary text-white shadow-lg'
-    : done
-    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200'
-    : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200'
+// Step Indicator Component
+function StepIndicator({ step, currentStep, label, icon }: { step: number; currentStep: number; label: string; icon: string }) {
+  const isActive = step === currentStep
+  const isCompleted = step < currentStep
+  
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={`inline-flex items-center gap-2 rounded-full px-4 py-2 font-medium transition-all duration-200 ${base} ${disabled ? 'opacity-60 cursor-not-allowed' : 'hover:shadow-md'}`}>
-      {done && <span className="text-emerald-600">✓</span>}
-      <span>{label}</span>
-    </button>
+    <div className="flex items-center space-x-2">
+      <div className={`flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-200 ${
+        isActive 
+          ? 'bg-blue-600 text-white shadow-lg' 
+          : isCompleted 
+          ? 'bg-green-600 text-white' 
+          : 'bg-gray-200 text-gray-500'
+      }`}>
+        <i className={`fas ${icon} text-sm`}></i>
+      </div>
+      <div className={`text-sm font-medium ${
+        isActive ? 'text-blue-600' : isCompleted ? 'text-green-600' : 'text-gray-500'
+      }`}>
+        {label}
+      </div>
+    </div>
   )
 }
 
-function TextField({ label, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (v: string) => void; type?: 'text' | 'email' | 'password'; placeholder?: string }) {
-  return (
-    <label className="block">
-      <span className="text-sm font-medium text-slate-700 mb-2 block">{label}</span>
-      <input
-        type={type}
-        className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm placeholder-slate-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all duration-200"
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        required
-      />
-    </label>
-  )
-}
-
-function NumberField({ label, value, onChange, min = 0 }: { label: string; value: number; onChange: (n: number) => void; min?: number }) {
-  const [text, setText] = useState<string>(String(value ?? ''))
-  useEffect(() => {
-    setText(String(value ?? ''))
-  }, [value])
-  function handleChange(raw: string): void {
-    setText(raw)
-    const parsed = raw.trim() === '' ? NaN : Number(raw)
-    if (!Number.isNaN(parsed) && parsed >= (min ?? 0)) onChange(parsed)
-  }
-  function handleBlur(): void {
-    const parsed = text.trim() === '' ? (min ?? 0) : Math.max(Number(text), min ?? 0)
-    setText(String(parsed))
-    onChange(parsed)
-  }
-  return (
-    <label className="block text-sm">
-      <span className="text-slate-700">{label}</span>
-      <input
-        type="number"
-        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500"
-        value={text}
-        min={min}
-        onChange={(e) => handleChange(e.target.value)}
-        onBlur={handleBlur}
-      />
-    </label>
-  )
-}
 
 function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { subId: string; existing: PlannedUser[]; onChange: (list: PlannedUser[]) => void; desiredCount?: number }) {
   useEffect(() => {
@@ -525,36 +765,103 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
       if (target.length !== rows.length) onChange(target)
     }
   }, [desiredCount, existing, onChange, subId])
+  
   function addUserRow(): void {
     const limit = Math.max(0, desiredCount)
     const current = (existing ?? []).length
     if (current >= limit) return
     onChange([...(existing ?? []), { id: crypto.randomUUID(), subAdminId: subId, name: '', email: '', password: '' }])
   }
+  
   function removeRow(id: string): void {
     onChange((existing ?? []).filter((u) => u.id !== id))
   }
+  
   function updateRow(id: string, patch: Partial<PlannedUser>): void {
     onChange((existing ?? []).map((u) => (u.id === id ? { ...u, ...patch } : u)))
   }
 
   return (
-    <div className="mt-3 rounded-xl border p-3 shadow-sm ring-1 ring-slate-200">
-      <div className="flex items-center justify-between">
-        <div className="text-xs font-medium text-slate-500">Planned Users (optional)</div>
-        <button type="button" className="rounded-lg bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200 hover:bg-blue-100" onClick={addUserRow}>Add User</button>
+    <div className="mt-4 rounded-xl border border-gray-200 p-4 bg-white">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center space-x-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-100">
+            <i className="fas fa-user-plus text-purple-600 text-sm"></i>
+          </div>
+          <div>
+            <div className="text-sm font-semibold text-gray-900">Planned Users</div>
+            <div className="text-xs text-gray-600">Optional: Pre-create user accounts</div>
+          </div>
+        </div>
+        <button 
+          type="button" 
+          className="px-3 py-2 bg-purple-600 text-white text-sm font-semibold rounded-lg hover:bg-purple-700 transition-colors duration-200"
+          onClick={addUserRow}
+        >
+          <i className="fas fa-plus mr-1"></i>
+          Add User
+        </button>
       </div>
+      
       {(existing ?? []).length === 0 ? (
-        <div className="mt-2 text-xs text-slate-500">No planned users added.</div>
+        <div className="text-center py-8 bg-gray-50 rounded-lg">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-200 mx-auto mb-3">
+            <i className="fas fa-users text-gray-400"></i>
+          </div>
+          <div className="text-sm font-medium text-gray-900 mb-1">No planned users added</div>
+          <div className="text-xs text-gray-600">Add users to pre-create accounts for this Sub Admin</div>
+        </div>
       ) : (
-        <div className="mt-2 space-y-2">
+        <div className="space-y-3">
           {existing.map((u, i) => (
-            <div key={u.id} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-              <TextField label={`User ${i + 1} Name`} placeholder="Full name" value={u.name} onChange={(v) => updateRow(u.id, { name: v })} />
-              <TextField label={`User ${i + 1} Email`} placeholder="user@company.com" type="email" value={u.email} onChange={(v) => updateRow(u.id, { email: v })} />
-              <TextField label={`User ${i + 1} Temp password`} placeholder="Temporary password" type="password" value={u.password ?? ''} onChange={(v) => updateRow(u.id, { password: v })} />
-              <div className="flex items-end">
-                <button type="button" className="rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200 hover:bg-red-100" onClick={() => removeRow(u.id)}>Remove</button>
+            <div key={u.id} className="rounded-lg border border-gray-200 p-4 bg-gray-50">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center space-x-2">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100">
+                    <span className="text-xs font-semibold text-blue-600">{i + 1}</span>
+                  </div>
+                  <div className="text-sm font-semibold text-gray-900">User {i + 1}</div>
+                </div>
+                <button 
+                  type="button" 
+                  className="px-2 py-1 bg-red-600 text-white text-xs font-semibold rounded hover:bg-red-700 transition-colors duration-200"
+                  onClick={() => removeRow(u.id)}
+                >
+                  <i className="fas fa-trash"></i>
+                </button>
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-gray-700">Name</label>
+                  <input
+                    type="text"
+                    placeholder="Full name"
+                    value={u.name}
+                    onChange={(e) => updateRow(u.id, { name: e.target.value })}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-gray-700">Email</label>
+                  <input
+                    type="email"
+                    placeholder="user@company.com"
+                    value={u.email}
+                    onChange={(e) => updateRow(u.id, { email: e.target.value })}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-gray-700">Password</label>
+                  <input
+                    type="password"
+                    placeholder="Temporary password"
+                    value={u.password ?? ''}
+                    onChange={(e) => updateRow(u.id, { password: e.target.value })}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                  />
+                </div>
               </div>
             </div>
           ))}
