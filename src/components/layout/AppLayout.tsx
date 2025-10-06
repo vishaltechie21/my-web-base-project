@@ -12,6 +12,7 @@ export default function AppLayout() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarHovered, setSidebarHovered] = useState(false)
   const [userData, setUserData] = useState<{ name: string; role: string } | null>(null)
 
   // Handle navigation click - close mobile sidebar or collapse desktop sidebar
@@ -38,6 +39,15 @@ export default function AppLayout() {
   const handleMobileSidebarClose = () => {
     console.log('Mobile sidebar closing...')
     setSidebarOpen(false)
+  }
+
+  // Handle sidebar hover events
+  const handleSidebarMouseEnter = () => {
+    setSidebarHovered(true)
+  }
+
+  const handleSidebarMouseLeave = () => {
+    setSidebarHovered(false)
   }
 
   // Handle escape key to close mobile sidebar
@@ -134,15 +144,6 @@ export default function AppLayout() {
       default:
         return 'User'
     }
-  }
-
-  // Handle sidebar hover events
-  const handleSidebarMouseEnter = () => {
-    setSidebarHovered(true)
-  }
-
-  const handleSidebarMouseLeave = () => {
-    setSidebarHovered(false)
   }
 
   // Determine if sidebar should be expanded (hover overrides manual collapse)
