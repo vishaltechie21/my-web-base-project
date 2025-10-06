@@ -58,51 +58,49 @@ export default function ConfirmationDialog({
   }
 
   const modalContent = (
-    <div className="fixed inset-0 z-[9999] overflow-y-auto">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div 
-        className="fixed inset-0 bg-black bg-opacity-50 transition-opacity"
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
       
       {/* Dialog */}
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
-          {/* Header */}
-          <div className="px-6 py-4 border-b border-gray-200">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-                <i className="fa-solid fa-exclamation-triangle text-red-600 text-lg" aria-hidden></i>
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900">
-                {title}
-              </h3>
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-gray-200">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+              <i className="fa-solid fa-exclamation-triangle text-red-600 text-lg" aria-hidden></i>
             </div>
+            <h3 className="text-lg font-semibold text-gray-900">
+              {title}
+            </h3>
           </div>
+        </div>
 
-          {/* Content */}
-          <div className="px-6 py-4">
-            <p className="text-sm text-gray-600 leading-relaxed">
-              {message}
-            </p>
-          </div>
+        {/* Content */}
+        <div className="px-6 py-4">
+          <p className="text-sm text-gray-600 leading-relaxed">
+            {message}
+          </p>
+        </div>
 
-          {/* Actions */}
-          <div className="px-6 py-4 bg-gray-50 rounded-b-lg flex gap-3 justify-end">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors duration-200"
-            >
-              {cancelText}
-            </button>
-            <button
-              onClick={onConfirm}
-              className={`px-4 py-2 text-sm font-medium text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors duration-200 ${getConfirmButtonClasses()}`}
-            >
-              {confirmText}
-            </button>
-          </div>
+        {/* Actions */}
+        <div className="px-6 py-4 bg-gray-50 rounded-b-lg flex gap-3 justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors duration-200"
+          >
+            {cancelText}
+          </button>
+          <button
+            onClick={onConfirm}
+            className={`px-4 py-2 text-sm font-medium text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors duration-200 ${getConfirmButtonClasses()}`}
+          >
+            {confirmText}
+          </button>
         </div>
       </div>
     </div>
