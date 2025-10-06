@@ -2,6 +2,7 @@ import { Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import { useEffect, useState } from 'react'
 import SidebarNav from './SidebarNav'
+import NotificationCentre from '../NotificationCentre'
 import type { Database } from '../../../supabase/types/database.types'
 
 // Nav items rendered via SidebarNav
@@ -163,6 +164,7 @@ export default function AppLayout() {
               </div>
             </div>
             <div className="flex items-center gap-3">
+              <NotificationCentre />
               <button
                 onClick={handleSignOut}
                 aria-label="Sign out"

@@ -6,9 +6,12 @@ import cors from 'cors';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import webhookRoutes from './src/routes/webhooks.js';
+import notificationRoutes from './src/routes/notifications.js';
 import xAdsRoutes from './src/routes/xAds.js';
 import websiteLeadRoutes from './src/routes/websiteLead.js';
 import whatsappRoutes from './src/routes/whatsapp.js';
+import fcmPushRoutes from './src/routes/fcmPush.js';
+import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 
 const app = express();
 
@@ -25,11 +28,14 @@ app.get("/",(req,res)=>{
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
 app.use('/webhook', webhookRoutes);
+app.use('/webhooks', notificationRoutes);
 
 //  routes
 app.use('/api/x-ads', xAdsRoutes);
 app.use('/api/website-lead', websiteLeadRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
+app.use('/api/fcm', fcmPushRoutes);
+app.use('/webhook/notification', notificationWebhookRoutes);
 
 // Start server with proper shutdown handling
 const server = app.listen(SERVER_CONFIG.PORT, () => {
@@ -40,6 +46,7 @@ const server = app.listen(SERVER_CONFIG.PORT, () => {
   console.log(`Debug Config: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/debug/google-ads-config`);
   console.log(`Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
   console.log(`Test URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
+  console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
   console.log('=====================================');
   console.log('✅ Server is ready to receive Google Ads webhooks!');
 });
