@@ -2,15 +2,15 @@ import { NavLink } from 'react-router-dom'
 import { useState } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 
-function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: React.ReactNode; label: string; onClick?: () => void; collapsed?: boolean }) {    
+function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: React.ReactNode; label: string; onClick?: () => void; collapsed?: boolean }) {
   return (
     <NavLink
       to={to}
       onClick={onClick}
       className={({ isActive }) =>
         `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${
-          isActive
-            ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
+          isActive 
+            ? 'border-primary/30 bg-primary/10 text-primary shadow-sm' 
             : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:border-primary/20 hover:text-primary'
         }`
       }
@@ -28,112 +28,121 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [teamOpen, setTeamOpen] = useState(false)
   const { data: profile } = useProfile()
   const showOrgSection = profile?.role === 'administrator'
-
-  const handleClick = () => {
-    if (onNavigate) {
-      onNavigate()
-    }
-  }
-
+  const showTeamSection = profile?.role === 'super_admin'
+  
   return (
-    <div className="flex h-full flex-col px-3 py-4">
-      <div className="space-y-2">
-        <div className={`px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3 transition-opacity duration-300 ${collapsed ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'}`}>Main Navigation</div>
-        
-        <NavItem to="/dashboard" icon={<i className="fas fa-tachometer-alt"></i>} label="Dashboard" onClick={handleClick} collapsed={collapsed} />
-        
-        <NavItem to="/leads" icon={<i className="fas fa-users"></i>} label="Leads" onClick={handleClick} collapsed={collapsed} />
+    <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-6 flex flex-col">
+      <div>
+        {!collapsed && (
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Main Navigation</div>
+        )}
+        <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
+          <NavItem to="/dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
+        </div>
       </div>
 
+      {/* Collapsible Leads Section */}
+      <div>
+        <button
+          type="button"
+          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+          onClick={() => setLeadsOpen((v) => !v)}
+          aria-expanded={leadsOpen}
+          title="Leads"
+        >
+          <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
+            <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
+            {!collapsed && <span className="font-medium">Leads</span>}
+          </span>
+          {!collapsed && (
+            <span className="text-gray-500" aria-hidden>
+              <i className={`fa-solid ${leadsOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+            </span>
+          )}
+        </button>
+        {!collapsed && leadsOpen && (
+          <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
+            <NavItem to="/leads" icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
+            {/* Hide Create Lead for administrators */}
+            {profile?.role !== 'administrator' && (
+              <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+            )}
+            <NavItem to="/leads/import" icon={<i className="fa-solid fa-file-import" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
+          </div>
+        )}
+      </div>
+
+      {/* Integrations Section */}
+      <div>
+        {!collapsed && (
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Integrations</div>
+        )}
+        <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
+          <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
+        </div>
+      </div>
+
+      {/* Collapsible Organizations Section - Only shown to administrators */}
       {showOrgSection && (
-        <div className="mt-6">
-          <div className={`px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3 transition-opacity duration-300 ${collapsed ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'}`}>Organizations</div>
-          
+        <div>
           <button
-            onClick={() => setOrgOpen(!orgOpen)}
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : ''} ${collapsed ? 'gap-0 px-0' : 'gap-3 px-4'} rounded-xl border border-gray-200 bg-white py-3 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+            type="button"
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+            onClick={() => setOrgOpen((v) => !v)}
+            aria-expanded={orgOpen}
             title="Organizations"
           >
-            <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-gray-500 group-hover:text-primary'}`} aria-hidden>
-              <i className="fas fa-building"></i>
+            <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
+              <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
+              {!collapsed && <span className="font-medium">Organizations</span>}
             </span>
             {!collapsed && (
-              <>
-                <span className="font-medium">Organizations</span>
-                <i className={`fas fa-chevron-${orgOpen ? 'up' : 'down'} ml-auto text-xs transition-transform duration-200`}></i>
-              </>
+              <span className="text-gray-500" aria-hidden>
+                <i className={`fa-solid ${orgOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+              </span>
             )}
           </button>
-
-          {(orgOpen || collapsed) && (
-            <div className={`mt-2 space-y-2 pl-6 transition-opacity duration-300 ${collapsed ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'}`}>
-              <NavItem to="/organizations" icon={<i className="fas fa-list"></i>} label="All Organizations" onClick={handleClick} collapsed={collapsed} />
-              <NavItem to="/organizations/super-admin-management" icon={<i className="fas fa-cog"></i>} label="Manage Super Admins" onClick={handleClick} collapsed={collapsed} />
+          {!collapsed && orgOpen && (
+            <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
+              <NavItem to="/organizations" icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Organizations" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/super-admin-management" icon={<i className="fa-solid fa-user-shield" aria-hidden></i>} label="Super Admin Management" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>
       )}
 
-      <div className="mt-6">
-        <div className={`px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3 transition-opacity duration-300 ${collapsed ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'}`}>Integrations</div>
-        
-        <NavItem to="/integrations" icon={<i className="fas fa-plug"></i>} label="Integrations" onClick={handleClick} collapsed={collapsed} />
-      </div>
-
-      <div className="mt-6">
-        <div className={`px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3 transition-opacity duration-300 ${collapsed ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'}`}>Leads</div>
-        
-        <button
-          onClick={() => setLeadsOpen(!leadsOpen)}
-          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : ''} ${collapsed ? 'gap-0 px-0' : 'gap-3 px-4'} rounded-xl border border-gray-200 bg-white py-3 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
-          title="Leads"
-        >
-          <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-gray-500 group-hover:text-primary'}`} aria-hidden>
-            <i className="fas fa-users"></i>
-          </span>
-          {!collapsed && (
-            <>
-              <span className="font-medium">Leads</span>
-              <i className={`fas fa-chevron-${leadsOpen ? 'up' : 'down'} ml-auto text-xs transition-transform duration-200`}></i>
-            </>
+      {/* Team Management Section - Only shown to super admins */}
+      {showTeamSection && (
+        <div>
+          <button
+            type="button"
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+            onClick={() => setTeamOpen((v) => !v)}
+            aria-expanded={teamOpen}
+            title="Team Management"
+          >
+            <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
+              <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
+              {!collapsed && <span className="font-medium">My Team</span>}
+            </span>
+            {!collapsed && (
+              <span className="text-gray-500" aria-hidden>
+                <i className={`fa-solid ${teamOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+              </span>
+            )}
+          </button>
+          {!collapsed && teamOpen && (
+            <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
+              <NavItem to="/super-admin-dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/user-management/sub-admins" icon={<i className="fa-solid fa-user-tie" aria-hidden></i>} label="Sub Admins" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/user-management/users" icon={<i className="fa-solid fa-user" aria-hidden></i>} label="Users" onClick={onNavigate} collapsed={collapsed} />
+            </div>
           )}
-        </button>
+        </div>
+      )}
 
-        {(leadsOpen || collapsed) && (
-          <div className={`mt-2 space-y-2 pl-6 transition-opacity duration-300 ${collapsed ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'}`}>
-            <NavItem to="/leads" icon={<i className="fas fa-list"></i>} label="All Leads" onClick={handleClick} collapsed={collapsed} />
-            <NavItem to="/leads/create" icon={<i className="fas fa-plus"></i>} label="Create Lead" onClick={handleClick} collapsed={collapsed} />
-            <NavItem to="/leads/import" icon={<i className="fas fa-upload"></i>} label="Import Leads" onClick={handleClick} collapsed={collapsed} />
-          </div>
-        )}
-      </div>
-
-      <div className="mt-6">
-        <div className={`px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3 transition-opacity duration-300 ${collapsed ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'}`}>My Team</div>
-        
-        <button
-          onClick={() => setTeamOpen(!teamOpen)}
-          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : ''} ${collapsed ? 'gap-0 px-0' : 'gap-3 px-4'} rounded-xl border border-gray-200 bg-white py-3 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
-          title="My Team"
-        >
-          <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-gray-500 group-hover:text-primary'}`} aria-hidden>
-            <i className="fas fa-users"></i>
-          </span>
-          {!collapsed && (
-            <>
-              <span className="font-medium">My Team</span>
-              <i className={`fas fa-chevron-${teamOpen ? 'up' : 'down'} ml-auto text-xs transition-transform duration-200`}></i>
-            </>
-          )}
-        </button>
-
-        {(teamOpen || collapsed) && (
-          <div className={`mt-2 space-y-2 pl-6 transition-opacity duration-300 ${collapsed ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'}`}>
-            <NavItem to="/team/sub-admins" icon={<i className="fas fa-user-tie"></i>} label="Sub Admins" onClick={handleClick} collapsed={collapsed} />
-            <NavItem to="/team/users" icon={<i className="fas fa-user"></i>} label="Users" onClick={handleClick} collapsed={collapsed} />
-          </div>
-        )}
-      </div>
     </div>
   )
 }
+
