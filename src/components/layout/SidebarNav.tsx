@@ -22,7 +22,7 @@ function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: Re
   )
 }
 
-export default function SidebarNav({ onNavigate, collapsed = false, onToggleCollapse }: { onNavigate?: () => void; collapsed?: boolean; onToggleCollapse?: () => void }) {
+export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const [orgOpen, setOrgOpen] = useState(false)
   const [leadsOpen, setLeadsOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
@@ -142,24 +142,6 @@ export default function SidebarNav({ onNavigate, collapsed = false, onToggleColl
         </div>
       )}
 
-      <div className="mt-auto">
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : ''} ${collapsed ? 'gap-0 px-0' : 'gap-3 px-4'} rounded-xl border border-gray-200 bg-white py-3 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          <div className="relative w-6 h-6 flex items-center justify-center">
-            <div className="w-5 h-4 rounded border border-gray-400 bg-white shadow-sm flex items-center justify-center">
-              <div className="w-3 h-3 flex">
-                <div className="w-0.5 h-full bg-gray-400 rounded-full"></div>
-                <div className="w-2 h-0.5 bg-gray-400 rounded-full ml-0.5 mt-1"></div>
-              </div>
-            </div>
-          </div>
-          {!collapsed && <span>{collapsed ? 'Expand' : 'Collapse'}</span>}
-        </button>
-      </div>
     </div>
   )
 }
