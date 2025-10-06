@@ -85,3 +85,36 @@ body {
     color: var(--color-primary-dark);
   }
 }
+
+/* Mobile Sidebar Improvements */
+@media (max-width: 1023px) {
+  /* Prevent zoom on input focus */
+  input, select, textarea {
+    font-size: 16px;
+  }
+  
+  /* Better touch targets */
+  button, a, [role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  
+  /* Prevent text selection on buttons */
+  button {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+  }
+  
+  /* Smooth transitions for mobile */
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  
+  /* Mobile sidebar specific improvements */
+  .mobile-sidebar-overlay {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+}

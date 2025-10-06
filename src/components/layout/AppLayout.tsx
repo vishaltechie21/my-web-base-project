@@ -33,6 +33,12 @@ export default function AppLayout() {
     setSidebarCollapsed(prev => !prev)
   }
 
+  // Handle mobile sidebar close
+  const handleMobileSidebarClose = () => {
+    console.log('Mobile sidebar closing...')
+    setSidebarOpen(false)
+  }
+
   // Handle escape key to close mobile sidebar
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -49,12 +55,18 @@ export default function AppLayout() {
   useEffect(() => {
     if (sidebarOpen) {
       document.body.style.overflow = 'hidden'
+      document.body.style.position = 'fixed'
+      document.body.style.width = '100%'
     } else {
       document.body.style.overflow = 'unset'
+      document.body.style.position = 'unset'
+      document.body.style.width = 'unset'
     }
 
     return () => {
       document.body.style.overflow = 'unset'
+      document.body.style.position = 'unset'
+      document.body.style.width = 'unset'
     }
   }, [sidebarOpen])
 
@@ -78,6 +90,33 @@ export default function AppLayout() {
     return () => {
       isMounted = false
     }
+  }, [])
+
+  // Close sidebar after successful login
+  useEffect(() => {
+    if (userData) {
+      console.log('User data loaded - closing sidebar after login')
+      // Close mobile sidebar
+      setSidebarOpen(false)
+      // Collapse desktop sidebar
+      setSidebarCollapsed(true)
+    }
+  }, [userData])
+
+  // Monitor localStorage changes for login detection
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'user_session' && e.newValue) {
+        console.log('Login detected via localStorage change - closing sidebar')
+        // Close mobile sidebar
+        setSidebarOpen(false)
+        // Collapse desktop sidebar
+        setSidebarCollapsed(true)
+      }
+    }
+
+    window.addEventListener('storage', handleStorageChange)
+    return () => window.removeEventListener('storage', handleStorageChange)
   }, [])
 
   function formatRoleLabel(value: Database["public"]["Enums"]["crm_role"] | null): string {
@@ -121,12 +160,12 @@ export default function AppLayout() {
         </aside>
 
         {sidebarOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden" aria-hidden="true">
+          <div className="fixed inset-0 z-50 lg:hidden" aria-hidden="true">
             <div 
-              className="absolute inset-0 bg-black/30 transition-opacity duration-300" 
+              className="absolute inset-0 bg-black/30 transition-opacity duration-300 touch-none mobile-sidebar-overlay" 
               onClick={handleMobileSidebarClose}
             ></div>
-            <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out">
+            <aside className={`absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} touch-pan-y`}>
               <div className="h-16 border-b border-gray-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-md">
@@ -137,14 +176,14 @@ export default function AppLayout() {
                 <button 
                   aria-label="Close sidebar" 
                   title="Close"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200 touch-manipulation"
                   onClick={() => setSidebarOpen(false)}
                 >
-                  <i className="fa-solid fa-xmark" aria-hidden></i>
+                  <i className="fa-solid fa-xmark text-lg" aria-hidden></i>
                 </button>
               </div>
               <SidebarNav 
-                onNavigate={handleNavigationClick} 
+                onNavigate={handleMobileSidebarClose} 
                 onToggleCollapse={handleSidebarToggle} 
                 collapsed={false}
               />
@@ -155,8 +194,12 @@ export default function AppLayout() {
         <main className="flex-1 flex flex-col min-h-0">
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm">
             <div className="flex items-center gap-3">
-              <button aria-label="Open sidebar" className="rounded-lg p-2 hover:bg-gray-100 lg:hidden transition-colors duration-200" onClick={() => setSidebarOpen(true)}>
-                <i className="fa-solid fa-bars text-gray-600" aria-hidden></i>
+              <button 
+                aria-label="Open sidebar" 
+                className="rounded-lg p-3 hover:bg-gray-100 lg:hidden transition-colors duration-200 touch-manipulation" 
+                onClick={() => setSidebarOpen(true)}
+              >
+                <i className="fa-solid fa-bars text-gray-600 text-lg" aria-hidden></i>
               </button>
               <div className="hidden lg:block">
                 <div className="text-sm font-semibold text-gray-800">Welcome, {userData?.name || 'User'}</div>
