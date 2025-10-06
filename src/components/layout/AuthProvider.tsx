@@ -3,6 +3,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { AuthContext } from './auth-context.tsx'
 import type { AuthContextValue } from './auth-context.tsx'
 import { verifyPassword } from '../../utils/hash'
+import { requestNotificationPermission } from '../../notifications/firebase'
 
 // Unified session type for all users
 type UnifiedSession = {
@@ -97,6 +98,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isMounted = false
     }
   }, [])
+
+  // Initialize notifications when user is validated
+  useEffect(() => {
+    const initializeNotifications = async () => {
+      if (session?.user_id && !loading) {
+        try {
+          console.log('🔔 Initializing notifications for user:', session.user_id)
+          await requestNotificationPermission(session.user_id as string)
+        } catch (error) {
+          console.error('❌ Failed to initialize notifications:', error)
+        }
+      }
+    }
+
+    initializeNotifications()
+  }, [session?.user_id, loading])
 
   const value = useMemo<AuthContextValue>(() => {
     // Determine auth state and role
