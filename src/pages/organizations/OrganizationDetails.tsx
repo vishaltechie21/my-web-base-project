@@ -7,12 +7,14 @@ import type { CrmUserProfile, SuperAdminPermission } from '../../types/user'
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  
+
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [subAdmins, setSubAdmins] = useState<CrmUserProfile[]>([])
   const [users, setUsers] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [selectedSubAdmin, setSelectedSubAdmin] = useState<CrmUserProfile | null>(null)
+  const [showUsers, setShowUsers] = useState(false)
 
   useEffect(() => {
     if (id) {
@@ -48,15 +50,8 @@ export default function OrganizationDetails() {
       if (subAdminError) throw subAdminError
       setSubAdmins(subAdminData || [])
 
-      // Fetch users
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('organization_id', id)
-        .eq('role', 'user')
-
-      if (userError) throw userError
-      setUsers(userData || [])
+      // Don't fetch all users initially - fetch them on demand when viewing a sub-admin
+      setUsers([])
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -68,6 +63,32 @@ export default function OrganizationDetails() {
 
   const handleBack = () => {
     navigate('/organizations')
+  }
+
+  const handleViewUsers = async (subAdmin: CrmUserProfile) => {
+    setSelectedSubAdmin(subAdmin)
+    setShowUsers(true)
+    
+    try {
+      // Fetch users for this specific sub-admin
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('parent_id', subAdmin.id)
+        .eq('role', 'user')
+
+      if (userError) throw userError
+      setUsers(userData || [])
+    } catch (err) {
+      console.error('Error fetching users:', err)
+      setError(err instanceof Error ? err.message : 'Failed to fetch users')
+    }
+  }
+
+  const handleCloseUsers = () => {
+    setShowUsers(false)
+    setSelectedSubAdmin(null)
+    setUsers([])
   }
 
   if (loading) {
@@ -127,11 +148,10 @@ export default function OrganizationDetails() {
                 <p className="text-sm text-gray-500">{organization.email}</p>
               </div>
             </div>
-            <div className={`px-3 py-1 rounded-full text-sm font-medium ${
-              organization.status === 'active'
+            <div className={`px-3 py-1 rounded-full text-sm font-medium ${organization.status === 'active'
                 ? 'bg-green-100 text-green-800'
                 : 'bg-red-100 text-red-800'
-            }`}>
+              }`}>
               {organization.status === 'active' ? 'Active' : 'Suspended'}
             </div>
           </div>
@@ -153,7 +173,7 @@ export default function OrganizationDetails() {
               </div>
             </div>
           </div>
-          
+
           <div className="bg-green-50 rounded-lg p-6">
             <div className="flex items-center">
               <div className="p-2 bg-green-100 rounded-lg">
@@ -165,7 +185,7 @@ export default function OrganizationDetails() {
               </div>
             </div>
           </div>
-          
+
           <div className="bg-purple-50 rounded-lg p-6">
             <div className="flex items-center">
               <div className="p-2 bg-purple-100 rounded-lg">
@@ -190,7 +210,7 @@ export default function OrganizationDetails() {
               Add Sub Admin
             </button>
           </div>
-          
+
           {subAdmins.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
               <i className="fas fa-users text-gray-300 text-4xl mb-4"></i>
@@ -212,11 +232,10 @@ export default function OrganizationDetails() {
                           <p className="text-sm text-gray-500">{subAdmin.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                        subAdmin.status === 'active'
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${subAdmin.status === 'active'
                           ? 'bg-green-100 text-green-800'
                           : 'bg-red-100 text-red-800'
-                      }`}>
+                        }`}>
                         {subAdmin.status}
                       </span>
                     </div>
@@ -231,7 +250,10 @@ export default function OrganizationDetails() {
 
                     {/* Actions */}
                     <div className="flex space-x-2">
-                      <button className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors">
+                      <button 
+                        onClick={() => handleViewUsers(subAdmin)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors"
+                      >
                         <i className="fas fa-eye mr-1"></i>
                         View Users
                       </button>
@@ -250,14 +272,26 @@ export default function OrganizationDetails() {
           )}
         </div>
 
-        {/* Users Section */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg font-semibold text-gray-900">
-              Users ({users.length})
-            </h2>
-          </div>
-          
+        {/* Users Section - Only show when a sub-admin is selected */}
+        {showUsers && selectedSubAdmin && (
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center space-x-4">
+                <button
+                  onClick={handleCloseUsers}
+                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <i className="fas fa-arrow-left text-lg"></i>
+                </button>
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">
+                    Users under {selectedSubAdmin.name} ({users.length})
+                  </h2>
+                  <p className="text-sm text-gray-500">{selectedSubAdmin.email}</p>
+                </div>
+              </div>
+            </div>
+
           {users.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
               <i className="fas fa-user text-gray-300 text-4xl mb-4"></i>
@@ -279,11 +313,10 @@ export default function OrganizationDetails() {
                           <p className="text-sm text-gray-500">{user.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                        user.status === 'active'
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${user.status === 'active'
                           ? 'bg-green-100 text-green-800'
                           : 'bg-red-100 text-red-800'
-                      }`}>
+                        }`}>
                         {user.status}
                       </span>
                     </div>
@@ -311,7 +344,8 @@ export default function OrganizationDetails() {
               ))}
             </div>
           )}
-        </div>
+          </div>
+        )}
 
         {/* Footer */}
         <div className="mt-8 text-center text-sm text-gray-500">
