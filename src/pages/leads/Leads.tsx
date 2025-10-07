@@ -15,8 +15,6 @@ export default function Leads() {
   const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [showEditModal, setShowEditModal] = useState(false)
-  const [editingLead, setEditingLead] = useState<LeadRow | null>(null)
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
   const [assignableUsers, setAssignableUsers] = useState<any[]>([])
@@ -80,9 +78,10 @@ export default function Leads() {
 
   const filteredRows = rows.filter(row => {
     const matchesSearch = !searchTerm || 
+      (row.full_name && row.full_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
       `${row.first_name} ${row.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      row.company?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      row.email?.toLowerCase().includes(searchTerm.toLowerCase())
+      row.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      row.phone?.toLowerCase().includes(searchTerm.toLowerCase())
     
     const matchesStatus = statusFilter === 'all' || row.status === statusFilter
     
@@ -93,58 +92,7 @@ export default function Leads() {
     navigate(`/leads/${leadId}`)
   }
 
-  const handleEditLead = (lead: LeadRow, e: React.MouseEvent) => {
-    e.stopPropagation() // Prevent row click
-    setEditingLead(lead)
-    setShowEditModal(true)
-  }
 
-  const handleUpdateLead = async (updatedLead: LeadRow) => {
-    try {
-      const { error } = await supabase
-        .from('leads')
-        .update({
-          salutation: updatedLead.salutation,
-          first_name: updatedLead.first_name,
-          last_name: updatedLead.last_name,
-          company: updatedLead.company,
-          email: updatedLead.email,
-          phone: updatedLead.phone,
-          lead_source: updatedLead.lead_source,
-          status: updatedLead.status,
-          industry: updatedLead.industry,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', updatedLead.id)
-
-      if (error) throw error
-
-      // Update local state
-      setRows(prevRows => 
-        prevRows.map(row => 
-          row.id === updatedLead.id ? { ...row, ...updatedLead } : row
-        )
-      )
-
-      setShowEditModal(false)
-      setEditingLead(null)
-
-      await Swal.fire({
-        title: 'Success!',
-        text: 'Lead updated successfully',
-        icon: 'success',
-        timer: 2000,
-        showConfirmButton: false
-      })
-    } catch (error) {
-      console.error('Error updating lead:', error)
-      await Swal.fire({
-        title: 'Error!',
-        text: 'Failed to update lead. Please try again.',
-        icon: 'error'
-      })
-    }
-  }
 
   const handleAssignLead = (lead: LeadRow) => {
     setAssigningLead(lead)
@@ -341,7 +289,7 @@ export default function Leads() {
                 </div>
                 <input
                   type="text"
-                  placeholder="Search leads by name, company, or email..."
+                  placeholder="Search leads by name, email, or phone..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
@@ -413,10 +361,6 @@ export default function Leads() {
                     Name
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    <i className="fas fa-building mr-2"></i>
-                    Company
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
                     <i className="fas fa-envelope mr-2"></i>
                     Email
                   </th>
@@ -433,14 +377,10 @@ export default function Leads() {
                     Status
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    <i className="fas fa-industry mr-2"></i>
-                    Industry
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
                     <i className="fas fa-calendar mr-2"></i>
                     Created
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
                     <i className="fas fa-cog mr-2"></i>
                     Actions
                   </th>
@@ -460,12 +400,11 @@ export default function Leads() {
                         </div>
                         <div>
                           <div className="text-sm font-semibold text-gray-900">
-                            {row.salutation ? `${row.salutation} ` : ''}{row.first_name ? `${row.first_name} ` : ''}{row.last_name ?? '-'}
+                            {row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.company ?? '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.email ?? '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.phone ?? '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -479,23 +418,14 @@ export default function Leads() {
                         {row.status ?? 'Not Contacted'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.industry ?? '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       <div className="flex items-center">
                         <i className="fas fa-clock mr-2 text-primary"></i>
                         {new Date(row.created_at).toLocaleDateString()}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <div className="flex items-center space-x-3">
-                        <button
-                          onClick={(e) => handleEditLead(row, e)}
-                          className="bg-purple-600 text-white px-3 py-2 rounded-lg hover:bg-purple-700 transition-colors duration-200 flex items-center"
-                          title="Edit Lead"
-                        >
-                          <i className="fas fa-edit mr-2"></i>
-                          Edit Lead
-                        </button>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                      <div className="flex items-center justify-center space-x-3">
                         <button
                           onClick={(e) => {
                             e.stopPropagation()
@@ -516,17 +446,6 @@ export default function Leads() {
         )}
       </div>
 
-      {/* Edit Lead Modal */}
-      {showEditModal && editingLead && (
-        <EditLeadModal
-          lead={editingLead}
-          onClose={() => {
-            setShowEditModal(false)
-            setEditingLead(null)
-          }}
-          onSave={handleUpdateLead}
-        />
-      )}
 
       {/* Assign Lead Modal */}
       {showAssignModal && assigningLead && (
@@ -547,229 +466,6 @@ export default function Leads() {
   )
 }
 
-// Edit Lead Modal Component
-function EditLeadModal({ 
-  lead, 
-  onClose, 
-  onSave 
-}: { 
-  lead: LeadRow
-  onClose: () => void
-  onSave: (updatedLead: LeadRow) => void
-}) {
-  const [formData, setFormData] = useState({
-    salutation: lead.salutation || '',
-    first_name: lead.first_name || '',
-    last_name: lead.last_name || '',
-    company: lead.company || '',
-    email: lead.email || '',
-    phone: lead.phone || '',
-    lead_source: lead.lead_source || '',
-    status: lead.status || 'Not Contacted',
-    industry: lead.industry || ''
-  })
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const updatedLead = {
-      ...lead,
-      ...formData
-    }
-    onSave(updatedLead)
-  }
-
-  const handleChange = (field: string, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: value
-    }))
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-purple-50 to-purple-100 rounded-t-xl">
-          <div className="flex items-center">
-            <div className="w-10 h-10 bg-purple-600 rounded-lg flex items-center justify-center mr-3">
-              <i className="fas fa-edit text-white"></i>
-            </div>
-            <h2 className="text-xl font-semibold text-gray-900">Edit Lead</h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors duration-200 p-2 hover:bg-gray-100 rounded-lg"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Salutation */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Salutation
-              </label>
-              <select
-                value={formData.salutation}
-                onChange={(e) => handleChange('salutation', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              >
-                <option value="">Select Salutation</option>
-                <option value="Mr.">Mr.</option>
-                <option value="Mrs.">Mrs.</option>
-                <option value="Ms.">Ms.</option>
-                <option value="Dr.">Dr.</option>
-                <option value="Prof.">Prof.</option>
-              </select>
-            </div>
-
-            {/* First Name */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                First Name *
-              </label>
-              <input
-                type="text"
-                value={formData.first_name}
-                onChange={(e) => handleChange('first_name', e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              />
-            </div>
-
-            {/* Last Name */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Last Name *
-              </label>
-              <input
-                type="text"
-                value={formData.last_name}
-                onChange={(e) => handleChange('last_name', e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              />
-            </div>
-
-            {/* Company */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Company
-              </label>
-              <input
-                type="text"
-                value={formData.company}
-                onChange={(e) => handleChange('company', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              />
-            </div>
-
-            {/* Email */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Email *
-              </label>
-              <input
-                type="email"
-                value={formData.email}
-                onChange={(e) => handleChange('email', e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              />
-            </div>
-
-            {/* Phone */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Phone
-              </label>
-              <input
-                type="tel"
-                value={formData.phone}
-                onChange={(e) => handleChange('phone', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              />
-            </div>
-
-            {/* Lead Source */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Lead Source
-              </label>
-              <select
-                value={formData.lead_source}
-                onChange={(e) => handleChange('lead_source', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              >
-                <option value="">Select Source</option>
-                <option value="Google Ads">Google Ads</option>
-                <option value="Facebook Ads">Facebook Ads</option>
-                <option value="LinkedIn Ads">LinkedIn Ads</option>
-                <option value="X Ads">X Ads</option>
-                <option value="Website">Website</option>
-                <option value="Referral">Referral</option>
-                <option value="Cold Call">Cold Call</option>
-                <option value="Email">Email</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-
-            {/* Status */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Status
-              </label>
-              <select
-                value={formData.status}
-                onChange={(e) => handleChange('status', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              >
-                <option value="Not Contacted">Not Contacted</option>
-                <option value="Contacted">Contacted</option>
-                <option value="Qualified">Qualified</option>
-                <option value="Unqualified">Unqualified</option>
-                <option value="Converted">Converted</option>
-                <option value="Lost">Lost</option>
-              </select>
-            </div>
-
-            {/* Industry */}
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Industry
-              </label>
-              <input
-                type="text"
-                value={formData.industry}
-                onChange={(e) => handleChange('industry', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              />
-            </div>
-          </div>
-
-          {/* Form Actions */}
-          <div className="flex items-center justify-end space-x-3 pt-6 border-t border-gray-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-3 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors duration-200"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-3 text-sm font-medium text-white bg-purple-600 border border-transparent rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors duration-200 flex items-center"
-            >
-              <i className="fas fa-save mr-2"></i>
-              Update Lead
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  )
-}
 
 // Assign Lead Modal Component
 function AssignLeadModal({ 
@@ -818,7 +514,7 @@ function AssignLeadModal({
         <form onSubmit={handleSubmit} className="p-6">
           <div className="mb-6">
             <h3 className="text-lg font-semibold text-gray-800 mb-2">
-              Assign "{lead.first_name} {lead.last_name}"
+              Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
             </h3>
             <p className="text-gray-600 text-sm">
               Select a user or sub-admin to assign this lead to:

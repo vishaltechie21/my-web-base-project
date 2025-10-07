@@ -33,9 +33,6 @@ export default function LeadsPreviewTable({ data, maxRows = 5 }: LeadsPreviewTab
                 Name
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
-                Company
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
                 Email
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
@@ -51,9 +48,6 @@ export default function LeadsPreviewTable({ data, maxRows = 5 }: LeadsPreviewTab
               <tr key={index} className="hover:bg-slate-50">
                 <td className="px-4 py-3 text-sm text-slate-900 sticky left-0 bg-white z-10 w-48">
                   {lead['Full Name']}
-                </td>
-                <td className="px-4 py-3 text-sm text-slate-900">
-                  {lead.Company}
                 </td>
                 <td className="px-4 py-3 text-sm text-slate-900">
                   {lead.EMail}
