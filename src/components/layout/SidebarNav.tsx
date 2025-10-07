@@ -72,16 +72,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         )}
       </div>
 
-      {/* Integrations Section */}
-      <div>
-        {!collapsed && (
-          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Integrations</div>
-        )}
-        <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
-        </div>
-      </div>
-
       {/* Collapsible Organizations Section - Only shown to administrators */}
       {showOrgSection && (
         <div>
@@ -104,13 +94,22 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           </button>
           {!collapsed && orgOpen && (
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-              <NavItem to="/organizations" icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Organizations" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="Organizations" onClick={onNavigate} collapsed={collapsed} />
               <NavItem to="/organizations/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/super-admin-management" icon={<i className="fa-solid fa-user-shield" aria-hidden></i>} label="Super Admin Management" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>
       )}
+
+      {/* Integrations Section */}
+      <div>
+        {!collapsed && (
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Integrations</div>
+        )}
+        <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
+          <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
+        </div>
+      </div>
 
       {/* Team Management Section - Only shown to super admins */}
       {showTeamSection && (
