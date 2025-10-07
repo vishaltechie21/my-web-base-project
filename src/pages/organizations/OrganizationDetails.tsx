@@ -15,6 +15,12 @@ export default function OrganizationDetails() {
   const [error, setError] = useState<string | null>(null)
   const [selectedSubAdmin, setSelectedSubAdmin] = useState<CrmUserProfile | null>(null)
   const [showUsers, setShowUsers] = useState(false)
+  const [showAddSubAdminModal, setShowAddSubAdminModal] = useState(false)
+  const [showAddUserModal, setShowAddUserModal] = useState(false)
+  const [showLeadAssignmentModal, setShowLeadAssignmentModal] = useState(false)
+  const [selectedUser, setSelectedUser] = useState<CrmUserProfile | null>(null)
+  const [selectedSubAdminForUser, setSelectedSubAdminForUser] = useState<CrmUserProfile | null>(null)
+  const [leads, setLeads] = useState<any[]>([])
 
   useEffect(() => {
     if (id) {
@@ -89,6 +95,249 @@ export default function OrganizationDetails() {
     setShowUsers(false)
     setSelectedSubAdmin(null)
     setUsers([])
+  }
+
+  // Create Sub Admin
+  const handleCreateSubAdmin = async (subAdminData: { name: string; email: string; password: string }) => {
+    if (!organization) return
+
+    try {
+      // Hash the password using a simple hash function
+      const hashedPassword = await hashPassword(subAdminData.password)
+
+      const { error } = await supabase
+        .from('users')
+        .insert({
+          name: subAdminData.name,
+          email: subAdminData.email,
+          role: 'sub_admin',
+          parent_id: organization.id,
+          organization_id: organization.id,
+          status: 'active',
+          password_hash: hashedPassword
+        })
+
+      if (error) throw error
+
+      // Refresh sub-admins list
+      await fetchOrganizationDetails()
+
+      // Success message
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Sub Admin has been created successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      setShowAddSubAdminModal(false)
+    } catch (err) {
+      console.error('Error creating sub-admin:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to create sub-admin',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Simple password hashing function
+  const hashPassword = async (password: string): Promise<string> => {
+    const encoder = new TextEncoder()
+    const data = encoder.encode(password)
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data)
+    const hashArray = Array.from(new Uint8Array(hashBuffer))
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+  }
+
+  // Handle Lead Assignment
+  const handleAssignLead = async (user: CrmUserProfile) => {
+    setSelectedUser(user)
+    setShowLeadAssignmentModal(true)
+    
+    try {
+      // Fetch available leads
+      const { data: leadsData, error: leadsError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('organization_id', organization?.id)
+        .is('assigned_to', null) // Only unassigned leads
+
+      if (leadsError) throw leadsError
+      setLeads(leadsData || [])
+    } catch (err) {
+      console.error('Error fetching leads:', err)
+      setError(err instanceof Error ? err.message : 'Failed to fetch leads')
+    }
+  }
+
+  const handleAssignLeadToUser = async (leadId: string) => {
+    if (!selectedUser) return
+
+    try {
+      const { error } = await supabase
+        .from('leads')
+        .update({ assigned_to: selectedUser.id })
+        .eq('id', leadId)
+
+      if (error) throw error
+
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Lead has been assigned successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      setShowLeadAssignmentModal(false)
+      setSelectedUser(null)
+      setLeads([])
+    } catch (err) {
+      console.error('Error assigning lead:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to assign lead',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Create User
+  const handleCreateUser = async (userData: { name: string; email: string; password: string }) => {
+    if (!selectedSubAdminForUser) return
+
+    try {
+      // Hash the password using a simple hash function
+      const hashedPassword = await hashPassword(userData.password)
+
+      const { error } = await supabase
+        .from('users')
+        .insert({
+          name: userData.name,
+          email: userData.email,
+          role: 'user',
+          parent_id: selectedSubAdminForUser.id,
+          organization_id: organization?.id,
+          status: 'active',
+          password_hash: hashedPassword
+        })
+
+      if (error) throw error
+
+      // Refresh users list if we're currently viewing users
+      if (showUsers && selectedSubAdmin) {
+        await handleViewUsers(selectedSubAdmin)
+      }
+
+      // Success message
+      await Swal.fire({
+        title: 'Success!',
+        text: 'User has been created successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      setShowAddUserModal(false)
+      setSelectedSubAdminForUser(null)
+    } catch (err) {
+      console.error('Error creating user:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to create user',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Delete Sub Admin
+  const handleDeleteSubAdmin = async (subAdmin: CrmUserProfile) => {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: `Do you want to delete ${subAdmin.name}? This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete it!',
+      cancelButtonText: 'Cancel'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        const { error } = await supabase
+          .from('users')
+          .delete()
+          .eq('id', subAdmin.id)
+
+        if (error) throw error
+
+        await Swal.fire({
+          title: 'Deleted!',
+          text: 'Sub Admin has been deleted successfully.',
+          icon: 'success',
+          confirmButtonText: 'OK'
+        })
+
+        // Refresh the organization details
+        await fetchOrganizationDetails()
+      } catch (err) {
+        console.error('Error deleting sub-admin:', err)
+        await Swal.fire({
+          title: 'Error!',
+          text: err instanceof Error ? err.message : 'Failed to delete sub-admin',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+      }
+    }
+  }
+
+  // Delete User
+  const handleDeleteUser = async (user: CrmUserProfile) => {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: `Do you want to delete ${user.name}? This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete it!',
+      cancelButtonText: 'Cancel'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        const { error } = await supabase
+          .from('users')
+          .delete()
+          .eq('id', user.id)
+
+        if (error) throw error
+
+        await Swal.fire({
+          title: 'Deleted!',
+          text: 'User has been deleted successfully.',
+          icon: 'success',
+          confirmButtonText: 'OK'
+        })
+
+        // Refresh users list if we're currently viewing users
+        if (showUsers && selectedSubAdmin) {
+          await handleViewUsers(selectedSubAdmin)
+        }
+      } catch (err) {
+        console.error('Error deleting user:', err)
+        await Swal.fire({
+          title: 'Error!',
+          text: err instanceof Error ? err.message : 'Failed to delete user',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+      }
+    }
   }
 
   if (loading) {
@@ -205,7 +454,10 @@ export default function OrganizationDetails() {
             <h2 className="text-lg font-semibold text-gray-900">
               Sub Admins ({subAdmins.length})
             </h2>
-            <button className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors">
+            <button 
+              onClick={() => setShowAddSubAdminModal(true)}
+              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors"
+            >
               <i className="fas fa-plus mr-2"></i>
               Add Sub Admin
             </button>
@@ -249,7 +501,7 @@ export default function OrganizationDetails() {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex space-x-2">
+                    <div className="flex flex-wrap gap-2">
                       <button 
                         onClick={() => handleViewUsers(subAdmin)}
                         className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors"
@@ -257,11 +509,27 @@ export default function OrganizationDetails() {
                         <i className="fas fa-eye mr-1"></i>
                         View Users
                       </button>
-                      <button className="flex-1 px-3 py-2 text-xs font-medium text-green-600 bg-green-50 rounded-md hover:bg-green-100 transition-colors">
+                      <button 
+                        onClick={() => {
+                          setSelectedSubAdminForUser(subAdmin)
+                          setShowAddUserModal(true)
+                        }}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-green-600 bg-green-50 rounded-md hover:bg-green-100 transition-colors"
+                      >
                         <i className="fas fa-plus mr-1"></i>
                         Add User
                       </button>
-                      <button className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors">
+                      <button 
+                        onClick={() => handleAssignLead(subAdmin)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-orange-600 bg-orange-50 rounded-md hover:bg-orange-100 transition-colors"
+                      >
+                        <i className="fas fa-tasks mr-1"></i>
+                        Assign Lead
+                      </button>
+                      <button 
+                        onClick={() => handleDeleteSubAdmin(subAdmin)}
+                        className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors"
+                      >
                         <i className="fas fa-trash"></i>
                       </button>
                     </div>
@@ -330,12 +598,22 @@ export default function OrganizationDetails() {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex space-x-2">
+                    <div className="flex flex-wrap gap-2">
                       <button className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors">
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
-                      <button className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors">
+                      <button 
+                        onClick={() => handleAssignLead(user)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-orange-600 bg-orange-50 rounded-md hover:bg-orange-100 transition-colors"
+                      >
+                        <i className="fas fa-tasks mr-1"></i>
+                        Assign Lead
+                      </button>
+                      <button 
+                        onClick={() => handleDeleteUser(user)}
+                        className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors"
+                      >
                         <i className="fas fa-trash"></i>
                       </button>
                     </div>
@@ -350,6 +628,340 @@ export default function OrganizationDetails() {
         {/* Footer */}
         <div className="mt-8 text-center text-sm text-gray-500">
           Organization created on {createdDate}
+        </div>
+      </div>
+
+      {/* Add Sub Admin Modal */}
+      {showAddSubAdminModal && (
+        <AddSubAdminModal
+          onClose={() => setShowAddSubAdminModal(false)}
+          onCreateSubAdmin={handleCreateSubAdmin}
+        />
+      )}
+
+      {/* Add User Modal */}
+      {showAddUserModal && selectedSubAdminForUser && (
+        <AddUserModal
+          subAdmin={selectedSubAdminForUser}
+          onClose={() => {
+            setShowAddUserModal(false)
+            setSelectedSubAdminForUser(null)
+          }}
+          onCreateUser={handleCreateUser}
+        />
+      )}
+
+      {/* Lead Assignment Modal */}
+      {showLeadAssignmentModal && selectedUser && (
+        <LeadAssignmentModal
+          user={selectedUser}
+          leads={leads}
+          onClose={() => {
+            setShowLeadAssignmentModal(false)
+            setSelectedUser(null)
+            setLeads([])
+          }}
+          onAssignLead={handleAssignLeadToUser}
+        />
+      )}
+    </div>
+  )
+}
+
+// Add User Modal Component
+function AddUserModal({
+  subAdmin,
+  onClose,
+  onCreateUser
+}: {
+  subAdmin: CrmUserProfile
+  onClose: () => void
+  onCreateUser: (data: { name: string; email: string; password: string }) => void
+}) {
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    password: ''
+  })
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await onCreateUser(formData)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">Add User</h2>
+              <p className="text-blue-100">Adding user under {subAdmin.name}</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-gray-200 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Name
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => handleInputChange("name", e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => handleInputChange("email", e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Password
+            </label>
+            <input
+              type="password"
+              value={formData.password}
+              onChange={(e) => handleInputChange("password", e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
+          </div>
+
+          {/* Footer */}
+          <div className="flex items-center justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
+            >
+              {loading ? "Creating..." : "Create User"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+// Add Sub Admin Modal Component
+function AddSubAdminModal({
+  onClose,
+  onCreateSubAdmin
+}: {
+  onClose: () => void
+  onCreateSubAdmin: (data: { name: string; email: string; password: string }) => void
+}) {
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    password: ''
+  })
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await onCreateSubAdmin(formData)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-green-600 to-green-700 px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold">Add Sub Admin</h2>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-gray-200 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Name
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => handleInputChange("name", e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => handleInputChange("email", e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Password
+            </label>
+            <input
+              type="password"
+              value={formData.password}
+              onChange={(e) => handleInputChange("password", e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              required
+            />
+          </div>
+
+          {/* Footer */}
+          <div className="flex items-center justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
+            >
+              {loading ? "Creating..." : "Create Sub Admin"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+// Lead Assignment Modal Component
+function LeadAssignmentModal({
+  user,
+  leads,
+  onClose,
+  onAssignLead
+}: {
+  user: CrmUserProfile
+  leads: any[]
+  onClose: () => void
+  onAssignLead: (leadId: string) => void
+}) {
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-orange-600 to-orange-700 px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">Assign Lead</h2>
+              <p className="text-orange-100">Assigning lead to {user.name}</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-gray-200 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+          {leads.length === 0 ? (
+            <div className="text-center py-12">
+              <i className="fas fa-tasks text-gray-300 text-4xl mb-4"></i>
+              <p className="text-gray-500">No unassigned leads available</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {leads.map((lead) => (
+                <div key={lead.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-gray-900">{lead.name || 'Unnamed Lead'}</h3>
+                      <p className="text-sm text-gray-500">{lead.email || 'No email'}</p>
+                      <p className="text-sm text-gray-500">{lead.phone || 'No phone'}</p>
+                    </div>
+                    <button
+                      onClick={() => onAssignLead(lead.id)}
+                      className="px-4 py-2 bg-orange-600 text-white text-sm font-medium rounded-md hover:bg-orange-700 transition-colors"
+                    >
+                      Assign
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>
