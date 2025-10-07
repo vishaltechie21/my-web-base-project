@@ -118,6 +118,7 @@ export default function LeadProfile() {
                     salutation: formData.salutation,
                     first_name: formData.first_name,
                     last_name: formData.last_name,
+                    full_name: formData.full_name,
                     company: formData.company,
                     email: formData.email,
                     phone: formData.phone,
@@ -283,7 +284,14 @@ export default function LeadProfile() {
                                         <input
                                             type="text"
                                             value={formData.first_name || ''}
-                                            onChange={(e) => setFormData(prev => ({ ...prev, first_name: e.target.value }))}
+                                            onChange={(e) => {
+                                                const firstName = e.target.value
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    first_name: firstName,
+                                                    full_name: `${firstName} ${prev.last_name || ''}`.trim()
+                                                }))
+                                            }}
                                             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                         />
                                     </div>
@@ -292,7 +300,14 @@ export default function LeadProfile() {
                                         <input
                                             type="text"
                                             value={formData.last_name || ''}
-                                            onChange={(e) => setFormData(prev => ({ ...prev, last_name: e.target.value }))}
+                                            onChange={(e) => {
+                                                const lastName = e.target.value
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    last_name: lastName,
+                                                    full_name: `${prev.first_name || ''} ${lastName}`.trim()
+                                                }))
+                                            }}
                                             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                         />
                                     </div>
@@ -301,7 +316,7 @@ export default function LeadProfile() {
                                 <div>
                                     <label className="block text-sm font-medium text-gray-600 mb-1">Full Name</label>
                                     <p className="text-gray-900 font-semibold">
-                                        {lead.salutation ? `${lead.salutation} ` : ''}{lead.first_name ? `${lead.first_name} ` : ''}{lead.last_name ?? '-'}
+                                        {lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '-')}
                                     </p>
                                 </div>
                             )}
@@ -421,7 +436,7 @@ export default function LeadProfile() {
                                     </span>
                                 </div>
                             )}
-                            
+
                             {/* Priority - Special handling for dropdown */}
                             {isEditing ? (
                                 <div>
@@ -447,9 +462,9 @@ export default function LeadProfile() {
                                     </span>
                                 </div>
                             )}
-                            
+
                             {renderEditableField('Currency', lead.currency, 'currency')}
-                            
+
                             {/* Status - Special handling for dropdown */}
                             {isEditing ? (
                                 <div>
@@ -477,7 +492,7 @@ export default function LeadProfile() {
                                     </span>
                                 </div>
                             )}
-                            
+
                             {/* Private - Special handling for boolean */}
                             {isEditing ? (
                                 <div>
@@ -529,13 +544,13 @@ export default function LeadProfile() {
                         <div className="space-y-3">
                             {isEditing ? (
                                 <>
-                                    <button 
+                                    <button
                                         onClick={handleEditLead}
                                         className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center">
                                         <i className="fas fa-save mr-2"></i>
                                         Save Changes
                                     </button>
-                                    <button 
+                                    <button
                                         onClick={handleCancelEdit}
                                         className="w-full bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors duration-200 flex items-center justify-center">
                                         <i className="fas fa-times mr-2"></i>
@@ -544,7 +559,7 @@ export default function LeadProfile() {
                                 </>
                             ) : (
                                 <>
-                                    <button 
+                                    <button
                                         onClick={handleEditLead}
                                         className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center">
                                         <i className="fas fa-edit mr-2"></i>
@@ -563,14 +578,24 @@ export default function LeadProfile() {
                                         <i className="fab fa-whatsapp mr-2"></i>
                                         Whatsapp
                                     </button>
+                                    <button
+                                        onClick={() => {
+                                            if (lead.email) {
+                                                window.open(`mailto:${lead.email}`, '_blank');
+                                            } else {
+                                                alert('No email address available for this lead');
+                                            }
+                                        }}
+                                        className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 flex items-center justify-center">
+                                        <i className="fas fa-envelope mr-2"></i>
+                                        Send Email
+                                    </button>
                                 </>
                             )}
-                            
                         </div>
                     </div>
                 </div>
             </div>
-
         </div>
     )
 }
