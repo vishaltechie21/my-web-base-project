@@ -65,6 +65,7 @@ editing_rules:
   - Preserve file indentation and formatting; match existing style.
   - Do not generate documentation files unless asked; `.cursorrules` and `.editorconfig` are allowed.
   - When changing files, prefer minimal edits and keep unrelated code untouched.
+  - **CRITICAL**: Never introduce syntax errors. Always read and understand the full context of a file before making any edits. Analyze the existing code structure, imports, types, and patterns deeply before writing any code. Use semantic search and file reading tools to understand the complete context and dependencies before making changes.
 
 cursor_workflow:
   - Discovery: use semantic search first, then open files.

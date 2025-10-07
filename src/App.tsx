@@ -11,6 +11,7 @@ import LeadProfile from './pages/lead_profile/lead_profile'
 import LeadWhatsapp from './pages/lead_profile/lead_whatsapp'
 import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
+import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import SuperAdminDashboard from './pages/dashboard/SuperAdminDashboard'
 
 import './App.css'
@@ -48,6 +49,7 @@ export default function App() {
                 
                 <Route path="/organizations" element={<Organizations />} />
                 <Route path="/organizations/new" element={<AddOrganization />} />
+                <Route path="/organizations/:id" element={<OrganizationDetails />} />
                 <Route path="/super-admin-dashboard" element={<SuperAdminDashboard />} />
                 <Route path="/leads/new" element={<CreateLead />} />
                 <Route path="/leads/create-form" element={<LeadForm />} />
