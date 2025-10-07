@@ -67,7 +67,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {profile?.role !== 'administrator' && (
               <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
             )}
-            <NavItem to="/leads/import" icon={<i className="fa-solid fa-file-import" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
           </div>
         )}
       </div>

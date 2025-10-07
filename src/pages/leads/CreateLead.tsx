@@ -9,13 +9,10 @@ const CreateLead: React.FC = () => {
   return (
     <div className="bg-gray-50">
       <div className="border-b bg-white/80 backdrop-blur">
-        <div className="mx-auto max-w-6xl px-4 py-4 flex items-center justify-between">
+        <div className="mx-auto max-w-6xl px-4 py-4 flex items-center">
           <div className="flex items-center gap-3">
             <span className="h-8 w-8 rounded bg-blue-600 inline-flex items-center justify-center text-white"><i className="fa-solid fa-magnet"></i></span>
             <h1 className="text-xl font-semibold text-gray-900">Create Lead</h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <button onClick={() => navigate(-1)} className="px-3 py-2 rounded border bg-white hover:bg-gray-50">Back</button>
           </div>
         </div>
       </div>

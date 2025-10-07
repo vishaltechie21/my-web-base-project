@@ -628,6 +628,14 @@ export default function Organizations() {
               </div>
             </div>
             <div className="flex items-center space-x-2 sm:space-x-3">
+              <button
+                onClick={() => navigate('/leads/import')}
+                className="inline-flex items-center px-4 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white font-semibold rounded-lg hover:from-green-700 hover:to-green-800 transition-all duration-200 shadow-lg hover:shadow-xl"
+              >
+                <i className="fas fa-file-import mr-2"></i>
+                <span className="hidden sm:inline">Import Leads</span>
+                <span className="sm:hidden">Import</span>
+              </button>
               <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-gray-200">
                 <div className="text-xs sm:text-sm font-medium text-gray-900">{superAdmins.length} Organizations</div>
                 <div className="text-xs text-gray-500">Total Active</div>
