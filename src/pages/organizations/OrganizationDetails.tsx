@@ -157,12 +157,26 @@ export default function OrganizationDetails() {
     setShowLeadAssignmentModal(true)
     
     try {
-      // Fetch available leads
+      console.log('Fetching leads for organization:', organization?.id)
+      
+      // First, let's try to fetch all leads to see what's available
+      const { data: allLeads, error: allLeadsError } = await supabase
+        .from('leads')
+        .select('*')
+        .limit(10) // Just get first 10 to see structure
+
+      console.log('All leads:', allLeads)
+      console.log('All leads error:', allLeadsError)
+
+      // Fetch available leads (try without organization_id filter first)
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
         .select('*')
-        .eq('organization_id', organization?.id)
         .is('assigned_to', null) // Only unassigned leads
+        .limit(20)
+
+      console.log('Unassigned leads:', leadsData)
+      console.log('Leads error:', leadsError)
 
       if (leadsError) throw leadsError
       setLeads(leadsData || [])
@@ -176,10 +190,14 @@ export default function OrganizationDetails() {
     if (!selectedUser) return
 
     try {
+      console.log('Assigning lead:', leadId, 'to user:', selectedUser.id)
+      
       const { error } = await supabase
         .from('leads')
         .update({ assigned_to: selectedUser.id })
         .eq('id', leadId)
+
+      console.log('Assignment result:', error)
 
       if (error) throw error
 
@@ -937,9 +955,10 @@ function LeadAssignmentModal({
                 <div key={lead.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex-1">
-                      <h3 className="font-semibold text-gray-900">{lead.name || 'Unnamed Lead'}</h3>
+                      <h3 className="font-semibold text-gray-900">{lead.full_name || lead.first_name || lead.last_name || 'Unnamed Lead'}</h3>
                       <p className="text-sm text-gray-500">{lead.email || 'No email'}</p>
-                      <p className="text-sm text-gray-500">{lead.phone || 'No phone'}</p>
+                      <p className="text-sm text-gray-500">{lead.phone || lead.mobile || 'No phone'}</p>
+                      <p className="text-sm text-gray-500">{lead.company || 'No company'}</p>
                     </div>
                     <button
                       onClick={() => onAssignLead(lead.id)}
