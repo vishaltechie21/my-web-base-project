@@ -141,8 +141,7 @@ export default function LeadProfile() {
                     email_opt_out: formData.email_opt_out,
                     priority: formData.priority,
                     currency: formData.currency,
-                    private: formData.private,
-                    updated_at: new Date().toISOString()
+                    private: formData.private
                 })
                 .eq('id', lead.id)
 
@@ -450,6 +449,34 @@ export default function LeadProfile() {
                             )}
                             
                             {renderEditableField('Currency', lead.currency, 'currency')}
+                            
+                            {/* Status - Special handling for dropdown */}
+                            {isEditing ? (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-600 mb-1">Status</label>
+                                    <select
+                                        value={formData.status || 'Not Contacted'}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                    >
+                                        <option value="Not Contacted">Not Contacted</option>
+                                        <option value="Attempted to Contact">Attempted to Contact</option>
+                                        <option value="Contacted">Contacted</option>
+                                        <option value="Qualified">Qualified</option>
+                                        <option value="Unqualified">Unqualified</option>
+                                        <option value="Junk Lead">Junk Lead</option>
+                                        <option value="Lost Lead">Lost Lead</option>
+                                    </select>
+                                </div>
+                            ) : (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-600 mb-1">Status</label>
+                                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${getStatusColor(lead.status)}`}>
+                                        <i className={`fas ${getStatusIcon(lead.status)} mr-1`}></i>
+                                        {lead.status ?? 'Not Contacted'}
+                                    </span>
+                                </div>
+                            )}
                             
                             {/* Private - Special handling for boolean */}
                             {isEditing ? (
