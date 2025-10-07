@@ -12,6 +12,7 @@ export default function Organizations() {
   const [superAdmins, setSuperAdmins] = useState<CrmUserProfile[]>([])
   const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>({})
   const [userCountBySub, setUserCountBySub] = useState<Record<string, number>>({})
+  const [leadsCountByOrg, setLeadsCountByOrg] = useState<Record<string, number>>({})
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showCreateSubAdminModal, setShowCreateSubAdminModal] = useState(false)
@@ -73,6 +74,24 @@ export default function Organizations() {
             setUserCountBySub(counts)
           } else {
             setUserCountBySub({})
+          }
+
+          // Fetch leads count for each organization
+          if (list.length) {
+            const orgIds = list.map((o) => o.id)
+            const { data: leadsRows, error: e4 } = await supabase
+              .from('leads')
+              .select('organization_id')
+              .in('organization_id', orgIds)
+            if (e4) throw e4
+            const leadsCounts: Record<string, number> = {}
+            for (const r of (leadsRows as unknown as Array<{ organization_id: string | null }>) ?? []) {
+              const k = r.organization_id ?? ''
+              leadsCounts[k] = (leadsCounts[k] ?? 0) + 1
+            }
+            setLeadsCountByOrg(leadsCounts)
+          } else {
+            setLeadsCountByOrg({})
           }
         } catch (e) {
           setError(e instanceof Error ? e.message : 'Failed to load organizations')
@@ -733,6 +752,7 @@ export default function Organizations() {
                 org={org}
                 subAdmins={subsByOrg[org.id] ?? []}
                 userCountBySub={userCountBySub}
+                leadsCount={leadsCountByOrg[org.id] ?? 0}
                 onCreateSubAdmin={() => {
                   setShowCreateSubAdminModal(true)
                 }}
@@ -827,10 +847,11 @@ function OrganizationBox({
   org,
   subAdmins,
   userCountBySub,
-  onCreateSubAdmin,
-  onCreateUser,
-  onDeleteSubAdmin,
-  onDeleteUser,
+  leadsCount,
+  onCreateSubAdmin: _onCreateSubAdmin,
+  onCreateUser: _onCreateUser,
+  onDeleteSubAdmin: _onDeleteSubAdmin,
+  onDeleteUser: _onDeleteUser,
   onViewDetails,
   onEditOrganization,
   onToggleStatus,
@@ -840,6 +861,7 @@ function OrganizationBox({
   org: CrmUserProfile
   subAdmins: CrmUserProfile[]
   userCountBySub: Record<string, number>
+  leadsCount: number
   onCreateSubAdmin: () => void
   onCreateUser: (subAdmin: CrmUserProfile) => void
   onDeleteSubAdmin: (id: string, name: string) => void
@@ -879,7 +901,7 @@ function OrganizationBox({
       {/* Content */}
       <div className="p-6">
         {/* Stats */}
-        <div className="grid grid-cols-2 gap-4 mb-6">
+        <div className="grid grid-cols-3 gap-4 mb-6">
           <div className="text-center">
             <div className="text-2xl font-bold text-gray-900">{subAdmins.length}</div>
             <div className="text-sm text-gray-500">Sub Admins</div>
@@ -887,6 +909,10 @@ function OrganizationBox({
           <div className="text-center">
             <div className="text-2xl font-bold text-gray-900">{totalOrgUsers}</div>
             <div className="text-sm text-gray-500">Users</div>
+          </div>
+          <div className="text-center">
+            <div className="text-2xl font-bold text-gray-900">{leadsCount}</div>
+            <div className="text-sm text-gray-500">Total Leads</div>
           </div>
         </div>
 
@@ -1088,7 +1114,7 @@ function CreateSubAdminModal({
             {/* Password */}
             <div>
               <label htmlFor="password" className="block text-sm font-semibold text-gray-900 mb-2">
-                Temporary Password
+                Password
               </label>
               <input
                 type="password"
@@ -1096,7 +1122,7 @@ function CreateSubAdminModal({
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
                 className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
-                placeholder="Enter temporary password"
+                placeholder="Enter Password"
                 required
                 minLength={6}
               />
@@ -1308,7 +1334,7 @@ function CreateUserModal({
             {/* Password */}
             <div>
               <label htmlFor="password" className="block text-sm font-semibold text-gray-900 mb-2">
-                Temporary Password
+                Password
               </label>
               <input
                 type="password"
@@ -1316,7 +1342,7 @@ function CreateUserModal({
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
                 className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
-                placeholder="Enter temporary password"
+                placeholder="Enter Password"
                 required
                 minLength={6}
               />

@@ -233,7 +233,7 @@ export default function AddOrganization() {
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <StepIndicator step={1} currentStep={step} label="Super Admin" icon="fas fa-user-crown" />
+              <StepIndicator step={1} currentStep={step} label="Super Admin" icon="fas fa-user-shield" />
               <div className="h-px w-16 bg-gray-300"></div>
               <StepIndicator step={2} currentStep={step} label="Permissions" icon="fas fa-shield-alt" />
               <div className="h-px w-16 bg-gray-300"></div>
@@ -349,7 +349,7 @@ export default function AddOrganization() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-700">Temporary Password</label>
+                  <label className="block text-sm font-semibold text-gray-700">Password</label>
                   <input
                     type="password"
                     placeholder="Set a secure password"
@@ -536,7 +536,7 @@ export default function AddOrganization() {
                         <label className="block text-sm font-semibold text-gray-700">Password</label>
                         <input
                           type="password"
-                          placeholder="Temporary password"
+                          placeholder="Password"
                           value={s.password}
                           onChange={(e) => updateSubAdmin(s.id, { password: e.target.value })}
                           className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
@@ -856,7 +856,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                   <label className="block text-xs font-semibold text-gray-700">Password</label>
                   <input
                     type="password"
-                    placeholder="Temporary password"
+                    placeholder="Password"
                     value={u.password ?? ''}
                     onChange={(e) => updateRow(u.id, { password: e.target.value })}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
