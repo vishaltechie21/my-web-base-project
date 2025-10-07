@@ -314,7 +314,7 @@ export default function OrganizationDetails() {
   const handleDeleteSubAdmin = async (subAdmin: CrmUserProfile) => {
     const result = await Swal.fire({
       title: 'Are you sure?',
-      text: `Do you want to delete ${subAdmin.name}? This action cannot be undone.`,
+      text: `Do you want to delete ${subAdmin.name}? This will also delete all users under this sub-admin. This action cannot be undone.`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#d33',
@@ -325,16 +325,42 @@ export default function OrganizationDetails() {
 
     if (result.isConfirmed) {
       try {
-        const { error } = await supabase
+        // Show loading
+        Swal.fire({
+          title: 'Deleting...',
+          text: 'Please wait while we delete the sub admin and all associated data.',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading()
+          }
+        })
+
+        // 1. First, delete all users under this sub admin
+        const { error: usersError } = await supabase
+          .from('users')
+          .delete()
+          .eq('parent_id', subAdmin.id)
+
+        if (usersError) {
+          console.error('Error deleting users:', usersError)
+          throw new Error(`Failed to delete users: ${usersError.message}`)
+        }
+
+        // 2. Then delete the sub admin
+        const { error: subAdminError } = await supabase
           .from('users')
           .delete()
           .eq('id', subAdmin.id)
 
-        if (error) throw error
+        if (subAdminError) {
+          console.error('Error deleting sub-admin:', subAdminError)
+          throw new Error(`Failed to delete sub admin: ${subAdminError.message}`)
+        }
 
+        // Success message
         await Swal.fire({
-          title: 'Deleted!',
-          text: 'Sub Admin has been deleted successfully.',
+          title: 'Success!',
+          text: `Sub Admin "${subAdmin.name}" and all associated data have been deleted.`,
           icon: 'success',
           confirmButtonText: 'OK'
         })
@@ -368,16 +394,30 @@ export default function OrganizationDetails() {
 
     if (result.isConfirmed) {
       try {
+        // Show loading
+        Swal.fire({
+          title: 'Deleting...',
+          text: 'Please wait while we delete the user.',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading()
+          }
+        })
+
+        // Delete the user
         const { error } = await supabase
           .from('users')
           .delete()
           .eq('id', user.id)
 
-        if (error) throw error
+        if (error) {
+          console.error('Error deleting user:', error)
+          throw new Error(`Failed to delete user: ${error.message}`)
+        }
 
         await Swal.fire({
-          title: 'Deleted!',
-          text: 'User has been deleted successfully.',
+          title: 'Success!',
+          text: `User "${user.name}" has been deleted successfully.`,
           icon: 'success',
           confirmButtonText: 'OK'
         })
