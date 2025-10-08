@@ -628,14 +628,6 @@ export default function Organizations() {
               </div>
             </div>
             <div className="flex items-center space-x-2 sm:space-x-3">
-              <button
-                onClick={() => navigate('/leads/import')}
-                className="inline-flex items-center px-4 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white font-semibold rounded-lg hover:from-green-700 hover:to-green-800 transition-all duration-200 shadow-lg hover:shadow-xl"
-              >
-                <i className="fas fa-file-import mr-2"></i>
-                <span className="hidden sm:inline">Import Leads</span>
-                <span className="sm:hidden">Import</span>
-              </button>
               <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-gray-200">
                 <div className="text-xs sm:text-sm font-medium text-gray-900">{superAdmins.length} Organizations</div>
                 <div className="text-xs text-gray-500">Total Active</div>
@@ -898,8 +890,8 @@ function OrganizationBox({
             </div>
           </div>
           <span className={`px-2 py-1 rounded-full text-xs font-medium ${org.status === 'active'
-              ? 'bg-green-100 text-green-800'
-              : 'bg-red-100 text-red-800'
+            ? 'bg-green-100 text-green-800'
+            : 'bg-red-100 text-red-800'
             }`}>
             {org.status === 'active' ? 'Active' : 'Suspended'}
           </span>
@@ -962,8 +954,8 @@ function OrganizationBox({
           <button
             onClick={() => onToggleStatus()}
             className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors ${org.status === 'active'
-                ? 'text-orange-600 bg-orange-50 hover:bg-orange-100'
-                : 'text-green-600 bg-green-50 hover:bg-green-100'
+              ? 'text-orange-600 bg-orange-50 hover:bg-orange-100'
+              : 'text-green-600 bg-green-50 hover:bg-green-100'
               }`}
           >
             <i className={`fas ${org.status === 'active' ? 'fa-pause' : 'fa-play'} mr-1`}></i>
@@ -1046,16 +1038,16 @@ function CreateSubAdminModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
       {/* Backdrop */}
-      <div 
+      <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{ 
+        style={{
           backgroundColor: 'rgba(0, 0, 0, 0.5)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
         aria-hidden="true"
       />
-      
+
       {/* Modal */}
       <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden transform transition-all">
         {/* Modal Header */}
@@ -1266,16 +1258,16 @@ function CreateUserModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
       {/* Backdrop */}
-      <div 
+      <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{ 
+        style={{
           backgroundColor: 'rgba(0, 0, 0, 0.5)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
         aria-hidden="true"
       />
-      
+
       {/* Modal */}
       <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden transform transition-all">
         {/* Modal Header */}
@@ -1460,16 +1452,16 @@ function PermissionManagementModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
-      <div 
+      <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{ 
+        style={{
           backgroundColor: 'rgba(0, 0, 0, 0.5)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
         aria-hidden="true"
       />
-      
+
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden transform transition-all">
         {/* Header */}
@@ -1567,16 +1559,16 @@ function EditOrganizationModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
-      <div 
+      <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{ 
+        style={{
           backgroundColor: 'rgba(0, 0, 0, 0.5)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
         aria-hidden="true"
       />
-      
+
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}

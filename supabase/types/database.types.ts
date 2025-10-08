@@ -14,9 +14,193 @@ export type Database = {
   }
   public: {
     Tables: {
+      ad_accounts: {
+        Row: {
+          access_token: string | null
+          account_id: string
+          account_name: string
+          created_at: string
+          id: string
+          is_active: boolean | null
+          last_sync_at: string | null
+          platform: string
+          platform_data: Json | null
+          refresh_token: string
+          token_expires_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          access_token?: string | null
+          account_id: string
+          account_name: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          last_sync_at?: string | null
+          platform: string
+          platform_data?: Json | null
+          refresh_token: string
+          token_expires_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_token?: string | null
+          account_id?: string
+          account_name?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          last_sync_at?: string | null
+          platform?: string
+          platform_data?: Json | null
+          refresh_token?: string
+          token_expires_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_sync_logs: {
+        Row: {
+          ad_account_id: string
+          created_at: string
+          error_message: string | null
+          id: string
+          platform: string
+          records_imported: number | null
+          records_processed: number | null
+          records_updated: number | null
+          status: string
+          sync_completed_at: string | null
+          sync_started_at: string
+          sync_type: string
+        }
+        Insert: {
+          ad_account_id: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          platform: string
+          records_imported?: number | null
+          records_processed?: number | null
+          records_updated?: number | null
+          status: string
+          sync_completed_at?: string | null
+          sync_started_at?: string
+          sync_type: string
+        }
+        Update: {
+          ad_account_id?: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          platform?: string
+          records_imported?: number | null
+          records_processed?: number | null
+          records_updated?: number | null
+          status?: string
+          sync_completed_at?: string | null
+          sync_started_at?: string
+          sync_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_sync_logs_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      call_logs: {
+        Row: {
+          call_duration: number | null
+          call_end_time: string | null
+          call_id: string
+          call_notes: string | null
+          call_start_time: string | null
+          call_status: string
+          caller_number: string
+          created_at: string | null
+          id: string
+          lead_id: string | null
+          recipient_number: string
+          recording_url: string | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_id: string
+          call_notes?: string | null
+          call_start_time?: string | null
+          call_status: string
+          caller_number: string
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          recipient_number: string
+          recording_url?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_id?: string
+          call_notes?: string | null
+          call_start_time?: string | null
+          call_status?: string
+          caller_number?: string
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          recipient_number?: string
+          recording_url?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "call_logs_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_logs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           activity_time: string | null
+          ad_campaign_id: string | null
+          ad_click_id: string | null
+          ad_device: string | null
+          ad_keyword: string | null
+          ad_lead_id: string | null
+          ad_network: string | null
+          ad_platform: string | null
+          area_in_yards: string | null
+          assigned_to: string | null
           city: string | null
           company: string | null
           country: string | null
@@ -32,7 +216,10 @@ export type Database = {
           industry: string | null
           last_name: string | null
           lead_source: string | null
+          location: string | null
+          message: string | null
           mobile: string | null
+          organization_id: string | null
           phone: string | null
           postal_code: string | null
           priority: Database["public"]["Enums"]["crm_lead_priority"] | null
@@ -43,6 +230,7 @@ export type Database = {
           state: string | null
           status: string | null
           street: string | null
+          subject: string | null
           title: string | null
           twitter: string | null
           web_page: string | null
@@ -50,6 +238,15 @@ export type Database = {
         }
         Insert: {
           activity_time?: string | null
+          ad_campaign_id?: string | null
+          ad_click_id?: string | null
+          ad_device?: string | null
+          ad_keyword?: string | null
+          ad_lead_id?: string | null
+          ad_network?: string | null
+          ad_platform?: string | null
+          area_in_yards?: string | null
+          assigned_to?: string | null
           city?: string | null
           company?: string | null
           country?: string | null
@@ -65,7 +262,10 @@ export type Database = {
           industry?: string | null
           last_name?: string | null
           lead_source?: string | null
+          location?: string | null
+          message?: string | null
           mobile?: string | null
+          organization_id?: string | null
           phone?: string | null
           postal_code?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
@@ -76,6 +276,7 @@ export type Database = {
           state?: string | null
           status?: string | null
           street?: string | null
+          subject?: string | null
           title?: string | null
           twitter?: string | null
           web_page?: string | null
@@ -83,6 +284,15 @@ export type Database = {
         }
         Update: {
           activity_time?: string | null
+          ad_campaign_id?: string | null
+          ad_click_id?: string | null
+          ad_device?: string | null
+          ad_keyword?: string | null
+          ad_lead_id?: string | null
+          ad_network?: string | null
+          ad_platform?: string | null
+          area_in_yards?: string | null
+          assigned_to?: string | null
           city?: string | null
           company?: string | null
           country?: string | null
@@ -98,7 +308,10 @@ export type Database = {
           industry?: string | null
           last_name?: string | null
           lead_source?: string | null
+          location?: string | null
+          message?: string | null
           mobile?: string | null
+          organization_id?: string | null
           phone?: string | null
           postal_code?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
@@ -109,18 +322,144 @@ export type Database = {
           state?: string | null
           status?: string | null
           street?: string | null
+          subject?: string | null
           title?: string | null
           twitter?: string | null
           web_page?: string | null
           website?: string | null
         }
+        Relationships: [
+          {
+            foreignKeyName: "leads_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification: {
+        Row: {
+          action_type: string | null
+          body: string
+          channels: string[] | null
+          created_at: string | null
+          delivery_status: string | null
+          id: string
+          lead_id: string | null
+          metadata: Json | null
+          organization_id: string | null
+          priority: string | null
+          read: boolean | null
+          read_at: string | null
+          send_at: string | null
+          sent_at: string | null
+          title: string
+          type: string | null
+          user_id: string
+        }
+        Insert: {
+          action_type?: string | null
+          body: string
+          channels?: string[] | null
+          created_at?: string | null
+          delivery_status?: string | null
+          id?: string
+          lead_id?: string | null
+          metadata?: Json | null
+          organization_id?: string | null
+          priority?: string | null
+          read?: boolean | null
+          read_at?: string | null
+          send_at?: string | null
+          sent_at?: string | null
+          title: string
+          type?: string | null
+          user_id: string
+        }
+        Update: {
+          action_type?: string | null
+          body?: string
+          channels?: string[] | null
+          created_at?: string | null
+          delivery_status?: string | null
+          id?: string
+          lead_id?: string | null
+          metadata?: Json | null
+          organization_id?: string | null
+          priority?: string | null
+          read?: boolean | null
+          read_at?: string | null
+          send_at?: string | null
+          sent_at?: string | null
+          title?: string
+          type?: string | null
+          user_id?: string
+        }
         Relationships: []
+      }
+      smartflo_config: {
+        Row: {
+          api_key: string
+          api_token: string
+          caller_number: string
+          created_at: string | null
+          destination_type: string
+          destination_value: string
+          id: string
+          is_active: boolean | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          api_key: string
+          api_token: string
+          caller_number: string
+          created_at?: string | null
+          destination_type: string
+          destination_value: string
+          id?: string
+          is_active?: boolean | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          api_key?: string
+          api_token?: string
+          caller_number?: string
+          created_at?: string | null
+          destination_type?: string
+          destination_value?: string
+          id?: string
+          is_active?: boolean | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "smartflo_config_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       users: {
         Row: {
           created_at: string
+          device_type: string | null
           email: string
+          fcm_token: string | null
           id: string
+          last_token_refresh: string | null
           name: string
           organization_id: string | null
           parent_id: string | null
@@ -128,12 +467,17 @@ export type Database = {
           permissions: string[] | null
           role: Database["public"]["Enums"]["crm_role"]
           status: Database["public"]["Enums"]["crm_user_status"]
+          token_active: boolean | null
           updated_at: string
+          user_agent: string | null
         }
         Insert: {
           created_at?: string
+          device_type?: string | null
           email: string
+          fcm_token?: string | null
           id?: string
+          last_token_refresh?: string | null
           name: string
           organization_id?: string | null
           parent_id?: string | null
@@ -141,12 +485,17 @@ export type Database = {
           permissions?: string[] | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
+          token_active?: boolean | null
           updated_at?: string
+          user_agent?: string | null
         }
         Update: {
           created_at?: string
+          device_type?: string | null
           email?: string
+          fcm_token?: string | null
           id?: string
+          last_token_refresh?: string | null
           name?: string
           organization_id?: string | null
           parent_id?: string | null
@@ -154,7 +503,9 @@ export type Database = {
           permissions?: string[] | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
+          token_active?: boolean | null
           updated_at?: string
+          user_agent?: string | null
         }
         Relationships: [
           {
@@ -178,10 +529,33 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_user_fcm_tokens: {
+        Args: { p_user_id: string }
+        Returns: {
+          device_type: string
+          fcm_token: string
+        }[]
+      }
     }
     Enums: {
       crm_lead_priority: "Normal" | "High" | "Urgent"
+      crm_notification_delivery_status:
+        | "pending"
+        | "sent"
+        | "failed"
+        | "delivered"
+      crm_notification_priority: "low" | "normal" | "high" | "urgent"
+      crm_notification_type:
+        | "lead_assigned"
+        | "lead_updated"
+        | "lead_created"
+        | "user_created"
+        | "user_approved"
+        | "permission_granted"
+        | "system_alert"
+        | "integration_sync"
+        | "task_reminder"
+        | "message"
       crm_role: "administrator" | "super_admin" | "sub_admin" | "user"
       crm_user_status: "active" | "inactive" | "suspended"
       lead_status:
@@ -320,6 +694,25 @@ export const Constants = {
   public: {
     Enums: {
       crm_lead_priority: ["Normal", "High", "Urgent"],
+      crm_notification_delivery_status: [
+        "pending",
+        "sent",
+        "failed",
+        "delivered",
+      ],
+      crm_notification_priority: ["low", "normal", "high", "urgent"],
+      crm_notification_type: [
+        "lead_assigned",
+        "lead_updated",
+        "lead_created",
+        "user_created",
+        "user_approved",
+        "permission_granted",
+        "system_alert",
+        "integration_sync",
+        "task_reminder",
+        "message",
+      ],
       crm_role: ["administrator", "super_admin", "sub_admin", "user"],
       crm_user_status: ["active", "inactive", "suspended"],
       lead_status: [

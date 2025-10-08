@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "create:admin": "node scripts/create-administrator.mjs",
-    "gen:types": "supabase gen types typescript --schema public --linked > supabase/types/database.types.ts",
+    "gen:types": "npx supabase gen types typescript --schema public --linked > supabase/types/database.types.ts",
     "db:push": "npx supabase db push --include-all",
     "fn:deploy": "npx supabase functions deploy",
     "fn:serve": "npx supabase functions serve",
