@@ -119,12 +119,33 @@ export class DashboardService {
       .from('leads')
       .select('id, created_at, status, organization_id')
 
-    if (leadsError) {
-      console.error('Error fetching leads:', leadsError)
+    // Get all organizations (super_admins)
+    const { data: organizations, error: orgError } = await supabase
+      .from('users')
+      .select('id, created_at')
+      .eq('role', 'super_admin')
+
+    // Get all sub_admins
+    const { data: subAdmins, error: subAdminError } = await supabase
+      .from('users')
+      .select('id, created_at')
+      .eq('role', 'sub_admin')
+
+    // Get all users
+    const { data: users, error: usersError } = await supabase
+      .from('users')
+      .select('id, created_at')
+      .eq('role', 'user')
+
+    if (leadsError || orgError || subAdminError || usersError) {
+      console.error('Error fetching administrator metrics:', { leadsError, orgError, subAdminError, usersError })
       return this.getDefaultMetrics()
     }
 
     const leads = allLeads || []
+    const orgs = organizations || []
+    const subAdminsList = subAdmins || []
+    const usersList = users || []
     
     // Calculate current month leads
     const currentMonthLeads = leads.filter(lead => {
@@ -138,25 +159,47 @@ export class DashboardService {
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
-    // Get qualified leads
-    const qualifiedLeads = leads.filter(lead => lead.status === 'Qualified')
-    const lastMonthQualifiedLeads = qualifiedLeads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
+    // Calculate current month organizations
+    const currentMonthOrgs = orgs.filter(org => {
+      const createdAt = new Date(org.created_at)
+      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
+    }).length
+
+    // Calculate last month organizations
+    const lastMonthOrgs = orgs.filter(org => {
+      const createdAt = new Date(org.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
-    // Get contacted leads
-    const contactedLeads = leads.filter(lead => lead.status === 'Contacted')
-    const lastMonthContactedLeads = contactedLeads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
+    // Calculate current month sub_admins
+    const currentMonthSubAdmins = subAdminsList.filter(subAdmin => {
+      const createdAt = new Date(subAdmin.created_at)
+      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
+    }).length
+
+    // Calculate last month sub_admins
+    const lastMonthSubAdmins = subAdminsList.filter(subAdmin => {
+      const createdAt = new Date(subAdmin.created_at)
+      return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
+    }).length
+
+    // Calculate current month users
+    const currentMonthUsers = usersList.filter(user => {
+      const createdAt = new Date(user.created_at)
+      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
+    }).length
+
+    // Calculate last month users
+    const lastMonthUsers = usersList.filter(user => {
+      const createdAt = new Date(user.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
     return {
-      leads: this.calculateTrend(leads.length, lastMonthLeads), // Total Leads
-      deals: this.calculateTrend(qualifiedLeads.length, lastMonthQualifiedLeads), // Qualified Leads
-      revenue: this.calculateTrend(contactedLeads.length, lastMonthContactedLeads), // Contacted Leads
-      activities: this.calculateTrend(currentMonthLeads, lastMonthLeads) // Monthly Lead Activity
+      leads: this.calculateTrend(leads.length, lastMonthLeads), // Total Leads across all organizations
+      deals: this.calculateTrend(orgs.length, lastMonthOrgs), // Total Organizations
+      revenue: this.calculateTrend(subAdminsList.length, lastMonthSubAdmins), // Total Sub Admins
+      activities: this.calculateTrend(usersList.length, lastMonthUsers) // Total Users
     }
   }
 
