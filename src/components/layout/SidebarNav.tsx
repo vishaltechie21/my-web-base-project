@@ -45,7 +45,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       <div>
         <button
           type="button"
-          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
           onClick={() => setLeadsOpen((v) => !v)}
           aria-expanded={leadsOpen}
           title="Leads"
@@ -76,7 +76,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         <div>
           <button
             type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
             onClick={() => setOrgOpen((v) => !v)}
             aria-expanded={orgOpen}
             title="Organizations"
@@ -116,7 +116,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         <div>
           <button
             type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
             onClick={() => setTeamOpen((v) => !v)}
             aria-expanded={teamOpen}
             title="Team Management"

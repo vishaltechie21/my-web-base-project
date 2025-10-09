@@ -873,6 +873,7 @@ function OrganizationBox({
   onDeleteOrganization: () => void
   onManagePermissions: () => void
 }) {
+  const [showAllPermissions, setShowAllPermissions] = useState(false)
   const totalOrgUsers = subAdmins.reduce((acc, s) => acc + (userCountBySub[s.id] ?? 0), 0)
 
   return (
@@ -940,15 +941,28 @@ function OrganizationBox({
           <div className="mb-6">
             <h4 className="text-sm font-medium text-gray-700 mb-2">Permissions</h4>
             <div className="flex flex-wrap gap-1">
-              {(org.permissions as SuperAdminPermission[]).slice(0, 2).map((permission, index) => (
-                <span key={index} className="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded">
-                  {permission.replace(/_/g, ' ')}
-                </span>
-              ))}
-              {(org.permissions as SuperAdminPermission[]).length > 2 && (
-                <span className="px-2 py-1 bg-gray-50 text-gray-600 text-xs rounded">
+              {(org.permissions as SuperAdminPermission[])
+                .slice(0, showAllPermissions ? undefined : 2)
+                .map((permission, index) => (
+                  <span key={index} className="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded">
+                    {permission.replace(/_/g, ' ')}
+                  </span>
+                ))}
+              {(org.permissions as SuperAdminPermission[]).length > 2 && !showAllPermissions && (
+                <button
+                  onClick={() => setShowAllPermissions(true)}
+                  className="px-2 py-1 bg-gray-50 text-gray-600 text-xs rounded hover:bg-gray-100 transition-colors cursor-pointer"
+                >
                   +{(org.permissions as SuperAdminPermission[]).length - 2} more
-                </span>
+                </button>
+              )}
+              {showAllPermissions && (org.permissions as SuperAdminPermission[]).length > 2 && (
+                <button
+                  onClick={() => setShowAllPermissions(false)}
+                  className="px-2 py-1 bg-gray-50 text-gray-600 text-xs rounded hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  Show less
+                </button>
               )}
             </div>
           </div>
@@ -958,21 +972,21 @@ function OrganizationBox({
         <div className="flex space-x-2">
           <button
             onClick={() => onManagePermissions()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors"
+            className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors cursor-pointer"
           >
             <i className="fas fa-cog mr-1"></i>
             Permissions
           </button>
           <button
             onClick={() => onEditOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-indigo-600 bg-indigo-50 rounded-md hover:bg-indigo-100 transition-colors"
+            className="flex-1 px-3 py-2 text-xs font-medium text-indigo-600 bg-indigo-50 rounded-md hover:bg-indigo-100 transition-colors cursor-pointer"
           >
             <i className="fas fa-edit mr-1"></i>
             Edit
           </button>
           <button
             onClick={() => onToggleStatus()}
-            className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors ${org.status === 'active'
+            className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${org.status === 'active'
               ? 'text-orange-600 bg-orange-50 hover:bg-orange-100'
               : 'text-green-600 bg-green-50 hover:bg-green-100'
               }`}
@@ -985,14 +999,14 @@ function OrganizationBox({
         <div className="flex space-x-2 mt-2">
           <button
             onClick={() => onViewDetails()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors"
+            className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors cursor-pointer"
           >
             <i className="fas fa-eye mr-1"></i>
             View Details
           </button>
           <button
             onClick={() => onDeleteOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-red-600 bg-red-50 rounded-md hover:bg-red-100 transition-colors"
+            className="flex-1 px-3 py-2 text-xs font-medium text-red-600 bg-red-50 rounded-md hover:bg-red-100 transition-colors cursor-pointer"
           >
             <i className="fas fa-trash mr-1"></i>
             Delete
@@ -1085,7 +1099,7 @@ function CreateSubAdminModal({
             </div>
             <button
               onClick={onClose}
-              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0"
+              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0 cursor-pointer"
               aria-label="Close modal"
             >
               <svg className="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1305,7 +1319,7 @@ function CreateUserModal({
             </div>
             <button
               onClick={onClose}
-              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0"
+              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0 cursor-pointer"
               aria-label="Close modal"
             >
               <svg className="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

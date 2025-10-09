@@ -42,6 +42,7 @@ export default function AddOrganization() {
   const [actorRole, setActorRole] = useState<Database['public']['Enums']['crm_role'] | null>(null)
   const [createdSummary, setCreatedSummary] = useState<{ superAdminId: string; subAdmins: Array<{ email: string; usersCreated: number }> } | null>(null)
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
+  const [showAllPermissions, setShowAllPermissions] = useState(false)
 
   // Load current actor role; only Administrator can create bundles
   useEffect(() => {
@@ -434,7 +435,7 @@ export default function AddOrganization() {
               <div className="mt-8 flex justify-between">
                 <button 
                   onClick={() => setStep(1)}
-                  className="px-6 py-3 text-gray-700 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-50 transition-colors duration-200"
+                  className="px-6 py-3 text-gray-700 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
                 >
                   <i className="fas fa-arrow-left mr-2"></i>
                   Back
@@ -465,7 +466,7 @@ export default function AddOrganization() {
                 </div>
                 <button 
                   onClick={addSubAdminRow}
-                  className="px-4 py-2 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors duration-200 shadow-lg"
+                  className="px-4 py-2 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors duration-200 shadow-lg cursor-pointer"
                 >
                   <i className="fas fa-plus mr-2"></i>
                   Add Sub Admin
@@ -573,7 +574,7 @@ export default function AddOrganization() {
                 <div className="flex space-x-3">
                   <button 
                     onClick={() => setStep(2)}
-                    className="px-6 py-3 text-gray-700 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-50 transition-colors duration-200"
+                    className="px-6 py-3 text-gray-700 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
                   >
                     <i className="fas fa-arrow-left mr-2"></i>
                     Back
@@ -645,15 +646,28 @@ export default function AddOrganization() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1">
-                    {superAdmin.permissions.slice(0, 2).map((p, i) => (
-                      <span key={i} className="inline-flex items-center px-2 py-1 rounded-md bg-green-100 text-green-800 text-xs font-medium">
-                        {p.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                      </span>
-                    ))}
-                    {superAdmin.permissions.length > 2 && (
-                      <span className="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-600 text-xs font-medium">
+                    {superAdmin.permissions
+                      .slice(0, showAllPermissions ? undefined : 2)
+                      .map((p, i) => (
+                        <span key={i} className="inline-flex items-center px-2 py-1 rounded-md bg-green-100 text-green-800 text-xs font-medium">
+                          {p.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                        </span>
+                      ))}
+                    {superAdmin.permissions.length > 2 && !showAllPermissions && (
+                      <button
+                        onClick={() => setShowAllPermissions(true)}
+                        className="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-600 text-xs font-medium hover:bg-gray-200 transition-colors cursor-pointer"
+                      >
                         +{superAdmin.permissions.length - 2} more
-                      </span>
+                      </button>
+                    )}
+                    {showAllPermissions && superAdmin.permissions.length > 2 && (
+                      <button
+                        onClick={() => setShowAllPermissions(false)}
+                        className="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-600 text-xs font-medium hover:bg-gray-200 transition-colors cursor-pointer"
+                      >
+                        Show less
+                      </button>
                     )}
                   </div>
                 </div>
@@ -678,7 +692,7 @@ export default function AddOrganization() {
               <div className="flex justify-between">
                 <button 
                   onClick={() => setStep(3)}
-                  className="px-6 py-3 text-gray-700 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-50 transition-colors duration-200"
+                  className="px-6 py-3 text-gray-700 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
                 >
                   <i className="fas fa-arrow-left mr-2"></i>
                   Back

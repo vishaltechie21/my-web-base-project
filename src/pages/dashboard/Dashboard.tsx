@@ -802,7 +802,7 @@ function QuickActionsPanel() {
         <button
           key={index}
           onClick={action.onClick}
-          className={`w-full p-4 rounded-lg border transition-colors duration-200 ${action.color}`}
+          className={`w-full p-4 rounded-lg border transition-colors duration-200 cursor-pointer ${action.color}`}
         >
           <div className="flex items-center space-x-3">
             <div className="text-2xl">{action.icon}</div>

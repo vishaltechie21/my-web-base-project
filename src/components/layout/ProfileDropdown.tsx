@@ -48,7 +48,7 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
       {/* Profile Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200"
+        className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200 cursor-pointer"
         aria-label="Profile menu"
       >
         <Avatar name={userData?.name || 'User'} size="sm" />
@@ -80,28 +80,17 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
                 setIsOpen(false)
                 // Add profile settings navigation here if needed
               }}
-              className="flex w-full items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors duration-200"
+              className="flex w-full items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
             >
               <i className="fa-solid fa-user-cog text-gray-400 w-4" aria-hidden></i>
               <span>Profile Settings</span>
-            </button>
-            
-            <button
-              onClick={() => {
-                setIsOpen(false)
-                // Add preferences navigation here if needed
-              }}
-              className="flex w-full items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors duration-200"
-            >
-              <i className="fa-solid fa-cog text-gray-400 w-4" aria-hidden></i>
-              <span>Preferences</span>
             </button>
             
             <div className="border-t border-gray-200 my-1"></div>
             
             <button
               onClick={handleLogoutClick}
-              className="flex w-full items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors duration-200"
+              className="flex w-full items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors duration-200 cursor-pointer"
             >
               <i className="fa-solid fa-right-from-bracket text-red-500 w-4" aria-hidden></i>
               <span>Sign out</span>

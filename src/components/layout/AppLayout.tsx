@@ -119,7 +119,7 @@ export default function AppLayout() {
                 </div>
                 <button 
                   aria-label="Close sidebar" 
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200 cursor-pointer"
                   onClick={() => setSidebarOpen(false)}
                 >
                   <i className="fa-solid fa-xmark text-lg" aria-hidden></i>
@@ -136,7 +136,7 @@ export default function AppLayout() {
             <div className="flex items-center gap-3">
               <button 
                 aria-label="Open sidebar" 
-                className="rounded-lg p-3 hover:bg-gray-100 lg:hidden transition-colors duration-200" 
+                className="rounded-lg p-3 hover:bg-gray-100 lg:hidden transition-colors duration-200 cursor-pointer" 
                 onClick={() => setSidebarOpen(true)}
               >
                 <i className="fa-solid fa-bars text-gray-600 text-lg" aria-hidden></i>
