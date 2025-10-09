@@ -3,6 +3,7 @@ import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics } from '../../services/dashboardService'
 import { useNavigate } from 'react-router-dom'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
@@ -31,7 +32,7 @@ export default function Dashboard() {
               <div className="bg-white p-6 rounded-lg shadow-lg border">
                 <div className="bg-gray-100 px-6 py-4 h-16"></div>
                 <div className="p-6">
-                  <div className="h-48 rounded-xl bg-slate-100"></div>
+                  <div className="h-48 rounded-xl bg-gray-100"></div>
                 </div>
               </div>
             </div>
@@ -40,7 +41,7 @@ export default function Dashboard() {
                 <div className="bg-gray-100 px-6 py-4 h-16"></div>
                 <div className="p-6 space-y-3">
                   {[...Array(3)].map((_, i) => (
-                    <div key={i} className="h-16 bg-slate-100 rounded-xl"></div>
+                    <div key={i} className="h-16 bg-gray-100 rounded-xl"></div>
                   ))}
                 </div>
               </div>
@@ -55,11 +56,11 @@ export default function Dashboard() {
     return (
       <div className="mx-auto w-full max-w-7xl">
         <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">Dashboard</h1>
-        <div className="mt-4 rounded-lg bg-red-50 p-4">
+        <div className="mt-4 rounded-lg bg-error-light p-4">
           <div className="flex">
             <div className="ml-3">
-              <h3 className="text-sm font-medium text-red-800">Error loading dashboard</h3>
-              <div className="mt-2 text-sm text-red-700">{error}</div>
+              <h3 className="text-sm font-medium text-error-dark">Error loading dashboard</h3>
+              <div className="mt-2 text-sm text-error">{error}</div>
             </div>
           </div>
         </div>
@@ -71,7 +72,7 @@ export default function Dashboard() {
     return (
       <div className="mx-auto w-full max-w-7xl">
         <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">Dashboard</h1>
-        <div className="mt-4 rounded-lg bg-slate-50 p-4">
+        <div className="mt-4 rounded-lg bg-gray-50 p-4">
           <p className="text-sm text-gray-600">No dashboard data available</p>
         </div>
       </div>
@@ -216,9 +217,9 @@ function StatCard({ title, value, icon, gradient }: {
     switch (gradient) {
       case 'primary': return 'bg-gradient-primary'
       case 'primary-light': return 'bg-gradient-primary-light'
-      case 'success': return 'bg-gradient-to-r from-emerald-500 to-emerald-600'
-      case 'info': return 'bg-gradient-to-r from-blue-500 to-blue-600'
-      case 'warning': return 'bg-gradient-to-r from-orange-500 to-orange-600'
+      case 'success': return 'bg-success'
+      case 'info': return 'bg-info'
+      case 'warning': return 'bg-warning'
       default: return 'bg-gradient-primary'
     }
   }
@@ -246,11 +247,11 @@ function PipelineChart({ stages }: { stages: Array<{ stage: string; count: numbe
       <div className="h-full flex flex-col">
         <div className="flex-1 bg-gray-50 flex items-center justify-center border border-gray-200 rounded-lg">
           <div className="text-center">
-            <svg className="w-12 h-12 text-slate-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-12 h-12 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
             <p className="text-gray-600 font-medium">No pipeline data available</p>
-            <p className="text-slate-400 text-sm mt-1">Start adding leads to see your pipeline</p>
+            <p className="text-gray-400 text-sm mt-1">Start adding leads to see your pipeline</p>
           </div>
         </div>
       </div>
@@ -259,10 +260,10 @@ function PipelineChart({ stages }: { stages: Array<{ stage: string; count: numbe
 
   const stageColors = {
     'Not Contacted': 'bg-gray-400',
-    'Attempted to Contact': 'bg-yellow-400',
-    'Contacted': 'bg-blue-400',
-    'Qualified': 'bg-green-400',
-    'Unqualified': 'bg-red-400',
+    'Attempted to Contact': 'bg-warning',
+    'Contacted': 'bg-info',
+    'Qualified': 'bg-success',
+    'Unqualified': 'bg-error',
     'Lost Lead': 'bg-gray-500'
   }
 
@@ -283,8 +284,8 @@ function PipelineChart({ stages }: { stages: Array<{ stage: string; count: numbe
               >
               </div>
               <div className="mt-3 text-center">
-                <div className="text-lg font-bold text-slate-800">{stage.count}</div>
-                <div className="text-xs text-slate-500 font-medium">{stage.percentage}%</div>
+                <div className="text-lg font-bold text-gray-800">{stage.count}</div>
+                <div className="text-xs text-gray-500 font-medium">{stage.percentage}%</div>
               </div>
             </div>
           )
@@ -312,12 +313,12 @@ function TasksList({ tasks }: { tasks: Array<{ id: string; title: string; priori
     return (
       <div className="text-center py-12">
         <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg className="w-8 h-8 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
           </svg>
         </div>
         <p className="text-gray-600 font-medium">No tasks available</p>
-        <p className="text-slate-400 text-sm mt-1">Tasks will appear here as leads are processed</p>
+        <p className="text-gray-400 text-sm mt-1">Tasks will appear here as leads are processed</p>
       </div>
     )
   }
@@ -331,28 +332,28 @@ function TasksList({ tasks }: { tasks: Array<{ id: string; title: string; priori
               <div className="font-semibold text-gray-800">{task.title}</div>
               <div className="flex items-center mt-2 space-x-3">
                 <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                  task.priority === 'High' ? 'bg-orange-100 text-orange-700' : 
-                  task.priority === 'Urgent' ? 'bg-red-100 text-red-700' : 
-                  'bg-slate-100 text-gray-600'
+                  task.priority === 'High' ? 'bg-warning-light text-warning' : 
+                  task.priority === 'Urgent' ? 'bg-error-light text-error' : 
+                  'bg-gray-100 text-gray-600'
                 }`}>
                   <div className={`w-2 h-2 rounded-full mr-1 ${
-                    task.priority === 'High' ? 'bg-orange-500' : 
-                    task.priority === 'Urgent' ? 'bg-red-500' : 
-                    'bg-slate-400'
+                    task.priority === 'High' ? 'bg-warning' : 
+                    task.priority === 'Urgent' ? 'bg-error' : 
+                    'bg-gray-400'
                   }`}></div>
                   {task.priority}
                 </div>
                 {task.dueDate && (
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-gray-500">
                     Due: {new Date(task.dueDate).toLocaleDateString()}
                   </div>
                 )}
               </div>
             </div>
             <div className={`px-3 py-1 rounded-full text-xs font-semibold ${
-              task.status === 'completed' ? 'bg-emerald-100 text-emerald-700' :
-              task.status === 'in_progress' ? 'bg-blue-100 text-blue-700' :
-              'bg-slate-100 text-slate-700'
+              task.status === 'completed' ? 'bg-success-light text-success' :
+              task.status === 'in_progress' ? 'bg-info-light text-info' :
+              'bg-gray-100 text-gray-700'
             }`}>
               {task.status.replace('_', ' ')}
             </div>
@@ -382,11 +383,11 @@ function TeamMembersList({ members }: { members: Array<{ id: string; name: strin
                   {formatRoleLabel(member.role as CrmUserProfile['role'])}
                 </span>
                 <div className={`w-2 h-2 rounded-full ${
-                  member.status === 'active' ? 'bg-emerald-500' : 
-                  member.status === 'inactive' ? 'bg-slate-400' : 
-                  'bg-red-500'
+                  member.status === 'active' ? 'bg-success' : 
+                  member.status === 'inactive' ? 'bg-gray-400' : 
+                  'bg-error'
                 }`}></div>
-                <span className="text-xs text-slate-500 capitalize">{member.status}</span>
+                <span className="text-xs text-gray-500 capitalize">{member.status}</span>
               </div>
             </div>
           </div>
@@ -400,16 +401,16 @@ function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: stri
   return (
     <div className="overflow-hidden rounded-lg border border-gray-200">
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
+        <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Name</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Company</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Status</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Created</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Name</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Company</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Created</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-slate-100">
+          <tbody className="bg-white divide-y divide-gray-100">
             {leads.map((lead, index) => (
               <tr key={lead.id} className={`${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -420,9 +421,9 @@ function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: stri
                       </span>
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-slate-800">{lead.full_name || 'N/A'}</div>
+                      <div className="text-sm font-semibold text-gray-800">{lead.full_name || 'N/A'}</div>
                       {lead.email && (
-                        <div className="text-xs text-slate-500">{lead.email}</div>
+                        <div className="text-xs text-gray-500">{lead.email}</div>
                       )}
                     </div>
                   </div>
@@ -432,16 +433,16 @@ function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: stri
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${
-                    lead.status === 'Qualified' ? 'bg-emerald-100 text-emerald-800' :
-                    lead.status === 'Contacted' ? 'bg-blue-100 text-blue-800' :
-                    lead.status === 'Unqualified' ? 'bg-red-100 text-red-800' :
+                    lead.status === 'Qualified' ? 'bg-success-light text-success-dark' :
+                    lead.status === 'Contacted' ? 'bg-info-light text-info' :
+                    lead.status === 'Unqualified' ? 'bg-error-light text-error-dark' :
                     lead.status === 'Lost Lead' ? 'bg-gray-100 text-gray-800' :
-                    'bg-slate-100 text-slate-800'
+                    'bg-gray-100 text-gray-800'
                   }`}>
                     {lead.status || 'Not Contacted'}
                   </span>
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                   {new Date(lead.created_at).toLocaleDateString()}
                 </td>
               </tr>
@@ -715,61 +716,75 @@ function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organiza
     )
   }
 
-  const maxValue = Math.max(...data.map(d => Math.max(d.organizations, d.subAdmins, d.users, d.leads)))
-
   return (
     <div className="h-full flex flex-col">
-      {/* Chart */}
-      <div className="flex-1 bg-gray-50 p-6 border border-gray-200 rounded-lg min-h-[300px]">
-        <div className="h-full flex items-end space-x-3">
-          {data.map((item, index) => (
-            <div key={item.month} className="flex-1 flex flex-col items-center h-full">
-              <div className="w-full flex flex-col space-y-1 mb-2 h-full justify-end">
-                <div 
-                  className="w-full bg-blue-400 rounded-t min-h-[4px]"
-                  style={{ height: `${Math.max((item.organizations / maxValue) * 200, 8)}px` }}
-                  title={`Organizations: ${item.organizations}`}
-                ></div>
-                <div 
-                  className="w-full bg-orange-400 rounded-t min-h-[4px]"
-                  style={{ height: `${Math.max((item.subAdmins / maxValue) * 200, 8)}px` }}
-                  title={`Sub Admins: ${item.subAdmins}`}
-                ></div>
-                <div 
-                  className="w-full bg-green-400 rounded-t min-h-[4px]"
-                  style={{ height: `${Math.max((item.users / maxValue) * 200, 8)}px` }}
-                  title={`Users: ${item.users}`}
-                ></div>
-                <div 
-                  className="w-full bg-purple-400 rounded-t min-h-[4px]"
-                  style={{ height: `${Math.max((item.leads / maxValue) * 200, 8)}px` }}
-                  title={`Leads: ${item.leads}`}
-                ></div>
-              </div>
-              <div className="text-xs text-gray-600 font-medium mt-2">{item.month}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-      
-      {/* Legend */}
-      <div className="mt-4 flex justify-center space-x-4">
-        <div className="flex items-center space-x-2">
-          <div className="w-3 h-3 bg-blue-400 rounded"></div>
-          <span className="text-sm text-gray-600">Organizations</span>
-        </div>
-        <div className="flex items-center space-x-2">
-          <div className="w-3 h-3 bg-orange-400 rounded"></div>
-          <span className="text-sm text-gray-600">Sub Admins</span>
-        </div>
-        <div className="flex items-center space-x-2">
-          <div className="w-3 h-3 bg-green-400 rounded"></div>
-          <span className="text-sm text-gray-600">Users</span>
-        </div>
-        <div className="flex items-center space-x-2">
-          <div className="w-3 h-3 bg-purple-400 rounded"></div>
-          <span className="text-sm text-gray-600">Leads</span>
-        </div>
+      <div className="flex-1 min-h-[300px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={data}
+            margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+            <XAxis 
+              dataKey="month" 
+              stroke="#6b7280"
+              style={{ fontSize: '12px', fontWeight: 500 }}
+            />
+            <YAxis 
+              stroke="#6b7280"
+              style={{ fontSize: '12px' }}
+            />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: '#fff',
+                border: '1px solid #e5e7eb',
+                borderRadius: '8px',
+                boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+              }}
+              labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
+            />
+            <Legend 
+              wrapperStyle={{ paddingTop: '20px' }}
+              iconType="circle"
+            />
+            <Line 
+              type="monotone" 
+              dataKey="organizations" 
+              stroke="#14b8a6" 
+              strokeWidth={3}
+              dot={{ fill: '#14b8a6', strokeWidth: 2, r: 5, stroke: '#fff' }}
+              activeDot={{ r: 7 }}
+              name="Organizations"
+            />
+            <Line 
+              type="monotone" 
+              dataKey="subAdmins" 
+              stroke="#ef4444" 
+              strokeWidth={3}
+              dot={{ fill: '#ef4444', strokeWidth: 2, r: 5, stroke: '#fff' }}
+              activeDot={{ r: 7 }}
+              name="Sub Admins"
+            />
+            <Line 
+              type="monotone" 
+              dataKey="users" 
+              stroke="#eab308" 
+              strokeWidth={3}
+              dot={{ fill: '#eab308', strokeWidth: 2, r: 5, stroke: '#fff' }}
+              activeDot={{ r: 7 }}
+              name="Users"
+            />
+            <Line 
+              type="monotone" 
+              dataKey="leads" 
+              stroke="#8b5cf6" 
+              strokeWidth={3}
+              dot={{ fill: '#8b5cf6', strokeWidth: 2, r: 5, stroke: '#fff' }}
+              activeDot={{ r: 7 }}
+              name="Leads"
+            />
+          </LineChart>
+        </ResponsiveContainer>
       </div>
     </div>
   )
@@ -785,14 +800,14 @@ function QuickActionsPanel() {
       description: 'Add a new organization',
       icon: '🏢',
       onClick: () => navigate('/organizations/new'),
-      color: 'bg-blue-50 hover:bg-blue-100 border-blue-200'
+      color: 'bg-primary-50 hover:bg-primary-100 border-primary-200'
     },
     {
       title: 'Manage Organizations',
       description: 'View all organizations',
       icon: '📋',
       onClick: () => navigate('/organizations'),
-      color: 'bg-green-50 hover:bg-green-100 border-green-200'
+      color: 'bg-success-light hover:bg-success border-success'
     }
   ]
 

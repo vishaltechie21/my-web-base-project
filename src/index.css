@@ -3,59 +3,68 @@
 /* RushClick CRM Color Theme - Professional */
 @layer base {
   :root {
-    /* LinkedIn Primary Blue */
-    --color-primary: #2d5aa0;
-    --color-primary-dark: #1e3f73;
-    --color-primary-light: #4a7bc8;
-    --color-primary-50: #f0f4f9;
-    --color-primary-100: #d6e2f0;
-    --color-primary-200: #b3c9e1;
-    --color-primary-300: #8fb0d2;
-    --color-primary-400: #6b97c3;
-    --color-primary-500: #2d5aa0;
-    --color-primary-600: #264a8a;
-    --color-primary-700: #1e3f73;
-    --color-primary-800: #16345c;
-    --color-primary-900: #0e2945;
+    /* Primary Blue */
+    --color-primary: rgb(45, 101, 188);
+    --color-primary-dark: rgb(30, 63, 115);
+    --color-primary-light: rgb(74, 123, 200);
+    --color-primary-50: rgb(240, 244, 249);
+    --color-primary-100: rgb(214, 226, 240);
+    --color-primary-200: rgb(179, 201, 225);
+    --color-primary-300: rgb(143, 176, 210);
+    --color-primary-400: rgb(107, 151, 195);
+    --color-primary-500: rgb(45, 101, 188);
+    --color-primary-600: rgb(38, 74, 138);
+    --color-primary-700: rgb(30, 63, 115);
+    --color-primary-800: rgb(22, 52, 92);
+    --color-primary-900: rgb(14, 41, 69);
     
-    /* LinkedIn Secondary Colors */
-    --color-secondary: #666666;
-    --color-secondary-dark: #4d4d4d;
-    --color-secondary-light: #999999;
+    /* Secondary Colors */
+    --color-secondary: rgb(102, 102, 102);
+    --color-secondary-dark: rgb(77, 77, 77);
+    --color-secondary-light: rgb(153, 153, 153);
     
-    /* LinkedIn Success (Green) */
-    --color-success: #057642;
-    --color-success-light: #e6f7ed;
+    /* Success (Green) */
+    --color-success: rgb(5, 118, 66);
+    --color-success-light: rgb(230, 247, 237);
     
-    /* LinkedIn Warning (Orange) */
-    --color-warning: #e37b00;
-    --color-warning-light: #fef3e6;
+    /* Warning (Orange) */
+    --color-warning: rgb(227, 123, 0);
+    --color-warning-light: rgb(254, 243, 230);
     
-    /* LinkedIn Error (Red) */
-    --color-error: #d32f2f;
-    --color-error-light: #fce8e8;
+    /* Error (Red) */
+    --color-error: rgb(211, 50, 47);
+    --color-error-light: rgb(252, 232, 232);
     
-    /* LinkedIn Info (Blue) */
-    --color-info: #0ea5e9;
-    --color-info-light: #e0f2fe;
+    /* Info (Blue) */
+    --color-info: rgb(14, 165, 233);
+    --color-info-light: rgb(224, 242, 254);
     
-    /* LinkedIn Neutral Colors */
-    --color-gray-50: #f8f9fa;
-    --color-gray-100: #e9ecef;
-    --color-gray-200: #dee2e6;
-    --color-gray-300: #ced4da;
-    --color-gray-400: #adb5bd;
-    --color-gray-500: #6c757d;
-    --color-gray-600: #495057;
-    --color-gray-700: #343a40;
-    --color-gray-800: #212529;
-    --color-gray-900: #1a1d20;
+    /* Chart Purple (for Leads visualization) */
+    --color-chart-purple: rgb(168, 85, 247);
+    
+    /* Professional Chart Colors - Lighter & More Professional */
+    --color-chart-blue-light: rgb(45, 108, 188);
+    --color-chart-orange-light: rgb(200, 100, 50);
+    --color-chart-green-light: rgb(50, 150, 100);
+    --color-chart-purple-light: rgb(120, 80, 180);
+    
+    /* Neutral Colors */
+    --color-gray-50: rgb(248, 249, 250);
+    --color-gray-100: rgb(233, 236, 239);
+    --color-gray-200: rgb(222, 226, 230);
+    --color-gray-300: rgb(206, 212, 218);
+    --color-gray-400: rgb(173, 181, 189);
+    --color-gray-500: rgb(108, 117, 125);
+    --color-gray-600: rgb(73, 80, 87);
+    --color-gray-700: rgb(52, 58, 64);
+    --color-gray-800: rgb(33, 37, 41);
+    --color-gray-900: rgb(26, 29, 32);
     
     /* Text Colors */
-    --color-text-primary: #1a1d20;
-    --color-text-secondary: #495057;
-    --color-background: #f8f9fa;
-    --color-background-secondary: #ffffff;
+    --color-text-primary: rgb(26, 29, 32);
+    --color-text-secondary: rgb(73, 80, 87);
+    --color-background: rgb(248, 249, 250);
+    --color-background-secondary: rgb(255, 255, 255);
   }
 }
 
@@ -294,7 +303,7 @@
     border-color: var(--color-gray-300);
   }
   
-  /* LinkedIn Chart Colors */
+  /* Chart Colors */
   .bg-chart-blue {
     background-color: var(--color-primary-500);
   }
@@ -305,7 +314,21 @@
     background-color: var(--color-warning);
   }
   .bg-chart-purple {
-    background-color: #7c3aed;
+    background-color: var(--color-chart-purple);
+  }
+  
+  /* Professional Chart Colors - Lighter & More Professional */
+  .bg-chart-blue-light {
+    background-color: var(--color-chart-blue-light);
+  }
+  .bg-chart-orange-light {
+    background-color: var(--color-chart-orange-light);
+  }
+  .bg-chart-green-light {
+    background-color: var(--color-chart-green-light);
+  }
+  .bg-chart-purple-light {
+    background-color: var(--color-chart-purple-light);
   }
   
   /* Background Colors */
