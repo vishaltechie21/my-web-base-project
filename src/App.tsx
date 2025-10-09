@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './components/layout/AuthProvider'
 import { PermissionProvider } from './components/layout/PermissionProvider'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
+import { RoleGuard } from './components/layout/RoleGuard'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import AppLayout from './components/layout/AppLayout'
 import Login from './pages/auth/Login'
@@ -53,9 +54,21 @@ export default function App() {
                 <Route path="/organizations/:id" element={<OrganizationDetails />} />
                 <Route path="/organizations/tokens" element={<OrganizationTokens />} />
                 <Route path="/super-admin-dashboard" element={<SuperAdminDashboard />} />
-                <Route path="/leads/new" element={<CreateLead />} />
-                <Route path="/leads/create-form" element={<LeadForm />} />
-                <Route path="/leads/import" element={<ImportLeads />} />
+                <Route path="/leads/new" element={
+                  <RoleGuard allowedRoles={['super_admin', 'sub_admin', 'user']}>
+                    <CreateLead />
+                  </RoleGuard>
+                } />
+                <Route path="/leads/create-form" element={
+                  <RoleGuard allowedRoles={['super_admin', 'sub_admin', 'user']}>
+                    <LeadForm />
+                  </RoleGuard>
+                } />
+                <Route path="/leads/import" element={
+                  <RoleGuard allowedRoles={['super_admin', 'sub_admin', 'user']}>
+                    <ImportLeads />
+                  </RoleGuard>
+                } />
                 <Route path="/integrations" element={<Integrations />} />
                 <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
                 <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />

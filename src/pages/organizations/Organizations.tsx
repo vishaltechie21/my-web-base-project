@@ -613,8 +613,7 @@ export default function Organizations() {
   if (loading) return null
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 p-2 sm:p-4 lg:p-6">
-      <div className="mx-auto max-w-7xl">
+    <div className="mx-auto w-full max-w-7xl">
         {/* Header Section */}
         <div className="mb-6 sm:mb-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
@@ -838,7 +837,6 @@ export default function Organizations() {
             onCreate={handleCreateUser}
           />
         )}
-      </div>
     </div>
   )
 }
@@ -906,11 +904,23 @@ function OrganizationBox({
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4 mb-6">
           <div className="text-center">
-            <div className="text-2xl font-bold text-gray-900">{subAdmins.length}</div>
+            <button
+              onClick={() => navigate(`/organizations/${org.id}`)}
+              className="text-2xl font-bold text-gray-900 hover:text-blue-600 transition-colors cursor-pointer"
+              title="View sub admins for this organization"
+            >
+              {subAdmins.length}
+            </button>
             <div className="text-sm text-gray-500">Sub Admins</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-gray-900">{totalOrgUsers}</div>
+            <button
+              onClick={() => navigate(`/organizations/${org.id}`)}
+              className="text-2xl font-bold text-gray-900 hover:text-blue-600 transition-colors cursor-pointer"
+              title="View users for this organization"
+            >
+              {totalOrgUsers}
+            </button>
             <div className="text-sm text-gray-500">Users</div>
           </div>
           <div className="text-center">

@@ -408,7 +408,7 @@ export default function Leads() {
                 : 'Get started by importing leads from your advertising platforms.'
               }
             </p>
-            {!searchTerm && statusFilter === 'all' && (
+            {!searchTerm && statusFilter === 'all' && profile?.role !== 'administrator' && (
               <button className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200">
                 <i className="fas fa-file-import mr-2"></i>
                 Import Leads
