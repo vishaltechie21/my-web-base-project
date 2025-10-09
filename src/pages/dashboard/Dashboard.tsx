@@ -793,13 +793,6 @@ function QuickActionsPanel() {
       icon: '📋',
       onClick: () => navigate('/organizations'),
       color: 'bg-green-50 hover:bg-green-100 border-green-200'
-    },
-    {
-      title: 'User Management',
-      description: 'Manage system users',
-      icon: '👥',
-      onClick: () => navigate('/user-management/sub-admins'),
-      color: 'bg-purple-50 hover:bg-purple-100 border-purple-200'
     }
   ]
 
