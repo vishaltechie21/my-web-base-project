@@ -753,6 +753,7 @@ export default function Organizations() {
                 subAdmins={subsByOrg[org.id] ?? []}
                 userCountBySub={userCountBySub}
                 leadsCount={leadsCountByOrg[org.id] ?? 0}
+                navigate={navigate}
                 onCreateSubAdmin={() => {
                   setShowCreateSubAdminModal(true)
                 }}
@@ -848,6 +849,7 @@ function OrganizationBox({
   subAdmins,
   userCountBySub,
   leadsCount,
+  navigate,
   onCreateSubAdmin: _onCreateSubAdmin,
   onCreateUser: _onCreateUser,
   onDeleteSubAdmin: _onDeleteSubAdmin,
@@ -862,6 +864,7 @@ function OrganizationBox({
   subAdmins: CrmUserProfile[]
   userCountBySub: Record<string, number>
   leadsCount: number
+  navigate: (path: string) => void
   onCreateSubAdmin: () => void
   onCreateUser: (subAdmin: CrmUserProfile) => void
   onDeleteSubAdmin: (id: string, name: string) => void
@@ -911,7 +914,13 @@ function OrganizationBox({
             <div className="text-sm text-gray-500">Users</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-gray-900">{leadsCount}</div>
+            <button
+              onClick={() => navigate(`/leads?organization=${org.id}`)}
+              className="text-2xl font-bold text-gray-900 hover:text-blue-600 transition-colors cursor-pointer"
+              title="View leads for this organization"
+            >
+              {leadsCount}
+            </button>
             <div className="text-sm text-gray-500">Total Leads</div>
           </div>
         </div>

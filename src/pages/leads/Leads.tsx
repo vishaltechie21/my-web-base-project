@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
@@ -12,6 +12,7 @@ type LeadRow = Database['public']['Tables']['leads']['Row'] & {
 
 export default function Leads() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const [rows, setRows] = useState<LeadRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -27,6 +28,14 @@ export default function Leads() {
 
   // Check if user has permission to view leads
   const canViewLeads = profile?.role === 'administrator' || profile?.role === 'super_admin'
+
+  // Handle URL parameters for organization filter
+  useEffect(() => {
+    const organizationParam = searchParams.get('organization')
+    if (organizationParam && profile?.role === 'administrator') {
+      setOrganizationFilter(organizationParam)
+    }
+  }, [searchParams, profile?.role])
 
   useEffect(() => {
     let isMounted = true
