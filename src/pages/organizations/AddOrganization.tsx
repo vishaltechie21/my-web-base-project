@@ -214,8 +214,7 @@ export default function AddOrganization() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 p-6">
-      <div className="mx-auto max-w-5xl">
+    <div className="mx-auto w-full max-w-7xl">
         {/* Header Section */}
         <div className="mb-8">
           <div className="flex items-center space-x-4">
@@ -705,7 +704,6 @@ export default function AddOrganization() {
             </div>
           )}
         </div>
-      </div>
     </div>
   )
 
