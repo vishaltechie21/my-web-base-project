@@ -267,56 +267,58 @@ export default function Leads() {
           </div>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-users text-primary text-xl"></i>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Total Leads</p>
-                <p className="text-2xl font-bold text-gray-900">{rows.length}</p>
-              </div>
-            </div>
-          </div>
-          
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-check-circle text-green-600 text-xl"></i>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Qualified</p>
-                <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Qualified').length}</p>
+        {/* Stats Cards - Only show for organization members, not administrators */}
+        {profile?.role !== 'administrator' && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+            <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-users text-primary text-xl"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Total Leads</p>
+                  <p className="text-2xl font-bold text-gray-900">{rows.length}</p>
+                </div>
               </div>
             </div>
-          </div>
+            
+            <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-check-circle text-green-600 text-xl"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Qualified</p>
+                  <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Qualified').length}</p>
+                </div>
+              </div>
+            </div>
 
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-phone text-blue-600 text-xl"></i>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Contacted</p>
-                <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Contacted').length}</p>
+            <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-phone text-blue-600 text-xl"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Contacted</p>
+                  <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Contacted').length}</p>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-clock text-yellow-600 text-xl"></i>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Pending</p>
-                <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
+            <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-clock text-yellow-600 text-xl"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Pending</p>
+                  <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Filters */}
         <div className="bg-white p-6 rounded-lg shadow-lg border mb-6">
