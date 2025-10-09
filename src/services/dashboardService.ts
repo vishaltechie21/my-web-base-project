@@ -45,12 +45,30 @@ export interface DashboardTask {
   leadId?: string
 }
 
+export interface SystemAnalyticsData {
+  month: string
+  organizations: number
+  subAdmins: number
+  users: number
+  leads: number
+}
+
+export interface SystemActivity {
+  id: string
+  message: string
+  timestamp: string
+  icon: string
+  color: string
+}
+
 export interface DashboardData {
   metrics: DashboardMetrics
   pipelineStages: PipelineStage[]
   recentTasks: DashboardTask[]
   recentLeads: LeadRow[]
   teamMembers?: UserRow[]
+  systemAnalytics?: SystemAnalyticsData[]
+  systemActivity?: SystemActivity[]
 }
 
 /**
@@ -71,12 +89,14 @@ export class DashboardService {
       throw new Error('User not authenticated')
     }
 
-    const [metrics, pipelineStages, recentTasks, recentLeads, teamMembers] = await Promise.all([
+    const [metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity] = await Promise.all([
       this.getMetrics(),
       this.getPipelineStages(),
       this.getRecentTasks(),
       this.getRecentLeads(),
-      this.getTeamMembers()
+      this.getTeamMembers(),
+      this.getSystemAnalytics(),
+      this.getSystemActivity()
     ])
 
     return {
@@ -84,7 +104,9 @@ export class DashboardService {
       pipelineStages,
       recentTasks,
       recentLeads,
-      teamMembers
+      teamMembers,
+      systemAnalytics,
+      systemActivity
     }
   }
 
@@ -578,6 +600,162 @@ export class DashboardService {
       { stage: 'Unqualified', count: 0, percentage: 0, color: 'bg-red-200' },
       { stage: 'Lost Lead', count: 0, percentage: 0, color: 'bg-gray-200' }
     ]
+  }
+
+  /**
+   * Get system analytics data for administrators
+   */
+  private async getSystemAnalytics(): Promise<SystemAnalyticsData[] | undefined> {
+    if (this.user?.role !== 'administrator') {
+      return undefined
+    }
+
+    try {
+      const now = new Date()
+      const months = []
+      
+      // Generate last 6 months
+      for (let i = 5; i >= 0; i--) {
+        const date = new Date(now.getFullYear(), now.getMonth() - i, 1)
+        const monthName = date.toLocaleDateString('en-US', { month: 'short' })
+        months.push({ month: monthName, date })
+      }
+
+      const analyticsData: SystemAnalyticsData[] = []
+
+      for (const { month, date } of months) {
+        const monthStart = new Date(date.getFullYear(), date.getMonth(), 1)
+        const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0)
+
+        // Get organizations created in this month
+        const { data: orgs } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'super_admin')
+          .gte('created_at', monthStart.toISOString())
+          .lte('created_at', monthEnd.toISOString())
+
+        // Get sub admins created in this month
+        const { data: subAdmins } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'sub_admin')
+          .gte('created_at', monthStart.toISOString())
+          .lte('created_at', monthEnd.toISOString())
+
+        // Get users created in this month
+        const { data: users } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'user')
+          .gte('created_at', monthStart.toISOString())
+          .lte('created_at', monthEnd.toISOString())
+
+        // Get leads created in this month
+        const { data: leads } = await supabase
+          .from('leads')
+          .select('id')
+          .gte('created_at', monthStart.toISOString())
+          .lte('created_at', monthEnd.toISOString())
+
+        analyticsData.push({
+          month,
+          organizations: orgs?.length || 0,
+          subAdmins: subAdmins?.length || 0,
+          users: users?.length || 0,
+          leads: leads?.length || 0
+        })
+      }
+
+      return analyticsData
+    } catch (error) {
+      console.error('Error fetching system analytics:', error)
+      return undefined
+    }
+  }
+
+  /**
+   * Get recent system activity for administrators
+   */
+  private async getSystemActivity(): Promise<SystemActivity[] | undefined> {
+    if (this.user?.role !== 'administrator') {
+      return undefined
+    }
+
+    try {
+      // Get recent leads with organization information
+      const { data: recentLeads, error } = await supabase
+        .from('leads')
+        .select(`
+          id,
+          created_at,
+          organization_id,
+          organizations!inner(name)
+        `)
+        .order('created_at', { ascending: false })
+        .limit(5)
+
+      if (error) {
+        console.error('Error fetching recent leads:', error)
+        return undefined
+      }
+
+      if (!recentLeads || recentLeads.length === 0) {
+        return []
+      }
+
+      // Group leads by organization and date to create activity entries
+      const activityMap = new Map<string, { count: number, orgName: string, timestamp: string }>()
+      
+      recentLeads.forEach(lead => {
+        const orgName = (lead.organizations as any)?.name || 'Unknown Organization'
+        const date = new Date(lead.created_at)
+        const dateKey = date.toDateString()
+        
+        if (activityMap.has(dateKey)) {
+          const existing = activityMap.get(dateKey)!
+          existing.count += 1
+        } else {
+          activityMap.set(dateKey, {
+            count: 1,
+            orgName,
+            timestamp: this.formatTimestamp(date)
+          })
+        }
+      })
+
+      // Convert to activity array
+      const activities: SystemActivity[] = Array.from(activityMap.values())
+        .map((activity, index) => ({
+          id: `activity-${index}`,
+          message: `${activity.count} new leads imported in ${activity.orgName}`,
+          timestamp: activity.timestamp,
+          icon: '📊',
+          color: 'text-purple-600'
+        }))
+
+      return activities.slice(0, 5) // Return only 5 most recent
+    } catch (error) {
+      console.error('Error fetching system activity:', error)
+      return undefined
+    }
+  }
+
+  /**
+   * Format timestamp to relative time
+   */
+  private formatTimestamp(date: Date): string {
+    const now = new Date()
+    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60))
+    
+    if (diffInHours < 1) {
+      return 'Just now'
+    } else if (diffInHours < 24) {
+      return `${diffInHours} hours ago`
+    } else {
+      const diffInDays = Math.floor(diffInHours / 24)
+      return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`
+    }
   }
 }
 

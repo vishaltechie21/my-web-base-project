@@ -2,6 +2,7 @@ import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics } from '../../services/dashboardService'
+import { useNavigate } from 'react-router-dom'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
@@ -77,7 +78,7 @@ export default function Dashboard() {
     )
   }
 
-  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
+  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity } = dashboardData
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -106,41 +107,98 @@ export default function Dashboard() {
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-        {/* Pipeline Overview */}
-        <div className="lg:col-span-2 h-full">
-          <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                Pipeline Overview
-              </h2>
-            </div>
-            <div className="flex-1">
-              <PipelineChart stages={pipelineStages} />
+      {user?.role === 'administrator' ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+          {/* System Analytics */}
+          <div className="lg:col-span-2 h-full">
+            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-gray-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  System Analytics
+                </h2>
+              </div>
+              <div className="flex-1">
+                <SystemAnalyticsChart data={systemAnalytics} />
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Tasks */}
-        <div className="h-full">
-          <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                </svg>
-                Recent Tasks
-              </h2>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              <TasksList tasks={recentTasks} />
+          {/* Quick Actions */}
+          <div className="h-full">
+            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-gray-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                  </svg>
+                  Quick Actions
+                </h2>
+              </div>
+              <div className="flex-1">
+                <QuickActionsPanel />
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+          {/* Pipeline Overview */}
+          <div className="lg:col-span-2 h-full">
+            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-gray-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  Pipeline Overview
+                </h2>
+              </div>
+              <div className="flex-1">
+                <PipelineChart stages={pipelineStages} />
+              </div>
+            </div>
+          </div>
+
+          {/* Tasks */}
+          <div className="h-full">
+            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-gray-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                  </svg>
+                  Recent Tasks
+                </h2>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                <TasksList tasks={recentTasks} />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Recent System Activity - Only for Administrators */}
+      {user?.role === 'administrator' && (
+        <div className="mb-8">
+          <div className="bg-white p-6 rounded-lg shadow-lg border">
+            <div className="mb-6">
+              <h2 className="text-lg font-semibold text-gray-900 flex items-center">
+                <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Recent System Activity
+              </h2>
+            </div>
+            <div>
+              <RecentSystemActivity data={systemActivity} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Role-specific sections */}
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads)}
@@ -419,7 +477,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             gradient="primary"
           />
           <StatCard 
-            title="Total Leads across all Organizations" 
+            title="Total Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="📊"
             gradient="warning"
@@ -638,3 +696,162 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
   }
 }
 
+// System Analytics Chart Component
+function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organizations: number; subAdmins: number; users: number; leads: number }> }) {
+  // Use real data if available, otherwise show empty state
+  if (!data || data.length === 0) {
+    return (
+      <div className="h-full flex flex-col">
+        <div className="flex-1 bg-gray-50 p-6 border border-gray-200 rounded-lg min-h-[300px] flex items-center justify-center">
+          <div className="text-center">
+            <svg className="w-12 h-12 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            <p className="text-gray-600 font-medium">No analytics data available</p>
+            <p className="text-gray-400 text-sm mt-1">Data will appear as organizations and users are created</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const maxValue = Math.max(...data.map(d => Math.max(d.organizations, d.subAdmins, d.users, d.leads)))
+
+  return (
+    <div className="h-full flex flex-col">
+      {/* Chart */}
+      <div className="flex-1 bg-gray-50 p-6 border border-gray-200 rounded-lg min-h-[300px]">
+        <div className="h-full flex items-end space-x-3">
+          {data.map((item, index) => (
+            <div key={item.month} className="flex-1 flex flex-col items-center h-full">
+              <div className="w-full flex flex-col space-y-1 mb-2 h-full justify-end">
+                <div 
+                  className="w-full bg-blue-400 rounded-t min-h-[4px]"
+                  style={{ height: `${Math.max((item.organizations / maxValue) * 200, 8)}px` }}
+                  title={`Organizations: ${item.organizations}`}
+                ></div>
+                <div 
+                  className="w-full bg-orange-400 rounded-t min-h-[4px]"
+                  style={{ height: `${Math.max((item.subAdmins / maxValue) * 200, 8)}px` }}
+                  title={`Sub Admins: ${item.subAdmins}`}
+                ></div>
+                <div 
+                  className="w-full bg-green-400 rounded-t min-h-[4px]"
+                  style={{ height: `${Math.max((item.users / maxValue) * 200, 8)}px` }}
+                  title={`Users: ${item.users}`}
+                ></div>
+                <div 
+                  className="w-full bg-purple-400 rounded-t min-h-[4px]"
+                  style={{ height: `${Math.max((item.leads / maxValue) * 200, 8)}px` }}
+                  title={`Leads: ${item.leads}`}
+                ></div>
+              </div>
+              <div className="text-xs text-gray-600 font-medium mt-2">{item.month}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      
+      {/* Legend */}
+      <div className="mt-4 flex justify-center space-x-4">
+        <div className="flex items-center space-x-2">
+          <div className="w-3 h-3 bg-blue-400 rounded"></div>
+          <span className="text-sm text-gray-600">Organizations</span>
+        </div>
+        <div className="flex items-center space-x-2">
+          <div className="w-3 h-3 bg-orange-400 rounded"></div>
+          <span className="text-sm text-gray-600">Sub Admins</span>
+        </div>
+        <div className="flex items-center space-x-2">
+          <div className="w-3 h-3 bg-green-400 rounded"></div>
+          <span className="text-sm text-gray-600">Users</span>
+        </div>
+        <div className="flex items-center space-x-2">
+          <div className="w-3 h-3 bg-purple-400 rounded"></div>
+          <span className="text-sm text-gray-600">Leads</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Quick Actions Panel Component
+function QuickActionsPanel() {
+  const navigate = useNavigate()
+
+  const actions = [
+    {
+      title: 'Create Organization',
+      description: 'Add a new organization',
+      icon: '🏢',
+      onClick: () => navigate('/organizations/new'),
+      color: 'bg-blue-50 hover:bg-blue-100 border-blue-200'
+    },
+    {
+      title: 'Manage Organizations',
+      description: 'View all organizations',
+      icon: '📋',
+      onClick: () => navigate('/organizations'),
+      color: 'bg-green-50 hover:bg-green-100 border-green-200'
+    },
+    {
+      title: 'User Management',
+      description: 'Manage system users',
+      icon: '👥',
+      onClick: () => navigate('/user-management/sub-admins'),
+      color: 'bg-purple-50 hover:bg-purple-100 border-purple-200'
+    }
+  ]
+
+  return (
+    <div className="space-y-3">
+      {actions.map((action, index) => (
+        <button
+          key={index}
+          onClick={action.onClick}
+          className={`w-full p-4 rounded-lg border transition-colors duration-200 ${action.color}`}
+        >
+          <div className="flex items-center space-x-3">
+            <div className="text-2xl">{action.icon}</div>
+            <div className="text-left">
+              <div className="font-semibold text-gray-800">{action.title}</div>
+              <div className="text-sm text-gray-600">{action.description}</div>
+            </div>
+          </div>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// Recent System Activity Component
+function RecentSystemActivity({ data }: { data?: Array<{ id: string; message: string; timestamp: string; icon: string; color: string }> }) {
+  // Use real data if available, otherwise show empty state
+  if (!data || data.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <svg className="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <p className="text-gray-600 font-medium">No recent activity</p>
+        <p className="text-gray-400 text-sm mt-1">Activity will appear as leads are imported</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      {data.map((activity) => (
+        <div key={activity.id} className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+          <div className={`text-lg ${activity.color}`}>{activity.icon}</div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-gray-800">{activity.message}</p>
+            <p className="text-xs text-gray-500">{activity.timestamp}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
