@@ -8,7 +8,7 @@ export { default as SuperAdminDashboard } from './dashboard/SuperAdminDashboard'
 // Organizations exports
 export { default as Organizations } from './organizations/Organizations'
 export { default as AddOrganization } from './organizations/AddOrganization'
-export { default as SuperAdminManagement } from './organizations/SuperAdminManagement'
+export { default as OrganizationTokens } from './organizations/OrganizationTokens'
 
 // Leads exports
 export { default as Leads } from './leads/Leads'

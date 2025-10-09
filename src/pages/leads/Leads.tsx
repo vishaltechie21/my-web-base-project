@@ -5,7 +5,10 @@ import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 
-type LeadRow = Database['public']['Tables']['leads']['Row']
+type LeadRow = Database['public']['Tables']['leads']['Row'] & {
+  organization?: { name: string; email: string } | null;
+  assigned_user?: { name: string; email: string } | null;
+}
 
 export default function Leads() {
   const navigate = useNavigate()
@@ -15,6 +18,8 @@ export default function Leads() {
   const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [organizationFilter, setOrganizationFilter] = useState('all')
+  const [organizations, setOrganizations] = useState<any[]>([])
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
   const [assignableUsers, setAssignableUsers] = useState<any[]>([])
@@ -33,10 +38,42 @@ export default function Leads() {
       }
 
       setLoading(true)
-      const { data, error } = await supabase
+      
+      // Fetch leads with role-based filtering
+      let query = supabase
         .from('leads')
-        .select('*')
+        .select(`
+          *,
+          organization:users!leads_organization_id_fkey(name, email),
+          assigned_user:users!leads_assigned_to_fkey(name, email)
+        `)
         .order('created_at', { ascending: false })
+
+      // Apply role-based filtering
+      if (profile?.role === 'super_admin') {
+        // Super admins can only see their organization's leads
+        query = query.eq('organization_id', profile.id)
+      } else if (profile?.role === 'sub_admin' || profile?.role === 'user') {
+        // Sub admins and users can only see their organization's leads
+        query = query.eq('organization_id', profile.organization_id)
+      }
+      // Administrators can see all leads (no additional filter)
+
+      const { data, error } = await query
+      
+      // Fetch organizations for filter (only for administrators)
+      if (profile?.role === 'administrator') {
+        const { data: orgData, error: orgError } = await supabase
+          .from('users')
+          .select('id, name')
+          .eq('role', 'super_admin')
+          .order('name')
+        
+        if (!orgError && orgData) {
+          setOrganizations(orgData)
+        }
+      }
+      
       if (!isMounted) return
       if (error) {
         setError(error.message)
@@ -85,7 +122,9 @@ export default function Leads() {
     
     const matchesStatus = statusFilter === 'all' || row.status === statusFilter
     
-    return matchesSearch && matchesStatus
+    const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
+    
+    return matchesSearch && matchesStatus && matchesOrganization
   })
 
   const handleRowClick = (leadId: string) => {
@@ -309,6 +348,20 @@ export default function Leads() {
                 <option value="Not Contacted">Not Contacted</option>
               </select>
             </div>
+            {profile?.role === 'administrator' && (
+              <div className="sm:w-48">
+                <select
+                  value={organizationFilter}
+                  onChange={(e) => setOrganizationFilter(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                >
+                  <option value="all">All Organizations</option>
+                  {organizations.map(org => (
+                    <option key={org.id} value={org.id}>{org.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -369,6 +422,10 @@ export default function Leads() {
                     Phone
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    <i className="fas fa-building mr-2"></i>
+                    Organization
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
                     <i className="fas fa-source mr-2"></i>
                     Source
                   </th>
@@ -407,6 +464,11 @@ export default function Leads() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.email ?? '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.phone ?? '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-semibold">
+                        {row.organization?.name || 'Unassigned'}
+                      </span>
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold">
                         {row.lead_source ?? '-'}

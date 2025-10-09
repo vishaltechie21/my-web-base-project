@@ -110,66 +110,53 @@ export class DashboardService {
    * Administrator metrics - Organization and system level data
    */
   private async getAdministratorMetrics(): Promise<DashboardMetrics> {
-    // Get all organizations (super admins)
-    const { data: organizations, error: orgError } = await supabase
-      .from('users')
-      .select('id, name, created_at')
-      .eq('role', 'super_admin')
-
-    if (orgError) {
-      console.error('Error fetching organizations:', orgError)
-      return this.getDefaultMetrics()
-    }
-
-    const orgs = organizations || []
     const now = new Date()
     const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
 
-    // Calculate current month organizations
-    const currentMonthOrgs = orgs.filter(org => {
-      const createdAt = new Date(org.created_at)
-      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
-    }).length
+    // Get all leads across all organizations
+    const { data: allLeads, error: leadsError } = await supabase
+      .from('leads')
+      .select('id, created_at, status, organization_id')
 
-    // Calculate last month organizations
-    const lastMonthOrgs = orgs.filter(org => {
-      const createdAt = new Date(org.created_at)
-      return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
-    }).length
-
-    // Get total users across all organizations
-    const { data: allUsers, error: usersError } = await supabase
-      .from('users')
-      .select('id, role, status, created_at')
-      .in('role', ['super_admin', 'sub_admin', 'user'])
-
-    if (usersError) {
-      console.error('Error fetching users:', usersError)
+    if (leadsError) {
+      console.error('Error fetching leads:', leadsError)
       return this.getDefaultMetrics()
     }
 
-    const users = allUsers || []
+    const leads = allLeads || []
     
-    // Count Sub Admins
-    const subAdmins = users.filter(user => user.role === 'sub_admin')
-    const lastMonthSubAdmins = subAdmins.filter(user => {
-      const createdAt = new Date(user.created_at)
+    // Calculate current month leads
+    const currentMonthLeads = leads.filter(lead => {
+      const createdAt = new Date(lead.created_at)
+      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
+    }).length
+
+    // Calculate last month leads
+    const lastMonthLeads = leads.filter(lead => {
+      const createdAt = new Date(lead.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
-    // Count Users (role = 'user')
-    const regularUsers = users.filter(user => user.role === 'user')
-    const lastMonthRegularUsers = regularUsers.filter(user => {
-      const createdAt = new Date(user.created_at)
+    // Get qualified leads
+    const qualifiedLeads = leads.filter(lead => lead.status === 'Qualified')
+    const lastMonthQualifiedLeads = qualifiedLeads.filter(lead => {
+      const createdAt = new Date(lead.created_at)
+      return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
+    }).length
+
+    // Get contacted leads
+    const contactedLeads = leads.filter(lead => lead.status === 'Contacted')
+    const lastMonthContactedLeads = contactedLeads.filter(lead => {
+      const createdAt = new Date(lead.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
     return {
-      leads: this.calculateTrend(orgs.length, lastMonthOrgs), // Total Organizations (Super Admins)
-      deals: this.calculateTrend(subAdmins.length, lastMonthSubAdmins), // Total Sub Admins
-      revenue: this.calculateTrend(regularUsers.length, lastMonthRegularUsers), // Total Users
-      activities: this.calculateTrend(0, 0) // Not used for Administrator
+      leads: this.calculateTrend(leads.length, lastMonthLeads), // Total Leads
+      deals: this.calculateTrend(qualifiedLeads.length, lastMonthQualifiedLeads), // Qualified Leads
+      revenue: this.calculateTrend(contactedLeads.length, lastMonthContactedLeads), // Contacted Leads
+      activities: this.calculateTrend(currentMonthLeads, lastMonthLeads) // Monthly Lead Activity
     }
   }
 
@@ -492,18 +479,15 @@ export class DashboardService {
         break
       case 'super_admin':
         // Super Admin sees leads in their organization
-        // This would need a leads-to-organization mapping
-        // For now, we'll show all leads
+        query.eq('organization_id', this.user.id)
         break
       case 'sub_admin':
-        // Sub Admin sees leads assigned to their team
-        // This would need a leads-to-user assignment system
-        // For now, we'll show all leads
+        // Sub Admin sees leads in their organization
+        query.eq('organization_id', this.user.organization_id)
         break
       case 'user':
-        // User sees only their assigned leads
-        // This would need a leads-to-user assignment system
-        // For now, we'll show all leads
+        // User sees leads in their organization
+        query.eq('organization_id', this.user.organization_id)
         break
     }
 

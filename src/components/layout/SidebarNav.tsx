@@ -95,6 +95,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
               <NavItem to="/organizations" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="Organizations" onClick={onNavigate} collapsed={collapsed} />
               <NavItem to="/organizations/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations/tokens" icon={<i className="fa-solid fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>

@@ -8,6 +8,7 @@ import { xAdsAPI } from '../../lib/x-ads-api';
 
 interface AdAccount {
   id: string;
+  user_id: string;
   platform: string;
   account_id: string;
   account_name: string;
@@ -221,12 +222,25 @@ export default function Integrations() {
         throw new Error('Account not found');
       }
 
+      // Get user information to determine organization_id
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id, organization_id, role')
+        .eq('id', account.user_id)
+        .single();
+
+      if (userError) throw userError;
+      if (!userData) throw new Error('User not found');
+
+      // Determine organization_id based on user role
+      const organizationId = userData.role === 'super_admin' ? userData.id : userData.organization_id;
+
       // Start sync log
       const { data: syncLog, error: logError } = await supabase
         .from('ad_sync_logs')
         .insert({
           ad_account_id: accountId,
-          platform: 'google_ads',
+          platform: account.platform,
           sync_type: 'leads',
           status: 'success',
           records_processed: 0,
@@ -248,8 +262,8 @@ export default function Integrations() {
 
       let accessToken = accountData.access_token;
 
-      // Check if token needs refresh
-      if (accountData.token_expires_at && new Date(accountData.token_expires_at) <= new Date()) {
+      // Check if token needs refresh (only for Google Ads)
+      if (account.platform === 'google_ads' && accountData.token_expires_at && new Date(accountData.token_expires_at) <= new Date()) {
         const refreshedTokens = await googleAdsAPI.refreshAccessToken(accountData.refresh_token);
         accessToken = refreshedTokens.access_token;
 
@@ -343,7 +357,9 @@ export default function Integrations() {
             ad_network: lead.adNetwork,
             ad_device: lead.device,
             ad_click_id: 'gclid' in lead ? lead.gclid || lead.leadId : lead.leadId, // Google uses gclid, Meta uses leadId
-            created_at: lead.createdTime
+            created_at: lead.createdTime,
+            organization_id: organizationId,
+            assigned_to: null,
           };
 
           console.log('💾 Lead data to be saved:', JSON.stringify(leadData, null, 2));
