@@ -20,10 +20,10 @@ export default function Leads() {
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [organizationFilter, setOrganizationFilter] = useState('all')
-  const [organizations, setOrganizations] = useState<any[]>([])
+  const [organizations, setOrganizations] = useState<{id: string, name: string}[]>([])
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
-  const [assignableUsers, setAssignableUsers] = useState<any[]>([])
+  const [assignableUsers, setAssignableUsers] = useState<{id: string, name: string, email: string, role: string}[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
 
   // Check if user has permission to view leads
@@ -93,7 +93,7 @@ export default function Leads() {
       setLoading(false)
     })()
     return () => { isMounted = false }
-  }, [canViewLeads])
+  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role])
 
   // Fetch assignable users (sub_admins and users)
   useEffect(() => {
@@ -253,7 +253,7 @@ export default function Leads() {
             </div>
             <button
               onClick={() => navigate('/dashboard')}
-              className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200"
+              className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
             >
               <i className="fas fa-arrow-left mr-2"></i>
               Back to Dashboard
@@ -409,7 +409,7 @@ export default function Leads() {
               }
             </p>
             {!searchTerm && statusFilter === 'all' && profile?.role !== 'administrator' && (
-              <button className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200">
+              <button className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
                 <i className="fas fa-file-import mr-2"></i>
                 Import Leads
               </button>
@@ -504,7 +504,7 @@ export default function Leads() {
                             e.stopPropagation()
                             handleAssignLead(row)
                           }}
-                          className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 transition-colors duration-200 flex items-center"
+                          className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 transition-colors duration-200 flex items-center cursor-pointer"
                           title="Assign Lead"
                         >
                           <i className="fas fa-user-plus"></i>
@@ -549,7 +549,7 @@ function AssignLeadModal({
   onAssign 
 }: { 
   lead: LeadRow
-  assignableUsers: any[]
+  assignableUsers: {id: string, name: string, email: string, role: string}[]
   loadingUsers: boolean
   onClose: () => void
   onAssign: (userId: string, userName: string) => void
@@ -590,7 +590,7 @@ function AssignLeadModal({
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors duration-200 p-2 hover:bg-gray-100 rounded-lg"
+            className="text-gray-400 hover:text-gray-600 transition-colors duration-200 p-2 hover:bg-gray-100 rounded-lg cursor-pointer"
           >
             <i className="fas fa-times text-xl"></i>
           </button>
@@ -642,7 +642,7 @@ function AssignLeadModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors duration-200"
+              className="px-6 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors duration-200 cursor-pointer"
             >
               Cancel
             </button>

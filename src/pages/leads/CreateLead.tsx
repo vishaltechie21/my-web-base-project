@@ -52,14 +52,14 @@ const CreateLead: React.FC = () => {
           <div className="flex flex-col justify-center gap-4">
             <button
               onClick={() => navigate('/leads/create-form')}
-              className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg shadow-sm text-sm"
+              className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg shadow-sm text-sm cursor-pointer"
             >
               <i className="fa-solid fa-plus"></i>
               Create Form
             </button>
             <button
               onClick={() => navigate('/leads/import')}
-              className="inline-flex items-center justify-center gap-2 border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 font-medium px-6 py-2 rounded-lg shadow-sm text-sm"
+              className="inline-flex items-center justify-center gap-2 border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 font-medium px-6 py-2 rounded-lg shadow-sm text-sm cursor-pointer"
             >
               <i className="fa-solid fa-file-arrow-up"></i>
               Import Leads

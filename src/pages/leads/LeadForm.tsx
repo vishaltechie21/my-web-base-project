@@ -709,7 +709,7 @@ const LeadForm: React.FC = () => {
           <button
             type="submit"
             disabled={isSubmitting || profileLoading}
-            className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isSubmitting ? 'Saving...' : 'Save Lead'}
           </button>
@@ -717,7 +717,7 @@ const LeadForm: React.FC = () => {
             type="button"
             onClick={handleFormReset}
             disabled={isSubmitting}
-            className="px-4 py-2 rounded border bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded border bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             Cancel
           </button>

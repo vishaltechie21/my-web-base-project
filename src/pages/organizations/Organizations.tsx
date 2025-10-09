@@ -607,8 +607,6 @@ export default function Organizations() {
   }
 
   const empty = useMemo(() => !fetching && !error && superAdmins.length === 0, [fetching, error, superAdmins.length])
-  const totalSubAdmins = useMemo(() => Object.values(subsByOrg).reduce((acc, list) => acc + list.length, 0), [subsByOrg])
-  const totalUsers = useMemo(() => Object.values(userCountBySub).reduce((acc, n) => acc + n, 0), [userCountBySub])
 
   if (loading) return null
 
@@ -735,7 +733,7 @@ export default function Organizations() {
             <p className="text-gray-600 mb-6 max-w-md mx-auto">
               Get started by creating your first organization. Each organization will have its own Super Admin with customizable permissions.
             </p>
-            <button className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg">
+            <button className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer">
               <i className="fas fa-plus mr-2"></i>
               Create First Organization
             </button>
@@ -848,10 +846,10 @@ function OrganizationBox({
   userCountBySub,
   leadsCount,
   navigate,
-  onCreateSubAdmin: _onCreateSubAdmin,
-  onCreateUser: _onCreateUser,
-  onDeleteSubAdmin: _onDeleteSubAdmin,
-  onDeleteUser: _onDeleteUser,
+  // onCreateSubAdmin: _onCreateSubAdmin,
+  // onCreateUser: _onCreateUser,
+  // onDeleteSubAdmin: _onDeleteSubAdmin,
+  // onDeleteUser: _onDeleteUser,
   onViewDetails,
   onEditOrganization,
   onToggleStatus,
@@ -1197,7 +1195,7 @@ function CreateSubAdminModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-all duration-200 hover:shadow-md"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-all duration-200 hover:shadow-md cursor-pointer"
                 disabled={loading}
               >
                 <svg className="h-4 w-4 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1417,7 +1415,7 @@ function CreateUserModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-all duration-200 hover:shadow-md"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-all duration-200 hover:shadow-md cursor-pointer"
                 disabled={loading}
               >
                 <svg className="h-4 w-4 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1496,9 +1494,9 @@ function PermissionManagementModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white">
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Permissions</h2>
@@ -1506,7 +1504,7 @@ function PermissionManagementModal({
             </div>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-gray-200 transition-colors cursor-pointer"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1514,7 +1512,7 @@ function PermissionManagementModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-4">
             {Object.entries(PERMISSION_DESCRIPTIONS).map(([permission, description]) => (
               <div key={permission} className="flex items-start space-x-3 p-4 border border-gray-200 rounded-lg">
@@ -1527,7 +1525,7 @@ function PermissionManagementModal({
                 />
                 <div className="flex-1">
                   <label htmlFor={permission} className="text-sm font-medium text-gray-900 cursor-pointer">
-                    {permission.replace(/_/g, " ").replace(/\w/g, l => l.toUpperCase())}
+                    {permission.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
                   </label>
                   <p className="text-sm text-gray-500 mt-1">{description}</p>
                 </div>
@@ -1537,16 +1535,16 @@ function PermissionManagementModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end space-x-3">
+        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end space-x-3 flex-shrink-0">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+            className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
-            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
+            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors cursor-pointer"
           >
             Save Permissions
           </button>
@@ -1610,7 +1608,7 @@ function EditOrganizationModal({
             <h2 className="text-xl font-bold">Edit Organization</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-gray-200 transition-colors cursor-pointer"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1664,14 +1662,14 @@ function EditOrganizationModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors disabled:opacity-50 cursor-pointer"
             >
               {loading ? "Saving..." : "Save Changes"}
             </button>

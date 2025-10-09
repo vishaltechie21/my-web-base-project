@@ -230,7 +230,7 @@ export default function LeadProfile() {
                     <div className="flex items-center">
                         <button
                             onClick={() => navigate('/leads')}
-                            className="mr-4 p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors duration-200"
+                            className="mr-4 p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors duration-200 cursor-pointer"
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
                         </button>
@@ -546,13 +546,13 @@ export default function LeadProfile() {
                                 <>
                                     <button
                                         onClick={handleEditLead}
-                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-save mr-2"></i>
                                         Save Changes
                                     </button>
                                     <button
                                         onClick={handleCancelEdit}
-                                        className="w-full bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-times mr-2"></i>
                                         Cancel
                                     </button>
@@ -561,7 +561,7 @@ export default function LeadProfile() {
                                 <>
                                     <button
                                         onClick={handleEditLead}
-                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-edit mr-2"></i>
                                         Edit Lead
                                     </button>
@@ -574,7 +574,7 @@ export default function LeadProfile() {
                                                 alert('No phone number available for this lead');
                                             }
                                         }}
-                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fab fa-whatsapp mr-2"></i>
                                         Whatsapp
                                     </button>
@@ -586,7 +586,7 @@ export default function LeadProfile() {
                                                 alert('No email address available for this lead');
                                             }
                                         }}
-                                        className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-envelope mr-2"></i>
                                         Send Email
                                     </button>

@@ -12,6 +12,7 @@ interface OrganizationToken {
 }
 
 export default function OrganizationTokens() {
+  
   const { data: profile } = useProfile();
   const [organizations, setOrganizations] = useState<OrganizationToken[]>([]);
   const [loading, setLoading] = useState(true);
@@ -259,7 +260,7 @@ Example Integration:
                           <>
                             <button
                               onClick={() => copyIntegrationDetails(org)}
-                              className="bg-blue-500 text-white px-3 py-1 rounded text-xs hover:bg-blue-600 transition-colors"
+                              className="bg-blue-500 text-white px-3 py-1 rounded text-xs hover:bg-blue-600 transition-colors cursor-pointer"
                               title="Copy Integration Details"
                             >
                               <i className="fas fa-copy mr-1"></i>
@@ -267,7 +268,7 @@ Example Integration:
                             </button>
                             <button
                               onClick={() => regenerateToken(org.id, org.name)}
-                              className="bg-yellow-500 text-white px-3 py-1 rounded text-xs hover:bg-yellow-600 transition-colors"
+                              className="bg-yellow-500 text-white px-3 py-1 rounded text-xs hover:bg-yellow-600 transition-colors cursor-pointer"
                               title="Regenerate Token"
                             >
                               <i className="fas fa-sync mr-1"></i>
@@ -278,7 +279,7 @@ Example Integration:
                           <button
                             onClick={() => generateToken(org.id, org.name)}
                             disabled={generating === org.id}
-                            className="bg-green-500 text-white px-3 py-1 rounded text-xs hover:bg-green-600 transition-colors disabled:opacity-50"
+                            className="bg-green-500 text-white px-3 py-1 rounded text-xs hover:bg-green-600 transition-colors disabled:opacity-50 cursor-pointer"
                             title="Generate Token"
                           >
                             {generating === org.id ? (

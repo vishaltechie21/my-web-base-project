@@ -269,7 +269,7 @@ export default function ImportLeads() {
           >
             <p className="text-slate-600 mb-4">Drag and drop your file here.</p>
             <div className="text-slate-400 text-sm mb-4">- or -</div>
-            <button className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors">
+            <button className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors cursor-pointer">
               Browse
             </button>
             <input
@@ -363,19 +363,19 @@ export default function ImportLeads() {
 
       {/* Footer */}
       <div className="flex justify-end gap-4 mt-8 max-w-6xl mx-auto">
-        <button className="px-6 py-2 border border-slate-300 text-slate-700 rounded-md hover:bg-slate-50 transition-colors">
+        <button className="px-6 py-2 border border-slate-300 text-slate-700 rounded-md hover:bg-slate-50 transition-colors cursor-pointer">
           Cancel
         </button>
         <div className="flex items-center gap-4">
           <button 
-            className="px-6 py-2 bg-slate-600 text-white rounded-md hover:bg-slate-700 transition-colors"
+            className="px-6 py-2 bg-slate-600 text-white rounded-md hover:bg-slate-700 transition-colors cursor-pointer"
             onClick={async () => { await parseSelectedFile() }}
             disabled={!selectedFile}
           >
             Preview
           </button>
           <button 
-            className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
+            className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 cursor-pointer"
             onClick={handleImport}
             disabled={!selectedFile || isImporting}
           >

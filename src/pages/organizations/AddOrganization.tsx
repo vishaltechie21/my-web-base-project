@@ -365,7 +365,7 @@ export default function AddOrganization() {
                 <button 
                   onClick={() => setStep(2)} 
                   disabled={!canContinueFromStep1()}
-                  className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
                 >
                   <i className="fas fa-arrow-right mr-2"></i>
                   Continue to Permissions
@@ -443,7 +443,7 @@ export default function AddOrganization() {
                 <button 
                   onClick={() => setStep(3)} 
                   disabled={!canContinueFromStep2()}
-                  className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
                 >
                   <i className="fas fa-arrow-right mr-2"></i>
                   Continue to Team Structure
@@ -483,7 +483,7 @@ export default function AddOrganization() {
                     <p className="text-gray-600 mb-4">Add Sub Admins to create your team structure</p>
                     <button 
                       onClick={addSubAdminRow}
-                      className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors duration-200"
+                      className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors duration-200 cursor-pointer"
                     >
                       <i className="fas fa-plus mr-2"></i>
                       Add First Sub Admin
@@ -505,7 +505,7 @@ export default function AddOrganization() {
                       </div>
                       <button 
                         onClick={() => removeSubAdminRow(s.id)}
-                        className="px-3 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors duration-200"
+                        className="px-3 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors duration-200 cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
@@ -582,7 +582,7 @@ export default function AddOrganization() {
                   <button 
                     onClick={() => setStep(4)} 
                     disabled={!canContinueFromStep3()}
-                    className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                    className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
                   >
                     <i className="fas fa-arrow-right mr-2"></i>
                     Review & Create
@@ -700,7 +700,7 @@ export default function AddOrganization() {
                 <button 
                   onClick={handleSubmit} 
                   disabled={submitting || actorRole !== 'administrator'}
-                  className="px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold rounded-xl hover:from-green-700 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  className="px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold rounded-xl hover:from-green-700 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
                 >
                   {submitting ? (
                     <>
@@ -757,7 +757,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     const rows = existing ?? []
     const filled = rows.filter((r) => (r.name?.trim() || r.email?.trim()))
     const blanks = rows.filter((r) => !(r.name?.trim() || r.email?.trim()))
-    let target = [...filled, ...blanks]
+    const target = [...filled, ...blanks]
     const limit = Math.max(0, desiredCount)
     if (limit > target.length) {
       const toAdd = limit - target.length
@@ -807,7 +807,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
         </div>
         <button 
           type="button" 
-          className="px-3 py-2 bg-purple-600 text-white text-sm font-semibold rounded-lg hover:bg-purple-700 transition-colors duration-200"
+          className="px-3 py-2 bg-purple-600 text-white text-sm font-semibold rounded-lg hover:bg-purple-700 transition-colors duration-200 cursor-pointer"
           onClick={addUserRow}
         >
           <i className="fas fa-plus mr-1"></i>
@@ -836,7 +836,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                 </div>
                 <button 
                   type="button" 
-                  className="px-2 py-1 bg-red-600 text-white text-xs font-semibold rounded hover:bg-red-700 transition-colors duration-200"
+                  className="px-2 py-1 bg-red-600 text-white text-xs font-semibold rounded hover:bg-red-700 transition-colors duration-200 cursor-pointer"
                   onClick={() => removeRow(u.id)}
                 >
                   <i className="fas fa-trash"></i>

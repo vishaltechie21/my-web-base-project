@@ -1,5 +1,3 @@
-import type { CrmUserProfile } from '../types/user'
-
 interface SuperAdminMember {
   id: string
   name: string

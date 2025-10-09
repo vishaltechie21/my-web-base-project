@@ -190,7 +190,7 @@ export default function LeadWhatsapp() {
                 <div className="flex items-center mb-6">
                     <button
                         onClick={() => navigate(-1)}
-                        className="mr-4 p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors duration-200"
+                        className="mr-4 p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors duration-200 cursor-pointer"
                     >
                         <i className="fas fa-arrow-left text-xl"></i>
                     </button>
@@ -209,7 +209,7 @@ export default function LeadWhatsapp() {
                 <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg w-fit">
                     <button
                         onClick={() => setActiveTab('template')}
-                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 ${
+                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 cursor-pointer ${
                             activeTab === 'template'
                                 ? 'bg-white text-green-600 shadow-sm'
                                 : 'text-gray-600 hover:text-gray-900'
@@ -220,7 +220,7 @@ export default function LeadWhatsapp() {
                     </button>
                     <button
                         onClick={() => setActiveTab('session')}
-                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 ${
+                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 cursor-pointer ${
                             activeTab === 'session'
                                 ? 'bg-white text-green-600 shadow-sm'
                                 : 'text-gray-600 hover:text-gray-900'
@@ -445,7 +445,7 @@ export default function LeadWhatsapp() {
                                         </>
                                     )}
                                 </button>
-                                <button className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors duration-200 flex items-center justify-center">
+                                <button className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                     <i className="fas fa-download mr-2"></i>
                                     Export Chat
                                 </button>

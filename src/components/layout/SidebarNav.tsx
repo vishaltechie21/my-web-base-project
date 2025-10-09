@@ -7,8 +7,9 @@ function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: Re
     <NavLink
       to={to}
       onClick={onClick}
+      end={to === '/organizations'} // Use exact matching for organizations
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${
+        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 cursor-pointer ${
           isActive 
             ? 'border-primary/30 bg-primary/10 text-primary shadow-sm' 
             : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:border-primary/20 hover:text-primary'

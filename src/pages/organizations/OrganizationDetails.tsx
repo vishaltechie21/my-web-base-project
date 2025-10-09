@@ -550,7 +550,7 @@ export default function OrganizationDetails() {
           <p className="text-gray-600 mb-6">{error || 'Organization not found'}</p>
           <button
             onClick={handleBack}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors cursor-pointer"
           >
             Back to Organizations
           </button>
@@ -576,7 +576,7 @@ export default function OrganizationDetails() {
             <div className="flex items-center space-x-4">
               <button
                 onClick={handleBack}
-                className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                className="p-2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
               >
                 <i className="fas fa-arrow-left text-lg"></i>
               </button>
@@ -644,7 +644,7 @@ export default function OrganizationDetails() {
             </h2>
             <button 
               onClick={() => setShowAddSubAdminModal(true)}
-              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors"
+              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors cursor-pointer"
             >
               <i className="fas fa-plus mr-2"></i>
               Add Sub Admin
@@ -692,7 +692,7 @@ export default function OrganizationDetails() {
                     <div className="flex flex-wrap gap-2">
                       <button 
                         onClick={() => handleViewUsers(subAdmin)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-eye mr-1"></i>
                         View Users
@@ -702,21 +702,21 @@ export default function OrganizationDetails() {
                           setSelectedSubAdminForUser(subAdmin)
                           setShowAddUserModal(true)
                         }}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-green-600 bg-green-50 rounded-md hover:bg-green-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-green-600 bg-green-50 rounded-md hover:bg-green-100 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-plus mr-1"></i>
                         Add User
                       </button>
                       <button 
                         onClick={() => handleEditSubAdmin(subAdmin)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
                         onClick={() => handleDeleteSubAdmin(subAdmin)}
-                        className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors"
+                        className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
@@ -735,7 +735,7 @@ export default function OrganizationDetails() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleCloseUsers}
-                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
                 >
                   <i className="fas fa-arrow-left text-lg"></i>
                 </button>
@@ -789,21 +789,21 @@ export default function OrganizationDetails() {
                     <div className="flex flex-wrap gap-2">
                       <button 
                         onClick={() => handleEditUser(user)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
                         onClick={() => handleAssignLead(user)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-orange-600 bg-orange-50 rounded-md hover:bg-orange-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-orange-600 bg-orange-50 rounded-md hover:bg-orange-100 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-tasks mr-1"></i>
                         Assign Lead
                       </button>
                       <button 
                         onClick={() => handleDeleteUser(user)}
-                        className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors"
+                        className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
@@ -936,7 +936,7 @@ function EditSubAdminModal({
             <h2 className="text-xl font-bold">Edit Sub Admin</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-gray-200 transition-colors cursor-pointer"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -990,7 +990,7 @@ function EditSubAdminModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -1061,7 +1061,7 @@ function EditUserModal({
             <h2 className="text-xl font-bold">Edit User</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-gray-200 transition-colors cursor-pointer"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1115,7 +1115,7 @@ function EditUserModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -1189,7 +1189,7 @@ function AddUserModal({
             </div>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-gray-200 transition-colors cursor-pointer"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1242,7 +1242,7 @@ function AddUserModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -1311,7 +1311,7 @@ function AddSubAdminModal({
             <h2 className="text-xl font-bold">Add Sub Admin</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-gray-200 transition-colors cursor-pointer"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1364,7 +1364,7 @@ function AddSubAdminModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -1396,9 +1396,9 @@ function LeadAssignmentModal({
 }) {
   return (
     <div className="fixed inset-0 bg-gray-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-orange-600 to-orange-700 px-6 py-4 text-white">
+        <div className="bg-gradient-to-r from-orange-600 to-orange-700 px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Assign Lead</h2>
@@ -1406,7 +1406,7 @@ function LeadAssignmentModal({
             </div>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-gray-200 transition-colors cursor-pointer"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1414,7 +1414,7 @@ function LeadAssignmentModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
           {leads.length === 0 ? (
             <div className="text-center py-12">
               <i className="fas fa-tasks text-gray-300 text-4xl mb-4"></i>
@@ -1433,7 +1433,7 @@ function LeadAssignmentModal({
                     </div>
                     <button
                       onClick={() => onAssignLead(lead.id)}
-                      className="px-4 py-2 bg-orange-600 text-white text-sm font-medium rounded-md hover:bg-orange-700 transition-colors"
+                      className="px-4 py-2 bg-orange-600 text-white text-sm font-medium rounded-md hover:bg-orange-700 transition-colors cursor-pointer"
                     >
                       Assign
                     </button>
@@ -1445,7 +1445,7 @@ function LeadAssignmentModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end">
+        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end flex-shrink-0">
           <button
             onClick={onClose}
             className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
