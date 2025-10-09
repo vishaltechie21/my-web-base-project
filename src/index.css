@@ -1,26 +1,66 @@
 @import "tailwindcss";
 
-/* RushClick CRM Color Theme - Warm & Professional */
+/* RushClick CRM Color Theme - Professional */
 @layer base {
   :root {
-    --color-primary: #862dec;
-    --color-primary-dark: #6f1dfd;
-    --color-primary-light: #7f64ce;
-    --color-secondary: #57534e;
-    --color-secondary-dark: #44403c;
-    --color-success: #10b981;
-    --color-warning: #f59e0b;
-    --color-error: #ef4444;
+    /* LinkedIn Primary Blue */
+    --color-primary: #2d5aa0;
+    --color-primary-dark: #1e3f73;
+    --color-primary-light: #4a7bc8;
+    --color-primary-50: #f0f4f9;
+    --color-primary-100: #d6e2f0;
+    --color-primary-200: #b3c9e1;
+    --color-primary-300: #8fb0d2;
+    --color-primary-400: #6b97c3;
+    --color-primary-500: #2d5aa0;
+    --color-primary-600: #264a8a;
+    --color-primary-700: #1e3f73;
+    --color-primary-800: #16345c;
+    --color-primary-900: #0e2945;
+    
+    /* LinkedIn Secondary Colors */
+    --color-secondary: #666666;
+    --color-secondary-dark: #4d4d4d;
+    --color-secondary-light: #999999;
+    
+    /* LinkedIn Success (Green) */
+    --color-success: #057642;
+    --color-success-light: #e6f7ed;
+    
+    /* LinkedIn Warning (Orange) */
+    --color-warning: #e37b00;
+    --color-warning-light: #fef3e6;
+    
+    /* LinkedIn Error (Red) */
+    --color-error: #d32f2f;
+    --color-error-light: #fce8e8;
+    
+    /* LinkedIn Info (Blue) */
     --color-info: #0ea5e9;
-    --color-text-primary: #1e293b;
-    --color-text-secondary: #64748b;
-    --color-background: #f8fafc;
+    --color-info-light: #e0f2fe;
+    
+    /* LinkedIn Neutral Colors */
+    --color-gray-50: #f8f9fa;
+    --color-gray-100: #e9ecef;
+    --color-gray-200: #dee2e6;
+    --color-gray-300: #ced4da;
+    --color-gray-400: #adb5bd;
+    --color-gray-500: #6c757d;
+    --color-gray-600: #495057;
+    --color-gray-700: #343a40;
+    --color-gray-800: #212529;
+    --color-gray-900: #1a1d20;
+    
+    /* Text Colors */
+    --color-text-primary: #1a1d20;
+    --color-text-secondary: #495057;
+    --color-background: #f8f9fa;
     --color-background-secondary: #ffffff;
   }
 }
 
 @layer utilities {
-  /* Primary Colors */
+  /* Primary Colors - Blue */
   .bg-primary {
     background-color: var(--color-primary);
   }
@@ -30,6 +70,37 @@
   .bg-primary-light {
     background-color: var(--color-primary-light);
   }
+  .bg-primary-50 {
+    background-color: var(--color-primary-50);
+  }
+  .bg-primary-100 {
+    background-color: var(--color-primary-100);
+  }
+  .bg-primary-200 {
+    background-color: var(--color-primary-200);
+  }
+  .bg-primary-300 {
+    background-color: var(--color-primary-300);
+  }
+  .bg-primary-400 {
+    background-color: var(--color-primary-400);
+  }
+  .bg-primary-500 {
+    background-color: var(--color-primary-500);
+  }
+  .bg-primary-600 {
+    background-color: var(--color-primary-600);
+  }
+  .bg-primary-700 {
+    background-color: var(--color-primary-700);
+  }
+  .bg-primary-800 {
+    background-color: var(--color-primary-800);
+  }
+  .bg-primary-900 {
+    background-color: var(--color-primary-900);
+  }
+  
   .text-primary {
     color: var(--color-primary);
   }
@@ -39,11 +110,37 @@
   .text-primary-light {
     color: var(--color-primary-light);
   }
+  .text-primary-500 {
+    color: var(--color-primary-500);
+  }
+  .text-primary-600 {
+    color: var(--color-primary-600);
+  }
+  .text-primary-700 {
+    color: var(--color-primary-700);
+  }
+  
   .border-primary {
     border-color: var(--color-primary);
   }
+  .border-primary-200 {
+    border-color: var(--color-primary-200);
+  }
+  .border-primary-300 {
+    border-color: var(--color-primary-300);
+  }
+  
   .hover\:bg-primary-dark:hover {
     background-color: var(--color-primary-dark);
+  }
+  .hover\:bg-primary-600:hover {
+    background-color: var(--color-primary-600);
+  }
+  .hover\:bg-primary-700:hover {
+    background-color: var(--color-primary-700);
+  }
+  .hover\:text-primary-700:hover {
+    color: var(--color-primary-700);
   }
   
   /* Gradients */
@@ -57,12 +154,15 @@
     background: linear-gradient(to right, var(--color-primary), var(--color-primary-dark), var(--color-primary-dark));
   }
   
-  /* Secondary Colors */
+  /* Secondary Colors - Gray */
   .bg-secondary {
     background-color: var(--color-secondary);
   }
   .bg-secondary-dark {
     background-color: var(--color-secondary-dark);
+  }
+  .bg-secondary-light {
+    background-color: var(--color-secondary-light);
   }
   .text-secondary {
     color: var(--color-secondary);
@@ -70,8 +170,11 @@
   .text-secondary-dark {
     color: var(--color-secondary-dark);
   }
+  .text-secondary-light {
+    color: var(--color-secondary-light);
+  }
   
-  /* Success Colors */
+  /* Success Colors - Green */
   .bg-success {
     background-color: var(--color-success);
   }
@@ -79,13 +182,13 @@
     color: var(--color-success);
   }
   .bg-success-light {
-    background-color: rgba(16, 185, 129, 0.1);
+    background-color: var(--color-success-light);
   }
   .text-success-dark {
-    color: rgba(16, 185, 129, 0.8);
+    color: var(--color-success);
   }
   
-  /* Error Colors */
+  /* Error Colors - Red */
   .bg-error {
     background-color: var(--color-error);
   }
@@ -93,26 +196,116 @@
     color: var(--color-error);
   }
   .bg-error-light {
-    background-color: rgba(239, 68, 68, 0.1);
+    background-color: var(--color-error-light);
   }
   .text-error-dark {
-    color: rgba(239, 68, 68, 0.8);
+    color: var(--color-error);
   }
   
-  /* Warning Colors */
+  /* Warning Colors - Orange */
   .bg-warning {
     background-color: var(--color-warning);
   }
   .text-warning {
     color: var(--color-warning);
   }
+  .bg-warning-light {
+    background-color: var(--color-warning-light);
+  }
   
-  /* Info Colors */
+  /* Info Colors - Blue */
   .bg-info {
     background-color: var(--color-info);
   }
   .text-info {
     color: var(--color-info);
+  }
+  .bg-info-light {
+    background-color: var(--color-info-light);
+  }
+  
+  /* Neutral Colors */
+  .bg-gray-50 {
+    background-color: var(--color-gray-50);
+  }
+  .bg-gray-100 {
+    background-color: var(--color-gray-100);
+  }
+  .bg-gray-200 {
+    background-color: var(--color-gray-200);
+  }
+  .bg-gray-300 {
+    background-color: var(--color-gray-300);
+  }
+  .bg-gray-400 {
+    background-color: var(--color-gray-400);
+  }
+  .bg-gray-500 {
+    background-color: var(--color-gray-500);
+  }
+  .bg-gray-600 {
+    background-color: var(--color-gray-600);
+  }
+  .bg-gray-700 {
+    background-color: var(--color-gray-700);
+  }
+  .bg-gray-800 {
+    background-color: var(--color-gray-800);
+  }
+  .bg-gray-900 {
+    background-color: var(--color-gray-900);
+  }
+  
+  .text-gray-50 {
+    color: var(--color-gray-50);
+  }
+  .text-gray-100 {
+    color: var(--color-gray-100);
+  }
+  .text-gray-200 {
+    color: var(--color-gray-200);
+  }
+  .text-gray-300 {
+    color: var(--color-gray-300);
+  }
+  .text-gray-400 {
+    color: var(--color-gray-400);
+  }
+  .text-gray-500 {
+    color: var(--color-gray-500);
+  }
+  .text-gray-600 {
+    color: var(--color-gray-600);
+  }
+  .text-gray-700 {
+    color: var(--color-gray-700);
+  }
+  .text-gray-800 {
+    color: var(--color-gray-800);
+  }
+  .text-gray-900 {
+    color: var(--color-gray-900);
+  }
+  
+  .border-gray-200 {
+    border-color: var(--color-gray-200);
+  }
+  .border-gray-300 {
+    border-color: var(--color-gray-300);
+  }
+  
+  /* LinkedIn Chart Colors */
+  .bg-chart-blue {
+    background-color: var(--color-primary-500);
+  }
+  .bg-chart-green {
+    background-color: var(--color-success);
+  }
+  .bg-chart-orange {
+    background-color: var(--color-warning);
+  }
+  .bg-chart-purple {
+    background-color: #7c3aed;
   }
   
   /* Background Colors */
@@ -145,6 +338,12 @@
   }
   .hover\:text-primary-dark:hover {
     color: var(--color-primary-dark);
+  }
+  .hover\:bg-primary-100:hover {
+    background-color: var(--color-primary-100);
+  }
+  .hover\:bg-primary-200:hover {
+    background-color: var(--color-primary-200);
   }
 }
 
