@@ -78,27 +78,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     }
   };
 
-  const testNotification = async () => {
-    if (!user?.id) return;
-    
-    try {
-      console.log('🔧 Creating test notification for current user:', user.id);
-      
-      // Create notification entry in database for the current logged-in user
-      // This will trigger the webhook which sends the push notification
-      const notification = await NotificationService.createTestNotification(user.id);
-      console.log('✅ Test notification created:', notification);
-      
-      alert('Test notification created! Check your device for the push notification.');
-      
-      // Reload notifications to show the new one
-      loadNotifications();
-    } catch (error) {
-      console.error('❌ Failed to send test notification:', error);
-      alert(`Failed to send test notification: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  };
-
   return (
     <div className={`relative ${className}`}>
       {/* Notification Bell Icon */}

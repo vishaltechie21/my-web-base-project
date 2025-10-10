@@ -117,7 +117,7 @@ export default function AddOrganization() {
           id: superAdminId,
           name: superAdmin.name,
           email: superAdmin.email,
-          role: 'super_admin',
+          role: 'organization',
           parent_id: actorId,
           organization_id: superAdminId,
           status: 'active',
@@ -141,7 +141,7 @@ export default function AddOrganization() {
             id: subId,
             name: s.name,
             email: s.email,
-            role: 'sub_admin',
+            role: 'manager',
             parent_id: superAdminId,
             organization_id: superAdminId,
             status: 'active',
@@ -163,7 +163,7 @@ export default function AddOrganization() {
               id: crypto.randomUUID(),
               name: u.name,
               email: u.email,
-              role: 'user',
+              role: 'agent',
               parent_id: subId,
               organization_id: superAdminId,
               status: 'active',
@@ -184,7 +184,7 @@ export default function AddOrganization() {
               id: crypto.randomUUID(),
               name: `${s.name} User ${i + 1}`,
               email: `${s.email.split('@')[0]}+user${Date.now().toString().slice(-4)}${i + 1}@${s.email.split('@')[1]}`,
-              role: 'user',
+              role: 'agent',
               parent_id: subId,
               organization_id: superAdminId,
               status: 'active',
@@ -757,7 +757,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     const rows = existing ?? []
     const filled = rows.filter((r) => (r.name?.trim() || r.email?.trim()))
     const blanks = rows.filter((r) => !(r.name?.trim() || r.email?.trim()))
-    let target = [...filled, ...blanks]
+    const target = [...filled, ...blanks]
     const limit = Math.max(0, desiredCount)
     if (limit > target.length) {
       const toAdd = limit - target.length

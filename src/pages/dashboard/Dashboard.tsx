@@ -207,22 +207,11 @@ export default function Dashboard() {
   )
 }
 
-function StatCard({ title, value, icon, gradient }: { 
+function StatCard({ title, value, icon }: { 
   title: string
   value: string
   icon: string
-  gradient: string
 }) {
-  const getGradientClass = (gradient: string) => {
-    switch (gradient) {
-      case 'primary': return 'bg-gradient-primary'
-      case 'primary-light': return 'bg-gradient-primary-light'
-      case 'success': return 'bg-success'
-      case 'info': return 'bg-info'
-      case 'warning': return 'bg-warning'
-      default: return 'bg-gradient-primary'
-    }
-  }
 
   return (
     <div className="bg-white p-6 rounded-lg shadow-lg border">
@@ -463,85 +452,81 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Total Organizations" 
             value={metrics.deals.total.toLocaleString()} 
             icon="🏢"
-            gradient="info"
           />
           <StatCard 
             title="Total Sub Admins" 
             value={metrics.revenue.total.toLocaleString()} 
             icon="👨‍💼"
-            gradient="success"
           />
           <StatCard 
             title="Total Users" 
             value={metrics.activities.total.toLocaleString()} 
             icon="👥"
-            gradient="primary"
           />
           <StatCard 
             title="Total Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="📊"
-            gradient="warning"
           />
         </>
       )
     
-    case 'super_admin':
+    case 'organization':
       return (
         <>
           <StatCard 
             title="Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="👥"
-            gradient="info"
+            
           />
           <StatCard 
             title="Deals" 
             value={metrics.deals.total.toLocaleString()} 
             icon="🤝"
-            gradient="success"
+            
           />
           <StatCard 
             title="Revenue" 
             value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
             icon="💰"
-            gradient="primary"
+            
           />
           <StatCard 
             title="Activities" 
             value={metrics.activities.total.toLocaleString()} 
             icon="⚡"
-            gradient="warning"
+            
           />
         </>
       )
     
-    case 'sub_admin':
+    case 'manager':
       return (
         <>
           <StatCard 
             title="Team Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="👥"
-            gradient="info"
+            
           />
           <StatCard 
             title="Team Deals" 
             value={metrics.deals.total.toLocaleString()} 
             icon="🤝"
-            gradient="success"
+            
           />
           <StatCard 
             title="Team Revenue" 
             value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
             icon="💰"
-            gradient="primary"
+            
           />
           <StatCard 
             title="Team Activities" 
             value={metrics.activities.total.toLocaleString()} 
             icon="⚡"
-            gradient="warning"
+            
           />
         </>
       )
@@ -554,25 +539,25 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="My Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="👥"
-            gradient="info"
+            
           />
           <StatCard 
             title="My Deals" 
             value={metrics.deals.total.toLocaleString()} 
             icon="🤝"
-            gradient="success"
+            
           />
           <StatCard 
             title="My Revenue" 
             value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
             icon="💰"
-            gradient="primary"
+            
           />
           <StatCard 
             title="My Activities" 
             value={metrics.activities.total.toLocaleString()} 
             icon="⚡"
-            gradient="warning"
+            
           />
         </>
       )
@@ -584,7 +569,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
     case 'administrator':
       return null
     
-    case 'super_admin':
+    case 'organization':
       return (
         <>
           {/* Team Overview for Super Admin */}
@@ -627,7 +612,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
         </>
       )
     
-    case 'sub_admin':
+    case 'manager':
       return (
         <>
           {/* Team Members for Sub Admin */}

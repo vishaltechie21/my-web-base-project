@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
-import type { CrmUserProfile, SuperAdminPermission } from '../../types/user'
+import type { CrmUserProfile } from '../../types/user'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -43,7 +43,7 @@ export default function OrganizationDetails() {
         .from('users')
         .select('*')
         .eq('id', id)
-        .eq('role', 'super_admin')
+        .eq('role', 'organization')
         .single()
 
       if (orgError) throw orgError
@@ -56,7 +56,7 @@ export default function OrganizationDetails() {
         .from('users')
         .select('*')
         .eq('organization_id', id)
-        .eq('role', 'sub_admin')
+        .eq('role', 'manager')
 
       if (subAdminError) throw subAdminError
       setSubAdmins(subAdminData || [])
@@ -86,7 +86,7 @@ export default function OrganizationDetails() {
         .from('users')
         .select('*')
         .eq('parent_id', subAdmin.id)
-        .eq('role', 'user')
+        .eq('role', 'agent')
 
       if (userError) throw userError
       setUsers(userData || [])
@@ -144,7 +144,7 @@ export default function OrganizationDetails() {
         .insert({
           name: subAdminData.name,
           email: subAdminData.email,
-          role: 'sub_admin',
+          role: 'manager',
           parent_id: organization.id,
           organization_id: organization.id,
           status: 'active',
@@ -275,7 +275,7 @@ export default function OrganizationDetails() {
         .insert({
           name: userData.name,
           email: userData.email,
-          role: 'user',
+          role: 'agent',
           parent_id: selectedSubAdminForUser.id,
           organization_id: organization?.id,
           status: 'active',

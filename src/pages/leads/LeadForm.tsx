@@ -271,7 +271,7 @@ const LeadForm: React.FC = () => {
       twitter: form.twitter || null,
       mobile: form.mobile || null,
       website: form.website || null,
-      organization_id: me?.role === 'super_admin' ? me.id : me?.organization_id || null,
+      organization_id: me?.role === 'organization' ? me.id : me?.organization_id || null,
       assigned_to: null,
     };
 

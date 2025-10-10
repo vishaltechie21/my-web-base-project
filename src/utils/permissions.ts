@@ -1,26 +1,26 @@
-import type { SuperAdminPermission, CrmUserProfile } from '../types/user'
+import type { OrganizationPermission, CrmUserProfile } from '../types/user'
 
 // Permission descriptions for UI
-export const PERMISSION_DESCRIPTIONS: Record<SuperAdminPermission, string> = {
+export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   block_unblock_users: 'Block or unblock users in the organization',
-  block_unblock_sub_admins: 'Block or unblock Sub Admins in the organization',
-  assign_leads: 'Assign leads to Sub Admins and Users',
+  block_unblock_managers: 'Block or unblock Managers in the organization',
+  assign_leads: 'Assign leads to Managers and Agents',
   view_analytics: 'View organization analytics and reports',
   export_data: 'Export data and reports',
-  manage_sub_admins: 'Manage Sub Admin settings and profiles',
-  manage_users: 'Manage User settings and profiles',
+  manage_managers: 'Manage Manager settings and profiles',
+  manage_agents: 'Manage Agent settings and profiles',
   view_leads: 'View all leads in the organization'
 }
 
 // Check if user has specific permission
-export function hasPermission(user: CrmUserProfile | null, permission: SuperAdminPermission): boolean {
+export function hasPermission(user: CrmUserProfile | null, permission: OrganizationPermission): boolean {
   if (!user) return false
   
   // Administrator has all permissions
   if (user.role === 'administrator') return true
   
-  // Super Admin needs explicit permission
-  if (user.role === 'super_admin') {
+  // Organization needs explicit permission
+  if (user.role === 'organization') {
     return user.permissions?.includes(permission) ?? false
   }
   
@@ -29,32 +29,32 @@ export function hasPermission(user: CrmUserProfile | null, permission: SuperAdmi
 }
 
 // Check if user can perform action
-export function canPerformAction(user: CrmUserProfile | null, action: SuperAdminPermission): boolean {
+export function canPerformAction(user: CrmUserProfile | null, action: OrganizationPermission): boolean {
   return hasPermission(user, action)
 }
 
-// Get available permissions for Super Admin
-export function getAvailablePermissions(): SuperAdminPermission[] {
+// Get available permissions for Organization
+export function getAvailablePermissions(): OrganizationPermission[] {
   return [
     'block_unblock_users',
-    'block_unblock_sub_admins',
+    'block_unblock_managers',
     'assign_leads',
     'view_analytics',
     'export_data',
-    'manage_sub_admins',
-    'manage_users',
+    'manage_managers',
+    'manage_agents',
     'view_leads'
   ]
 }
 
 // Validate permissions array
-export function validatePermissions(permissions: string[]): SuperAdminPermission[] {
-  const validPermissions: SuperAdminPermission[] = []
+export function validatePermissions(permissions: string[]): OrganizationPermission[] {
+  const validPermissions: OrganizationPermission[] = []
   const availablePermissions = getAvailablePermissions()
   
   for (const permission of permissions) {
-    if (availablePermissions.includes(permission as SuperAdminPermission)) {
-      validPermissions.push(permission as SuperAdminPermission)
+    if (availablePermissions.includes(permission as OrganizationPermission)) {
+      validPermissions.push(permission as OrganizationPermission)
     }
   }
   
@@ -68,12 +68,12 @@ export function formatRoleLabel(role: CrmUserProfile['role'] | null): string {
   switch (role) {
     case 'administrator':
       return 'Administrator'
-    case 'super_admin':
-      return 'Super Admin'
-    case 'sub_admin':
-      return 'Sub Admin'
-    case 'user':
-      return 'User'
+    case 'organization':
+      return 'Organization'
+    case 'manager':
+      return 'Manager'
+    case 'agent':
+      return 'Agent'
     default:
       return 'Unknown'
   }

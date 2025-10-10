@@ -36,7 +36,7 @@ export default function LeadProfile() {
                 } else {
                     setLead(data)
                 }
-            } catch (err) {
+            } catch {
                 setError('Failed to fetch lead data')
             } finally {
                 setLoading(false)

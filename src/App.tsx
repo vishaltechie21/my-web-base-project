@@ -14,14 +14,14 @@ import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
-import SuperAdminDashboard from './pages/dashboard/SuperAdminDashboard'
+import OrganizationDashboard from './pages/dashboard/OrganizationDashboard'
 
 import './App.css'
 import CreateLead from './pages/leads/CreateLead'
 import LeadForm from './pages/leads/LeadForm'
 import ImportLeads from './pages/leads/ImportLeads'
-import SubAdmins from './pages/user-management/SubAdmins'
-import Users from './pages/user-management/Users'
+import Managers from './pages/user-management/SubAdmins'
+import Agents from './pages/user-management/Users'
 import Integrations from './pages/integrations/Integrations'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
@@ -53,19 +53,19 @@ export default function App() {
                 <Route path="/organizations/new" element={<AddOrganization />} />
                 <Route path="/organizations/:id" element={<OrganizationDetails />} />
                 <Route path="/organizations/tokens" element={<OrganizationTokens />} />
-                <Route path="/super-admin-dashboard" element={<SuperAdminDashboard />} />
+                <Route path="/organization-dashboard" element={<OrganizationDashboard />} />
                 <Route path="/leads/new" element={
-                  <RoleGuard allowedRoles={['super_admin', 'sub_admin', 'user']}>
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <CreateLead />
                   </RoleGuard>
                 } />
                 <Route path="/leads/create-form" element={
-                  <RoleGuard allowedRoles={['super_admin', 'sub_admin', 'user']}>
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <LeadForm />
                   </RoleGuard>
                 } />
                 <Route path="/leads/import" element={
-                  <RoleGuard allowedRoles={['super_admin', 'sub_admin', 'user']}>
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <ImportLeads />
                   </RoleGuard>
                 } />
@@ -74,8 +74,8 @@ export default function App() {
                 <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />
                 <Route path="/integrations/linkedin-ads/callback" element={<LinkedInAdsCallback />} />
                 <Route path="/integrations/x-ads/callback" element={<XAdsCallback />} />
-                <Route path="/user-management/sub-admins" element={<SubAdmins />} />
-                <Route path="/user-management/users" element={<Users />} />
+                <Route path="/user-management/managers" element={<Managers />} />
+                <Route path="/user-management/agents" element={<Agents />} />
               </Route>
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

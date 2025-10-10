@@ -117,12 +117,12 @@ export class DashboardService {
     switch (this.user?.role) {
       case 'administrator':
         return await this.getAdministratorMetrics()
-      case 'super_admin':
-        return await this.getSuperAdminMetrics()
-      case 'sub_admin':
-        return await this.getSubAdminMetrics()
-      case 'user':
-        return await this.getUserMetrics()
+      case 'organization':
+        return await this.getOrganizationMetrics()
+      case 'manager':
+        return await this.getManagerMetrics()
+      case 'agent':
+        return await this.getAgentMetrics()
       default:
         return this.getDefaultMetrics()
     }
@@ -141,23 +141,23 @@ export class DashboardService {
       .from('leads')
       .select('id, created_at, status, organization_id')
 
-    // Get all organizations (super_admins)
+    // Get all organizations
     const { data: organizations, error: orgError } = await supabase
       .from('users')
       .select('id, created_at')
-      .eq('role', 'super_admin')
+      .eq('role', 'organization')
 
-    // Get all sub_admins
+    // Get all managers
     const { data: subAdmins, error: subAdminError } = await supabase
       .from('users')
       .select('id, created_at')
-      .eq('role', 'sub_admin')
+      .eq('role', 'manager')
 
     // Get all users
     const { data: users, error: usersError } = await supabase
       .from('users')
       .select('id, created_at')
-      .eq('role', 'user')
+      .eq('role', 'agent')
 
     if (leadsError || orgError || subAdminError || usersError) {
       console.error('Error fetching administrator metrics:', { leadsError, orgError, subAdminError, usersError })
@@ -169,22 +169,10 @@ export class DashboardService {
     const subAdminsList = subAdmins || []
     const usersList = users || []
     
-    // Calculate current month leads
-    const currentMonthLeads = leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
-    }).length
-
     // Calculate last month leads
     const lastMonthLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
-    }).length
-
-    // Calculate current month organizations
-    const currentMonthOrgs = orgs.filter(org => {
-      const createdAt = new Date(org.created_at)
-      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
     }).length
 
     // Calculate last month organizations
@@ -193,22 +181,10 @@ export class DashboardService {
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
-    // Calculate current month sub_admins
-    const currentMonthSubAdmins = subAdminsList.filter(subAdmin => {
-      const createdAt = new Date(subAdmin.created_at)
-      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
-    }).length
-
-    // Calculate last month sub_admins
+    // Calculate last month managers
     const lastMonthSubAdmins = subAdminsList.filter(subAdmin => {
       const createdAt = new Date(subAdmin.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
-    }).length
-
-    // Calculate current month users
-    const currentMonthUsers = usersList.filter(user => {
-      const createdAt = new Date(user.created_at)
-      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
     }).length
 
     // Calculate last month users
@@ -226,9 +202,9 @@ export class DashboardService {
   }
 
   /**
-   * Super Admin metrics - Organization level data
+   * Organization metrics - Organization level data
    */
-  private async getSuperAdminMetrics(): Promise<DashboardMetrics> {
+  private async getOrganizationMetrics(): Promise<DashboardMetrics> {
     // Get leads for this organization
     const leadsQuery = this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
@@ -287,9 +263,9 @@ export class DashboardService {
   }
 
   /**
-   * Sub Admin metrics - Team level data
+   * Manager metrics - Team level data
    */
-  private async getSubAdminMetrics(): Promise<DashboardMetrics> {
+  private async getManagerMetrics(): Promise<DashboardMetrics> {
     // Get team members under this sub admin
     const { data: teamMembers, error: teamError } = await supabase
       .from('users')
@@ -301,8 +277,6 @@ export class DashboardService {
       return this.getDefaultMetrics()
     }
 
-    const teamIds = teamMembers?.map(member => member.id) || []
-    
     // Get leads assigned to team members (this would need a proper assignment system)
     const leadsQuery = this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
@@ -357,9 +331,9 @@ export class DashboardService {
   }
 
   /**
-   * User metrics - Personal level data
+   * Agent metrics - Personal level data
    */
-  private async getUserMetrics(): Promise<DashboardMetrics> {
+  private async getAgentMetrics(): Promise<DashboardMetrics> {
     // Get leads assigned to this user (this would need a proper assignment system)
     const leadsQuery = this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
@@ -499,23 +473,23 @@ export class DashboardService {
    * Get team members based on user role
    */
   private async getTeamMembers(): Promise<UserRow[] | undefined> {
-    if (this.user?.role === 'user') {
-      return undefined // Users don't see team members
+    if (this.user?.role === 'agent') {
+      return undefined // Agents don't see team members
     }
 
     let query = supabase.from('users').select('*')
 
     switch (this.user?.role) {
       case 'administrator':
-        // Administrator sees Super Admins (organizations) only
-        query = query.eq('role', 'super_admin')
+        // Administrator sees Organizations only
+        query = query.eq('role', 'organization')
         break
-      case 'super_admin':
-        // Super Admin sees users in their organization
+      case 'organization':
+        // Organization sees users in their organization
         query = query.eq('organization_id', this.user.id)
         break
-      case 'sub_admin':
-        // Sub Admin sees users under them
+      case 'manager':
+        // Manager sees users under them
         query = query.eq('parent_id', this.user.id)
         break
       default:
@@ -542,16 +516,16 @@ export class DashboardService {
       case 'administrator':
         // Administrator sees all leads
         break
-      case 'super_admin':
-        // Super Admin sees leads in their organization
+      case 'organization':
+        // Organization sees leads in their organization
         query.eq('organization_id', this.user.id)
         break
-      case 'sub_admin':
-        // Sub Admin sees leads in their organization
+      case 'manager':
+        // Manager sees leads in their organization
         query.eq('organization_id', this.user.organization_id)
         break
-      case 'user':
-        // User sees leads in their organization
+      case 'agent':
+        // Agent sees leads in their organization
         query.eq('organization_id', this.user.organization_id)
         break
     }
@@ -631,7 +605,7 @@ export class DashboardService {
         const { data: orgs } = await supabase
           .from('users')
           .select('id')
-          .eq('role', 'super_admin')
+          .eq('role', 'organization')
           .gte('created_at', monthStart.toISOString())
           .lte('created_at', monthEnd.toISOString())
 
@@ -639,7 +613,7 @@ export class DashboardService {
         const { data: subAdmins } = await supabase
           .from('users')
           .select('id')
-          .eq('role', 'sub_admin')
+          .eq('role', 'manager')
           .gte('created_at', monthStart.toISOString())
           .lte('created_at', monthEnd.toISOString())
 
@@ -647,7 +621,7 @@ export class DashboardService {
         const { data: users } = await supabase
           .from('users')
           .select('id')
-          .eq('role', 'user')
+          .eq('role', 'agent')
           .gte('created_at', monthStart.toISOString())
           .lte('created_at', monthEnd.toISOString())
 
