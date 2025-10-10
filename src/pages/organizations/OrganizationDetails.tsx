@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
+import type { Database } from '../../../supabase/types/database.types'
+type Lead = Database['public']['Tables']['leads']['Row']
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -24,7 +26,7 @@ export default function OrganizationDetails() {
   const [selectedManagerForUser, setSelectedManagerForUser] = useState<CrmUserProfile | null>(null)
   const [selectedManagerForEdit, setSelectedManagerForEdit] = useState<CrmUserProfile | null>(null)
   const [selectedUserForEdit, setSelectedUserForEdit] = useState<CrmUserProfile | null>(null)
-  const [leads, setLeads] = useState<any[]>([])
+  const [leads, setLeads] = useState<Lead[]>([])
   const [userLeadCounts, setUserLeadCounts] = useState<Record<string, number>>({})
 
   useEffect(() => {
@@ -51,17 +53,17 @@ export default function OrganizationDetails() {
 
       setOrganization(orgData)
 
-      // Fetch sub-admins
-      const { data: subAdminData, error: subAdminError } = await supabase
+      // Fetch managers
+      const { data: managerData, error: managerError } = await supabase
         .from('users')
         .select('*')
         .eq('organization_id', id)
         .eq('role', 'manager')
 
-      if (subAdminError) throw subAdminError
-      setSubAdmins(subAdminData || [])
+      if (managerError) throw managerError
+      setManagers(managerData || [])
 
-      // Don't fetch all users initially - fetch them on demand when viewing a sub-admin
+      // Don't fetch all users initially - fetch them on demand when viewing a manager
       setUsers([])
 
     } catch (err) {
@@ -76,16 +78,16 @@ export default function OrganizationDetails() {
     navigate('/organizations')
   }
 
-  const handleViewUsers = async (subAdmin: CrmUserProfile) => {
-    setSelectedSubAdmin(subAdmin)
+  const handleViewUsers = async (manager: CrmUserProfile) => {
+    setSelectedManager(manager)
     setShowUsers(true)
     
     try {
-      // Fetch users for this specific sub-admin
+      // Fetch users for this specific manager
       const { data: userData, error: userError } = await supabase
         .from('users')
         .select('*')
-        .eq('parent_id', subAdmin.id)
+        .eq('parent_id', manager.id)
         .eq('role', 'agent')
 
       if (userError) throw userError
@@ -126,24 +128,24 @@ export default function OrganizationDetails() {
 
   const handleCloseUsers = () => {
     setShowUsers(false)
-    setSelectedSubAdmin(null)
+    setSelectedManager(null)
     setUsers([])
     setUserLeadCounts({})
   }
 
   // Create Manager
-  const handleCreateSubAdmin = async (subAdminData: { name: string; email: string; password: string }) => {
+  const handleCreateManager = async (managerData: { name: string; email: string; password: string }) => {
     if (!organization) return
 
     try {
       // Hash the password using a simple hash function
-      const hashedPassword = await hashPassword(subAdminData.password)
+      const hashedPassword = await hashPassword(managerData.password)
 
       const { error } = await supabase
         .from('users')
         .insert({
-          name: subAdminData.name,
-          email: subAdminData.email,
+          name: managerData.name,
+          email: managerData.email,
           role: 'manager',
           parent_id: organization.id,
           organization_id: organization.id,
@@ -153,7 +155,7 @@ export default function OrganizationDetails() {
 
       if (error) throw error
 
-      // Refresh sub-admins list
+      // Refresh managers list
       await fetchOrganizationDetails()
 
       // Success message
@@ -164,9 +166,9 @@ export default function OrganizationDetails() {
         confirmButtonText: 'OK'
       })
 
-      setShowAddSubAdminModal(false)
+      setShowAddManagerModal(false)
     } catch (err) {
-      console.error('Error creating sub-admin:', err)
+      console.error('Error creating manager:', err)
       await Swal.fire({
         title: 'Error!',
         text: err instanceof Error ? err.message : 'Failed to create sub-admin',
@@ -264,7 +266,7 @@ export default function OrganizationDetails() {
 
   // Create User
   const handleCreateUser = async (userData: { name: string; email: string; password: string }) => {
-    if (!selectedSubAdminForUser) return
+    if (!selectedManagerForUser) return
 
     try {
       // Hash the password using a simple hash function
@@ -276,7 +278,7 @@ export default function OrganizationDetails() {
           name: userData.name,
           email: userData.email,
           role: 'agent',
-          parent_id: selectedSubAdminForUser.id,
+          parent_id: selectedManagerForUser.id,
           organization_id: organization?.id,
           status: 'active',
           password_hash: hashedPassword
@@ -285,8 +287,8 @@ export default function OrganizationDetails() {
       if (error) throw error
 
       // Refresh users list if we're currently viewing users
-      if (showUsers && selectedSubAdmin) {
-        await handleViewUsers(selectedSubAdmin)
+      if (showUsers && selectedManager) {
+        await handleViewUsers(selectedManager)
       }
 
       // Success message
@@ -298,7 +300,7 @@ export default function OrganizationDetails() {
       })
 
       setShowAddUserModal(false)
-      setSelectedSubAdminForUser(null)
+      setSelectedManagerForUser(null)
     } catch (err) {
       console.error('Error creating user:', err)
       await Swal.fire({
@@ -311,10 +313,10 @@ export default function OrganizationDetails() {
   }
 
   // Delete Manager
-  const handleDeleteSubAdmin = async (subAdmin: CrmUserProfile) => {
+  const handleDeleteManager = async (manager: CrmUserProfile) => {
     const result = await Swal.fire({
       title: 'Are you sure?',
-      text: `Do you want to delete ${subAdmin.name}? This will also delete all users under this sub-admin. This action cannot be undone.`,
+      text: `Do you want to delete ${manager.name}? This will also delete all users under this manager. This action cannot be undone.`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: 'var(--color-error)',
@@ -328,39 +330,39 @@ export default function OrganizationDetails() {
         // Show loading
         Swal.fire({
           title: 'Deleting...',
-          text: 'Please wait while we delete the sub admin and all associated data.',
+          text: 'Please wait while we delete the manager and all associated data.',
           allowOutsideClick: false,
           didOpen: () => {
             Swal.showLoading()
           }
         })
 
-        // 1. First, delete all users under this sub admin
+        // 1. First, delete all users under this manager
         const { error: usersError } = await supabase
           .from('users')
           .delete()
-          .eq('parent_id', subAdmin.id)
+          .eq('parent_id', manager.id)
 
         if (usersError) {
           console.error('Error deleting users:', usersError)
           throw new Error(`Failed to delete users: ${usersError.message}`)
         }
 
-        // 2. Then delete the sub admin
-        const { error: subAdminError } = await supabase
+        // 2. Then delete the manager
+        const { error: managerError } = await supabase
           .from('users')
           .delete()
-          .eq('id', subAdmin.id)
+          .eq('id', manager.id)
 
-        if (subAdminError) {
-          console.error('Error deleting sub-admin:', subAdminError)
-          throw new Error(`Failed to delete sub admin: ${subAdminError.message}`)
+        if (managerError) {
+          console.error('Error deleting manager:', managerError)
+          throw new Error(`Failed to delete manager: ${managerError.message}`)
         }
 
         // Success message
         await Swal.fire({
           title: 'Success!',
-          text: `Manager "${subAdmin.name}" and all associated data have been deleted.`,
+          text: `Manager "${manager.name}" and all associated data have been deleted.`,
           icon: 'success',
           confirmButtonText: 'OK'
         })
@@ -368,10 +370,10 @@ export default function OrganizationDetails() {
         // Refresh the organization details
         await fetchOrganizationDetails()
       } catch (err) {
-        console.error('Error deleting sub-admin:', err)
+        console.error('Error deleting manager:', err)
         await Swal.fire({
           title: 'Error!',
-          text: err instanceof Error ? err.message : 'Failed to delete sub-admin',
+          text: err instanceof Error ? err.message : 'Failed to delete manager',
           icon: 'error',
           confirmButtonText: 'OK'
         })
@@ -423,8 +425,8 @@ export default function OrganizationDetails() {
         })
 
         // Refresh users list if we're currently viewing users
-        if (showUsers && selectedSubAdmin) {
-          await handleViewUsers(selectedSubAdmin)
+        if (showUsers && selectedManager) {
+          await handleViewUsers(selectedManager)
         }
       } catch (err) {
         console.error('Error deleting user:', err)
@@ -439,23 +441,23 @@ export default function OrganizationDetails() {
   }
 
   // Edit Manager
-  const handleEditSubAdmin = (subAdmin: CrmUserProfile) => {
-    setSelectedSubAdminForEdit(subAdmin)
-    setShowEditSubAdminModal(true)
+  const handleEditManager = (manager: CrmUserProfile) => {
+    setSelectedManagerForEdit(manager)
+    setShowEditManagerModal(true)
   }
 
-  const handleUpdateSubAdmin = async (subAdminData: { name: string; email: string; status: string }) => {
-    if (!selectedSubAdminForEdit) return
+  const handleUpdateManager = async (managerData: { name: string; email: string; status: string }) => {
+    if (!selectedManagerForEdit) return
 
     try {
       const { error } = await supabase
         .from('users')
         .update({
-          name: subAdminData.name,
-          email: subAdminData.email,
-          status: subAdminData.status
+          name: managerData.name,
+          email: managerData.email,
+          status: managerData.status
         })
-        .eq('id', selectedSubAdminForEdit.id)
+        .eq('id', selectedManagerForEdit.id)
 
       if (error) throw error
 
@@ -469,13 +471,13 @@ export default function OrganizationDetails() {
       // Refresh the organization details
       await fetchOrganizationDetails()
 
-      setShowEditSubAdminModal(false)
-      setSelectedSubAdminForEdit(null)
+      setShowEditManagerModal(false)
+      setSelectedManagerForEdit(null)
     } catch (err) {
-      console.error('Error updating sub-admin:', err)
+      console.error('Error updating manager:', err)
       await Swal.fire({
         title: 'Error!',
-        text: err instanceof Error ? err.message : 'Failed to update sub-admin',
+        text: err instanceof Error ? err.message : 'Failed to update manager',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -511,8 +513,8 @@ export default function OrganizationDetails() {
       })
 
       // Refresh users list if we're currently viewing users
-      if (showUsers && selectedSubAdmin) {
-        await handleViewUsers(selectedSubAdmin)
+      if (showUsers && selectedManager) {
+        await handleViewUsers(selectedManager)
       }
 
       setShowEditUserModal(false)
@@ -606,7 +608,7 @@ export default function OrganizationDetails() {
               </div>
               <div className="ml-4">
                 <p className="text-sm font-medium text-primary">Managers</p>
-                <p className="text-2xl font-bold text-primary-dark">{subAdmins.length}</p>
+                <p className="text-2xl font-bold text-primary-dark">{managers.length}</p>
               </div>
             </div>
           </div>
@@ -636,14 +638,14 @@ export default function OrganizationDetails() {
           </div>
         </div>
 
-        {/* Sub Admins Section */}
+        {/* Managers Section */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-lg font-semibold text-neutral-800">
-              Managers ({subAdmins.length})
+              Managers ({managers.length})
             </h2>
             <button 
-              onClick={() => setShowAddSubAdminModal(true)}
+              onClick={() => setShowAddManagerModal(true)}
               className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors"
             >
               <i className="fas fa-plus mr-2"></i>
@@ -651,15 +653,15 @@ export default function OrganizationDetails() {
             </button>
           </div>
 
-          {subAdmins.length === 0 ? (
+          {managers.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
               <i className="fas fa-users text-neutral-300 text-4xl mb-4"></i>
-              <p className="text-neutral-500">No sub-admins found</p>
+              <p className="text-neutral-500">No managers found</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {subAdmins.map((subAdmin) => (
-                <div key={subAdmin.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
+              {managers.map((manager) => (
+                <div key={manager.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
@@ -668,15 +670,15 @@ export default function OrganizationDetails() {
                           <i className="fas fa-users text-primary"></i>
                         </div>
                         <div>
-                          <h3 className="font-semibold text-neutral-800">{subAdmin.name}</h3>
-                          <p className="text-sm text-neutral-500">{subAdmin.email}</p>
+                          <h3 className="font-semibold text-neutral-800">{manager.name}</h3>
+                          <p className="text-sm text-neutral-500">{manager.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${subAdmin.status === 'active'
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
                           ? 'bg-success-light text-success-dark'
                           : 'bg-error-light text-error-dark'
                         }`}>
-                        {subAdmin.status}
+                        {manager.status}
                       </span>
                     </div>
 
@@ -691,7 +693,7 @@ export default function OrganizationDetails() {
                     {/* Actions */}
                     <div className="flex flex-wrap gap-2">
                       <button 
-                        onClick={() => handleViewUsers(subAdmin)}
+                        onClick={() => handleViewUsers(manager)}
                         className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
                       >
                         <i className="fas fa-eye mr-1"></i>
@@ -699,7 +701,7 @@ export default function OrganizationDetails() {
                       </button>
                       <button 
                         onClick={() => {
-                          setSelectedSubAdminForUser(subAdmin)
+                          setSelectedManagerForUser(manager)
                           setShowAddUserModal(true)
                         }}
                         className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light transition-colors"
@@ -708,14 +710,14 @@ export default function OrganizationDetails() {
                         Add User
                       </button>
                       <button 
-                        onClick={() => handleEditSubAdmin(subAdmin)}
+                        onClick={() => handleEditManager(manager)}
                         className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
-                        onClick={() => handleDeleteSubAdmin(subAdmin)}
+                        onClick={() => handleDeleteManager(manager)}
                         className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
                       >
                         <i className="fas fa-trash"></i>
@@ -728,8 +730,8 @@ export default function OrganizationDetails() {
           )}
         </div>
 
-        {/* Users Section - Only show when a sub-admin is selected */}
-        {showUsers && selectedSubAdmin && (
+        {/* Users Section - Only show when a manager is selected */}
+        {showUsers && selectedManager && (
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center space-x-4">
@@ -741,9 +743,9 @@ export default function OrganizationDetails() {
                 </button>
                 <div>
                   <h2 className="text-lg font-semibold text-neutral-800">
-                    Users under {selectedSubAdmin.name} ({users.length})
+                    Users under {selectedManager.name} ({users.length})
                   </h2>
-                  <p className="text-sm text-neutral-500">{selectedSubAdmin.email}</p>
+                  <p className="text-sm text-neutral-500">{selectedManager.email}</p>
                 </div>
               </div>
             </div>
@@ -823,34 +825,34 @@ export default function OrganizationDetails() {
       </div>
 
       {/* Add Manager Modal */}
-      {showAddSubAdminModal && (
-        <AddSubAdminModal
-          onClose={() => setShowAddSubAdminModal(false)}
-          onCreateSubAdmin={handleCreateSubAdmin}
+      {showAddManagerModal && (
+        <AddManagerModal
+          onClose={() => setShowAddManagerModal(false)}
+          onCreateManager={handleCreateManager}
         />
       )}
 
       {/* Add User Modal */}
-      {showAddUserModal && selectedSubAdminForUser && (
+      {showAddUserModal && selectedManagerForUser && (
         <AddUserModal
-          subAdmin={selectedSubAdminForUser}
+          manager={selectedManagerForUser}
           onClose={() => {
             setShowAddUserModal(false)
-            setSelectedSubAdminForUser(null)
+            setSelectedManagerForUser(null)
           }}
           onCreateUser={handleCreateUser}
         />
       )}
 
       {/* Edit Manager Modal */}
-      {showEditSubAdminModal && selectedSubAdminForEdit && (
-        <EditSubAdminModal
-          subAdmin={selectedSubAdminForEdit}
+      {showEditManagerModal && selectedManagerForEdit && (
+        <EditManagerModal
+          manager={selectedManagerForEdit}
           onClose={() => {
-            setShowEditSubAdminModal(false)
-            setSelectedSubAdminForEdit(null)
+            setShowEditManagerModal(false)
+            setSelectedManagerForEdit(null)
           }}
-          onUpdate={handleUpdateSubAdmin}
+          onUpdate={handleUpdateManager}
         />
       )}
 
@@ -884,19 +886,19 @@ export default function OrganizationDetails() {
 }
 
 // Edit Manager Modal Component
-function EditSubAdminModal({
-  subAdmin,
+function EditManagerModal({
+  manager,
   onClose,
   onUpdate
 }: {
-  subAdmin: CrmUserProfile
+  manager: CrmUserProfile
   onClose: () => void
   onUpdate: (data: { name: string; email: string; status: string }) => void
 }) {
   const [formData, setFormData] = useState({
-    name: subAdmin.name,
-    email: subAdmin.email,
-    status: subAdmin.status
+    name: manager.name,
+    email: manager.email,
+    status: manager.status
   })
   const [loading, setLoading] = useState(false)
 
@@ -1135,11 +1137,11 @@ function EditUserModal({
 
 // Add User Modal Component
 function AddUserModal({
-  subAdmin,
+  manager,
   onClose,
   onCreateUser
 }: {
-  subAdmin: CrmUserProfile
+  manager: CrmUserProfile
   onClose: () => void
   onCreateUser: (data: { name: string; email: string; password: string }) => void
 }) {
@@ -1185,7 +1187,7 @@ function AddUserModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Add User</h2>
-              <p className="text-primary-light">Adding user under {subAdmin.name}</p>
+              <p className="text-primary-light">Adding user under {manager.name}</p>
             </div>
             <button
               onClick={onClose}
@@ -1261,12 +1263,12 @@ function AddUserModal({
 }
 
 // Add Manager Modal Component
-function AddSubAdminModal({
+function AddManagerModal({
   onClose,
-  onCreateSubAdmin
+  onCreateManager
 }: {
   onClose: () => void
-  onCreateSubAdmin: (data: { name: string; email: string; password: string }) => void
+  onCreateManager: (data: { name: string; email: string; password: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -1280,7 +1282,7 @@ function AddSubAdminModal({
     setLoading(true)
 
     try {
-      await onCreateSubAdmin(formData)
+      await onCreateManager(formData)
     } finally {
       setLoading(false)
     }
@@ -1390,7 +1392,7 @@ function LeadAssignmentModal({
   onAssignLead
 }: {
   user: CrmUserProfile
-  leads: any[]
+  leads: Lead[]
   onClose: () => void
   onAssignLead: (leadId: string) => void
 }) {
