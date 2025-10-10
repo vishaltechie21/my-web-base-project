@@ -5,6 +5,7 @@ import { googleAdsAPI } from '../../lib/google-ads-api';
 import { metaAdsAPI } from '../../lib/meta-ads-api';
 import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 import { xAdsAPI } from '../../lib/x-ads-api';
+import { SiGoogleads } from 'react-icons/si';
 
 interface AdAccount {
   id: string;
@@ -173,26 +174,7 @@ export default function Integrations() {
       setLinkingPlatform(null);
     }
   };
-  // const handleLinkXAds = async () => {
-  //   setIsLinking(true);
-  //   setLinkingPlatform('x_ads');
-  //   setError(null);
 
-  //   try {
-  //     // Check if X Ads API is properly configured
-  //     if (!import.meta.env.VITE_X_ADS_CLIENT_ID) {
-  //       throw new Error('X Ads API is not configured. Please contact your administrator.');
-  //     }
-
-  //     // Generate OAuth2 URL and redirect
-  //     const authUrl = xAdsAPI.generateAuthUrl();
-  //     window.location.href = authUrl;
-  //   } catch (err) {
-  //     setError(err instanceof Error ? err.message : 'Failed to initiate X Ads connection');
-  //     setIsLinking(false);
-  //     setLinkingPlatform(null);
-  //   }
-  // };
 
   const handleUnlinkAccount = async (accountId: string) => {
     if (!confirm('Are you sure you want to unlink this account?')) return;
@@ -429,15 +411,15 @@ export default function Integrations() {
   const getPlatformIcon = (platform: string) => {
     switch (platform) {
       case 'google_ads':
-        return 'fab fa-google';
+        return <SiGoogleads className="w-6 h-6" />;
       case 'meta_ads':
-        return 'fab fa-facebook';
+        return 'fab fa-meta';
       case 'linkedin_ads':
         return 'fab fa-linkedin';
       case 'x_ads':
-        return 'fab fa-twitter';
+        return 'fab fa-x-twitter';
       case 'twitter_ads':
-        return 'fab fa-twitter';
+        return 'fab fa-x-twitter';
       case 'tiktok_ads':
         return 'fab fa-tiktok';
       case 'pinterest_ads':
@@ -452,11 +434,11 @@ export default function Integrations() {
   const getPlatformColor = (platform: string) => {
     switch (platform) {
       case 'google_ads':
-        return 'bg-gradient-to-br from-blue-500 to-blue-600';
+        return 'bg-gradient-to-br from-blue-500 to-red-500';
       case 'meta_ads':
-        return 'bg-gradient-to-br from-blue-600 to-blue-700';
+        return 'bg-gradient-to-br from-blue-600 to-purple-600';
       case 'linkedin_ads':
-        return 'bg-gradient-to-br from-blue-500 to-blue-600';
+        return 'bg-gradient-to-br from-blue-600 to-blue-700';
       case 'x_ads':
         return 'bg-gradient-to-br from-gray-800 to-gray-900';
       case 'twitter_ads':
@@ -498,11 +480,11 @@ export default function Integrations() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'success':
-        return 'text-green-600 bg-green-50 border-green-200';
+        return 'text-success bg-success-light border-success-light';
       case 'error':
-        return 'text-red-600 bg-red-50 border-red-200';
+        return 'text-error bg-error-light border-error-light';
       case 'partial':
-        return 'text-yellow-600 bg-yellow-50 border-yellow-200';
+        return 'text-warning bg-warning-light border-warning-light';
       default:
         return 'text-gray-600 bg-gray-50 border-gray-200';
     }
@@ -510,18 +492,16 @@ export default function Integrations() {
 
   if (profileLoading || loading) {
     return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="max-w-6xl mx-auto">
-          <div className="animate-pulse">
-            <div className="h-8 bg-gray-200 rounded w-1/4 mb-6"></div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-white p-6 rounded-lg shadow">
-                  <div className="h-4 bg-gray-200 rounded w-3/4 mb-4"></div>
-                  <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-                </div>
-              ))}
-            </div>
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="animate-pulse">
+          <div className="h-8 bg-gray-200 rounded w-1/4 mb-6"></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="bg-white p-6 rounded-lg shadow">
+                <div className="h-4 bg-gray-200 rounded w-3/4 mb-4"></div>
+                <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -529,8 +509,7 @@ export default function Integrations() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-6xl mx-auto">
+    <div className="mx-auto w-full max-w-7xl">
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center mb-4">
@@ -548,14 +527,14 @@ export default function Integrations() {
 
         {/* Error Message */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
             <div className="flex">
               <div className="flex-shrink-0">
-                <i className="fas fa-exclamation-triangle text-red-400"></i>
+                <i className="fas fa-exclamation-triangle text-error"></i>
               </div>
               <div className="ml-3">
-                <h3 className="text-sm font-medium text-red-800 mb-1">Connection Error</h3>
-                <p className="text-sm text-red-700">{error}</p>
+                <h3 className="text-sm font-medium text-error-dark mb-1">Connection Error</h3>
+                <p className="text-sm text-error">{error}</p>
               </div>
               <div className="ml-auto pl-3">
                 <button
@@ -579,9 +558,13 @@ export default function Integrations() {
             {/* Google Ads */}
             <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
               <div className="flex items-center mb-6">
-                <div className={`w-16 h-16 ${getPlatformColor('google_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
-                  <i className={`${getPlatformIcon('google_ads')} text-white text-2xl`}></i>
-                </div>
+                  <div className={`w-16 h-16 ${getPlatformColor('google_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
+                    {typeof getPlatformIcon('google_ads') === 'string' ? (
+                      <i className={`${getPlatformIcon('google_ads')} text-white text-2xl`}></i>
+                    ) : (
+                      <div className="text-white">{getPlatformIcon('google_ads')}</div>
+                    )}
+                  </div>
                 <div className="flex-1">
                   <h3 className="text-xl font-bold text-gray-800 mb-1">Google Ads</h3>
                   <p className="text-gray-600 text-sm">Import leads from Google Ads campaigns</p>
@@ -590,15 +573,15 @@ export default function Integrations() {
 
               <div className="space-y-3 mb-6">
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Lead form submissions
                 </div>
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Campaign performance data
                 </div>
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Keyword tracking & analytics
                 </div>
               </div>
@@ -625,9 +608,13 @@ export default function Integrations() {
             {/* Meta Ads */}
             <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
               <div className="flex items-center mb-6">
-                <div className={`w-16 h-16 ${getPlatformColor('meta_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
-                  <i className={`${getPlatformIcon('meta_ads')} text-white text-2xl`}></i>
-                </div>
+                  <div className={`w-16 h-16 ${getPlatformColor('meta_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
+                    {typeof getPlatformIcon('meta_ads') === 'string' ? (
+                      <i className={`${getPlatformIcon('meta_ads')} text-white text-2xl`}></i>
+                    ) : (
+                      <div className="text-white">{getPlatformIcon('meta_ads')}</div>
+                    )}
+                  </div>
                 <div className="flex-1">
                   <h3 className="text-xl font-bold text-gray-800 mb-1">Meta Ads</h3>
                   <p className="text-gray-600 text-sm">Import leads from Facebook & Instagram ads</p>
@@ -636,15 +623,15 @@ export default function Integrations() {
 
               <div className="space-y-3 mb-6">
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Lead form submissions
                 </div>
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Campaign performance data
                 </div>
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Audience insights & targeting
                 </div>
               </div>
@@ -682,15 +669,15 @@ export default function Integrations() {
 
               <div className="space-y-3 mb-6">
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Lead form submissions
                 </div>
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Campaign performance data
                 </div>
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Professional audience insights
                 </div>
               </div>
@@ -728,15 +715,15 @@ export default function Integrations() {
 
               <div className="space-y-3 mb-6">
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Lead generation cards
                 </div>
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Campaign performance data
                 </div>
                 <div className="flex items-center text-gray-600 text-sm">
-                  <i className="fas fa-check-circle text-green-500 mr-3"></i>
+                  <i className="fas fa-check-circle text-success mr-3"></i>
                   Real-time engagement metrics
                 </div>
               </div>
@@ -774,9 +761,13 @@ export default function Integrations() {
                 <div key={account.id} className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center flex-1 min-w-0">
-                      <div className={`w-12 h-12 ${getPlatformColor(account.platform)} rounded-xl flex items-center justify-center mr-3 shadow-lg flex-shrink-0`}>
-                        <i className={`${getPlatformIcon(account.platform)} text-white text-lg`}></i>
-                      </div>
+                        <div className={`w-12 h-12 ${getPlatformColor(account.platform)} rounded-xl flex items-center justify-center mr-3 shadow-lg flex-shrink-0`}>
+                          {typeof getPlatformIcon(account.platform) === 'string' ? (
+                            <i className={`${getPlatformIcon(account.platform)} text-white text-lg`}></i>
+                          ) : (
+                            <div className="text-white">{getPlatformIcon(account.platform)}</div>
+                          )}
+                        </div>
                       <div className="flex-1 min-w-0">
                         <h3 className="text-lg font-bold text-gray-800 truncate">
                           {getPlatformName(account.platform)}
@@ -786,8 +777,8 @@ export default function Integrations() {
                     </div>
                     <div className="flex items-center ml-3 flex-shrink-0">
                       <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center ${account.is_active
-                          ? 'bg-green-50 text-green-700 border border-green-200 shadow-sm'
-                          : 'bg-red-50 text-red-700 border border-red-200 shadow-sm'
+                          ? 'bg-success-light text-success-dark border border-success-light shadow-sm'
+                          : 'bg-error-light text-error-dark border border-error-light shadow-sm'
                         }`}>
                         <i className={`fas ${account.is_active ? 'fa-check-circle' : 'fa-times-circle'} mr-1.5`}></i>
                         {account.is_active ? 'Active' : 'Inactive'}
@@ -875,9 +866,13 @@ export default function Integrations() {
                       <tr key={log.id} className="hover:bg-gray-50 transition-colors duration-200">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
-                            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                              <i className={`${getPlatformIcon(log.platform)} text-white text-sm`}></i>
-                            </div>
+                              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                                {typeof getPlatformIcon(log.platform) === 'string' ? (
+                                  <i className={`${getPlatformIcon(log.platform)} text-white text-sm`}></i>
+                                ) : (
+                                  <div className="text-white scale-75">{getPlatformIcon(log.platform)}</div>
+                                )}
+                              </div>
                             <div className="text-sm font-semibold text-gray-900">
                               {getPlatformName(log.platform)}
                             </div>
@@ -898,7 +893,7 @@ export default function Integrations() {
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-semibold">
-                          <span className="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">
+                          <span className="bg-success-light text-success-dark px-2 py-1 rounded-full text-xs">
                             {log.records_imported} imported
                           </span>
                         </td>
@@ -916,7 +911,6 @@ export default function Integrations() {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 }

@@ -207,13 +207,13 @@ export default function Organizations() {
             <li>ALL Leads from this Sub Admin</li>
           </ul>
           <br>
-          <p style="color: #dc2626; font-weight: bold;">This action CANNOT be undone!</p>
+          <p class="text-error font-bold">This action CANNOT be undone!</p>
         </div>
       `,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6b7280',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-gray-500)',
       confirmButtonText: 'Yes, DELETE it!',
       cancelButtonText: 'Cancel',
       reverseButtons: true,
@@ -284,13 +284,13 @@ export default function Organizations() {
             <li>ALL Leads from this user</li>
           </ul>
           <br>
-          <p style="color: #dc2626; font-weight: bold;">This action CANNOT be undone!</p>
+          <p class="text-error font-bold">This action CANNOT be undone!</p>
         </div>
       `,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6b7280',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-gray-500)',
       confirmButtonText: 'Yes, DELETE it!',
       cancelButtonText: 'Cancel',
       reverseButtons: true,
@@ -397,8 +397,8 @@ export default function Organizations() {
       `,
       icon: 'question',
       showCancelButton: true,
-      confirmButtonColor: newStatus === 'suspended' ? '#dc2626' : '#16a34a',
-      cancelButtonColor: '#6b7280',
+      confirmButtonColor: newStatus === 'suspended' ? 'var(--color-error)' : 'var(--color-success)',
+      cancelButtonColor: 'var(--color-gray-500)',
       confirmButtonText: `Yes, ${newStatus} it!`,
       cancelButtonText: 'Cancel',
       reverseButtons: true,
@@ -513,13 +513,13 @@ export default function Organizations() {
             <li>ALL Sync Logs</li>
           </ul>
           <br>
-          <p style="color: #dc2626; font-weight: bold;">This action CANNOT be undone!</p>
+          <p class="text-error font-bold">This action CANNOT be undone!</p>
         </div>
       `,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6b7280',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-gray-500)',
       confirmButtonText: 'Yes, DELETE it!',
       cancelButtonText: 'Cancel',
       reverseButtons: true,
@@ -616,7 +616,7 @@ export default function Organizations() {
         <div className="mb-6 sm:mb-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
             <div className="flex items-center space-x-3 sm:space-x-4">
-              <div className="flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-lg">
+              <div className="flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-primary shadow-lg">
                 <i className="fas fa-crown text-lg sm:text-2xl text-white"></i>
               </div>
               <div className="flex-1 min-w-0">
@@ -637,8 +637,8 @@ export default function Organizations() {
         <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-gray-200">
             <div className="flex items-center">
-              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-green-100">
-                <i className="fas fa-check-circle text-lg sm:text-xl text-green-600"></i>
+              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-success-light">
+                <i className="fas fa-check-circle text-lg sm:text-xl text-success"></i>
               </div>
               <div className="ml-3 sm:ml-4">
                 <div className="text-xs sm:text-sm font-medium text-gray-600">Active Organizations</div>
@@ -651,8 +651,8 @@ export default function Organizations() {
 
           <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-gray-200">
             <div className="flex items-center">
-              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-red-100">
-                <i className="fas fa-pause-circle text-lg sm:text-xl text-red-600"></i>
+              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-error-light">
+                <i className="fas fa-pause-circle text-lg sm:text-xl text-error"></i>
               </div>
               <div className="ml-3 sm:ml-4">
                 <div className="text-xs sm:text-sm font-medium text-gray-600">Suspended Organizations</div>
@@ -665,8 +665,8 @@ export default function Organizations() {
 
           <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-gray-200">
             <div className="flex items-center">
-              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-blue-100">
-                <i className="fas fa-shield-alt text-lg sm:text-xl text-blue-600"></i>
+              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
+                <i className="fas fa-shield-alt text-lg sm:text-xl text-primary"></i>
               </div>
               <div className="ml-3 sm:ml-4">
                 <div className="text-xs sm:text-sm font-medium text-gray-600">Total Permissions</div>
@@ -679,8 +679,8 @@ export default function Organizations() {
 
           <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-gray-200">
             <div className="flex items-center">
-              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-purple-100">
-                <i className="fas fa-calendar-alt text-lg sm:text-xl text-purple-600"></i>
+              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
+                <i className="fas fa-calendar-alt text-lg sm:text-xl text-primary"></i>
               </div>
               <div className="ml-3 sm:ml-4">
                 <div className="text-xs sm:text-sm font-medium text-gray-600">This Month</div>
@@ -699,14 +699,14 @@ export default function Organizations() {
 
         {/* Error Message */}
         {error && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 shadow-sm">
+          <div className="mb-6 rounded-xl border border-error-light bg-error-light p-4 shadow-sm">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <i className="fas fa-exclamation-triangle text-red-400"></i>
+                <i className="fas fa-exclamation-triangle text-error"></i>
               </div>
               <div className="ml-3">
-                <h3 className="text-sm font-medium text-red-800">Error</h3>
-                <p className="mt-1 text-sm text-red-700">{error}</p>
+                <h3 className="text-sm font-medium text-error-dark">Error</h3>
+                <p className="mt-1 text-sm text-error">{error}</p>
               </div>
             </div>
           </div>
@@ -715,8 +715,8 @@ export default function Organizations() {
         {/* Loading State */}
         {fetching && (
           <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-gray-200">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-100 rounded-full mb-4">
-              <i className="fas fa-spinner fa-spin text-blue-600 text-2xl"></i>
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-100 rounded-full mb-4">
+              <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
             </div>
             <p className="text-lg font-medium text-gray-900">Loading Organizations...</p>
             <p className="text-sm text-gray-600 mt-2">Please wait while we fetch the data</p>
@@ -880,9 +880,9 @@ function OrganizationBox({
       <div className="p-6 border-b border-gray-100">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${org.status === 'active' ? 'bg-green-100' : 'bg-red-100'
+            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${org.status === 'active' ? 'bg-success-light' : 'bg-error-light'
               }`}>
-              <i className={`fas ${org.status === 'active' ? 'fa-check text-green-600' : 'fa-pause text-red-600'}`}></i>
+              <i className={`fas ${org.status === 'active' ? 'fa-check text-success' : 'fa-pause text-error'}`}></i>
             </div>
             <div>
               <h3 className="font-semibold text-gray-900">{org.name}</h3>
@@ -890,8 +890,8 @@ function OrganizationBox({
             </div>
           </div>
           <span className={`px-2 py-1 rounded-full text-xs font-medium ${org.status === 'active'
-            ? 'bg-green-100 text-green-800'
-            : 'bg-red-100 text-red-800'
+            ? 'bg-success-light text-success-dark'
+            : 'bg-error-light text-error-dark'
             }`}>
             {org.status === 'active' ? 'Active' : 'Suspended'}
           </span>
@@ -905,7 +905,7 @@ function OrganizationBox({
           <div className="text-center">
             <button
               onClick={() => navigate(`/organizations/${org.id}`)}
-              className="text-2xl font-bold text-gray-900 hover:text-blue-600 transition-colors cursor-pointer"
+              className="text-2xl font-bold text-gray-900 hover:text-primary transition-colors cursor-pointer"
               title="View sub admins for this organization"
             >
               {subAdmins.length}
@@ -915,7 +915,7 @@ function OrganizationBox({
           <div className="text-center">
             <button
               onClick={() => navigate(`/organizations/${org.id}`)}
-              className="text-2xl font-bold text-gray-900 hover:text-blue-600 transition-colors cursor-pointer"
+              className="text-2xl font-bold text-gray-900 hover:text-primary transition-colors cursor-pointer"
               title="View users for this organization"
             >
               {totalOrgUsers}
@@ -925,7 +925,7 @@ function OrganizationBox({
           <div className="text-center">
             <button
               onClick={() => navigate(`/leads?organization=${org.id}`)}
-              className="text-2xl font-bold text-gray-900 hover:text-blue-600 transition-colors cursor-pointer"
+              className="text-2xl font-bold text-gray-900 hover:text-primary transition-colors cursor-pointer"
               title="View leads for this organization"
             >
               {leadsCount}
@@ -942,7 +942,7 @@ function OrganizationBox({
               {(org.permissions as SuperAdminPermission[])
                 .slice(0, showAllPermissions ? undefined : 2)
                 .map((permission, index) => (
-                  <span key={index} className="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded">
+                  <span key={index} className="px-2 py-1 bg-primary-100 text-primary-700 text-xs rounded">
                     {permission.replace(/_/g, ' ')}
                   </span>
                 ))}
@@ -970,14 +970,14 @@ function OrganizationBox({
         <div className="flex space-x-2">
           <button
             onClick={() => onManagePermissions()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors cursor-pointer"
+            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-cog mr-1"></i>
             Permissions
           </button>
           <button
             onClick={() => onEditOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-indigo-600 bg-indigo-50 rounded-md hover:bg-indigo-100 transition-colors cursor-pointer"
+            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-edit mr-1"></i>
             Edit
@@ -985,8 +985,8 @@ function OrganizationBox({
           <button
             onClick={() => onToggleStatus()}
             className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${org.status === 'active'
-              ? 'text-orange-600 bg-orange-50 hover:bg-orange-100'
-              : 'text-green-600 bg-green-50 hover:bg-green-100'
+              ? 'text-warning bg-warning-light hover:bg-warning-light'
+              : 'text-success bg-success-light hover:bg-success-light'
               }`}
           >
             <i className={`fas ${org.status === 'active' ? 'fa-pause' : 'fa-play'} mr-1`}></i>
@@ -997,14 +997,14 @@ function OrganizationBox({
         <div className="flex space-x-2 mt-2">
           <button
             onClick={() => onViewDetails()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors cursor-pointer"
+            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-eye mr-1"></i>
             View Details
           </button>
           <button
             onClick={() => onDeleteOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-red-600 bg-red-50 rounded-md hover:bg-red-100 transition-colors cursor-pointer"
+            className="flex-1 px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
           >
             <i className="fas fa-trash mr-1"></i>
             Delete
@@ -1082,7 +1082,7 @@ function CreateSubAdminModal({
       {/* Modal */}
       <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden transform transition-all">
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-green-600 to-green-700 px-3 sm:px-6 py-3 sm:py-5">
+        <div className="bg-gradient-to-r from-success to-success-light px-3 sm:px-6 py-3 sm:py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 sm:space-x-4">
               <div className="flex h-8 w-8 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20">
@@ -1092,7 +1092,7 @@ function CreateSubAdminModal({
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create Sub Admin</h2>
-                <p className="text-green-100 text-xs sm:text-sm mt-1 truncate">for {organization.name}</p>
+                <p className="text-success-light text-xs sm:text-sm mt-1 truncate">for {organization.name}</p>
               </div>
             </div>
             <button
@@ -1120,7 +1120,7 @@ function CreateSubAdminModal({
                 id="name"
                 value={formData.name}
                 onChange={(e) => handleInputChange('name', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
                 placeholder="Enter sub admin name"
                 required
               />
@@ -1136,7 +1136,7 @@ function CreateSubAdminModal({
                 id="email"
                 value={formData.email}
                 onChange={(e) => handleInputChange('email', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
                 placeholder="Enter email address"
                 required
               />
@@ -1152,7 +1152,7 @@ function CreateSubAdminModal({
                 id="password"
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
                 placeholder="Enter Password"
                 required
                 minLength={6}
@@ -1207,7 +1207,7 @@ function CreateSubAdminModal({
                 type="submit"
                 onClick={handleSubmit}
                 disabled={loading}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-green-600 to-green-700 rounded-lg sm:rounded-xl hover:from-green-700 hover:to-green-800 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-success to-success-light rounded-lg sm:rounded-xl hover:from-success-light hover:to-success transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <>
@@ -1302,7 +1302,7 @@ function CreateUserModal({
       {/* Modal */}
       <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden transform transition-all">
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-3 sm:px-6 py-3 sm:py-5">
+        <div className="bg-gradient-primary px-3 sm:px-6 py-3 sm:py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 sm:space-x-4">
               <div className="flex h-8 w-8 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20">
@@ -1312,7 +1312,7 @@ function CreateUserModal({
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create User</h2>
-                <p className="text-blue-100 text-xs sm:text-sm mt-1 truncate">under {subAdmin.name}</p>
+                <p className="text-primary-light text-xs sm:text-sm mt-1 truncate">under {subAdmin.name}</p>
               </div>
             </div>
             <button
@@ -1340,7 +1340,7 @@ function CreateUserModal({
                 id="name"
                 value={formData.name}
                 onChange={(e) => handleInputChange('name', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 placeholder="Enter user name"
                 required
               />
@@ -1356,7 +1356,7 @@ function CreateUserModal({
                 id="email"
                 value={formData.email}
                 onChange={(e) => handleInputChange('email', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 placeholder="Enter email address"
                 required
               />
@@ -1372,7 +1372,7 @@ function CreateUserModal({
                 id="password"
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 placeholder="Enter Password"
                 required
                 minLength={6}
@@ -1427,7 +1427,7 @@ function CreateUserModal({
                 type="submit"
                 onClick={handleSubmit}
                 disabled={loading}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg sm:rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-primary rounded-lg sm:rounded-xl hover:bg-primary-dark transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <>
@@ -1500,7 +1500,7 @@ function PermissionManagementModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Permissions</h2>
-              <p className="text-blue-100">{superAdmin.name}</p>
+              <p className="text-primary-light">{superAdmin.name}</p>
             </div>
             <button
               onClick={onClose}
@@ -1521,7 +1521,7 @@ function PermissionManagementModal({
                   id={permission}
                   checked={selectedPermissions.includes(permission as SuperAdminPermission)}
                   onChange={() => handlePermissionToggle(permission as SuperAdminPermission)}
-                  className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  className="mt-1 h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded"
                 />
                 <div className="flex-1">
                   <label htmlFor={permission} className="text-sm font-medium text-gray-900 cursor-pointer">
@@ -1603,7 +1603,7 @@ function EditOrganizationModal({
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-to-r from-indigo-600 to-indigo-700 px-6 py-4 text-white">
+        <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Organization</h2>
             <button
@@ -1625,7 +1625,7 @@ function EditOrganizationModal({
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
@@ -1638,7 +1638,7 @@ function EditOrganizationModal({
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
@@ -1650,7 +1650,7 @@ function EditOrganizationModal({
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
