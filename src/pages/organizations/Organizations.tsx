@@ -1074,7 +1074,7 @@ function CreateSubAdminModal({
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1294,7 +1294,7 @@ function CreateUserModal({
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1488,7 +1488,7 @@ function PermissionManagementModal({
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1595,7 +1595,7 @@ function EditOrganizationModal({
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}

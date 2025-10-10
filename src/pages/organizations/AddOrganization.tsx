@@ -335,7 +335,7 @@ export default function AddOrganization() {
                     placeholder="Enter organization name"
                     value={superAdmin.name}
                     onChange={(e) => setSuperAdmin((p) => ({ ...p, name: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
                 <div className="space-y-2">
@@ -345,7 +345,7 @@ export default function AddOrganization() {
                     placeholder="admin@company.com"
                     value={superAdmin.email}
                     onChange={(e) => setSuperAdmin((p) => ({ ...p, email: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
                 <div className="space-y-2">
@@ -355,7 +355,7 @@ export default function AddOrganization() {
                     placeholder="Set a secure password"
                     value={superAdmin.password}
                     onChange={(e) => setSuperAdmin((p) => ({ ...p, password: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                   <p className="text-xs text-gray-500">Minimum 8 characters required</p>
                 </div>
@@ -365,7 +365,7 @@ export default function AddOrganization() {
                 <button 
                   onClick={() => setStep(2)} 
                   disabled={!canContinueFromStep1()}
-                  className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
                 >
                   <i className="fas fa-arrow-right mr-2"></i>
                   Continue to Permissions
@@ -389,7 +389,7 @@ export default function AddOrganization() {
               <div className="grid grid-cols-1 gap-4">
                 {getAvailablePermissions().map((permission) => (
                   <div key={permission} className="group">
-                    <label className="flex items-start space-x-4 p-4 rounded-xl border border-gray-200 hover:border-blue-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
+                    <label className="flex items-start space-x-4 p-4 rounded-xl border border-gray-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                       <div className="flex-shrink-0 mt-1">
                         <input
                           type="checkbox"
@@ -407,7 +407,7 @@ export default function AddOrganization() {
                               }))
                             }
                           }}
-                          className="h-5 w-5 text-primary focus:ring-blue-500 border-gray-300 rounded"
+                          className="h-5 w-5 text-primary focus:ring-primary border-gray-300 rounded"
                         />
                       </div>
                       <div className="flex-1 min-w-0">
@@ -443,7 +443,7 @@ export default function AddOrganization() {
                 <button 
                   onClick={() => setStep(3)} 
                   disabled={!canContinueFromStep2()}
-                  className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
                 >
                   <i className="fas fa-arrow-right mr-2"></i>
                   Continue to Team Structure
@@ -519,7 +519,7 @@ export default function AddOrganization() {
                           placeholder="Sub admin name"
                           value={s.name}
                           onChange={(e) => updateSubAdmin(s.id, { name: e.target.value })}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                         />
                       </div>
                       <div className="space-y-2">
@@ -529,7 +529,7 @@ export default function AddOrganization() {
                           placeholder="sub@company.com"
                           value={s.email}
                           onChange={(e) => updateSubAdmin(s.id, { email: e.target.value })}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                         />
                       </div>
                       <div className="space-y-2">
@@ -539,7 +539,7 @@ export default function AddOrganization() {
                           placeholder="Password"
                           value={s.password}
                           onChange={(e) => updateSubAdmin(s.id, { password: e.target.value })}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                         />
                       </div>
                       <div className="space-y-2">
@@ -549,7 +549,7 @@ export default function AddOrganization() {
                           min="0"
                           value={s.usersCount}
                           onChange={(e) => updateSubAdmin(s.id, { usersCount: parseInt(e.target.value) || 0 })}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                         />
                       </div>
                     </div>
@@ -582,7 +582,7 @@ export default function AddOrganization() {
                   <button 
                     onClick={() => setStep(4)} 
                     disabled={!canContinueFromStep3()}
-                    className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                    className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
                   >
                     <i className="fas fa-arrow-right mr-2"></i>
                     Review & Create
@@ -605,7 +605,7 @@ export default function AddOrganization() {
               </div>
               
               {actorRole !== 'administrator' && (
-                <div className="mb-6 rounded-xl border border-red-200 bg-error-light p-4">
+                <div className="mb-6 rounded-xl border border-error-light bg-error-light p-4">
                   <div className="flex items-center">
                     <div className="flex-shrink-0">
                       <i className="fas fa-exclamation-triangle text-error"></i>
@@ -700,7 +700,7 @@ export default function AddOrganization() {
                 <button 
                   onClick={handleSubmit} 
                   disabled={submitting || actorRole !== 'administrator'}
-                  className="px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold rounded-xl hover:from-green-700 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  className="px-8 py-3 bg-gradient-success text-white font-semibold rounded-xl hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
                 >
                   {submitting ? (
                     <>
@@ -851,7 +851,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                     placeholder="Full name"
                     value={u.name}
                     onChange={(e) => updateRow(u.id, { name: e.target.value })}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
                 <div className="space-y-1">
@@ -861,7 +861,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                     placeholder="user@company.com"
                     value={u.email}
                     onChange={(e) => updateRow(u.id, { email: e.target.value })}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
                 <div className="space-y-1">
@@ -871,7 +871,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                     placeholder="Password"
                     value={u.password ?? ''}
                     onChange={(e) => updateRow(u.id, { password: e.target.value })}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
               </div>

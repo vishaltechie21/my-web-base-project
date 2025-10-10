@@ -259,7 +259,7 @@ export default function LeadWhatsapp() {
                             <select
                                 value={templateType}
                                 onChange={(e) => setTemplateType(e.target.value)}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
                             >
                                 <option value="all">All Templates</option>
                                 <option value="greeting">Greeting</option>
@@ -310,7 +310,7 @@ export default function LeadWhatsapp() {
                                     <textarea
                                         value={editableTemplate}
                                         onChange={(e) => setEditableTemplate(e.target.value)}
-                                        className="w-full h-32 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-none"
+                                        className="w-full h-32 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-success focus:border-success resize-none"
                                         placeholder="Edit your message here..."
                                     />
                                     <div className="flex items-center justify-between mt-2">
@@ -412,7 +412,7 @@ export default function LeadWhatsapp() {
                                     onChange={(e) => setSessionMessage(e.target.value)}
                                     onKeyPress={handleKeyPress}
                                     disabled={loading}
-                                    className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-none disabled:bg-gray-100 disabled:cursor-not-allowed"
+                                    className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-success focus:border-success resize-none disabled:bg-gray-100 disabled:cursor-not-allowed"
                                     placeholder="Type your message here... (Press Enter to send, Shift+Enter for new line)"
                                     rows={3}
                                 />

@@ -67,18 +67,18 @@ export default function Users() {
     <div className="mx-auto w-full max-w-7xl p-3 sm:p-4 lg:p-6">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900 sm:text-2xl">Users</h1>
-          <p className="text-sm text-slate-600">View all users under your sub administrators.</p>
+          <h1 className="text-xl font-semibold text-theme-primary sm:text-2xl">Users</h1>
+          <p className="text-sm text-theme-secondary">View all users under your sub administrators.</p>
         </div>
       </div>
 
       <div className="mt-4">
         {loading && (
-          <div className="text-sm text-slate-600">Loading users...</div>
+          <div className="text-sm text-theme-secondary">Loading users...</div>
         )}
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-error-light px-4 py-3 text-sm text-error">
+          <div className="rounded-lg border border-error-light bg-error-light px-4 py-3 text-sm text-error">
             {error}
           </div>
         )}
@@ -86,40 +86,40 @@ export default function Users() {
         {!loading && !error && users.length === 0 && (
           <div className="rounded-2xl border border-dashed bg-white p-8 text-center">
             <div className="text-2xl mb-2">👤</div>
-            <div className="text-sm font-medium text-slate-900">No users yet</div>
-            <div className="mt-1 text-xs text-slate-600">Users under your sub admins will appear here</div>
+            <div className="text-sm font-medium text-theme-primary">No users yet</div>
+            <div className="mt-1 text-xs text-theme-secondary">Users under your sub admins will appear here</div>
           </div>
         )}
 
         <div className="mt-4 overflow-x-auto rounded-xl border bg-white shadow-sm">
           <table className="min-w-full divide-y divide-slate-200">
             <thead>
-              <tr className="bg-slate-50">
-                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Name</th>
-                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Email</th>
-                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Sub Admin</th>
-                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Status</th>
-                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-slate-900">Created</th>
+              <tr className="bg-gray-50">
+                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Name</th>
+                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Email</th>
+                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Sub Admin</th>
+                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Status</th>
+                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Created</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {users.map((user) => (
-                <tr key={user.id} className="hover:bg-slate-50">
-                  <td className="whitespace-nowrap px-3 py-4 text-sm font-medium text-slate-900">{user.name}</td>
-                  <td className="whitespace-nowrap px-3 py-4 text-sm text-slate-600">{user.email}</td>
-                  <td className="whitespace-nowrap px-3 py-4 text-sm text-slate-600">
+                <tr key={user.id} className="hover:bg-gray-50">
+                  <td className="whitespace-nowrap px-3 py-4 text-sm font-medium text-theme-primary">{user.name}</td>
+                  <td className="whitespace-nowrap px-3 py-4 text-sm text-theme-secondary">{user.email}</td>
+                  <td className="whitespace-nowrap px-3 py-4 text-sm text-theme-secondary">
                     {(user as any).users?.name || 'Unknown'}
                   </td>
                   <td className="whitespace-nowrap px-3 py-4 text-sm">
                     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                       user.status === 'active'
                         ? 'bg-success-light/80 text-success-dark ring-1 ring-inset ring-green-500/20'
-                        : 'bg-slate-100/80 text-slate-800 ring-1 ring-inset ring-slate-500/20'
+                        : 'bg-gray-100 text-gray-800 ring-1 ring-inset ring-gray-500'
                     }`}>
                       {user.status}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-4 text-sm text-slate-600">
+                  <td className="whitespace-nowrap px-3 py-4 text-sm text-theme-secondary">
                     {new Date(user.created_at).toLocaleDateString()}
                   </td>
                 </tr>

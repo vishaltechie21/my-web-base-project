@@ -431,21 +431,21 @@ export default function Integrations() {
   const getPlatformColor = (platform: string) => {
     switch (platform) {
       case 'google_ads':
-        return 'bg-gradient-to-br from-blue-500 to-red-500';
+        return 'bg-gradient-primary';
       case 'meta_ads':
-        return 'bg-gradient-to-br from-blue-600 to-purple-600';
+        return 'bg-gradient-primary';
       case 'linkedin_ads':
-        return 'bg-gradient-to-br from-blue-600 to-blue-700';
+        return 'bg-gradient-primary';
       case 'x_ads':
         return 'bg-gradient-to-br from-gray-800 to-gray-900';
       case 'twitter_ads':
-        return 'bg-gradient-to-br from-blue-400 to-blue-500';
+        return 'bg-gradient-primary';
       case 'tiktok_ads':
         return 'bg-gradient-to-br from-black to-gray-800';
       case 'pinterest_ads':
-        return 'bg-gradient-to-br from-red-500 to-red-600';
+        return 'bg-gradient-error';
       case 'snapchat_ads':
-        return 'bg-gradient-to-br from-yellow-400 to-yellow-500';
+        return 'bg-gradient-warning';
       default:
         return 'bg-primary';
     }

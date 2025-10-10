@@ -107,8 +107,8 @@ export default function SuperAdminDashboard() {
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Super Admin Dashboard</h1>
-        <p className="text-sm text-slate-600">Welcome back, {user.name}</p>
+        <h1 className="text-2xl font-bold text-theme-primary">Super Admin Dashboard</h1>
+        <p className="text-sm text-theme-secondary">Welcome back, {user.name}</p>
       </div>
 
       {/* Stats Cards */}
@@ -191,54 +191,54 @@ export default function SuperAdminDashboard() {
 
       {/* Quick Actions */}
       <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold text-slate-900 mb-4">Quick Actions</h2>
+        <h2 className="text-lg font-semibold text-theme-primary mb-4">Quick Actions</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <ActionButton
             permission="assign_leads"
-            className="p-4 border border-slate-200 rounded-lg hover:bg-slate-50 text-left"
+            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
           >
-            <div className="text-sm font-medium text-slate-900">Assign Leads</div>
-            <div className="text-xs text-slate-500">Assign leads to Sub Admins</div>
+            <div className="text-sm font-medium text-theme-primary">Assign Leads</div>
+            <div className="text-xs text-gray-500">Assign leads to Sub Admins</div>
           </ActionButton>
           
           <ActionButton
             permission="view_analytics"
-            className="p-4 border border-slate-200 rounded-lg hover:bg-slate-50 text-left"
+            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
           >
-            <div className="text-sm font-medium text-slate-900">View Analytics</div>
-            <div className="text-xs text-slate-500">View organization analytics</div>
+            <div className="text-sm font-medium text-theme-primary">View Analytics</div>
+            <div className="text-xs text-gray-500">View organization analytics</div>
           </ActionButton>
           
           <ActionButton
             permission="export_data"
-            className="p-4 border border-slate-200 rounded-lg hover:bg-slate-50 text-left"
+            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
           >
-            <div className="text-sm font-medium text-slate-900">Export Data</div>
-            <div className="text-xs text-slate-500">Export leads and reports</div>
+            <div className="text-sm font-medium text-theme-primary">Export Data</div>
+            <div className="text-xs text-gray-500">Export leads and reports</div>
           </ActionButton>
           
           <ActionButton
             permission="manage_sub_admins"
-            className="p-4 border border-slate-200 rounded-lg hover:bg-slate-50 text-left"
+            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
           >
-            <div className="text-sm font-medium text-slate-900">Manage Sub Admins</div>
-            <div className="text-xs text-slate-500">Block/unblock Sub Admins</div>
+            <div className="text-sm font-medium text-theme-primary">Manage Sub Admins</div>
+            <div className="text-xs text-gray-500">Block/unblock Sub Admins</div>
           </ActionButton>
           
           <ActionButton
             permission="manage_users"
-            className="p-4 border border-slate-200 rounded-lg hover:bg-slate-50 text-left"
+            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
           >
-            <div className="text-sm font-medium text-slate-900">Manage Users</div>
-            <div className="text-xs text-slate-500">Block/unblock Users</div>
+            <div className="text-sm font-medium text-theme-primary">Manage Users</div>
+            <div className="text-xs text-gray-500">Block/unblock Users</div>
           </ActionButton>
         </div>
       </div>
 
       {/* Permission Status */}
-      <div className="mt-6 bg-slate-50 rounded-lg p-4">
-        <h3 className="text-sm font-medium text-slate-900 mb-2">Your Permissions</h3>
-        <div className="text-xs text-slate-600">
+      <div className="mt-6 bg-theme rounded-lg p-4">
+        <h3 className="text-sm font-medium text-theme-primary mb-2">Your Permissions</h3>
+        <div className="text-xs text-theme-secondary">
           You have {user.permissions?.length || 0} permissions granted:
           <div className="mt-1">
             {user.permissions?.map(permission => 
@@ -269,8 +269,8 @@ function StatCard({ title, value, icon, color }: {
     <div className="bg-white rounded-lg shadow p-4">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-sm font-medium text-slate-600">{title}</div>
-          <div className="text-2xl font-bold text-slate-900">{value}</div>
+          <div className="text-sm font-medium text-theme-secondary">{title}</div>
+          <div className="text-2xl font-bold text-theme-primary">{value}</div>
         </div>
         <div className={`p-2 rounded-lg ${colorClasses[color as keyof typeof colorClasses]}`}>
           <span className="text-lg">{icon}</span>

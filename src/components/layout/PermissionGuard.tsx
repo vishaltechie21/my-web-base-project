@@ -19,7 +19,7 @@ export function PermissionGuard({ permission, children, fallback }: PermissionGu
     return fallback || (
       <div className="text-center py-8">
         <div className="text-error font-medium">Access Denied</div>
-        <div className="text-sm text-slate-600 mt-1">
+        <div className="text-sm text-theme-secondary mt-1">
           You don't have permission to access this feature
         </div>
       </div>
