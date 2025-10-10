@@ -61,7 +61,7 @@ export default function SubAdmins() {
         )}
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-lg border border-red-200 bg-error-light px-4 py-3 text-sm text-error">
             {error}
           </div>
         )}
@@ -86,7 +86,7 @@ export default function SubAdmins() {
                       <div className="text-xs text-slate-600">{admin.email}</div>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="inline-flex items-center rounded-full bg-blue-100/80 px-2 py-0.5 text-xs font-medium text-blue-800 ring-1 ring-inset ring-blue-500/20">
+                      <span className="inline-flex items-center rounded-full bg-primary-100/80 px-2 py-0.5 text-xs font-medium text-primary-dark ring-1 ring-inset ring-blue-500/20">
                         Sub Admin
                       </span>
                       <span className="text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">

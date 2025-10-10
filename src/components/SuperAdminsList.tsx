@@ -32,7 +32,7 @@ export function SuperAdminsList({ members }: SuperAdminsListProps) {
                   Super Admin
                 </span>
                 <div className={`w-2 h-2 rounded-full ${
-                  member.status === 'active' ? 'bg-emerald-500' : 
+                  member.status === 'active' ? 'bg-success' : 
                   member.status === 'inactive' ? 'bg-slate-400' : 
                   'bg-error'
                 }`}></div>

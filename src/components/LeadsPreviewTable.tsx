@@ -59,10 +59,10 @@ export default function LeadsPreviewTable({ data, maxRows = 5 }: LeadsPreviewTab
                   <span 
                     className={`px-2 py-1 text-xs rounded-full ${
                       lead.Priority === 'High' 
-                        ? 'bg-red-100 text-red-800' 
+                        ? 'bg-error-light text-error-dark' 
                         : lead.Priority === 'Urgent' 
-                        ? 'bg-orange-100 text-orange-800' 
-                        : 'bg-blue-100 text-blue-800'
+                        ? 'bg-warning-light text-warning-dark' 
+                        : 'bg-primary-100 text-primary-dark'
                     }`}
                   >
                     {lead.Priority}

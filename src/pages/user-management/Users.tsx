@@ -78,7 +78,7 @@ export default function Users() {
         )}
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-lg border border-red-200 bg-error-light px-4 py-3 text-sm text-error">
             {error}
           </div>
         )}
@@ -113,7 +113,7 @@ export default function Users() {
                   <td className="whitespace-nowrap px-3 py-4 text-sm">
                     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                       user.status === 'active'
-                        ? 'bg-green-100/80 text-green-800 ring-1 ring-inset ring-green-500/20'
+                        ? 'bg-success-light/80 text-success-dark ring-1 ring-inset ring-green-500/20'
                         : 'bg-slate-100/80 text-slate-800 ring-1 ring-inset ring-slate-500/20'
                     }`}>
                       {user.status}
