@@ -213,7 +213,7 @@ Example Integration:
                         </div>
                         <div>
                           <div className="text-sm font-medium text-neutral-900">{org.name}</div>
-                          <div className="text-sm text-neutral-500">Super Admin</div>
+                          <div className="text-sm text-neutral-500">Organization</div>
                         </div>
                       </div>
                     </td>

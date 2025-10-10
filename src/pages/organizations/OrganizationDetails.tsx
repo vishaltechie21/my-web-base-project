@@ -9,20 +9,20 @@ export default function OrganizationDetails() {
   const navigate = useNavigate()
 
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
-  const [subAdmins, setSubAdmins] = useState<CrmUserProfile[]>([])
+  const [managers, setManagers] = useState<CrmUserProfile[]>([])
   const [users, setUsers] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedSubAdmin, setSelectedSubAdmin] = useState<CrmUserProfile | null>(null)
+  const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
   const [showUsers, setShowUsers] = useState(false)
-  const [showAddSubAdminModal, setShowAddSubAdminModal] = useState(false)
+  const [showAddManagerModal, setShowAddManagerModal] = useState(false)
   const [showAddUserModal, setShowAddUserModal] = useState(false)
-  const [showEditSubAdminModal, setShowEditSubAdminModal] = useState(false)
+  const [showEditManagerModal, setShowEditManagerModal] = useState(false)
   const [showEditUserModal, setShowEditUserModal] = useState(false)
   const [showLeadAssignmentModal, setShowLeadAssignmentModal] = useState(false)
   const [selectedUser, setSelectedUser] = useState<CrmUserProfile | null>(null)
-  const [selectedSubAdminForUser, setSelectedSubAdminForUser] = useState<CrmUserProfile | null>(null)
-  const [selectedSubAdminForEdit, setSelectedSubAdminForEdit] = useState<CrmUserProfile | null>(null)
+  const [selectedManagerForUser, setSelectedManagerForUser] = useState<CrmUserProfile | null>(null)
+  const [selectedManagerForEdit, setSelectedManagerForEdit] = useState<CrmUserProfile | null>(null)
   const [selectedUserForEdit, setSelectedUserForEdit] = useState<CrmUserProfile | null>(null)
   const [leads, setLeads] = useState<any[]>([])
   const [userLeadCounts, setUserLeadCounts] = useState<Record<string, number>>({})
@@ -131,7 +131,7 @@ export default function OrganizationDetails() {
     setUserLeadCounts({})
   }
 
-  // Create Sub Admin
+  // Create Manager
   const handleCreateSubAdmin = async (subAdminData: { name: string; email: string; password: string }) => {
     if (!organization) return
 
@@ -159,7 +159,7 @@ export default function OrganizationDetails() {
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: 'Sub Admin has been created successfully.',
+        text: 'Manager has been created successfully.',
         icon: 'success',
         confirmButtonText: 'OK'
       })
@@ -310,7 +310,7 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Delete Sub Admin
+  // Delete Manager
   const handleDeleteSubAdmin = async (subAdmin: CrmUserProfile) => {
     const result = await Swal.fire({
       title: 'Are you sure?',
@@ -360,7 +360,7 @@ export default function OrganizationDetails() {
         // Success message
         await Swal.fire({
           title: 'Success!',
-          text: `Sub Admin "${subAdmin.name}" and all associated data have been deleted.`,
+          text: `Manager "${subAdmin.name}" and all associated data have been deleted.`,
           icon: 'success',
           confirmButtonText: 'OK'
         })
@@ -438,7 +438,7 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Edit Sub Admin
+  // Edit Manager
   const handleEditSubAdmin = (subAdmin: CrmUserProfile) => {
     setSelectedSubAdminForEdit(subAdmin)
     setShowEditSubAdminModal(true)
@@ -461,7 +461,7 @@ export default function OrganizationDetails() {
 
       await Swal.fire({
         title: 'Success!',
-        text: 'Sub Admin has been updated successfully.',
+        text: 'Manager has been updated successfully.',
         icon: 'success',
         confirmButtonText: 'OK'
       })
@@ -605,7 +605,7 @@ export default function OrganizationDetails() {
                 <i className="fas fa-users text-primary"></i>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-primary">Sub Admins</p>
+                <p className="text-sm font-medium text-primary">Managers</p>
                 <p className="text-2xl font-bold text-primary-dark">{subAdmins.length}</p>
               </div>
             </div>
@@ -640,14 +640,14 @@ export default function OrganizationDetails() {
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-lg font-semibold text-neutral-800">
-              Sub Admins ({subAdmins.length})
+              Managers ({subAdmins.length})
             </h2>
             <button 
               onClick={() => setShowAddSubAdminModal(true)}
               className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors"
             >
               <i className="fas fa-plus mr-2"></i>
-              Add Sub Admin
+              Add Manager
             </button>
           </div>
 
@@ -822,7 +822,7 @@ export default function OrganizationDetails() {
         </div>
       </div>
 
-      {/* Add Sub Admin Modal */}
+      {/* Add Manager Modal */}
       {showAddSubAdminModal && (
         <AddSubAdminModal
           onClose={() => setShowAddSubAdminModal(false)}
@@ -842,7 +842,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {/* Edit Sub Admin Modal */}
+      {/* Edit Manager Modal */}
       {showEditSubAdminModal && selectedSubAdminForEdit && (
         <EditSubAdminModal
           subAdmin={selectedSubAdminForEdit}
@@ -883,7 +883,7 @@ export default function OrganizationDetails() {
   )
 }
 
-// Edit Sub Admin Modal Component
+// Edit Manager Modal Component
 function EditSubAdminModal({
   subAdmin,
   onClose,
@@ -933,7 +933,7 @@ function EditSubAdminModal({
         {/* Header */}
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Edit Sub Admin</h2>
+            <h2 className="text-xl font-bold">Edit Manager</h2>
             <button
               onClick={onClose}
               className="text-white hover:text-neutral-300 transition-colors"
@@ -999,7 +999,7 @@ function EditSubAdminModal({
               disabled={loading}
               className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
             >
-              {loading ? "Updating..." : "Update Sub Admin"}
+              {loading ? "Updating..." : "Update Manager"}
             </button>
           </div>
         </form>
@@ -1260,7 +1260,7 @@ function AddUserModal({
   )
 }
 
-// Add Sub Admin Modal Component
+// Add Manager Modal Component
 function AddSubAdminModal({
   onClose,
   onCreateSubAdmin
@@ -1308,7 +1308,7 @@ function AddSubAdminModal({
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Add Sub Admin</h2>
+            <h2 className="text-xl font-bold">Add Manager</h2>
             <button
               onClick={onClose}
               className="text-white hover:text-neutral-300 transition-colors"
@@ -1373,7 +1373,7 @@ function AddSubAdminModal({
               disabled={loading}
               className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
             >
-              {loading ? "Creating..." : "Create Sub Admin"}
+              {loading ? "Creating..." : "Create Manager"}
             </button>
           </div>
         </form>

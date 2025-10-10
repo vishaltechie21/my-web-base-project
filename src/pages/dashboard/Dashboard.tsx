@@ -454,7 +454,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="🏢"
           />
           <StatCard 
-            title="Total Sub Admins" 
+            title="Total Managers" 
             value={metrics.revenue.total.toLocaleString()} 
             icon="👨‍💼"
           />
@@ -572,7 +572,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
     case 'organization':
       return (
         <>
-          {/* Team Overview for Super Admin */}
+          {/* Team Overview for Organization */}
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
@@ -591,7 +591,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
             </div>
           )}
           
-          {/* Recent Leads for Super Admin */}
+          {/* Recent Leads for Organization */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
@@ -615,7 +615,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
     case 'manager':
       return (
         <>
-          {/* Team Members for Sub Admin */}
+          {/* Team Members for Manager */}
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
@@ -634,7 +634,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
             </div>
           )}
           
-          {/* Recent Leads for Sub Admin */}
+          {/* Recent Leads for Manager */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
