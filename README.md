@@ -20,51 +20,54 @@ A comprehensive Customer Relationship Management (CRM) system for lead managemen
 
 RushClick CRM is designed to manage leads through a multi-level hierarchical system where:
 - **Administrator** (You - CRM Owner) has full system control
-- **Super Admins** (Company Owners) manage their organizations
-- **Sub Admins** (Department/Team Managers) handle specific teams
-- **Users** (Sales Representatives) work with assigned leads
+- **Organization** (Company Owners) manage their organizations
+- **Manager** (Department/Team Managers) handle specific teams
+- **Agent** (Sales Representatives) work with assigned leads
 
 ## 👥 User Hierarchy & Roles
 
 ```
 Administrator (CRM Owner)
-├── Super Admin (Company Owner)
-│   ├── Sub Admin (Team Manager)
-│   │   └── User (Sales Rep)
-│   │   └── User (Sales Rep)
-│   └── Sub Admin (Team Manager)
-│       └── User (Sales Rep)
-└── Super Admin (Company Owner)
-    ├── Sub Admin (Team Manager)
-    └── User (Sales Rep)
+├── Organization (Company Owner)
+│   ├── Manager (Team Manager)
+│   │   └── Agent (Sales Rep)
+│   │   └── Agent (Sales Rep)
+│   └── Manager (Team Manager)
+│       └── Agent (Sales Rep)
+└── Orrganization (Company Owner)
+│   ├── Manager (Team Manager)
+│   │   └── Agent (Sales Rep)
+│   │   └── Agent (Sales Rep)
+│   └── Manager (Team Manager)
+│       └── Agent (Sales Rep)
 ```
 
 ### Role Definitions
 
 #### 🔑 Administrator (CRM Owner)
 - **Full system access** and control
-- Create and manage Super Admins
+- Create and manage Organizations
 - Set dynamic permissions for all roles
 - View all leads across the entire system
 - System configuration and maintenance
 
-#### 🏢 Super Admin (Company Owner)
+#### 🏢 Organization (Company Owner)
 - **Company-level management**
 - Get lead From the multiple sources Like Google Ads, Meta and etc.
-- Create and manage Sub Admins (with Administrator approval)
-- Assign leads to Sub Admins
+- Create and manage Managers (with Administrator approval)
+- Assign leads to Managers
 - Company-wide analytics and reporting
 - User management within their organization
 
-#### 👨‍💼 Sub Admin (Team Manager)
+#### 👨‍💼 Manager (Team Manager)
 - **Team-level management**
-- View leads assigned by Super Admin
-- Create and manage Users (with Administrator approval)
-- Assign leads to Users
+- View leads assigned by Organization
+- Create and manage Agents (with Administrator approval)
+- Assign leads to Agents
 - Team performance tracking
 - Lead qualification and prioritization
 
-#### 👤 User (Sales Representative)
+#### 👤 Agent (Sales Representative)
 - **Lead execution**
 - View assigned leads
 - Update lead status and information
@@ -75,13 +78,13 @@ Administrator (CRM Owner)
 ## 🔄 Lead Assignment Flow
 
 ```
-2. Super Admin Get lead from the multiple Add Sources Like, google Ads, Meta, CalBombar and etc
+2. Organization Get lead from the multiple Add Sources Like, google Ads, Meta, CalBombar and etc
    ↓
-3. Super Admin assigns leads to Sub Admin
+3. Organization assigns leads to Manager
    ↓
-4. Sub Admin assigns leads to User
+4. Manager assigns leads to Agent
    ↓
-5. User works on assigned leads
+5. Agent works on assigned leads
 ```
 
 ### Lead States

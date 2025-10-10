@@ -36,19 +36,19 @@ The RushClick CRM Dashboard system provides role-based data visualization and me
 - **Team Management**: Manage all users across organizations
 - **Advanced Analytics**: Cross-organization reporting
 
-### Super Admin
+### Organization
 - **Organization Management**: View organization-specific data
-- **Team Analytics**: Manage sub-admins and users in their organization
+- **Team Analytics**: Manage managers and agents in their organization
 - **Lead Assignment**: Assign leads to team members
 - **Organization Metrics**: Revenue, conversion rates, team performance
 
-### Sub Admin
-- **Team Management**: Manage users under their supervision
+### Manager
+- **Team Management**: Manage agents under their supervision
 - **Team Metrics**: Performance metrics for their team
 - **Lead Oversight**: Monitor team lead activities
 - **Task Management**: Assign and track team tasks
 
-### User
+### Agent
 - **Personal Dashboard**: Individual metrics and tasks
 - **Assigned Leads**: View and manage assigned leads
 - **Activity Tracking**: Personal activity metrics
@@ -76,9 +76,9 @@ The RushClick CRM Dashboard system provides role-based data visualization and me
 
 ### Team Overview (Role-based)
 - **Administrator**: System-wide team view
-- **Super Admin**: Organization team members
-- **Sub Admin**: Direct team members
-- **User**: Not visible (personal dashboard only)
+- **Organization**: Organization team members
+- **Manager**: Direct team members
+- **Agent**: Not visible (personal dashboard only)
 
 ### Recent Leads
 - **Lead Table**: Recent leads with key information
@@ -89,10 +89,10 @@ The RushClick CRM Dashboard system provides role-based data visualization and me
 ## Data Flow
 
 ```
-User Authentication → Role Detection → Dashboard Service → Data Aggregation → UI Rendering
+Agent Authentication → Role Detection → Dashboard Service → Data Aggregation → UI Rendering
 ```
 
-1. **Authentication**: User logs in and role is determined
+1. **Authentication**: Agent logs in and role is determined
 2. **Role Detection**: Dashboard service receives user role and permissions
 3. **Data Aggregation**: Service queries database with role-based filters
 4. **Metrics Calculation**: Real-time calculation of trends and percentages
@@ -145,7 +145,7 @@ User Authentication → Role Detection → Dashboard Service → Data Aggregatio
 
 ### Planned Features
 1. **Real-time Updates**: WebSocket integration for live data
-2. **Custom Dashboards**: User-configurable widget layouts
+2. **Custom Dashboards**: Agent-configurable widget layouts
 3. **Advanced Charts**: More sophisticated data visualizations
 4. **Export Functionality**: PDF/Excel export of dashboard data
 5. **Mobile App**: Native mobile dashboard experience

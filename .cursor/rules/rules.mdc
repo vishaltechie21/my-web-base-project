@@ -7,7 +7,7 @@ alwaysApply: true
 
 project_context:
   name: RushClick CRM
-  goal: Build a professional CRM with authentication, role hierarchy (Administrator → Super Admin → Sub Admin → User), lead pipeline, and responsive UI. Tech: React + TypeScript + Vite + Tailwind + Supabase + React Router.
+  goal: Build a professional CRM with authentication, role hierarchy (Administrator → Organization → Manager → Agent), lead pipeline, and responsive UI. Tech: React + TypeScript + Vite + Tailwind + Supabase + React Router.
 engineering_guidelines:
   supabase:
     rls: false
