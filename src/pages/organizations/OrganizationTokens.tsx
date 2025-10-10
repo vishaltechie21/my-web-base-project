@@ -12,6 +12,7 @@ interface OrganizationToken {
 }
 
 export default function OrganizationTokens() {
+  
   const { data: profile } = useProfile();
   const [organizations, setOrganizations] = useState<OrganizationToken[]>([]);
   const [loading, setLoading] = useState(true);
@@ -151,19 +152,7 @@ Example Integration:
     Swal.fire('Copied!', 'Integration details copied to clipboard', 'success');
   };
 
-  if (profile?.role !== 'administrator') {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
-            <i className="fas fa-lock text-error text-2xl"></i>
-          </div>
-          <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
-          <p className="text-neutral-600">Only administrators can manage organization tokens.</p>
-        </div>
-      </div>
-    );
-  }
+
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -267,7 +256,7 @@ Example Integration:
                             </button>
                             <button
                               onClick={() => regenerateToken(org.id, org.name)}
-                              className="bg-warning text-white px-3 py-1 rounded text-xs hover:bg-warning-dark transition-colors"
+                              className="bg-yellow-500 text-white px-3 py-1 rounded text-xs hover:bg-yellow-600 transition-colors cursor-pointer"
                               title="Regenerate Token"
                             >
                               <i className="fas fa-sync mr-1"></i>
@@ -278,7 +267,7 @@ Example Integration:
                           <button
                             onClick={() => generateToken(org.id, org.name)}
                             disabled={generating === org.id}
-                            className="bg-success text-white px-3 py-1 rounded text-xs hover:bg-success-dark transition-colors disabled:opacity-50"
+                            className="bg-green-500 text-white px-3 py-1 rounded text-xs hover:bg-green-600 transition-colors disabled:opacity-50 cursor-pointer"
                             title="Generate Token"
                           >
                             {generating === org.id ? (

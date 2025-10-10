@@ -209,7 +209,7 @@ export default function LeadWhatsapp() {
                 <div className="flex space-x-1 bg-neutral-100 p-1 rounded-lg w-fit">
                     <button
                         onClick={() => setActiveTab('template')}
-                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 ${
+                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 cursor-pointer ${
                             activeTab === 'template'
                                 ? 'bg-white text-success shadow-sm'
                                 : 'text-neutral-600 hover:text-neutral-900'
@@ -220,7 +220,7 @@ export default function LeadWhatsapp() {
                     </button>
                     <button
                         onClick={() => setActiveTab('session')}
-                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 ${
+                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 cursor-pointer ${
                             activeTab === 'session'
                                 ? 'bg-white text-success shadow-sm'
                                 : 'text-neutral-600 hover:text-neutral-900'

@@ -536,7 +536,7 @@ export default function Integrations() {
               <div className="ml-auto pl-3">
                 <button
                   onClick={() => setError(null)}
-                  className="text-error hover:text-error-dark"
+                  className="text-red-400 hover:text-red-600 cursor-pointer"
                 >
                   <i className="fas fa-times"></i>
                 </button>
@@ -586,7 +586,7 @@ export default function Integrations() {
               <button
                 onClick={handleLinkGoogleAds}
                 disabled={isLinking && linkingPlatform === 'google_ads'}
-                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200"
+                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
               >
                 {isLinking && linkingPlatform === 'google_ads' ? (
                   <>
@@ -636,7 +636,7 @@ export default function Integrations() {
               <button
                 onClick={handleLinkMetaAds}
                 disabled={isLinking && linkingPlatform === 'meta_ads'}
-                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200"
+                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
               >
                 {isLinking && linkingPlatform === 'meta_ads' ? (
                   <>
@@ -682,7 +682,7 @@ export default function Integrations() {
               <button
                 onClick={handleLinkLinkedInAds}
                 disabled={isLinking && linkingPlatform === 'linkedin_ads'}
-                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200"
+                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
               >
                 {isLinking && linkingPlatform === 'linkedin_ads' ? (
                   <>
@@ -728,7 +728,7 @@ export default function Integrations() {
               <button
                 onClick={handleLinkXAds}
                 disabled={isLinking && linkingPlatform === 'x_ads'}
-                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200"
+                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
               >
                 {isLinking && linkingPlatform === 'x_ads' ? (
                   <>
@@ -805,14 +805,14 @@ export default function Integrations() {
                   <div className="flex space-x-3">
                     <button
                       onClick={() => handleSyncLeads(account.id)}
-                      className="flex-1 bg-primary text-white py-2 px-4 rounded-lg text-sm font-semibold hover:bg-primary-dark flex items-center justify-center transition-colors duration-200"
+                      className="flex-1 bg-primary text-white py-2 px-4 rounded-lg text-sm font-semibold hover:bg-primary-dark flex items-center justify-center transition-colors duration-200 cursor-pointer"
                     >
                       <i className="fas fa-sync-alt mr-2"></i>
                       Sync Leads
                     </button>
                     <button
                       onClick={() => handleUnlinkAccount(account.id)}
-                      className="bg-error text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-error-dark transition-colors duration-200"
+                      className="bg-red-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors duration-200 cursor-pointer"
                       title="Unlink Account"
                     >
                       <i className="fas fa-unlink"></i>

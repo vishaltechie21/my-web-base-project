@@ -733,7 +733,7 @@ export default function Organizations() {
             <p className="text-neutral-600 mb-6 max-w-md mx-auto">
               Get started by creating your first organization. Each organization will have its own Super Admin with customizable permissions.
             </p>
-            <button className="inline-flex items-center px-6 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-all duration-200 shadow-lg">
+            <button className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer">
               <i className="fas fa-plus mr-2"></i>
               Create First Organization
             </button>
@@ -1490,9 +1490,9 @@ function PermissionManagementModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-primary px-6 py-4 text-white">
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Permissions</h2>
@@ -1508,7 +1508,7 @@ function PermissionManagementModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-4">
             {Object.entries(PERMISSION_DESCRIPTIONS).map(([permission, description]) => (
               <div key={permission} className="flex items-start space-x-3 p-4 border border-neutral-200 rounded-lg">
@@ -1540,7 +1540,7 @@ function PermissionManagementModal({
           </button>
           <button
             onClick={handleSave}
-            className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors"
+            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors cursor-pointer"
           >
             Save Permissions
           </button>
@@ -1665,7 +1665,7 @@ function EditOrganizationModal({
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors disabled:opacity-50 cursor-pointer"
             >
               {loading ? "Saving..." : "Save Changes"}
             </button>

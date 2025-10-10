@@ -1414,7 +1414,7 @@ function LeadAssignmentModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
           {leads.length === 0 ? (
             <div className="text-center py-12">
               <i className="fas fa-tasks text-neutral-300 text-4xl mb-4"></i>

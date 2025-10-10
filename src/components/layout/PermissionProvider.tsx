@@ -7,7 +7,7 @@ import { hasPermission } from '../../utils/permissions'
 interface PermissionContextType {
   user: CrmUserProfile | null
   hasPermission: (permission: SuperAdminPermission) => boolean
-  canPerformAction: (action: SuperAdminPermission) => boolean
+  canPerformAction : (action: SuperAdminPermission) => boolean
   isLoading: boolean
 }
 

@@ -122,7 +122,7 @@ export default function LeadProfile() {
                     company: formData.company,
                     email: formData.email,
                     phone: formData.phone,
-                    lead_source: formData.lead_source,
+                    // lead_source: formData.lead_source, // Removed - lead source is read-only
                     status: formData.status,
                     industry: formData.industry,
                     title: formData.title,
@@ -407,35 +407,21 @@ export default function LeadProfile() {
                             Lead Details
                         </h2>
                         <div className="space-y-4">
-                            {/* Lead Source - Special handling for dropdown */}
-                            {isEditing ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Lead Source</label>
-                                    <select
-                                        value={formData.lead_source || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, lead_source: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                    >
-                                        <option value="">Select Source</option>
-                                        <option value="Google Ads">Google Ads</option>
-                                        <option value="Facebook Ads">Facebook Ads</option>
-                                        <option value="LinkedIn Ads">LinkedIn Ads</option>
-                                        <option value="X Ads">X Ads</option>
-                                        <option value="Website">Website</option>
-                                        <option value="Referral">Referral</option>
-                                        <option value="Cold Call">Cold Call</option>
-                                        <option value="Email">Email</option>
-                                        <option value="Other">Other</option>
-                                    </select>
-                                </div>
-                            ) : (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Lead Source</label>
+                            {/* Lead Source - Read-only field */}
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Lead Source</label>
+                                <div className="flex items-center">
                                     <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
                                         {lead.lead_source ?? '-'}
                                     </span>
+                                    {isEditing && (
+                                        <span className="ml-2 text-xs text-neutral-500 flex items-center">
+                                            <i className="fas fa-lock mr-1"></i>
+                                            Read-only
+                                        </span>
+                                    )}
                                 </div>
-                            )}
+                            </div>
 
                             {/* Priority - Special handling for dropdown */}
                             {isEditing ? (
@@ -546,7 +532,7 @@ export default function LeadProfile() {
                                 <>
                                     <button
                                         onClick={handleEditLead}
-                                        className="w-full bg-success text-white px-4 py-2 rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-save mr-2"></i>
                                         Save Changes
                                     </button>
@@ -561,7 +547,7 @@ export default function LeadProfile() {
                                 <>
                                     <button
                                         onClick={handleEditLead}
-                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-edit mr-2"></i>
                                         Edit Lead
                                     </button>

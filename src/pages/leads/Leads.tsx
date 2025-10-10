@@ -20,10 +20,10 @@ export default function Leads() {
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [organizationFilter, setOrganizationFilter] = useState('all')
-  const [organizations, setOrganizations] = useState<any[]>([])
+  const [organizations, setOrganizations] = useState<{id: string, name: string}[]>([])
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
-  const [assignableUsers, setAssignableUsers] = useState<any[]>([])
+  const [assignableUsers, setAssignableUsers] = useState<{id: string, name: string, email: string, role: string}[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
 
   // Check if user has permission to view leads
@@ -93,7 +93,7 @@ export default function Leads() {
       setLoading(false)
     })()
     return () => { isMounted = false }
-  }, [canViewLeads])
+  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role])
 
   // Fetch assignable users (managers and agents)
   useEffect(() => {
@@ -253,7 +253,7 @@ export default function Leads() {
             </div>
             <button
               onClick={() => navigate('/dashboard')}
-              className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200"
+              className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
             >
               <i className="fas fa-arrow-left mr-2"></i>
               Back to Dashboard
@@ -409,11 +409,14 @@ export default function Leads() {
               }
             </p>
             {!searchTerm && statusFilter === 'all' && profile?.role !== 'administrator' && (
-              <button className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200">
-                <i className="fas fa-file-import mr-2"></i>
-                Import Leads
-              </button>
-            )}
+  <button 
+    onClick={() => navigate('/leads/import')}
+    className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
+  >
+    <i className="fas fa-file-import mr-2"></i>
+    Import Leads
+  </button>
+)}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -504,7 +507,7 @@ export default function Leads() {
                             e.stopPropagation()
                             handleAssignLead(row)
                           }}
-                          className="bg-primary text-white p-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center"
+                          className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 transition-colors duration-200 flex items-center cursor-pointer"
                           title="Assign Lead"
                         >
                           <i className="fas fa-user-plus"></i>
@@ -549,7 +552,7 @@ function AssignLeadModal({
   onAssign 
 }: { 
   lead: LeadRow
-  assignableUsers: any[]
+  assignableUsers: {id: string, name: string, email: string, role: string}[]
   loadingUsers: boolean
   onClose: () => void
   onAssign: (userId: string, userName: string) => void
