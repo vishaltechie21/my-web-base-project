@@ -92,7 +92,7 @@ export default function Users() {
         )}
 
         <div className="mt-4 overflow-x-auto rounded-xl border bg-white shadow-sm">
-          <table className="min-w-full divide-y divide-slate-200">
+          <table className="min-w-full divide-y divide-neutral-200">
             <thead>
               <tr className="bg-neutral-50">
                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Name</th>
@@ -102,7 +102,7 @@ export default function Users() {
                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Created</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-neutral-200">
               {users.map((user) => (
                 <tr key={user.id} className="hover:bg-neutral-50">
                   <td className="whitespace-nowrap px-3 py-4 text-sm font-medium text-theme-primary">{user.name}</td>
@@ -113,7 +113,7 @@ export default function Users() {
                   <td className="whitespace-nowrap px-3 py-4 text-sm">
                     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                       user.status === 'active'
-                        ? 'bg-success-light/80 text-success-dark ring-1 ring-inset ring-green-500/20'
+                        ? 'bg-success-light/80 text-success-dark ring-1 ring-inset ring-success/20'
                         : 'bg-neutral-100 text-neutral-800 ring-1 ring-inset ring-neutral-500'
                     }`}>
                       {user.status}

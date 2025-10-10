@@ -86,7 +86,7 @@ export default function SubAdmins() {
                       <div className="text-xs text-theme-secondary">{admin.email}</div>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="inline-flex items-center rounded-full bg-primary-100/80 px-2 py-0.5 text-xs font-medium text-primary-dark ring-1 ring-inset ring-blue-500/20">
+                      <span className="inline-flex items-center rounded-full bg-primary-100/80 px-2 py-0.5 text-xs font-medium text-primary-dark ring-1 ring-inset ring-primary/20">
                         Sub Admin
                       </span>
                       <span className="text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded-full">
