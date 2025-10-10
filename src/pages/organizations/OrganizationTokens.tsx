@@ -157,7 +157,7 @@ Example Integration:
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-8">++++++++++++++++++++++++++++++++++++++++++++
         <div className="flex items-center mb-4">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-key text-white text-xl"></i>
