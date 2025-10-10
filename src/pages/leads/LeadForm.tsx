@@ -709,11 +709,7 @@ const LeadForm: React.FC = () => {
           <button
             type="submit"
             disabled={isSubmitting || profileLoading}
-<<<<<<< HEAD
-            className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-=======
             className="bg-error text-white px-4 py-2 rounded hover:bg-error-dark transition disabled:opacity-50 disabled:cursor-not-allowed"
->>>>>>> f045fcc484afd8a64c619170c413b7c5e8e44aca
           >
             {isSubmitting ? 'Saving...' : 'Save Lead'}
           </button>

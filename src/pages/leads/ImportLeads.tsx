@@ -22,7 +22,7 @@ function parseDob(value: unknown): string | null {
   // Expect dd/mm/yyyy
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
   if (!m) return null
-  const [_, dd, mm, yyyy] = m
+  const [ dd, mm, yyyy] = m
   return `${yyyy}-${mm}-${dd}`
 }
 
@@ -32,7 +32,7 @@ function parseDateTime(value: unknown): string | null {
   // Expect dd/mm/yyyy HH:MM:SS
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/)
   if (!m) return null
-  const [_, dd, mm, yyyy, HH, MM, SS] = m
+  const [ dd, mm, yyyy, HH, MM, SS] = m
   // Build ISO string in local timezone; Supabase accepts without Z
   return `${yyyy}-${mm}-${dd}T${HH}:${MM}:${SS}`
 }
@@ -269,11 +269,7 @@ export default function ImportLeads() {
           >
             <p className="text-slate-600 mb-4">Drag and drop your file here.</p>
             <div className="text-slate-400 text-sm mb-4">- or -</div>
-<<<<<<< HEAD
-            <button className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors cursor-pointer">
-=======
             <button className="bg-primary text-white px-6 py-2 rounded-md hover:bg-primary-dark transition-colors">
->>>>>>> f045fcc484afd8a64c619170c413b7c5e8e44aca
               Browse
             </button>
             <input
@@ -379,11 +375,7 @@ export default function ImportLeads() {
             Preview
           </button>
           <button 
-<<<<<<< HEAD
-            className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 cursor-pointer"
-=======
             className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
->>>>>>> f045fcc484afd8a64c619170c413b7c5e8e44aca
             onClick={handleImport}
             disabled={!selectedFile || isImporting}
           >

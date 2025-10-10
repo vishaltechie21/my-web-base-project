@@ -152,20 +152,6 @@ Example Integration:
     Swal.fire('Copied!', 'Integration details copied to clipboard', 'success');
   };
 
-  if (profile?.role !== 'administrator') {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
-            <i className="fas fa-lock text-error text-2xl"></i>
-          </div>
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">Access Denied</h3>
-          <p className="text-gray-600">Only administrators can manage organization tokens.</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
