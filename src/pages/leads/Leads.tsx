@@ -27,7 +27,7 @@ export default function Leads() {
   const [loadingUsers, setLoadingUsers] = useState(false)
 
   // Check if user has permission to view leads
-  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'super_admin'
+  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization'
 
   // Handle URL parameters for organization filter
   useEffect(() => {
@@ -59,11 +59,11 @@ export default function Leads() {
         .order('created_at', { ascending: false })
 
       // Apply role-based filtering
-      if (profile?.role === 'super_admin') {
+      if (profile?.role === 'organization') {
         // Super admins can only see their organization's leads
         query = query.eq('organization_id', profile.id)
-      } else if (profile?.role === 'sub_admin' || profile?.role === 'user') {
-        // Sub admins and users can only see their organization's leads
+      } else if (profile?.role === 'manager' || profile?.role === 'agent') {
+        // Managers and agents can only see their organization's leads
         query = query.eq('organization_id', profile.organization_id)
       }
       // Administrators can see all leads (no additional filter)
@@ -75,7 +75,7 @@ export default function Leads() {
         const { data: orgData, error: orgError } = await supabase
           .from('users')
           .select('id, name')
-          .eq('role', 'super_admin')
+          .eq('role', 'organization')
           .order('name')
         
         if (!orgError && orgData) {
@@ -95,7 +95,7 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role])
 
-  // Fetch assignable users (sub_admins and users)
+  // Fetch assignable users (managers and agents)
   useEffect(() => {
     const fetchAssignableUsers = async () => {
       if (!canViewLeads) return
@@ -105,7 +105,7 @@ export default function Leads() {
         const { data, error } = await supabase
           .from('users')
           .select('id, name, email, role')
-          .in('role', ['sub_admin', 'user'])
+          .in('role', ['manager', 'agent'])
           .eq('status', 'active')
           .order('name')
 
@@ -633,7 +633,7 @@ function AssignLeadModal({
                 <option value="">Select a user...</option>
                 {assignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>
-                    {user.name} ({user.email}) - {user.role === 'sub_admin' ? 'Sub Admin' : 'User'}
+                    {user.name} ({user.email}) - {user.role === 'manager' ? 'Manager' : 'Agent'}
                   </option>
                 ))}
               </select>

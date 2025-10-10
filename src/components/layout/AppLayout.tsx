@@ -71,12 +71,12 @@ export default function AppLayout() {
     switch (value) {
       case 'administrator':
         return 'Administrator'
-      case 'super_admin':
-        return 'Super Admin'
-      case 'sub_admin':
-        return 'Sub Admin'
-      case 'user':
-        return 'User'
+      case 'organization':
+        return 'Organization'
+      case 'manager':
+        return 'Manager'
+      case 'agent':
+        return 'Agent'
       default:
         return 'User'
     }

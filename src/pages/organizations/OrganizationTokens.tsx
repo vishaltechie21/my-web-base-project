@@ -30,7 +30,7 @@ export default function OrganizationTokens() {
       const { data, error } = await supabase
         .from('users')
         .select('id, name, email, organization_token, created_at')
-        .eq('role', 'super_admin')
+        .eq('role', 'organization')
         .order('name');
 
       if (error) throw error;

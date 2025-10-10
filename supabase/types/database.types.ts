@@ -462,6 +462,7 @@ export type Database = {
           last_token_refresh: string | null
           name: string
           organization_id: string | null
+          organization_token: string | null
           parent_id: string | null
           password_hash: string | null
           permissions: string[] | null
@@ -480,6 +481,7 @@ export type Database = {
           last_token_refresh?: string | null
           name: string
           organization_id?: string | null
+          organization_token?: string | null
           parent_id?: string | null
           password_hash?: string | null
           permissions?: string[] | null
@@ -498,6 +500,7 @@ export type Database = {
           last_token_refresh?: string | null
           name?: string
           organization_id?: string | null
+          organization_token?: string | null
           parent_id?: string | null
           password_hash?: string | null
           permissions?: string[] | null
@@ -556,7 +559,14 @@ export type Database = {
         | "integration_sync"
         | "task_reminder"
         | "message"
-      crm_role: "administrator" | "super_admin" | "sub_admin" | "user"
+      crm_role:
+        | "administrator"
+        | "super_admin"
+        | "sub_admin"
+        | "user"
+        | "organization"
+        | "manager"
+        | "agent"
       crm_user_status: "active" | "inactive" | "suspended"
       lead_status:
         | "Not Contacted"
@@ -713,7 +723,15 @@ export const Constants = {
         "task_reminder",
         "message",
       ],
-      crm_role: ["administrator", "super_admin", "sub_admin", "user"],
+      crm_role: [
+        "administrator",
+        "super_admin",
+        "sub_admin",
+        "user",
+        "organization",
+        "manager",
+        "agent",
+      ],
       crm_user_status: ["active", "inactive", "suspended"],
       lead_status: [
         "Not Contacted",

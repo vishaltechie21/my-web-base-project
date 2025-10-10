@@ -23,6 +23,7 @@ function parseDob(value: unknown): string | null {
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
   if (!m) return null
   const [ dd, mm, yyyy] = m
+  const [, dd, mm, yyyy] = m
   return `${yyyy}-${mm}-${dd}`
 }
 
@@ -33,6 +34,7 @@ function parseDateTime(value: unknown): string | null {
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/)
   if (!m) return null
   const [ dd, mm, yyyy, HH, MM, SS] = m
+  const [, dd, mm, yyyy, HH, MM, SS] = m
   // Build ISO string in local timezone; Supabase accepts without Z
   return `${yyyy}-${mm}-${dd}T${HH}:${MM}:${SS}`
 }

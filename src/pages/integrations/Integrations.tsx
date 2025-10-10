@@ -212,7 +212,7 @@ export default function Integrations() {
       if (!userData) throw new Error('User not found');
 
       // Determine organization_id based on user role
-      const organizationId = userData.role === 'super_admin' ? userData.id : userData.organization_id;
+      const organizationId = userData.role === 'organization' ? userData.id : userData.organization_id;
 
       // Start sync log
       const { data: syncLog, error: logError } = await supabase

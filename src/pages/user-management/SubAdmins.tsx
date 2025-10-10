@@ -20,7 +20,7 @@ export default function SubAdmins() {
           .from('users')
           .select('*, users!parent_id(*)')
           .eq('parent_id', profile.id)
-          .eq('role', 'sub_admin')
+          .eq('role', 'manager')
           .order('created_at', { ascending: false })
 
         if (queryError) throw queryError

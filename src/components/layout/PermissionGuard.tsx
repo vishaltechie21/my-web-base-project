@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { usePermissions } from './PermissionProvider'
-import type { SuperAdminPermission } from '../../types/user'
+import type { OrganizationPermission } from '../../types/user'
 
 interface PermissionGuardProps {
-  permission: SuperAdminPermission
+  permission: OrganizationPermission
   children: ReactNode
   fallback?: ReactNode
 }
@@ -30,7 +30,7 @@ export function PermissionGuard({ permission, children, fallback }: PermissionGu
 }
 
 interface ActionButtonProps {
-  permission: SuperAdminPermission
+  permission: OrganizationPermission
   children: ReactNode
   onClick?: () => void
   disabled?: boolean

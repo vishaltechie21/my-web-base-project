@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
-import type { CrmUserProfile, SuperAdminPermission } from '../../types/user'
+import type { CrmUserProfile, OrganizationPermission } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 
@@ -32,7 +32,7 @@ export default function Organizations() {
           const { data: sa, error: e1 } = await supabase
             .from('users')
             .select('*')
-            .eq('role', 'super_admin')
+            .eq('role', 'organization')
             .eq('parent_id', me.id)
             .order('created_at', { ascending: false })
           if (e1) throw e1
@@ -45,7 +45,7 @@ export default function Organizations() {
             const { data: subs, error: e2 } = await supabase
               .from('users')
               .select('*')
-              .eq('role', 'sub_admin')
+              .eq('role', 'manager')
               .in('organization_id', orgIds)
             if (e2) throw e2
             const rows = (subs as unknown as CrmUserProfile[]) ?? []
@@ -63,7 +63,7 @@ export default function Organizations() {
             const { data: usersRows, error: e3 } = await supabase
               .from('users')
               .select('id,parent_id,role')
-              .eq('role', 'user')
+              .eq('role', 'agent')
               .in('parent_id', allSubIds)
             if (e3) throw e3
             const counts: Record<string, number> = {}
@@ -112,7 +112,7 @@ export default function Organizations() {
         .insert({
           name: subAdminData.name,
           email: subAdminData.email,
-          role: 'sub_admin',
+          role: 'manager',
           parent_id: organizationId,
           organization_id: organizationId,
           status: 'active',
@@ -162,7 +162,7 @@ export default function Organizations() {
         .insert({
           name: userData.name,
           email: userData.email,
-          role: 'user',
+          role: 'agent',
           parent_id: subAdminId,
           organization_id: organizationId,
           status: 'active',
@@ -339,7 +339,7 @@ export default function Organizations() {
   }
 
   // Super Admin Management Functions
-  const handleUpdatePermissions = async (superAdminId: string, permissions: SuperAdminPermission[]) => {
+  const handleUpdatePermissions = async (superAdminId: string, permissions: OrganizationPermission[]) => {
     try {
       const { error } = await supabase
         .from('users')
@@ -671,7 +671,7 @@ export default function Organizations() {
               <div className="ml-3 sm:ml-4">
                 <div className="text-xs sm:text-sm font-medium text-neutral-600">Total Permissions</div>
                 <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                  {superAdmins.reduce((acc, sa) => acc + ((sa.permissions as SuperAdminPermission[])?.length || 0), 0)}
+                  {superAdmins.reduce((acc, sa) => acc + ((sa.permissions as OrganizationPermission[])?.length || 0), 0)}
                 </div>
               </div>
             </div>
@@ -846,10 +846,6 @@ function OrganizationBox({
   userCountBySub,
   leadsCount,
   navigate,
-  // onCreateSubAdmin: _onCreateSubAdmin,
-  // onCreateUser: _onCreateUser,
-  // onDeleteSubAdmin: _onDeleteSubAdmin,
-  // onDeleteUser: _onDeleteUser,
   onViewDetails,
   onEditOrganization,
   onToggleStatus,
@@ -935,26 +931,26 @@ function OrganizationBox({
         </div>
 
         {/* Permissions */}
-        {org.permissions && (org.permissions as SuperAdminPermission[]).length > 0 && (
+        {org.permissions && (org.permissions as OrganizationPermission[]).length > 0 && (
           <div className="mb-6">
             <h4 className="text-sm font-medium text-neutral-700 mb-2">Permissions</h4>
             <div className="flex flex-wrap gap-1">
-              {(org.permissions as SuperAdminPermission[])
+              {(org.permissions as OrganizationPermission[])
                 .slice(0, showAllPermissions ? undefined : 2)
                 .map((permission, index) => (
                   <span key={index} className="px-2 py-1 bg-primary-100 text-primary-700 text-xs rounded">
                     {permission.replace(/_/g, ' ')}
                   </span>
                 ))}
-              {(org.permissions as SuperAdminPermission[]).length > 2 && !showAllPermissions && (
+              {(org.permissions as OrganizationPermission[]).length > 2 && !showAllPermissions && (
                 <button
                   onClick={() => setShowAllPermissions(true)}
                   className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
                 >
-                  +{(org.permissions as SuperAdminPermission[]).length - 2} more
+                  +{(org.permissions as OrganizationPermission[]).length - 2} more
                 </button>
               )}
-              {showAllPermissions && (org.permissions as SuperAdminPermission[]).length > 2 && (
+              {showAllPermissions && (org.permissions as OrganizationPermission[]).length > 2 && (
                 <button
                   onClick={() => setShowAllPermissions(false)}
                   className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
@@ -1461,13 +1457,13 @@ function PermissionManagementModal({
 }: {
   superAdmin: CrmUserProfile
   onClose: () => void
-  onUpdatePermissions: (superAdminId: string, permissions: SuperAdminPermission[]) => void
+  onUpdatePermissions: (superAdminId: string, permissions: OrganizationPermission[]) => void
 }) {
-  const [selectedPermissions, setSelectedPermissions] = useState<SuperAdminPermission[]>(
-    (superAdmin.permissions as SuperAdminPermission[]) || []
+  const [selectedPermissions, setSelectedPermissions] = useState<OrganizationPermission[]>(
+    (superAdmin.permissions as OrganizationPermission[]) || []
   )
 
-  const handlePermissionToggle = (permission: SuperAdminPermission) => {
+  const handlePermissionToggle = (permission: OrganizationPermission) => {
     setSelectedPermissions(prev =>
       prev.includes(permission)
         ? prev.filter(p => p !== permission)
@@ -1519,8 +1515,8 @@ function PermissionManagementModal({
                 <input
                   type="checkbox"
                   id={permission}
-                  checked={selectedPermissions.includes(permission as SuperAdminPermission)}
-                  onChange={() => handlePermissionToggle(permission as SuperAdminPermission)}
+                  checked={selectedPermissions.includes(permission as OrganizationPermission)}
+                  onChange={() => handlePermissionToggle(permission as OrganizationPermission)}
                   className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded"
                 />
                 <div className="flex-1">

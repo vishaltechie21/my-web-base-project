@@ -7,11 +7,11 @@ interface SuperAdminMember {
   created_at: string
 }
 
-interface SuperAdminsListProps {
+interface OrganizationsListProps {
   members: SuperAdminMember[]
 }
 
-export function SuperAdminsList({ members }: SuperAdminsListProps) {
+export function OrganizationsList({ members }: OrganizationsListProps) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {members.map((member) => (

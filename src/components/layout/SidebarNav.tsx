@@ -29,7 +29,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [teamOpen, setTeamOpen] = useState(false)
   const { data: profile } = useProfile()
   const showOrgSection = profile?.role === 'administrator'
-  const showTeamSection = profile?.role === 'super_admin'
+  const showTeamSection = profile?.role === 'organization'
   
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-6 flex flex-col">
@@ -134,9 +134,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           </button>
           {!collapsed && teamOpen && (
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-              <NavItem to="/super-admin-dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/user-management/sub-admins" icon={<i className="fa-solid fa-user-tie" aria-hidden></i>} label="Sub Admins" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/user-management/users" icon={<i className="fa-solid fa-user" aria-hidden></i>} label="Users" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organization-dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/user-management/managers" icon={<i className="fa-solid fa-user-tie" aria-hidden></i>} label="Managers" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/user-management/agents" icon={<i className="fa-solid fa-user" aria-hidden></i>} label="Agents" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>

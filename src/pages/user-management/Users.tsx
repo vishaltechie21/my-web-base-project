@@ -21,7 +21,7 @@ export default function Users() {
           .from('users')
           .select('id')
           .eq('parent_id', profile.id)
-          .eq('role', 'sub_admin')
+          .eq('role', 'manager')
 
         if (subError) throw subError
 
@@ -37,7 +37,7 @@ export default function Users() {
           .from('users')
           .select('*, users!parent_id(*)')
           .in('parent_id', subAdminIds)
-          .eq('role', 'user')
+          .eq('role', 'agent')
           .order('created_at', { ascending: false })
 
         if (userError) throw userError
