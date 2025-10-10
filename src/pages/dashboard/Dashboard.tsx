@@ -20,8 +20,8 @@ export default function Dashboard() {
           {/* Metrics Cards Skeleton */}
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
-                <div className="bg-gradient-to-r from-slate-200 to-slate-300 p-6 h-32"></div>
+              <div key={i} className="bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden">
+                <div className="bg-gradient-to-r from-gray-200 to-gray-300 p-6 h-32"></div>
               </div>
             ))}
           </div>

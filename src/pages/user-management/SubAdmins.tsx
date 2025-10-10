@@ -50,18 +50,18 @@ export default function SubAdmins() {
     <div className="mx-auto w-full max-w-7xl p-3 sm:p-4 lg:p-6">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900 sm:text-2xl">Sub Admins</h1>
-          <p className="text-sm text-slate-600">Manage your sub administrators and their users.</p>
+          <h1 className="text-xl font-semibold text-theme-primary sm:text-2xl">Sub Admins</h1>
+          <p className="text-sm text-theme-secondary">Manage your sub administrators and their users.</p>
         </div>
       </div>
 
       <div className="mt-4">
         {loading && (
-          <div className="text-sm text-slate-600">Loading sub admins...</div>
+          <div className="text-sm text-theme-secondary">Loading sub admins...</div>
         )}
 
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-lg border border-error-light bg-error-light px-4 py-3 text-sm text-error">
             {error}
           </div>
         )}
@@ -69,27 +69,27 @@ export default function SubAdmins() {
         {!loading && !error && subAdmins.length === 0 && (
           <div className="rounded-2xl border border-dashed bg-white p-8 text-center">
             <div className="text-2xl mb-2">👥</div>
-            <div className="text-sm font-medium text-slate-900">No sub admins yet</div>
-            <div className="mt-1 text-xs text-slate-600">Sub administrators you add will appear here</div>
+            <div className="text-sm font-medium text-theme-primary">No sub admins yet</div>
+            <div className="mt-1 text-xs text-theme-secondary">Sub administrators you add will appear here</div>
           </div>
         )}
 
         <div className="mt-4 space-y-4">
           {subAdmins.map((admin) => (
-            <div key={admin.id} className="rounded-2xl bg-gradient-to-r from-blue-600/20 via-indigo-500/20 to-violet-500/20 p-[1.5px]">
+            <div key={admin.id} className="rounded-2xl bg-gradient-to-r from-primary-200 via-primary-300 to-primary-400 p-[1.5px]">
               <div className="rounded-2xl bg-white overflow-hidden">
-                <div className="h-1 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-violet-500 opacity-80" />
+                <div className="h-1 w-full bg-gradient-to-r from-primary via-primary-500 to-primary-dark opacity-80" />
                 <div className="p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="text-base font-semibold text-slate-900">{admin.name}</div>
-                      <div className="text-xs text-slate-600">{admin.email}</div>
+                      <div className="text-base font-semibold text-theme-primary">{admin.name}</div>
+                      <div className="text-xs text-theme-secondary">{admin.email}</div>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="inline-flex items-center rounded-full bg-blue-100/80 px-2 py-0.5 text-xs font-medium text-blue-800 ring-1 ring-inset ring-blue-500/20">
+                      <span className="inline-flex items-center rounded-full bg-primary-100/80 px-2 py-0.5 text-xs font-medium text-primary-dark ring-1 ring-inset ring-blue-500/20">
                         Sub Admin
                       </span>
-                      <span className="text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                      <span className="text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
                         Created: {new Date(admin.created_at).toLocaleDateString()}
                       </span>
                     </div>

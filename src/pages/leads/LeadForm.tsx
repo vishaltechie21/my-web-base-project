@@ -342,7 +342,7 @@ const LeadForm: React.FC = () => {
               value={form.id}
               onChange={(e) => updateField('id', e.target.value)}
               placeholder="Auto-generated if empty"
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
               aria-describedby="lead-id-help"
             />
             <p id="lead-id-help" className="sr-only">
@@ -356,7 +356,7 @@ const LeadForm: React.FC = () => {
               type="text"
               value={form.title}
               onChange={(e) => updateField('title', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -387,7 +387,7 @@ const LeadForm: React.FC = () => {
               <select
                 value={form.salutation}
                 onChange={(e) => updateField('salutation', e.target.value)}
-                className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+                className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
               >
                 <option value=""></option>
                 <option>Mr.</option>
@@ -402,7 +402,7 @@ const LeadForm: React.FC = () => {
                 type="text"
                 value={form.firstName}
                 onChange={(e) => updateField('firstName', e.target.value)}
-                className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+                className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
               />
             </div>
           </div>
@@ -425,7 +425,7 @@ const LeadForm: React.FC = () => {
               value={form.fullName}
               onChange={(e) => updateField('fullName', e.target.value)}
               placeholder="Auto-generated from first + last name"
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
         </div>
@@ -462,7 +462,7 @@ const LeadForm: React.FC = () => {
               type="tel"
               value={form.mobile}
               onChange={(e) => updateField('mobile', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -472,7 +472,7 @@ const LeadForm: React.FC = () => {
               type="tel"
               value={form.fax}
               onChange={(e) => updateField('fax', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -482,7 +482,7 @@ const LeadForm: React.FC = () => {
               type="url"
               value={form.website}
               onChange={(e) => updateField('website', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -492,7 +492,7 @@ const LeadForm: React.FC = () => {
               type="url"
               value={form.webPage}
               onChange={(e) => updateField('webPage', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -502,7 +502,7 @@ const LeadForm: React.FC = () => {
               type="email"
               value={form.secondaryEmail}
               onChange={(e) => updateField('secondaryEmail', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -512,7 +512,7 @@ const LeadForm: React.FC = () => {
               type="text"
               value={form.skypeId}
               onChange={(e) => updateField('skypeId', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -522,7 +522,7 @@ const LeadForm: React.FC = () => {
               type="text"
               value={form.twitter}
               onChange={(e) => updateField('twitter', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
         </div>
@@ -537,7 +537,7 @@ const LeadForm: React.FC = () => {
               type="text"
               value={form.street}
               onChange={(e) => updateField('street', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -547,7 +547,7 @@ const LeadForm: React.FC = () => {
               type="text"
               value={form.city}
               onChange={(e) => updateField('city', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -557,7 +557,7 @@ const LeadForm: React.FC = () => {
               type="text"
               value={form.state}
               onChange={(e) => updateField('state', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -567,7 +567,7 @@ const LeadForm: React.FC = () => {
               type="text"
               value={form.postalCode}
               onChange={(e) => updateField('postalCode', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -577,7 +577,7 @@ const LeadForm: React.FC = () => {
               type="text"
               value={form.country}
               onChange={(e) => updateField('country', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
         </div>
@@ -591,7 +591,7 @@ const LeadForm: React.FC = () => {
             <select
               value={form.leadSource}
               onChange={(e) => updateField('leadSource', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             >
               {leadSourceOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -604,7 +604,7 @@ const LeadForm: React.FC = () => {
             <select
               value={form.status}
               onChange={(e) => updateField('status', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             >
               {leadStatusOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -617,7 +617,7 @@ const LeadForm: React.FC = () => {
             <select
               value={form.industry}
               onChange={(e) => updateField('industry', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             >
               {industryOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -630,7 +630,7 @@ const LeadForm: React.FC = () => {
             <select
               value={form.priority}
               onChange={(e) => updateField('priority', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             >
               {priorityOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -643,7 +643,7 @@ const LeadForm: React.FC = () => {
             <select
               value={form.currency}
               onChange={(e) => updateField('currency', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             >
               {currencyOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -662,7 +662,7 @@ const LeadForm: React.FC = () => {
               type="datetime-local"
               value={form.activityTime}
               onChange={(e) => updateField('activityTime', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -672,7 +672,7 @@ const LeadForm: React.FC = () => {
               type="date"
               value={form.dateOfBirth}
               onChange={(e) => updateField('dateOfBirth', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
+              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 

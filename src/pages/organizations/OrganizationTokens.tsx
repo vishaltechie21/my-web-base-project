@@ -82,7 +82,7 @@ export default function OrganizationTokens() {
             <p><strong>Organization:</strong> ${organizationName}</p>
             <p><strong>Token:</strong> <code class="bg-gray-100 px-2 py-1 rounded">${newToken}</code></p>
             <p><strong>Integration URL:</strong></p>
-            <code class="bg-primary-100 px-2 py-1 rounded block mt-2">https://your-crm-backend.com/api/webhooks/leads/${newToken}</code>
+            <code class="bg-primary-100 px-2 py-1 rounded block mt-2">https://your-crm-backend.com/webhook/google-ads/${newToken}</code>
           </div>
         `,
         icon: 'success',
@@ -91,7 +91,7 @@ export default function OrganizationTokens() {
         cancelButtonText: 'Close'
       }).then((result) => {
         if (result.isConfirmed) {
-          navigator.clipboard.writeText(`https://your-crm-backend.com/api/webhooks/leads/${newToken}`);
+          navigator.clipboard.writeText(`https://your-crm-backend.com/webhook/google-ads/${newToken}`);
           Swal.fire('Copied!', 'Integration URL copied to clipboard', 'success');
         }
       });

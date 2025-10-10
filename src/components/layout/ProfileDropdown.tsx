@@ -90,9 +90,9 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
             
             <button
               onClick={handleLogoutClick}
-              className="flex w-full items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors duration-200 cursor-pointer"
+              className="flex w-full items-center gap-3 px-4 py-2 text-sm text-error hover:bg-error-light transition-colors duration-200 cursor-pointer"
             >
-              <i className="fa-solid fa-right-from-bracket text-red-500 w-4" aria-hidden></i>
+              <i className="fa-solid fa-right-from-bracket text-error w-4" aria-hidden></i>
               <span>Sign out</span>
             </button>
           </div>

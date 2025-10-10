@@ -102,13 +102,13 @@ export default function XAdsCallback() {
 
   if (status === 'loading' || profileLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-theme flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <h2 className="text-xl font-semibold text-slate-800 mb-2">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <h2 className="text-xl font-semibold text-theme-primary mb-2">
             {profileLoading ? 'Loading user profile...' : 'Connecting to X Ads'}
           </h2>
-          <p className="text-slate-600">
+          <p className="text-theme-secondary">
             {profileLoading ? 'Please wait while we load your profile...' : 'Please wait while we set up your account...'}
           </p>
         </div>
@@ -118,7 +118,7 @@ export default function XAdsCallback() {
 
   if (status === 'error') {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-theme flex items-center justify-center">
         <div className="max-w-md mx-auto text-center">
           <div className="bg-error-light border border-error-light rounded-lg p-6">
             <div className="text-error text-4xl mb-4">
@@ -139,7 +139,7 @@ export default function XAdsCallback() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+    <div className="min-h-screen bg-theme flex items-center justify-center">
       <div className="max-w-md mx-auto text-center">
         <div className="bg-success-light border border-success-light rounded-lg p-6">
           <div className="text-success text-4xl mb-4">
