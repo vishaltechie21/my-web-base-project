@@ -152,8 +152,6 @@ export default function Integrations() {
     }
   };
 
-
-
   // X ads integration 
   const handleLinkXAds = async () => {
     setIsLinking(true);
@@ -174,26 +172,6 @@ export default function Integrations() {
       setLinkingPlatform(null);
     }
   };
-  // const handleLinkXAds = async () => {
-  //   setIsLinking(true);
-  //   setLinkingPlatform('x_ads');
-  //   setError(null);
-
-  //   try {
-  //     // Check if X Ads API is properly configured
-  //     if (!import.meta.env.VITE_X_ADS_CLIENT_ID) {
-  //       throw new Error('X Ads API is not configured. Please contact your administrator.');
-  //     }
-
-  //     // Generate OAuth2 URL and redirect
-  //     const authUrl = xAdsAPI.generateAuthUrl();
-  //     window.location.href = authUrl;
-  //   } catch (err) {
-  //     setError(err instanceof Error ? err.message : 'Failed to initiate X Ads connection');
-  //     setIsLinking(false);
-  //     setLinkingPlatform(null);
-  //   }
-  // };
 
   const handleUnlinkAccount = async (accountId: string) => {
     if (!confirm('Are you sure you want to unlink this account?')) return;
