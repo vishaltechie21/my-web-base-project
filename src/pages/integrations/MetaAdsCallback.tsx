@@ -125,15 +125,15 @@ export default function MetaAdsCallback() {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="max-w-md mx-auto text-center">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-            <div className="text-red-400 text-4xl mb-4">
+          <div className="bg-error-light border border-error-light rounded-lg p-6">
+            <div className="text-error text-4xl mb-4">
               <i className="fa-solid fa-exclamation-triangle"></i>
             </div>
-            <h2 className="text-xl font-semibold text-red-800 mb-2">Connection Failed</h2>
-            <p className="text-red-600 mb-4">{error}</p>
+            <h2 className="text-xl font-semibold text-error-dark mb-2">Connection Failed</h2>
+            <p className="text-error mb-4">{error}</p>
             <button
               onClick={() => navigate('/integrations')}
-              className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700"
+              className="bg-error text-white px-4 py-2 rounded-md hover:bg-error-dark"
             >
               Back to Integrations
             </button>
@@ -146,15 +146,15 @@ export default function MetaAdsCallback() {
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center">
       <div className="max-w-md mx-auto text-center">
-        <div className="bg-green-50 border border-green-200 rounded-lg p-6">
-          <div className="text-green-400 text-4xl mb-4">
+        <div className="bg-success-light border border-success-light rounded-lg p-6">
+          <div className="text-success text-4xl mb-4">
             <i className="fa-solid fa-check-circle"></i>
           </div>
-          <h2 className="text-xl font-semibold text-green-800 mb-2">Successfully Connected!</h2>
-          <p className="text-green-600 mb-4">
+          <h2 className="text-xl font-semibold text-success-dark mb-2">Successfully Connected!</h2>
+          <p className="text-success mb-4">
             Your Meta Ads account has been linked successfully. You'll be redirected to the integrations page shortly.
           </p>
-          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600 mx-auto"></div>
+          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-success mx-auto"></div>
         </div>
       </div>
     </div>

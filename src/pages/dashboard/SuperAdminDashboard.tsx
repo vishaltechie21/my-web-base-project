@@ -81,7 +81,7 @@ export default function SuperAdminDashboard() {
   if (user?.role !== 'super_admin') {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="text-center text-red-600">
+        <div className="text-center text-error">
           Access denied. Only Super Admins can access this dashboard.
         </div>
       </div>
@@ -99,7 +99,7 @@ export default function SuperAdminDashboard() {
   if (error) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="text-center text-red-600">{error}</div>
+        <div className="text-center text-error">{error}</div>
       </div>
     )
   }
@@ -258,11 +258,11 @@ function StatCard({ title, value, icon, color }: {
   color: string
 }) {
   const colorClasses = {
-    blue: 'bg-blue-50 text-blue-600',
-    green: 'bg-green-50 text-green-600',
-    emerald: 'bg-emerald-50 text-emerald-600',
-    purple: 'bg-purple-50 text-purple-600',
-    indigo: 'bg-indigo-50 text-indigo-600',
+    blue: 'bg-primary-100 text-primary',
+    green: 'bg-success-light text-success',
+    emerald: 'bg-success-light text-success',
+    purple: 'bg-primary-100 text-primary',
+    indigo: 'bg-primary-100 text-primary',
   }
 
   return (

@@ -56,15 +56,15 @@ export default function LeadProfile() {
     const getStatusColor = (status: string | null) => {
         switch (status) {
             case 'Qualified':
-                return 'bg-green-50 text-green-700 border-green-200'
+                return 'bg-success-light text-success-dark border-success-light'
             case 'Contacted':
-                return 'bg-blue-50 text-blue-700 border-blue-200'
+                return 'bg-primary-100 text-primary-dark border-primary-100'
             case 'Attempted to Contact':
-                return 'bg-yellow-50 text-yellow-700 border-yellow-200'
+                return 'bg-warning-light text-warning-dark border-warning-light'
             case 'Not Contacted':
                 return 'bg-gray-50 text-gray-700 border-gray-200'
             default:
-                return 'bg-red-50 text-red-700 border-red-200'
+                return 'bg-error-light text-error-dark border-error-light'
         }
     }
 
@@ -209,12 +209,12 @@ export default function LeadProfile() {
     if (error || !lead) {
         return (
             <div className="mx-auto w-full max-w-7xl">
-                <div className="p-6 bg-red-50 border border-red-200 rounded-lg m-6">
+                <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
                     <div className="flex items-center">
-                        <i className="fas fa-exclamation-triangle text-red-500 mr-3"></i>
+                        <i className="fas fa-exclamation-triangle text-error mr-3"></i>
                         <div>
-                            <h3 className="text-red-800 font-semibold">Error Loading Lead</h3>
-                            <p className="text-red-700">{error || 'Lead not found'}</p>
+                            <h3 className="text-error-dark font-semibold">Error Loading Lead</h3>
+                            <p className="text-error">{error || 'Lead not found'}</p>
                         </div>
                     </div>
                 </div>
@@ -387,7 +387,7 @@ export default function LeadProfile() {
                                 <div>
                                     <label className="block text-sm font-medium text-gray-600 mb-1">Email Opt Out</label>
                                     <p className="text-gray-900">
-                                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.email_opt_out ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
+                                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.email_opt_out ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
                                             <i className={`fas ${lead.email_opt_out ? 'fa-times' : 'fa-check'} mr-1`}></i>
                                             {lead.email_opt_out ? 'Opted Out' : 'Subscribed'}
                                         </span>
@@ -454,9 +454,9 @@ export default function LeadProfile() {
                             ) : (
                                 <div>
                                     <label className="block text-sm font-medium text-gray-600 mb-1">Priority</label>
-                                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${lead.priority === 'High' ? 'bg-red-100 text-red-800' :
-                                        lead.priority === 'Normal' ? 'bg-yellow-100 text-yellow-800' :
-                                            'bg-green-100 text-green-800'
+                                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${lead.priority === 'High' ? 'bg-error-light text-error-dark' :
+                                        lead.priority === 'Normal' ? 'bg-warning-light text-warning-dark' :
+                                            'bg-success-light text-success-dark'
                                         }`}>
                                         {lead.priority ?? 'Normal'}
                                     </span>
@@ -509,7 +509,7 @@ export default function LeadProfile() {
                             ) : (
                                 <div>
                                     <label className="block text-sm font-medium text-gray-600 mb-1">Private</label>
-                                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.private ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
+                                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.private ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
                                         <i className={`fas ${lead.private ? 'fa-lock' : 'fa-unlock'} mr-1`}></i>
                                         {lead.private ? 'Private' : 'Public'}
                                     </span>
@@ -574,7 +574,7 @@ export default function LeadProfile() {
                                                 alert('No phone number available for this lead');
                                             }
                                         }}
-                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
+                                        className="w-full bg-success text-white px-4 py-2 rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center justify-center">
                                         <i className="fab fa-whatsapp mr-2"></i>
                                         Whatsapp
                                     </button>
@@ -586,7 +586,7 @@ export default function LeadProfile() {
                                                 alert('No email address available for this lead');
                                             }
                                         }}
-                                        className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
+                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center">
                                         <i className="fas fa-envelope mr-2"></i>
                                         Send Email
                                     </button>

@@ -299,20 +299,20 @@ const LeadForm: React.FC = () => {
     <div className="p-6 max-w-6xl mx-auto">
       {/* User Status Indicator */}
       {profileLoading ? (
-        <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-blue-700 text-sm">Loading user profile...</p>
+        <div className="mb-4 p-3 bg-primary-100 border border-primary-100 rounded-lg">
+          <p className="text-primary-dark text-sm">Loading user profile...</p>
         </div>
       ) : !me ? (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-          <p className="text-red-700 text-sm">⚠️ Please log in to create leads</p>
+        <div className="mb-4 p-3 bg-error-light border border-error-light rounded-lg">
+          <p className="text-error-dark text-sm">⚠️ Please log in to create leads</p>
         </div>
       ) : me.role !== 'administrator' && !me.organization_id ? (
-        <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-          <p className="text-yellow-700 text-sm">⚠️ Your account is not associated with an organization</p>
+        <div className="mb-4 p-3 bg-warning-light border border-warning-light rounded-lg">
+          <p className="text-warning-dark text-sm">⚠️ Your account is not associated with an organization</p>
         </div>
       ) : (
-        <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-          <p className="text-green-700 text-sm">
+        <div className="mb-4 p-3 bg-success-light border border-success-light rounded-lg">
+          <p className="text-success-dark text-sm">
             ✅ Logged in as {me.name} ({me.role})
             {me.role === 'administrator' && ' - System Administrator'}
           </p>
@@ -362,20 +362,20 @@ const LeadForm: React.FC = () => {
 
           <div>
             <label htmlFor="company" className="block text-sm font-medium text-gray-700">
-              Company<span className="text-red-500" aria-label="required"> *</span>
+              Company<span className="text-error" aria-label="required"> *</span>
             </label>
             <input
               id="company"
               type="text"
               value={form.company}
               onChange={(e) => updateField('company', e.target.value)}
-              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 ${errors.company ? 'border-red-500' : ''}`}
+              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error ${errors.company ? 'border-error' : ''}`}
               aria-invalid={!!errors.company}
               aria-describedby={errors.company ? 'company-error' : undefined}
               required
             />
             {errors.company && (
-              <p id="company-error" className="text-xs text-red-600 mt-1" role="alert">
+              <p id="company-error" className="text-xs text-error mt-1" role="alert">
                 {errors.company}
               </p>
             )}
@@ -408,14 +408,14 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Last Name<span className="text-red-500"> *</span></label>
+            <label className="block text-sm font-medium text-gray-700">Last Name<span className="text-error"> *</span></label>
             <input
               type="text"
               value={form.lastName}
               onChange={(e) => updateField('lastName', e.target.value)}
-              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 ${errors.lastName ? 'border-red-500' : ''}`}
+              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error ${errors.lastName ? 'border-error' : ''}`}
             />
-            {errors.lastName && <p className="text-xs text-red-600 mt-1">{errors.lastName}</p>}
+            {errors.lastName && <p className="text-xs text-error mt-1">{errors.lastName}</p>}
           </div>
 
           <div>
@@ -440,9 +440,9 @@ const LeadForm: React.FC = () => {
               type="email"
               value={form.email}
               onChange={(e) => updateField('email', e.target.value)}
-              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 ${errors.email ? 'border-red-500' : ''}`}
+              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error ${errors.email ? 'border-error' : ''}`}
             />
-            {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email}</p>}
+            {errors.email && <p className="text-xs text-error mt-1">{errors.email}</p>}
           </div>
 
           <div>
@@ -451,9 +451,9 @@ const LeadForm: React.FC = () => {
               type="tel"
               value={form.phone}
               onChange={(e) => updateField('phone', e.target.value)}
-              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 ${errors.phone ? 'border-red-500' : ''}`}
+              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error ${errors.phone ? 'border-error' : ''}`}
             />
-            {errors.phone && <p className="text-xs text-red-600 mt-1">{errors.phone}</p>}
+            {errors.phone && <p className="text-xs text-error mt-1">{errors.phone}</p>}
           </div>
 
           <div>
@@ -683,7 +683,7 @@ const LeadForm: React.FC = () => {
                 id="private"
                 checked={form.private}
                 onChange={(e) => setForm(prev => ({ ...prev, private: e.target.checked }))}
-                className="h-4 w-4 text-red-600 focus:ring-red-500 border-gray-300 rounded"
+                className="h-4 w-4 text-error focus:ring-error border-gray-300 rounded"
               />
               <label htmlFor="private" className="ml-2 block text-sm text-gray-900">
                 Private
@@ -696,7 +696,7 @@ const LeadForm: React.FC = () => {
                 id="emailOptOut"
                 checked={form.emailOptOut}
                 onChange={(e) => setForm(prev => ({ ...prev, emailOptOut: e.target.checked }))}
-                className="h-4 w-4 text-red-600 focus:ring-red-500 border-gray-300 rounded"
+                className="h-4 w-4 text-error focus:ring-error border-gray-300 rounded"
               />
               <label htmlFor="emailOptOut" className="ml-2 block text-sm text-gray-900">
                 Email Opt Out
@@ -709,7 +709,11 @@ const LeadForm: React.FC = () => {
           <button
             type="submit"
             disabled={isSubmitting || profileLoading}
+<<<<<<< HEAD
             className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+=======
+            className="bg-error text-white px-4 py-2 rounded hover:bg-error-dark transition disabled:opacity-50 disabled:cursor-not-allowed"
+>>>>>>> f045fcc484afd8a64c619170c413b7c5e8e44aca
           >
             {isSubmitting ? 'Saving...' : 'Save Lead'}
           </button>

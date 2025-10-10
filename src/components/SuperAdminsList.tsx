@@ -23,16 +23,16 @@ export function SuperAdminsList({ members }: SuperAdminsListProps) {
               </span>
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-bold text-slate-800 group-hover:text-purple-800 transition-colors truncate">{member.name}</div>
+              <div className="text-sm font-bold text-slate-800 group-hover:text-primary-dark transition-colors truncate">{member.name}</div>
               <div className="text-xs text-slate-500 truncate">{member.email}</div>
               <div className="flex items-center mt-1 space-x-2">
-                <span className="text-xs text-purple-600 font-medium">
+                <span className="text-xs text-primary font-medium">
                   Super Admin
                 </span>
                 <div className={`w-2 h-2 rounded-full ${
                   member.status === 'active' ? 'bg-emerald-500' : 
                   member.status === 'inactive' ? 'bg-slate-400' : 
-                  'bg-red-500'
+                  'bg-error'
                 }`}></div>
                 <span className="text-xs text-slate-500 capitalize">{member.status}</span>
               </div>
