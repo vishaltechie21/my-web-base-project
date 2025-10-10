@@ -76,10 +76,10 @@ export default function Login() {
           <div className="mb-10">
             <div className="flex items-center mb-8">
               <div className="flex items-center space-x-1">
-                <div className="w-9 h-9 rounded-lg border-2 border-red-500 bg-red-50"></div>
-                <div className="w-9 h-9 rounded-lg border-2 border-green-500 bg-green-50"></div>
-                <div className="w-9 h-9 rounded-lg border-2 border-blue-500 bg-blue-50"></div>
-                <div className="w-9 h-9 rounded-lg border-2 border-yellow-500 bg-yellow-50"></div>
+                <div className="w-9 h-9 rounded-lg border-2 border-error bg-error-light"></div>
+                <div className="w-9 h-9 rounded-lg border-2 border-success bg-success-light"></div>
+                <div className="w-9 h-9 rounded-lg border-2 border-primary bg-primary-100"></div>
+                <div className="w-9 h-9 rounded-lg border-2 border-warning bg-warning-light"></div>
               </div>
               <span className="ml-3 text-xl font-bold text-gray-800">Rush Click</span>
             </div>
@@ -88,18 +88,18 @@ export default function Login() {
             <p className="text-gray-600 text-lg">to access CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
-              <div className="w-12 h-1 bg-blue-500 rounded-full"></div>
-              <div className="text-sm text-blue-600 font-medium">Try smart sign-in</div>
+              <div className="w-12 h-1 bg-primary rounded-full"></div>
+              <div className="text-sm text-primary font-medium">Try smart sign-in</div>
             </div>
           </div>
 
           {/* Error Message */}
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start space-x-3">
-              <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+            <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg flex items-start space-x-3">
+              <svg className="w-5 h-5 text-error flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
               </svg>
-              <p className="text-sm text-red-700 font-medium">{error}</p>
+              <p className="text-sm text-error-dark font-medium">{error}</p>
             </div>
           )}
 
@@ -113,7 +113,7 @@ export default function Login() {
                 type="email"
                 autoComplete="username"
                 required
-                className="w-full px-4 py-4 border border-gray-300 rounded-lg text-gray-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 peer"
+                className="w-full px-4 py-4 border border-gray-300 rounded-lg text-gray-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 peer"
                 placeholder="Email address"
                 value={email}
                 onChange={handleEmailChange}
@@ -124,7 +124,7 @@ export default function Login() {
                 htmlFor="email"
                 className={`absolute left-4 transition-all duration-200 pointer-events-none ${
                   email || emailFocused 
-                    ? '-top-2.5 text-sm text-blue-600 bg-gray-50 px-1' 
+                    ? '-top-2.5 text-sm text-primary bg-gray-50 px-1' 
                     : 'top-4 text-gray-500'
                 }`}
               >
@@ -134,12 +134,12 @@ export default function Login() {
               {/* User Status Indicator */}
               <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
                 {userExists === true && (
-                  <svg className="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
+                  <svg className="w-5 h-5 text-success" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                   </svg>
                 )}
                 {userExists === false && (
-                  <svg className="w-5 h-5 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                  <svg className="w-5 h-5 text-error" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                   </svg>
                 )}
@@ -157,7 +157,7 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
-                  className="w-full px-4 py-4 pr-12 border border-gray-300 rounded-lg text-gray-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                  className="w-full px-4 py-4 pr-12 border border-gray-300 rounded-lg text-gray-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                   placeholder="Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -169,7 +169,7 @@ export default function Login() {
                   htmlFor="password"
                   className={`absolute left-4 transition-all duration-200 pointer-events-none ${
                     password || passwordFocused 
-                      ? '-top-2.5 text-sm text-blue-600 bg-gray-50 px-1' 
+                      ? '-top-2.5 text-sm text-primary bg-gray-50 px-1' 
                       : 'top-4 text-gray-500'
                   }`}
                 >
@@ -198,10 +198,10 @@ export default function Login() {
             <button
               type="submit"
               disabled={submitting || (userExists === true && password.length === 0)}
-              className={`w-full py-4 px-6 rounded-lg font-semibold text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 transform cursor-pointer ${
+              className={`w-full py-4 px-6 rounded-lg font-semibold text-white focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-all duration-200 transform ${
                 submitting || (userExists === true && password.length === 0)
                   ? 'bg-gray-300 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:-translate-y-0.5'
+                  : 'bg-primary hover:bg-primary-dark hover:shadow-lg hover:-translate-y-0.5'
               }`}
             >
               {submitting ? (
@@ -222,7 +222,7 @@ export default function Login() {
           <div className="mt-8 text-center">
             <p className="text-sm text-gray-600">
               Don't have a Rush Click account? 
-              <a href="#" className="text-blue-600 hover:text-blue-700 font-semibold ml-1 hover:underline transition-colors">
+              <a href="#" className="text-primary hover:text-primary-dark font-semibold ml-1 hover:underline transition-colors">
                 Contact Admin
               </a>
             </p>
@@ -269,9 +269,9 @@ export default function Login() {
               <div className="w-96 h-72 bg-white rounded-2xl shadow-2xl p-8 mb-6 border border-gray-100">
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex space-x-2">
-                    <div className="w-3 h-3 bg-red-400 rounded-full"></div>
-                    <div className="w-3 h-3 bg-yellow-400 rounded-full"></div>
-                    <div className="w-3 h-3 bg-green-400 rounded-full"></div>
+                    <div className="w-3 h-3 bg-error rounded-full"></div>
+                    <div className="w-3 h-3 bg-warning rounded-full"></div>
+                    <div className="w-3 h-3 bg-success rounded-full"></div>
                   </div>
                   <div className="text-xs text-gray-400 font-medium">CRM Dashboard</div>
                 </div>
@@ -279,8 +279,8 @@ export default function Login() {
                 {/* Mock Dashboard Content */}
                 <div className="space-y-4">
                   <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                      <div className="w-4 h-4 bg-blue-500 rounded-full"></div>
+                    <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center">
+                      <div className="w-4 h-4 bg-primary rounded-full"></div>
                     </div>
                     <div className="flex-1">
                       <div className="h-2 bg-gray-200 rounded w-full"></div>
@@ -289,8 +289,8 @@ export default function Login() {
                   </div>
                   
                   <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                      <div className="w-4 h-4 bg-green-500 rounded-full"></div>
+                    <div className="w-8 h-8 bg-success-light rounded-full flex items-center justify-center">
+                      <div className="w-4 h-4 bg-success rounded-full"></div>
                     </div>
                     <div className="flex-1">
                       <div className="h-2 bg-gray-200 rounded w-5/6"></div>
@@ -299,24 +299,24 @@ export default function Login() {
                   </div>
                   
                   <div className="grid grid-cols-3 gap-3 mt-6">
-                    <div className="h-16 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-3">
-                      <div className="w-6 h-6 bg-blue-500 rounded mb-2"></div>
-                      <div className="h-1 bg-blue-300 rounded w-full"></div>
+                    <div className="h-16 bg-gradient-to-br from-primary-50 to-primary-100 rounded-lg p-3">
+                      <div className="w-6 h-6 bg-primary rounded mb-2"></div>
+                      <div className="h-1 bg-primary-200 rounded w-full"></div>
                     </div>
-                    <div className="h-16 bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-3">
-                      <div className="w-6 h-6 bg-green-500 rounded mb-2"></div>
-                      <div className="h-1 bg-green-300 rounded w-full"></div>
+                    <div className="h-16 bg-gradient-to-br from-success-light to-success-light rounded-lg p-3">
+                      <div className="w-6 h-6 bg-success rounded mb-2"></div>
+                      <div className="h-1 bg-success rounded w-full"></div>
                     </div>
-                    <div className="h-16 bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-3">
-                      <div className="w-6 h-6 bg-purple-500 rounded mb-2"></div>
-                      <div className="h-1 bg-purple-300 rounded w-full"></div>
+                    <div className="h-16 bg-gradient-to-br from-primary-50 to-primary-100 rounded-lg p-3">
+                      <div className="w-6 h-6 bg-primary rounded mb-2"></div>
+                      <div className="h-1 bg-primary-200 rounded w-full"></div>
                     </div>
                   </div>
                 </div>
               </div>
               
               {/* Security Badge */}
-              <div className="absolute -right-6 -top-6 w-20 h-20 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full flex items-center justify-center shadow-xl">
+              <div className="absolute -right-6 -top-6 w-20 h-20 bg-gradient-primary rounded-full flex items-center justify-center shadow-xl">
                 <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                 </svg>
@@ -333,7 +333,7 @@ export default function Login() {
               Advanced security with multi-factor authentication. Protect your business data and never lose access to your CRM system.
             </p>
             
-            <a href="#" className="inline-flex items-center text-blue-600 hover:text-blue-700 font-semibold transition-colors group">
+            <a href="#" className="inline-flex items-center text-primary hover:text-primary-dark font-semibold transition-colors group">
               Learn more 
               <svg className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />

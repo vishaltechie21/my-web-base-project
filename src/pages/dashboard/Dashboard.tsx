@@ -724,22 +724,22 @@ function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organiza
             data={data}
             margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
             <XAxis 
               dataKey="month" 
-              stroke="#6b7280"
+              stroke="var(--color-gray-500)"
               style={{ fontSize: '12px', fontWeight: 500 }}
             />
             <YAxis 
-              stroke="#6b7280"
+              stroke="var(--color-gray-500)"
               style={{ fontSize: '12px' }}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#fff',
-                border: '1px solid #e5e7eb',
+                backgroundColor: 'var(--color-white)',
+                border: '1px solid var(--color-gray-200)',
                 borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+                boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
               }}
               labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
             />
@@ -750,36 +750,36 @@ function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organiza
             <Line 
               type="monotone" 
               dataKey="organizations" 
-              stroke="#14b8a6" 
+              stroke="var(--color-chart-green-light)" 
               strokeWidth={3}
-              dot={{ fill: '#14b8a6', strokeWidth: 2, r: 5, stroke: '#fff' }}
+              dot={{ fill: 'var(--color-chart-green-light)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
               activeDot={{ r: 7 }}
               name="Organizations"
             />
             <Line 
               type="monotone" 
               dataKey="subAdmins" 
-              stroke="#ef4444" 
+              stroke="var(--color-error)" 
               strokeWidth={3}
-              dot={{ fill: '#ef4444', strokeWidth: 2, r: 5, stroke: '#fff' }}
+              dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
               activeDot={{ r: 7 }}
               name="Sub Admins"
             />
             <Line 
               type="monotone" 
               dataKey="users" 
-              stroke="#eab308" 
+              stroke="var(--color-warning)" 
               strokeWidth={3}
-              dot={{ fill: '#eab308', strokeWidth: 2, r: 5, stroke: '#fff' }}
+              dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
               activeDot={{ r: 7 }}
               name="Users"
             />
             <Line 
               type="monotone" 
               dataKey="leads" 
-              stroke="#8b5cf6" 
+              stroke="var(--color-chart-purple)" 
               strokeWidth={3}
-              dot={{ fill: '#8b5cf6', strokeWidth: 2, r: 5, stroke: '#fff' }}
+              dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
               activeDot={{ r: 7 }}
               name="Leads"
             />

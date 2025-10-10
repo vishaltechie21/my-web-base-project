@@ -193,15 +193,15 @@ export default function Leads() {
   const getStatusColor = (status: string | null) => {
     switch (status) {
       case 'Qualified':
-        return 'bg-green-50 text-green-700 border-green-200'
+        return 'bg-success-light text-success-dark border-success-light'
       case 'Contacted':
-        return 'bg-blue-50 text-blue-700 border-blue-200'
+        return 'bg-primary-100 text-primary-dark border-primary-100'
       case 'Attempted to Contact':
-        return 'bg-yellow-50 text-yellow-700 border-yellow-200'
+        return 'bg-warning-light text-warning-dark border-warning-light'
       case 'Not Contacted':
         return 'bg-gray-50 text-gray-700 border-gray-200'
       default:
-        return 'bg-red-50 text-red-700 border-red-200'
+        return 'bg-error-light text-error-dark border-error-light'
     }
   }
 
@@ -236,17 +236,17 @@ export default function Leads() {
       ) : !canViewLeads ? (
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center max-w-md">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-red-100 rounded-full mb-4">
-              <i className="fas fa-lock text-red-600 text-2xl"></i>
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
+              <i className="fas fa-lock text-error text-2xl"></i>
             </div>
             <h3 className="text-xl font-semibold text-gray-900 mb-2">Access Denied</h3>
             <p className="text-gray-600 mb-4">
               You don't have permission to view leads. Only administrators and super admins can access this section.
             </p>
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <div className="bg-warning-light border border-warning-light rounded-lg p-4">
               <div className="flex items-center">
-                <i className="fas fa-info-circle text-yellow-600 mr-2"></i>
-                <p className="text-sm text-yellow-800">
+                <i className="fas fa-info-circle text-warning mr-2"></i>
+                <p className="text-sm text-warning-dark">
                   Your current role: <span className="font-semibold">{profile?.role || 'Unknown'}</span>
                 </p>
               </div>
@@ -293,8 +293,8 @@ export default function Leads() {
             
             <div className="bg-white p-6 rounded-lg shadow-lg border">
               <div className="flex items-center">
-                <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-check-circle text-green-600 text-xl"></i>
+                <div className="w-12 h-12 bg-success-light rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-check-circle text-success text-xl"></i>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-600">Qualified</p>
@@ -305,8 +305,8 @@ export default function Leads() {
 
             <div className="bg-white p-6 rounded-lg shadow-lg border">
               <div className="flex items-center">
-                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-phone text-blue-600 text-xl"></i>
+                <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-phone text-primary text-xl"></i>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-600">Contacted</p>
@@ -317,8 +317,8 @@ export default function Leads() {
 
             <div className="bg-white p-6 rounded-lg shadow-lg border">
               <div className="flex items-center">
-                <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-clock text-yellow-600 text-xl"></i>
+                <div className="w-12 h-12 bg-warning-light rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-clock text-warning text-xl"></i>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-600">Pending</p>
@@ -387,12 +387,12 @@ export default function Leads() {
             <p className="text-gray-600 text-lg">Loading leads...</p>
           </div>
         ) : error ? (
-          <div className="p-6 bg-red-50 border border-red-200 rounded-lg m-6">
+          <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
             <div className="flex items-center">
-              <i className="fas fa-exclamation-triangle text-red-500 mr-3"></i>
+              <i className="fas fa-exclamation-triangle text-error mr-3"></i>
               <div>
-                <h3 className="text-red-800 font-semibold">Error Loading Leads</h3>
-                <p className="text-red-700">{error}</p>
+                <h3 className="text-error-dark font-semibold">Error Loading Leads</h3>
+                <p className="text-error">{error}</p>
               </div>
             </div>
           </div>
@@ -476,7 +476,7 @@ export default function Leads() {
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.email ?? '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.phone ?? '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-semibold">
+                      <span className="bg-primary-100 text-primary-dark px-2 py-1 rounded-full text-xs font-semibold">
                         {row.organization?.name || 'Unassigned'}
                       </span>
                     </td>
@@ -581,9 +581,9 @@ function AssignLeadModal({
       
       {/* Modal */}
       <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-blue-100 rounded-t-xl">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
           <div className="flex items-center">
-            <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center mr-3">
+            <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
               <i className="fas fa-user-plus text-white"></i>
             </div>
             <h2 className="text-xl font-semibold text-gray-900">Assign Lead</h2>
@@ -612,7 +612,7 @@ function AssignLeadModal({
             </label>
             {loadingUsers ? (
               <div className="flex items-center justify-center p-4 border border-gray-300 rounded-lg">
-                <i className="fas fa-spinner fa-spin text-blue-600 mr-2"></i>
+                <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
                 <span className="text-gray-600">Loading users...</span>
               </div>
             ) : assignableUsers.length === 0 ? (
@@ -625,7 +625,7 @@ function AssignLeadModal({
                 value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
               >
                 <option value="">Select a user...</option>
                 {assignableUsers.map((user) => (
@@ -649,7 +649,7 @@ function AssignLeadModal({
             <button
               type="submit"
               disabled={!selectedUserId || loadingUsers}
-              className="px-6 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-6 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <i className="fas fa-user-plus mr-2"></i>
               Assign Lead
