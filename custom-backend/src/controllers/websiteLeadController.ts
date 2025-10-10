@@ -25,7 +25,7 @@ export class WebsiteLeadController {
         .from('users')
         .select('id, name, role')
         .eq('organization_token', organizationToken)
-        .eq('role', 'super_admin')
+        .eq('role', 'organization')
         .single();
 
       if (orgError || !organization) {

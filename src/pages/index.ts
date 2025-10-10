@@ -3,7 +3,6 @@ export { default as Login } from './auth/Login'
 
 // Dashboard exports
 export { default as Dashboard } from './dashboard/Dashboard'
-export { default as SuperAdminDashboard } from './dashboard/SuperAdminDashboard'
 
 // Organizations exports
 export { default as Organizations } from './organizations/Organizations'

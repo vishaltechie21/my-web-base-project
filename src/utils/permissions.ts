@@ -24,7 +24,7 @@ export function hasPermission(user: CrmUserProfile | null, permission: Organizat
     return user.permissions?.includes(permission) ?? false
   }
   
-  // Sub Admin and User have no permissions
+  // Manager and Agent have no permissions
   return false
 }
 
