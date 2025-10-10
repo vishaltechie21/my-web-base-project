@@ -94,12 +94,39 @@ export default function Login() {
           </div>
 
           {/* Error Message */}
-          {error && (
+          {error && !error.includes('suspended') && (
             <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg flex items-start space-x-3">
               <svg className="w-5 h-5 text-error flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
               </svg>
               <p className="text-sm text-error-dark font-medium">{error}</p>
+            </div>
+          )}
+
+          {/* Special Suspension Message */}
+          {error && error.includes('suspended') && (
+            <div className="mb-6 p-6 bg-error-light border-2 border-error rounded-xl">
+              <div className="flex items-center space-x-3 mb-3">
+                <div className="flex-shrink-0">
+                  <svg className="w-8 h-8 text-error" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-error-dark">Account Suspended</h3>
+                  <p className="text-sm text-error">Your access has been temporarily restricted</p>
+                </div>
+              </div>
+              <div className="bg-white bg-opacity-50 p-4 rounded-lg">
+                <p className="text-sm text-error-dark mb-2">
+                  <strong>What this means:</strong>
+                </p>
+                <ul className="text-sm text-error space-y-1 ml-4">
+                  <li>• You cannot access the CRM system</li>
+                  <li>• All your sessions have been terminated</li>
+                  <li>• Contact your administrator for assistance</li>
+                </ul>
+              </div>
             </div>
           )}
 

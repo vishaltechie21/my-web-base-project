@@ -1,5 +1,6 @@
-import React, { useState} from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
 import Swal from 'sweetalert2';
 
 interface OrganizationToken {
@@ -12,11 +13,16 @@ interface OrganizationToken {
 
 export default function OrganizationTokens() {
   
+  const { data: profile } = useProfile();
   const [organizations, setOrganizations] = useState<OrganizationToken[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState<string | null>(null);
 
-
+  useEffect(() => {
+    if (profile?.role === 'administrator') {
+      fetchOrganizations();
+    }
+  }, [profile]);
 
   const fetchOrganizations = async () => {
     try {
