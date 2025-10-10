@@ -152,8 +152,6 @@ export default function Integrations() {
     }
   };
 
-
-
   // X ads integration 
   const handleLinkXAds = async () => {
     setIsLinking(true);
@@ -174,7 +172,6 @@ export default function Integrations() {
       setLinkingPlatform(null);
     }
   };
-
 
   const handleUnlinkAccount = async (accountId: string) => {
     if (!confirm('Are you sure you want to unlink this account?')) return;

@@ -28,6 +28,7 @@ coding_principles:
   - Readability: descriptive names; avoid abbreviations; small focused components.
   - Comments: explain "why" not "what"; add JSDoc for complex functions.
   - Styling: Tailwind utilities; no inline style objects; responsive first.
+  - **Colors: MANDATORY use of global theme variables from `src/index.css`; NEVER hardcoded colors.**
   - Security: use Supabase auth; guard routes; avoid exposing secrets.
   - Performance: lazy-load route pages when they become larger; avoid unnecessary re-renders.
   coding:
@@ -118,6 +119,12 @@ styling_guidelines:
     - Keep spacing consistent; avoid inline style objects.
   shadcn:
     - Allowed as base building blocks; customize via props/variants only.
+  color_theme:
+    - **MANDATORY**: Always use global color theme variables from `src/index.css`.
+    - **NEVER** use hardcoded colors like `bg-blue-500`, `text-red-600`, `#ffffff`, `rgb()` values.
+    - **ALWAYS** use theme classes: `bg-primary`, `text-success`, `bg-error`, `text-warning`, `bg-info`, `text-gray-500`, etc.
+    - **FORBIDDEN**: Direct hex colors, RGB/RGBA values, or Tailwind color numbers (e.g., `blue-500`, `red-600`).
+    - **PRIORITY**: When writing any new code, first check `src/index.css` for available theme variables before using any color.
 
 dev_tools:
   eslint:
@@ -147,6 +154,7 @@ documentation:
 
 donts:
   - No `any`; no console.log in committed code; no inline styles.
+  - **NO hardcoded colors**: no `bg-blue-500`, `text-red-600`, `#ffffff`, `rgb()` values.
   - Do not ignore ESLint errors; do not mutate props/state directly; no `var`.
 
 review_checklist:
