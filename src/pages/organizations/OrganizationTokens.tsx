@@ -81,7 +81,7 @@ export default function OrganizationTokens() {
             <p><strong>Organization:</strong> ${organizationName}</p>
             <p><strong>Token:</strong> <code class="bg-gray-100 px-2 py-1 rounded">${newToken}</code></p>
             <p><strong>Integration URL:</strong></p>
-            <code class="bg-blue-100 px-2 py-1 rounded block mt-2">https://your-crm-backend.com/api/webhooks/leads/${newToken}</code>
+            <code class="bg-primary-100 px-2 py-1 rounded block mt-2">https://your-crm-backend.com/api/webhooks/leads/${newToken}</code>
           </div>
         `,
         icon: 'success',
@@ -155,8 +155,8 @@ Example Integration:
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-red-100 rounded-full mb-4">
-            <i className="fas fa-lock text-red-600 text-2xl"></i>
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
+            <i className="fas fa-lock text-error text-2xl"></i>
           </div>
           <h3 className="text-xl font-semibold text-gray-900 mb-2">Access Denied</h3>
           <p className="text-gray-600">Only administrators can manage organization tokens.</p>
@@ -170,7 +170,7 @@ Example Integration:
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center mb-4">
-          <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-key text-white text-xl"></i>
           </div>
           <div>
@@ -186,8 +186,8 @@ Example Integration:
       <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-100 rounded-full mb-4">
-              <i className="fas fa-spinner fa-spin text-blue-600 text-2xl"></i>
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-100 rounded-full mb-4">
+              <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
             </div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">Loading...</h3>
             <p className="text-gray-600">Fetching organization tokens...</p>
@@ -219,8 +219,8 @@ Example Integration:
                   <tr key={org.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-3">
-                          <i className="fas fa-building text-blue-600"></i>
+                        <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center mr-3">
+                          <i className="fas fa-building text-primary"></i>
                         </div>
                         <div>
                           <div className="text-sm font-medium text-gray-900">{org.name}</div>
@@ -233,7 +233,7 @@ Example Integration:
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       {org.organization_token ? (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-light text-success-dark">
                           <i className="fas fa-check-circle mr-1"></i>
                           {org.organization_token}
                         </span>
@@ -259,7 +259,7 @@ Example Integration:
                           <>
                             <button
                               onClick={() => copyIntegrationDetails(org)}
-                              className="bg-blue-500 text-white px-3 py-1 rounded text-xs hover:bg-blue-600 transition-colors"
+                              className="bg-primary text-white px-3 py-1 rounded text-xs hover:bg-primary-dark transition-colors"
                               title="Copy Integration Details"
                             >
                               <i className="fas fa-copy mr-1"></i>
@@ -267,7 +267,7 @@ Example Integration:
                             </button>
                             <button
                               onClick={() => regenerateToken(org.id, org.name)}
-                              className="bg-yellow-500 text-white px-3 py-1 rounded text-xs hover:bg-yellow-600 transition-colors"
+                              className="bg-warning text-white px-3 py-1 rounded text-xs hover:bg-warning-dark transition-colors"
                               title="Regenerate Token"
                             >
                               <i className="fas fa-sync mr-1"></i>
@@ -278,7 +278,7 @@ Example Integration:
                           <button
                             onClick={() => generateToken(org.id, org.name)}
                             disabled={generating === org.id}
-                            className="bg-green-500 text-white px-3 py-1 rounded text-xs hover:bg-green-600 transition-colors disabled:opacity-50"
+                            className="bg-success text-white px-3 py-1 rounded text-xs hover:bg-success-dark transition-colors disabled:opacity-50"
                             title="Generate Token"
                           >
                             {generating === org.id ? (
@@ -300,12 +300,12 @@ Example Integration:
       </div>
 
       {/* Instructions */}
-      <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
-        <h3 className="text-lg font-semibold text-blue-900 mb-3">
+      <div className="mt-8 bg-primary-100 border border-primary-100 rounded-lg p-6">
+        <h3 className="text-lg font-semibold text-primary-dark mb-3">
           <i className="fas fa-info-circle mr-2"></i>
           How to Use Organization Tokens
         </h3>
-        <div className="text-blue-800 space-y-2">
+        <div className="text-primary-dark space-y-2">
           <p><strong>1. Generate Token:</strong> Click "Generate" for each organization to create a unique token.</p>
           <p><strong>2. Copy Integration Details:</strong> Click "Copy" to get all integration information.</p>
           <p><strong>3. Send to Organization:</strong> Share the integration details with the organization.</p>

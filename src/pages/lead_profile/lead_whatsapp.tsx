@@ -194,7 +194,7 @@ export default function LeadWhatsapp() {
                     >
                         <i className="fas fa-arrow-left text-xl"></i>
                     </button>
-                    <div className="w-12 h-12 bg-green-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                    <div className="w-12 h-12 bg-success rounded-xl flex items-center justify-center mr-4 shadow-lg">
                         <i className="fab fa-whatsapp text-white text-xl"></i>
                     </div>
                     <div>
@@ -211,7 +211,7 @@ export default function LeadWhatsapp() {
                         onClick={() => setActiveTab('template')}
                         className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 ${
                             activeTab === 'template'
-                                ? 'bg-white text-green-600 shadow-sm'
+                                ? 'bg-white text-success shadow-sm'
                                 : 'text-gray-600 hover:text-gray-900'
                         }`}
                     >
@@ -222,7 +222,7 @@ export default function LeadWhatsapp() {
                         onClick={() => setActiveTab('session')}
                         className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 ${
                             activeTab === 'session'
-                                ? 'bg-white text-green-600 shadow-sm'
+                                ? 'bg-white text-success shadow-sm'
                                 : 'text-gray-600 hover:text-gray-900'
                         }`}
                     >
@@ -238,7 +238,7 @@ export default function LeadWhatsapp() {
                     {/* Template Messaging */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
-                            <i className="fas fa-file-alt mr-3 text-green-600"></i>
+                            <i className="fas fa-file-alt mr-3 text-success"></i>
                             Template Messaging
                         </h2>
                         
@@ -246,7 +246,7 @@ export default function LeadWhatsapp() {
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-gray-600 mb-2">Send To</label>
                             <div className="flex items-center p-3 bg-gray-50 rounded-lg">
-                                <i className="fab fa-whatsapp text-green-600 mr-3"></i>
+                                <i className="fab fa-whatsapp text-success mr-3"></i>
                                 <span className="text-gray-900 font-medium">
                                     {phoneNumber ? decodeURIComponent(phoneNumber) : 'No phone number'}
                                 </span>
@@ -280,18 +280,18 @@ export default function LeadWhatsapp() {
                                         onClick={() => handleTemplateClick(template.id)}
                                         className={`p-4 border-2 rounded-lg cursor-pointer transition-colors duration-200 ${
                                             selectedTemplate === template.id
-                                                ? 'border-green-500 bg-green-50'
+                                                ? 'border-success bg-success-light'
                                                 : 'border-gray-200 hover:border-gray-300'
                                         }`}
                                     >
                                         <div className="flex items-start justify-between mb-2">
                                             <h3 className="font-semibold text-gray-900">{template.name}</h3>
                                             <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                                template.category === 'greeting' ? 'bg-blue-100 text-blue-800' :
-                                                template.category === 'followup' ? 'bg-yellow-100 text-yellow-800' :
-                                                template.category === 'reminder' ? 'bg-orange-100 text-orange-800' :
-                                                template.category === 'gratitude' ? 'bg-purple-100 text-purple-800' :
-                                                'bg-pink-100 text-pink-800'
+                                                template.category === 'greeting' ? 'bg-primary-100 text-primary-dark' :
+                                                template.category === 'followup' ? 'bg-warning-light text-warning-dark' :
+                                                template.category === 'reminder' ? 'bg-warning-light text-warning-dark' :
+                                                template.category === 'gratitude' ? 'bg-success-light text-success-dark' :
+                                                'bg-primary-100 text-primary-dark'
                                             }`}>
                                                 {template.category}
                                             </span>
@@ -324,7 +324,7 @@ export default function LeadWhatsapp() {
                                                     setEditableTemplate(template.content)
                                                 }
                                             }}
-                                            className="text-xs text-green-600 hover:text-green-700 font-medium"
+                                            className="text-xs text-success hover:text-success-dark font-medium"
                                         >
                                             Reset to original
                                         </button>
@@ -337,7 +337,7 @@ export default function LeadWhatsapp() {
                         <button
                             onClick={handleSendTemplate}
                             disabled={!editableTemplate.trim() || !phoneNumber || loading}
-                            className="w-full bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors duration-200 flex items-center justify-center text-lg font-semibold"
+                            className="w-full bg-success text-white px-6 py-3 rounded-lg hover:bg-success-dark disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors duration-200 flex items-center justify-center text-lg font-semibold"
                         >
                             {loading ? (
                                 <>
@@ -358,7 +358,7 @@ export default function LeadWhatsapp() {
                     {/* Session Messaging */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
-                            <i className="fas fa-comments mr-3 text-green-600"></i>
+                            <i className="fas fa-comments mr-3 text-success"></i>
                             Session Messaging
                         </h2>
                         
@@ -366,7 +366,7 @@ export default function LeadWhatsapp() {
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-gray-600 mb-2">Send To</label>
                             <div className="flex items-center p-3 bg-gray-50 rounded-lg">
-                                <i className="fab fa-whatsapp text-green-600 mr-3"></i>
+                                <i className="fab fa-whatsapp text-success mr-3"></i>
                                 <span className="text-gray-900 font-medium">
                                     {phoneNumber ? decodeURIComponent(phoneNumber) : 'No phone number'}
                                 </span>
@@ -386,13 +386,13 @@ export default function LeadWhatsapp() {
                                             <div
                                                 className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
                                                     message.sender === 'agent'
-                                                        ? 'bg-green-600 text-white'
+                                                        ? 'bg-success text-white'
                                                         : 'bg-white text-gray-900 border border-gray-200'
                                                 }`}
                                             >
                                                 <p className="text-sm">{message.message}</p>
                                                 <p className={`text-xs mt-1 ${
-                                                    message.sender === 'agent' ? 'text-green-100' : 'text-gray-500'
+                                                    message.sender === 'agent' ? 'text-success-light' : 'text-gray-500'
                                                 }`}>
                                                     {message.timestamp}
                                                 </p>
@@ -431,7 +431,7 @@ export default function LeadWhatsapp() {
                                 <button
                                     onClick={handleSendSessionMessage}
                                     disabled={!sessionMessage.trim() || !phoneNumber || loading}
-                                    className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors duration-200 flex items-center justify-center font-semibold"
+                                    className="px-6 py-3 bg-success text-white rounded-lg hover:bg-success-dark disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors duration-200 flex items-center justify-center font-semibold"
                                 >
                                     {loading ? (
                                         <>

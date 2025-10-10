@@ -11,7 +11,7 @@ const CreateLead: React.FC = () => {
       <div className="border-b bg-white/80 backdrop-blur">
         <div className="mx-auto max-w-6xl px-4 py-4 flex items-center">
           <div className="flex items-center gap-3">
-            <span className="h-8 w-8 rounded bg-blue-600 inline-flex items-center justify-center text-white"><i className="fa-solid fa-magnet"></i></span>
+            <span className="h-8 w-8 rounded bg-primary inline-flex items-center justify-center text-white"><i className="fa-solid fa-magnet"></i></span>
             <h1 className="text-xl font-semibold text-gray-900">Create Lead</h1>
           </div>
         </div>
@@ -36,7 +36,7 @@ const CreateLead: React.FC = () => {
                 'LinkedIn Ads Sync',
               ].map((source) => (
                 <li key={source} className="flex items-center">
-                  <span className="mr-2 text-blue-500"><i className="fa-solid fa-circle-dot text-[10px]"></i></span>
+                  <span className="mr-2 text-primary"><i className="fa-solid fa-circle-dot text-[10px]"></i></span>
                   <span>{source}</span>
                 </li>
               ))}
@@ -52,7 +52,7 @@ const CreateLead: React.FC = () => {
           <div className="flex flex-col justify-center gap-4">
             <button
               onClick={() => navigate('/leads/create-form')}
-              className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded-lg shadow-sm text-sm"
+              className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white font-medium px-6 py-2 rounded-lg shadow-sm text-sm"
             >
               <i className="fa-solid fa-plus"></i>
               Create Form

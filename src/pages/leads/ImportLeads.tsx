@@ -254,8 +254,8 @@ export default function ImportLeads() {
         {/* From File Card */}
         <div className="flex-1 bg-white border border-slate-200 rounded-lg p-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-8 h-8 border-2 border-green-500 rounded flex items-center justify-center">
-              <i className="fa-solid fa-file-lines text-green-500 text-sm"></i>
+            <div className="w-8 h-8 border-2 border-success rounded flex items-center justify-center">
+              <i className="fa-solid fa-file-lines text-success text-sm"></i>
             </div>
             <h2 className="text-xl font-semibold text-slate-800">From File</h2>
           </div>
@@ -269,7 +269,7 @@ export default function ImportLeads() {
           >
             <p className="text-slate-600 mb-4">Drag and drop your file here.</p>
             <div className="text-slate-400 text-sm mb-4">- or -</div>
-            <button className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors">
+            <button className="bg-primary text-white px-6 py-2 rounded-md hover:bg-primary-dark transition-colors">
               Browse
             </button>
             <input
@@ -301,7 +301,7 @@ export default function ImportLeads() {
             <div className="flex gap-4">
               <button 
                 onClick={handleDownloadSample}
-                className="text-blue-600 hover:text-blue-800 transition-colors cursor-pointer"
+                className="text-primary hover:text-primary-dark transition-colors cursor-pointer"
               >
                 XLSX
               </button>
@@ -327,15 +327,15 @@ export default function ImportLeads() {
         {/* From other CRMs Card */}
         <div className="flex-1 bg-white border border-slate-200 rounded-lg p-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-8 h-8 border-2 border-green-500 rounded flex items-center justify-center">
-              <i className="fa-solid fa-users text-green-500 text-sm"></i>
+            <div className="w-8 h-8 border-2 border-success rounded flex items-center justify-center">
+              <i className="fa-solid fa-users text-success text-sm"></i>
             </div>
             <h2 className="text-xl font-semibold text-slate-800">From other CRMs</h2>
           </div>
 
           {/* CRM Selection */}
           <div className="mb-6">
-            <label className="block text-blue-600 font-medium mb-3">
+            <label className="block text-primary font-medium mb-3">
               Which CRM are you coming from?
             </label>
             <select
@@ -375,7 +375,7 @@ export default function ImportLeads() {
             Preview
           </button>
           <button 
-            className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
+            className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
             onClick={handleImport}
             disabled={!selectedFile || isImporting}
           >

@@ -47,13 +47,13 @@ export default function ConfirmationDialog({
   const getConfirmButtonClasses = () => {
     switch (confirmButtonColor) {
       case 'red':
-        return 'bg-red-600 hover:bg-red-700 focus:ring-red-500'
+        return 'bg-error hover:bg-error-dark focus:ring-error'
       case 'blue':
-        return 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-500'
+        return 'bg-primary hover:bg-primary-dark focus:ring-primary'
       case 'green':
-        return 'bg-green-600 hover:bg-green-700 focus:ring-green-500'
+        return 'bg-success hover:bg-success-dark focus:ring-success'
       default:
-        return 'bg-red-600 hover:bg-red-700 focus:ring-red-500'
+        return 'bg-error hover:bg-error-dark focus:ring-error'
     }
   }
 
@@ -75,8 +75,8 @@ export default function ConfirmationDialog({
         {/* Header */}
         <div className="px-6 py-4 border-b border-gray-200">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-              <i className="fa-solid fa-exclamation-triangle text-red-600 text-lg" aria-hidden></i>
+            <div className="w-10 h-10 bg-error-light rounded-full flex items-center justify-center">
+              <i className="fa-solid fa-exclamation-triangle text-error text-lg" aria-hidden></i>
             </div>
             <h3 className="text-lg font-semibold text-gray-900">
               {title}

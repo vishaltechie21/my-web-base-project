@@ -70,11 +70,11 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
   const getPriorityColor = (priority: Notification['priority']) => {
     switch (priority) {
-      case 'urgent': return 'text-red-600';
-      case 'high': return 'text-orange-600';
-      case 'normal': return 'text-blue-600';
+      case 'urgent': return 'text-error';
+      case 'high': return 'text-warning';
+      case 'normal': return 'text-primary';
       case 'low': return 'text-gray-600';
-      default: return 'text-blue-600';
+      default: return 'text-primary';
     }
   };
 
@@ -111,7 +111,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         
         {/* Unread Count Badge */}
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-semibold shadow-sm">
+          <span className="absolute -top-1 -right-1 bg-error text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-semibold shadow-sm">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -150,7 +150,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                     key={notification.id}
                     onClick={() => handleMarkAsRead(notification)}
                     className={`p-4 hover:bg-gray-50 cursor-pointer ${
-                      !notification.read ? 'bg-blue-50 border-l-4 border-l-blue-500' : ''
+                      !notification.read ? 'bg-primary-100 border-l-4 border-l-primary' : ''
                     }`}
                   >
                     <div className="flex justify-between items-start">
@@ -171,7 +171,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                             {formatTimeAgo(notification.created_at)}
                           </span>
                           {notification.channels.includes('push') && (
-                            <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
+                            <span className="text-xs bg-success-light text-success-dark px-2 py-1 rounded">
                               Push
                             </span>
                           )}
@@ -179,7 +179,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                       </div>
                       {!notification.read && (
                         <div className="ml-2 flex-shrink-0">
-                          <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                          <div className="w-2 h-2 bg-primary rounded-full"></div>
                         </div>
                       )}
                     </div>
