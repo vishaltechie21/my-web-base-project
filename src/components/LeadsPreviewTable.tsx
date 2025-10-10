@@ -26,7 +26,7 @@ export default function LeadsPreviewTable({ data, maxRows = 5 }: LeadsPreviewTab
         Preview Data ({data.length} records)
       </h3>
       <div className="overflow-x-auto border border-neutral-200 rounded-lg">
-  <table className="min-w-max divide-y divide-slate-200 table-auto">
+  <table className="min-w-max divide-y divide-neutral-200 table-auto">
           <thead className="bg-neutral-50">
             <tr>
               <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky left-0 bg-neutral-50 z-20 w-48">
@@ -43,7 +43,7 @@ export default function LeadsPreviewTable({ data, maxRows = 5 }: LeadsPreviewTab
               </th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-slate-200">
+          <tbody className="bg-white divide-y divide-neutral-200">
             {displayData.map((lead, index) => (
               <tr key={index} className="hover:bg-neutral-50">
                 <td className="px-4 py-3 text-sm text-theme-primary sticky left-0 bg-white z-10 w-48">
