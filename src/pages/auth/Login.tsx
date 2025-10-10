@@ -68,7 +68,7 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="min-h-screen bg-neutral-50 flex">
       {/* Left Side - Login Form */}
       <div className="flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-20 xl:px-24">
         <div className="mx-auto w-full max-w-md">
@@ -81,11 +81,11 @@ export default function Login() {
                 <div className="w-9 h-9 rounded-lg border-2 border-primary bg-primary-100"></div>
                 <div className="w-9 h-9 rounded-lg border-2 border-warning bg-warning-light"></div>
               </div>
-              <span className="ml-3 text-xl font-bold text-gray-800">Rush Click</span>
+              <span className="ml-3 text-xl font-bold text-neutral-800">Rush Click</span>
             </div>
             
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Sign in</h1>
-            <p className="text-gray-600 text-lg">to access CRM</p>
+            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in</h1>
+            <p className="text-neutral-600 text-lg">to access CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
               <div className="w-12 h-1 bg-primary rounded-full"></div>
@@ -113,7 +113,7 @@ export default function Login() {
                 type="email"
                 autoComplete="username"
                 required
-                className="w-full px-4 py-4 border border-gray-300 rounded-lg text-gray-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 peer"
+                className="w-full px-4 py-4 border border-neutral-300 rounded-lg text-neutral-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 peer"
                 placeholder="Email address"
                 value={email}
                 onChange={handleEmailChange}
@@ -124,8 +124,8 @@ export default function Login() {
                 htmlFor="email"
                 className={`absolute left-4 transition-all duration-200 pointer-events-none ${
                   email || emailFocused 
-                    ? '-top-2.5 text-sm text-primary bg-gray-50 px-1' 
-                    : 'top-4 text-gray-500'
+                    ? '-top-2.5 text-sm text-primary bg-neutral-50 px-1' 
+                    : 'top-4 text-neutral-500'
                 }`}
               >
                 Email address
@@ -157,7 +157,7 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
-                  className="w-full px-4 py-4 pr-12 border border-gray-300 rounded-lg text-gray-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                  className="w-full px-4 py-4 pr-12 border border-neutral-300 rounded-lg text-neutral-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                   placeholder="Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -169,8 +169,8 @@ export default function Login() {
                   htmlFor="password"
                   className={`absolute left-4 transition-all duration-200 pointer-events-none ${
                     password || passwordFocused 
-                      ? '-top-2.5 text-sm text-primary bg-gray-50 px-1' 
-                      : 'top-4 text-gray-500'
+                      ? '-top-2.5 text-sm text-primary bg-neutral-50 px-1' 
+                      : 'top-4 text-neutral-500'
                   }`}
                 >
                   Password
@@ -178,7 +178,7 @@ export default function Login() {
                 
                 <button
                   type="button"
-                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? (
@@ -200,7 +200,7 @@ export default function Login() {
               disabled={submitting || (userExists === true && password.length === 0)}
               className={`w-full py-4 px-6 rounded-lg font-semibold text-white focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-all duration-200 transform ${
                 submitting || (userExists === true && password.length === 0)
-                  ? 'bg-gray-300 cursor-not-allowed'
+                  ? 'bg-neutral-300 cursor-not-allowed'
                   : 'bg-primary hover:bg-primary-dark hover:shadow-lg hover:-translate-y-0.5'
               }`}
             >
@@ -220,7 +220,7 @@ export default function Login() {
 
           {/* Footer Link */}
           <div className="mt-8 text-center">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-neutral-600">
               Don't have a Rush Click account? 
               <a href="#" className="text-primary hover:text-primary-dark font-semibold ml-1 hover:underline transition-colors">
                 Contact Admin
@@ -271,14 +271,14 @@ export default function Login() {
           <div className="text-center mb-8">
             <div className="relative">
               {/* Main Dashboard Card */}
-              <div className="w-96 h-72 bg-white rounded-2xl shadow-2xl p-8 mb-6 border border-gray-100">
+              <div className="w-96 h-72 bg-white rounded-2xl shadow-2xl p-8 mb-6 border border-neutral-100">
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex space-x-2">
                     <div className="w-3 h-3 bg-error rounded-full"></div>
                     <div className="w-3 h-3 bg-warning rounded-full"></div>
                     <div className="w-3 h-3 bg-success rounded-full"></div>
                   </div>
-                  <div className="text-xs text-gray-400 font-medium">CRM Dashboard</div>
+                  <div className="text-xs text-neutral-400 font-medium">CRM Dashboard</div>
                 </div>
                 
                 {/* Mock Dashboard Content */}
@@ -288,8 +288,8 @@ export default function Login() {
                       <div className="w-4 h-4 bg-primary rounded-full"></div>
                     </div>
                     <div className="flex-1">
-                      <div className="h-2 bg-gray-200 rounded w-full"></div>
-                      <div className="h-1.5 bg-gray-100 rounded w-3/4 mt-1"></div>
+                      <div className="h-2 bg-neutral-200 rounded w-full"></div>
+                      <div className="h-1.5 bg-neutral-100 rounded w-3/4 mt-1"></div>
                     </div>
                   </div>
                   
@@ -298,8 +298,8 @@ export default function Login() {
                       <div className="w-4 h-4 bg-success rounded-full"></div>
                     </div>
                     <div className="flex-1">
-                      <div className="h-2 bg-gray-200 rounded w-5/6"></div>
-                      <div className="h-1.5 bg-gray-100 rounded w-1/2 mt-1"></div>
+                      <div className="h-2 bg-neutral-200 rounded w-5/6"></div>
+                      <div className="h-1.5 bg-neutral-100 rounded w-1/2 mt-1"></div>
                     </div>
                   </div>
                   
@@ -333,8 +333,8 @@ export default function Login() {
               <div className="absolute -right-2 bottom-4 w-6 h-6 bg-gradient-to-r from-success to-success-dark rounded-lg rotate-45 opacity-70"></div>
             </div>
             
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">Secure CRM Access</h2>
-            <p className="text-gray-600 mb-6 max-w-lg leading-relaxed">
+            <h2 className="text-3xl font-bold text-neutral-900 mb-4">Secure CRM Access</h2>
+            <p className="text-neutral-600 mb-6 max-w-lg leading-relaxed">
               Advanced security with multi-factor authentication. Protect your business data and never lose access to your CRM system.
             </p>
             
@@ -349,15 +349,15 @@ export default function Login() {
 
         {/* Enhanced Copyright */}
         <div className="absolute bottom-8 left-8 right-8 text-center">
-          <p className="text-sm text-gray-500 mb-2">
+          <p className="text-sm text-neutral-500 mb-2">
             © 2025, Rush Click Media Pvt. Ltd. All Rights Reserved.
           </p>
-          <div className="flex justify-center space-x-4 text-xs text-gray-400">
-            <a href="#" className="hover:text-gray-600 transition-colors">Privacy Policy</a>
+          <div className="flex justify-center space-x-4 text-xs text-neutral-400">
+            <a href="#" className="hover:text-neutral-600 transition-colors">Privacy Policy</a>
             <span>•</span>
-            <a href="#" className="hover:text-gray-600 transition-colors">Terms of Service</a>
+            <a href="#" className="hover:text-neutral-600 transition-colors">Terms of Service</a>
             <span>•</span>
-            <a href="#" className="hover:text-gray-600 transition-colors">Support</a>
+            <a href="#" className="hover:text-neutral-600 transition-colors">Support</a>
           </div>
         </div>
       </div>

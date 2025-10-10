@@ -79,7 +79,7 @@ export default function OrganizationTokens() {
         html: `
           <div class="text-left">
             <p><strong>Organization:</strong> ${organizationName}</p>
-            <p><strong>Token:</strong> <code class="bg-gray-100 px-2 py-1 rounded">${newToken}</code></p>
+            <p><strong>Token:</strong> <code class="bg-neutral-100 px-2 py-1 rounded">${newToken}</code></p>
             <p><strong>Integration URL:</strong></p>
             <code class="bg-primary-100 px-2 py-1 rounded block mt-2">https://your-crm-backend.com/webhook/google-ads/${newToken}</code>
           </div>
@@ -158,8 +158,8 @@ Example Integration:
           <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
             <i className="fas fa-lock text-error text-2xl"></i>
           </div>
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">Access Denied</h3>
-          <p className="text-gray-600">Only administrators can manage organization tokens.</p>
+          <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
+          <p className="text-neutral-600">Only administrators can manage organization tokens.</p>
         </div>
       </div>
     );
@@ -174,8 +174,8 @@ Example Integration:
             <i className="fas fa-key text-white text-xl"></i>
           </div>
           <div>
-            <h1 className="text-4xl font-bold text-gray-800 mb-2">Organization Tokens</h1>
-            <p className="text-gray-600 text-lg">
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Organization Tokens</h1>
+            <p className="text-neutral-600 text-lg">
               Manage integration tokens for website lead submissions
             </p>
           </div>
@@ -189,46 +189,46 @@ Example Integration:
             <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-100 rounded-full mb-4">
               <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Loading...</h3>
-            <p className="text-gray-600">Fetching organization tokens...</p>
+            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Loading...</h3>
+            <p className="text-neutral-600">Fetching organization tokens...</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-neutral-200">
+              <thead className="bg-neutral-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                     Organization
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                     Email
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                     Token
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                     Integration URL
                   </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-center text-xs font-medium text-neutral-500 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-neutral-200">
                 {organizations.map((org) => (
-                  <tr key={org.id} className="hover:bg-gray-50">
+                  <tr key={org.id} className="hover:bg-neutral-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center mr-3">
                           <i className="fas fa-building text-primary"></i>
                         </div>
                         <div>
-                          <div className="text-sm font-medium text-gray-900">{org.name}</div>
-                          <div className="text-sm text-gray-500">Super Admin</div>
+                          <div className="text-sm font-medium text-neutral-900">{org.name}</div>
+                          <div className="text-sm text-neutral-500">Super Admin</div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                       {org.email}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -238,22 +238,22 @@ Example Integration:
                           {org.organization_token}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-800">
                           <i className="fas fa-times-circle mr-1"></i>
                           No Token
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
                       {org.organization_token ? (
-                        <code className="bg-gray-100 px-2 py-1 rounded text-xs">
+                        <code className="bg-neutral-100 px-2 py-1 rounded text-xs">
                           /api/webhooks/leads/{org.organization_token}
                         </code>
                       ) : (
-                        <span className="text-gray-400">Generate token first</span>
+                        <span className="text-neutral-400">Generate token first</span>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500 text-center">
                       <div className="flex items-center justify-center space-x-2">
                         {org.organization_token ? (
                           <>

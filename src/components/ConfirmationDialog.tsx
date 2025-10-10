@@ -73,12 +73,12 @@ export default function ConfirmationDialog({
       {/* Dialog */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200">
+        <div className="px-6 py-4 border-b border-neutral-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-error-light rounded-full flex items-center justify-center">
               <i className="fa-solid fa-exclamation-triangle text-error text-lg" aria-hidden></i>
             </div>
-            <h3 className="text-lg font-semibold text-gray-900">
+            <h3 className="text-lg font-semibold text-neutral-900">
               {title}
             </h3>
           </div>
@@ -86,16 +86,16 @@ export default function ConfirmationDialog({
 
         {/* Content */}
         <div className="px-6 py-4">
-          <p className="text-sm text-gray-600 leading-relaxed">
+          <p className="text-sm text-neutral-600 leading-relaxed">
             {message}
           </p>
         </div>
 
         {/* Actions */}
-        <div className="px-6 py-4 bg-gray-50 rounded-b-lg flex gap-3 justify-end">
+        <div className="px-6 py-4 bg-neutral-50 rounded-b-lg flex gap-3 justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors duration-200"
+            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200"
           >
             {cancelText}
           </button>

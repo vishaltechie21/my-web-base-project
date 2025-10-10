@@ -530,10 +530,10 @@ export default function OrganizationDetails() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading organization details...</p>
+          <p className="mt-4 text-neutral-600">Loading organization details...</p>
         </div>
       </div>
     )
@@ -541,13 +541,13 @@ export default function OrganizationDetails() {
 
   if (error || !organization) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
         <div className="text-center">
           <div className="text-error text-6xl mb-4">
             <i className="fas fa-exclamation-triangle"></i>
           </div>
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">Error</h2>
-          <p className="text-gray-600 mb-6">{error || 'Organization not found'}</p>
+          <h2 className="text-2xl font-bold text-neutral-800 mb-2">Error</h2>
+          <p className="text-neutral-600 mb-6">{error || 'Organization not found'}</p>
           <button
             onClick={handleBack}
             className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors"
@@ -568,7 +568,7 @@ export default function OrganizationDetails() {
   })
 
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen bg-neutral-100">
       {/* Header */}
       <div className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -576,13 +576,13 @@ export default function OrganizationDetails() {
             <div className="flex items-center space-x-4">
               <button
                 onClick={handleBack}
-                className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
               >
                 <i className="fas fa-arrow-left text-lg"></i>
               </button>
               <div>
-                <h1 className="text-xl font-semibold text-gray-800">{organization.name}</h1>
-                <p className="text-sm text-gray-500">{organization.email}</p>
+                <h1 className="text-xl font-semibold text-neutral-800">{organization.name}</h1>
+                <p className="text-sm text-neutral-500">{organization.email}</p>
               </div>
             </div>
             <div className={`px-3 py-1 rounded-full text-sm font-medium ${organization.status === 'active'
@@ -639,7 +639,7 @@ export default function OrganizationDetails() {
         {/* Sub Admins Section */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg font-semibold text-gray-800">
+            <h2 className="text-lg font-semibold text-neutral-800">
               Sub Admins ({subAdmins.length})
             </h2>
             <button 
@@ -653,8 +653,8 @@ export default function OrganizationDetails() {
 
           {subAdmins.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
-              <i className="fas fa-users text-gray-300 text-4xl mb-4"></i>
-              <p className="text-gray-500">No sub-admins found</p>
+              <i className="fas fa-users text-neutral-300 text-4xl mb-4"></i>
+              <p className="text-neutral-500">No sub-admins found</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -668,8 +668,8 @@ export default function OrganizationDetails() {
                           <i className="fas fa-users text-primary"></i>
                         </div>
                         <div>
-                          <h3 className="font-semibold text-gray-800">{subAdmin.name}</h3>
-                          <p className="text-sm text-gray-500">{subAdmin.email}</p>
+                          <h3 className="font-semibold text-neutral-800">{subAdmin.name}</h3>
+                          <p className="text-sm text-neutral-500">{subAdmin.email}</p>
                         </div>
                       </div>
                       <span className={`px-2 py-1 text-xs font-medium rounded-full ${subAdmin.status === 'active'
@@ -682,9 +682,9 @@ export default function OrganizationDetails() {
 
                     {/* Stats */}
                     <div className="mb-4">
-                      <div className="text-center p-3 bg-gray-100 rounded-lg">
-                        <div className="text-lg font-bold text-gray-800">1</div>
-                        <div className="text-sm text-gray-500">Users</div>
+                      <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                        <div className="text-lg font-bold text-neutral-800">1</div>
+                        <div className="text-sm text-neutral-500">Users</div>
                       </div>
                     </div>
 
@@ -735,23 +735,23 @@ export default function OrganizationDetails() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleCloseUsers}
-                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                  className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
                 >
                   <i className="fas fa-arrow-left text-lg"></i>
                 </button>
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-800">
+                  <h2 className="text-lg font-semibold text-neutral-800">
                     Users under {selectedSubAdmin.name} ({users.length})
                   </h2>
-                  <p className="text-sm text-gray-500">{selectedSubAdmin.email}</p>
+                  <p className="text-sm text-neutral-500">{selectedSubAdmin.email}</p>
                 </div>
               </div>
             </div>
 
           {users.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
-              <i className="fas fa-user text-gray-300 text-4xl mb-4"></i>
-              <p className="text-gray-500">No users found</p>
+              <i className="fas fa-user text-neutral-300 text-4xl mb-4"></i>
+              <p className="text-neutral-500">No users found</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -765,8 +765,8 @@ export default function OrganizationDetails() {
                           <i className="fas fa-user text-success"></i>
                         </div>
                         <div>
-                          <h3 className="font-semibold text-gray-800">{user.name}</h3>
-                          <p className="text-sm text-gray-500">{user.email}</p>
+                          <h3 className="font-semibold text-neutral-800">{user.name}</h3>
+                          <p className="text-sm text-neutral-500">{user.email}</p>
                         </div>
                       </div>
                       <span className={`px-2 py-1 text-xs font-medium rounded-full ${user.status === 'active'
@@ -779,9 +779,9 @@ export default function OrganizationDetails() {
 
                     {/* Stats */}
                     <div className="mb-4">
-                      <div className="text-center p-3 bg-gray-100 rounded-lg">
-                        <div className="text-lg font-bold text-gray-800">{userLeadCounts[user.id] || 0}</div>
-                        <div className="text-sm text-gray-500">Leads</div>
+                      <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                        <div className="text-lg font-bold text-neutral-800">{userLeadCounts[user.id] || 0}</div>
+                        <div className="text-sm text-neutral-500">Leads</div>
                       </div>
                     </div>
 
@@ -817,7 +817,7 @@ export default function OrganizationDetails() {
         )}
 
         {/* Footer */}
-        <div className="mt-8 text-center text-sm text-gray-500">
+        <div className="mt-8 text-center text-sm text-neutral-500">
           Organization created on {createdDate}
         </div>
       </div>
@@ -936,7 +936,7 @@ function EditSubAdminModal({
             <h2 className="text-xl font-bold">Edit Sub Admin</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-300 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -946,39 +946,39 @@ function EditSubAdminModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Email
             </label>
             <input
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Status
             </label>
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -990,7 +990,7 @@ function EditSubAdminModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-500 text-white text-sm font-medium rounded-md hover:bg-gray-500 transition-colors"
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
             </button>
@@ -1061,7 +1061,7 @@ function EditUserModal({
             <h2 className="text-xl font-bold">Edit User</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-300 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1071,39 +1071,39 @@ function EditUserModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Email
             </label>
             <input
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Status
             </label>
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -1115,7 +1115,7 @@ function EditUserModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-500 text-white text-sm font-medium rounded-md hover:bg-gray-500 transition-colors"
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
             </button>
@@ -1189,7 +1189,7 @@ function AddUserModal({
             </div>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-300 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1199,40 +1199,40 @@ function AddUserModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Email
             </label>
             <input
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Password
             </label>
             <input
               type="password"
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
@@ -1242,7 +1242,7 @@ function AddUserModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-500 text-white text-sm font-medium rounded-md hover:bg-gray-500 transition-colors"
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
             </button>
@@ -1311,7 +1311,7 @@ function AddSubAdminModal({
             <h2 className="text-xl font-bold">Add Sub Admin</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-300 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1321,40 +1321,40 @@ function AddSubAdminModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Email
             </label>
             <input
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Password
             </label>
             <input
               type="password"
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
@@ -1364,7 +1364,7 @@ function AddSubAdminModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-500 text-white text-sm font-medium rounded-md hover:bg-gray-500 transition-colors"
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
             </button>
@@ -1395,7 +1395,7 @@ function LeadAssignmentModal({
   onAssignLead: (leadId: string) => void
 }) {
   return (
-    <div className="fixed inset-0 bg-gray-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div className="fixed inset-0 bg-neutral-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-warning px-6 py-4 text-white">
@@ -1406,7 +1406,7 @@ function LeadAssignmentModal({
             </div>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-300 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1417,19 +1417,19 @@ function LeadAssignmentModal({
         <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
           {leads.length === 0 ? (
             <div className="text-center py-12">
-              <i className="fas fa-tasks text-gray-300 text-4xl mb-4"></i>
-              <p className="text-gray-500">No unassigned leads available</p>
+              <i className="fas fa-tasks text-neutral-300 text-4xl mb-4"></i>
+              <p className="text-neutral-500">No unassigned leads available</p>
             </div>
           ) : (
             <div className="space-y-4">
               {leads.map((lead) => (
-                <div key={lead.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-100 transition-colors">
+                <div key={lead.id} className="border border-neutral-200 rounded-lg p-4 hover:bg-neutral-100 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex-1">
-                      <h3 className="font-semibold text-gray-800">{lead.full_name || lead.first_name || lead.last_name || 'Unnamed Lead'}</h3>
-                      <p className="text-sm text-gray-500">{lead.email || 'No email'}</p>
-                      <p className="text-sm text-gray-500">{lead.phone || lead.mobile || 'No phone'}</p>
-                      <p className="text-sm text-gray-500">{lead.company || 'No company'}</p>
+                      <h3 className="font-semibold text-neutral-800">{lead.full_name || lead.first_name || lead.last_name || 'Unnamed Lead'}</h3>
+                      <p className="text-sm text-neutral-500">{lead.email || 'No email'}</p>
+                      <p className="text-sm text-neutral-500">{lead.phone || lead.mobile || 'No phone'}</p>
+                      <p className="text-sm text-neutral-500">{lead.company || 'No company'}</p>
                     </div>
                     <button
                       onClick={() => onAssignLead(lead.id)}
@@ -1445,10 +1445,10 @@ function LeadAssignmentModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-gray-100 border-t border-gray-200 flex items-center justify-end">
+        <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-gray-500 text-white text-sm font-medium rounded-md hover:bg-gray-500 transition-colors"
+            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
           >
             Close
           </button>

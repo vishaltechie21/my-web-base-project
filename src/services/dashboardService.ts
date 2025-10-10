@@ -432,12 +432,12 @@ export class DashboardService {
 
     const total = leadsData.length
     const stages: PipelineStage[] = [
-      { stage: 'Not Contacted', count: statusCounts['Not Contacted'] || 0, percentage: 0, color: 'bg-gray-200' },
+      { stage: 'Not Contacted', count: statusCounts['Not Contacted'] || 0, percentage: 0, color: 'bg-neutral-200' },
       { stage: 'Attempted to Contact', count: statusCounts['Attempted to Contact'] || 0, percentage: 0, color: 'bg-warning-light' },
       { stage: 'Contacted', count: statusCounts['Contacted'] || 0, percentage: 0, color: 'bg-primary-100' },
       { stage: 'Qualified', count: statusCounts['Qualified'] || 0, percentage: 0, color: 'bg-success-light' },
       { stage: 'Unqualified', count: statusCounts['Unqualified'] || 0, percentage: 0, color: 'bg-error-light' },
-      { stage: 'Lost Lead', count: statusCounts['Lost Lead'] || 0, percentage: 0, color: 'bg-gray-200' }
+      { stage: 'Lost Lead', count: statusCounts['Lost Lead'] || 0, percentage: 0, color: 'bg-neutral-200' }
     ]
 
     return stages.map(stage => ({
@@ -593,12 +593,12 @@ export class DashboardService {
    */
   private getDefaultPipelineStages(): PipelineStage[] {
     return [
-      { stage: 'Not Contacted', count: 0, percentage: 0, color: 'bg-gray-200' },
+      { stage: 'Not Contacted', count: 0, percentage: 0, color: 'bg-neutral-200' },
       { stage: 'Attempted to Contact', count: 0, percentage: 0, color: 'bg-warning-light' },
       { stage: 'Contacted', count: 0, percentage: 0, color: 'bg-primary-100' },
       { stage: 'Qualified', count: 0, percentage: 0, color: 'bg-success-light' },
       { stage: 'Unqualified', count: 0, percentage: 0, color: 'bg-error-light' },
-      { stage: 'Lost Lead', count: 0, percentage: 0, color: 'bg-gray-200' }
+      { stage: 'Lost Lead', count: 0, percentage: 0, color: 'bg-neutral-200' }
     ]
   }
 

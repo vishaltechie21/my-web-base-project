@@ -437,11 +437,11 @@ export default function Integrations() {
       case 'linkedin_ads':
         return 'bg-gradient-primary';
       case 'x_ads':
-        return 'bg-gradient-to-br from-gray-800 to-gray-900';
+        return 'bg-gradient-to-br from-neutral-800 to-neutral-900';
       case 'twitter_ads':
         return 'bg-gradient-primary';
       case 'tiktok_ads':
-        return 'bg-gradient-to-br from-black to-gray-800';
+        return 'bg-gradient-to-br from-black to-neutral-800';
       case 'pinterest_ads':
         return 'bg-gradient-error';
       case 'snapchat_ads':
@@ -483,7 +483,7 @@ export default function Integrations() {
       case 'partial':
         return 'text-warning bg-warning-light border-warning-light';
       default:
-        return 'text-gray-600 bg-gray-50 border-gray-200';
+        return 'text-neutral-600 bg-neutral-50 border-neutral-200';
     }
   };
 
@@ -491,12 +491,12 @@ export default function Integrations() {
     return (
       <div className="mx-auto w-full max-w-7xl">
         <div className="animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/4 mb-6"></div>
+          <div className="h-8 bg-neutral-200 rounded w-1/4 mb-6"></div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3].map((i) => (
               <div key={i} className="bg-white p-6 rounded-lg shadow">
-                <div className="h-4 bg-gray-200 rounded w-3/4 mb-4"></div>
-                <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                <div className="h-4 bg-neutral-200 rounded w-3/4 mb-4"></div>
+                <div className="h-3 bg-neutral-200 rounded w-1/2"></div>
               </div>
             ))}
           </div>
@@ -514,8 +514,8 @@ export default function Integrations() {
               <i className="fas fa-plug text-white text-xl"></i>
             </div>
             <div>
-              <h1 className="text-4xl font-bold text-gray-800 mb-2">Platform Integrations</h1>
-              <p className="text-gray-600 text-lg">
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Platform Integrations</h1>
+              <p className="text-neutral-600 text-lg">
                 Connect your advertising platforms to automatically import leads into your CRM
               </p>
             </div>
@@ -548,8 +548,8 @@ export default function Integrations() {
         {/* Available Integrations */}
         <div className="mb-8">
           <div className="flex items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-800 mr-4">Available Platforms</h2>
-            <div className="flex-1 h-px bg-gray-300"></div>
+            <h2 className="text-2xl font-bold text-neutral-800 mr-4">Available Platforms</h2>
+            <div className="flex-1 h-px bg-neutral-300"></div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {/* Google Ads */}
@@ -563,21 +563,21 @@ export default function Integrations() {
                     )}
                   </div>
                 <div className="flex-1">
-                  <h3 className="text-xl font-bold text-gray-800 mb-1">Google Ads</h3>
-                  <p className="text-gray-600 text-sm">Import leads from Google Ads campaigns</p>
+                  <h3 className="text-xl font-bold text-neutral-800 mb-1">Google Ads</h3>
+                  <p className="text-neutral-600 text-sm">Import leads from Google Ads campaigns</p>
                 </div>
               </div>
 
               <div className="space-y-3 mb-6">
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Lead form submissions
                 </div>
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Campaign performance data
                 </div>
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Keyword tracking & analytics
                 </div>
@@ -613,21 +613,21 @@ export default function Integrations() {
                     )}
                   </div>
                 <div className="flex-1">
-                  <h3 className="text-xl font-bold text-gray-800 mb-1">Meta Ads</h3>
-                  <p className="text-gray-600 text-sm">Import leads from Facebook & Instagram ads</p>
+                  <h3 className="text-xl font-bold text-neutral-800 mb-1">Meta Ads</h3>
+                  <p className="text-neutral-600 text-sm">Import leads from Facebook & Instagram ads</p>
                 </div>
               </div>
 
               <div className="space-y-3 mb-6">
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Lead form submissions
                 </div>
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Campaign performance data
                 </div>
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Audience insights & targeting
                 </div>
@@ -659,21 +659,21 @@ export default function Integrations() {
                   <i className={`${getPlatformIcon('linkedin_ads')} text-white text-2xl`}></i>
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-xl font-bold text-gray-800 mb-1">LinkedIn Ads</h3>
-                  <p className="text-gray-600 text-sm">Import leads from LinkedIn advertising</p>
+                  <h3 className="text-xl font-bold text-neutral-800 mb-1">LinkedIn Ads</h3>
+                  <p className="text-neutral-600 text-sm">Import leads from LinkedIn advertising</p>
                 </div>
               </div>
 
               <div className="space-y-3 mb-6">
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Lead form submissions
                 </div>
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Campaign performance data
                 </div>
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Professional audience insights
                 </div>
@@ -705,21 +705,21 @@ export default function Integrations() {
                   <i className={`${getPlatformIcon('x_ads')} text-white text-2xl`}></i>
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-xl font-bold text-gray-800 mb-1">X Ads</h3>
-                  <p className="text-gray-600 text-sm">Import leads from X (Twitter) advertising</p>
+                  <h3 className="text-xl font-bold text-neutral-800 mb-1">X Ads</h3>
+                  <p className="text-neutral-600 text-sm">Import leads from X (Twitter) advertising</p>
                 </div>
               </div>
 
               <div className="space-y-3 mb-6">
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Lead generation cards
                 </div>
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Campaign performance data
                 </div>
-                <div className="flex items-center text-gray-600 text-sm">
+                <div className="flex items-center text-neutral-600 text-sm">
                   <i className="fas fa-check-circle text-success mr-3"></i>
                   Real-time engagement metrics
                 </div>
@@ -750,8 +750,8 @@ export default function Integrations() {
         {adAccounts.length > 0 && (
           <div className="mb-8">
             <div className="flex items-center mb-6">
-              <h2 className="text-2xl font-bold text-gray-800 mr-4">Connected Accounts</h2>
-              <div className="flex-1 h-px bg-gray-300"></div>
+              <h2 className="text-2xl font-bold text-neutral-800 mr-4">Connected Accounts</h2>
+              <div className="flex-1 h-px bg-neutral-300"></div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {adAccounts.map((account) => (
@@ -766,10 +766,10 @@ export default function Integrations() {
                           )}
                         </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-bold text-gray-800 truncate">
+                        <h3 className="text-lg font-bold text-neutral-800 truncate">
                           {getPlatformName(account.platform)}
                         </h3>
-                        <p className="text-gray-600 text-sm truncate">{account.account_name}</p>
+                        <p className="text-neutral-600 text-sm truncate">{account.account_name}</p>
                       </div>
                     </div>
                     <div className="flex items-center ml-3 flex-shrink-0">
@@ -784,15 +784,15 @@ export default function Integrations() {
                   </div>
 
                   <div className="space-y-3 mb-6">
-                    <div className="flex items-center text-gray-600 text-sm">
+                    <div className="flex items-center text-neutral-600 text-sm">
                       <i className="fas fa-id-card text-primary mr-3"></i>
                       <span className="font-medium">Account ID:</span>
-                      <span className="ml-2 font-mono text-xs bg-gray-100 px-2 py-1 rounded">
+                      <span className="ml-2 font-mono text-xs bg-neutral-100 px-2 py-1 rounded">
                         {account.account_id}
                       </span>
                     </div>
                     {account.last_sync_at && (
-                      <div className="flex items-center text-gray-600 text-sm">
+                      <div className="flex items-center text-neutral-600 text-sm">
                         <i className="fas fa-clock text-primary mr-3"></i>
                         <span className="font-medium">Last Sync:</span>
                         <span className="ml-2">
@@ -828,39 +828,39 @@ export default function Integrations() {
         {syncLogs.length > 0 && (
           <div>
             <div className="flex items-center mb-6">
-              <h2 className="text-2xl font-bold text-gray-800 mr-4">Recent Sync Activity</h2>
-              <div className="flex-1 h-px bg-gray-300"></div>
+              <h2 className="text-2xl font-bold text-neutral-800 mr-4">Recent Sync Activity</h2>
+              <div className="flex-1 h-px bg-neutral-300"></div>
             </div>
             <div className="bg-white rounded-lg shadow-lg overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
+                <table className="min-w-full divide-y divide-neutral-200">
+                  <thead className="bg-neutral-50">
                     <tr>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                         <i className="fas fa-chart-line mr-2"></i>
                         Platform
                       </th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                         <i className="fas fa-tasks mr-2"></i>
                         Type
                       </th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                         <i className="fas fa-info-circle mr-2"></i>
                         Status
                       </th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                         <i className="fas fa-database mr-2"></i>
                         Records
                       </th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                         <i className="fas fa-calendar mr-2"></i>
                         Date
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                  <tbody className="bg-white divide-y divide-neutral-200">
                     {syncLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-gray-50 transition-colors duration-200">
+                      <tr key={log.id} className="hover:bg-neutral-50 transition-colors duration-200">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
                               <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
@@ -870,12 +870,12 @@ export default function Integrations() {
                                   <div className="text-white scale-75">{getPlatformIcon(log.platform)}</div>
                                 )}
                               </div>
-                            <div className="text-sm font-semibold text-gray-900">
+                            <div className="text-sm font-semibold text-neutral-900">
                               {getPlatformName(log.platform)}
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 capitalize">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600 capitalize">
                           <span className="bg-primary-100 text-primary-800 px-2 py-1 rounded-full text-xs font-semibold">
                             {log.sync_type}
                           </span>
@@ -889,12 +889,12 @@ export default function Integrations() {
                             {log.status}
                           </span>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-semibold">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900 font-semibold">
                           <span className="bg-success-light text-success-dark px-2 py-1 rounded-full text-xs">
                             {log.records_imported} imported
                           </span>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
                           <div className="flex items-center">
                             <i className="fas fa-clock mr-2 text-primary"></i>
                             {new Date(log.sync_started_at).toLocaleDateString()}

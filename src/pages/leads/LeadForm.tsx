@@ -326,14 +326,14 @@ const LeadForm: React.FC = () => {
         aria-labelledby="form-title"
         noValidate
       >
-        <h2 id="form-title" className="text-lg font-semibold text-gray-900 mb-6">
+        <h2 id="form-title" className="text-lg font-semibold text-neutral-900 mb-6">
           Lead Information
         </h2>
         
         {/* Basic Information Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div>
-            <label htmlFor="lead-id" className="block text-sm font-medium text-gray-700">
+            <label htmlFor="lead-id" className="block text-sm font-medium text-neutral-700">
               ID
             </label>
             <input
@@ -342,7 +342,7 @@ const LeadForm: React.FC = () => {
               value={form.id}
               onChange={(e) => updateField('id', e.target.value)}
               placeholder="Auto-generated if empty"
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
               aria-describedby="lead-id-help"
             />
             <p id="lead-id-help" className="sr-only">
@@ -351,17 +351,17 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Title</label>
+            <label className="block text-sm font-medium text-neutral-700">Title</label>
             <input
               type="text"
               value={form.title}
               onChange={(e) => updateField('title', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label htmlFor="company" className="block text-sm font-medium text-gray-700">
+            <label htmlFor="company" className="block text-sm font-medium text-neutral-700">
               Company<span className="text-error" aria-label="required"> *</span>
             </label>
             <input
@@ -369,7 +369,7 @@ const LeadForm: React.FC = () => {
               type="text"
               value={form.company}
               onChange={(e) => updateField('company', e.target.value)}
-              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error ${errors.company ? 'border-error' : ''}`}
+              className={`mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error ${errors.company ? 'border-error' : ''}`}
               aria-invalid={!!errors.company}
               aria-describedby={errors.company ? 'company-error' : undefined}
               required
@@ -383,11 +383,11 @@ const LeadForm: React.FC = () => {
 
           <div className="grid grid-cols-4 gap-2">
             <div className="col-span-1">
-              <label className="block text-sm font-medium text-gray-700">Salutation</label>
+              <label className="block text-sm font-medium text-neutral-700">Salutation</label>
               <select
                 value={form.salutation}
                 onChange={(e) => updateField('salutation', e.target.value)}
-                className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+                className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
               >
                 <option value=""></option>
                 <option>Mr.</option>
@@ -397,201 +397,201 @@ const LeadForm: React.FC = () => {
               </select>
             </div>
             <div className="col-span-3">
-              <label className="block text-sm font-medium text-gray-700">First Name</label>
+              <label className="block text-sm font-medium text-neutral-700">First Name</label>
               <input
                 type="text"
                 value={form.firstName}
                 onChange={(e) => updateField('firstName', e.target.value)}
-                className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+                className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Last Name<span className="text-error"> *</span></label>
+            <label className="block text-sm font-medium text-neutral-700">Last Name<span className="text-error"> *</span></label>
             <input
               type="text"
               value={form.lastName}
               onChange={(e) => updateField('lastName', e.target.value)}
-              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error ${errors.lastName ? 'border-error' : ''}`}
+              className={`mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error ${errors.lastName ? 'border-error' : ''}`}
             />
             {errors.lastName && <p className="text-xs text-error mt-1">{errors.lastName}</p>}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Full Name</label>
+            <label className="block text-sm font-medium text-neutral-700">Full Name</label>
             <input
               type="text"
               value={form.fullName}
               onChange={(e) => updateField('fullName', e.target.value)}
               placeholder="Auto-generated from first + last name"
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
         </div>
 
         {/* Contact Information Section */}
         <hr className="my-6" />
-        <h3 className="text-md font-semibold text-gray-900 mb-4">Contact Information</h3>
+        <h3 className="text-md font-semibold text-neutral-900 mb-4">Contact Information</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700">Email</label>
+            <label className="block text-sm font-medium text-neutral-700">Email</label>
             <input
               type="email"
               value={form.email}
               onChange={(e) => updateField('email', e.target.value)}
-              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error ${errors.email ? 'border-error' : ''}`}
+              className={`mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error ${errors.email ? 'border-error' : ''}`}
             />
             {errors.email && <p className="text-xs text-error mt-1">{errors.email}</p>}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Phone</label>
+            <label className="block text-sm font-medium text-neutral-700">Phone</label>
             <input
               type="tel"
               value={form.phone}
               onChange={(e) => updateField('phone', e.target.value)}
-              className={`mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error ${errors.phone ? 'border-error' : ''}`}
+              className={`mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error ${errors.phone ? 'border-error' : ''}`}
             />
             {errors.phone && <p className="text-xs text-error mt-1">{errors.phone}</p>}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Mobile</label>
+            <label className="block text-sm font-medium text-neutral-700">Mobile</label>
             <input
               type="tel"
               value={form.mobile}
               onChange={(e) => updateField('mobile', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Fax</label>
+            <label className="block text-sm font-medium text-neutral-700">Fax</label>
             <input
               type="tel"
               value={form.fax}
               onChange={(e) => updateField('fax', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Website</label>
+            <label className="block text-sm font-medium text-neutral-700">Website</label>
             <input
               type="url"
               value={form.website}
               onChange={(e) => updateField('website', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Web Page</label>
+            <label className="block text-sm font-medium text-neutral-700">Web Page</label>
             <input
               type="url"
               value={form.webPage}
               onChange={(e) => updateField('webPage', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Secondary Email</label>
+            <label className="block text-sm font-medium text-neutral-700">Secondary Email</label>
             <input
               type="email"
               value={form.secondaryEmail}
               onChange={(e) => updateField('secondaryEmail', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Skype ID</label>
+            <label className="block text-sm font-medium text-neutral-700">Skype ID</label>
             <input
               type="text"
               value={form.skypeId}
               onChange={(e) => updateField('skypeId', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Twitter</label>
+            <label className="block text-sm font-medium text-neutral-700">Twitter</label>
             <input
               type="text"
               value={form.twitter}
               onChange={(e) => updateField('twitter', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
         </div>
 
         {/* Address Information Section */}
         <hr className="my-6" />
-        <h3 className="text-md font-semibold text-gray-900 mb-4">Address Information</h3>
+        <h3 className="text-md font-semibold text-neutral-900 mb-4">Address Information</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div className="md:col-span-2 lg:col-span-3">
-            <label className="block text-sm font-medium text-gray-700">Street</label>
+            <label className="block text-sm font-medium text-neutral-700">Street</label>
             <input
               type="text"
               value={form.street}
               onChange={(e) => updateField('street', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">City</label>
+            <label className="block text-sm font-medium text-neutral-700">City</label>
             <input
               type="text"
               value={form.city}
               onChange={(e) => updateField('city', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">State</label>
+            <label className="block text-sm font-medium text-neutral-700">State</label>
             <input
               type="text"
               value={form.state}
               onChange={(e) => updateField('state', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Postal Code</label>
+            <label className="block text-sm font-medium text-neutral-700">Postal Code</label>
             <input
               type="text"
               value={form.postalCode}
               onChange={(e) => updateField('postalCode', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Country</label>
+            <label className="block text-sm font-medium text-neutral-700">Country</label>
             <input
               type="text"
               value={form.country}
               onChange={(e) => updateField('country', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
         </div>
 
         {/* Business Information Section */}
         <hr className="my-6" />
-        <h3 className="text-md font-semibold text-gray-900 mb-4">Business Information</h3>
+        <h3 className="text-md font-semibold text-neutral-900 mb-4">Business Information</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700">Lead Source</label>
+            <label className="block text-sm font-medium text-neutral-700">Lead Source</label>
             <select
               value={form.leadSource}
               onChange={(e) => updateField('leadSource', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             >
               {leadSourceOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -600,11 +600,11 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Status</label>
+            <label className="block text-sm font-medium text-neutral-700">Status</label>
             <select
               value={form.status}
               onChange={(e) => updateField('status', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             >
               {leadStatusOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -613,11 +613,11 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Industry</label>
+            <label className="block text-sm font-medium text-neutral-700">Industry</label>
             <select
               value={form.industry}
               onChange={(e) => updateField('industry', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             >
               {industryOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -626,11 +626,11 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Priority</label>
+            <label className="block text-sm font-medium text-neutral-700">Priority</label>
             <select
               value={form.priority}
               onChange={(e) => updateField('priority', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             >
               {priorityOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -639,11 +639,11 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Currency</label>
+            <label className="block text-sm font-medium text-neutral-700">Currency</label>
             <select
               value={form.currency}
               onChange={(e) => updateField('currency', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             >
               {currencyOptions.map((opt) => (
                 <option key={opt} value={opt}>{opt}</option>
@@ -654,25 +654,25 @@ const LeadForm: React.FC = () => {
 
         {/* Additional Information Section */}
         <hr className="my-6" />
-        <h3 className="text-md font-semibold text-gray-900 mb-4">Additional Information</h3>
+        <h3 className="text-md font-semibold text-neutral-900 mb-4">Additional Information</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700">Activity Time</label>
+            <label className="block text-sm font-medium text-neutral-700">Activity Time</label>
             <input
               type="datetime-local"
               value={form.activityTime}
               onChange={(e) => updateField('activityTime', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Date of Birth</label>
+            <label className="block text-sm font-medium text-neutral-700">Date of Birth</label>
             <input
               type="date"
               value={form.dateOfBirth}
               onChange={(e) => updateField('dateOfBirth', e.target.value)}
-              className="mt-1 w-full rounded border-gray-300 shadow-sm focus:border-error focus:ring-error"
+              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
             />
           </div>
 
@@ -683,9 +683,9 @@ const LeadForm: React.FC = () => {
                 id="private"
                 checked={form.private}
                 onChange={(e) => setForm(prev => ({ ...prev, private: e.target.checked }))}
-                className="h-4 w-4 text-error focus:ring-error border-gray-300 rounded"
+                className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded"
               />
-              <label htmlFor="private" className="ml-2 block text-sm text-gray-900">
+              <label htmlFor="private" className="ml-2 block text-sm text-neutral-900">
                 Private
               </label>
             </div>
@@ -696,9 +696,9 @@ const LeadForm: React.FC = () => {
                 id="emailOptOut"
                 checked={form.emailOptOut}
                 onChange={(e) => setForm(prev => ({ ...prev, emailOptOut: e.target.checked }))}
-                className="h-4 w-4 text-error focus:ring-error border-gray-300 rounded"
+                className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded"
               />
-              <label htmlFor="emailOptOut" className="ml-2 block text-sm text-gray-900">
+              <label htmlFor="emailOptOut" className="ml-2 block text-sm text-neutral-900">
                 Email Opt Out
               </label>
             </div>
@@ -717,7 +717,7 @@ const LeadForm: React.FC = () => {
             type="button"
             onClick={handleFormReset}
             disabled={isSubmitting}
-            className="px-4 py-2 rounded border bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded border bg-white hover:bg-neutral-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Cancel
           </button>

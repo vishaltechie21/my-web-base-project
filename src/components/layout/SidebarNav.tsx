@@ -11,12 +11,12 @@ function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: Re
         `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${
           isActive 
             ? 'border-primary/30 bg-primary/10 text-primary shadow-sm' 
-            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:border-primary/20 hover:text-primary'
+            : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary'
         }`
       }
       title={label}
     >
-      <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-gray-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
+      <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-neutral-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
@@ -34,7 +34,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-6 flex flex-col">
       <div>
         {!collapsed && (
-          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Main Navigation</div>
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Main Navigation</div>
         )}
         <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to="/dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
@@ -45,17 +45,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       <div>
         <button
           type="button"
-          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
+          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
           onClick={() => setLeadsOpen((v) => !v)}
           aria-expanded={leadsOpen}
           title="Leads"
         >
           <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-            <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
+            <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
             {!collapsed && <span className="font-medium">Leads</span>}
           </span>
           {!collapsed && (
-            <span className="text-gray-500" aria-hidden>
+            <span className="text-neutral-500" aria-hidden>
               <i className={`fa-solid ${leadsOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
             </span>
           )}
@@ -76,17 +76,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         <div>
           <button
             type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
             onClick={() => setOrgOpen((v) => !v)}
             aria-expanded={orgOpen}
             title="Organizations"
           >
             <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-              <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
+              <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
               {!collapsed && <span className="font-medium">Organizations</span>}
             </span>
             {!collapsed && (
-              <span className="text-gray-500" aria-hidden>
+              <span className="text-neutral-500" aria-hidden>
                 <i className={`fa-solid ${orgOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
               </span>
             )}
@@ -104,7 +104,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Integrations Section */}
       <div>
         {!collapsed && (
-          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Integrations</div>
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Integrations</div>
         )}
         <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
@@ -116,17 +116,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         <div>
           <button
             type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
             onClick={() => setTeamOpen((v) => !v)}
             aria-expanded={teamOpen}
             title="Team Management"
           >
             <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-              <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
+              <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
               {!collapsed && <span className="font-medium">My Team</span>}
             </span>
             {!collapsed && (
-              <span className="text-gray-500" aria-hidden>
+              <span className="text-neutral-500" aria-hidden>
                 <i className={`fa-solid ${teamOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
               </span>
             )}

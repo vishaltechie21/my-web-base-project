@@ -14,14 +14,14 @@ export default function Dashboard() {
         <div className="animate-pulse">
           {/* Header Skeleton */}
           <div className="mb-8">
-            <div className="bg-gray-200 rounded-lg p-6 h-24"></div>
+            <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
           </div>
           
           {/* Metrics Cards Skeleton */}
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden">
-                <div className="bg-gradient-to-r from-gray-200 to-gray-300 p-6 h-32"></div>
+              <div key={i} className="bg-white rounded-2xl shadow-lg border border-neutral-200 overflow-hidden">
+                <div className="bg-gradient-to-r from-neutral-200 to-neutral-300 p-6 h-32"></div>
               </div>
             ))}
           </div>
@@ -30,18 +30,18 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
             <div className="lg:col-span-2">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
-                <div className="bg-gray-100 px-6 py-4 h-16"></div>
+                <div className="bg-neutral-100 px-6 py-4 h-16"></div>
                 <div className="p-6">
-                  <div className="h-48 rounded-xl bg-gray-100"></div>
+                  <div className="h-48 rounded-xl bg-neutral-100"></div>
                 </div>
               </div>
             </div>
             <div>
               <div className="bg-white p-6 rounded-lg shadow-lg border">
-                <div className="bg-gray-100 px-6 py-4 h-16"></div>
+                <div className="bg-neutral-100 px-6 py-4 h-16"></div>
                 <div className="p-6 space-y-3">
                   {[...Array(3)].map((_, i) => (
-                    <div key={i} className="h-16 bg-gray-100 rounded-xl"></div>
+                    <div key={i} className="h-16 bg-neutral-100 rounded-xl"></div>
                   ))}
                 </div>
               </div>
@@ -55,7 +55,7 @@ export default function Dashboard() {
   if (error) {
     return (
       <div className="mx-auto w-full max-w-7xl">
-        <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">Dashboard</h1>
+        <h1 className="text-xl font-semibold text-neutral-900 sm:text-2xl">Dashboard</h1>
         <div className="mt-4 rounded-lg bg-error-light p-4">
           <div className="flex">
             <div className="ml-3">
@@ -71,9 +71,9 @@ export default function Dashboard() {
   if (!dashboardData) {
     return (
       <div className="mx-auto w-full max-w-7xl">
-        <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">Dashboard</h1>
-        <div className="mt-4 rounded-lg bg-gray-50 p-4">
-          <p className="text-sm text-gray-600">No dashboard data available</p>
+        <h1 className="text-xl font-semibold text-neutral-900 sm:text-2xl">Dashboard</h1>
+        <div className="mt-4 rounded-lg bg-neutral-50 p-4">
+          <p className="text-sm text-neutral-600">No dashboard data available</p>
         </div>
       </div>
     )
@@ -90,8 +90,8 @@ export default function Dashboard() {
             <i className="fas fa-chart-line text-white text-xl"></i>
           </div>
           <div>
-            <h1 className="text-4xl font-bold text-gray-800 mb-2">Dashboard</h1>
-            <p className="text-gray-600 text-lg">
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Dashboard</h1>
+            <p className="text-neutral-600 text-lg">
               Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
             </p>
           </div>
@@ -114,8 +114,8 @@ export default function Dashboard() {
           <div className="lg:col-span-2 h-full">
             <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
-                <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
                   System Analytics
@@ -131,8 +131,8 @@ export default function Dashboard() {
           <div className="h-full">
             <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
-                <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                   </svg>
                   Quick Actions
@@ -150,8 +150,8 @@ export default function Dashboard() {
           <div className="lg:col-span-2 h-full">
             <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
-                <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
                   Pipeline Overview
@@ -167,8 +167,8 @@ export default function Dashboard() {
           <div className="h-full">
             <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
-                <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
                   </svg>
                   Recent Tasks
@@ -187,8 +187,8 @@ export default function Dashboard() {
         <div className="mb-8">
           <div className="bg-white p-6 rounded-lg shadow-lg border">
             <div className="mb-6">
-              <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 Recent System Activity
@@ -231,8 +231,8 @@ function StatCard({ title, value, icon, gradient }: {
           <div className="text-xl text-primary">{icon}</div>
         </div>
         <div>
-          <p className="text-sm font-medium text-gray-600">{title}</p>
-          <p className="text-2xl font-bold text-gray-900">{value}</p>
+          <p className="text-sm font-medium text-neutral-600">{title}</p>
+          <p className="text-2xl font-bold text-neutral-900">{value}</p>
         </div>
       </div>
     </div>
@@ -245,13 +245,13 @@ function PipelineChart({ stages }: { stages: Array<{ stage: string; count: numbe
   if (total === 0) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-gray-50 flex items-center justify-center border border-gray-200 rounded-lg">
+        <div className="flex-1 bg-neutral-50 flex items-center justify-center border border-neutral-200 rounded-lg">
           <div className="text-center">
-            <svg className="w-12 h-12 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-12 h-12 text-neutral-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
-            <p className="text-gray-600 font-medium">No pipeline data available</p>
-            <p className="text-gray-400 text-sm mt-1">Start adding leads to see your pipeline</p>
+            <p className="text-neutral-600 font-medium">No pipeline data available</p>
+            <p className="text-neutral-400 text-sm mt-1">Start adding leads to see your pipeline</p>
           </div>
         </div>
       </div>
@@ -259,21 +259,21 @@ function PipelineChart({ stages }: { stages: Array<{ stage: string; count: numbe
   }
 
   const stageColors = {
-    'Not Contacted': 'bg-gray-400',
+    'Not Contacted': 'bg-neutral-400',
     'Attempted to Contact': 'bg-warning',
     'Contacted': 'bg-info',
     'Qualified': 'bg-success',
     'Unqualified': 'bg-error',
-    'Lost Lead': 'bg-gray-500'
+    'Lost Lead': 'bg-neutral-500'
   }
 
   return (
     <div className="h-full flex flex-col">
       {/* Bar Chart */}
-      <div className="flex-1 bg-gray-50 p-6 flex items-end space-x-3 border border-gray-200 rounded-lg">
+      <div className="flex-1 bg-neutral-50 p-6 flex items-end space-x-3 border border-neutral-200 rounded-lg">
         {stages.map((stage) => {
           const height = Math.max((stage.count / total) * 100, 8)
-          const colorClass = stageColors[stage.stage as keyof typeof stageColors] || 'bg-gray-400'
+          const colorClass = stageColors[stage.stage as keyof typeof stageColors] || 'bg-neutral-400'
           
           return (
             <div key={stage.stage} className="flex-1 flex flex-col items-center">
@@ -284,8 +284,8 @@ function PipelineChart({ stages }: { stages: Array<{ stage: string; count: numbe
               >
               </div>
               <div className="mt-3 text-center">
-                <div className="text-lg font-bold text-gray-800">{stage.count}</div>
-                <div className="text-xs text-gray-500 font-medium">{stage.percentage}%</div>
+                <div className="text-lg font-bold text-neutral-800">{stage.count}</div>
+                <div className="text-xs text-neutral-500 font-medium">{stage.percentage}%</div>
               </div>
             </div>
           )
@@ -295,11 +295,11 @@ function PipelineChart({ stages }: { stages: Array<{ stage: string; count: numbe
       {/* Legend */}
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {stages.map((stage) => {
-          const colorClass = stageColors[stage.stage as keyof typeof stageColors] || 'bg-gray-400'
+          const colorClass = stageColors[stage.stage as keyof typeof stageColors] || 'bg-neutral-400'
           return (
             <div key={stage.stage} className="flex items-center space-x-3 p-2">
               <div className={`w-4 h-4 rounded-full ${colorClass}`} />
-              <span className="text-sm text-gray-700 font-medium truncate">{stage.stage}</span>
+              <span className="text-sm text-neutral-700 font-medium truncate">{stage.stage}</span>
             </div>
           )
         })}
@@ -312,13 +312,13 @@ function TasksList({ tasks }: { tasks: Array<{ id: string; title: string; priori
   if (tasks.length === 0) {
     return (
       <div className="text-center py-12">
-        <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg className="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <svg className="w-8 h-8 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
           </svg>
         </div>
-        <p className="text-gray-600 font-medium">No tasks available</p>
-        <p className="text-gray-400 text-sm mt-1">Tasks will appear here as leads are processed</p>
+        <p className="text-neutral-600 font-medium">No tasks available</p>
+        <p className="text-neutral-400 text-sm mt-1">Tasks will appear here as leads are processed</p>
       </div>
     )
   }
@@ -326,25 +326,25 @@ function TasksList({ tasks }: { tasks: Array<{ id: string; title: string; priori
   return (
     <div className="space-y-3">
       {tasks.map((task) => (
-        <div key={task.id} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+        <div key={task.id} className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
           <div className="flex items-start justify-between">
             <div className="flex-1">
-              <div className="font-semibold text-gray-800">{task.title}</div>
+              <div className="font-semibold text-neutral-800">{task.title}</div>
               <div className="flex items-center mt-2 space-x-3">
                 <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
                   task.priority === 'High' ? 'bg-warning-light text-warning' : 
                   task.priority === 'Urgent' ? 'bg-error-light text-error' : 
-                  'bg-gray-100 text-gray-600'
+                  'bg-neutral-100 text-neutral-600'
                 }`}>
                   <div className={`w-2 h-2 rounded-full mr-1 ${
                     task.priority === 'High' ? 'bg-warning' : 
                     task.priority === 'Urgent' ? 'bg-error' : 
-                    'bg-gray-400'
+                    'bg-neutral-400'
                   }`}></div>
                   {task.priority}
                 </div>
                 {task.dueDate && (
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-neutral-500">
                     Due: {new Date(task.dueDate).toLocaleDateString()}
                   </div>
                 )}
@@ -353,7 +353,7 @@ function TasksList({ tasks }: { tasks: Array<{ id: string; title: string; priori
             <div className={`px-3 py-1 rounded-full text-xs font-semibold ${
               task.status === 'completed' ? 'bg-success-light text-success' :
               task.status === 'in_progress' ? 'bg-info-light text-info' :
-              'bg-gray-100 text-gray-700'
+              'bg-neutral-100 text-neutral-700'
             }`}>
               {task.status.replace('_', ' ')}
             </div>
@@ -368,26 +368,26 @@ function TeamMembersList({ members }: { members: Array<{ id: string; name: strin
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {members.map((member) => (
-        <div key={member.id} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+        <div key={member.id} className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
           <div className="flex items-center space-x-4">
-            <div className="w-12 h-12 bg-gray-500 rounded-full flex items-center justify-center">
+            <div className="w-12 h-12 bg-neutral-500 rounded-full flex items-center justify-center">
               <span className="text-white font-bold text-lg">
                 {member.name.split(' ').map(n => n[0]).join('').toUpperCase()}
               </span>
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-bold text-gray-800 truncate">{member.name}</div>
-              <div className="text-xs text-gray-500 truncate">{member.email}</div>
+              <div className="text-sm font-bold text-neutral-800 truncate">{member.name}</div>
+              <div className="text-xs text-neutral-500 truncate">{member.email}</div>
               <div className="flex items-center mt-1 space-x-2">
-                <span className="text-xs text-gray-600 font-medium">
+                <span className="text-xs text-neutral-600 font-medium">
                   {formatRoleLabel(member.role as CrmUserProfile['role'])}
                 </span>
                 <div className={`w-2 h-2 rounded-full ${
                   member.status === 'active' ? 'bg-success' : 
-                  member.status === 'inactive' ? 'bg-gray-400' : 
+                  member.status === 'inactive' ? 'bg-neutral-400' : 
                   'bg-error'
                 }`}></div>
-                <span className="text-xs text-gray-500 capitalize">{member.status}</span>
+                <span className="text-xs text-neutral-500 capitalize">{member.status}</span>
               </div>
             </div>
           </div>
@@ -399,36 +399,36 @@ function TeamMembersList({ members }: { members: Array<{ id: string; name: strin
 
 function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string }> }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-gray-200">
+    <div className="overflow-hidden rounded-lg border border-neutral-200">
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+        <table className="min-w-full divide-y divide-neutral-200">
+          <thead className="bg-neutral-50">
             <tr>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Name</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Company</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Created</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Company</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-100">
+          <tbody className="bg-white divide-y divide-neutral-100">
             {leads.map((lead, index) => (
-              <tr key={lead.id} className={`${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
+              <tr key={lead.id} className={`${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50'}`}>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center">
-                    <div className="w-8 h-8 bg-gray-400 rounded-full flex items-center justify-center mr-3">
+                    <div className="w-8 h-8 bg-neutral-400 rounded-full flex items-center justify-center mr-3">
                       <span className="text-white text-xs font-bold">
                         {(lead.full_name || 'N/A').split(' ').map(n => n[0]).join('').toUpperCase()}
                       </span>
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-gray-800">{lead.full_name || 'N/A'}</div>
+                      <div className="text-sm font-semibold text-neutral-800">{lead.full_name || 'N/A'}</div>
                       {lead.email && (
-                        <div className="text-xs text-gray-500">{lead.email}</div>
+                        <div className="text-xs text-neutral-500">{lead.email}</div>
                       )}
                     </div>
                   </div>
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 font-medium">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600 font-medium">
                   {lead.company || 'N/A'}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -436,13 +436,13 @@ function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: stri
                     lead.status === 'Qualified' ? 'bg-success-light text-success-dark' :
                     lead.status === 'Contacted' ? 'bg-info-light text-info' :
                     lead.status === 'Unqualified' ? 'bg-error-light text-error-dark' :
-                    lead.status === 'Lost Lead' ? 'bg-gray-100 text-gray-800' :
-                    'bg-gray-100 text-gray-800'
+                    lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800' :
+                    'bg-neutral-100 text-neutral-800'
                   }`}>
                     {lead.status || 'Not Contacted'}
                   </span>
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
                   {new Date(lead.created_at).toLocaleDateString()}
                 </td>
               </tr>
@@ -592,8 +592,8 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
                     Team Overview
@@ -611,8 +611,8 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
                     </svg>
                     Recent Leads
@@ -635,8 +635,8 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
                     My Team
@@ -654,8 +654,8 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
                     </svg>
                     Team Leads
@@ -679,8 +679,8 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
                     </svg>
                     My Leads
@@ -703,13 +703,13 @@ function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organiza
   if (!data || data.length === 0) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-gray-50 p-6 border border-gray-200 rounded-lg min-h-[300px] flex items-center justify-center">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
           <div className="text-center">
-            <svg className="w-12 h-12 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-12 h-12 text-neutral-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
-            <p className="text-gray-600 font-medium">No analytics data available</p>
-            <p className="text-gray-400 text-sm mt-1">Data will appear as organizations and users are created</p>
+            <p className="text-neutral-600 font-medium">No analytics data available</p>
+            <p className="text-neutral-400 text-sm mt-1">Data will appear as organizations and users are created</p>
           </div>
         </div>
       </div>
@@ -822,8 +822,8 @@ function QuickActionsPanel() {
           <div className="flex items-center space-x-3">
             <div className="text-2xl">{action.icon}</div>
             <div className="text-left">
-              <div className="font-semibold text-gray-800">{action.title}</div>
-              <div className="text-sm text-gray-600">{action.description}</div>
+              <div className="font-semibold text-neutral-800">{action.title}</div>
+              <div className="text-sm text-neutral-600">{action.description}</div>
             </div>
           </div>
         </button>
@@ -838,13 +838,13 @@ function RecentSystemActivity({ data }: { data?: Array<{ id: string; message: st
   if (!data || data.length === 0) {
     return (
       <div className="text-center py-12">
-        <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg className="w-8 h-8 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <svg className="w-8 h-8 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <p className="text-gray-600 font-medium">No recent activity</p>
-        <p className="text-gray-400 text-sm mt-1">Activity will appear as leads are imported</p>
+        <p className="text-neutral-600 font-medium">No recent activity</p>
+        <p className="text-neutral-400 text-sm mt-1">Activity will appear as leads are imported</p>
       </div>
     )
   }
@@ -852,11 +852,11 @@ function RecentSystemActivity({ data }: { data?: Array<{ id: string; message: st
   return (
     <div className="space-y-3">
       {data.map((activity) => (
-        <div key={activity.id} className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+        <div key={activity.id} className="flex items-start space-x-3 p-3 bg-neutral-50 rounded-lg">
           <div className={`text-lg ${activity.color}`}>{activity.icon}</div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-800">{activity.message}</p>
-            <p className="text-xs text-gray-500">{activity.timestamp}</p>
+            <p className="text-sm font-medium text-neutral-800">{activity.message}</p>
+            <p className="text-xs text-neutral-500">{activity.timestamp}</p>
           </div>
         </div>
       ))}
