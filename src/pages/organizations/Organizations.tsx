@@ -1525,7 +1525,7 @@ function PermissionManagementModal({
                 />
                 <div className="flex-1">
                   <label htmlFor={permission} className="text-sm font-medium text-neutral-900 cursor-pointer">
-                    {permission.replace(/_/g, " ").replace(/\w/g, l => l.toUpperCase())}
+                    {permission.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
                   </label>
                   <p className="text-sm text-neutral-500 mt-1">{description}</p>
                 </div>

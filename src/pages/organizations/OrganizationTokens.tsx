@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState} from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
-import { useProfile } from '../../hooks/useProfile';
 import Swal from 'sweetalert2';
 
 interface OrganizationToken {
@@ -13,16 +12,11 @@ interface OrganizationToken {
 
 export default function OrganizationTokens() {
   
-  const { data: profile } = useProfile();
   const [organizations, setOrganizations] = useState<OrganizationToken[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (profile?.role === 'administrator') {
-      fetchOrganizations();
-    }
-  }, [profile]);
+
 
   const fetchOrganizations = async () => {
     try {
@@ -152,19 +146,7 @@ Example Integration:
     Swal.fire('Copied!', 'Integration details copied to clipboard', 'success');
   };
 
-  if (profile?.role !== 'administrator') {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
-            <i className="fas fa-lock text-error text-2xl"></i>
-          </div>
-          <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
-          <p className="text-neutral-600">Only administrators can manage organization tokens.</p>
-        </div>
-      </div>
-    );
-  }
+
 
   return (
     <div className="mx-auto w-full max-w-7xl">
