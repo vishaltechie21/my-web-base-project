@@ -252,7 +252,7 @@ export default function ImportLeads() {
       {/* Main Content */}
       <div className="flex flex-col lg:flex-row gap-8 max-w-6xl mx-auto">
         {/* From File Card */}
-        <div className="flex-1 bg-theme-secondary border border-gray-200 rounded-lg p-8">
+        <div className="flex-1 bg-theme-secondary border border-neutral-200 rounded-lg p-8">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-8 h-8 border-2 border-success rounded flex items-center justify-center">
               <i className="fa-solid fa-file-lines text-success text-sm"></i>
@@ -262,13 +262,13 @@ export default function ImportLeads() {
 
           {/* Drag and Drop Area */}
           <div 
-            className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center mb-4 hover:border-gray-400 transition-colors cursor-pointer"
+            className="border-2 border-dashed border-neutral-300 rounded-lg p-8 text-center mb-4 hover:border-neutral-400 transition-colors cursor-pointer"
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onClick={() => document.getElementById('file-input')?.click()}
           >
             <p className="text-theme-secondary mb-4">Drag and drop your file here.</p>
-            <div className="text-gray-400 text-sm mb-4">- or -</div>
+            <div className="text-neutral-400 text-sm mb-4">- or -</div>
             <button className="bg-primary text-white px-6 py-2 rounded-md hover:bg-primary-dark transition-colors">
               Browse
             </button>
@@ -317,15 +317,15 @@ export default function ImportLeads() {
 
         {/* Divider */}
         <div className="flex items-center justify-center lg:flex-col">
-          <div className="w-px h-32 bg-gray-300 lg:w-32 lg:h-px"></div>
+          <div className="w-px h-32 bg-neutral-300 lg:w-32 lg:h-px"></div>
           <div className="mx-4 lg:my-4">
-            <span className="text-gray-400 font-medium">or</span>
+            <span className="text-neutral-400 font-medium">or</span>
           </div>
-          <div className="w-px h-32 bg-gray-300 lg:w-32 lg:h-px"></div>
+          <div className="w-px h-32 bg-neutral-300 lg:w-32 lg:h-px"></div>
         </div>
 
         {/* From other CRMs Card */}
-        <div className="flex-1 bg-theme-secondary border border-gray-200 rounded-lg p-8">
+        <div className="flex-1 bg-theme-secondary border border-neutral-200 rounded-lg p-8">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-8 h-8 border-2 border-success rounded flex items-center justify-center">
               <i className="fa-solid fa-users text-success text-sm"></i>
@@ -341,7 +341,7 @@ export default function ImportLeads() {
             <select
               value={selectedCrm}
               onChange={handleCrmChange}
-              className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+              className="w-full p-3 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
             >
               <option value="">Select a CRM</option>
               <option value="salesforce">Salesforce</option>
@@ -363,12 +363,12 @@ export default function ImportLeads() {
 
       {/* Footer */}
       <div className="flex justify-end gap-4 mt-8 max-w-6xl mx-auto">
-        <button className="px-6 py-2 border border-gray-300 text-theme-secondary rounded-md hover:bg-theme transition-colors">
+        <button className="px-6 py-2 border border-neutral-300 text-theme-secondary rounded-md hover:bg-theme transition-colors">
           Cancel
         </button>
         <div className="flex items-center gap-4">
           <button 
-            className="px-6 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 transition-colors"
+            className="px-6 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700 transition-colors"
             onClick={async () => { await parseSelectedFile() }}
             disabled={!selectedFile}
           >

@@ -195,42 +195,42 @@ export default function SuperAdminDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <ActionButton
             permission="assign_leads"
-            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
+            className="p-4 border border-neutral-200 rounded-lg hover:bg-theme text-left"
           >
             <div className="text-sm font-medium text-theme-primary">Assign Leads</div>
-            <div className="text-xs text-gray-500">Assign leads to Sub Admins</div>
+            <div className="text-xs text-neutral-500">Assign leads to Sub Admins</div>
           </ActionButton>
           
           <ActionButton
             permission="view_analytics"
-            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
+            className="p-4 border border-neutral-200 rounded-lg hover:bg-theme text-left"
           >
             <div className="text-sm font-medium text-theme-primary">View Analytics</div>
-            <div className="text-xs text-gray-500">View organization analytics</div>
+            <div className="text-xs text-neutral-500">View organization analytics</div>
           </ActionButton>
           
           <ActionButton
             permission="export_data"
-            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
+            className="p-4 border border-neutral-200 rounded-lg hover:bg-theme text-left"
           >
             <div className="text-sm font-medium text-theme-primary">Export Data</div>
-            <div className="text-xs text-gray-500">Export leads and reports</div>
+            <div className="text-xs text-neutral-500">Export leads and reports</div>
           </ActionButton>
           
           <ActionButton
             permission="manage_sub_admins"
-            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
+            className="p-4 border border-neutral-200 rounded-lg hover:bg-theme text-left"
           >
             <div className="text-sm font-medium text-theme-primary">Manage Sub Admins</div>
-            <div className="text-xs text-gray-500">Block/unblock Sub Admins</div>
+            <div className="text-xs text-neutral-500">Block/unblock Sub Admins</div>
           </ActionButton>
           
           <ActionButton
             permission="manage_users"
-            className="p-4 border border-gray-200 rounded-lg hover:bg-theme text-left"
+            className="p-4 border border-neutral-200 rounded-lg hover:bg-theme text-left"
           >
             <div className="text-sm font-medium text-theme-primary">Manage Users</div>
-            <div className="text-xs text-gray-500">Block/unblock Users</div>
+            <div className="text-xs text-neutral-500">Block/unblock Users</div>
           </ActionButton>
         </div>
       </div>

@@ -223,8 +223,8 @@ export default function AddOrganization() {
               <i className="fas fa-building text-2xl text-white"></i>
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-gray-800">Add Organization</h1>
-              <p className="mt-2 text-lg text-gray-500">Create a new organization with Super Admin and team structure</p>
+              <h1 className="text-3xl font-bold text-neutral-800">Add Organization</h1>
+              <p className="mt-2 text-lg text-neutral-500">Create a new organization with Super Admin and team structure</p>
             </div>
           </div>
         </div>
@@ -234,14 +234,14 @@ export default function AddOrganization() {
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
               <StepIndicator step={1} currentStep={step} label="Super Admin" icon="fas fa-user-shield" />
-              <div className="h-px w-16 bg-gray-100"></div>
+              <div className="h-px w-16 bg-neutral-100"></div>
               <StepIndicator step={2} currentStep={step} label="Permissions" icon="fas fa-shield-alt" />
-              <div className="h-px w-16 bg-gray-100"></div>
+              <div className="h-px w-16 bg-neutral-100"></div>
               <StepIndicator step={3} currentStep={step} label="Team Structure" icon="fas fa-users" />
-              <div className="h-px w-16 bg-gray-100"></div>
+              <div className="h-px w-16 bg-neutral-100"></div>
               <StepIndicator step={4} currentStep={step} label="Review" icon="fas fa-check-circle" />
             </div>
-            <div className="text-sm text-gray-500">
+            <div className="text-sm text-neutral-500">
               Step {step} of 4
             </div>
           </div>
@@ -291,20 +291,20 @@ export default function AddOrganization() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-white rounded-lg p-4">
-                <div className="text-sm font-medium text-gray-500">Super Admin ID</div>
-                <div className="font-mono text-sm text-gray-800">{createdSummary.superAdminId}</div>
+                <div className="text-sm font-medium text-neutral-500">Super Admin ID</div>
+                <div className="font-mono text-sm text-neutral-800">{createdSummary.superAdminId}</div>
               </div>
               <div className="bg-white rounded-lg p-4">
-                <div className="text-sm font-medium text-gray-500">Sub Admins Created</div>
-                <div className="text-lg font-semibold text-gray-800">{createdSummary.subAdmins.length}</div>
+                <div className="text-sm font-medium text-neutral-500">Sub Admins Created</div>
+                <div className="text-lg font-semibold text-neutral-800">{createdSummary.subAdmins.length}</div>
               </div>
             </div>
             <div className="mt-4">
-              <div className="text-sm font-medium text-gray-500 mb-2">Sub Admin Details:</div>
+              <div className="text-sm font-medium text-neutral-500 mb-2">Sub Admin Details:</div>
               <div className="space-y-2">
                 {createdSummary.subAdmins.map((s, i) => (
                   <div key={i} className="bg-white rounded-lg p-3 flex items-center justify-between">
-                    <span className="text-sm text-gray-800">{s.email}</span>
+                    <span className="text-sm text-neutral-800">{s.email}</span>
                     <span className="text-sm font-semibold text-primary">{s.usersCreated} users</span>
                   </div>
                 ))}
@@ -314,7 +314,7 @@ export default function AddOrganization() {
         )}
 
         {/* Step Content */}
-        <div className="rounded-2xl bg-white p-8 shadow-lg ring-1 ring-gray-200">
+        <div className="rounded-2xl bg-white p-8 shadow-lg ring-1 ring-neutral-200">
           {step === 1 && (
             <div>
               <div className="flex items-center mb-6">
@@ -322,42 +322,42 @@ export default function AddOrganization() {
                   <i className="fas fa-user-crown text-primary text-xl"></i>
                 </div>
                 <div className="ml-4">
-                  <h2 className="text-2xl font-bold text-gray-800">Super Admin Details</h2>
-                  <p className="text-gray-500">This person will be the organization owner and have full control</p>
+                  <h2 className="text-2xl font-bold text-neutral-800">Super Admin Details</h2>
+                  <p className="text-neutral-500">This person will be the organization owner and have full control</p>
                 </div>
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-600">Organization Name</label>
+                  <label className="block text-sm font-semibold text-neutral-600">Organization Name</label>
                   <input
                     type="text"
                     placeholder="Enter organization name"
                     value={superAdmin.name}
                     onChange={(e) => setSuperAdmin((p) => ({ ...p, name: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-600">Email Address</label>
+                  <label className="block text-sm font-semibold text-neutral-600">Email Address</label>
                   <input
                     type="email"
                     placeholder="admin@company.com"
                     value={superAdmin.email}
                     onChange={(e) => setSuperAdmin((p) => ({ ...p, email: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="block text-sm font-semibold text-gray-600">Password</label>
+                  <label className="block text-sm font-semibold text-neutral-600">Password</label>
                   <input
                     type="password"
                     placeholder="Set a secure password"
                     value={superAdmin.password}
                     onChange={(e) => setSuperAdmin((p) => ({ ...p, password: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
-                  <p className="text-xs text-gray-500">Minimum 8 characters required</p>
+                  <p className="text-xs text-neutral-500">Minimum 8 characters required</p>
                 </div>
               </div>
               
@@ -381,15 +381,15 @@ export default function AddOrganization() {
                   <i className="fas fa-shield-alt text-primary text-xl"></i>
                 </div>
                 <div className="ml-4">
-                  <h2 className="text-2xl font-bold text-gray-800">Super Admin Permissions</h2>
-                  <p className="text-gray-500">Select which permissions to grant to this Super Admin</p>
+                  <h2 className="text-2xl font-bold text-neutral-800">Super Admin Permissions</h2>
+                  <p className="text-neutral-500">Select which permissions to grant to this Super Admin</p>
                 </div>
               </div>
               
               <div className="grid grid-cols-1 gap-4">
                 {getAvailablePermissions().map((permission) => (
                   <div key={permission} className="group">
-                    <label className="flex items-start space-x-4 p-4 rounded-xl border border-gray-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
+                    <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                       <div className="flex-shrink-0 mt-1">
                         <input
                           type="checkbox"
@@ -407,23 +407,23 @@ export default function AddOrganization() {
                               }))
                             }
                           }}
-                          className="h-5 w-5 text-primary focus:ring-primary border-gray-300 rounded"
+                          className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
                         />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <div className="text-sm font-semibold text-gray-800">
+                          <div className="text-sm font-semibold text-neutral-800">
                             {permission.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
                           </div>
                           <div className={`px-2 py-1 rounded-full text-xs font-medium ${
                             superAdmin.permissions.includes(permission)
                               ? 'bg-success-light text-success-dark'
-                              : 'bg-gray-100 text-gray-500'
+                              : 'bg-neutral-100 text-neutral-500'
                           }`}>
                             {superAdmin.permissions.includes(permission) ? 'Selected' : 'Not Selected'}
                           </div>
                         </div>
-                        <div className="mt-1 text-sm text-gray-500">
+                        <div className="mt-1 text-sm text-neutral-500">
                           {PERMISSION_DESCRIPTIONS[permission]}
                         </div>
                       </div>
@@ -435,7 +435,7 @@ export default function AddOrganization() {
               <div className="mt-8 flex justify-between">
                 <button 
                   onClick={() => setStep(1)}
-                  className="px-6 py-3 text-gray-600 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-100 transition-colors duration-200 cursor-pointer"
+                  className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
                 >
                   <i className="fas fa-arrow-left mr-2"></i>
                   Back
@@ -460,8 +460,8 @@ export default function AddOrganization() {
                     <i className="fas fa-users text-primary text-xl"></i>
                   </div>
                   <div className="ml-4">
-                    <h2 className="text-2xl font-bold text-gray-800">Team Structure</h2>
-                    <p className="text-gray-500">Create Sub Admins and plan your team hierarchy</p>
+                    <h2 className="text-2xl font-bold text-neutral-800">Team Structure</h2>
+                    <p className="text-neutral-500">Create Sub Admins and plan your team hierarchy</p>
                   </div>
                 </div>
                 <button 
@@ -475,12 +475,12 @@ export default function AddOrganization() {
               
               <div className="space-y-6">
                 {subAdmins.length === 0 && (
-                  <div className="text-center py-12 bg-gray-100 rounded-xl">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 mx-auto mb-4">
-                      <i className="fas fa-users text-gray-300 text-2xl"></i>
+                  <div className="text-center py-12 bg-neutral-100 rounded-xl">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-neutral-100 mx-auto mb-4">
+                      <i className="fas fa-users text-neutral-300 text-2xl"></i>
                     </div>
-                    <h3 className="text-lg font-semibold text-gray-800 mb-2">No Sub Admins Added Yet</h3>
-                    <p className="text-gray-500 mb-4">Add Sub Admins to create your team structure</p>
+                    <h3 className="text-lg font-semibold text-neutral-800 mb-2">No Sub Admins Added Yet</h3>
+                    <p className="text-neutral-500 mb-4">Add Sub Admins to create your team structure</p>
                     <button 
                       onClick={addSubAdminRow}
                       className="px-6 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-colors duration-200"
@@ -492,15 +492,15 @@ export default function AddOrganization() {
                 )}
                 
                 {subAdmins.map((s, idx) => (
-                  <div key={s.id} className="rounded-xl border border-gray-200 p-6 bg-gray-100">
+                  <div key={s.id} className="rounded-xl border border-neutral-200 p-6 bg-neutral-100">
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center space-x-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100">
                           <i className="fas fa-user-tie text-primary"></i>
                         </div>
                         <div>
-                          <h3 className="text-lg font-semibold text-gray-800">Sub Admin {idx + 1}</h3>
-                          <p className="text-sm text-gray-500">Team manager and user creator</p>
+                          <h3 className="text-lg font-semibold text-neutral-800">Sub Admin {idx + 1}</h3>
+                          <p className="text-sm text-neutral-500">Team manager and user creator</p>
                         </div>
                       </div>
                       <button 
@@ -513,43 +513,43 @@ export default function AddOrganization() {
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                       <div className="space-y-2">
-                        <label className="block text-sm font-semibold text-gray-600">Name</label>
+                        <label className="block text-sm font-semibold text-neutral-600">Name</label>
                         <input
                           type="text"
                           placeholder="Sub admin name"
                           value={s.name}
                           onChange={(e) => updateSubAdmin(s.id, { name: e.target.value })}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                          className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                         />
                       </div>
                       <div className="space-y-2">
-                        <label className="block text-sm font-semibold text-gray-600">Email</label>
+                        <label className="block text-sm font-semibold text-neutral-600">Email</label>
                         <input
                           type="email"
                           placeholder="sub@company.com"
                           value={s.email}
                           onChange={(e) => updateSubAdmin(s.id, { email: e.target.value })}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                          className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                         />
                       </div>
                       <div className="space-y-2">
-                        <label className="block text-sm font-semibold text-gray-600">Password</label>
+                        <label className="block text-sm font-semibold text-neutral-600">Password</label>
                         <input
                           type="password"
                           placeholder="Password"
                           value={s.password}
                           onChange={(e) => updateSubAdmin(s.id, { password: e.target.value })}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                          className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                         />
                       </div>
                       <div className="space-y-2">
-                        <label className="block text-sm font-semibold text-gray-600">Users to Create</label>
+                        <label className="block text-sm font-semibold text-neutral-600">Users to Create</label>
                         <input
                           type="number"
                           min="0"
                           value={s.usersCount}
                           onChange={(e) => updateSubAdmin(s.id, { usersCount: parseInt(e.target.value) || 0 })}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                          className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                         />
                       </div>
                     </div>
@@ -568,13 +568,13 @@ export default function AddOrganization() {
               </div>
               
               <div className="mt-8 flex items-center justify-between">
-                <div className="text-sm text-gray-500">
+                <div className="text-sm text-neutral-500">
                   <span className="font-semibold">{subAdmins.length}</span> Sub Admins, <span className="font-semibold">{totalUsers}</span> Users planned
                 </div>
                 <div className="flex space-x-3">
                   <button 
                     onClick={() => setStep(2)}
-                    className="px-6 py-3 text-gray-600 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-100 transition-colors duration-200 cursor-pointer"
+                    className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
                   >
                     <i className="fas fa-arrow-left mr-2"></i>
                     Back
@@ -599,8 +599,8 @@ export default function AddOrganization() {
                   <i className="fas fa-check-circle text-success text-xl"></i>
                 </div>
                 <div className="ml-4">
-                  <h2 className="text-2xl font-bold text-gray-800">Review & Create Organization</h2>
-                  <p className="text-gray-500">Review all details before creating the organization</p>
+                  <h2 className="text-2xl font-bold text-neutral-800">Review & Create Organization</h2>
+                  <p className="text-neutral-500">Review all details before creating the organization</p>
                 </div>
               </div>
               
@@ -619,30 +619,30 @@ export default function AddOrganization() {
               )}
               
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-                <div className="rounded-xl border border-gray-200 p-6 bg-primary-100">
+                <div className="rounded-xl border border-neutral-200 p-6 bg-primary-100">
                   <div className="flex items-center mb-4">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100">
                       <i className="fas fa-user-crown text-primary"></i>
                     </div>
                     <div className="ml-3">
-                      <h3 className="text-lg font-semibold text-gray-800">Super Admin</h3>
-                      <p className="text-sm text-gray-500">Organization Owner</p>
+                      <h3 className="text-lg font-semibold text-neutral-800">Super Admin</h3>
+                      <p className="text-sm text-neutral-500">Organization Owner</p>
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <div className="text-sm font-semibold text-gray-800">{superAdmin.name}</div>
-                    <div className="text-sm text-gray-500">{superAdmin.email}</div>
+                    <div className="text-sm font-semibold text-neutral-800">{superAdmin.name}</div>
+                    <div className="text-sm text-neutral-500">{superAdmin.email}</div>
                   </div>
                 </div>
                 
-                <div className="rounded-xl border border-gray-200 p-6 bg-success-light">
+                <div className="rounded-xl border border-neutral-200 p-6 bg-success-light">
                   <div className="flex items-center mb-4">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-success-light">
                       <i className="fas fa-shield-alt text-success"></i>
                     </div>
                     <div className="ml-3">
-                      <h3 className="text-lg font-semibold text-gray-800">Permissions</h3>
-                      <p className="text-sm text-gray-500">{superAdmin.permissions.length} granted</p>
+                      <h3 className="text-lg font-semibold text-neutral-800">Permissions</h3>
+                      <p className="text-sm text-neutral-500">{superAdmin.permissions.length} granted</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1">
@@ -656,7 +656,7 @@ export default function AddOrganization() {
                     {superAdmin.permissions.length > 2 && !showAllPermissions && (
                       <button
                         onClick={() => setShowAllPermissions(true)}
-                        className="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-500 text-xs font-medium hover:bg-gray-100 transition-colors cursor-pointer"
+                        className="inline-flex items-center px-2 py-1 rounded-md bg-neutral-100 text-neutral-500 text-xs font-medium hover:bg-neutral-100 transition-colors cursor-pointer"
                       >
                         +{superAdmin.permissions.length - 2} more
                       </button>
@@ -664,7 +664,7 @@ export default function AddOrganization() {
                     {showAllPermissions && superAdmin.permissions.length > 2 && (
                       <button
                         onClick={() => setShowAllPermissions(false)}
-                        className="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-500 text-xs font-medium hover:bg-gray-100 transition-colors cursor-pointer"
+                        className="inline-flex items-center px-2 py-1 rounded-md bg-neutral-100 text-neutral-500 text-xs font-medium hover:bg-neutral-100 transition-colors cursor-pointer"
                       >
                         Show less
                       </button>
@@ -672,19 +672,19 @@ export default function AddOrganization() {
                   </div>
                 </div>
                 
-                <div className="rounded-xl border border-gray-200 p-6 bg-primary-100">
+                <div className="rounded-xl border border-neutral-200 p-6 bg-primary-100">
                   <div className="flex items-center mb-4">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100">
                       <i className="fas fa-users text-primary"></i>
                     </div>
                     <div className="ml-3">
-                      <h3 className="text-lg font-semibold text-gray-800">Team Structure</h3>
-                      <p className="text-sm text-gray-500">Organization Plan</p>
+                      <h3 className="text-lg font-semibold text-neutral-800">Team Structure</h3>
+                      <p className="text-sm text-neutral-500">Organization Plan</p>
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <div className="text-sm font-semibold text-gray-800">{subAdmins.length} Sub Admins</div>
-                    <div className="text-sm font-semibold text-gray-800">{totalUsers} Users</div>
+                    <div className="text-sm font-semibold text-neutral-800">{subAdmins.length} Sub Admins</div>
+                    <div className="text-sm font-semibold text-neutral-800">{totalUsers} Users</div>
                   </div>
                 </div>
               </div>
@@ -692,7 +692,7 @@ export default function AddOrganization() {
               <div className="flex justify-between">
                 <button 
                   onClick={() => setStep(3)}
-                  className="px-6 py-3 text-gray-600 bg-white border border-gray-300 font-semibold rounded-xl hover:bg-gray-100 transition-colors duration-200 cursor-pointer"
+                  className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
                 >
                   <i className="fas fa-arrow-left mr-2"></i>
                   Back
@@ -738,12 +738,12 @@ function StepIndicator({ step, currentStep, label, icon }: { step: number; curre
           ? 'bg-primary text-white shadow-lg' 
           : isCompleted 
           ? 'bg-success text-white' 
-          : 'bg-gray-100 text-gray-500'
+          : 'bg-neutral-100 text-neutral-500'
       }`}>
         <i className={`fas ${icon} text-sm`}></i>
       </div>
       <div className={`text-sm font-medium ${
-        isActive ? 'text-primary' : isCompleted ? 'text-success' : 'text-gray-500'
+        isActive ? 'text-primary' : isCompleted ? 'text-success' : 'text-neutral-500'
       }`}>
         {label}
       </div>
@@ -794,15 +794,15 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
   }
 
   return (
-    <div className="mt-4 rounded-xl border border-gray-200 p-4 bg-white">
+    <div className="mt-4 rounded-xl border border-neutral-200 p-4 bg-white">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center space-x-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-100">
             <i className="fas fa-user-plus text-primary text-sm"></i>
           </div>
           <div>
-            <div className="text-sm font-semibold text-gray-800">Planned Users</div>
-            <div className="text-xs text-gray-500">Optional: Pre-create user accounts</div>
+            <div className="text-sm font-semibold text-neutral-800">Planned Users</div>
+            <div className="text-xs text-neutral-500">Optional: Pre-create user accounts</div>
           </div>
         </div>
         <button 
@@ -816,23 +816,23 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
       </div>
       
       {(existing ?? []).length === 0 ? (
-        <div className="text-center py-8 bg-gray-100 rounded-lg">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 mx-auto mb-3">
-            <i className="fas fa-users text-gray-300"></i>
+        <div className="text-center py-8 bg-neutral-100 rounded-lg">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 mx-auto mb-3">
+            <i className="fas fa-users text-neutral-300"></i>
           </div>
-          <div className="text-sm font-medium text-gray-800 mb-1">No planned users added</div>
-          <div className="text-xs text-gray-500">Add users to pre-create accounts for this Sub Admin</div>
+          <div className="text-sm font-medium text-neutral-800 mb-1">No planned users added</div>
+          <div className="text-xs text-neutral-500">Add users to pre-create accounts for this Sub Admin</div>
         </div>
       ) : (
         <div className="space-y-3">
           {existing.map((u, i) => (
-            <div key={u.id} className="rounded-lg border border-gray-200 p-4 bg-gray-100">
+            <div key={u.id} className="rounded-lg border border-neutral-200 p-4 bg-neutral-100">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center space-x-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100">
                     <span className="text-xs font-semibold text-primary">{i + 1}</span>
                   </div>
-                  <div className="text-sm font-semibold text-gray-800">User {i + 1}</div>
+                  <div className="text-sm font-semibold text-neutral-800">User {i + 1}</div>
                 </div>
                 <button 
                   type="button" 
@@ -845,33 +845,33 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
               
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-gray-600">Name</label>
+                  <label className="block text-xs font-semibold text-neutral-600">Name</label>
                   <input
                     type="text"
                     placeholder="Full name"
                     value={u.name}
                     onChange={(e) => updateRow(u.id, { name: e.target.value })}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-gray-600">Email</label>
+                  <label className="block text-xs font-semibold text-neutral-600">Email</label>
                   <input
                     type="email"
                     placeholder="user@company.com"
                     value={u.email}
                     onChange={(e) => updateRow(u.id, { email: e.target.value })}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-gray-600">Password</label>
+                  <label className="block text-xs font-semibold text-neutral-600">Password</label>
                   <input
                     type="password"
                     placeholder="Password"
                     value={u.password ?? ''}
                     onChange={(e) => updateRow(u.id, { password: e.target.value })}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
               </div>

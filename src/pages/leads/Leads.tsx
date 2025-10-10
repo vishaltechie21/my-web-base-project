@@ -199,7 +199,7 @@ export default function Leads() {
       case 'Attempted to Contact':
         return 'bg-warning-light text-warning-dark border-warning-light'
       case 'Not Contacted':
-        return 'bg-gray-50 text-gray-700 border-gray-200'
+        return 'bg-neutral-50 text-neutral-700 border-neutral-200'
       default:
         return 'bg-error-light text-error-dark border-error-light'
     }
@@ -229,8 +229,8 @@ export default function Leads() {
             <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
               <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Loading...</h3>
-            <p className="text-gray-600">Checking permissions...</p>
+            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Loading...</h3>
+            <p className="text-neutral-600">Checking permissions...</p>
           </div>
         </div>
       ) : !canViewLeads ? (
@@ -239,8 +239,8 @@ export default function Leads() {
             <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
               <i className="fas fa-lock text-error text-2xl"></i>
             </div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">Access Denied</h3>
-            <p className="text-gray-600 mb-4">
+            <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
+            <p className="text-neutral-600 mb-4">
               You don't have permission to view leads. Only administrators and super admins can access this section.
             </p>
             <div className="bg-warning-light border border-warning-light rounded-lg p-4">
@@ -269,8 +269,8 @@ export default function Leads() {
             <i className="fas fa-users text-white text-xl"></i>
           </div>
           <div>
-            <h1 className="text-4xl font-bold text-gray-800 mb-2">Leads Management</h1>
-            <p className="text-gray-600 text-lg">
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Leads Management</h1>
+            <p className="text-neutral-600 text-lg">
               View and manage all your leads in one place
             </p>
           </div>
@@ -285,8 +285,8 @@ export default function Leads() {
                   <i className="fas fa-users text-primary text-xl"></i>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Total Leads</p>
-                  <p className="text-2xl font-bold text-gray-900">{rows.length}</p>
+                  <p className="text-sm font-medium text-neutral-600">Total Leads</p>
+                  <p className="text-2xl font-bold text-neutral-900">{rows.length}</p>
                 </div>
               </div>
             </div>
@@ -297,8 +297,8 @@ export default function Leads() {
                   <i className="fas fa-check-circle text-success text-xl"></i>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Qualified</p>
-                  <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Qualified').length}</p>
+                  <p className="text-sm font-medium text-neutral-600">Qualified</p>
+                  <p className="text-2xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Qualified').length}</p>
                 </div>
               </div>
             </div>
@@ -309,8 +309,8 @@ export default function Leads() {
                   <i className="fas fa-phone text-primary text-xl"></i>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Contacted</p>
-                  <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Contacted').length}</p>
+                  <p className="text-sm font-medium text-neutral-600">Contacted</p>
+                  <p className="text-2xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Contacted').length}</p>
                 </div>
               </div>
             </div>
@@ -321,8 +321,8 @@ export default function Leads() {
                   <i className="fas fa-clock text-warning text-xl"></i>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Pending</p>
-                  <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
+                  <p className="text-sm font-medium text-neutral-600">Pending</p>
+                  <p className="text-2xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
                 </div>
               </div>
             </div>
@@ -335,14 +335,14 @@ export default function Leads() {
             <div className="flex-1">
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <i className="fas fa-search text-gray-400"></i>
+                  <i className="fas fa-search text-neutral-400"></i>
                 </div>
                 <input
                   type="text"
                   placeholder="Search leads by name, email, or phone..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                  className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 />
               </div>
             </div>
@@ -350,7 +350,7 @@ export default function Leads() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               >
                 <option value="all">All Statuses</option>
                 <option value="Qualified">Qualified</option>
@@ -364,7 +364,7 @@ export default function Leads() {
                 <select
                   value={organizationFilter}
                   onChange={(e) => setOrganizationFilter(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 >
                   <option value="all">All Organizations</option>
                   {organizations.map(org => (
@@ -384,7 +384,7 @@ export default function Leads() {
             <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
               <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
             </div>
-            <p className="text-gray-600 text-lg">Loading leads...</p>
+            <p className="text-neutral-600 text-lg">Loading leads...</p>
           </div>
         ) : error ? (
           <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
@@ -398,11 +398,11 @@ export default function Leads() {
           </div>
         ) : filteredRows.length === 0 ? (
           <div className="p-12 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
-              <i className="fas fa-users text-gray-400 text-2xl"></i>
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
+              <i className="fas fa-users text-neutral-400 text-2xl"></i>
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No leads found</h3>
-            <p className="text-gray-600 mb-4">
+            <h3 className="text-lg font-semibold text-neutral-900 mb-2">No leads found</h3>
+            <p className="text-neutral-600 mb-4">
               {searchTerm || statusFilter !== 'all' 
                 ? 'Try adjusting your search or filter criteria.'
                 : 'Get started by importing leads from your advertising platforms.'
@@ -417,48 +417,48 @@ export default function Leads() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-neutral-200">
+              <thead className="bg-neutral-50">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-user mr-2"></i>
                     Name
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-envelope mr-2"></i>
                     Email
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-phone mr-2"></i>
                     Phone
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-building mr-2"></i>
                     Organization
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-source mr-2"></i>
                     Source
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-info-circle mr-2"></i>
                     Status
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-calendar mr-2"></i>
                     Created
                   </th>
-                  <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-cog mr-2"></i>
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-neutral-200">
                 {filteredRows.map((row) => (
                   <tr 
                     key={row.id} 
-                    className="hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+                    className="hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
                     onClick={() => handleRowClick(row.id)}
                   >
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -467,14 +467,14 @@ export default function Leads() {
                           <i className="fas fa-user text-primary"></i>
                         </div>
                         <div>
-                          <div className="text-sm font-semibold text-gray-900">
+                          <div className="text-sm font-semibold text-neutral-900">
                             {row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.email ?? '-'}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.phone ?? '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">{row.email ?? '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="bg-primary-100 text-primary-dark px-2 py-1 rounded-full text-xs font-semibold">
                         {row.organization?.name || 'Unassigned'}
@@ -491,13 +491,13 @@ export default function Leads() {
                         {row.status ?? 'Not Contacted'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
                       <div className="flex items-center">
                         <i className="fas fa-clock mr-2 text-primary"></i>
                         {new Date(row.created_at).toLocaleDateString()}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500 text-center">
                       <div className="flex items-center justify-center space-x-3">
                         <button
                           onClick={(e) => {
@@ -581,16 +581,16 @@ function AssignLeadModal({
       
       {/* Modal */}
       <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
+        <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
           <div className="flex items-center">
             <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
               <i className="fas fa-user-plus text-white"></i>
             </div>
-            <h2 className="text-xl font-semibold text-gray-900">Assign Lead</h2>
+            <h2 className="text-xl font-semibold text-neutral-900">Assign Lead</h2>
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors duration-200 p-2 hover:bg-gray-100 rounded-lg cursor-pointer"
+            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg"
           >
             <i className="fas fa-times text-xl"></i>
           </button>
@@ -598,34 +598,34 @@ function AssignLeadModal({
 
         <form onSubmit={handleSubmit} className="p-6">
           <div className="mb-6">
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">
+            <h3 className="text-lg font-semibold text-neutral-800 mb-2">
               Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
             </h3>
-            <p className="text-gray-600 text-sm">
+            <p className="text-neutral-600 text-sm">
               Select a user or sub-admin to assign this lead to:
             </p>
           </div>
 
           <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
               Select User *
             </label>
             {loadingUsers ? (
-              <div className="flex items-center justify-center p-4 border border-gray-300 rounded-lg">
+              <div className="flex items-center justify-center p-4 border border-neutral-300 rounded-lg">
                 <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
-                <span className="text-gray-600">Loading users...</span>
+                <span className="text-neutral-600">Loading users...</span>
               </div>
             ) : assignableUsers.length === 0 ? (
-              <div className="p-4 border border-gray-300 rounded-lg text-center">
-                <i className="fas fa-users text-gray-400 text-2xl mb-2"></i>
-                <p className="text-gray-600">No users available for assignment</p>
+              <div className="p-4 border border-neutral-300 rounded-lg text-center">
+                <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
+                <p className="text-neutral-600">No users available for assignment</p>
               </div>
             ) : (
               <select
                 value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
               >
                 <option value="">Select a user...</option>
                 {assignableUsers.map((user) => (
@@ -638,11 +638,11 @@ function AssignLeadModal({
           </div>
 
           {/* Form Actions */}
-          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200">
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-neutral-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors duration-200 cursor-pointer"
+              className="px-6 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 border border-neutral-300 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
             >
               Cancel
             </button>

@@ -25,27 +25,27 @@ export default function LeadsPreviewTable({ data, maxRows = 5 }: LeadsPreviewTab
       <h3 className="text-lg font-semibold text-theme-primary mb-4">
         Preview Data ({data.length} records)
       </h3>
-      <div className="overflow-x-auto border border-gray-200 rounded-lg">
+      <div className="overflow-x-auto border border-neutral-200 rounded-lg">
   <table className="min-w-max divide-y divide-slate-200 table-auto">
-          <thead className="bg-gray-50">
+          <thead className="bg-neutral-50">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky left-0 bg-gray-50 z-20 w-48">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky left-0 bg-neutral-50 z-20 w-48">
                 Name
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                 Email
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                 Phone
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                 Priority
               </th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-slate-200">
             {displayData.map((lead, index) => (
-              <tr key={index} className="hover:bg-gray-50">
+              <tr key={index} className="hover:bg-neutral-50">
                 <td className="px-4 py-3 text-sm text-theme-primary sticky left-0 bg-white z-10 w-48">
                   {lead['Full Name']}
                 </td>
@@ -73,7 +73,7 @@ export default function LeadsPreviewTable({ data, maxRows = 5 }: LeadsPreviewTab
           </tbody>
         </table>
         {remainingCount > 0 && (
-          <div className="px-4 py-2 bg-gray-50 text-sm text-theme-secondary">
+          <div className="px-4 py-2 bg-neutral-50 text-sm text-theme-secondary">
             ... and {remainingCount} more records
           </div>
         )}

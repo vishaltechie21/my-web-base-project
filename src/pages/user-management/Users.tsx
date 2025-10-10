@@ -94,7 +94,7 @@ export default function Users() {
         <div className="mt-4 overflow-x-auto rounded-xl border bg-white shadow-sm">
           <table className="min-w-full divide-y divide-slate-200">
             <thead>
-              <tr className="bg-gray-50">
+              <tr className="bg-neutral-50">
                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Name</th>
                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Email</th>
                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Sub Admin</th>
@@ -104,7 +104,7 @@ export default function Users() {
             </thead>
             <tbody className="divide-y divide-slate-200">
               {users.map((user) => (
-                <tr key={user.id} className="hover:bg-gray-50">
+                <tr key={user.id} className="hover:bg-neutral-50">
                   <td className="whitespace-nowrap px-3 py-4 text-sm font-medium text-theme-primary">{user.name}</td>
                   <td className="whitespace-nowrap px-3 py-4 text-sm text-theme-secondary">{user.email}</td>
                   <td className="whitespace-nowrap px-3 py-4 text-sm text-theme-secondary">
@@ -114,7 +114,7 @@ export default function Users() {
                     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                       user.status === 'active'
                         ? 'bg-success-light/80 text-success-dark ring-1 ring-inset ring-green-500/20'
-                        : 'bg-gray-100 text-gray-800 ring-1 ring-inset ring-gray-500'
+                        : 'bg-neutral-100 text-neutral-800 ring-1 ring-inset ring-neutral-500'
                     }`}>
                       {user.status}
                     </span>
