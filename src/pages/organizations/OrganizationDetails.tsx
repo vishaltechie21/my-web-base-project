@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
-import type { CrmUserProfile, SuperAdminPermission } from '../../types/user'
+import type { CrmUserProfile } from '../../types/user'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
