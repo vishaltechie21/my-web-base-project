@@ -14,7 +14,6 @@ import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
-import OrganizationDashboard from './pages/dashboard/OrganizationDashboard'
 
 import './App.css'
 import CreateLead from './pages/leads/CreateLead'
@@ -53,7 +52,6 @@ export default function App() {
                 <Route path="/organizations/new" element={<AddOrganization />} />
                 <Route path="/organizations/:id" element={<OrganizationDetails />} />
                 <Route path="/organizations/tokens" element={<OrganizationTokens />} />
-                <Route path="/organization-dashboard" element={<OrganizationDashboard />} />
                 <Route path="/leads/new" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <CreateLead />
