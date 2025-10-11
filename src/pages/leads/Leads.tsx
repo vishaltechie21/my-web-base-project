@@ -611,7 +611,7 @@ function AssignLeadModal({
 
           <div className="mb-6">
             <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Select User *
+              Select Profile *
             </label>
             {loadingUsers ? (
               <div className="flex items-center justify-center p-4 border border-neutral-300 rounded-lg">
@@ -630,7 +630,7 @@ function AssignLeadModal({
                 required
                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
               >
-                <option value="">Select a user...</option>
+                <option value="">Select a profile...</option>
                 {assignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>
                     {user.name} ({user.email}) - {user.role === 'manager' ? 'Manager' : 'Agent'}
