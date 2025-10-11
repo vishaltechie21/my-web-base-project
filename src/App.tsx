@@ -73,17 +73,37 @@ export default function App() {
                     <ImportLeads />
                   </RoleGuard>
                 } />
-                <Route path="/integrations" element={<Integrations />} />
-                <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
-                <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />
-                <Route path="/integrations/linkedin-ads/callback" element={<LinkedInAdsCallback />} />
-                <Route path="/integrations/x-ads/callback" element={<XAdsCallback />} />
+                <Route path="/integrations" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <Integrations />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/google-ads/callback" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <GoogleAdsCallback />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/meta-ads/callback" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <MetaAdsCallback />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/linkedin-ads/callback" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <LinkedInAdsCallback />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/x-ads/callback" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <XAdsCallback />
+                  </RoleGuard>
+                } />
                 <Route path="/user-management/managers" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <Managers />
                   </RoleGuard>
                 } />
-                <Route path="/user-management/agents" element={
+<Route path="/user-management/agents" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <Agents />
                   </RoleGuard>

@@ -101,15 +101,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
-      {/* Integrations Section */}
-      <div>
-        {!collapsed && (
-          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Integrations</div>
-        )}
-        <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
+      {/* Integrations Section - Only shown to organizations */}
+      {profile?.role === 'organization' && (
+        <div>
+          {!collapsed && (
+            <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Integrations</div>
+          )}
+          <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
+            <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Organization Management Section - Only shown to organizations */}
       {showTeamSection && (

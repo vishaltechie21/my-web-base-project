@@ -507,7 +507,7 @@ export default function Leads() {
                             e.stopPropagation()
                             handleAssignLead(row)
                           }}
-                          className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 transition-colors duration-200 flex items-center cursor-pointer"
+                          className="bg-primary text-white p-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer"
                           title="Assign Lead"
                         >
                           <i className="fas fa-user-plus"></i>
