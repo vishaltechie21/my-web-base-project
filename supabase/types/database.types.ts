@@ -206,6 +206,7 @@ export type Database = {
           country: string | null
           created_at: string
           currency: string | null
+          date: string | null
           date_of_birth: string | null
           email: string | null
           email_opt_out: boolean | null
@@ -219,11 +220,13 @@ export type Database = {
           location: string | null
           message: string | null
           mobile: string | null
+          number_of_visitor: number | null
           organization_id: string | null
           phone: string | null
           postal_code: string | null
           priority: Database["public"]["Enums"]["crm_lead_priority"] | null
           private: boolean | null
+          project_interested: string | null
           salutation: string | null
           secondary_email: string | null
           skype_id: string | null
@@ -231,6 +234,8 @@ export type Database = {
           status: string | null
           street: string | null
           subject: string | null
+          subsource: string | null
+          time: string | null
           title: string | null
           twitter: string | null
           web_page: string | null
@@ -252,6 +257,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           currency?: string | null
+          date?: string | null
           date_of_birth?: string | null
           email?: string | null
           email_opt_out?: boolean | null
@@ -265,11 +271,13 @@ export type Database = {
           location?: string | null
           message?: string | null
           mobile?: string | null
+          number_of_visitor?: number | null
           organization_id?: string | null
           phone?: string | null
           postal_code?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
+          project_interested?: string | null
           salutation?: string | null
           secondary_email?: string | null
           skype_id?: string | null
@@ -277,6 +285,8 @@ export type Database = {
           status?: string | null
           street?: string | null
           subject?: string | null
+          subsource?: string | null
+          time?: string | null
           title?: string | null
           twitter?: string | null
           web_page?: string | null
@@ -298,6 +308,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           currency?: string | null
+          date?: string | null
           date_of_birth?: string | null
           email?: string | null
           email_opt_out?: boolean | null
@@ -311,11 +322,13 @@ export type Database = {
           location?: string | null
           message?: string | null
           mobile?: string | null
+          number_of_visitor?: number | null
           organization_id?: string | null
           phone?: string | null
           postal_code?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
+          project_interested?: string | null
           salutation?: string | null
           secondary_email?: string | null
           skype_id?: string | null
@@ -323,6 +336,8 @@ export type Database = {
           status?: string | null
           street?: string | null
           subject?: string | null
+          subsource?: string | null
+          time?: string | null
           title?: string | null
           twitter?: string | null
           web_page?: string | null

@@ -26,10 +26,11 @@ function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: Re
 export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const [orgOpen, setOrgOpen] = useState(false)
   const [leadsOpen, setLeadsOpen] = useState(false)
-  const [teamOpen, setTeamOpen] = useState(false)
+  const [managerOrgOpen, setManagerOrgOpen] = useState(false)
   const { data: profile } = useProfile()
   const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'organization'
+  const showManagerOrgSection = profile?.role === 'manager'
   
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-6 flex flex-col">
@@ -114,31 +115,41 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
-      {/* Team Management Section - Only shown to organizations */}
+      {/* Organization Management Section - Only shown to organizations */}
       {showTeamSection && (
+        <div>
+          {!collapsed && (
+            <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Organization</div>
+          )}
+          <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
+            <NavItem to="/my-organization" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="My Organisation" onClick={onNavigate} collapsed={collapsed} />
+          </div>
+        </div>
+      )}
+
+      {/* Organization Section - Only shown to managers */}
+      {showManagerOrgSection && (
         <div>
           <button
             type="button"
             className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
-            onClick={() => setTeamOpen((v) => !v)}
-            aria-expanded={teamOpen}
-            title="Team Management"
+            onClick={() => setManagerOrgOpen((v) => !v)}
+            aria-expanded={managerOrgOpen}
+            title="Organization"
           >
             <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-              <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
-              {!collapsed && <span className="font-medium">My Team</span>}
+              <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
+              {!collapsed && <span className="font-medium">Organization</span>}
             </span>
             {!collapsed && (
               <span className="text-neutral-500" aria-hidden>
-                <i className={`fa-solid ${teamOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+                <i className={`fa-solid ${managerOrgOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
               </span>
             )}
           </button>
-          {!collapsed && teamOpen && (
+          {!collapsed && managerOrgOpen && (
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-              <NavItem to="/organization-dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/user-management/managers" icon={<i className="fa-solid fa-user-tie" aria-hidden></i>} label="Managers" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/user-management/agents" icon={<i className="fa-solid fa-user" aria-hidden></i>} label="Agents" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/manager/my-team" icon={<i className="fa-solid fa-users" aria-hidden></i>} label="My Team" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>

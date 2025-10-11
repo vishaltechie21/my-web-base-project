@@ -78,7 +78,7 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
             <button
               onClick={() => {
                 setIsOpen(false)
-                // Add profile settings navigation here if needed
+                navigate('/profile')
               }}
               className="flex w-full items-center gap-3 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
             >
