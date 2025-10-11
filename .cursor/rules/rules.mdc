@@ -163,5 +163,103 @@ review_checklist:
   - Security/performance implications reviewed.
 
 
+# ROLE NAMING CONVENTION - CRITICAL RULES
+role_naming_convention:
+  hierarchy: "Administrator → Organization → Manager → Agent"
+  
+  # MANDATORY: Always use these exact terms
+  correct_terms:
+    - "Administrator" (not "admin", "super_admin", "super admin")
+    - "Organization" (not "super_admin", "super admin", "superadmin")
+    - "Manager" (not "sub_admin", "sub admin", "subadmin")
+    - "Agent" (not "user", "users", "employee")
+  
+  # FORBIDDEN: Never use these old terms
+  forbidden_terms:
+    - "super_admin", "super admin", "superadmin"
+    - "sub_admin", "sub admin", "subadmin" 
+    - "user" (when referring to agents)
+    - "users" (when referring to agents)
+  
+  # Automatic detection and correction
+  auto_correction_rules:
+    - If you see "super_admin" → change to "organization"
+    - If you see "sub_admin" → change to "manager"
+    - If you see "user" (in role context) → change to "agent"
+    - If you see "users" (in role context) → change to "agents"
+  
+  # Component naming
+  component_naming:
+    - "AddUserModal" → "AddAgentModal"
+    - "EditUserModal" → "EditAgentModal"
+    - "CreateUserModal" → "CreateAgentModal"
+    - "UserManagement" → "AgentManagement"
+    - "SubAdmins" → "Managers"
+    - "SuperAdmins" → "Organizations"
+  
+  # Function naming
+  function_naming:
+    - "handleCreateUser" → "handleCreateAgent"
+    - "handleDeleteUser" → "handleDeleteAgent"
+    - "handleEditUser" → "handleEditAgent"
+    - "handleUpdateUser" → "handleUpdateAgent"
+    - "handleCreateSubAdmin" → "handleCreateManager"
+    - "handleDeleteSubAdmin" → "handleDeleteManager"
+    - "handleCreateSuperAdmin" → "handleCreateOrganization"
+  
+  # Variable naming
+  variable_naming:
+    - "users" → "agents"
+    - "subAdmins" → "managers"
+    - "superAdmins" → "organizations"
+    - "selectedUser" → "selectedAgent"
+    - "selectedSubAdmin" → "selectedManager"
+    - "selectedSuperAdmin" → "selectedOrganization"
+    - "showUserModal" → "showAgentModal"
+    - "showSubAdminModal" → "showManagerModal"
+  
+  # UI text
+  ui_text_rules:
+    - "Users" → "Agents"
+    - "Sub Admins" → "Managers"
+    - "Super Admins" → "Organizations"
+    - "Create User" → "Create Agent"
+    - "Edit User" → "Edit Agent"
+    - "Delete User" → "Delete Agent"
+    - "User Management" → "Agent Management"
+    - "Total Users" → "Total Agents"
+    - "Add User" → "Add Agent"
+    - "User Name" → "Agent Name"
+    - "Enter user name" → "Enter agent name"
+  
+  # Database/API references
+  database_naming:
+    - Role values: "organization", "manager", "agent" (not "super_admin", "sub_admin", "user")
+    - Table references: Use correct role names in queries
+    - Comments: Update all comments to use new terminology
+  
+  # Routes
+  route_naming:
+    - "/user-management/users" → "/user-management/agents"
+    - "/user-management/sub-admins" → "/user-management/managers"
+    - "/user-management/super-admins" → "/user-management/organizations"
+  
+  # CRITICAL: Always check for old naming patterns
+  enforcement:
+    - Before writing any code, scan for old naming patterns
+    - If you encounter old terms, IMMEDIATELY update them
+    - When creating new components/functions, use new naming convention
+    - When editing existing code, update any old references you find
+    - Always use semantic search to find related code that might need updates
+  
+  # Examples of correct usage
+  correct_examples:
+    - "const [agents, setAgents] = useState<CrmUserProfile[]>([])"
+    - "const handleCreateAgent = async (agentData: AgentFormData) => {}"
+    - "title: 'Create Agent'"
+    - "placeholder: 'Enter agent name'"
+    - "role: 'agent'"
+    - "const { data: managers } = await supabase.from('users').eq('role', 'manager')"
+
 process:
   always_read_repo_rules_first: true
