@@ -616,12 +616,12 @@ function AssignLeadModal({
             {loadingUsers ? (
               <div className="flex items-center justify-center p-4 border border-neutral-300 rounded-lg">
                 <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
-                <span className="text-neutral-600">Loading users...</span>
+                <span className="text-neutral-600">Loading agents...</span>
               </div>
             ) : assignableUsers.length === 0 ? (
               <div className="p-4 border border-neutral-300 rounded-lg text-center">
                 <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
-                <p className="text-neutral-600">No users available for assignment</p>
+                <p className="text-neutral-600">No agents available for assignment</p>
               </div>
             ) : (
               <select

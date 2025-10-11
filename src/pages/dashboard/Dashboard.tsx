@@ -459,7 +459,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="👨‍💼"
           />
           <StatCard 
-            title="Total agents" 
+            title="Total Agents" 
             value={metrics.activities.total.toLocaleString()} 
             icon="👥"
           />

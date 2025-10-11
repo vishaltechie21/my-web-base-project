@@ -25,7 +25,7 @@ export default function Users() {
 
         if (managerError) throw managerError
 
-        // Then get all users under those managers
+        // Then get all agents under those managers
         const managerIds = (managers as { id: string }[]).map(m => m.id)
         
         if (managerIds.length === 0) {
@@ -67,14 +67,14 @@ export default function Users() {
     <div className="mx-auto w-full max-w-7xl p-3 sm:p-4 lg:p-6">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-theme-primary sm:text-2xl">Users</h1>
-          <p className="text-sm text-theme-secondary">View all users under your managers.</p>
+          <h1 className="text-xl font-semibold text-theme-primary sm:text-2xl">Agents</h1>
+          <p className="text-sm text-theme-secondary">View all agents under your managers.</p>
         </div>
       </div>
 
       <div className="mt-4">
         {loading && (
-          <div className="text-sm text-theme-secondary">Loading users...</div>
+          <div className="text-sm text-theme-secondary">Loading agents...</div>
         )}
 
         {error && (
@@ -86,7 +86,7 @@ export default function Users() {
         {!loading && !error && users.length === 0 && (
           <div className="rounded-2xl border border-dashed bg-white p-8 text-center">
             <div className="text-2xl mb-2">👤</div>
-            <div className="text-sm font-medium text-theme-primary">No users yet</div>
+            <div className="text-sm font-medium text-theme-primary">No agents yet</div>
             <div className="mt-1 text-xs text-theme-secondary">Agents under your managers will appear here</div>
           </div>
         )}

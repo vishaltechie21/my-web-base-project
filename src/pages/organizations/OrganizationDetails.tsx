@@ -12,22 +12,22 @@ export default function OrganizationDetails() {
 
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
-  const [users, setUsers] = useState<CrmUserProfile[]>([])
+  const [agents, setAgents] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
-  const [showUsers, setShowUsers] = useState(false)
+  const [showAgents, setShowAgents] = useState(false)
   const [showAddManagerModal, setShowAddManagerModal] = useState(false)
-  const [showAddUserModal, setShowAddUserModal] = useState(false)
+  const [showAddAgentModal, setShowAddAgentModal] = useState(false)
   const [showEditManagerModal, setShowEditManagerModal] = useState(false)
-  const [showEditUserModal, setShowEditUserModal] = useState(false)
+  const [showEditAgentModal, setShowEditAgentModal] = useState(false)
   const [showLeadAssignmentModal, setShowLeadAssignmentModal] = useState(false)
-  const [selectedUser, setSelectedUser] = useState<CrmUserProfile | null>(null)
-  const [selectedManagerForUser, setSelectedManagerForUser] = useState<CrmUserProfile | null>(null)
+  const [selectedAgent, setSelectedAgent] = useState<CrmUserProfile | null>(null)
+  const [selectedManagerForAgent, setSelectedManagerForAgent] = useState<CrmUserProfile | null>(null)
   const [selectedManagerForEdit, setSelectedManagerForEdit] = useState<CrmUserProfile | null>(null)
-  const [selectedUserForEdit, setSelectedUserForEdit] = useState<CrmUserProfile | null>(null)
+  const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
   const [leads, setLeads] = useState<Lead[]>([])
-  const [userLeadCounts, setUserLeadCounts] = useState<Record<string, number>>({})
+  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
 
   useEffect(() => {
     if (id) {
@@ -63,8 +63,8 @@ export default function OrganizationDetails() {
       if (managerError) throw managerError
       setManagers(managerData || [])
 
-      // Don't fetch all users initially - fetch them on demand when viewing a manager
-      setUsers([])
+      // Don't fetch all agents initially - fetch them on demand when viewing a manager
+      setAgents([])
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -78,59 +78,59 @@ export default function OrganizationDetails() {
     navigate('/organizations')
   }
 
-  const handleViewUsers = async (manager: CrmUserProfile) => {
+  const handleViewAgents = async (manager: CrmUserProfile) => {
     setSelectedManager(manager)
-    setShowUsers(true)
+    setShowAgents(true)
     
     try {
-      // Fetch users for this specific manager
-      const { data: userData, error: userError } = await supabase
+      // Fetch agents for this specific manager
+      const { data: agentData, error: agentError } = await supabase
         .from('users')
         .select('*')
         .eq('parent_id', manager.id)
         .eq('role', 'agent')
 
-      if (userError) throw userError
-      setUsers(userData || [])
+      if (agentError) throw agentError
+      setAgents(agentData || [])
 
-      // Fetch lead counts for each user
-      await fetchUserLeadCounts(userData || [])
+      // Fetch lead counts for each agent
+      await fetchAgentLeadCounts(agentData || [])
     } catch (err) {
-      console.error('Error fetching users:', err)
-      setError(err instanceof Error ? err.message : 'Failed to fetch users')
+      console.error('Error fetching agents:', err)
+      setError(err instanceof Error ? err.message : 'Failed to fetch agents')
     }
   }
 
-  // Fetch lead counts for users
-  const fetchUserLeadCounts = async (userList: CrmUserProfile[]) => {
+  // Fetch lead counts for agents
+  const fetchAgentLeadCounts = async (agentList: CrmUserProfile[]) => {
     try {
-      const userIds = userList.map(user => user.id)
-      if (userIds.length === 0) return
+      const agentIds = agentList.map(agent => agent.id)
+      if (agentIds.length === 0) return
 
       const { data: leadCounts, error } = await supabase
         .from('leads')
         .select('assigned_to')
-        .in('assigned_to', userIds)
+        .in('assigned_to', agentIds)
 
       if (error) throw error
 
-      // Count leads per user
+      // Count leads per agent
       const counts: Record<string, number> = {}
-      userIds.forEach(userId => {
-        counts[userId] = leadCounts?.filter(lead => lead.assigned_to === userId).length || 0
+      agentIds.forEach(agentId => {
+        counts[agentId] = leadCounts?.filter(lead => lead.assigned_to === agentId).length || 0
       })
 
-      setUserLeadCounts(counts)
+      setAgentLeadCounts(counts)
     } catch (err) {
       console.error('Error fetching lead counts:', err)
     }
   }
 
-  const handleCloseUsers = () => {
-    setShowUsers(false)
+  const handleCloseAgents = () => {
+    setShowAgents(false)
     setSelectedManager(null)
-    setUsers([])
-    setUserLeadCounts({})
+    setAgents([])
+    setAgentLeadCounts({})
   }
 
   // Create Manager
@@ -188,8 +188,8 @@ export default function OrganizationDetails() {
   }
 
   // Handle Lead Assignment
-  const handleAssignLead = async (user: CrmUserProfile) => {
-    setSelectedUser(user)
+  const handleAssignLead = async (agent: CrmUserProfile) => {
+    setSelectedAgent(agent)
     setShowLeadAssignmentModal(true)
     
     try {
@@ -222,25 +222,25 @@ export default function OrganizationDetails() {
     }
   }
 
-  const handleAssignLeadToUser = async (leadId: string) => {
-    if (!selectedUser) return
+  const handleAssignLeadToAgent = async (leadId: string) => {
+    if (!selectedAgent) return
 
     try {
-      console.log('Assigning lead:', leadId, 'to user:', selectedUser.id)
+      console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
       
       const { error } = await supabase
         .from('leads')
-        .update({ assigned_to: selectedUser.id })
+        .update({ assigned_to: selectedAgent.id })
         .eq('id', leadId)
 
       console.log('Assignment result:', error)
 
       if (error) throw error
 
-      // Update the lead count for this user
-      setUserLeadCounts(prev => ({
+      // Update the lead count for this agent
+      setAgentLeadCounts(prev => ({
         ...prev,
-        [selectedUser.id]: (prev[selectedUser.id] || 0) + 1
+        [selectedAgent.id]: (prev[selectedAgent.id] || 0) + 1
       }))
 
       await Swal.fire({
@@ -251,7 +251,7 @@ export default function OrganizationDetails() {
       })
 
       setShowLeadAssignmentModal(false)
-      setSelectedUser(null)
+      setSelectedAgent(null)
       setLeads([])
     } catch (err) {
       console.error('Error assigning lead:', err)
@@ -264,21 +264,21 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Create User
-  const handleCreateUser = async (userData: { name: string; email: string; password: string }) => {
-    if (!selectedManagerForUser) return
+  // Create Agent
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string }) => {
+    if (!selectedManagerForAgent) return
 
     try {
       // Hash the password using a simple hash function
-      const hashedPassword = await hashPassword(userData.password)
+      const hashedPassword = await hashPassword(agentData.password)
 
       const { error } = await supabase
         .from('users')
         .insert({
-          name: userData.name,
-          email: userData.email,
+          name: agentData.name,
+          email: agentData.email,
           role: 'agent',
-          parent_id: selectedManagerForUser.id,
+          parent_id: selectedManagerForAgent.id,
           organization_id: organization?.id,
           status: 'active',
           password_hash: hashedPassword
@@ -286,26 +286,26 @@ export default function OrganizationDetails() {
 
       if (error) throw error
 
-      // Refresh users list if we're currently viewing users
-      if (showUsers && selectedManager) {
-        await handleViewUsers(selectedManager)
+      // Refresh agents list if we're currently viewing agents
+      if (showAgents && selectedManager) {
+        await handleViewAgents(selectedManager)
       }
 
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: 'User has been created successfully.',
+        text: 'Agent has been created successfully.',
         icon: 'success',
         confirmButtonText: 'OK'
       })
 
-      setShowAddUserModal(false)
-      setSelectedManagerForUser(null)
+      setShowAddAgentModal(false)
+      setSelectedManagerForAgent(null)
     } catch (err) {
       console.error('Error creating user:', err)
       await Swal.fire({
         title: 'Error!',
-        text: err instanceof Error ? err.message : 'Failed to create user',
+        text: err instanceof Error ? err.message : 'Failed to create agent',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -316,7 +316,7 @@ export default function OrganizationDetails() {
   const handleDeleteManager = async (manager: CrmUserProfile) => {
     const result = await Swal.fire({
       title: 'Are you sure?',
-      text: `Do you want to delete ${manager.name}? This will also delete all users under this manager. This action cannot be undone.`,
+      text: `Do you want to delete ${manager.name}? This will also delete all agents under this manager. This action cannot be undone.`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: 'var(--color-error)',
@@ -337,15 +337,15 @@ export default function OrganizationDetails() {
           }
         })
 
-        // 1. First, delete all users under this manager
+        // 1. First, delete all agents under this manager
         const { error: usersError } = await supabase
           .from('users')
           .delete()
           .eq('parent_id', manager.id)
 
         if (usersError) {
-          console.error('Error deleting users:', usersError)
-          throw new Error(`Failed to delete users: ${usersError.message}`)
+          console.error('Error deleting agents:', usersError)
+          throw new Error(`Failed to delete agents: ${usersError.message}`)
         }
 
         // 2. Then delete the manager
@@ -381,11 +381,11 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Delete User
-  const handleDeleteUser = async (user: CrmUserProfile) => {
+  // Delete Agent
+  const handleDeleteAgent = async (agent: CrmUserProfile) => {
     const result = await Swal.fire({
       title: 'Are you sure?',
-      text: `Do you want to delete ${user.name}? This action cannot be undone.`,
+      text: `Do you want to delete ${agent.name}? This action cannot be undone.`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: 'var(--color-error)',
@@ -406,33 +406,33 @@ export default function OrganizationDetails() {
           }
         })
 
-        // Delete the user
+        // Delete the agent
         const { error } = await supabase
           .from('users')
           .delete()
-          .eq('id', user.id)
+          .eq('id', agent.id)
 
         if (error) {
           console.error('Error deleting user:', error)
-          throw new Error(`Failed to delete user: ${error.message}`)
+          throw new Error(`Failed to delete agent: ${error.message}`)
         }
 
         await Swal.fire({
           title: 'Success!',
-          text: `User "${user.name}" has been deleted successfully.`,
+          text: `Agent "${agent.name}" has been deleted successfully.`,
           icon: 'success',
           confirmButtonText: 'OK'
         })
 
         // Refresh users list if we're currently viewing users
-        if (showUsers && selectedManager) {
-          await handleViewUsers(selectedManager)
+        if (showAgents && selectedManager) {
+          await handleViewAgents(selectedManager)
         }
       } catch (err) {
-        console.error('Error deleting user:', err)
+        console.error('Error deleting agent:', err)
         await Swal.fire({
           title: 'Error!',
-          text: err instanceof Error ? err.message : 'Failed to delete user',
+          text: err instanceof Error ? err.message : 'Failed to delete agent',
           icon: 'error',
           confirmButtonText: 'OK'
         })
@@ -484,46 +484,46 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Edit User
-  const handleEditUser = (user: CrmUserProfile) => {
-    setSelectedUserForEdit(user)
-    setShowEditUserModal(true)
+  // Edit Agent
+  const handleEditAgent = (agent: CrmUserProfile) => {
+    setSelectedAgentForEdit(agent)
+    setShowEditAgentModal(true)
   }
 
-  const handleUpdateUser = async (userData: { name: string; email: string; status: string }) => {
-    if (!selectedUserForEdit) return
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string }) => {
+    if (!selectedAgentForEdit) return
 
     try {
       const { error } = await supabase
         .from('users')
         .update({
-          name: userData.name,
-          email: userData.email,
-          status: userData.status
+          name: agentData.name,
+          email: agentData.email,
+          status: agentData.status
         })
-        .eq('id', selectedUserForEdit.id)
+        .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error
 
       await Swal.fire({
         title: 'Success!',
-        text: 'User has been updated successfully.',
+        text: 'Agent has been updated successfully.',
         icon: 'success',
         confirmButtonText: 'OK'
       })
 
-      // Refresh users list if we're currently viewing users
-      if (showUsers && selectedManager) {
-        await handleViewUsers(selectedManager)
+      // Refresh agents list if we're currently viewing agents
+      if (showAgents && selectedManager) {
+        await handleViewAgents(selectedManager)
       }
 
-      setShowEditUserModal(false)
-      setSelectedUserForEdit(null)
+      setShowEditAgentModal(false)
+      setSelectedAgentForEdit(null)
     } catch (err) {
       console.error('Error updating user:', err)
       await Swal.fire({
         title: 'Error!',
-        text: err instanceof Error ? err.message : 'Failed to update user',
+        text: err instanceof Error ? err.message : 'Failed to update agent',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -561,7 +561,7 @@ export default function OrganizationDetails() {
     )
   }
 
-  const totalUsers = users.length
+  const totalAgents = agents.length
   const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
@@ -619,8 +619,8 @@ export default function OrganizationDetails() {
                 <i className="fas fa-user text-success"></i>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-success">Total Users</p>
-                <p className="text-2xl font-bold text-success-dark">{totalUsers}</p>
+                <p className="text-sm font-medium text-success">Total Agents</p>
+                <p className="text-2xl font-bold text-success-dark">{totalAgents}</p>
               </div>
             </div>
           </div>
@@ -686,28 +686,28 @@ export default function OrganizationDetails() {
                     <div className="mb-4">
                       <div className="text-center p-3 bg-neutral-100 rounded-lg">
                         <div className="text-lg font-bold text-neutral-800">1</div>
-                        <div className="text-sm text-neutral-500">Users</div>
+                        <div className="text-sm text-neutral-500">Agents</div>
                       </div>
                     </div>
 
                     {/* Actions */}
                     <div className="flex flex-wrap gap-2">
                       <button 
-                        onClick={() => handleViewUsers(manager)}
+                        onClick={() => handleViewAgents(manager)}
                         className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
                       >
                         <i className="fas fa-eye mr-1"></i>
-                        View Users
+                        View Agents
                       </button>
                       <button 
                         onClick={() => {
-                          setSelectedManagerForUser(manager)
-                          setShowAddUserModal(true)
+                          setSelectedManagerForAgent(manager)
+                          setShowAddAgentModal(true)
                         }}
                         className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light transition-colors"
                       >
                         <i className="fas fa-plus mr-1"></i>
-                        Add User
+                        Add Agent
                       </button>
                       <button 
                         onClick={() => handleEditManager(manager)}
@@ -730,35 +730,35 @@ export default function OrganizationDetails() {
           )}
         </div>
 
-        {/* Users Section - Only show when a manager is selected */}
-        {showUsers && selectedManager && (
+        {/* Agents Section - Only show when a manager is selected */}
+        {showAgents && selectedManager && (
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center space-x-4">
                 <button
-                  onClick={handleCloseUsers}
+                  onClick={handleCloseAgents}
                   className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
                 >
                   <i className="fas fa-arrow-left text-lg"></i>
                 </button>
                 <div>
                   <h2 className="text-lg font-semibold text-neutral-800">
-                    Users under {selectedManager.name} ({users.length})
+                    Agents under {selectedManager.name} ({agents.length})
                   </h2>
                   <p className="text-sm text-neutral-500">{selectedManager.email}</p>
                 </div>
               </div>
             </div>
 
-          {users.length === 0 ? (
+          {agents.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
               <i className="fas fa-user text-neutral-300 text-4xl mb-4"></i>
-              <p className="text-neutral-500">No users found</p>
+              <p className="text-neutral-500">No agents found</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {users.map((user) => (
-                <div key={user.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
+              {agents.map((agent) => (
+                <div key={agent.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
@@ -767,22 +767,22 @@ export default function OrganizationDetails() {
                           <i className="fas fa-user text-success"></i>
                         </div>
                         <div>
-                          <h3 className="font-semibold text-neutral-800">{user.name}</h3>
-                          <p className="text-sm text-neutral-500">{user.email}</p>
+                          <h3 className="font-semibold text-neutral-800">{agent.name}</h3>
+                          <p className="text-sm text-neutral-500">{agent.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${user.status === 'active'
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
                           ? 'bg-success-light text-success-dark'
                           : 'bg-error-light text-error-dark'
                         }`}>
-                        {user.status}
+                        {agent.status}
                       </span>
                     </div>
 
                     {/* Stats */}
                     <div className="mb-4">
                       <div className="text-center p-3 bg-neutral-100 rounded-lg">
-                        <div className="text-lg font-bold text-neutral-800">{userLeadCounts[user.id] || 0}</div>
+                        <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
                         <div className="text-sm text-neutral-500">Leads</div>
                       </div>
                     </div>
@@ -790,21 +790,21 @@ export default function OrganizationDetails() {
                     {/* Actions */}
                     <div className="flex flex-wrap gap-2">
                       <button 
-                        onClick={() => handleEditUser(user)}
+                        onClick={() => handleEditAgent(agent)}
                         className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
-                        onClick={() => handleAssignLead(user)}
+                        onClick={() => handleAssignLead(agent)}
                         className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light transition-colors"
                       >
                         <i className="fas fa-tasks mr-1"></i>
                         Assign Lead
                       </button>
                       <button 
-                        onClick={() => handleDeleteUser(user)}
+                        onClick={() => handleDeleteAgent(agent)}
                         className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
                       >
                         <i className="fas fa-trash"></i>
@@ -832,15 +832,15 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {/* Add User Modal */}
-      {showAddUserModal && selectedManagerForUser && (
+      {/* Add Agent Modal */}
+      {showAddAgentModal && selectedManagerForAgent && (
         <AddUserModal
-          manager={selectedManagerForUser}
+          manager={selectedManagerForAgent}
           onClose={() => {
-            setShowAddUserModal(false)
-            setSelectedManagerForUser(null)
+            setShowAddAgentModal(false)
+            setSelectedManagerForAgent(null)
           }}
-          onCreateUser={handleCreateUser}
+          onCreateUser={handleCreateAgent}
         />
       )}
 
@@ -856,29 +856,29 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {/* Edit User Modal */}
-      {showEditUserModal && selectedUserForEdit && (
+      {/* Edit Agent Modal */}
+      {showEditAgentModal && selectedAgentForEdit && (
         <EditUserModal
-          user={selectedUserForEdit}
+          user={selectedAgentForEdit}
           onClose={() => {
-            setShowEditUserModal(false)
-            setSelectedUserForEdit(null)
+            setShowEditAgentModal(false)
+            setSelectedAgentForEdit(null)
           }}
-          onUpdate={handleUpdateUser}
+          onUpdate={handleUpdateAgent}
         />
       )}
 
       {/* Lead Assignment Modal */}
-      {showLeadAssignmentModal && selectedUser && (
+      {showLeadAssignmentModal && selectedAgent && (
         <LeadAssignmentModal
-          user={selectedUser}
+          user={selectedAgent}
           leads={leads}
           onClose={() => {
             setShowLeadAssignmentModal(false)
-            setSelectedUser(null)
+            setSelectedAgent(null)
             setLeads([])
           }}
-          onAssignLead={handleAssignLeadToUser}
+          onAssignLead={handleAssignLeadToAgent}
         />
       )}
     </div>
@@ -1010,7 +1010,7 @@ function EditManagerModal({
   )
 }
 
-// Edit User Modal Component
+// Edit Agent Modal Component
 function EditUserModal({
   user,
   onClose,
@@ -1060,7 +1060,7 @@ function EditUserModal({
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Edit User</h2>
+            <h2 className="text-xl font-bold">Edit Agent</h2>
             <button
               onClick={onClose}
               className="text-white hover:text-neutral-300 transition-colors"
@@ -1253,7 +1253,7 @@ function AddUserModal({
               disabled={loading}
               className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
             >
-              {loading ? "Creating..." : "Create User"}
+              {loading ? "Creating..." : "Create Agent"}
             </button>
           </div>
         </form>
