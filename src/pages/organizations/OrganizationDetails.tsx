@@ -4,11 +4,14 @@ import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
+import { sendLeadAssignmentNotifications } from '../../utils/notifications'
+import { useProfile } from '../../hooks/useProfile'
 type Lead = Database['public']['Tables']['leads']['Row']
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
 
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
@@ -240,6 +243,15 @@ export default function OrganizationDetails() {
     try {
       console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
       
+      // Get the lead details for notification
+      const { data: leadData, error: leadError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('id', leadId)
+        .single()
+
+      if (leadError) throw leadError
+
       const { error } = await supabase
         .from('leads')
         .update({ assigned_to: selectedAgent.id })
@@ -248,6 +260,22 @@ export default function OrganizationDetails() {
       console.log('Assignment result:', error)
 
       if (error) throw error
+
+      // Send notification for lead assignment
+      if (leadData && profile) {
+        const leadName = leadData.full_name || `${leadData.first_name || ''} ${leadData.last_name || ''}`.trim() || 'Unknown Lead'
+        
+        await sendLeadAssignmentNotifications({
+          leadId: leadId,
+          leadName: leadName,
+          assignedToUserId: selectedAgent.id,
+          assignedToUserName: selectedAgent.name,
+          assignedToUserRole: selectedAgent.role,
+          assignedByUserId: profile.id,
+          assignedByUserName: profile.name,
+          organizationId: organization?.id
+        })
+      }
 
       // Update the lead count for this agent
       setAgentLeadCounts(prev => ({

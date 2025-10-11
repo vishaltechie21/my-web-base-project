@@ -3,6 +3,8 @@ import * as XLSX from 'xlsx'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import LeadsPreviewTable from '../../components/LeadsPreviewTable'
+import { sendBulkImportNotification } from '../../utils/notifications'
+import { useProfile } from '../../hooks/useProfile'
 
 type LeadsInsert = Database['public']['Tables']['leads']['Insert']
 
@@ -64,6 +66,7 @@ function mapExcelRowToDb(row: ExcelRow): LeadsInsert {
 }
 
 export default function ImportLeads() {
+  const { data: profile } = useProfile()
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [selectedCrm, setSelectedCrm] = useState('')
   const [previewData, setPreviewData] = useState<ExcelRow[] | null>(null)
@@ -226,6 +229,18 @@ export default function ImportLeads() {
         setMessage(`Import failed: ${error.message}`)
       } else {
         setMessage(`Imported ${mapped.length} rows successfully.`)
+        
+        // Send notification for bulk import
+        if (profile && mapped.length > 0) {
+          const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id;
+          if (organizationId) {
+            await sendBulkImportNotification({
+              organizationId,
+              organizationName: profile.role === 'organization' ? profile.name : 'Organization',
+              leadCount: mapped.length
+            })
+          }
+        }
       }
     } catch (e) {
       const err = e as Error
