@@ -78,8 +78,20 @@ export default function MyOrganization() {
       if (managerError) throw managerError
       setManagers(managerData || [])
 
-      // Don't fetch all agents initially - fetch them on demand when viewing a manager
-      setAgents([])
+      // Fetch all agents for this organization
+      const managerIds = (managerData || []).map(m => m.id)
+      if (managerIds.length > 0) {
+        const { data: agentData, error: agentError } = await supabase
+          .from('users')
+          .select('*')
+          .in('parent_id', managerIds)
+          .eq('role', 'agent')
+
+        if (agentError) throw agentError
+        setAgents(agentData || [])
+      } else {
+        setAgents([])
+      }
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
