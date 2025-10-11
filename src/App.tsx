@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './components/layout/AuthProvider'
 import { PermissionProvider } from './components/layout/PermissionProvider'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
+import { RoleGuard } from './components/layout/RoleGuard'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import AppLayout from './components/layout/AppLayout'
 import Login from './pages/auth/Login'
@@ -12,14 +13,14 @@ import LeadWhatsapp from './pages/lead_profile/lead_whatsapp'
 import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
-import SuperAdminDashboard from './pages/dashboard/SuperAdminDashboard'
+import OrganizationTokens from './pages/organizations/OrganizationTokens'
 
 import './App.css'
 import CreateLead from './pages/leads/CreateLead'
 import LeadForm from './pages/leads/LeadForm'
 import ImportLeads from './pages/leads/ImportLeads'
-import SubAdmins from './pages/user-management/SubAdmins'
-import Users from './pages/user-management/Users'
+import Managers from './pages/user-management/Managers'
+import Agents from './pages/user-management/Users'
 import Integrations from './pages/integrations/Integrations'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
@@ -50,17 +51,29 @@ export default function App() {
                 <Route path="/organizations" element={<Organizations />} />
                 <Route path="/organizations/new" element={<AddOrganization />} />
                 <Route path="/organizations/:id" element={<OrganizationDetails />} />
-                <Route path="/super-admin-dashboard" element={<SuperAdminDashboard />} />
-                <Route path="/leads/new" element={<CreateLead />} />
-                <Route path="/leads/create-form" element={<LeadForm />} />
-                <Route path="/leads/import" element={<ImportLeads />} />
+                <Route path="/organizations/tokens" element={<OrganizationTokens />} />
+                <Route path="/leads/new" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <CreateLead />
+                  </RoleGuard>
+                } />
+                <Route path="/leads/create-form" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <LeadForm />
+                  </RoleGuard>
+                } />
+                <Route path="/leads/import" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <ImportLeads />
+                  </RoleGuard>
+                } />
                 <Route path="/integrations" element={<Integrations />} />
                 <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
                 <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />
                 <Route path="/integrations/linkedin-ads/callback" element={<LinkedInAdsCallback />} />
                 <Route path="/integrations/x-ads/callback" element={<XAdsCallback />} />
-                <Route path="/user-management/sub-admins" element={<SubAdmins />} />
-                <Route path="/user-management/users" element={<Users />} />
+                <Route path="/user-management/managers" element={<Managers />} />
+                <Route path="/user-management/agents" element={<Agents />} />
               </Route>
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

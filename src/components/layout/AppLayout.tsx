@@ -71,19 +71,19 @@ export default function AppLayout() {
     switch (value) {
       case 'administrator':
         return 'Administrator'
-      case 'super_admin':
-        return 'Super Admin'
-      case 'sub_admin':
-        return 'Sub Admin'
-      case 'user':
-        return 'User'
+      case 'organization':
+        return 'Organization'
+      case 'manager':
+        return 'Manager'
+      case 'agent':
+        return 'Agent'
       default:
         return 'User'
     }
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-gray-50 text-gray-900">
+    <div className="h-screen overflow-hidden bg-neutral-50 text-neutral-900">
       <div className="flex h-full">
         {/* Desktop Sidebar */}
         <aside 
@@ -91,7 +91,7 @@ export default function AppLayout() {
           onMouseEnter={handleSidebarMouseEnter}
           onMouseLeave={handleSidebarMouseLeave}
         >
-          <div className="h-16 border-b border-gray-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
+          <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-md">
                 <i className="fas fa-rocket text-white text-sm"></i>
@@ -110,7 +110,7 @@ export default function AppLayout() {
               onClick={() => setSidebarOpen(false)}
             ></div>
             <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0">
-              <div className="h-16 border-b border-gray-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
+              <div className="h-16 border-b border-neutral-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-md">
                     <i className="fas fa-rocket text-white text-sm"></i>
@@ -119,7 +119,7 @@ export default function AppLayout() {
                 </div>
                 <button 
                   aria-label="Close sidebar" 
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm hover:bg-neutral-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200 cursor-pointer"
                   onClick={() => setSidebarOpen(false)}
                 >
                   <i className="fa-solid fa-xmark text-lg" aria-hidden></i>
@@ -132,17 +132,17 @@ export default function AppLayout() {
 
         {/* Main Content */}
         <main className="flex-1 flex flex-col min-h-0">
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm relative z-50">
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm relative z-50">
             <div className="flex items-center gap-3">
               <button 
                 aria-label="Open sidebar" 
-                className="rounded-lg p-3 hover:bg-gray-100 lg:hidden transition-colors duration-200" 
+                className="rounded-lg p-3 hover:bg-neutral-100 lg:hidden transition-colors duration-200 cursor-pointer" 
                 onClick={() => setSidebarOpen(true)}
               >
-                <i className="fa-solid fa-bars text-gray-600 text-lg" aria-hidden></i>
+                <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>
               <div className="hidden lg:block">
-                <div className="text-sm font-semibold text-gray-800">Welcome, {userData?.name || 'User'}</div>
+                <div className="text-sm font-semibold text-neutral-800">Welcome, {userData?.name || 'User'}</div>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -150,7 +150,7 @@ export default function AppLayout() {
               <ProfileDropdown userData={userData} formatRoleLabel={formatRoleLabel} />
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto p-0 sm:p-4 lg:p-6 bg-gray-50">
+          <div className="flex-1 overflow-y-auto p-0 sm:p-4 lg:p-6 bg-neutral-50">
             <Outlet />
           </div>
         </main>

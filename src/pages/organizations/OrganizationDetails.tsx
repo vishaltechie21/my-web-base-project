@@ -2,30 +2,32 @@ import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
-import type { CrmUserProfile, SuperAdminPermission } from '../../types/user'
+import type { CrmUserProfile } from '../../types/user'
+import type { Database } from '../../../supabase/types/database.types'
+type Lead = Database['public']['Tables']['leads']['Row']
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
 
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
-  const [subAdmins, setSubAdmins] = useState<CrmUserProfile[]>([])
-  const [users, setUsers] = useState<CrmUserProfile[]>([])
+  const [managers, setManagers] = useState<CrmUserProfile[]>([])
+  const [agents, setAgents] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedSubAdmin, setSelectedSubAdmin] = useState<CrmUserProfile | null>(null)
-  const [showUsers, setShowUsers] = useState(false)
-  const [showAddSubAdminModal, setShowAddSubAdminModal] = useState(false)
-  const [showAddUserModal, setShowAddUserModal] = useState(false)
-  const [showEditSubAdminModal, setShowEditSubAdminModal] = useState(false)
-  const [showEditUserModal, setShowEditUserModal] = useState(false)
+  const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
+  const [showAgents, setShowAgents] = useState(false)
+  const [showAddManagerModal, setShowAddManagerModal] = useState(false)
+  const [showAddAgentModal, setShowAddAgentModal] = useState(false)
+  const [showEditManagerModal, setShowEditManagerModal] = useState(false)
+  const [showEditAgentModal, setShowEditAgentModal] = useState(false)
   const [showLeadAssignmentModal, setShowLeadAssignmentModal] = useState(false)
-  const [selectedUser, setSelectedUser] = useState<CrmUserProfile | null>(null)
-  const [selectedSubAdminForUser, setSelectedSubAdminForUser] = useState<CrmUserProfile | null>(null)
-  const [selectedSubAdminForEdit, setSelectedSubAdminForEdit] = useState<CrmUserProfile | null>(null)
-  const [selectedUserForEdit, setSelectedUserForEdit] = useState<CrmUserProfile | null>(null)
-  const [leads, setLeads] = useState<any[]>([])
-  const [userLeadCounts, setUserLeadCounts] = useState<Record<string, number>>({})
+  const [selectedAgent, setSelectedAgent] = useState<CrmUserProfile | null>(null)
+  const [selectedManagerForAgent, setSelectedManagerForAgent] = useState<CrmUserProfile | null>(null)
+  const [selectedManagerForEdit, setSelectedManagerForEdit] = useState<CrmUserProfile | null>(null)
+  const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
+  const [leads, setLeads] = useState<Lead[]>([])
+  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
 
   useEffect(() => {
     if (id) {
@@ -43,7 +45,7 @@ export default function OrganizationDetails() {
         .from('users')
         .select('*')
         .eq('id', id)
-        .eq('role', 'super_admin')
+        .eq('role', 'organization')
         .single()
 
       if (orgError) throw orgError
@@ -51,18 +53,18 @@ export default function OrganizationDetails() {
 
       setOrganization(orgData)
 
-      // Fetch sub-admins
-      const { data: subAdminData, error: subAdminError } = await supabase
+      // Fetch managers
+      const { data: managerData, error: managerError } = await supabase
         .from('users')
         .select('*')
         .eq('organization_id', id)
-        .eq('role', 'sub_admin')
+        .eq('role', 'manager')
 
-      if (subAdminError) throw subAdminError
-      setSubAdmins(subAdminData || [])
+      if (managerError) throw managerError
+      setManagers(managerData || [])
 
-      // Don't fetch all users initially - fetch them on demand when viewing a sub-admin
-      setUsers([])
+      // Don't fetch all agents initially - fetch them on demand when viewing a manager
+      setAgents([])
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -76,75 +78,75 @@ export default function OrganizationDetails() {
     navigate('/organizations')
   }
 
-  const handleViewUsers = async (subAdmin: CrmUserProfile) => {
-    setSelectedSubAdmin(subAdmin)
-    setShowUsers(true)
+  const handleViewAgents = async (manager: CrmUserProfile) => {
+    setSelectedManager(manager)
+    setShowAgents(true)
     
     try {
-      // Fetch users for this specific sub-admin
-      const { data: userData, error: userError } = await supabase
+      // Fetch agents for this specific manager
+      const { data: agentData, error: agentError } = await supabase
         .from('users')
         .select('*')
-        .eq('parent_id', subAdmin.id)
-        .eq('role', 'user')
+        .eq('parent_id', manager.id)
+        .eq('role', 'agent')
 
-      if (userError) throw userError
-      setUsers(userData || [])
+      if (agentError) throw agentError
+      setAgents(agentData || [])
 
-      // Fetch lead counts for each user
-      await fetchUserLeadCounts(userData || [])
+      // Fetch lead counts for each agent
+      await fetchAgentLeadCounts(agentData || [])
     } catch (err) {
-      console.error('Error fetching users:', err)
-      setError(err instanceof Error ? err.message : 'Failed to fetch users')
+      console.error('Error fetching agents:', err)
+      setError(err instanceof Error ? err.message : 'Failed to fetch agents')
     }
   }
 
-  // Fetch lead counts for users
-  const fetchUserLeadCounts = async (userList: CrmUserProfile[]) => {
+  // Fetch lead counts for agents
+  const fetchAgentLeadCounts = async (agentList: CrmUserProfile[]) => {
     try {
-      const userIds = userList.map(user => user.id)
-      if (userIds.length === 0) return
+      const agentIds = agentList.map(agent => agent.id)
+      if (agentIds.length === 0) return
 
       const { data: leadCounts, error } = await supabase
         .from('leads')
         .select('assigned_to')
-        .in('assigned_to', userIds)
+        .in('assigned_to', agentIds)
 
       if (error) throw error
 
-      // Count leads per user
+      // Count leads per agent
       const counts: Record<string, number> = {}
-      userIds.forEach(userId => {
-        counts[userId] = leadCounts?.filter(lead => lead.assigned_to === userId).length || 0
+      agentIds.forEach(agentId => {
+        counts[agentId] = leadCounts?.filter(lead => lead.assigned_to === agentId).length || 0
       })
 
-      setUserLeadCounts(counts)
+      setAgentLeadCounts(counts)
     } catch (err) {
       console.error('Error fetching lead counts:', err)
     }
   }
 
-  const handleCloseUsers = () => {
-    setShowUsers(false)
-    setSelectedSubAdmin(null)
-    setUsers([])
-    setUserLeadCounts({})
+  const handleCloseAgents = () => {
+    setShowAgents(false)
+    setSelectedManager(null)
+    setAgents([])
+    setAgentLeadCounts({})
   }
 
-  // Create Sub Admin
-  const handleCreateSubAdmin = async (subAdminData: { name: string; email: string; password: string }) => {
+  // Create Manager
+  const handleCreateManager = async (managerData: { name: string; email: string; password: string }) => {
     if (!organization) return
 
     try {
       // Hash the password using a simple hash function
-      const hashedPassword = await hashPassword(subAdminData.password)
+      const hashedPassword = await hashPassword(managerData.password)
 
       const { error } = await supabase
         .from('users')
         .insert({
-          name: subAdminData.name,
-          email: subAdminData.email,
-          role: 'sub_admin',
+          name: managerData.name,
+          email: managerData.email,
+          role: 'manager',
           parent_id: organization.id,
           organization_id: organization.id,
           status: 'active',
@@ -153,23 +155,23 @@ export default function OrganizationDetails() {
 
       if (error) throw error
 
-      // Refresh sub-admins list
+      // Refresh managers list
       await fetchOrganizationDetails()
 
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: 'Sub Admin has been created successfully.',
+        text: 'Manager has been created successfully.',
         icon: 'success',
         confirmButtonText: 'OK'
       })
 
-      setShowAddSubAdminModal(false)
+      setShowAddManagerModal(false)
     } catch (err) {
-      console.error('Error creating sub-admin:', err)
+      console.error('Error creating manager:', err)
       await Swal.fire({
         title: 'Error!',
-        text: err instanceof Error ? err.message : 'Failed to create sub-admin',
+        text: err instanceof Error ? err.message : 'Failed to create manager',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -186,8 +188,8 @@ export default function OrganizationDetails() {
   }
 
   // Handle Lead Assignment
-  const handleAssignLead = async (user: CrmUserProfile) => {
-    setSelectedUser(user)
+  const handleAssignLead = async (agent: CrmUserProfile) => {
+    setSelectedAgent(agent)
     setShowLeadAssignmentModal(true)
     
     try {
@@ -220,25 +222,25 @@ export default function OrganizationDetails() {
     }
   }
 
-  const handleAssignLeadToUser = async (leadId: string) => {
-    if (!selectedUser) return
+  const handleAssignLeadToAgent = async (leadId: string) => {
+    if (!selectedAgent) return
 
     try {
-      console.log('Assigning lead:', leadId, 'to user:', selectedUser.id)
+      console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
       
       const { error } = await supabase
         .from('leads')
-        .update({ assigned_to: selectedUser.id })
+        .update({ assigned_to: selectedAgent.id })
         .eq('id', leadId)
 
       console.log('Assignment result:', error)
 
       if (error) throw error
 
-      // Update the lead count for this user
-      setUserLeadCounts(prev => ({
+      // Update the lead count for this agent
+      setAgentLeadCounts(prev => ({
         ...prev,
-        [selectedUser.id]: (prev[selectedUser.id] || 0) + 1
+        [selectedAgent.id]: (prev[selectedAgent.id] || 0) + 1
       }))
 
       await Swal.fire({
@@ -249,7 +251,7 @@ export default function OrganizationDetails() {
       })
 
       setShowLeadAssignmentModal(false)
-      setSelectedUser(null)
+      setSelectedAgent(null)
       setLeads([])
     } catch (err) {
       console.error('Error assigning lead:', err)
@@ -262,21 +264,21 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Create User
-  const handleCreateUser = async (userData: { name: string; email: string; password: string }) => {
-    if (!selectedSubAdminForUser) return
+  // Create Agent
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string }) => {
+    if (!selectedManagerForAgent) return
 
     try {
       // Hash the password using a simple hash function
-      const hashedPassword = await hashPassword(userData.password)
+      const hashedPassword = await hashPassword(agentData.password)
 
       const { error } = await supabase
         .from('users')
         .insert({
-          name: userData.name,
-          email: userData.email,
-          role: 'user',
-          parent_id: selectedSubAdminForUser.id,
+          name: agentData.name,
+          email: agentData.email,
+          role: 'agent',
+          parent_id: selectedManagerForAgent.id,
           organization_id: organization?.id,
           status: 'active',
           password_hash: hashedPassword
@@ -284,41 +286,41 @@ export default function OrganizationDetails() {
 
       if (error) throw error
 
-      // Refresh users list if we're currently viewing users
-      if (showUsers && selectedSubAdmin) {
-        await handleViewUsers(selectedSubAdmin)
+      // Refresh agents list if we're currently viewing agents
+      if (showAgents && selectedManager) {
+        await handleViewAgents(selectedManager)
       }
 
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: 'User has been created successfully.',
+        text: 'Agent has been created successfully.',
         icon: 'success',
         confirmButtonText: 'OK'
       })
 
-      setShowAddUserModal(false)
-      setSelectedSubAdminForUser(null)
+      setShowAddAgentModal(false)
+      setSelectedManagerForAgent(null)
     } catch (err) {
       console.error('Error creating user:', err)
       await Swal.fire({
         title: 'Error!',
-        text: err instanceof Error ? err.message : 'Failed to create user',
+        text: err instanceof Error ? err.message : 'Failed to create agent',
         icon: 'error',
         confirmButtonText: 'OK'
       })
     }
   }
 
-  // Delete Sub Admin
-  const handleDeleteSubAdmin = async (subAdmin: CrmUserProfile) => {
+  // Delete Manager
+  const handleDeleteManager = async (manager: CrmUserProfile) => {
     const result = await Swal.fire({
       title: 'Are you sure?',
-      text: `Do you want to delete ${subAdmin.name}? This will also delete all users under this sub-admin. This action cannot be undone.`,
+      text: `Do you want to delete ${manager.name}? This will also delete all agents under this manager. This action cannot be undone.`,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
       confirmButtonText: 'Yes, delete it!',
       cancelButtonText: 'Cancel'
     })
@@ -328,39 +330,39 @@ export default function OrganizationDetails() {
         // Show loading
         Swal.fire({
           title: 'Deleting...',
-          text: 'Please wait while we delete the sub admin and all associated data.',
+          text: 'Please wait while we delete the manager and all associated data.',
           allowOutsideClick: false,
           didOpen: () => {
             Swal.showLoading()
           }
         })
 
-        // 1. First, delete all users under this sub admin
+        // 1. First, delete all agents under this manager
         const { error: usersError } = await supabase
           .from('users')
           .delete()
-          .eq('parent_id', subAdmin.id)
+          .eq('parent_id', manager.id)
 
         if (usersError) {
-          console.error('Error deleting users:', usersError)
-          throw new Error(`Failed to delete users: ${usersError.message}`)
+          console.error('Error deleting agents:', usersError)
+          throw new Error(`Failed to delete agents: ${usersError.message}`)
         }
 
-        // 2. Then delete the sub admin
-        const { error: subAdminError } = await supabase
+        // 2. Then delete the manager
+        const { error: managerError } = await supabase
           .from('users')
           .delete()
-          .eq('id', subAdmin.id)
+          .eq('id', manager.id)
 
-        if (subAdminError) {
-          console.error('Error deleting sub-admin:', subAdminError)
-          throw new Error(`Failed to delete sub admin: ${subAdminError.message}`)
+        if (managerError) {
+          console.error('Error deleting manager:', managerError)
+          throw new Error(`Failed to delete manager: ${managerError.message}`)
         }
 
         // Success message
         await Swal.fire({
           title: 'Success!',
-          text: `Sub Admin "${subAdmin.name}" and all associated data have been deleted.`,
+          text: `Manager "${manager.name}" and all associated data have been deleted.`,
           icon: 'success',
           confirmButtonText: 'OK'
         })
@@ -368,10 +370,10 @@ export default function OrganizationDetails() {
         // Refresh the organization details
         await fetchOrganizationDetails()
       } catch (err) {
-        console.error('Error deleting sub-admin:', err)
+        console.error('Error deleting manager:', err)
         await Swal.fire({
           title: 'Error!',
-          text: err instanceof Error ? err.message : 'Failed to delete sub-admin',
+          text: err instanceof Error ? err.message : 'Failed to delete manager',
           icon: 'error',
           confirmButtonText: 'OK'
         })
@@ -379,15 +381,15 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Delete User
-  const handleDeleteUser = async (user: CrmUserProfile) => {
+  // Delete Agent
+  const handleDeleteAgent = async (agent: CrmUserProfile) => {
     const result = await Swal.fire({
       title: 'Are you sure?',
-      text: `Do you want to delete ${user.name}? This action cannot be undone.`,
+      text: `Do you want to delete ${agent.name}? This action cannot be undone.`,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
       confirmButtonText: 'Yes, delete it!',
       cancelButtonText: 'Cancel'
     })
@@ -404,33 +406,33 @@ export default function OrganizationDetails() {
           }
         })
 
-        // Delete the user
+        // Delete the agent
         const { error } = await supabase
           .from('users')
           .delete()
-          .eq('id', user.id)
+          .eq('id', agent.id)
 
         if (error) {
           console.error('Error deleting user:', error)
-          throw new Error(`Failed to delete user: ${error.message}`)
+          throw new Error(`Failed to delete agent: ${error.message}`)
         }
 
         await Swal.fire({
           title: 'Success!',
-          text: `User "${user.name}" has been deleted successfully.`,
+          text: `Agent "${agent.name}" has been deleted successfully.`,
           icon: 'success',
           confirmButtonText: 'OK'
         })
 
         // Refresh users list if we're currently viewing users
-        if (showUsers && selectedSubAdmin) {
-          await handleViewUsers(selectedSubAdmin)
+        if (showAgents && selectedManager) {
+          await handleViewAgents(selectedManager)
         }
       } catch (err) {
-        console.error('Error deleting user:', err)
+        console.error('Error deleting agent:', err)
         await Swal.fire({
           title: 'Error!',
-          text: err instanceof Error ? err.message : 'Failed to delete user',
+          text: err instanceof Error ? err.message : 'Failed to delete agent',
           icon: 'error',
           confirmButtonText: 'OK'
         })
@@ -438,30 +440,30 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Edit Sub Admin
-  const handleEditSubAdmin = (subAdmin: CrmUserProfile) => {
-    setSelectedSubAdminForEdit(subAdmin)
-    setShowEditSubAdminModal(true)
+  // Edit Manager
+  const handleEditManager = (manager: CrmUserProfile) => {
+    setSelectedManagerForEdit(manager)
+    setShowEditManagerModal(true)
   }
 
-  const handleUpdateSubAdmin = async (subAdminData: { name: string; email: string; status: string }) => {
-    if (!selectedSubAdminForEdit) return
+  const handleUpdateManager = async (managerData: { name: string; email: string; status: string }) => {
+    if (!selectedManagerForEdit) return
 
     try {
       const { error } = await supabase
         .from('users')
         .update({
-          name: subAdminData.name,
-          email: subAdminData.email,
-          status: subAdminData.status
+          name: managerData.name,
+          email: managerData.email,
+          status: managerData.status
         })
-        .eq('id', selectedSubAdminForEdit.id)
+        .eq('id', selectedManagerForEdit.id)
 
       if (error) throw error
 
       await Swal.fire({
         title: 'Success!',
-        text: 'Sub Admin has been updated successfully.',
+        text: 'Manager has been updated successfully.',
         icon: 'success',
         confirmButtonText: 'OK'
       })
@@ -469,59 +471,59 @@ export default function OrganizationDetails() {
       // Refresh the organization details
       await fetchOrganizationDetails()
 
-      setShowEditSubAdminModal(false)
-      setSelectedSubAdminForEdit(null)
+      setShowEditManagerModal(false)
+      setSelectedManagerForEdit(null)
     } catch (err) {
-      console.error('Error updating sub-admin:', err)
+      console.error('Error updating manager:', err)
       await Swal.fire({
         title: 'Error!',
-        text: err instanceof Error ? err.message : 'Failed to update sub-admin',
+        text: err instanceof Error ? err.message : 'Failed to update manager',
         icon: 'error',
         confirmButtonText: 'OK'
       })
     }
   }
 
-  // Edit User
-  const handleEditUser = (user: CrmUserProfile) => {
-    setSelectedUserForEdit(user)
-    setShowEditUserModal(true)
+  // Edit Agent
+  const handleEditAgent = (agent: CrmUserProfile) => {
+    setSelectedAgentForEdit(agent)
+    setShowEditAgentModal(true)
   }
 
-  const handleUpdateUser = async (userData: { name: string; email: string; status: string }) => {
-    if (!selectedUserForEdit) return
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string }) => {
+    if (!selectedAgentForEdit) return
 
     try {
       const { error } = await supabase
         .from('users')
         .update({
-          name: userData.name,
-          email: userData.email,
-          status: userData.status
+          name: agentData.name,
+          email: agentData.email,
+          status: agentData.status
         })
-        .eq('id', selectedUserForEdit.id)
+        .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error
 
       await Swal.fire({
         title: 'Success!',
-        text: 'User has been updated successfully.',
+        text: 'Agent has been updated successfully.',
         icon: 'success',
         confirmButtonText: 'OK'
       })
 
-      // Refresh users list if we're currently viewing users
-      if (showUsers && selectedSubAdmin) {
-        await handleViewUsers(selectedSubAdmin)
+      // Refresh agents list if we're currently viewing agents
+      if (showAgents && selectedManager) {
+        await handleViewAgents(selectedManager)
       }
 
-      setShowEditUserModal(false)
-      setSelectedUserForEdit(null)
+      setShowEditAgentModal(false)
+      setSelectedAgentForEdit(null)
     } catch (err) {
       console.error('Error updating user:', err)
       await Swal.fire({
         title: 'Error!',
-        text: err instanceof Error ? err.message : 'Failed to update user',
+        text: err instanceof Error ? err.message : 'Failed to update agent',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -530,10 +532,10 @@ export default function OrganizationDetails() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading organization details...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-neutral-600">Loading organization details...</p>
         </div>
       </div>
     )
@@ -541,16 +543,16 @@ export default function OrganizationDetails() {
 
   if (error || !organization) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
         <div className="text-center">
-          <div className="text-red-500 text-6xl mb-4">
+          <div className="text-error text-6xl mb-4">
             <i className="fas fa-exclamation-triangle"></i>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Error</h2>
-          <p className="text-gray-600 mb-6">{error || 'Organization not found'}</p>
+          <h2 className="text-2xl font-bold text-neutral-800 mb-2">Error</h2>
+          <p className="text-neutral-600 mb-6">{error || 'Organization not found'}</p>
           <button
             onClick={handleBack}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+            className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors"
           >
             Back to Organizations
           </button>
@@ -559,7 +561,7 @@ export default function OrganizationDetails() {
     )
   }
 
-  const totalUsers = users.length
+  const totalAgents = agents.length
   const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
@@ -568,7 +570,7 @@ export default function OrganizationDetails() {
   })
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-neutral-100">
       {/* Header */}
       <div className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -576,18 +578,18 @@ export default function OrganizationDetails() {
             <div className="flex items-center space-x-4">
               <button
                 onClick={handleBack}
-                className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
               >
                 <i className="fas fa-arrow-left text-lg"></i>
               </button>
               <div>
-                <h1 className="text-xl font-semibold text-gray-900">{organization.name}</h1>
-                <p className="text-sm text-gray-500">{organization.email}</p>
+                <h1 className="text-xl font-semibold text-neutral-800">{organization.name}</h1>
+                <p className="text-sm text-neutral-500">{organization.email}</p>
               </div>
             </div>
             <div className={`px-3 py-1 rounded-full text-sm font-medium ${organization.status === 'active'
-                ? 'bg-green-100 text-green-800'
-                : 'bg-red-100 text-red-800'
+                ? 'bg-success-light text-success-dark'
+                : 'bg-error-light text-error-dark'
               }`}>
               {organization.status === 'active' ? 'Active' : 'Suspended'}
             </div>
@@ -599,124 +601,124 @@ export default function OrganizationDetails() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-blue-50 rounded-lg p-6">
+          <div className="bg-primary-100 rounded-lg p-6">
             <div className="flex items-center">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <i className="fas fa-users text-blue-600"></i>
+              <div className="p-2 bg-primary-100 rounded-lg">
+                <i className="fas fa-users text-primary"></i>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-blue-600">Sub Admins</p>
-                <p className="text-2xl font-bold text-blue-900">{subAdmins.length}</p>
+                <p className="text-sm font-medium text-primary">Managers</p>
+                <p className="text-2xl font-bold text-primary-dark">{managers.length}</p>
               </div>
             </div>
           </div>
 
-          <div className="bg-green-50 rounded-lg p-6">
+          <div className="bg-success-light rounded-lg p-6">
             <div className="flex items-center">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <i className="fas fa-user text-green-600"></i>
+              <div className="p-2 bg-success-light rounded-lg">
+                <i className="fas fa-user text-success"></i>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-green-600">Total Users</p>
-                <p className="text-2xl font-bold text-green-900">{totalUsers}</p>
+                <p className="text-sm font-medium text-success">Total Agents</p>
+                <p className="text-2xl font-bold text-success-dark">{totalAgents}</p>
               </div>
             </div>
           </div>
 
-          <div className="bg-purple-50 rounded-lg p-6">
+          <div className="bg-primary-100 rounded-lg p-6">
             <div className="flex items-center">
-              <div className="p-2 bg-purple-100 rounded-lg">
-                <i className="fas fa-calendar text-purple-600"></i>
+              <div className="p-2 bg-primary-100 rounded-lg">
+                <i className="fas fa-calendar text-primary"></i>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-purple-600">Created</p>
-                <p className="text-sm font-bold text-purple-900">{createdDate}</p>
+                <p className="text-sm font-medium text-primary">Created</p>
+                <p className="text-sm font-bold text-primary-dark">{createdDate}</p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Sub Admins Section */}
+        {/* Managers Section */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg font-semibold text-gray-900">
-              Sub Admins ({subAdmins.length})
+            <h2 className="text-lg font-semibold text-neutral-800">
+              Managers ({managers.length})
             </h2>
             <button 
-              onClick={() => setShowAddSubAdminModal(true)}
-              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors"
+              onClick={() => setShowAddManagerModal(true)}
+              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors"
             >
               <i className="fas fa-plus mr-2"></i>
-              Add Sub Admin
+              Add Manager
             </button>
           </div>
 
-          {subAdmins.length === 0 ? (
+          {managers.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
-              <i className="fas fa-users text-gray-300 text-4xl mb-4"></i>
-              <p className="text-gray-500">No sub-admins found</p>
+              <i className="fas fa-users text-neutral-300 text-4xl mb-4"></i>
+              <p className="text-neutral-500">No managers found</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {subAdmins.map((subAdmin) => (
-                <div key={subAdmin.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
+              {managers.map((manager) => (
+                <div key={manager.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center space-x-3">
-                        <div className="p-2 bg-blue-100 rounded-lg">
-                          <i className="fas fa-users text-blue-600"></i>
+                        <div className="p-2 bg-primary-100 rounded-lg">
+                          <i className="fas fa-users text-primary"></i>
                         </div>
                         <div>
-                          <h3 className="font-semibold text-gray-900">{subAdmin.name}</h3>
-                          <p className="text-sm text-gray-500">{subAdmin.email}</p>
+                          <h3 className="font-semibold text-neutral-800">{manager.name}</h3>
+                          <p className="text-sm text-neutral-500">{manager.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${subAdmin.status === 'active'
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-red-100 text-red-800'
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
+                          ? 'bg-success-light text-success-dark'
+                          : 'bg-error-light text-error-dark'
                         }`}>
-                        {subAdmin.status}
+                        {manager.status}
                       </span>
                     </div>
 
                     {/* Stats */}
                     <div className="mb-4">
-                      <div className="text-center p-3 bg-gray-50 rounded-lg">
-                        <div className="text-lg font-bold text-gray-900">1</div>
-                        <div className="text-sm text-gray-500">Users</div>
+                      <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                        <div className="text-lg font-bold text-neutral-800">1</div>
+                        <div className="text-sm text-neutral-500">Agents</div>
                       </div>
                     </div>
 
                     {/* Actions */}
                     <div className="flex flex-wrap gap-2">
                       <button 
-                        onClick={() => handleViewUsers(subAdmin)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors"
+                        onClick={() => handleViewAgents(manager)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
                       >
                         <i className="fas fa-eye mr-1"></i>
-                        View Users
+                        View Agents
                       </button>
                       <button 
                         onClick={() => {
-                          setSelectedSubAdminForUser(subAdmin)
-                          setShowAddUserModal(true)
+                          setSelectedManagerForAgent(manager)
+                          setShowAddAgentModal(true)
                         }}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-green-600 bg-green-50 rounded-md hover:bg-green-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light transition-colors"
                       >
                         <i className="fas fa-plus mr-1"></i>
-                        Add User
+                        Add Agent
                       </button>
                       <button 
-                        onClick={() => handleEditSubAdmin(subAdmin)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors"
+                        onClick={() => handleEditManager(manager)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
-                        onClick={() => handleDeleteSubAdmin(subAdmin)}
-                        className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors"
+                        onClick={() => handleDeleteManager(manager)}
+                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
@@ -728,82 +730,82 @@ export default function OrganizationDetails() {
           )}
         </div>
 
-        {/* Users Section - Only show when a sub-admin is selected */}
-        {showUsers && selectedSubAdmin && (
+        {/* Agents Section - Only show when a manager is selected */}
+        {showAgents && selectedManager && (
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center space-x-4">
                 <button
-                  onClick={handleCloseUsers}
-                  className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                  onClick={handleCloseAgents}
+                  className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
                 >
                   <i className="fas fa-arrow-left text-lg"></i>
                 </button>
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">
-                    Users under {selectedSubAdmin.name} ({users.length})
+                  <h2 className="text-lg font-semibold text-neutral-800">
+                    Agents under {selectedManager.name} ({agents.length})
                   </h2>
-                  <p className="text-sm text-gray-500">{selectedSubAdmin.email}</p>
+                  <p className="text-sm text-neutral-500">{selectedManager.email}</p>
                 </div>
               </div>
             </div>
 
-          {users.length === 0 ? (
+          {agents.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
-              <i className="fas fa-user text-gray-300 text-4xl mb-4"></i>
-              <p className="text-gray-500">No users found</p>
+              <i className="fas fa-user text-neutral-300 text-4xl mb-4"></i>
+              <p className="text-neutral-500">No agents found</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {users.map((user) => (
-                <div key={user.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
+              {agents.map((agent) => (
+                <div key={agent.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center space-x-3">
-                        <div className="p-2 bg-green-100 rounded-lg">
-                          <i className="fas fa-user text-green-600"></i>
+                        <div className="p-2 bg-success-light rounded-lg">
+                          <i className="fas fa-user text-success"></i>
                         </div>
                         <div>
-                          <h3 className="font-semibold text-gray-900">{user.name}</h3>
-                          <p className="text-sm text-gray-500">{user.email}</p>
+                          <h3 className="font-semibold text-neutral-800">{agent.name}</h3>
+                          <p className="text-sm text-neutral-500">{agent.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${user.status === 'active'
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-red-100 text-red-800'
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
+                          ? 'bg-success-light text-success-dark'
+                          : 'bg-error-light text-error-dark'
                         }`}>
-                        {user.status}
+                        {agent.status}
                       </span>
                     </div>
 
                     {/* Stats */}
                     <div className="mb-4">
-                      <div className="text-center p-3 bg-gray-50 rounded-lg">
-                        <div className="text-lg font-bold text-gray-900">{userLeadCounts[user.id] || 0}</div>
-                        <div className="text-sm text-gray-500">Leads</div>
+                      <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                        <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
+                        <div className="text-sm text-neutral-500">Leads</div>
                       </div>
                     </div>
 
                     {/* Actions */}
                     <div className="flex flex-wrap gap-2">
                       <button 
-                        onClick={() => handleEditUser(user)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors"
+                        onClick={() => handleEditAgent(agent)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
-                        onClick={() => handleAssignLead(user)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-orange-600 bg-orange-50 rounded-md hover:bg-orange-100 transition-colors"
+                        onClick={() => handleAssignLead(agent)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light transition-colors"
                       >
                         <i className="fas fa-tasks mr-1"></i>
                         Assign Lead
                       </button>
                       <button 
-                        onClick={() => handleDeleteUser(user)}
-                        className="px-3 py-2 text-red-500 hover:bg-red-50 rounded-md transition-colors"
+                        onClick={() => handleDeleteAgent(agent)}
+                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
@@ -817,86 +819,86 @@ export default function OrganizationDetails() {
         )}
 
         {/* Footer */}
-        <div className="mt-8 text-center text-sm text-gray-500">
+        <div className="mt-8 text-center text-sm text-neutral-500">
           Organization created on {createdDate}
         </div>
       </div>
 
-      {/* Add Sub Admin Modal */}
-      {showAddSubAdminModal && (
-        <AddSubAdminModal
-          onClose={() => setShowAddSubAdminModal(false)}
-          onCreateSubAdmin={handleCreateSubAdmin}
+      {/* Add Manager Modal */}
+      {showAddManagerModal && (
+        <AddManagerModal
+          onClose={() => setShowAddManagerModal(false)}
+          onCreateManager={handleCreateManager}
         />
       )}
 
-      {/* Add User Modal */}
-      {showAddUserModal && selectedSubAdminForUser && (
-        <AddUserModal
-          subAdmin={selectedSubAdminForUser}
+      {/* Add Agent Modal */}
+      {showAddAgentModal && selectedManagerForAgent && (
+        <AddAgentModal
+          manager={selectedManagerForAgent}
           onClose={() => {
-            setShowAddUserModal(false)
-            setSelectedSubAdminForUser(null)
+            setShowAddAgentModal(false)
+            setSelectedManagerForAgent(null)
           }}
-          onCreateUser={handleCreateUser}
+          onCreateAgent={handleCreateAgent}
         />
       )}
 
-      {/* Edit Sub Admin Modal */}
-      {showEditSubAdminModal && selectedSubAdminForEdit && (
-        <EditSubAdminModal
-          subAdmin={selectedSubAdminForEdit}
+      {/* Edit Manager Modal */}
+      {showEditManagerModal && selectedManagerForEdit && (
+        <EditManagerModal
+          manager={selectedManagerForEdit}
           onClose={() => {
-            setShowEditSubAdminModal(false)
-            setSelectedSubAdminForEdit(null)
+            setShowEditManagerModal(false)
+            setSelectedManagerForEdit(null)
           }}
-          onUpdate={handleUpdateSubAdmin}
+          onUpdate={handleUpdateManager}
         />
       )}
 
-      {/* Edit User Modal */}
-      {showEditUserModal && selectedUserForEdit && (
-        <EditUserModal
-          user={selectedUserForEdit}
+      {/* Edit Agent Modal */}
+      {showEditAgentModal && selectedAgentForEdit && (
+        <EditAgentModal
+          agent={selectedAgentForEdit}
           onClose={() => {
-            setShowEditUserModal(false)
-            setSelectedUserForEdit(null)
+            setShowEditAgentModal(false)
+            setSelectedAgentForEdit(null)
           }}
-          onUpdate={handleUpdateUser}
+          onUpdate={handleUpdateAgent}
         />
       )}
 
       {/* Lead Assignment Modal */}
-      {showLeadAssignmentModal && selectedUser && (
+      {showLeadAssignmentModal && selectedAgent && (
         <LeadAssignmentModal
-          user={selectedUser}
+          user={selectedAgent}
           leads={leads}
           onClose={() => {
             setShowLeadAssignmentModal(false)
-            setSelectedUser(null)
+            setSelectedAgent(null)
             setLeads([])
           }}
-          onAssignLead={handleAssignLeadToUser}
+          onAssignLead={handleAssignLeadToAgent}
         />
       )}
     </div>
   )
 }
 
-// Edit Sub Admin Modal Component
-function EditSubAdminModal({
-  subAdmin,
+// Edit Manager Modal Component
+function EditManagerModal({
+  manager,
   onClose,
   onUpdate
 }: {
-  subAdmin: CrmUserProfile
+  manager: CrmUserProfile
   onClose: () => void
   onUpdate: (data: { name: string; email: string; status: string }) => void
 }) {
   const [formData, setFormData] = useState({
-    name: subAdmin.name,
-    email: subAdmin.email,
-    status: subAdmin.status
+    name: manager.name,
+    email: manager.email,
+    status: manager.status
   })
   const [loading, setLoading] = useState(false)
 
@@ -921,7 +923,7 @@ function EditSubAdminModal({
       <div 
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{ 
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -931,12 +933,12 @@ function EditSubAdminModal({
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white">
+        <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Edit Sub Admin</h2>
+            <h2 className="text-xl font-bold">Edit Manager</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -946,39 +948,39 @@ function EditSubAdminModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Email
             </label>
             <input
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Status
             </label>
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -990,16 +992,16 @@ function EditSubAdminModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
             >
-              {loading ? "Updating..." : "Update Sub Admin"}
+              {loading ? "Updating..." : "Update Manager"}
             </button>
           </div>
         </form>
@@ -1008,20 +1010,20 @@ function EditSubAdminModal({
   )
 }
 
-// Edit User Modal Component
-function EditUserModal({
-  user,
+// Edit Agent Modal Component
+function EditAgentModal({
+  agent,
   onClose,
   onUpdate
 }: {
-  user: CrmUserProfile
+  agent: CrmUserProfile
   onClose: () => void
   onUpdate: (data: { name: string; email: string; status: string }) => void
 }) {
   const [formData, setFormData] = useState({
-    name: user.name,
-    email: user.email,
-    status: user.status
+    name: agent.name,
+    email: agent.email,
+    status: agent.status
   })
   const [loading, setLoading] = useState(false)
 
@@ -1046,7 +1048,7 @@ function EditUserModal({
       <div 
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{ 
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1056,12 +1058,12 @@ function EditUserModal({
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-to-r from-green-600 to-green-700 px-6 py-4 text-white">
+        <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Edit User</h2>
+            <h2 className="text-xl font-bold">Edit Agent</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1071,39 +1073,39 @@ function EditUserModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Email
             </label>
             <input
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Status
             </label>
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -1115,14 +1117,14 @@ function EditUserModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
             >
               {loading ? "Updating..." : "Update User"}
             </button>
@@ -1133,15 +1135,15 @@ function EditUserModal({
   )
 }
 
-// Add User Modal Component
-function AddUserModal({
-  subAdmin,
+// Add Agent Modal Component
+function AddAgentModal({
+  manager,
   onClose,
-  onCreateUser
+  onCreateAgent
 }: {
-  subAdmin: CrmUserProfile
+  manager: CrmUserProfile
   onClose: () => void
-  onCreateUser: (data: { name: string; email: string; password: string }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -1155,7 +1157,7 @@ function AddUserModal({
     setLoading(true)
 
     try {
-      await onCreateUser(formData)
+      await onCreateAgent(formData)
     } finally {
       setLoading(false)
     }
@@ -1171,7 +1173,7 @@ function AddUserModal({
       <div 
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{ 
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1181,15 +1183,15 @@ function AddUserModal({
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white">
+        <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold">Add User</h2>
-              <p className="text-blue-100">Adding user under {subAdmin.name}</p>
+              <h2 className="text-xl font-bold">Add Agent</h2>
+              <p className="text-primary-light">Adding agent under {manager.name}</p>
             </div>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1199,40 +1201,40 @@ function AddUserModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Email
             </label>
             <input
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Password
             </label>
             <input
               type="password"
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
@@ -1242,16 +1244,16 @@ function AddUserModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
             >
-              {loading ? "Creating..." : "Create User"}
+              {loading ? "Creating..." : "Create Agent"}
             </button>
           </div>
         </form>
@@ -1260,13 +1262,13 @@ function AddUserModal({
   )
 }
 
-// Add Sub Admin Modal Component
-function AddSubAdminModal({
+// Add Manager Modal Component
+function AddManagerModal({
   onClose,
-  onCreateSubAdmin
+  onCreateManager
 }: {
   onClose: () => void
-  onCreateSubAdmin: (data: { name: string; email: string; password: string }) => void
+  onCreateManager: (data: { name: string; email: string; password: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -1280,7 +1282,7 @@ function AddSubAdminModal({
     setLoading(true)
 
     try {
-      await onCreateSubAdmin(formData)
+      await onCreateManager(formData)
     } finally {
       setLoading(false)
     }
@@ -1296,7 +1298,7 @@ function AddSubAdminModal({
       <div 
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{ 
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1306,12 +1308,12 @@ function AddSubAdminModal({
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-to-r from-green-600 to-green-700 px-6 py-4 text-white">
+        <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Add Sub Admin</h2>
+            <h2 className="text-xl font-bold">Add Manager</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1321,40 +1323,40 @@ function AddSubAdminModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Email
             </label>
             <input
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Password
             </label>
             <input
               type="password"
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
           </div>
@@ -1364,16 +1366,16 @@ function AddSubAdminModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
             >
-              {loading ? "Creating..." : "Create Sub Admin"}
+              {loading ? "Creating..." : "Create Manager"}
             </button>
           </div>
         </form>
@@ -1390,23 +1392,23 @@ function LeadAssignmentModal({
   onAssignLead
 }: {
   user: CrmUserProfile
-  leads: any[]
+  leads: Lead[]
   onClose: () => void
   onAssignLead: (leadId: string) => void
 }) {
   return (
-    <div className="fixed inset-0 bg-gray-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div className="fixed inset-0 bg-neutral-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-orange-600 to-orange-700 px-6 py-4 text-white">
+        <div className="bg-gradient-warning px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Assign Lead</h2>
-              <p className="text-orange-100">Assigning lead to {user.name}</p>
+              <p className="text-warning-light">Assigning lead to {user.name}</p>
             </div>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1414,26 +1416,26 @@ function LeadAssignmentModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
           {leads.length === 0 ? (
             <div className="text-center py-12">
-              <i className="fas fa-tasks text-gray-300 text-4xl mb-4"></i>
-              <p className="text-gray-500">No unassigned leads available</p>
+              <i className="fas fa-tasks text-neutral-300 text-4xl mb-4"></i>
+              <p className="text-neutral-500">No unassigned leads available</p>
             </div>
           ) : (
             <div className="space-y-4">
               {leads.map((lead) => (
-                <div key={lead.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                <div key={lead.id} className="border border-neutral-200 rounded-lg p-4 hover:bg-neutral-100 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex-1">
-                      <h3 className="font-semibold text-gray-900">{lead.full_name || lead.first_name || lead.last_name || 'Unnamed Lead'}</h3>
-                      <p className="text-sm text-gray-500">{lead.email || 'No email'}</p>
-                      <p className="text-sm text-gray-500">{lead.phone || lead.mobile || 'No phone'}</p>
-                      <p className="text-sm text-gray-500">{lead.company || 'No company'}</p>
+                      <h3 className="font-semibold text-neutral-800">{lead.full_name || lead.first_name || lead.last_name || 'Unnamed Lead'}</h3>
+                      <p className="text-sm text-neutral-500">{lead.email || 'No email'}</p>
+                      <p className="text-sm text-neutral-500">{lead.phone || lead.mobile || 'No phone'}</p>
+                      <p className="text-sm text-neutral-500">{lead.company || 'No company'}</p>
                     </div>
                     <button
                       onClick={() => onAssignLead(lead.id)}
-                      className="px-4 py-2 bg-orange-600 text-white text-sm font-medium rounded-md hover:bg-orange-700 transition-colors"
+                      className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors"
                     >
                       Assign
                     </button>
@@ -1445,10 +1447,10 @@ function LeadAssignmentModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end">
+        <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
           >
             Close
           </button>

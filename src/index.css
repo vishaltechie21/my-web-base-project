@@ -1,26 +1,88 @@
 @import "tailwindcss";
 
-/* RushClick CRM Color Theme - Warm & Professional */
+/* RushClick CRM Color Theme - Professional */
 @layer base {
   :root {
-    --color-primary: #862dec;
-    --color-primary-dark: #6f1dfd;
-    --color-primary-light: #7f64ce;
-    --color-secondary: #57534e;
-    --color-secondary-dark: #44403c;
-    --color-success: #10b981;
-    --color-warning: #f59e0b;
-    --color-error: #ef4444;
-    --color-info: #0ea5e9;
-    --color-text-primary: #1e293b;
-    --color-text-secondary: #64748b;
-    --color-background: #f8fafc;
-    --color-background-secondary: #ffffff;
+    /* Primary Blue */
+    --color-primary: rgb(45, 101, 188);
+    --color-primary-dark: rgb(30, 63, 115);
+    --color-primary-light: rgb(74, 123, 200);
+    --color-primary-50: rgb(240, 244, 249);
+    --color-primary-100: rgb(214, 226, 240);
+    --color-primary-200: rgb(179, 201, 225);
+    --color-primary-300: rgb(143, 176, 210);
+    --color-primary-400: rgb(107, 151, 195);
+    --color-primary-500: rgb(45, 101, 188);
+    --color-primary-600: rgb(38, 74, 138);
+    --color-primary-700: rgb(30, 63, 115);
+    --color-primary-800: rgb(22, 52, 92);
+    --color-primary-900: rgb(14, 41, 69);
+    
+    /* Secondary Colors */
+    --color-secondary: rgb(102, 102, 102);
+    --color-secondary-dark: rgb(77, 77, 77);
+    --color-secondary-light: rgb(153, 153, 153);
+    
+    /* Success (Green) */
+    --color-success: rgb(5, 118, 66);
+    --color-success-light: rgb(230, 247, 237);
+    
+    /* Warning (Orange) */
+    --color-warning: rgb(227, 123, 0);
+    --color-warning-light: rgb(254, 243, 230);
+    
+    /* Error (Red) */
+    --color-error: rgb(211, 50, 47);
+    --color-error-light: rgb(252, 232, 232);
+    
+    /* Info (Blue) */
+    --color-info: rgb(14, 165, 233);
+    --color-info-light: rgb(224, 242, 254);
+    
+    /* Chart Purple (for Leads visualization) */
+    --color-chart-purple: rgb(168, 85, 247);
+    
+    /* Professional Chart Colors - Lighter & More Professional */
+    --color-chart-blue-light: rgb(45, 108, 188);
+    --color-chart-orange-light: rgb(200, 100, 50);
+    --color-chart-green-light: rgb(50, 150, 100);
+    --color-chart-purple-light: rgb(120, 80, 180);
+    
+    /* Social Media Brand Colors */
+    --color-twitter: rgb(29, 161, 242);
+    --color-twitter-dark: rgb(26, 145, 218);
+    --color-instagram: rgb(225, 48, 108);
+    --color-instagram-dark: rgb(193, 53, 132);
+    --color-facebook: rgb(24, 119, 242);
+    --color-facebook-dark: rgb(24, 100, 201);
+    --color-whatsapp: rgb(37, 211, 102);
+    --color-whatsapp-dark: rgb(32, 186, 90);
+    --color-youtube: rgb(255, 0, 0);
+    --color-youtube-dark: rgb(204, 0, 0);
+    
+    /* Neutral Colors */
+    --color-gray-50: rgb(248, 249, 250);
+    --color-gray-100: rgb(233, 236, 239);
+    --color-gray-200: rgb(222, 226, 230);
+    --color-gray-300: rgb(206, 212, 218);
+    --color-gray-400: rgb(173, 181, 189);
+    --color-gray-500: rgb(108, 117, 125);
+    --color-gray-600: rgb(73, 80, 87);
+    --color-gray-700: rgb(52, 58, 64);
+    --color-gray-800: rgb(33, 37, 41);
+    --color-gray-900: rgb(26, 29, 32);
+    
+    /* Text Colors */
+    --color-text-primary: rgb(26, 29, 32);
+    --color-text-secondary: rgb(73, 80, 87);
+    --color-background: rgb(248, 249, 250);
+    --color-background-secondary: rgb(255, 255, 255);
+    --color-background-overlay: rgba(0, 0, 0, 0.5);
   }
 }
 
 @layer utilities {
-  /* Primary Colors */
+  /* Primary Colors - Blue */
   .bg-primary {
     background-color: var(--color-primary);
   }
@@ -30,6 +92,37 @@
   .bg-primary-light {
     background-color: var(--color-primary-light);
   }
+  .bg-primary-50 {
+    background-color: var(--color-primary-50);
+  }
+  .bg-primary-100 {
+    background-color: var(--color-primary-100);
+  }
+  .bg-primary-200 {
+    background-color: var(--color-primary-200);
+  }
+  .bg-primary-300 {
+    background-color: var(--color-primary-300);
+  }
+  .bg-primary-400 {
+    background-color: var(--color-primary-400);
+  }
+  .bg-primary-500 {
+    background-color: var(--color-primary-500);
+  }
+  .bg-primary-600 {
+    background-color: var(--color-primary-600);
+  }
+  .bg-primary-700 {
+    background-color: var(--color-primary-700);
+  }
+  .bg-primary-800 {
+    background-color: var(--color-primary-800);
+  }
+  .bg-primary-900 {
+    background-color: var(--color-primary-900);
+  }
+  
   .text-primary {
     color: var(--color-primary);
   }
@@ -39,11 +132,37 @@
   .text-primary-light {
     color: var(--color-primary-light);
   }
+  .text-primary-500 {
+    color: var(--color-primary-500);
+  }
+  .text-primary-600 {
+    color: var(--color-primary-600);
+  }
+  .text-primary-700 {
+    color: var(--color-primary-700);
+  }
+  
   .border-primary {
     border-color: var(--color-primary);
   }
+  .border-primary-200 {
+    border-color: var(--color-primary-200);
+  }
+  .border-primary-300 {
+    border-color: var(--color-primary-300);
+  }
+  
   .hover\:bg-primary-dark:hover {
     background-color: var(--color-primary-dark);
+  }
+  .hover\:bg-primary-600:hover {
+    background-color: var(--color-primary-600);
+  }
+  .hover\:bg-primary-700:hover {
+    background-color: var(--color-primary-700);
+  }
+  .hover\:text-primary-700:hover {
+    color: var(--color-primary-700);
   }
   
   /* Gradients */
@@ -56,13 +175,42 @@
   .bg-gradient-primary-header {
     background: linear-gradient(to right, var(--color-primary), var(--color-primary-dark), var(--color-primary-dark));
   }
+  .bg-gradient-success {
+    background: linear-gradient(to right, var(--color-success), var(--color-success));
+  }
+  .bg-gradient-warning {
+    background: linear-gradient(to right, var(--color-warning), var(--color-warning));
+  }
+  .bg-gradient-error {
+    background: linear-gradient(to right, var(--color-error), var(--color-error));
+  }
   
-  /* Secondary Colors */
+  /* Social Media Brand Gradients */
+  .bg-gradient-twitter {
+    background: linear-gradient(to right, var(--color-twitter), var(--color-twitter-dark));
+  }
+  .bg-gradient-instagram {
+    background: linear-gradient(to right, var(--color-instagram), var(--color-instagram-dark));
+  }
+  .bg-gradient-facebook {
+    background: linear-gradient(to right, var(--color-facebook), var(--color-facebook-dark));
+  }
+  .bg-gradient-whatsapp {
+    background: linear-gradient(to right, var(--color-whatsapp), var(--color-whatsapp-dark));
+  }
+  .bg-gradient-youtube {
+    background: linear-gradient(to right, var(--color-youtube), var(--color-youtube-dark));
+  }
+  
+  /* Secondary Colors - Gray */
   .bg-secondary {
     background-color: var(--color-secondary);
   }
   .bg-secondary-dark {
     background-color: var(--color-secondary-dark);
+  }
+  .bg-secondary-light {
+    background-color: var(--color-secondary-light);
   }
   .text-secondary {
     color: var(--color-secondary);
@@ -70,8 +218,11 @@
   .text-secondary-dark {
     color: var(--color-secondary-dark);
   }
+  .text-secondary-light {
+    color: var(--color-secondary-light);
+  }
   
-  /* Success Colors */
+  /* Success Colors - Green */
   .bg-success {
     background-color: var(--color-success);
   }
@@ -79,13 +230,13 @@
     color: var(--color-success);
   }
   .bg-success-light {
-    background-color: rgba(16, 185, 129, 0.1);
+    background-color: var(--color-success-light);
   }
   .text-success-dark {
-    color: rgba(16, 185, 129, 0.8);
+    color: var(--color-success);
   }
   
-  /* Error Colors */
+  /* Error Colors - Red */
   .bg-error {
     background-color: var(--color-error);
   }
@@ -93,26 +244,150 @@
     color: var(--color-error);
   }
   .bg-error-light {
-    background-color: rgba(239, 68, 68, 0.1);
+    background-color: var(--color-error-light);
   }
   .text-error-dark {
-    color: rgba(239, 68, 68, 0.8);
+    color: var(--color-error);
   }
   
-  /* Warning Colors */
+  /* Warning Colors - Orange */
   .bg-warning {
     background-color: var(--color-warning);
   }
   .text-warning {
     color: var(--color-warning);
   }
+  .bg-warning-light {
+    background-color: var(--color-warning-light);
+  }
   
-  /* Info Colors */
+  /* Info Colors - Blue */
   .bg-info {
     background-color: var(--color-info);
   }
   .text-info {
     color: var(--color-info);
+  }
+  .bg-info-light {
+    background-color: var(--color-info-light);
+  }
+  
+  /* Neutral Colors - Theme Gray */
+  .bg-neutral-50 {
+    background-color: var(--color-gray-50);
+  }
+  .bg-neutral-100 {
+    background-color: var(--color-gray-100);
+  }
+  .bg-neutral-200 {
+    background-color: var(--color-gray-200);
+  }
+  .bg-neutral-300 {
+    background-color: var(--color-gray-300);
+  }
+  .bg-neutral-400 {
+    background-color: var(--color-gray-400);
+  }
+  .bg-neutral-500 {
+    background-color: var(--color-gray-500);
+  }
+  .bg-neutral-600 {
+    background-color: var(--color-gray-600);
+  }
+  .bg-neutral-700 {
+    background-color: var(--color-gray-700);
+  }
+  .bg-neutral-800 {
+    background-color: var(--color-gray-800);
+  }
+  .bg-neutral-900 {
+    background-color: var(--color-gray-900);
+  }
+  
+  .text-neutral-50 {
+    color: var(--color-gray-50);
+  }
+  .text-neutral-100 {
+    color: var(--color-gray-100);
+  }
+  .text-neutral-200 {
+    color: var(--color-gray-200);
+  }
+  .text-neutral-300 {
+    color: var(--color-gray-300);
+  }
+  .text-neutral-400 {
+    color: var(--color-gray-400);
+  }
+  .text-neutral-500 {
+    color: var(--color-gray-500);
+  }
+  .text-neutral-600 {
+    color: var(--color-gray-600);
+  }
+  .text-neutral-700 {
+    color: var(--color-gray-700);
+  }
+  .text-neutral-800 {
+    color: var(--color-gray-800);
+  }
+  .text-neutral-900 {
+    color: var(--color-gray-900);
+  }
+  
+  .border-neutral-200 {
+    border-color: var(--color-gray-200);
+  }
+  .border-neutral-300 {
+    border-color: var(--color-gray-300);
+  }
+  
+  /* Hover States for Neutral Colors */
+  .hover\:bg-neutral-50:hover {
+    background-color: var(--color-gray-50);
+  }
+  .hover\:bg-neutral-100:hover {
+    background-color: var(--color-gray-100);
+  }
+  .hover\:bg-neutral-200:hover {
+    background-color: var(--color-gray-200);
+  }
+  .hover\:text-neutral-600:hover {
+    color: var(--color-gray-600);
+  }
+  .hover\:text-neutral-700:hover {
+    color: var(--color-gray-700);
+  }
+  .hover\:text-neutral-800:hover {
+    color: var(--color-gray-800);
+  }
+  
+  /* Chart Colors */
+  .bg-chart-blue {
+    background-color: var(--color-primary-500);
+  }
+  .bg-chart-green {
+    background-color: var(--color-success);
+  }
+  .bg-chart-orange {
+    background-color: var(--color-warning);
+  }
+  .bg-chart-purple {
+    background-color: var(--color-chart-purple);
+  }
+  
+  /* Professional Chart Colors - Lighter & More Professional */
+  .bg-chart-blue-light {
+    background-color: var(--color-chart-blue-light);
+  }
+  .bg-chart-orange-light {
+    background-color: var(--color-chart-orange-light);
+  }
+  .bg-chart-green-light {
+    background-color: var(--color-chart-green-light);
+  }
+  .bg-chart-purple-light {
+    background-color: var(--color-chart-purple-light);
   }
   
   /* Background Colors */
@@ -145,6 +420,12 @@
   }
   .hover\:text-primary-dark:hover {
     color: var(--color-primary-dark);
+  }
+  .hover\:bg-primary-100:hover {
+    background-color: var(--color-primary-100);
+  }
+  .hover\:bg-primary-200:hover {
+    background-color: var(--color-primary-200);
   }
 }
 

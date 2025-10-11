@@ -157,6 +157,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           // Check if user is active
           if (userData.status !== 'active') {
+            if (userData.status === 'suspended') {
+              return { error: 'Your account has been suspended. Please contact your administrator.' }
+            }
             return { error: 'Account is inactive' }
           }
 

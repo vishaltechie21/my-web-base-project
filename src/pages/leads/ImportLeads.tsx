@@ -22,7 +22,7 @@ function parseDob(value: unknown): string | null {
   // Expect dd/mm/yyyy
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
   if (!m) return null
-  const [_, dd, mm, yyyy] = m
+  const [ dd, mm, yyyy] = m
   return `${yyyy}-${mm}-${dd}`
 }
 
@@ -32,7 +32,7 @@ function parseDateTime(value: unknown): string | null {
   // Expect dd/mm/yyyy HH:MM:SS
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/)
   if (!m) return null
-  const [_, dd, mm, yyyy, HH, MM, SS] = m
+  const [ dd, mm, yyyy, HH, MM, SS] = m
   // Build ISO string in local timezone; Supabase accepts without Z
   return `${yyyy}-${mm}-${dd}T${HH}:${MM}:${SS}`
 }
@@ -236,13 +236,13 @@ export default function ImportLeads() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
+    <div className="min-h-screen bg-theme p-6">
       {/* Header */}
       <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-slate-800">Import Leads</h1>
+        <h1 className="text-3xl font-bold text-theme-primary">Import Leads</h1>
         <a 
           href="#" 
-          className="flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors"
+          className="flex items-center gap-2 text-theme-secondary hover:text-theme-primary transition-colors"
         >
           <i className="fa-solid fa-question-circle"></i>
           Help
@@ -252,24 +252,24 @@ export default function ImportLeads() {
       {/* Main Content */}
       <div className="flex flex-col lg:flex-row gap-8 max-w-6xl mx-auto">
         {/* From File Card */}
-        <div className="flex-1 bg-white border border-slate-200 rounded-lg p-8">
+        <div className="flex-1 bg-theme-secondary border border-neutral-200 rounded-lg p-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-8 h-8 border-2 border-green-500 rounded flex items-center justify-center">
-              <i className="fa-solid fa-file-lines text-green-500 text-sm"></i>
+            <div className="w-8 h-8 border-2 border-success rounded flex items-center justify-center">
+              <i className="fa-solid fa-file-lines text-success text-sm"></i>
             </div>
-            <h2 className="text-xl font-semibold text-slate-800">From File</h2>
+            <h2 className="text-xl font-semibold text-theme-primary">From File</h2>
           </div>
 
           {/* Drag and Drop Area */}
           <div 
-            className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center mb-4 hover:border-slate-400 transition-colors cursor-pointer"
+            className="border-2 border-dashed border-neutral-300 rounded-lg p-8 text-center mb-4 hover:border-neutral-400 transition-colors cursor-pointer"
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onClick={() => document.getElementById('file-input')?.click()}
           >
-            <p className="text-slate-600 mb-4">Drag and drop your file here.</p>
-            <div className="text-slate-400 text-sm mb-4">- or -</div>
-            <button className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors">
+            <p className="text-theme-secondary mb-4">Drag and drop your file here.</p>
+            <div className="text-neutral-400 text-sm mb-4">- or -</div>
+            <button className="bg-primary text-white px-6 py-2 rounded-md hover:bg-primary-dark transition-colors">
               Browse
             </button>
             <input
@@ -284,8 +284,8 @@ export default function ImportLeads() {
           {/* Selected File Display */
           }
           {selectedFile && (
-            <div className="mb-4 p-3 bg-slate-50 rounded-md">
-              <p className="text-sm text-slate-600">
+            <div className="mb-4 p-3 bg-theme rounded-md">
+              <p className="text-sm text-theme-secondary">
                 Selected: <span className="font-medium">{selectedFile.name}</span>
               </p>
             </div>
@@ -297,11 +297,11 @@ export default function ImportLeads() {
 
           {/* Sample File Downloads */}
           <div className="mb-6">
-            <p className="text-slate-600 mb-2">Download sample file</p>
+            <p className="text-theme-secondary mb-2">Download sample file</p>
             <div className="flex gap-4">
               <button 
                 onClick={handleDownloadSample}
-                className="text-blue-600 hover:text-blue-800 transition-colors cursor-pointer"
+                className="text-primary hover:text-primary-dark transition-colors cursor-pointer"
               >
                 XLSX
               </button>
@@ -309,7 +309,7 @@ export default function ImportLeads() {
           </div>
 
           {/* Import Instructions */}
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-theme-secondary">
             You can import up to 5000 records through an .xls, .xlsx, .vcf or .csv file. 
             To import more than 5000 records at a time, use a .csv file.
           </p>
@@ -317,31 +317,31 @@ export default function ImportLeads() {
 
         {/* Divider */}
         <div className="flex items-center justify-center lg:flex-col">
-          <div className="w-px h-32 bg-slate-300 lg:w-32 lg:h-px"></div>
+          <div className="w-px h-32 bg-neutral-300 lg:w-32 lg:h-px"></div>
           <div className="mx-4 lg:my-4">
-            <span className="text-slate-400 font-medium">or</span>
+            <span className="text-neutral-400 font-medium">or</span>
           </div>
-          <div className="w-px h-32 bg-slate-300 lg:w-32 lg:h-px"></div>
+          <div className="w-px h-32 bg-neutral-300 lg:w-32 lg:h-px"></div>
         </div>
 
         {/* From other CRMs Card */}
-        <div className="flex-1 bg-white border border-slate-200 rounded-lg p-8">
+        <div className="flex-1 bg-theme-secondary border border-neutral-200 rounded-lg p-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-8 h-8 border-2 border-green-500 rounded flex items-center justify-center">
-              <i className="fa-solid fa-users text-green-500 text-sm"></i>
+            <div className="w-8 h-8 border-2 border-success rounded flex items-center justify-center">
+              <i className="fa-solid fa-users text-success text-sm"></i>
             </div>
-            <h2 className="text-xl font-semibold text-slate-800">From other CRMs</h2>
+            <h2 className="text-xl font-semibold text-theme-primary">From other CRMs</h2>
           </div>
 
           {/* CRM Selection */}
           <div className="mb-6">
-            <label className="block text-blue-600 font-medium mb-3">
+            <label className="block text-primary font-medium mb-3">
               Which CRM are you coming from?
             </label>
             <select
               value={selectedCrm}
               onChange={handleCrmChange}
-              className="w-full p-3 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full p-3 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
             >
               <option value="">Select a CRM</option>
               <option value="salesforce">Salesforce</option>
@@ -354,7 +354,7 @@ export default function ImportLeads() {
           </div>
 
           {/* Description */}
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-theme-secondary">
             Choose a CRM from which you would like to import. Importing data from other CRMs is made easy. 
             It is just a click away.
           </p>
@@ -363,25 +363,25 @@ export default function ImportLeads() {
 
       {/* Footer */}
       <div className="flex justify-end gap-4 mt-8 max-w-6xl mx-auto">
-        <button className="px-6 py-2 border border-slate-300 text-slate-700 rounded-md hover:bg-slate-50 transition-colors">
+        <button className="px-6 py-2 border border-neutral-300 text-theme-secondary rounded-md hover:bg-theme transition-colors">
           Cancel
         </button>
         <div className="flex items-center gap-4">
           <button 
-            className="px-6 py-2 bg-slate-600 text-white rounded-md hover:bg-slate-700 transition-colors"
+            className="px-6 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700 transition-colors"
             onClick={async () => { await parseSelectedFile() }}
             disabled={!selectedFile}
           >
             Preview
           </button>
           <button 
-            className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
+            className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
             onClick={handleImport}
             disabled={!selectedFile || isImporting}
           >
             {isImporting ? 'Importing...' : 'Import'}
           </button>
-          {message && <span className="text-sm text-slate-700">{message}</span>}
+          {message && <span className="text-sm text-theme-secondary">{message}</span>}
         </div>
       </div>
     </div>

@@ -45,6 +45,8 @@ export interface Lead {
   skype_id: string | null;
   twitter: string | null;
   salutation: string | null;
+  organization_id: string | null;
+  assigned_to: string | null;
   ad_platform: string | null;
   ad_campaign_id: string | null;
   ad_lead_id: string | null;

@@ -45,12 +45,30 @@ export interface DashboardTask {
   leadId?: string
 }
 
+export interface SystemAnalyticsData {
+  month: string
+  organizations: number
+  managers: number
+  agents: number
+  leads: number
+}
+
+export interface SystemActivity {
+  id: string
+  message: string
+  timestamp: string
+  icon: string
+  color: string
+}
+
 export interface DashboardData {
   metrics: DashboardMetrics
   pipelineStages: PipelineStage[]
   recentTasks: DashboardTask[]
   recentLeads: LeadRow[]
   teamMembers?: UserRow[]
+  systemAnalytics?: SystemAnalyticsData[]
+  systemActivity?: SystemActivity[]
 }
 
 /**
@@ -71,12 +89,14 @@ export class DashboardService {
       throw new Error('User not authenticated')
     }
 
-    const [metrics, pipelineStages, recentTasks, recentLeads, teamMembers] = await Promise.all([
+    const [metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity] = await Promise.all([
       this.getMetrics(),
       this.getPipelineStages(),
       this.getRecentTasks(),
       this.getRecentLeads(),
-      this.getTeamMembers()
+      this.getTeamMembers(),
+      this.getSystemAnalytics(),
+      this.getSystemActivity()
     ])
 
     return {
@@ -84,7 +104,9 @@ export class DashboardService {
       pipelineStages,
       recentTasks,
       recentLeads,
-      teamMembers
+      teamMembers,
+      systemAnalytics,
+      systemActivity
     }
   }
 
@@ -95,12 +117,12 @@ export class DashboardService {
     switch (this.user?.role) {
       case 'administrator':
         return await this.getAdministratorMetrics()
-      case 'super_admin':
-        return await this.getSuperAdminMetrics()
-      case 'sub_admin':
-        return await this.getSubAdminMetrics()
-      case 'user':
-        return await this.getUserMetrics()
+      case 'organization':
+        return await this.getOrganizationMetrics()
+      case 'manager':
+        return await this.getManagerMetrics()
+      case 'agent':
+        return await this.getAgentMetrics()
       default:
         return this.getDefaultMetrics()
     }
@@ -110,26 +132,47 @@ export class DashboardService {
    * Administrator metrics - Organization and system level data
    */
   private async getAdministratorMetrics(): Promise<DashboardMetrics> {
-    // Get all organizations (super admins)
-    const { data: organizations, error: orgError } = await supabase
-      .from('users')
-      .select('id, name, created_at')
-      .eq('role', 'super_admin')
-
-    if (orgError) {
-      console.error('Error fetching organizations:', orgError)
-      return this.getDefaultMetrics()
-    }
-
-    const orgs = organizations || []
     const now = new Date()
     const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
 
-    // Calculate current month organizations
-    const currentMonthOrgs = orgs.filter(org => {
-      const createdAt = new Date(org.created_at)
-      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
+    // Get all leads across all organizations
+    const { data: allLeads, error: leadsError } = await supabase
+      .from('leads')
+      .select('id, created_at, status, organization_id')
+
+    // Get all organizations
+    const { data: organizations, error: orgError } = await supabase
+      .from('users')
+      .select('id, created_at')
+      .eq('role', 'organization')
+
+    // Get all managers
+    const { data: managers, error: managerError } = await supabase
+      .from('users')
+      .select('id, created_at')
+      .eq('role', 'manager')
+
+    // Get all agents
+    const { data: agents, error: agentError } = await supabase
+      .from('users')
+      .select('id, created_at')
+      .eq('role', 'agent')
+
+    if (leadsError || orgError || managerError || agentError) {
+      console.error('Error fetching administrator metrics:', { leadsError, orgError, managerError, agentError })
+      return this.getDefaultMetrics()
+    }
+
+    const leads = allLeads || []
+    const orgs = organizations || []
+    const managersList = managers || []
+    const agentsList = agents || []
+    
+    // Calculate last month leads
+    const lastMonthLeads = leads.filter(lead => {
+      const createdAt = new Date(lead.created_at)
+      return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
     // Calculate last month organizations
@@ -138,45 +181,30 @@ export class DashboardService {
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
-    // Get total users across all organizations
-    const { data: allUsers, error: usersError } = await supabase
-      .from('users')
-      .select('id, role, status, created_at')
-      .in('role', ['super_admin', 'sub_admin', 'user'])
-
-    if (usersError) {
-      console.error('Error fetching users:', usersError)
-      return this.getDefaultMetrics()
-    }
-
-    const users = allUsers || []
-    
-    // Count Sub Admins
-    const subAdmins = users.filter(user => user.role === 'sub_admin')
-    const lastMonthSubAdmins = subAdmins.filter(user => {
-      const createdAt = new Date(user.created_at)
+    // Calculate last month managers
+    const lastMonthManagers = managersList.filter(manager => {
+      const createdAt = new Date(manager.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
-    // Count Users (role = 'user')
-    const regularUsers = users.filter(user => user.role === 'user')
-    const lastMonthRegularUsers = regularUsers.filter(user => {
-      const createdAt = new Date(user.created_at)
+    // Calculate last month agents
+    const lastMonthAgents = agentsList.filter(agent => {
+      const createdAt = new Date(agent.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
     return {
-      leads: this.calculateTrend(orgs.length, lastMonthOrgs), // Total Organizations (Super Admins)
-      deals: this.calculateTrend(subAdmins.length, lastMonthSubAdmins), // Total Sub Admins
-      revenue: this.calculateTrend(regularUsers.length, lastMonthRegularUsers), // Total Users
-      activities: this.calculateTrend(0, 0) // Not used for Administrator
+      leads: this.calculateTrend(leads.length, lastMonthLeads), // Total Leads across all organizations
+      deals: this.calculateTrend(orgs.length, lastMonthOrgs), // Total Organizations
+      revenue: this.calculateTrend(managersList.length, lastMonthManagers), // Total Managers
+      activities: this.calculateTrend(agentsList.length, lastMonthAgents) // Total Agents
     }
   }
 
   /**
-   * Super Admin metrics - Organization level data
+   * Organization metrics - Organization level data
    */
-  private async getSuperAdminMetrics(): Promise<DashboardMetrics> {
+  private async getOrganizationMetrics(): Promise<DashboardMetrics> {
     // Get leads for this organization
     const leadsQuery = this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
@@ -235,10 +263,10 @@ export class DashboardService {
   }
 
   /**
-   * Sub Admin metrics - Team level data
+   * Manager metrics - Team level data
    */
-  private async getSubAdminMetrics(): Promise<DashboardMetrics> {
-    // Get team members under this sub admin
+  private async getManagerMetrics(): Promise<DashboardMetrics> {
+    // Get team members under this manager
     const { data: teamMembers, error: teamError } = await supabase
       .from('users')
       .select('id')
@@ -249,8 +277,6 @@ export class DashboardService {
       return this.getDefaultMetrics()
     }
 
-    const teamIds = teamMembers?.map(member => member.id) || []
-    
     // Get leads assigned to team members (this would need a proper assignment system)
     const leadsQuery = this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
@@ -305,9 +331,9 @@ export class DashboardService {
   }
 
   /**
-   * User metrics - Personal level data
+   * Agent metrics - Personal level data
    */
-  private async getUserMetrics(): Promise<DashboardMetrics> {
+  private async getAgentMetrics(): Promise<DashboardMetrics> {
     // Get leads assigned to this user (this would need a proper assignment system)
     const leadsQuery = this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
@@ -380,12 +406,12 @@ export class DashboardService {
 
     const total = leadsData.length
     const stages: PipelineStage[] = [
-      { stage: 'Not Contacted', count: statusCounts['Not Contacted'] || 0, percentage: 0, color: 'bg-slate-200' },
-      { stage: 'Attempted to Contact', count: statusCounts['Attempted to Contact'] || 0, percentage: 0, color: 'bg-yellow-200' },
-      { stage: 'Contacted', count: statusCounts['Contacted'] || 0, percentage: 0, color: 'bg-blue-200' },
-      { stage: 'Qualified', count: statusCounts['Qualified'] || 0, percentage: 0, color: 'bg-green-200' },
-      { stage: 'Unqualified', count: statusCounts['Unqualified'] || 0, percentage: 0, color: 'bg-red-200' },
-      { stage: 'Lost Lead', count: statusCounts['Lost Lead'] || 0, percentage: 0, color: 'bg-gray-200' }
+      { stage: 'Not Contacted', count: statusCounts['Not Contacted'] || 0, percentage: 0, color: 'bg-neutral-200' },
+      { stage: 'Attempted to Contact', count: statusCounts['Attempted to Contact'] || 0, percentage: 0, color: 'bg-warning-light' },
+      { stage: 'Contacted', count: statusCounts['Contacted'] || 0, percentage: 0, color: 'bg-primary-100' },
+      { stage: 'Qualified', count: statusCounts['Qualified'] || 0, percentage: 0, color: 'bg-success-light' },
+      { stage: 'Unqualified', count: statusCounts['Unqualified'] || 0, percentage: 0, color: 'bg-error-light' },
+      { stage: 'Lost Lead', count: statusCounts['Lost Lead'] || 0, percentage: 0, color: 'bg-neutral-200' }
     ]
 
     return stages.map(stage => ({
@@ -447,23 +473,23 @@ export class DashboardService {
    * Get team members based on user role
    */
   private async getTeamMembers(): Promise<UserRow[] | undefined> {
-    if (this.user?.role === 'user') {
-      return undefined // Users don't see team members
+    if (this.user?.role === 'agent') {
+      return undefined // Agents don't see team members
     }
 
     let query = supabase.from('users').select('*')
 
     switch (this.user?.role) {
       case 'administrator':
-        // Administrator sees Super Admins (organizations) only
-        query = query.eq('role', 'super_admin')
+        // Administrator sees Organizations only
+        query = query.eq('role', 'organization')
         break
-      case 'super_admin':
-        // Super Admin sees users in their organization
+      case 'organization':
+        // Organization sees users in their organization
         query = query.eq('organization_id', this.user.id)
         break
-      case 'sub_admin':
-        // Sub Admin sees users under them
+      case 'manager':
+        // Manager sees users under them
         query = query.eq('parent_id', this.user.id)
         break
       default:
@@ -490,20 +516,17 @@ export class DashboardService {
       case 'administrator':
         // Administrator sees all leads
         break
-      case 'super_admin':
-        // Super Admin sees leads in their organization
-        // This would need a leads-to-organization mapping
-        // For now, we'll show all leads
+      case 'organization':
+        // Organization sees leads in their organization
+        query.eq('organization_id', this.user.id)
         break
-      case 'sub_admin':
-        // Sub Admin sees leads assigned to their team
-        // This would need a leads-to-user assignment system
-        // For now, we'll show all leads
+      case 'manager':
+        // Manager sees leads in their organization
+        query.eq('organization_id', this.user.organization_id)
         break
-      case 'user':
-        // User sees only their assigned leads
-        // This would need a leads-to-user assignment system
-        // For now, we'll show all leads
+      case 'agent':
+        // Agent sees leads in their organization
+        query.eq('organization_id', this.user.organization_id)
         break
     }
 
@@ -544,13 +567,169 @@ export class DashboardService {
    */
   private getDefaultPipelineStages(): PipelineStage[] {
     return [
-      { stage: 'Not Contacted', count: 0, percentage: 0, color: 'bg-slate-200' },
-      { stage: 'Attempted to Contact', count: 0, percentage: 0, color: 'bg-yellow-200' },
-      { stage: 'Contacted', count: 0, percentage: 0, color: 'bg-blue-200' },
-      { stage: 'Qualified', count: 0, percentage: 0, color: 'bg-green-200' },
-      { stage: 'Unqualified', count: 0, percentage: 0, color: 'bg-red-200' },
-      { stage: 'Lost Lead', count: 0, percentage: 0, color: 'bg-gray-200' }
+      { stage: 'Not Contacted', count: 0, percentage: 0, color: 'bg-neutral-200' },
+      { stage: 'Attempted to Contact', count: 0, percentage: 0, color: 'bg-warning-light' },
+      { stage: 'Contacted', count: 0, percentage: 0, color: 'bg-primary-100' },
+      { stage: 'Qualified', count: 0, percentage: 0, color: 'bg-success-light' },
+      { stage: 'Unqualified', count: 0, percentage: 0, color: 'bg-error-light' },
+      { stage: 'Lost Lead', count: 0, percentage: 0, color: 'bg-neutral-200' }
     ]
+  }
+
+  /**
+   * Get system analytics data for administrators
+   */
+  private async getSystemAnalytics(): Promise<SystemAnalyticsData[] | undefined> {
+    if (this.user?.role !== 'administrator') {
+      return undefined
+    }
+
+    try {
+      const now = new Date()
+      const months = []
+      
+      // Generate last 6 months
+      for (let i = 5; i >= 0; i--) {
+        const date = new Date(now.getFullYear(), now.getMonth() - i, 1)
+        const monthName = date.toLocaleDateString('en-US', { month: 'short' })
+        months.push({ month: monthName, date })
+      }
+
+      const analyticsData: SystemAnalyticsData[] = []
+
+      for (const { month, date } of months) {
+        const monthStart = new Date(date.getFullYear(), date.getMonth(), 1)
+        const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0)
+
+        // Get organizations created in this month
+        const { data: orgs } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'organization')
+          .gte('created_at', monthStart.toISOString())
+          .lte('created_at', monthEnd.toISOString())
+
+        // Get managers created in this month
+        const { data: managers } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'manager')
+          .gte('created_at', monthStart.toISOString())
+          .lte('created_at', monthEnd.toISOString())
+
+        // Get agents created in this month
+        const { data: agents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'agent')
+          .gte('created_at', monthStart.toISOString())
+          .lte('created_at', monthEnd.toISOString())
+
+        // Get leads created in this month
+        const { data: leads } = await supabase
+          .from('leads')
+          .select('id')
+          .gte('created_at', monthStart.toISOString())
+          .lte('created_at', monthEnd.toISOString())
+
+        analyticsData.push({
+          month,
+          organizations: orgs?.length || 0,
+          managers: managers?.length || 0,
+          agents: agents?.length || 0,
+          leads: leads?.length || 0
+        })
+      }
+
+      return analyticsData
+    } catch (error) {
+      console.error('Error fetching system analytics:', error)
+      return undefined
+    }
+  }
+
+  /**
+   * Get recent system activity for administrators
+   */
+  private async getSystemActivity(): Promise<SystemActivity[] | undefined> {
+    if (this.user?.role !== 'administrator') {
+      return undefined
+    }
+
+    try {
+      // Get recent leads with organization information
+      const { data: recentLeads, error } = await supabase
+        .from('leads')
+        .select(`
+          id,
+          created_at,
+          organization_id,
+          organizations!inner(name)
+        `)
+        .order('created_at', { ascending: false })
+        .limit(5)
+
+      if (error) {
+        console.error('Error fetching recent leads:', error)
+        return undefined
+      }
+
+      if (!recentLeads || recentLeads.length === 0) {
+        return []
+      }
+
+      // Group leads by organization and date to create activity entries
+      const activityMap = new Map<string, { count: number, orgName: string, timestamp: string }>()
+      
+      recentLeads.forEach(lead => {
+        const orgName = (lead.organizations as any)?.name || 'Unknown Organization'
+        const date = new Date(lead.created_at)
+        const dateKey = date.toDateString()
+        
+        if (activityMap.has(dateKey)) {
+          const existing = activityMap.get(dateKey)!
+          existing.count += 1
+        } else {
+          activityMap.set(dateKey, {
+            count: 1,
+            orgName,
+            timestamp: this.formatTimestamp(date)
+          })
+        }
+      })
+
+      // Convert to activity array
+      const activities: SystemActivity[] = Array.from(activityMap.values())
+        .map((activity, index) => ({
+          id: `activity-${index}`,
+          message: `${activity.count} new leads imported in ${activity.orgName}`,
+          timestamp: activity.timestamp,
+          icon: '📊',
+          color: 'text-primary'
+        }))
+
+      return activities.slice(0, 5) // Return only 5 most recent
+    } catch (error) {
+      console.error('Error fetching system activity:', error)
+      return undefined
+    }
+  }
+
+  /**
+   * Format timestamp to relative time
+   */
+  private formatTimestamp(date: Date): string {
+    const now = new Date()
+    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60))
+    
+    if (diffInHours < 1) {
+      return 'Just now'
+    } else if (diffInHours < 24) {
+      return `${diffInHours} hours ago`
+    } else {
+      const diffInDays = Math.floor(diffInHours / 24)
+      return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`
+    }
   }
 }
 

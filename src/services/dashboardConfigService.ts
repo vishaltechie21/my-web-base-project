@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
 import type { Database } from '../../supabase/types/database.types'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -9,7 +8,7 @@ export interface DashboardWidget {
   title: string
   type: 'metric' | 'chart' | 'table' | 'list'
   data: unknown
-  role: 'administrator' | 'super_admin' | 'sub_admin' | 'user'
+  role: 'administrator' | 'organization' | 'manager' | 'agent'
   permissions?: string[]
 }
 
@@ -35,28 +34,28 @@ export class DashboardConfigService {
         title: 'Key Metrics',
         type: 'metric',
         data: null,
-        role: 'user'
+        role: 'agent'
       },
       {
         id: 'pipeline-overview',
         title: 'Sales Pipeline',
         type: 'chart',
         data: null,
-        role: 'user'
+        role: 'agent'
       },
       {
         id: 'recent-tasks',
         title: 'My Tasks',
         type: 'list',
         data: null,
-        role: 'user'
+        role: 'agent'
       },
       {
         id: 'team-overview',
         title: 'Team Members',
         type: 'table',
         data: null,
-        role: 'sub_admin',
+        role: 'manager',
         permissions: ['view_analytics']
       },
       {
@@ -64,7 +63,7 @@ export class DashboardConfigService {
         title: 'Organization Metrics',
         type: 'metric',
         data: null,
-        role: 'super_admin',
+        role: 'organization',
         permissions: ['view_analytics']
       },
       {
@@ -86,7 +85,7 @@ export class DashboardConfigService {
     if (!this.userRole) return false
 
     // Role hierarchy check
-    const roleHierarchy = ['user', 'sub_admin', 'super_admin', 'administrator']
+    const roleHierarchy = ['agent', 'manager', 'organization', 'administrator']
     const userRoleIndex = roleHierarchy.indexOf(this.userRole)
     const widgetRoleIndex = roleHierarchy.indexOf(widget.role)
 

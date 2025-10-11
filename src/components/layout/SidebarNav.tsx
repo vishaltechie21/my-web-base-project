@@ -7,16 +7,17 @@ function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: Re
     <NavLink
       to={to}
       onClick={onClick}
+      end={to === '/organizations'} // Use exact matching for organizations
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${
+        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 cursor-pointer ${
           isActive 
             ? 'border-primary/30 bg-primary/10 text-primary shadow-sm' 
-            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 hover:border-primary/20 hover:text-primary'
+            : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary'
         }`
       }
       title={label}
     >
-      <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-gray-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
+      <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-neutral-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
@@ -28,13 +29,13 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [teamOpen, setTeamOpen] = useState(false)
   const { data: profile } = useProfile()
   const showOrgSection = profile?.role === 'administrator'
-  const showTeamSection = profile?.role === 'super_admin'
+  const showTeamSection = profile?.role === 'organization'
   
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-6 flex flex-col">
       <div>
         {!collapsed && (
-          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Main Navigation</div>
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Main Navigation</div>
         )}
         <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to="/dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
@@ -45,17 +46,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       <div>
         <button
           type="button"
-          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
           onClick={() => setLeadsOpen((v) => !v)}
           aria-expanded={leadsOpen}
           title="Leads"
         >
           <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-            <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
+            <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
             {!collapsed && <span className="font-medium">Leads</span>}
           </span>
           {!collapsed && (
-            <span className="text-gray-500" aria-hidden>
+            <span className="text-neutral-500" aria-hidden>
               <i className={`fa-solid ${leadsOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
             </span>
           )}
@@ -76,17 +77,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         <div>
           <button
             type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
             onClick={() => setOrgOpen((v) => !v)}
             aria-expanded={orgOpen}
             title="Organizations"
           >
             <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-              <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
+              <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
               {!collapsed && <span className="font-medium">Organizations</span>}
             </span>
             {!collapsed && (
-              <span className="text-gray-500" aria-hidden>
+              <span className="text-neutral-500" aria-hidden>
                 <i className={`fa-solid ${orgOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
               </span>
             )}
@@ -95,6 +96,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
               <NavItem to="/organizations" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="Organizations" onClick={onNavigate} collapsed={collapsed} />
               <NavItem to="/organizations/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations/tokens" icon={<i className="fa-solid fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>
@@ -103,38 +105,38 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Integrations Section */}
       <div>
         {!collapsed && (
-          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Integrations</div>
+          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Integrations</div>
         )}
         <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
         </div>
       </div>
 
-      {/* Team Management Section - Only shown to super admins */}
+      {/* Team Management Section - Only shown to organizations */}
       {showTeamSection && (
         <div>
           <button
             type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-gray-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-gray-700 shadow-sm hover:bg-gray-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200`}
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
             onClick={() => setTeamOpen((v) => !v)}
             aria-expanded={teamOpen}
             title="Team Management"
           >
             <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-              <span className="text-gray-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
+              <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
               {!collapsed && <span className="font-medium">My Team</span>}
             </span>
             {!collapsed && (
-              <span className="text-gray-500" aria-hidden>
+              <span className="text-neutral-500" aria-hidden>
                 <i className={`fa-solid ${teamOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
               </span>
             )}
           </button>
           {!collapsed && teamOpen && (
             <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-              <NavItem to="/super-admin-dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/user-management/sub-admins" icon={<i className="fa-solid fa-user-tie" aria-hidden></i>} label="Sub Admins" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/user-management/users" icon={<i className="fa-solid fa-user" aria-hidden></i>} label="Users" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organization-dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/user-management/managers" icon={<i className="fa-solid fa-user-tie" aria-hidden></i>} label="Managers" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/user-management/agents" icon={<i className="fa-solid fa-user" aria-hidden></i>} label="Agents" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>

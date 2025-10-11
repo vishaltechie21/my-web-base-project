@@ -74,6 +74,8 @@ export class LeadTransformer {
       skype_id: null,
       twitter: null,
       salutation: this.determineSalutation(firstName),
+      organization_id: null,
+      assigned_to: null,
     };
 
     return this.cleanLeadData(leadData);

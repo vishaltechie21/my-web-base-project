@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { usePermissions } from './PermissionProvider'
-import type { SuperAdminPermission } from '../../types/user'
+import type { OrganizationPermission } from '../../types/user'
 
 interface PermissionGuardProps {
-  permission: SuperAdminPermission
+  permission: OrganizationPermission
   children: ReactNode
   fallback?: ReactNode
 }
@@ -18,8 +18,8 @@ export function PermissionGuard({ permission, children, fallback }: PermissionGu
   if (!hasPermission(permission)) {
     return fallback || (
       <div className="text-center py-8">
-        <div className="text-red-600 font-medium">Access Denied</div>
-        <div className="text-sm text-slate-600 mt-1">
+        <div className="text-error font-medium">Access Denied</div>
+        <div className="text-sm text-theme-secondary mt-1">
           You don't have permission to access this feature
         </div>
       </div>
@@ -30,7 +30,7 @@ export function PermissionGuard({ permission, children, fallback }: PermissionGu
 }
 
 interface ActionButtonProps {
-  permission: SuperAdminPermission
+  permission: OrganizationPermission
   children: ReactNode
   onClick?: () => void
   disabled?: boolean

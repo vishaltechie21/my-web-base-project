@@ -2,26 +2,26 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
-import type { CrmUserProfile, SuperAdminPermission } from '../../types/user'
+import type { CrmUserProfile, OrganizationPermission } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 
 export default function Organizations() {
   const { data: me, loading } = useProfile()
   const navigate = useNavigate()
-  const [superAdmins, setSuperAdmins] = useState<CrmUserProfile[]>([])
+  const [organizations, setOrganizations] = useState<CrmUserProfile[]>([])
   const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>({})
   const [userCountBySub, setUserCountBySub] = useState<Record<string, number>>({})
   const [leadsCountByOrg, setLeadsCountByOrg] = useState<Record<string, number>>({})
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [showCreateSubAdminModal, setShowCreateSubAdminModal] = useState(false)
-  const [showCreateUserModal, setShowCreateUserModal] = useState(false)
-  const [selectedSubAdmin, setSelectedSubAdmin] = useState<CrmUserProfile | null>(null)
+  const [showCreateManagerModal, setShowCreateManagerModal] = useState(false)
+  const [showCreateAgentModal, setShowCreateAgentModal] = useState(false)
+  const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
   const [showPermissionModal, setShowPermissionModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
-  const [selectedSuperAdmin, setSelectedSuperAdmin] = useState<string | null>(null)
-  const [editingSuperAdmin, setEditingSuperAdmin] = useState<CrmUserProfile | null>(null)
+  const [selectedOrganization, setSelectedOrganization] = useState<string | null>(null)
+  const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
 
   useEffect(() => {
     if (!me || me.role !== 'administrator') return
@@ -32,12 +32,12 @@ export default function Organizations() {
           const { data: sa, error: e1 } = await supabase
             .from('users')
             .select('*')
-            .eq('role', 'super_admin')
+            .eq('role', 'organization')
             .eq('parent_id', me.id)
             .order('created_at', { ascending: false })
           if (e1) throw e1
           const list = (sa as unknown as CrmUserProfile[]) ?? []
-          setSuperAdmins(list)
+          setOrganizations(list)
 
           const byOrg: Record<string, CrmUserProfile[]> = {}
           if (list.length) {
@@ -45,7 +45,7 @@ export default function Organizations() {
             const { data: subs, error: e2 } = await supabase
               .from('users')
               .select('*')
-              .eq('role', 'sub_admin')
+              .eq('role', 'manager')
               .in('organization_id', orgIds)
             if (e2) throw e2
             const rows = (subs as unknown as CrmUserProfile[]) ?? []
@@ -63,7 +63,7 @@ export default function Organizations() {
             const { data: usersRows, error: e3 } = await supabase
               .from('users')
               .select('id,parent_id,role')
-              .eq('role', 'user')
+              .eq('role', 'agent')
               .in('parent_id', allSubIds)
             if (e3) throw e3
             const counts: Record<string, number> = {}
@@ -101,18 +101,18 @@ export default function Organizations() {
       })()
   }, [me])
 
-  // Create Sub Admin
-  const handleCreateSubAdmin = async (subAdminData: { name: string; email: string; password: string }, organizationId: string) => {
+  // Create Manager
+  const handleCreateManager = async (managerData: { name: string; email: string; password: string }, organizationId: string) => {
     try {
       // Hash the password using a simple hash function
-      const hashedPassword = await hashPassword(subAdminData.password)
+      const hashedPassword = await hashPassword(managerData.password)
 
       const { error } = await supabase
         .from('users')
         .insert({
-          name: subAdminData.name,
-          email: subAdminData.email,
-          role: 'sub_admin',
+          name: managerData.name,
+          email: managerData.email,
+          role: 'manager',
           parent_id: organizationId,
           organization_id: organizationId,
           status: 'active',
@@ -124,7 +124,7 @@ export default function Organizations() {
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: `Sub Admin "${subAdminData.name}" has been created successfully.`,
+        text: `Manager "${managerData.name}" has been created successfully.`,
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
@@ -135,7 +135,7 @@ export default function Organizations() {
     } catch (e) {
       await Swal.fire({
         title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to create sub admin',
+        text: e instanceof Error ? e.message : 'Failed to create manager',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -151,8 +151,8 @@ export default function Organizations() {
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
   }
 
-  // Create User
-  const handleCreateUser = async (userData: { name: string; email: string; password: string }, subAdminId: string, organizationId: string) => {
+  // Create Agent
+  const handleCreateUser = async (userData: { name: string; email: string; password: string }, managerId: string, organizationId: string) => {
     try {
       // Hash the password using a simple hash function
       const hashedPassword = await hashPassword(userData.password)
@@ -162,8 +162,8 @@ export default function Organizations() {
         .insert({
           name: userData.name,
           email: userData.email,
-          role: 'user',
-          parent_id: subAdminId,
+          role: 'agent',
+          parent_id: managerId,
           organization_id: organizationId,
           status: 'active',
           password_hash: hashedPassword
@@ -174,7 +174,7 @@ export default function Organizations() {
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: `User "${userData.name}" has been created successfully.`,
+        text: `Agent "${userData.name}" has been created successfully.`,
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
@@ -185,35 +185,35 @@ export default function Organizations() {
     } catch (e) {
       await Swal.fire({
         title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to create user',
+        text: e instanceof Error ? e.message : 'Failed to create agent',
         icon: 'error',
         confirmButtonText: 'OK'
       })
     }
   }
 
-  // Delete Sub Admin
-  const handleDeleteSubAdmin = async (subAdminId: string, subAdminName: string) => {
+  // Delete Manager
+  const handleDeleteManager = async (managerId: string, managerName: string) => {
     const result = await Swal.fire({
       title: '⚠️ DELETE WARNING ⚠️',
       html: `
         <div style="text-align: left;">
-          <p><strong>Are you sure you want to DELETE "${subAdminName}"?</strong></p>
+          <p><strong>Are you sure you want to DELETE "${managerName}"?</strong></p>
           <br>
           <p>This will <strong>PERMANENTLY remove:</strong></p>
           <ul style="margin-left: 20px;">
-            <li>Sub Admin user</li>
-            <li>ALL Users under this Sub Admin</li>
-            <li>ALL Leads from this Sub Admin</li>
+            <li>Manager agent</li>
+            <li>ALL Agents under this Manager</li>
+            <li>ALL Leads from this Manager</li>
           </ul>
           <br>
-          <p style="color: #dc2626; font-weight: bold;">This action CANNOT be undone!</p>
+          <p class="text-error font-bold">This action CANNOT be undone!</p>
         </div>
       `,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6b7280',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-gray-500)',
       confirmButtonText: 'Yes, DELETE it!',
       cancelButtonText: 'Cancel',
       reverseButtons: true,
@@ -226,33 +226,33 @@ export default function Organizations() {
       // Show loading
       Swal.fire({
         title: 'Deleting...',
-        text: 'Please wait while we delete the sub admin and all associated data.',
+        text: 'Please wait while we delete the manager and all associated data.',
         allowOutsideClick: false,
         didOpen: () => {
           Swal.showLoading()
         }
       })
 
-      // 1. Delete all users under this sub admin
+      // 1. Delete all agents under this manager
       const { error: usersError } = await supabase
         .from('users')
         .delete()
-        .eq('parent_id', subAdminId)
+        .eq('parent_id', managerId)
 
-      if (usersError) throw new Error(`Failed to delete users: ${usersError.message}`)
+      if (usersError) throw new Error(`Failed to delete agents: ${usersError.message}`)
 
-      // 2. Delete the sub admin
-      const { error: subAdminError } = await supabase
+      // 2. Delete the manager
+      const { error: managerError } = await supabase
         .from('users')
         .delete()
-        .eq('id', subAdminId)
+        .eq('id', managerId)
 
-      if (subAdminError) throw new Error(`Failed to delete sub admin: ${subAdminError.message}`)
+      if (managerError) throw new Error(`Failed to delete manager: ${managerError.message}`)
 
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: `Sub Admin "${subAdminName}" and all associated data have been deleted.`,
+        text: `Manager "${managerName}" and all associated data have been deleted.`,
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
@@ -263,34 +263,34 @@ export default function Organizations() {
     } catch (e) {
       await Swal.fire({
         title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to delete sub admin',
+        text: e instanceof Error ? e.message : 'Failed to delete manager',
         icon: 'error',
         confirmButtonText: 'OK'
       })
     }
   }
 
-  // Delete User
-  const handleDeleteUser = async (userId: string, userName: string) => {
+  // Delete Agent
+  const handleDeleteAgent = async (agentId: string, agentName: string) => {
     const result = await Swal.fire({
       title: '⚠️ DELETE WARNING ⚠️',
       html: `
         <div style="text-align: left;">
-          <p><strong>Are you sure you want to DELETE "${userName}"?</strong></p>
+          <p><strong>Are you sure you want to DELETE "${agentName}"?</strong></p>
           <br>
           <p>This will <strong>PERMANENTLY remove:</strong></p>
           <ul style="margin-left: 20px;">
-            <li>User account</li>
-            <li>ALL Leads from this user</li>
+            <li>Agent account</li>
+            <li>ALL Leads from this agent</li>
           </ul>
           <br>
-          <p style="color: #dc2626; font-weight: bold;">This action CANNOT be undone!</p>
+          <p class="text-error font-bold">This action CANNOT be undone!</p>
         </div>
       `,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6b7280',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-gray-500)',
       confirmButtonText: 'Yes, DELETE it!',
       cancelButtonText: 'Cancel',
       reverseButtons: true,
@@ -303,7 +303,7 @@ export default function Organizations() {
       // Show loading
       Swal.fire({
         title: 'Deleting...',
-        text: 'Please wait while we delete the user and all associated data.',
+        text: 'Please wait while we delete the agent and all associated data.',
         allowOutsideClick: false,
         didOpen: () => {
           Swal.showLoading()
@@ -313,14 +313,14 @@ export default function Organizations() {
       const { error } = await supabase
         .from('users')
         .delete()
-        .eq('id', userId)
+        .eq('id', agentId)
 
       if (error) throw error
 
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: `User "${userName}" and all associated data have been deleted.`,
+        text: `Agent "${agentName}" and all associated data have been deleted.`,
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
@@ -331,29 +331,29 @@ export default function Organizations() {
     } catch (e) {
       await Swal.fire({
         title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to delete user',
+        text: e instanceof Error ? e.message : 'Failed to delete agent',
         icon: 'error',
         confirmButtonText: 'OK'
       })
     }
   }
 
-  // Super Admin Management Functions
-  const handleUpdatePermissions = async (superAdminId: string, permissions: SuperAdminPermission[]) => {
+  // Organization Management Functions
+  const handleUpdatePermissions = async (organizationId: string, permissions: OrganizationPermission[]) => {
     try {
       const { error } = await supabase
         .from('users')
         .update({ permissions })
-        .eq('id', superAdminId)
+        .eq('id', organizationId)
 
       if (error) throw error
 
       // Update local state
-      setSuperAdmins(prev =>
-        prev.map(sa =>
-          sa.id === superAdminId
-            ? { ...sa, permissions }
-            : sa
+      setOrganizations(prev =>
+        prev.map(org =>
+          org.id === organizationId
+            ? { ...org, permissions }
+            : org
         )
       )
 
@@ -366,7 +366,7 @@ export default function Organizations() {
       })
 
       setShowPermissionModal(false)
-      setSelectedSuperAdmin(null)
+      setSelectedOrganization(null)
     } catch (e) {
       await Swal.fire({
         title: 'Error!',
@@ -377,17 +377,17 @@ export default function Organizations() {
     }
   }
 
-  const handleToggleStatus = async (superAdminId: string, currentStatus: string) => {
+  const handleToggleStatus = async (organizationId: string, currentStatus: string) => {
     const newStatus = currentStatus === 'active' ? 'suspended' : 'active'
-    const superAdmin = superAdmins.find(sa => sa.id === superAdminId)
+    const organization = organizations.find(org => org.id === organizationId)
 
     const result = await Swal.fire({
       title: 'Change Status',
       html: `
         <div style="text-align: left;">
-          <p>Are you sure you want to <strong>${newStatus}</strong> "${superAdmin?.name}"?</p>
+          <p>Are you sure you want to <strong>${newStatus}</strong> "${organization?.name}"?</p>
           <br>
-          <p>This will ${newStatus === 'suspended' ? 'prevent' : 'allow'} the Super Admin from:</p>
+          <p>This will ${newStatus === 'suspended' ? 'prevent' : 'allow'} the Organization from:</p>
           <ul style="margin-left: 20px;">
             <li>Accessing the system</li>
             <li>Managing their organization</li>
@@ -397,8 +397,8 @@ export default function Organizations() {
       `,
       icon: 'question',
       showCancelButton: true,
-      confirmButtonColor: newStatus === 'suspended' ? '#dc2626' : '#16a34a',
-      cancelButtonColor: '#6b7280',
+      confirmButtonColor: newStatus === 'suspended' ? 'var(--color-error)' : 'var(--color-success)',
+      cancelButtonColor: 'var(--color-gray-500)',
       confirmButtonText: `Yes, ${newStatus} it!`,
       cancelButtonText: 'Cancel',
       reverseButtons: true,
@@ -411,22 +411,22 @@ export default function Organizations() {
       const { error } = await supabase
         .from('users')
         .update({ status: newStatus })
-        .eq('id', superAdminId)
+        .eq('id', organizationId)
 
       if (error) throw error
 
       // Update local state
-      setSuperAdmins(prev =>
-        prev.map(sa =>
-          sa.id === superAdminId
-            ? { ...sa, status: newStatus as 'active' | 'suspended' }
-            : sa
+      setOrganizations(prev =>
+        prev.map(org =>
+          org.id === organizationId
+            ? { ...org, status: newStatus as 'active' | 'suspended' }
+            : org
         )
       )
 
       await Swal.fire({
         title: 'Success!',
-        text: `Super Admin "${superAdmin?.name}" has been ${newStatus}.`,
+        text: `Organization "${organization?.name}" has been ${newStatus}.`,
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
@@ -441,13 +441,13 @@ export default function Organizations() {
     }
   }
 
-  const handleEditOrganization = (superAdmin: CrmUserProfile) => {
-    setEditingSuperAdmin(superAdmin)
+  const handleEditOrganization = (organization: CrmUserProfile) => {
+    setEditingOrganization(organization)
     setShowEditModal(true)
   }
 
   const handleUpdateOrganization = async (updatedData: { name: string; email: string; status: string }) => {
-    if (!editingSuperAdmin) return
+    if (!editingOrganization) return
 
     try {
       const { error } = await supabase
@@ -458,14 +458,14 @@ export default function Organizations() {
           status: updatedData.status,
           updated_at: new Date().toISOString()
         })
-        .eq('id', editingSuperAdmin.id)
+        .eq('id', editingOrganization.id)
 
       if (error) throw error
 
       // Update local state
-      setSuperAdmins(prev =>
+      setOrganizations(prev =>
         prev.map(sa =>
-          sa.id === editingSuperAdmin.id
+          sa.id === editingOrganization.id
             ? {
               ...sa,
               name: updatedData.name,
@@ -485,7 +485,7 @@ export default function Organizations() {
       })
 
       setShowEditModal(false)
-      setEditingSuperAdmin(null)
+      setEditingOrganization(null)
     } catch (e) {
       await Swal.fire({
         title: 'Error!',
@@ -496,7 +496,7 @@ export default function Organizations() {
     }
   }
 
-  const handleDeleteOrganization = async (superAdminId: string, organizationName: string) => {
+  const handleDeleteOrganization = async (organizationId: string, organizationName: string) => {
     const result = await Swal.fire({
       title: '⚠️ PERMANENT DELETE WARNING ⚠️',
       html: `
@@ -505,21 +505,21 @@ export default function Organizations() {
           <br>
           <p>This will <strong>PERMANENTLY remove:</strong></p>
           <ul style="margin-left: 20px;">
-            <li>Super Admin user</li>
-            <li>ALL Sub Admins</li>
-            <li>ALL Users</li>
+            <li>Organization user</li>
+            <li>ALL Managers</li>
+            <li>ALL Agents</li>
             <li>ALL Leads from this organization</li>
             <li>ALL Ad Accounts</li>
             <li>ALL Sync Logs</li>
           </ul>
           <br>
-          <p style="color: #dc2626; font-weight: bold;">This action CANNOT be undone!</p>
+          <p class="text-error font-bold">This action CANNOT be undone!</p>
         </div>
       `,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6b7280',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-gray-500)',
       confirmButtonText: 'Yes, DELETE it!',
       cancelButtonText: 'Cancel',
       reverseButtons: true,
@@ -551,7 +551,7 @@ export default function Organizations() {
       const { data: adAccounts } = await supabase
         .from('ad_accounts')
         .select('id')
-        .eq('user_id', superAdminId)
+        .eq('user_id', organizationId)
 
       if (adAccounts && adAccounts.length > 0) {
         const adAccountIds = adAccounts.map(acc => acc.id)
@@ -569,24 +569,24 @@ export default function Organizations() {
           .in('id', adAccountIds)
       }
 
-      // 3. Delete all users under this organization
+      // 3. Delete all agents under this organization
       const { error: usersError } = await supabase
         .from('users')
         .delete()
-        .or(`parent_id.eq.${superAdminId},organization_id.eq.${superAdminId}`)
+        .or(`parent_id.eq.${organizationId},organization_id.eq.${organizationId}`)
 
-      if (usersError) throw new Error(`Failed to delete organization users: ${usersError.message}`)
+      if (usersError) throw new Error(`Failed to delete organization agents: ${usersError.message}`)
 
-      // 4. Finally delete the Super Admin (organization owner)
-      const { error: superAdminError } = await supabase
+      // 4. Finally delete the Organization (organization owner)
+      const { error: organizationError } = await supabase
         .from('users')
         .delete()
-        .eq('id', superAdminId)
+        .eq('id', organizationId)
 
-      if (superAdminError) throw new Error(`Failed to delete Super Admin: ${superAdminError.message}`)
+      if (organizationError) throw new Error(`Failed to delete Organization: ${organizationError.message}`)
 
       // 5. Update local state
-      setSuperAdmins(prev => prev.filter(sa => sa.id !== superAdminId))
+      setOrganizations(prev => prev.filter(org => org.id !== organizationId))
 
       await Swal.fire({
         title: 'Success!',
@@ -606,238 +606,235 @@ export default function Organizations() {
     }
   }
 
-  const empty = useMemo(() => !fetching && !error && superAdmins.length === 0, [fetching, error, superAdmins.length])
-  const totalSubAdmins = useMemo(() => Object.values(subsByOrg).reduce((acc, list) => acc + list.length, 0), [subsByOrg])
-  const totalUsers = useMemo(() => Object.values(userCountBySub).reduce((acc, n) => acc + n, 0), [userCountBySub])
+  const empty = useMemo(() => !fetching && !error && organizations.length === 0, [fetching, error, organizations.length])
 
   if (loading) return null
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 p-2 sm:p-4 lg:p-6">
-      <div className="mx-auto max-w-7xl">
-        {/* Header Section */}
-        <div className="mb-6 sm:mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
-            <div className="flex items-center space-x-3 sm:space-x-4">
-              <div className="flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-lg">
-                <i className="fas fa-crown text-lg sm:text-2xl text-white"></i>
-              </div>
-              <div className="flex-1 min-w-0">
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 truncate">Organization Management</h1>
-                <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-gray-600">Manage organizations and their administrative privileges</p>
-              </div>
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-6 sm:mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
+          <div className="flex items-center space-x-3 sm:space-x-4">
+            <div className="flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-primary shadow-lg">
+              <i className="fas fa-crown text-lg sm:text-2xl text-white"></i>
             </div>
-            <div className="flex items-center space-x-2 sm:space-x-3">
-              <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-gray-200">
-                <div className="text-xs sm:text-sm font-medium text-gray-900">{superAdmins.length} Organizations</div>
-                <div className="text-xs text-gray-500">Total Active</div>
-              </div>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">Organization Management</h1>
+              <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage organizations and their administrative privileges</p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2 sm:space-x-3">
+            <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-neutral-200">
+              <div className="text-xs sm:text-sm font-medium text-neutral-900">{organizations.length} Organizations</div>
+              <div className="text-xs text-neutral-500">Total Active</div>
             </div>
           </div>
         </div>
-
-        {/* Stats Cards */}
-        <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-gray-200">
-            <div className="flex items-center">
-              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-green-100">
-                <i className="fas fa-check-circle text-lg sm:text-xl text-green-600"></i>
-              </div>
-              <div className="ml-3 sm:ml-4">
-                <div className="text-xs sm:text-sm font-medium text-gray-600">Active Organizations</div>
-                <div className="text-xl sm:text-2xl font-bold text-gray-900">
-                  {superAdmins.filter(sa => sa.status === 'active').length}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-gray-200">
-            <div className="flex items-center">
-              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-red-100">
-                <i className="fas fa-pause-circle text-lg sm:text-xl text-red-600"></i>
-              </div>
-              <div className="ml-3 sm:ml-4">
-                <div className="text-xs sm:text-sm font-medium text-gray-600">Suspended Organizations</div>
-                <div className="text-xl sm:text-2xl font-bold text-gray-900">
-                  {superAdmins.filter(sa => sa.status === 'suspended').length}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-gray-200">
-            <div className="flex items-center">
-              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-blue-100">
-                <i className="fas fa-shield-alt text-lg sm:text-xl text-blue-600"></i>
-              </div>
-              <div className="ml-3 sm:ml-4">
-                <div className="text-xs sm:text-sm font-medium text-gray-600">Total Permissions</div>
-                <div className="text-xl sm:text-2xl font-bold text-gray-900">
-                  {superAdmins.reduce((acc, sa) => acc + ((sa.permissions as SuperAdminPermission[])?.length || 0), 0)}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-gray-200">
-            <div className="flex items-center">
-              <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-purple-100">
-                <i className="fas fa-calendar-alt text-lg sm:text-xl text-purple-600"></i>
-              </div>
-              <div className="ml-3 sm:ml-4">
-                <div className="text-xs sm:text-sm font-medium text-gray-600">This Month</div>
-                <div className="text-xl sm:text-2xl font-bold text-gray-900">
-                  {superAdmins.filter(sa => {
-                    const created = new Date(sa.created_at)
-                    const now = new Date()
-                    return created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear()
-                  }).length}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-
-        {/* Error Message */}
-        {error && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 shadow-sm">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <i className="fas fa-exclamation-triangle text-red-400"></i>
-              </div>
-              <div className="ml-3">
-                <h3 className="text-sm font-medium text-red-800">Error</h3>
-                <p className="mt-1 text-sm text-red-700">{error}</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Loading State */}
-        {fetching && (
-          <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-gray-200">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-100 rounded-full mb-4">
-              <i className="fas fa-spinner fa-spin text-blue-600 text-2xl"></i>
-            </div>
-            <p className="text-lg font-medium text-gray-900">Loading Organizations...</p>
-            <p className="text-sm text-gray-600 mt-2">Please wait while we fetch the data</p>
-          </div>
-        )}
-
-        {/* Empty State */}
-        {empty && (
-          <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-gray-200">
-            <div className="inline-flex items-center justify-center w-20 h-20 bg-gray-100 rounded-full mb-6">
-              <i className="fas fa-building text-gray-400 text-3xl"></i>
-            </div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">No Organizations Yet</h3>
-            <p className="text-gray-600 mb-6 max-w-md mx-auto">
-              Get started by creating your first organization. Each organization will have its own Super Admin with customizable permissions.
-            </p>
-            <button className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg">
-              <i className="fas fa-plus mr-2"></i>
-              Create First Organization
-            </button>
-          </div>
-        )}
-
-        {/* Organizations Grid */}
-        {!fetching && !error && superAdmins.length > 0 && (
-          <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-3">
-            {superAdmins.map((org) => (
-              <OrganizationBox
-                key={org.id}
-                org={org}
-                subAdmins={subsByOrg[org.id] ?? []}
-                userCountBySub={userCountBySub}
-                leadsCount={leadsCountByOrg[org.id] ?? 0}
-                onCreateSubAdmin={() => {
-                  setShowCreateSubAdminModal(true)
-                }}
-                onCreateUser={(subAdmin) => {
-                  setSelectedSubAdmin(subAdmin)
-                  setShowCreateUserModal(true)
-                }}
-                onDeleteSubAdmin={handleDeleteSubAdmin}
-                onDeleteUser={handleDeleteUser}
-                onViewDetails={() => {
-                  navigate(`/organizations/${org.id}`)
-                }}
-                onEditOrganization={() => handleEditOrganization(org)}
-                onToggleStatus={() => handleToggleStatus(org.id, org.status)}
-                onDeleteOrganization={() => handleDeleteOrganization(org.id, org.name)}
-                onManagePermissions={() => {
-                  setSelectedSuperAdmin(org.id)
-                  setShowPermissionModal(true)
-                }}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Create Sub Admin Modal */}
-        {showCreateSubAdminModal && (
-          <CreateSubAdminModal
-            organization={superAdmins[0]} // Use first organization as default
-            onClose={() => {
-              setShowCreateSubAdminModal(false)
-            }}
-            onCreate={handleCreateSubAdmin}
-          />
-        )}
-
-        {/* Create User Modal */}
-        {showCreateUserModal && selectedSubAdmin && (
-          <CreateUserModal
-            subAdmin={selectedSubAdmin}
-            organizationId={selectedSubAdmin.organization_id || ''}
-            onClose={() => {
-              setShowCreateUserModal(false)
-              setSelectedSubAdmin(null)
-            }}
-            onCreate={handleCreateUser}
-          />
-        )}
-
-        {/* Permission Management Modal */}
-        {showPermissionModal && selectedSuperAdmin && (
-          <PermissionManagementModal
-            superAdmin={superAdmins.find(sa => sa.id === selectedSuperAdmin)!}
-            onClose={() => {
-              setShowPermissionModal(false)
-              setSelectedSuperAdmin(null)
-            }}
-            onUpdatePermissions={handleUpdatePermissions}
-          />
-        )}
-
-        {/* Edit Organization Modal */}
-        {showEditModal && editingSuperAdmin && (
-          <EditOrganizationModal
-            superAdmin={editingSuperAdmin}
-            onClose={() => {
-              setShowEditModal(false)
-              setEditingSuperAdmin(null)
-            }}
-            onUpdate={handleUpdateOrganization}
-          />
-        )}
-
-        {/* Create User Modal */}
-        {showCreateUserModal && selectedSubAdmin && selectedSubAdmin.organization_id && (
-          <CreateUserModal
-            subAdmin={selectedSubAdmin}
-            organizationId={selectedSubAdmin.organization_id}
-            onClose={() => {
-              setShowCreateUserModal(false)
-              setSelectedSubAdmin(null)
-            }}
-            onCreate={handleCreateUser}
-          />
-        )}
       </div>
+
+      {/* Stats Cards */}
+      <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
+          <div className="flex items-center">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-success-light">
+              <i className="fas fa-check-circle text-lg sm:text-xl text-success"></i>
+            </div>
+            <div className="ml-3 sm:ml-4">
+              <div className="text-xs sm:text-sm font-medium text-neutral-600">Active Organizations</div>
+              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
+                {organizations.filter(org => org.status === 'active').length}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
+          <div className="flex items-center">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-error-light">
+              <i className="fas fa-pause-circle text-lg sm:text-xl text-error"></i>
+            </div>
+            <div className="ml-3 sm:ml-4">
+              <div className="text-xs sm:text-sm font-medium text-neutral-600">Suspended Organizations</div>
+              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
+                {organizations.filter(org => org.status === 'suspended').length}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
+          <div className="flex items-center">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
+              <i className="fas fa-shield-alt text-lg sm:text-xl text-primary"></i>
+            </div>
+            <div className="ml-3 sm:ml-4">
+              <div className="text-xs sm:text-sm font-medium text-neutral-600">Total Permissions</div>
+              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
+                {organizations.reduce((acc, org) => acc + ((org.permissions as OrganizationPermission[])?.length || 0), 0)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
+          <div className="flex items-center">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
+              <i className="fas fa-calendar-alt text-lg sm:text-xl text-primary"></i>
+            </div>
+            <div className="ml-3 sm:ml-4">
+              <div className="text-xs sm:text-sm font-medium text-neutral-600">This Month</div>
+              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
+                {organizations.filter(org => {
+                  const created = new Date(org.created_at)
+                  const now = new Date()
+                  return created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear()
+                }).length}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      {/* Error Message */}
+      {error && (
+        <div className="mb-6 rounded-xl border border-error-light bg-error-light p-4 shadow-sm">
+          <div className="flex items-center">
+            <div className="flex-shrink-0">
+              <i className="fas fa-exclamation-triangle text-error"></i>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-sm font-medium text-error-dark">Error</h3>
+              <p className="mt-1 text-sm text-error">{error}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Loading State */}
+      {fetching && (
+        <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-100 rounded-full mb-4">
+            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+          </div>
+          <p className="text-lg font-medium text-neutral-900">Loading Organizations...</p>
+          <p className="text-sm text-neutral-600 mt-2">Please wait while we fetch the data</p>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {empty && (
+        <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
+          <div className="inline-flex items-center justify-center w-20 h-20 bg-neutral-100 rounded-full mb-6">
+            <i className="fas fa-building text-neutral-400 text-3xl"></i>
+          </div>
+          <h3 className="text-xl font-semibold text-neutral-900 mb-2">No Organizations Yet</h3>
+          <p className="text-neutral-600 mb-6 max-w-md mx-auto">
+            Get started by creating your first organization. Each organization will have its own Organization with customizable permissions.
+          </p>
+          <button className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer">
+            <i className="fas fa-plus mr-2"></i>
+            Create First Organization
+          </button>
+        </div>
+      )}
+
+      {/* Organizations Grid */}
+      {!fetching && !error && organizations.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-3">
+          {organizations.map((org) => (
+            <OrganizationBox
+              key={org.id}
+              org={org}
+              managers={subsByOrg[org.id] ?? []}
+              userCountBySub={userCountBySub}
+              leadsCount={leadsCountByOrg[org.id] ?? 0}
+              navigate={navigate}
+              onCreateManager={() => {
+                setShowCreateManagerModal(true)
+              }}
+              onCreateUser={(manager) => {
+                setSelectedManager(manager)
+                setShowCreateAgentModal(true)
+              }}
+              onDeleteManager={handleDeleteManager}
+              onDeleteAgent={handleDeleteAgent}
+              onViewDetails={() => {
+                navigate(`/organizations/${org.id}`)
+              }}
+              onEditOrganization={() => handleEditOrganization(org)}
+              onToggleStatus={() => handleToggleStatus(org.id, org.status)}
+              onDeleteOrganization={() => handleDeleteOrganization(org.id, org.name)}
+              onManagePermissions={() => {
+                setSelectedOrganization(org.id)
+                setShowPermissionModal(true)
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Create Manager Modal */}
+      {showCreateManagerModal && (
+        <CreateManagerModal
+          organization={organizations[0]} // Use first organization as default
+          onClose={() => {
+            setShowCreateManagerModal(false)
+          }}
+          onCreate={handleCreateManager}
+        />
+      )}
+
+      {/* Create Agent Modal */}
+      {showCreateAgentModal && selectedManager && (
+        <CreateAgentModal
+          manager={selectedManager}
+          organizationId={selectedManager.organization_id || ''}
+          onClose={() => {
+            setShowCreateAgentModal(false)
+            setSelectedManager(null)
+          }}
+          onCreate={handleCreateUser}
+        />
+      )}
+
+      {/* Permission Management Modal */}
+      {showPermissionModal && selectedOrganization && (
+        <PermissionManagementModal
+          organization={organizations.find(org => org.id === selectedOrganization)!}
+          onClose={() => {
+            setShowPermissionModal(false)
+            setSelectedOrganization(null)
+          }}
+          onUpdatePermissions={handleUpdatePermissions}
+        />
+      )}
+
+      {/* Edit Organization Modal */}
+      {showEditModal && editingOrganization && (
+        <EditOrganizationModal
+          organization={editingOrganization}
+          onClose={() => {
+            setShowEditModal(false)
+            setEditingOrganization(null)
+          }}
+          onUpdate={handleUpdateOrganization}
+        />
+      )}
+
+      {/* Create Agent Modal */}
+      {showCreateAgentModal && selectedManager && selectedManager.organization_id && (
+        <CreateAgentModal
+          manager={selectedManager}
+          organizationId={selectedManager.organization_id}
+          onClose={() => {
+            setShowCreateAgentModal(false)
+            setSelectedManager(null)
+          }}
+          onCreate={handleCreateUser}
+        />
+      )}
     </div>
   )
 }
@@ -845,13 +842,10 @@ export default function Organizations() {
 // Organization Box Component for Grid Layout
 function OrganizationBox({
   org,
-  subAdmins,
+  managers,
   userCountBySub,
   leadsCount,
-  onCreateSubAdmin: _onCreateSubAdmin,
-  onCreateUser: _onCreateUser,
-  onDeleteSubAdmin: _onDeleteSubAdmin,
-  onDeleteUser: _onDeleteUser,
+  navigate,
   onViewDetails,
   onEditOrganization,
   onToggleStatus,
@@ -859,39 +853,41 @@ function OrganizationBox({
   onManagePermissions
 }: {
   org: CrmUserProfile
-  subAdmins: CrmUserProfile[]
+  managers: CrmUserProfile[]
   userCountBySub: Record<string, number>
   leadsCount: number
-  onCreateSubAdmin: () => void
-  onCreateUser: (subAdmin: CrmUserProfile) => void
-  onDeleteSubAdmin: (id: string, name: string) => void
-  onDeleteUser: (id: string, name: string) => void
+  navigate: (path: string) => void
+  onCreateManager: () => void
+  onCreateUser: (manager: CrmUserProfile) => void
+  onDeleteManager: (id: string, name: string) => void
+  onDeleteAgent: (id: string, name: string) => void
   onViewDetails: () => void
   onEditOrganization: () => void
   onToggleStatus: () => void
   onDeleteOrganization: () => void
   onManagePermissions: () => void
 }) {
-  const totalOrgUsers = subAdmins.reduce((acc, s) => acc + (userCountBySub[s.id] ?? 0), 0)
+  const [showAllPermissions, setShowAllPermissions] = useState(false)
+  const totalOrgUsers = managers.reduce((acc, m) => acc + (userCountBySub[m.id] ?? 0), 0)
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 hover:shadow-lg transition-shadow duration-200">
+    <div className="bg-white rounded-lg border border-neutral-200 hover:shadow-lg transition-shadow duration-200">
       {/* Header */}
-      <div className="p-6 border-b border-gray-100">
+      <div className="p-6 border-b border-neutral-100">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${org.status === 'active' ? 'bg-green-100' : 'bg-red-100'
+            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${org.status === 'active' ? 'bg-success-light' : 'bg-error-light'
               }`}>
-              <i className={`fas ${org.status === 'active' ? 'fa-check text-green-600' : 'fa-pause text-red-600'}`}></i>
+              <i className={`fas ${org.status === 'active' ? 'fa-check text-success' : 'fa-pause text-error'}`}></i>
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900">{org.name}</h3>
-              <p className="text-sm text-gray-500">{org.email}</p>
+              <h3 className="font-semibold text-neutral-900">{org.name}</h3>
+              <p className="text-sm text-neutral-500">{org.email}</p>
             </div>
           </div>
           <span className={`px-2 py-1 rounded-full text-xs font-medium ${org.status === 'active'
-            ? 'bg-green-100 text-green-800'
-            : 'bg-red-100 text-red-800'
+            ? 'bg-success-light text-success-dark'
+            : 'bg-error-light text-error-dark'
             }`}>
             {org.status === 'active' ? 'Active' : 'Suspended'}
           </span>
@@ -903,33 +899,64 @@ function OrganizationBox({
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4 mb-6">
           <div className="text-center">
-            <div className="text-2xl font-bold text-gray-900">{subAdmins.length}</div>
-            <div className="text-sm text-gray-500">Sub Admins</div>
+            <button
+              onClick={() => navigate(`/organizations/${org.id}`)}
+              className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
+              title="View managers for this organization"
+            >
+              {managers.length}
+            </button>
+            <div className="text-sm text-neutral-500">Managers</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-gray-900">{totalOrgUsers}</div>
-            <div className="text-sm text-gray-500">Users</div>
+            <button
+              onClick={() => navigate(`/organizations/${org.id}`)}
+              className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
+              title="View agents for this organization"
+            >
+              {totalOrgUsers}
+            </button>
+            <div className="text-sm text-neutral-500">Agents</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-gray-900">{leadsCount}</div>
-            <div className="text-sm text-gray-500">Total Leads</div>
+            <button
+              onClick={() => navigate(`/leads?organization=${org.id}`)}
+              className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
+              title="View leads for this organization"
+            >
+              {leadsCount}
+            </button>
+            <div className="text-sm text-neutral-500">Total Leads</div>
           </div>
         </div>
 
         {/* Permissions */}
-        {org.permissions && (org.permissions as SuperAdminPermission[]).length > 0 && (
+        {org.permissions && (org.permissions as OrganizationPermission[]).length > 0 && (
           <div className="mb-6">
-            <h4 className="text-sm font-medium text-gray-700 mb-2">Permissions</h4>
+            <h4 className="text-sm font-medium text-neutral-700 mb-2">Permissions</h4>
             <div className="flex flex-wrap gap-1">
-              {(org.permissions as SuperAdminPermission[]).slice(0, 2).map((permission, index) => (
-                <span key={index} className="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded">
-                  {permission.replace(/_/g, ' ')}
-                </span>
-              ))}
-              {(org.permissions as SuperAdminPermission[]).length > 2 && (
-                <span className="px-2 py-1 bg-gray-50 text-gray-600 text-xs rounded">
-                  +{(org.permissions as SuperAdminPermission[]).length - 2} more
-                </span>
+              {(org.permissions as OrganizationPermission[])
+                .slice(0, showAllPermissions ? undefined : 2)
+                .map((permission, index) => (
+                  <span key={index} className="px-2 py-1 bg-primary-100 text-primary-700 text-xs rounded">
+                    {permission.replace(/_/g, ' ')}
+                  </span>
+                ))}
+              {(org.permissions as OrganizationPermission[]).length > 2 && !showAllPermissions && (
+                <button
+                  onClick={() => setShowAllPermissions(true)}
+                  className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
+                >
+                  +{(org.permissions as OrganizationPermission[]).length - 2} more
+                </button>
+              )}
+              {showAllPermissions && (org.permissions as OrganizationPermission[]).length > 2 && (
+                <button
+                  onClick={() => setShowAllPermissions(false)}
+                  className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
+                >
+                  Show less
+                </button>
               )}
             </div>
           </div>
@@ -939,23 +966,23 @@ function OrganizationBox({
         <div className="flex space-x-2">
           <button
             onClick={() => onManagePermissions()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 rounded-md hover:bg-blue-100 transition-colors"
+            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-cog mr-1"></i>
             Permissions
           </button>
           <button
             onClick={() => onEditOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-indigo-600 bg-indigo-50 rounded-md hover:bg-indigo-100 transition-colors"
+            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-edit mr-1"></i>
             Edit
           </button>
           <button
             onClick={() => onToggleStatus()}
-            className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors ${org.status === 'active'
-              ? 'text-orange-600 bg-orange-50 hover:bg-orange-100'
-              : 'text-green-600 bg-green-50 hover:bg-green-100'
+            className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${org.status === 'active'
+              ? 'text-warning bg-warning-light hover:bg-warning-light'
+              : 'text-success bg-success-light hover:bg-success-light'
               }`}
           >
             <i className={`fas ${org.status === 'active' ? 'fa-pause' : 'fa-play'} mr-1`}></i>
@@ -966,14 +993,14 @@ function OrganizationBox({
         <div className="flex space-x-2 mt-2">
           <button
             onClick={() => onViewDetails()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-purple-600 bg-purple-50 rounded-md hover:bg-purple-100 transition-colors"
+            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-eye mr-1"></i>
             View Details
           </button>
           <button
             onClick={() => onDeleteOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-red-600 bg-red-50 rounded-md hover:bg-red-100 transition-colors"
+            className="flex-1 px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
           >
             <i className="fas fa-trash mr-1"></i>
             Delete
@@ -984,8 +1011,8 @@ function OrganizationBox({
   )
 }
 
-// Create Sub Admin Modal Component
-function CreateSubAdminModal({
+// Create Manager Modal Component
+function CreateManagerModal({
   organization,
   onClose,
   onCreate
@@ -1041,7 +1068,7 @@ function CreateSubAdminModal({
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1051,7 +1078,7 @@ function CreateSubAdminModal({
       {/* Modal */}
       <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden transform transition-all">
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-green-600 to-green-700 px-3 sm:px-6 py-3 sm:py-5">
+        <div className="bg-gradient-to-r from-success to-success-light px-3 sm:px-6 py-3 sm:py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 sm:space-x-4">
               <div className="flex h-8 w-8 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20">
@@ -1060,13 +1087,13 @@ function CreateSubAdminModal({
                 </svg>
               </div>
               <div className="flex-1 min-w-0">
-                <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create Sub Admin</h2>
-                <p className="text-green-100 text-xs sm:text-sm mt-1 truncate">for {organization.name}</p>
+                <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create Manager</h2>
+                <p className="text-success-light text-xs sm:text-sm mt-1 truncate">for {organization.name}</p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0"
+              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0 cursor-pointer"
               aria-label="Close modal"
             >
               <svg className="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1079,25 +1106,25 @@ function CreateSubAdminModal({
         {/* Modal Content */}
         <form onSubmit={handleSubmit} className="p-3 sm:p-6">
           <div className="space-y-4 sm:space-y-6">
-            {/* Sub Admin Name */}
+            {/* Manager Name */}
             <div>
-              <label htmlFor="name" className="block text-sm font-semibold text-gray-900 mb-2">
-                Sub Admin Name
+              <label htmlFor="name" className="block text-sm font-semibold text-neutral-900 mb-2">
+                Manager Name
               </label>
               <input
                 type="text"
                 id="name"
                 value={formData.name}
                 onChange={(e) => handleInputChange('name', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
-                placeholder="Enter sub admin name"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
+                placeholder="Enter manager name"
                 required
               />
             </div>
 
             {/* Email */}
             <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-gray-900 mb-2">
+              <label htmlFor="email" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Email Address
               </label>
               <input
@@ -1105,7 +1132,7 @@ function CreateSubAdminModal({
                 id="email"
                 value={formData.email}
                 onChange={(e) => handleInputChange('email', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
                 placeholder="Enter email address"
                 required
               />
@@ -1113,7 +1140,7 @@ function CreateSubAdminModal({
 
             {/* Password */}
             <div>
-              <label htmlFor="password" className="block text-sm font-semibold text-gray-900 mb-2">
+              <label htmlFor="password" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Password
               </label>
               <input
@@ -1121,29 +1148,29 @@ function CreateSubAdminModal({
                 id="password"
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
                 placeholder="Enter Password"
                 required
                 minLength={6}
               />
-              <p className="text-xs text-gray-500 mt-1">Minimum 6 characters. User should change this on first login.</p>
+              <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
             </div>
 
             {/* Organization Info */}
-            <div className="bg-gray-50 p-3 sm:p-4 rounded-lg sm:rounded-xl">
-              <h4 className="text-sm font-semibold text-gray-900 mb-2">Organization Information</h4>
-              <div className="space-y-2 text-xs sm:text-sm text-gray-600">
+            <div className="bg-neutral-50 p-3 sm:p-4 rounded-lg sm:rounded-xl">
+              <h4 className="text-sm font-semibold text-neutral-900 mb-2">Organization Information</h4>
+              <div className="space-y-2 text-xs sm:text-sm text-neutral-600">
                 <div className="flex justify-between">
                   <span>Organization:</span>
                   <span className="font-medium">{organization.name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Super Admin:</span>
+                  <span>Organization:</span>
                   <span className="font-medium">{organization.email}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Role:</span>
-                  <span className="font-medium">Sub Admin</span>
+                  <span className="font-medium">Manager</span>
                 </div>
               </div>
             </div>
@@ -1151,20 +1178,20 @@ function CreateSubAdminModal({
         </form>
 
         {/* Modal Footer */}
-        <div className="bg-gray-50 px-3 sm:px-6 py-3 sm:py-5 border-t border-gray-200">
+        <div className="bg-neutral-50 px-3 sm:px-6 py-3 sm:py-5 border-t border-neutral-200">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-3 sm:space-y-0">
-            <div className="text-xs sm:text-sm text-gray-600 flex items-center">
+            <div className="text-xs sm:text-sm text-neutral-600 flex items-center">
               <svg className="h-4 w-4 mr-2 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <span className="hidden sm:inline">Sub admin will be created with active status</span>
-              <span className="sm:hidden">Sub admin will be active</span>
+              <span className="hidden sm:inline">Manager will be created with active status</span>
+              <span className="sm:hidden">Manager will be active</span>
             </div>
             <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-all duration-200 hover:shadow-md"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-neutral-700 bg-white border border-neutral-300 rounded-lg sm:rounded-xl hover:bg-neutral-50 transition-all duration-200 hover:shadow-md"
                 disabled={loading}
               >
                 <svg className="h-4 w-4 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1176,7 +1203,7 @@ function CreateSubAdminModal({
                 type="submit"
                 onClick={handleSubmit}
                 disabled={loading}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-green-600 to-green-700 rounded-lg sm:rounded-xl hover:from-green-700 hover:to-green-800 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-success to-success-light rounded-lg sm:rounded-xl hover:from-success-light hover:to-success transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <>
@@ -1190,7 +1217,7 @@ function CreateSubAdminModal({
                     <svg className="h-4 w-4 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                     </svg>
-                    Create Sub Admin
+                    Create Manager
                   </>
                 )}
               </button>
@@ -1202,17 +1229,17 @@ function CreateSubAdminModal({
   )
 }
 
-// Create User Modal Component
-function CreateUserModal({
-  subAdmin,
+// Create Agent Modal Component
+function CreateAgentModal({
+  manager,
   organizationId,
   onClose,
   onCreate
 }: {
-  subAdmin: CrmUserProfile
+  manager: CrmUserProfile
   organizationId: string
   onClose: () => void
-  onCreate: (data: { name: string; email: string; password: string }, subAdminId: string, organizationId: string) => void
+  onCreate: (data: { name: string; email: string; password: string }, managerId: string, organizationId: string) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -1226,7 +1253,7 @@ function CreateUserModal({
     setLoading(true)
 
     try {
-      await onCreate(formData, subAdmin.id, organizationId)
+      await onCreate(formData, manager.id, organizationId)
     } finally {
       setLoading(false)
     }
@@ -1261,7 +1288,7 @@ function CreateUserModal({
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1271,7 +1298,7 @@ function CreateUserModal({
       {/* Modal */}
       <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden transform transition-all">
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-3 sm:px-6 py-3 sm:py-5">
+        <div className="bg-gradient-primary px-3 sm:px-6 py-3 sm:py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 sm:space-x-4">
               <div className="flex h-8 w-8 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20">
@@ -1280,13 +1307,13 @@ function CreateUserModal({
                 </svg>
               </div>
               <div className="flex-1 min-w-0">
-                <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create User</h2>
-                <p className="text-blue-100 text-xs sm:text-sm mt-1 truncate">under {subAdmin.name}</p>
+                <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create Agent</h2>
+                <p className="text-primary-light text-xs sm:text-sm mt-1 truncate">under {manager.name}</p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0"
+              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0 cursor-pointer"
               aria-label="Close modal"
             >
               <svg className="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1299,25 +1326,25 @@ function CreateUserModal({
         {/* Modal Content */}
         <form onSubmit={handleSubmit} className="p-3 sm:p-6">
           <div className="space-y-4 sm:space-y-6">
-            {/* User Name */}
+            {/* Agent Name */}
             <div>
-              <label htmlFor="name" className="block text-sm font-semibold text-gray-900 mb-2">
-                User Name
+              <label htmlFor="name" className="block text-sm font-semibold text-neutral-900 mb-2">
+                Agent Name
               </label>
               <input
                 type="text"
                 id="name"
                 value={formData.name}
                 onChange={(e) => handleInputChange('name', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
-                placeholder="Enter user name"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                placeholder="Enter agent name"
                 required
               />
             </div>
 
             {/* Email */}
             <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-gray-900 mb-2">
+              <label htmlFor="email" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Email Address
               </label>
               <input
@@ -1325,7 +1352,7 @@ function CreateUserModal({
                 id="email"
                 value={formData.email}
                 onChange={(e) => handleInputChange('email', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 placeholder="Enter email address"
                 required
               />
@@ -1333,7 +1360,7 @@ function CreateUserModal({
 
             {/* Password */}
             <div>
-              <label htmlFor="password" className="block text-sm font-semibold text-gray-900 mb-2">
+              <label htmlFor="password" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Password
               </label>
               <input
@@ -1341,29 +1368,29 @@ function CreateUserModal({
                 id="password"
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 placeholder="Enter Password"
                 required
                 minLength={6}
               />
-              <p className="text-xs text-gray-500 mt-1">Minimum 6 characters. User should change this on first login.</p>
+              <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
             </div>
 
-            {/* Sub Admin Info */}
-            <div className="bg-gray-50 p-3 sm:p-4 rounded-lg sm:rounded-xl">
-              <h4 className="text-sm font-semibold text-gray-900 mb-2">Assignment Information</h4>
-              <div className="space-y-2 text-xs sm:text-sm text-gray-600">
+            {/* Manager Info */}
+            <div className="bg-neutral-50 p-3 sm:p-4 rounded-lg sm:rounded-xl">
+              <h4 className="text-sm font-semibold text-neutral-900 mb-2">Assignment Information</h4>
+              <div className="space-y-2 text-xs sm:text-sm text-neutral-600">
                 <div className="flex justify-between">
-                  <span>Sub Admin:</span>
-                  <span className="font-medium">{subAdmin.name}</span>
+                  <span>Manager:</span>
+                  <span className="font-medium">{manager.name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Sub Admin Email:</span>
-                  <span className="font-medium">{subAdmin.email}</span>
+                  <span>Manager Email:</span>
+                  <span className="font-medium">{manager.email}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Role:</span>
-                  <span className="font-medium">User</span>
+                  <span className="font-medium">Agent</span>
                 </div>
               </div>
             </div>
@@ -1371,20 +1398,20 @@ function CreateUserModal({
         </form>
 
         {/* Modal Footer */}
-        <div className="bg-gray-50 px-3 sm:px-6 py-3 sm:py-5 border-t border-gray-200">
+        <div className="bg-neutral-50 px-3 sm:px-6 py-3 sm:py-5 border-t border-neutral-200">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-3 sm:space-y-0">
-            <div className="text-xs sm:text-sm text-gray-600 flex items-center">
+            <div className="text-xs sm:text-sm text-neutral-600 flex items-center">
               <svg className="h-4 w-4 mr-2 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <span className="hidden sm:inline">User will be created with active status</span>
-              <span className="sm:hidden">User will be active</span>
+              <span className="hidden sm:inline">Agent will be created with active status</span>
+              <span className="sm:hidden">Agent will be active</span>
             </div>
             <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-all duration-200 hover:shadow-md"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-neutral-700 bg-white border border-neutral-300 rounded-lg sm:rounded-xl hover:bg-neutral-50 transition-all duration-200 hover:shadow-md"
                 disabled={loading}
               >
                 <svg className="h-4 w-4 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1396,7 +1423,7 @@ function CreateUserModal({
                 type="submit"
                 onClick={handleSubmit}
                 disabled={loading}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg sm:rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-primary rounded-lg sm:rounded-xl hover:bg-primary-dark transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <>
@@ -1410,7 +1437,7 @@ function CreateUserModal({
                     <svg className="h-4 w-4 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                     </svg>
-                    Create User
+                    Create Agent
                   </>
                 )}
               </button>
@@ -1424,19 +1451,19 @@ function CreateUserModal({
 
 // Permission Management Modal Component
 function PermissionManagementModal({
-  superAdmin,
+  organization,
   onClose,
   onUpdatePermissions
 }: {
-  superAdmin: CrmUserProfile
+  organization: CrmUserProfile
   onClose: () => void
-  onUpdatePermissions: (superAdminId: string, permissions: SuperAdminPermission[]) => void
+  onUpdatePermissions: (organizationId: string, permissions: OrganizationPermission[]) => void
 }) {
-  const [selectedPermissions, setSelectedPermissions] = useState<SuperAdminPermission[]>(
-    (superAdmin.permissions as SuperAdminPermission[]) || []
+  const [selectedPermissions, setSelectedPermissions] = useState<OrganizationPermission[]>(
+    (organization.permissions as OrganizationPermission[]) || []
   )
 
-  const handlePermissionToggle = (permission: SuperAdminPermission) => {
+  const handlePermissionToggle = (permission: OrganizationPermission) => {
     setSelectedPermissions(prev =>
       prev.includes(permission)
         ? prev.filter(p => p !== permission)
@@ -1445,7 +1472,7 @@ function PermissionManagementModal({
   }
 
   const handleSave = async () => {
-    await onUpdatePermissions(superAdmin.id, selectedPermissions)
+    await onUpdatePermissions(organization.id, selectedPermissions)
     onClose()
   }
 
@@ -1455,7 +1482,7 @@ function PermissionManagementModal({
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1463,17 +1490,17 @@ function PermissionManagementModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white">
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Permissions</h2>
-              <p className="text-blue-100">{superAdmin.name}</p>
+              <p className="text-primary-light">{organization.name}</p>
             </div>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-neutral-200 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1481,22 +1508,22 @@ function PermissionManagementModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-4">
             {Object.entries(PERMISSION_DESCRIPTIONS).map(([permission, description]) => (
-              <div key={permission} className="flex items-start space-x-3 p-4 border border-gray-200 rounded-lg">
+              <div key={permission} className="flex items-start space-x-3 p-4 border border-neutral-200 rounded-lg">
                 <input
                   type="checkbox"
                   id={permission}
-                  checked={selectedPermissions.includes(permission as SuperAdminPermission)}
-                  onChange={() => handlePermissionToggle(permission as SuperAdminPermission)}
-                  className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  checked={selectedPermissions.includes(permission as OrganizationPermission)}
+                  onChange={() => handlePermissionToggle(permission as OrganizationPermission)}
+                  className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded"
                 />
                 <div className="flex-1">
-                  <label htmlFor={permission} className="text-sm font-medium text-gray-900 cursor-pointer">
-                    {permission.replace(/_/g, " ").replace(/\w/g, l => l.toUpperCase())}
+                  <label htmlFor={permission} className="text-sm font-medium text-neutral-900 cursor-pointer">
+                    {permission.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
                   </label>
-                  <p className="text-sm text-gray-500 mt-1">{description}</p>
+                  <p className="text-sm text-neutral-500 mt-1">{description}</p>
                 </div>
               </div>
             ))}
@@ -1504,16 +1531,16 @@ function PermissionManagementModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end space-x-3">
+        <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+            className="px-4 py-2 bg-neutral-600 text-white text-sm font-medium rounded-md hover:bg-neutral-700 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
-            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
+            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors cursor-pointer"
           >
             Save Permissions
           </button>
@@ -1525,18 +1552,18 @@ function PermissionManagementModal({
 
 // Edit Organization Modal Component
 function EditOrganizationModal({
-  superAdmin,
+  organization,
   onClose,
   onUpdate
 }: {
-  superAdmin: CrmUserProfile
+  organization: CrmUserProfile
   onClose: () => void
   onUpdate: (data: { name: string; email: string; status: string }) => void
 }) {
   const [formData, setFormData] = useState({
-    name: superAdmin.name,
-    email: superAdmin.email,
-    status: superAdmin.status
+    name: organization.name,
+    email: organization.email,
+    status: organization.status
   })
   const [loading, setLoading] = useState(false)
 
@@ -1562,7 +1589,7 @@ function EditOrganizationModal({
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -1572,12 +1599,12 @@ function EditOrganizationModal({
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-to-r from-indigo-600 to-indigo-700 px-6 py-4 text-white">
+        <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Organization</h2>
             <button
               onClick={onClose}
-              className="text-white hover:text-gray-200 transition-colors"
+              className="text-white hover:text-neutral-200 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
             </button>
@@ -1587,39 +1614,39 @@ function EditOrganizationModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-700 mb-1">
               Organization Name
             </label>
             <input
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-700 mb-1">
               Email
             </label>
             <input
               type="email"
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-neutral-700 mb-1">
               Status
             </label>
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -1631,14 +1658,14 @@ function EditOrganizationModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700 transition-colors"
+              className="px-4 py-2 bg-neutral-600 text-white text-sm font-medium rounded-md hover:bg-neutral-700 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors disabled:opacity-50 cursor-pointer"
             >
               {loading ? "Saving..." : "Save Changes"}
             </button>

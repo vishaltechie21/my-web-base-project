@@ -36,7 +36,7 @@ export default function LeadProfile() {
                 } else {
                     setLead(data)
                 }
-            } catch (err) {
+            } catch {
                 setError('Failed to fetch lead data')
             } finally {
                 setLoading(false)
@@ -56,15 +56,15 @@ export default function LeadProfile() {
     const getStatusColor = (status: string | null) => {
         switch (status) {
             case 'Qualified':
-                return 'bg-green-50 text-green-700 border-green-200'
+                return 'bg-success-light text-success-dark border-success-light'
             case 'Contacted':
-                return 'bg-blue-50 text-blue-700 border-blue-200'
+                return 'bg-primary-100 text-primary-dark border-primary-100'
             case 'Attempted to Contact':
-                return 'bg-yellow-50 text-yellow-700 border-yellow-200'
+                return 'bg-warning-light text-warning-dark border-warning-light'
             case 'Not Contacted':
-                return 'bg-gray-50 text-gray-700 border-gray-200'
+                return 'bg-neutral-50 text-neutral-700 border-neutral-200'
             default:
-                return 'bg-red-50 text-red-700 border-red-200'
+                return 'bg-error-light text-error-dark border-error-light'
         }
     }
 
@@ -122,7 +122,7 @@ export default function LeadProfile() {
                     company: formData.company,
                     email: formData.email,
                     phone: formData.phone,
-                    lead_source: formData.lead_source,
+                    // lead_source: formData.lead_source, // Removed - lead source is read-only
                     status: formData.status,
                     industry: formData.industry,
                     title: formData.title,
@@ -174,20 +174,20 @@ export default function LeadProfile() {
         if (isEditing) {
             return (
                 <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">{label}</label>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
                         type={type}
                         value={formData[fieldName] as string || ''}
                         onChange={(e) => setFormData(prev => ({ ...prev, [fieldName]: e.target.value }))}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                     />
                 </div>
             )
         }
         return (
             <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">{label}</label>
-                <p className="text-gray-900">{value ?? '-'}</p>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                <p className="text-neutral-900">{value ?? '-'}</p>
             </div>
         )
     }
@@ -200,7 +200,7 @@ export default function LeadProfile() {
                     <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
                         <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
                     </div>
-                    <p className="text-gray-600 text-lg">Loading lead details...</p>
+                    <p className="text-neutral-600 text-lg">Loading lead details...</p>
                 </div>
             </div>
         )
@@ -209,12 +209,12 @@ export default function LeadProfile() {
     if (error || !lead) {
         return (
             <div className="mx-auto w-full max-w-7xl">
-                <div className="p-6 bg-red-50 border border-red-200 rounded-lg m-6">
+                <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
                     <div className="flex items-center">
-                        <i className="fas fa-exclamation-triangle text-red-500 mr-3"></i>
+                        <i className="fas fa-exclamation-triangle text-error mr-3"></i>
                         <div>
-                            <h3 className="text-red-800 font-semibold">Error Loading Lead</h3>
-                            <p className="text-red-700">{error || 'Lead not found'}</p>
+                            <h3 className="text-error-dark font-semibold">Error Loading Lead</h3>
+                            <p className="text-error">{error || 'Lead not found'}</p>
                         </div>
                     </div>
                 </div>
@@ -230,13 +230,13 @@ export default function LeadProfile() {
                     <div className="flex items-center">
                         <button
                             onClick={() => navigate('/leads')}
-                            className="mr-4 p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors duration-200"
+                            className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
                         </button>
                         <div>
-                            <h1 className="text-4xl font-bold text-gray-800 mb-2">Lead Profile</h1>
-                            <p className="text-gray-600 text-lg">
+                            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Lead Profile</h1>
+                            <p className="text-neutral-600 text-lg">
                                 Lead Details & Information
                             </p>
                         </div>
@@ -256,7 +256,7 @@ export default function LeadProfile() {
                 <div className="lg:col-span-2 space-y-6">
                     {/* Personal Information */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-user mr-3 text-primary"></i>
                             Personal Information
                         </h2>
@@ -265,11 +265,11 @@ export default function LeadProfile() {
                             {isEditing ? (
                                 <>
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">Salutation</label>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Salutation</label>
                                         <select
                                             value={formData.salutation || ''}
                                             onChange={(e) => setFormData(prev => ({ ...prev, salutation: e.target.value }))}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                         >
                                             <option value="">Select Salutation</option>
                                             <option value="Mr.">Mr.</option>
@@ -280,7 +280,7 @@ export default function LeadProfile() {
                                         </select>
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">First Name</label>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">First Name</label>
                                         <input
                                             type="text"
                                             value={formData.first_name || ''}
@@ -292,11 +292,11 @@ export default function LeadProfile() {
                                                     full_name: `${firstName} ${prev.last_name || ''}`.trim()
                                                 }))
                                             }}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">Last Name</label>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Last Name</label>
                                         <input
                                             type="text"
                                             value={formData.last_name || ''}
@@ -308,14 +308,14 @@ export default function LeadProfile() {
                                                     full_name: `${prev.first_name || ''} ${lastName}`.trim()
                                                 }))
                                             }}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                         />
                                     </div>
                                 </>
                             ) : (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Full Name</label>
-                                    <p className="text-gray-900 font-semibold">
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Full Name</label>
+                                    <p className="text-neutral-900 font-semibold">
                                         {lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '-')}
                                     </p>
                                 </div>
@@ -332,7 +332,7 @@ export default function LeadProfile() {
 
                     {/* Company Information */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-building mr-3 text-primary"></i>
                             Company Information
                         </h2>
@@ -346,7 +346,7 @@ export default function LeadProfile() {
 
                     {/* Address Information */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
                             Address Information
                         </h2>
@@ -363,7 +363,7 @@ export default function LeadProfile() {
 
                     {/* Social Media & Communication */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-share-alt mr-3 text-primary"></i>
                             Social Media & Communication
                         </h2>
@@ -373,11 +373,11 @@ export default function LeadProfile() {
                             {/* Email Opt Out - Special handling for boolean */}
                             {isEditing ? (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Email Opt Out</label>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Email Opt Out</label>
                                     <select
                                         value={formData.email_opt_out ? 'true' : 'false'}
                                         onChange={(e) => setFormData(prev => ({ ...prev, email_opt_out: e.target.value === 'true' }))}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                     >
                                         <option value="false">Subscribed</option>
                                         <option value="true">Opted Out</option>
@@ -385,9 +385,9 @@ export default function LeadProfile() {
                                 </div>
                             ) : (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Email Opt Out</label>
-                                    <p className="text-gray-900">
-                                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.email_opt_out ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Email Opt Out</label>
+                                    <p className="text-neutral-900">
+                                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.email_opt_out ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
                                             <i className={`fas ${lead.email_opt_out ? 'fa-times' : 'fa-check'} mr-1`}></i>
                                             {lead.email_opt_out ? 'Opted Out' : 'Subscribed'}
                                         </span>
@@ -402,49 +402,35 @@ export default function LeadProfile() {
                 <div className="space-y-6">
                     {/* Lead Details */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-info-circle mr-3 text-primary"></i>
                             Lead Details
                         </h2>
                         <div className="space-y-4">
-                            {/* Lead Source - Special handling for dropdown */}
-                            {isEditing ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Lead Source</label>
-                                    <select
-                                        value={formData.lead_source || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, lead_source: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                    >
-                                        <option value="">Select Source</option>
-                                        <option value="Google Ads">Google Ads</option>
-                                        <option value="Facebook Ads">Facebook Ads</option>
-                                        <option value="LinkedIn Ads">LinkedIn Ads</option>
-                                        <option value="X Ads">X Ads</option>
-                                        <option value="Website">Website</option>
-                                        <option value="Referral">Referral</option>
-                                        <option value="Cold Call">Cold Call</option>
-                                        <option value="Email">Email</option>
-                                        <option value="Other">Other</option>
-                                    </select>
-                                </div>
-                            ) : (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Lead Source</label>
+                            {/* Lead Source - Read-only field */}
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Lead Source</label>
+                                <div className="flex items-center">
                                     <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
                                         {lead.lead_source ?? '-'}
                                     </span>
+                                    {isEditing && (
+                                        <span className="ml-2 text-xs text-neutral-500 flex items-center">
+                                            <i className="fas fa-lock mr-1"></i>
+                                            Read-only
+                                        </span>
+                                    )}
                                 </div>
-                            )}
+                            </div>
 
                             {/* Priority - Special handling for dropdown */}
                             {isEditing ? (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Priority</label>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
                                     <select
                                         value={formData.priority || 'Normal'}
                                         onChange={(e) => setFormData(prev => ({ ...prev, priority: e.target.value as 'High' | 'Normal' | 'Urgent' }))}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                     >
                                         <option value="Normal">Normal</option>
                                         <option value="High">High</option>
@@ -453,10 +439,10 @@ export default function LeadProfile() {
                                 </div>
                             ) : (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Priority</label>
-                                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${lead.priority === 'High' ? 'bg-red-100 text-red-800' :
-                                        lead.priority === 'Normal' ? 'bg-yellow-100 text-yellow-800' :
-                                            'bg-green-100 text-green-800'
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
+                                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${lead.priority === 'High' ? 'bg-error-light text-error-dark' :
+                                        lead.priority === 'Normal' ? 'bg-warning-light text-warning-dark' :
+                                            'bg-success-light text-success-dark'
                                         }`}>
                                         {lead.priority ?? 'Normal'}
                                     </span>
@@ -468,11 +454,11 @@ export default function LeadProfile() {
                             {/* Status - Special handling for dropdown */}
                             {isEditing ? (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Status</label>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
                                     <select
                                         value={formData.status || 'Not Contacted'}
                                         onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                     >
                                         <option value="Not Contacted">Not Contacted</option>
                                         <option value="Attempted to Contact">Attempted to Contact</option>
@@ -485,7 +471,7 @@ export default function LeadProfile() {
                                 </div>
                             ) : (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Status</label>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
                                     <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${getStatusColor(lead.status)}`}>
                                         <i className={`fas ${getStatusIcon(lead.status)} mr-1`}></i>
                                         {lead.status ?? 'Not Contacted'}
@@ -496,11 +482,11 @@ export default function LeadProfile() {
                             {/* Private - Special handling for boolean */}
                             {isEditing ? (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Private</label>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Private</label>
                                     <select
                                         value={formData.private ? 'true' : 'false'}
                                         onChange={(e) => setFormData(prev => ({ ...prev, private: e.target.value === 'true' }))}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                     >
                                         <option value="false">Public</option>
                                         <option value="true">Private</option>
@@ -508,8 +494,8 @@ export default function LeadProfile() {
                                 </div>
                             ) : (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-600 mb-1">Private</label>
-                                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.private ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Private</label>
+                                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.private ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
                                         <i className={`fas ${lead.private ? 'fa-lock' : 'fa-unlock'} mr-1`}></i>
                                         {lead.private ? 'Private' : 'Public'}
                                     </span>
@@ -520,14 +506,14 @@ export default function LeadProfile() {
 
                     {/* Timeline */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-clock mr-3 text-primary"></i>
                             Timeline
                         </h2>
                         <div className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-600 mb-1">Created</label>
-                                <p className="text-gray-900 flex items-center">
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Created</label>
+                                <p className="text-neutral-900 flex items-center">
                                     <i className="fas fa-calendar-plus mr-2 text-primary"></i>
                                     {formatDate(lead.created_at)}
                                 </p>
@@ -537,7 +523,7 @@ export default function LeadProfile() {
 
                     {/* Actions */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-cogs mr-3 text-primary"></i>
                             Actions
                         </h2>
@@ -546,13 +532,13 @@ export default function LeadProfile() {
                                 <>
                                     <button
                                         onClick={handleEditLead}
-                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-save mr-2"></i>
                                         Save Changes
                                     </button>
                                     <button
                                         onClick={handleCancelEdit}
-                                        className="w-full bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-neutral-600 text-white px-4 py-2 rounded-lg hover:bg-neutral-700 transition-colors duration-200 flex items-center justify-center">
                                         <i className="fas fa-times mr-2"></i>
                                         Cancel
                                     </button>
@@ -561,7 +547,7 @@ export default function LeadProfile() {
                                 <>
                                     <button
                                         onClick={handleEditLead}
-                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-edit mr-2"></i>
                                         Edit Lead
                                     </button>
@@ -574,7 +560,7 @@ export default function LeadProfile() {
                                                 alert('No phone number available for this lead');
                                             }
                                         }}
-                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-success text-white px-4 py-2 rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center justify-center">
                                         <i className="fab fa-whatsapp mr-2"></i>
                                         Whatsapp
                                     </button>
@@ -586,7 +572,7 @@ export default function LeadProfile() {
                                                 alert('No email address available for this lead');
                                             }
                                         }}
-                                        className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center">
                                         <i className="fas fa-envelope mr-2"></i>
                                         Send Email
                                     </button>

@@ -1,13 +1,13 @@
-export type CrmRole = 'administrator' | 'super_admin' | 'sub_admin' | 'user'
+export type CrmRole = 'administrator' | 'organization' | 'manager' | 'agent'
 
-export type SuperAdminPermission = 
+export type OrganizationPermission = 
   | 'block_unblock_users'
-  | 'block_unblock_sub_admins' 
+  | 'block_unblock_managers' 
   | 'assign_leads'
   | 'view_analytics'
   | 'export_data'
-  | 'manage_sub_admins'
-  | 'manage_users'
+  | 'manage_managers'
+  | 'manage_agents'
   | 'view_leads'
 
 export interface CrmUserProfile {
@@ -15,7 +15,7 @@ export interface CrmUserProfile {
   name: string
   email: string
   role: CrmRole
-  permissions: SuperAdminPermission[] | null
+  permissions: OrganizationPermission[] | null
   parent_id: string | null
   organization_id: string | null
   status: 'active' | 'inactive' | 'suspended'

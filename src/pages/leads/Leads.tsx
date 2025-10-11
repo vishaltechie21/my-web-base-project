@@ -1,27 +1,41 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 
-type LeadRow = Database['public']['Tables']['leads']['Row']
+type LeadRow = Database['public']['Tables']['leads']['Row'] & {
+  organization?: { name: string; email: string } | null;
+  assigned_user?: { name: string; email: string } | null;
+}
 
 export default function Leads() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const [rows, setRows] = useState<LeadRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [organizationFilter, setOrganizationFilter] = useState('all')
+  const [organizations, setOrganizations] = useState<{id: string, name: string}[]>([])
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
-  const [assignableUsers, setAssignableUsers] = useState<any[]>([])
+  const [assignableUsers, setAssignableUsers] = useState<{id: string, name: string, email: string, role: string}[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
 
   // Check if user has permission to view leads
-  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'super_admin'
+  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization'
+
+  // Handle URL parameters for organization filter
+  useEffect(() => {
+    const organizationParam = searchParams.get('organization')
+    if (organizationParam && profile?.role === 'administrator') {
+      setOrganizationFilter(organizationParam)
+    }
+  }, [searchParams, profile?.role])
 
   useEffect(() => {
     let isMounted = true
@@ -33,10 +47,42 @@ export default function Leads() {
       }
 
       setLoading(true)
-      const { data, error } = await supabase
+      
+      // Fetch leads with role-based filtering
+      let query = supabase
         .from('leads')
-        .select('*')
+        .select(`
+          *,
+          organization:users!leads_organization_id_fkey(name, email),
+          assigned_user:users!leads_assigned_to_fkey(name, email)
+        `)
         .order('created_at', { ascending: false })
+
+      // Apply role-based filtering
+      if (profile?.role === 'organization') {
+        // Organizations can only see their organization's leads
+        query = query.eq('organization_id', profile.id)
+      } else if (profile?.role === 'manager' || profile?.role === 'agent') {
+        // Managers and agents can only see their organization's leads
+        query = query.eq('organization_id', profile.organization_id)
+      }
+      // Administrators can see all leads (no additional filter)
+
+      const { data, error } = await query
+      
+      // Fetch organizations for filter (only for administrators)
+      if (profile?.role === 'administrator') {
+        const { data: orgData, error: orgError } = await supabase
+          .from('users')
+          .select('id, name')
+          .eq('role', 'organization')
+          .order('name')
+        
+        if (!orgError && orgData) {
+          setOrganizations(orgData)
+        }
+      }
+      
       if (!isMounted) return
       if (error) {
         setError(error.message)
@@ -47,9 +93,9 @@ export default function Leads() {
       setLoading(false)
     })()
     return () => { isMounted = false }
-  }, [canViewLeads])
+  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role])
 
-  // Fetch assignable users (sub_admins and users)
+  // Fetch assignable users (managers and agents)
   useEffect(() => {
     const fetchAssignableUsers = async () => {
       if (!canViewLeads) return
@@ -59,7 +105,7 @@ export default function Leads() {
         const { data, error } = await supabase
           .from('users')
           .select('id, name, email, role')
-          .in('role', ['sub_admin', 'user'])
+          .in('role', ['manager', 'agent'])
           .eq('status', 'active')
           .order('name')
 
@@ -85,7 +131,9 @@ export default function Leads() {
     
     const matchesStatus = statusFilter === 'all' || row.status === statusFilter
     
-    return matchesSearch && matchesStatus
+    const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
+    
+    return matchesSearch && matchesStatus && matchesOrganization
   })
 
   const handleRowClick = (leadId: string) => {
@@ -145,15 +193,15 @@ export default function Leads() {
   const getStatusColor = (status: string | null) => {
     switch (status) {
       case 'Qualified':
-        return 'bg-green-50 text-green-700 border-green-200'
+        return 'bg-success-light text-success-dark border-success-light'
       case 'Contacted':
-        return 'bg-blue-50 text-blue-700 border-blue-200'
+        return 'bg-primary-100 text-primary-dark border-primary-100'
       case 'Attempted to Contact':
-        return 'bg-yellow-50 text-yellow-700 border-yellow-200'
+        return 'bg-warning-light text-warning-dark border-warning-light'
       case 'Not Contacted':
-        return 'bg-gray-50 text-gray-700 border-gray-200'
+        return 'bg-neutral-50 text-neutral-700 border-neutral-200'
       default:
-        return 'bg-red-50 text-red-700 border-red-200'
+        return 'bg-error-light text-error-dark border-error-light'
     }
   }
 
@@ -181,31 +229,31 @@ export default function Leads() {
             <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
               <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Loading...</h3>
-            <p className="text-gray-600">Checking permissions...</p>
+            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Loading...</h3>
+            <p className="text-neutral-600">Checking permissions...</p>
           </div>
         </div>
       ) : !canViewLeads ? (
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center max-w-md">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-red-100 rounded-full mb-4">
-              <i className="fas fa-lock text-red-600 text-2xl"></i>
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
+              <i className="fas fa-lock text-error text-2xl"></i>
             </div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">Access Denied</h3>
-            <p className="text-gray-600 mb-4">
-              You don't have permission to view leads. Only administrators and super admins can access this section.
+            <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
+            <p className="text-neutral-600 mb-4">
+              You don't have permission to view leads. Only administrators and organizations can access this section.
             </p>
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <div className="bg-warning-light border border-warning-light rounded-lg p-4">
               <div className="flex items-center">
-                <i className="fas fa-info-circle text-yellow-600 mr-2"></i>
-                <p className="text-sm text-yellow-800">
+                <i className="fas fa-info-circle text-warning mr-2"></i>
+                <p className="text-sm text-warning-dark">
                   Your current role: <span className="font-semibold">{profile?.role || 'Unknown'}</span>
                 </p>
               </div>
             </div>
             <button
               onClick={() => navigate('/dashboard')}
-              className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200"
+              className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
             >
               <i className="fas fa-arrow-left mr-2"></i>
               Back to Dashboard
@@ -221,63 +269,65 @@ export default function Leads() {
             <i className="fas fa-users text-white text-xl"></i>
           </div>
           <div>
-            <h1 className="text-4xl font-bold text-gray-800 mb-2">Leads Management</h1>
-            <p className="text-gray-600 text-lg">
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Leads Management</h1>
+            <p className="text-neutral-600 text-lg">
               View and manage all your leads in one place
             </p>
           </div>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-users text-primary text-xl"></i>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Total Leads</p>
-                <p className="text-2xl font-bold text-gray-900">{rows.length}</p>
-              </div>
-            </div>
-          </div>
-          
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-check-circle text-green-600 text-xl"></i>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Qualified</p>
-                <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Qualified').length}</p>
+        {/* Stats Cards - Only show for organization members, not administrators */}
+        {profile?.role !== 'administrator' && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+            <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-users text-primary text-xl"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Total Leads</p>
+                  <p className="text-2xl font-bold text-neutral-900">{rows.length}</p>
+                </div>
               </div>
             </div>
-          </div>
+            
+            <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-success-light rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-check-circle text-success text-xl"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Qualified</p>
+                  <p className="text-2xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Qualified').length}</p>
+                </div>
+              </div>
+            </div>
 
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-phone text-blue-600 text-xl"></i>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Contacted</p>
-                <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Contacted').length}</p>
+            <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-phone text-primary text-xl"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Contacted</p>
+                  <p className="text-2xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Contacted').length}</p>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-clock text-yellow-600 text-xl"></i>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Pending</p>
-                <p className="text-2xl font-bold text-gray-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
+            <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-warning-light rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-clock text-warning text-xl"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Pending</p>
+                  <p className="text-2xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Filters */}
         <div className="bg-white p-6 rounded-lg shadow-lg border mb-6">
@@ -285,14 +335,14 @@ export default function Leads() {
             <div className="flex-1">
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <i className="fas fa-search text-gray-400"></i>
+                  <i className="fas fa-search text-neutral-400"></i>
                 </div>
                 <input
                   type="text"
                   placeholder="Search leads by name, email, or phone..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                  className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 />
               </div>
             </div>
@@ -300,7 +350,7 @@ export default function Leads() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               >
                 <option value="all">All Statuses</option>
                 <option value="Qualified">Qualified</option>
@@ -309,6 +359,20 @@ export default function Leads() {
                 <option value="Not Contacted">Not Contacted</option>
               </select>
             </div>
+            {profile?.role === 'administrator' && (
+              <div className="sm:w-48">
+                <select
+                  value={organizationFilter}
+                  onChange={(e) => setOrganizationFilter(e.target.value)}
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                >
+                  <option value="all">All Organizations</option>
+                  {organizations.map(org => (
+                    <option key={org.id} value={org.id}>{org.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -320,77 +384,84 @@ export default function Leads() {
             <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
               <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
             </div>
-            <p className="text-gray-600 text-lg">Loading leads...</p>
+            <p className="text-neutral-600 text-lg">Loading leads...</p>
           </div>
         ) : error ? (
-          <div className="p-6 bg-red-50 border border-red-200 rounded-lg m-6">
+          <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
             <div className="flex items-center">
-              <i className="fas fa-exclamation-triangle text-red-500 mr-3"></i>
+              <i className="fas fa-exclamation-triangle text-error mr-3"></i>
               <div>
-                <h3 className="text-red-800 font-semibold">Error Loading Leads</h3>
-                <p className="text-red-700">{error}</p>
+                <h3 className="text-error-dark font-semibold">Error Loading Leads</h3>
+                <p className="text-error">{error}</p>
               </div>
             </div>
           </div>
         ) : filteredRows.length === 0 ? (
           <div className="p-12 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
-              <i className="fas fa-users text-gray-400 text-2xl"></i>
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
+              <i className="fas fa-users text-neutral-400 text-2xl"></i>
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No leads found</h3>
-            <p className="text-gray-600 mb-4">
+            <h3 className="text-lg font-semibold text-neutral-900 mb-2">No leads found</h3>
+            <p className="text-neutral-600 mb-4">
               {searchTerm || statusFilter !== 'all' 
                 ? 'Try adjusting your search or filter criteria.'
                 : 'Get started by importing leads from your advertising platforms.'
               }
             </p>
-            {!searchTerm && statusFilter === 'all' && (
-              <button className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200">
-                <i className="fas fa-file-import mr-2"></i>
-                Import Leads
-              </button>
-            )}
+            {!searchTerm && statusFilter === 'all' && profile?.role !== 'administrator' && (
+  <button 
+    onClick={() => navigate('/leads/import')}
+    className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
+  >
+    <i className="fas fa-file-import mr-2"></i>
+    Import Leads
+  </button>
+)}
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-neutral-200">
+              <thead className="bg-neutral-50">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-user mr-2"></i>
                     Name
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-envelope mr-2"></i>
                     Email
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-phone mr-2"></i>
                     Phone
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                    <i className="fas fa-building mr-2"></i>
+                    Organization
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-source mr-2"></i>
                     Source
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-info-circle mr-2"></i>
                     Status
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-calendar mr-2"></i>
                     Created
                   </th>
-                  <th className="px-6 py-4 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-cog mr-2"></i>
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-neutral-200">
                 {filteredRows.map((row) => (
                   <tr 
                     key={row.id} 
-                    className="hover:bg-gray-50 transition-colors duration-200 cursor-pointer"
+                    className="hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
                     onClick={() => handleRowClick(row.id)}
                   >
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -399,14 +470,19 @@ export default function Leads() {
                           <i className="fas fa-user text-primary"></i>
                         </div>
                         <div>
-                          <div className="text-sm font-semibold text-gray-900">
+                          <div className="text-sm font-semibold text-neutral-900">
                             {row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.email ?? '-'}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{row.phone ?? '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">{row.email ?? '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="bg-primary-100 text-primary-dark px-2 py-1 rounded-full text-xs font-semibold">
+                        {row.organization?.name || 'Unassigned'}
+                      </span>
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold">
                         {row.lead_source ?? '-'}
@@ -418,20 +494,20 @@ export default function Leads() {
                         {row.status ?? 'Not Contacted'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
                       <div className="flex items-center">
                         <i className="fas fa-clock mr-2 text-primary"></i>
                         {new Date(row.created_at).toLocaleDateString()}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500 text-center">
                       <div className="flex items-center justify-center space-x-3">
                         <button
                           onClick={(e) => {
                             e.stopPropagation()
                             handleAssignLead(row)
                           }}
-                          className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 transition-colors duration-200 flex items-center"
+                          className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 transition-colors duration-200 flex items-center cursor-pointer"
                           title="Assign Lead"
                         >
                           <i className="fas fa-user-plus"></i>
@@ -476,7 +552,7 @@ function AssignLeadModal({
   onAssign 
 }: { 
   lead: LeadRow
-  assignableUsers: any[]
+  assignableUsers: {id: string, name: string, email: string, role: string}[]
   loadingUsers: boolean
   onClose: () => void
   onAssign: (userId: string, userName: string) => void
@@ -499,7 +575,7 @@ function AssignLeadModal({
       <div 
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{ 
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         onClick={onClose}
@@ -508,16 +584,16 @@ function AssignLeadModal({
       
       {/* Modal */}
       <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-blue-100 rounded-t-xl">
+        <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
           <div className="flex items-center">
-            <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center mr-3">
+            <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
               <i className="fas fa-user-plus text-white"></i>
             </div>
-            <h2 className="text-xl font-semibold text-gray-900">Assign Lead</h2>
+            <h2 className="text-xl font-semibold text-neutral-900">Assign Lead</h2>
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors duration-200 p-2 hover:bg-gray-100 rounded-lg"
+            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg"
           >
             <i className="fas fa-times text-xl"></i>
           </button>
@@ -525,39 +601,39 @@ function AssignLeadModal({
 
         <form onSubmit={handleSubmit} className="p-6">
           <div className="mb-6">
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">
+            <h3 className="text-lg font-semibold text-neutral-800 mb-2">
               Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
             </h3>
-            <p className="text-gray-600 text-sm">
-              Select a user or sub-admin to assign this lead to:
+            <p className="text-neutral-600 text-sm">
+              Select a user or manager to assign this lead to:
             </p>
           </div>
 
           <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
               Select User *
             </label>
             {loadingUsers ? (
-              <div className="flex items-center justify-center p-4 border border-gray-300 rounded-lg">
-                <i className="fas fa-spinner fa-spin text-blue-600 mr-2"></i>
-                <span className="text-gray-600">Loading users...</span>
+              <div className="flex items-center justify-center p-4 border border-neutral-300 rounded-lg">
+                <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
+                <span className="text-neutral-600">Loading agents...</span>
               </div>
             ) : assignableUsers.length === 0 ? (
-              <div className="p-4 border border-gray-300 rounded-lg text-center">
-                <i className="fas fa-users text-gray-400 text-2xl mb-2"></i>
-                <p className="text-gray-600">No users available for assignment</p>
+              <div className="p-4 border border-neutral-300 rounded-lg text-center">
+                <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
+                <p className="text-neutral-600">No agents available for assignment</p>
               </div>
             ) : (
               <select
                 value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
               >
                 <option value="">Select a user...</option>
                 {assignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>
-                    {user.name} ({user.email}) - {user.role === 'sub_admin' ? 'Sub Admin' : 'User'}
+                    {user.name} ({user.email}) - {user.role === 'manager' ? 'Manager' : 'Agent'}
                   </option>
                 ))}
               </select>
@@ -565,18 +641,18 @@ function AssignLeadModal({
           </div>
 
           {/* Form Actions */}
-          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200">
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-neutral-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors duration-200"
+              className="px-6 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 border border-neutral-300 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!selectedUserId || loadingUsers}
-              className="px-6 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-6 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <i className="fas fa-user-plus mr-2"></i>
               Assign Lead
