@@ -504,6 +504,54 @@ export default function LeadProfile() {
                         </div>
                     </div>
 
+                    {/* Site Visit - Only show if there's site visit data */}
+                    {(lead.date || lead.time || lead.number_of_visitor) && (
+                        <div className="bg-white rounded-lg shadow-lg border p-6">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-map-marked-alt mr-3 text-primary"></i>
+                                Site Visit
+                            </h2>
+                            <div className="space-y-4">
+                                {/* Site Visit Date */}
+                                {lead.date && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Visit Date</label>
+                                        <p className="text-neutral-900 flex items-center">
+                                            <i className="fas fa-calendar mr-2 text-primary"></i>
+                                            {new Date(lead.date).toLocaleDateString('en-US', {
+                                                year: 'numeric',
+                                                month: 'long',
+                                                day: 'numeric'
+                                            })}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Site Visit Time */}
+                                {lead.time && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Visit Time</label>
+                                        <p className="text-neutral-900 flex items-center">
+                                            <i className="fas fa-clock mr-2 text-primary"></i>
+                                            {lead.time}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Number of Visitors */}
+                                {lead.number_of_visitor && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Number of Visitors</label>
+                                        <p className="text-neutral-900 flex items-center">
+                                            <i className="fas fa-users mr-2 text-primary"></i>
+                                            {lead.number_of_visitor} {lead.number_of_visitor === 1 ? 'visitor' : 'visitors'}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     {/* Timeline */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
