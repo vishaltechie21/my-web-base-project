@@ -16,7 +16,7 @@ export default function Organizations() {
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showCreateManagerModal, setShowCreateManagerModal] = useState(false)
-  const [showCreateUserModal, setShowCreateUserModal] = useState(false)
+  const [showCreateAgentModal, setShowCreateAgentModal] = useState(false)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
   const [showPermissionModal, setShowPermissionModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
@@ -756,7 +756,7 @@ export default function Organizations() {
               }}
               onCreateUser={(manager) => {
                 setSelectedManager(manager)
-                setShowCreateUserModal(true)
+                setShowCreateAgentModal(true)
               }}
               onDeleteManager={handleDeleteManager}
               onDeleteAgent={handleDeleteAgent}
@@ -787,12 +787,12 @@ export default function Organizations() {
       )}
 
       {/* Create Agent Modal */}
-      {showCreateUserModal && selectedManager && (
-        <CreateUserModal
+      {showCreateAgentModal && selectedManager && (
+        <CreateAgentModal
           manager={selectedManager}
           organizationId={selectedManager.organization_id || ''}
           onClose={() => {
-            setShowCreateUserModal(false)
+            setShowCreateAgentModal(false)
             setSelectedManager(null)
           }}
           onCreate={handleCreateUser}
@@ -824,12 +824,12 @@ export default function Organizations() {
       )}
 
       {/* Create Agent Modal */}
-      {showCreateUserModal && selectedManager && selectedManager.organization_id && (
-        <CreateUserModal
+      {showCreateAgentModal && selectedManager && selectedManager.organization_id && (
+        <CreateAgentModal
           manager={selectedManager}
           organizationId={selectedManager.organization_id}
           onClose={() => {
-            setShowCreateUserModal(false)
+            setShowCreateAgentModal(false)
             setSelectedManager(null)
           }}
           onCreate={handleCreateUser}
@@ -1230,7 +1230,7 @@ function CreateManagerModal({
 }
 
 // Create Agent Modal Component
-function CreateUserModal({
+function CreateAgentModal({
   manager,
   organizationId,
   onClose,

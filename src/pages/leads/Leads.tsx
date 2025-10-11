@@ -60,7 +60,7 @@ export default function Leads() {
 
       // Apply role-based filtering
       if (profile?.role === 'organization') {
-        // Super admins can only see their organization's leads
+        // Organizations can only see their organization's leads
         query = query.eq('organization_id', profile.id)
       } else if (profile?.role === 'manager' || profile?.role === 'agent') {
         // Managers and agents can only see their organization's leads

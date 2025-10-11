@@ -834,13 +834,13 @@ export default function OrganizationDetails() {
 
       {/* Add Agent Modal */}
       {showAddAgentModal && selectedManagerForAgent && (
-        <AddUserModal
+        <AddAgentModal
           manager={selectedManagerForAgent}
           onClose={() => {
             setShowAddAgentModal(false)
             setSelectedManagerForAgent(null)
           }}
-          onCreateUser={handleCreateAgent}
+          onCreateAgent={handleCreateAgent}
         />
       )}
 
@@ -858,8 +858,8 @@ export default function OrganizationDetails() {
 
       {/* Edit Agent Modal */}
       {showEditAgentModal && selectedAgentForEdit && (
-        <EditUserModal
-          user={selectedAgentForEdit}
+        <EditAgentModal
+          agent={selectedAgentForEdit}
           onClose={() => {
             setShowEditAgentModal(false)
             setSelectedAgentForEdit(null)
@@ -1011,19 +1011,19 @@ function EditManagerModal({
 }
 
 // Edit Agent Modal Component
-function EditUserModal({
-  user,
+function EditAgentModal({
+  agent,
   onClose,
   onUpdate
 }: {
-  user: CrmUserProfile
+  agent: CrmUserProfile
   onClose: () => void
   onUpdate: (data: { name: string; email: string; status: string }) => void
 }) {
   const [formData, setFormData] = useState({
-    name: user.name,
-    email: user.email,
-    status: user.status
+    name: agent.name,
+    email: agent.email,
+    status: agent.status
   })
   const [loading, setLoading] = useState(false)
 
@@ -1135,15 +1135,15 @@ function EditUserModal({
   )
 }
 
-// Add User Modal Component
-function AddUserModal({
+// Add Agent Modal Component
+function AddAgentModal({
   manager,
   onClose,
-  onCreateUser
+  onCreateAgent
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateUser: (data: { name: string; email: string; password: string }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -1157,7 +1157,7 @@ function AddUserModal({
     setLoading(true)
 
     try {
-      await onCreateUser(formData)
+      await onCreateAgent(formData)
     } finally {
       setLoading(false)
     }
@@ -1186,8 +1186,8 @@ function AddUserModal({
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold">Add User</h2>
-              <p className="text-primary-light">Adding user under {manager.name}</p>
+              <h2 className="text-xl font-bold">Add Agent</h2>
+              <p className="text-primary-light">Adding agent under {manager.name}</p>
             </div>
             <button
               onClick={onClose}
