@@ -22,7 +22,7 @@ type ManagerPlan = {
 
 type PlannedUser = {
   id: string
-  subAdminId: string
+  managerId: string
   name: string
   email: string
   password?: string
@@ -124,7 +124,7 @@ export default function AddOrganization() {
           permissions: organization.permissions,
         })
       if (saErr) throw new Error(saErr.message)
-      // update super admin with password hash
+      // update organization with password hash
       {
         const orgPlain = organization.password || generateTempPassword()
         const orgHash = await hashPassword(orgPlain)
@@ -154,9 +154,9 @@ export default function AddOrganization() {
           await supabase.from('users').update({ password_hash: subHash }).eq('id', subId)
         }
 
-        // 3) Create users under sub admin. Prefer explicit planned users; else fallback to usersCount
+        // 3) Create users under manager. Prefer explicit planned users; else fallback to usersCount
         let usersCreated = 0
-        const explicit = plannedUsers.filter((u) => u.subAdminId === s.id)
+        const explicit = plannedUsers.filter((u) => u.managerId === s.id)
         if (explicit.length > 0) {
           for (const u of explicit) {
             const { error: userErr } = await supabase.from('users').insert({
@@ -554,10 +554,10 @@ export default function AddOrganization() {
                     desiredCount={s.usersCount}
                     subId={s.id}
                     onChange={(list) => setPlannedUsers((prev) => {
-                      const others = prev.filter(u => u.subAdminId !== s.id)
+                      const others = prev.filter(u => u.managerId !== s.id)
                       return [...others, ...list]
                     })}
-                    existing={plannedUsers.filter(u => u.subAdminId === s.id)}
+                    existing={plannedUsers.filter(u => u.managerId === s.id)}
                   />
                 </div>
               ))}
@@ -756,7 +756,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     if (limit > target.length) {
       const toAdd = limit - target.length
       for (let i = 0; i < toAdd; i++) {
-        target.push({ id: crypto.randomUUID(), subAdminId: subId, name: '', email: '', password: '' })
+        target.push({ id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '' })
       }
       if (toAdd > 0) onChange(target)
     } else if (limit < target.length) {
@@ -776,7 +776,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     const limit = Math.max(0, desiredCount)
     const current = (existing ?? []).length
     if (current >= limit) return
-    onChange([...(existing ?? []), { id: crypto.randomUUID(), subAdminId: subId, name: '', email: '', password: '' }])
+    onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '' }])
   }
 
   function removeRow(id: string): void {

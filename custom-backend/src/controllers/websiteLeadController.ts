@@ -56,7 +56,7 @@ export class WebsiteLeadController {
           area_in_yards: areaInYards,
           location: location,
           lead_source: lead_source ?? 'Website',
-          organization_id: organization.id, // Use the organization's super admin ID
+          organization_id: organization.id, // Use the organization's ID
           assigned_to: null,
         })
         .select()

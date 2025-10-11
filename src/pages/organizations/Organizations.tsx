@@ -152,7 +152,7 @@ export default function Organizations() {
   }
 
   // Create User
-  const handleCreateUser = async (userData: { name: string; email: string; password: string }, subAdminId: string, organizationId: string) => {
+  const handleCreateUser = async (userData: { name: string; email: string; password: string }, managerId: string, organizationId: string) => {
     try {
       // Hash the password using a simple hash function
       const hashedPassword = await hashPassword(userData.password)
@@ -163,7 +163,7 @@ export default function Organizations() {
           name: userData.name,
           email: userData.email,
           role: 'agent',
-          parent_id: subAdminId,
+          parent_id: managerId,
           organization_id: organizationId,
           status: 'active',
           password_hash: hashedPassword
@@ -226,14 +226,14 @@ export default function Organizations() {
       // Show loading
       Swal.fire({
         title: 'Deleting...',
-        text: 'Please wait while we delete the sub admin and all associated data.',
+        text: 'Please wait while we delete the manager and all associated data.',
         allowOutsideClick: false,
         didOpen: () => {
           Swal.showLoading()
         }
       })
 
-      // 1. Delete all users under this sub admin
+      // 1. Delete all users under this manager
       const { error: usersError } = await supabase
         .from('users')
         .delete()
@@ -339,21 +339,21 @@ export default function Organizations() {
   }
 
   // Organization Management Functions
-  const handleUpdatePermissions = async (superAdminId: string, permissions: OrganizationPermission[]) => {
+  const handleUpdatePermissions = async (organizationId: string, permissions: OrganizationPermission[]) => {
     try {
       const { error } = await supabase
         .from('users')
         .update({ permissions })
-        .eq('id', superAdminId)
+        .eq('id', organizationId)
 
       if (error) throw error
 
       // Update local state
       setOrganizations(prev =>
-        prev.map(sa =>
-          sa.id === superAdminId
-            ? { ...sa, permissions }
-            : sa
+        prev.map(org =>
+          org.id === organizationId
+            ? { ...org, permissions }
+            : org
         )
       )
 
@@ -802,7 +802,7 @@ export default function Organizations() {
       {/* Permission Management Modal */}
       {showPermissionModal && selectedOrganization && (
         <PermissionManagementModal
-          superAdmin={organizations.find(sa => sa.id === selectedOrganization)!}
+          organization={organizations.find(org => org.id === selectedOrganization)!}
           onClose={() => {
             setShowPermissionModal(false)
             setSelectedOrganization(null)
@@ -814,7 +814,7 @@ export default function Organizations() {
       {/* Edit Organization Modal */}
       {showEditModal && editingOrganization && (
         <EditOrganizationModal
-          superAdmin={editingOrganization}
+          organization={editingOrganization}
           onClose={() => {
             setShowEditModal(false)
             setEditingOrganization(null)
@@ -1451,16 +1451,16 @@ function CreateUserModal({
 
 // Permission Management Modal Component
 function PermissionManagementModal({
-  superAdmin,
+  organization,
   onClose,
   onUpdatePermissions
 }: {
-  superAdmin: CrmUserProfile
+  organization: CrmUserProfile
   onClose: () => void
-  onUpdatePermissions: (superAdminId: string, permissions: OrganizationPermission[]) => void
+  onUpdatePermissions: (organizationId: string, permissions: OrganizationPermission[]) => void
 }) {
   const [selectedPermissions, setSelectedPermissions] = useState<OrganizationPermission[]>(
-    (superAdmin.permissions as OrganizationPermission[]) || []
+    (organization.permissions as OrganizationPermission[]) || []
   )
 
   const handlePermissionToggle = (permission: OrganizationPermission) => {
@@ -1472,7 +1472,7 @@ function PermissionManagementModal({
   }
 
   const handleSave = async () => {
-    await onUpdatePermissions(superAdmin.id, selectedPermissions)
+    await onUpdatePermissions(organization.id, selectedPermissions)
     onClose()
   }
 
@@ -1496,7 +1496,7 @@ function PermissionManagementModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Permissions</h2>
-              <p className="text-primary-light">{superAdmin.name}</p>
+              <p className="text-primary-light">{organization.name}</p>
             </div>
             <button
               onClick={onClose}
@@ -1552,18 +1552,18 @@ function PermissionManagementModal({
 
 // Edit Organization Modal Component
 function EditOrganizationModal({
-  superAdmin,
+  organization,
   onClose,
   onUpdate
 }: {
-  superAdmin: CrmUserProfile
+  organization: CrmUserProfile
   onClose: () => void
   onUpdate: (data: { name: string; email: string; status: string }) => void
 }) {
   const [formData, setFormData] = useState({
-    name: superAdmin.name,
-    email: superAdmin.email,
-    status: superAdmin.status
+    name: organization.name,
+    email: organization.email,
+    status: organization.status
   })
   const [loading, setLoading] = useState(false)
 

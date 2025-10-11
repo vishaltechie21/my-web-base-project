@@ -171,7 +171,7 @@ export default function OrganizationDetails() {
       console.error('Error creating manager:', err)
       await Swal.fire({
         title: 'Error!',
-        text: err instanceof Error ? err.message : 'Failed to create sub-admin',
+        text: err instanceof Error ? err.message : 'Failed to create manager',
         icon: 'error',
         confirmButtonText: 'OK'
       })
