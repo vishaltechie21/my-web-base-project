@@ -564,7 +564,7 @@ export default function OrganizationDetails() {
           <p className="text-neutral-600 mb-6">{error || 'Organization not found'}</p>
           <button
             onClick={handleBack}
-            className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors"
+            className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors cursor-pointer"
           >
             Back to Organizations
           </button>
@@ -590,7 +590,7 @@ export default function OrganizationDetails() {
             <div className="flex items-center space-x-4">
               <button
                 onClick={handleBack}
-                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
+                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
               >
                 <i className="fas fa-arrow-left text-lg"></i>
               </button>
@@ -613,7 +613,7 @@ export default function OrganizationDetails() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-primary-100 rounded-lg p-6">
+          <div className="bg-primary-100 rounded-lg p-6 cursor-pointer hover:shadow-md transition-shadow duration-200">
             <div className="flex items-center">
               <div className="p-2 bg-primary-100 rounded-lg">
                 <i className="fas fa-users text-primary"></i>
@@ -625,7 +625,7 @@ export default function OrganizationDetails() {
             </div>
           </div>
 
-          <div className="bg-success-light rounded-lg p-6">
+          <div className="bg-success-light rounded-lg p-6 cursor-pointer hover:shadow-md transition-shadow duration-200">
             <div className="flex items-center">
               <div className="p-2 bg-success-light rounded-lg">
                 <i className="fas fa-user text-success"></i>
@@ -658,7 +658,7 @@ export default function OrganizationDetails() {
             </h2>
             <button 
               onClick={() => setShowAddManagerModal(true)}
-              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors"
+              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer"
             >
               <i className="fas fa-plus mr-2"></i>
               Add Manager
@@ -706,7 +706,7 @@ export default function OrganizationDetails() {
                     <div className="flex flex-wrap gap-2">
                       <button 
                         onClick={() => handleViewAgents(manager)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-eye mr-1"></i>
                         View Agents
@@ -716,21 +716,21 @@ export default function OrganizationDetails() {
                           setSelectedManagerForAgent(manager)
                           setShowAddAgentModal(true)
                         }}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light transition-colors cursor-pointer"
                       >
                         <i className="fas fa-plus mr-1"></i>
                         Add Agent
                       </button>
                       <button 
                         onClick={() => handleEditManager(manager)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
                         onClick={() => handleDeleteManager(manager)}
-                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
+                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
@@ -749,7 +749,7 @@ export default function OrganizationDetails() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleCloseAgents}
-                  className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
+                  className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
                 >
                   <i className="fas fa-arrow-left text-lg"></i>
                 </button>
@@ -803,21 +803,21 @@ export default function OrganizationDetails() {
                     <div className="flex flex-wrap gap-2">
                       <button 
                         onClick={() => handleEditAgent(agent)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
                         onClick={() => handleAssignLead(agent)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light transition-colors cursor-pointer"
                       >
                         <i className="fas fa-tasks mr-1"></i>
                         Assign Lead
                       </button>
                       <button 
                         onClick={() => handleDeleteAgent(agent)}
-                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
+                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
