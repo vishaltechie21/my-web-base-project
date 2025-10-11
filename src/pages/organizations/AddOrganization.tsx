@@ -302,7 +302,7 @@ export default function AddOrganization() {
               {createdSummary.managers.map((s, i) => (
                 <div key={i} className="bg-white rounded-lg p-3 flex items-center justify-between">
                   <span className="text-sm text-neutral-800">{s.email}</span>
-                  <span className="text-sm font-semibold text-primary">{s.usersCreated} users</span>
+                  <span className="text-sm font-semibold text-primary">{s.usersCreated} agents</span>
                 </div>
               ))}
             </div>
@@ -680,7 +680,7 @@ export default function AddOrganization() {
                 </div>
                 <div className="space-y-1">
                   <div className="text-sm font-semibold text-neutral-800">{managers.length} Managers</div>
-                  <div className="text-sm font-semibold text-neutral-800">{totalUsers} Users</div>
+                  <div className="text-sm font-semibold text-neutral-800">{totalUsers} Agents</div>
                 </div>
               </div>
             </div>
@@ -795,7 +795,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
             <i className="fas fa-user-plus text-primary text-sm"></i>
           </div>
           <div>
-            <div className="text-sm font-semibold text-neutral-800">Planned Users</div>
+            <div className="text-sm font-semibold text-neutral-800">Planned Agents</div>
             <div className="text-xs text-neutral-500">Optional: Pre-create user accounts</div>
           </div>
         </div>
@@ -814,8 +814,8 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 mx-auto mb-3">
             <i className="fas fa-users text-neutral-300"></i>
           </div>
-          <div className="text-sm font-medium text-neutral-800 mb-1">No planned users added</div>
-          <div className="text-xs text-neutral-500">Add users to pre-create accounts for this Manager</div>
+          <div className="text-sm font-medium text-neutral-800 mb-1">No planned agents added</div>
+          <div className="text-xs text-neutral-500">Add agents to pre-create accounts for this Manager</div>
         </div>
       ) : (
         <div className="space-y-3">
