@@ -459,7 +459,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="👨‍💼"
           />
           <StatCard 
-            title="Total Users" 
+            title="Total agents" 
             value={metrics.activities.total.toLocaleString()} 
             icon="👥"
           />
@@ -531,7 +531,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
         </>
       )
     
-    case 'user':
+    case 'agent':
     default:
       return (
         <>
@@ -655,11 +655,11 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
         </>
       )
     
-    case 'user':
+    case 'agent':
     default:
       return (
         <>
-          {/* Recent Leads for User */}
+          {/* Recent Leads for agent */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
