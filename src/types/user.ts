@@ -1,7 +1,7 @@
 export type CrmRole = 'administrator' | 'organization' | 'manager' | 'agent'
 
 export type OrganizationPermission = 
-  | 'block_unblock_users'
+  | 'block_unblock_agents'
   | 'block_unblock_managers' 
   | 'assign_leads'
   | 'view_analytics'

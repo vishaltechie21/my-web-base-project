@@ -2,7 +2,7 @@ import type { OrganizationPermission, CrmUserProfile } from '../types/user'
 
 // Permission descriptions for UI
 export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
-  block_unblock_users: 'Block or unblock users in the organization',
+  block_unblock_agents: 'Block or unblock agents in the organization',
   block_unblock_managers: 'Block or unblock Managers in the organization',
   assign_leads: 'Assign leads to Managers and Agents',
   view_analytics: 'View organization analytics and reports',
@@ -36,7 +36,7 @@ export function canPerformAction(user: CrmUserProfile | null, action: Organizati
 // Get available permissions for Organization
 export function getAvailablePermissions(): OrganizationPermission[] {
   return [
-    'block_unblock_users',
+    'block_unblock_agents',
     'block_unblock_managers',
     'assign_leads',
     'view_analytics',
