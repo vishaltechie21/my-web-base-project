@@ -16,19 +16,19 @@ export default function Users() {
       try {
         if (!profile?.id) return
 
-        // First get all sub admins under this super admin
-        const { data: subAdmins, error: subError } = await supabase
+        // First get all managers under this organization
+        const { data: managers, error: managerError } = await supabase
           .from('users')
           .select('id')
           .eq('parent_id', profile.id)
           .eq('role', 'manager')
 
-        if (subError) throw subError
+        if (managerError) throw managerError
 
-        // Then get all users under those sub admins
-        const subAdminIds = (subAdmins as { id: string }[]).map(sa => sa.id)
+        // Then get all agents under those managers
+        const managerIds = (managers as { id: string }[]).map(m => m.id)
         
-        if (subAdminIds.length === 0) {
+        if (managerIds.length === 0) {
           setUsers([])
           return
         }
@@ -36,7 +36,7 @@ export default function Users() {
         const { data: userData, error: userError } = await supabase
           .from('users')
           .select('*, users!parent_id(*)')
-          .in('parent_id', subAdminIds)
+          .in('parent_id', managerIds)
           .eq('role', 'agent')
           .order('created_at', { ascending: false })
 
@@ -67,14 +67,14 @@ export default function Users() {
     <div className="mx-auto w-full max-w-7xl p-3 sm:p-4 lg:p-6">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-theme-primary sm:text-2xl">Users</h1>
-          <p className="text-sm text-theme-secondary">View all users under your sub administrators.</p>
+          <h1 className="text-xl font-semibold text-theme-primary sm:text-2xl">Agents</h1>
+          <p className="text-sm text-theme-secondary">View all agents under your managers.</p>
         </div>
       </div>
 
       <div className="mt-4">
         {loading && (
-          <div className="text-sm text-theme-secondary">Loading users...</div>
+          <div className="text-sm text-theme-secondary">Loading agents...</div>
         )}
 
         {error && (
@@ -86,8 +86,8 @@ export default function Users() {
         {!loading && !error && users.length === 0 && (
           <div className="rounded-2xl border border-dashed bg-white p-8 text-center">
             <div className="text-2xl mb-2">👤</div>
-            <div className="text-sm font-medium text-theme-primary">No users yet</div>
-            <div className="mt-1 text-xs text-theme-secondary">Users under your sub admins will appear here</div>
+            <div className="text-sm font-medium text-theme-primary">No agents yet</div>
+            <div className="mt-1 text-xs text-theme-secondary">Agents under your managers will appear here</div>
           </div>
         )}
 

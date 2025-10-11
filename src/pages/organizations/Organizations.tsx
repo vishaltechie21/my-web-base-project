@@ -16,7 +16,7 @@ export default function Organizations() {
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showCreateManagerModal, setShowCreateManagerModal] = useState(false)
-  const [showCreateUserModal, setShowCreateUserModal] = useState(false)
+  const [showCreateAgentModal, setShowCreateAgentModal] = useState(false)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
   const [showPermissionModal, setShowPermissionModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
@@ -151,8 +151,8 @@ export default function Organizations() {
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
   }
 
-  // Create User
-  const handleCreateUser = async (userData: { name: string; email: string; password: string }, subAdminId: string, organizationId: string) => {
+  // Create Agent
+  const handleCreateUser = async (userData: { name: string; email: string; password: string }, managerId: string, organizationId: string) => {
     try {
       // Hash the password using a simple hash function
       const hashedPassword = await hashPassword(userData.password)
@@ -163,7 +163,7 @@ export default function Organizations() {
           name: userData.name,
           email: userData.email,
           role: 'agent',
-          parent_id: subAdminId,
+          parent_id: managerId,
           organization_id: organizationId,
           status: 'active',
           password_hash: hashedPassword
@@ -174,7 +174,7 @@ export default function Organizations() {
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: `User "${userData.name}" has been created successfully.`,
+        text: `Agent "${userData.name}" has been created successfully.`,
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
@@ -185,7 +185,7 @@ export default function Organizations() {
     } catch (e) {
       await Swal.fire({
         title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to create user',
+        text: e instanceof Error ? e.message : 'Failed to create agent',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -202,7 +202,7 @@ export default function Organizations() {
           <br>
           <p>This will <strong>PERMANENTLY remove:</strong></p>
           <ul style="margin-left: 20px;">
-            <li>Manager user</li>
+            <li>Manager agent</li>
             <li>ALL Agents under this Manager</li>
             <li>ALL Leads from this Manager</li>
           </ul>
@@ -226,20 +226,20 @@ export default function Organizations() {
       // Show loading
       Swal.fire({
         title: 'Deleting...',
-        text: 'Please wait while we delete the sub admin and all associated data.',
+        text: 'Please wait while we delete the manager and all associated data.',
         allowOutsideClick: false,
         didOpen: () => {
           Swal.showLoading()
         }
       })
 
-      // 1. Delete all users under this sub admin
+      // 1. Delete all agents under this manager
       const { error: usersError } = await supabase
         .from('users')
         .delete()
         .eq('parent_id', managerId)
 
-      if (usersError) throw new Error(`Failed to delete users: ${usersError.message}`)
+      if (usersError) throw new Error(`Failed to delete agents: ${usersError.message}`)
 
       // 2. Delete the manager
       const { error: managerError } = await supabase
@@ -270,18 +270,18 @@ export default function Organizations() {
     }
   }
 
-  // Delete User
-  const handleDeleteUser = async (userId: string, userName: string) => {
+  // Delete Agent
+  const handleDeleteAgent = async (agentId: string, agentName: string) => {
     const result = await Swal.fire({
       title: '⚠️ DELETE WARNING ⚠️',
       html: `
         <div style="text-align: left;">
-          <p><strong>Are you sure you want to DELETE "${userName}"?</strong></p>
+          <p><strong>Are you sure you want to DELETE "${agentName}"?</strong></p>
           <br>
           <p>This will <strong>PERMANENTLY remove:</strong></p>
           <ul style="margin-left: 20px;">
-            <li>User account</li>
-            <li>ALL Leads from this user</li>
+            <li>Agent account</li>
+            <li>ALL Leads from this agent</li>
           </ul>
           <br>
           <p class="text-error font-bold">This action CANNOT be undone!</p>
@@ -303,7 +303,7 @@ export default function Organizations() {
       // Show loading
       Swal.fire({
         title: 'Deleting...',
-        text: 'Please wait while we delete the user and all associated data.',
+        text: 'Please wait while we delete the agent and all associated data.',
         allowOutsideClick: false,
         didOpen: () => {
           Swal.showLoading()
@@ -313,14 +313,14 @@ export default function Organizations() {
       const { error } = await supabase
         .from('users')
         .delete()
-        .eq('id', userId)
+        .eq('id', agentId)
 
       if (error) throw error
 
       // Success message
       await Swal.fire({
         title: 'Success!',
-        text: `User "${userName}" and all associated data have been deleted.`,
+        text: `Agent "${agentName}" and all associated data have been deleted.`,
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
@@ -331,7 +331,7 @@ export default function Organizations() {
     } catch (e) {
       await Swal.fire({
         title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to delete user',
+        text: e instanceof Error ? e.message : 'Failed to delete agent',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -339,21 +339,21 @@ export default function Organizations() {
   }
 
   // Organization Management Functions
-  const handleUpdatePermissions = async (superAdminId: string, permissions: OrganizationPermission[]) => {
+  const handleUpdatePermissions = async (organizationId: string, permissions: OrganizationPermission[]) => {
     try {
       const { error } = await supabase
         .from('users')
         .update({ permissions })
-        .eq('id', superAdminId)
+        .eq('id', organizationId)
 
       if (error) throw error
 
       // Update local state
       setOrganizations(prev =>
-        prev.map(sa =>
-          sa.id === superAdminId
-            ? { ...sa, permissions }
-            : sa
+        prev.map(org =>
+          org.id === organizationId
+            ? { ...org, permissions }
+            : org
         )
       )
 
@@ -507,7 +507,7 @@ export default function Organizations() {
           <ul style="margin-left: 20px;">
             <li>Organization user</li>
             <li>ALL Managers</li>
-            <li>ALL Users</li>
+            <li>ALL Agents</li>
             <li>ALL Leads from this organization</li>
             <li>ALL Ad Accounts</li>
             <li>ALL Sync Logs</li>
@@ -569,13 +569,13 @@ export default function Organizations() {
           .in('id', adAccountIds)
       }
 
-      // 3. Delete all users under this organization
+      // 3. Delete all agents under this organization
       const { error: usersError } = await supabase
         .from('users')
         .delete()
         .or(`parent_id.eq.${organizationId},organization_id.eq.${organizationId}`)
 
-      if (usersError) throw new Error(`Failed to delete organization users: ${usersError.message}`)
+      if (usersError) throw new Error(`Failed to delete organization agents: ${usersError.message}`)
 
       // 4. Finally delete the Organization (organization owner)
       const { error: organizationError } = await supabase
@@ -756,10 +756,10 @@ export default function Organizations() {
               }}
               onCreateUser={(manager) => {
                 setSelectedManager(manager)
-                setShowCreateUserModal(true)
+                setShowCreateAgentModal(true)
               }}
               onDeleteManager={handleDeleteManager}
-              onDeleteUser={handleDeleteUser}
+              onDeleteAgent={handleDeleteAgent}
               onViewDetails={() => {
                 navigate(`/organizations/${org.id}`)
               }}
@@ -786,13 +786,13 @@ export default function Organizations() {
         />
       )}
 
-      {/* Create User Modal */}
-      {showCreateUserModal && selectedManager && (
-        <CreateUserModal
+      {/* Create Agent Modal */}
+      {showCreateAgentModal && selectedManager && (
+        <CreateAgentModal
           manager={selectedManager}
           organizationId={selectedManager.organization_id || ''}
           onClose={() => {
-            setShowCreateUserModal(false)
+            setShowCreateAgentModal(false)
             setSelectedManager(null)
           }}
           onCreate={handleCreateUser}
@@ -802,7 +802,7 @@ export default function Organizations() {
       {/* Permission Management Modal */}
       {showPermissionModal && selectedOrganization && (
         <PermissionManagementModal
-          superAdmin={organizations.find(sa => sa.id === selectedOrganization)!}
+          organization={organizations.find(org => org.id === selectedOrganization)!}
           onClose={() => {
             setShowPermissionModal(false)
             setSelectedOrganization(null)
@@ -814,7 +814,7 @@ export default function Organizations() {
       {/* Edit Organization Modal */}
       {showEditModal && editingOrganization && (
         <EditOrganizationModal
-          superAdmin={editingOrganization}
+          organization={editingOrganization}
           onClose={() => {
             setShowEditModal(false)
             setEditingOrganization(null)
@@ -823,13 +823,13 @@ export default function Organizations() {
         />
       )}
 
-      {/* Create User Modal */}
-      {showCreateUserModal && selectedManager && selectedManager.organization_id && (
-        <CreateUserModal
+      {/* Create Agent Modal */}
+      {showCreateAgentModal && selectedManager && selectedManager.organization_id && (
+        <CreateAgentModal
           manager={selectedManager}
           organizationId={selectedManager.organization_id}
           onClose={() => {
-            setShowCreateUserModal(false)
+            setShowCreateAgentModal(false)
             setSelectedManager(null)
           }}
           onCreate={handleCreateUser}
@@ -860,7 +860,7 @@ function OrganizationBox({
   onCreateManager: () => void
   onCreateUser: (manager: CrmUserProfile) => void
   onDeleteManager: (id: string, name: string) => void
-  onDeleteUser: (id: string, name: string) => void
+  onDeleteAgent: (id: string, name: string) => void
   onViewDetails: () => void
   onEditOrganization: () => void
   onToggleStatus: () => void
@@ -1153,7 +1153,7 @@ function CreateManagerModal({
                 required
                 minLength={6}
               />
-              <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. User should change this on first login.</p>
+              <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
             </div>
 
             {/* Organization Info */}
@@ -1229,8 +1229,8 @@ function CreateManagerModal({
   )
 }
 
-// Create User Modal Component
-function CreateUserModal({
+// Create Agent Modal Component
+function CreateAgentModal({
   manager,
   organizationId,
   onClose,
@@ -1307,7 +1307,7 @@ function CreateUserModal({
                 </svg>
               </div>
               <div className="flex-1 min-w-0">
-                <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create User</h2>
+                <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create Agent</h2>
                 <p className="text-primary-light text-xs sm:text-sm mt-1 truncate">under {manager.name}</p>
               </div>
             </div>
@@ -1326,10 +1326,10 @@ function CreateUserModal({
         {/* Modal Content */}
         <form onSubmit={handleSubmit} className="p-3 sm:p-6">
           <div className="space-y-4 sm:space-y-6">
-            {/* User Name */}
+            {/* Agent Name */}
             <div>
               <label htmlFor="name" className="block text-sm font-semibold text-neutral-900 mb-2">
-                User Name
+                Agent Name
               </label>
               <input
                 type="text"
@@ -1337,7 +1337,7 @@ function CreateUserModal({
                 value={formData.name}
                 onChange={(e) => handleInputChange('name', e.target.value)}
                 className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                placeholder="Enter user name"
+                placeholder="Enter agent name"
                 required
               />
             </div>
@@ -1373,7 +1373,7 @@ function CreateUserModal({
                 required
                 minLength={6}
               />
-              <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. User should change this on first login.</p>
+              <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
             </div>
 
             {/* Manager Info */}
@@ -1404,8 +1404,8 @@ function CreateUserModal({
               <svg className="h-4 w-4 mr-2 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <span className="hidden sm:inline">User will be created with active status</span>
-              <span className="sm:hidden">User will be active</span>
+              <span className="hidden sm:inline">Agent will be created with active status</span>
+              <span className="sm:hidden">Agent will be active</span>
             </div>
             <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
               <button
@@ -1437,7 +1437,7 @@ function CreateUserModal({
                     <svg className="h-4 w-4 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                     </svg>
-                    Create User
+                    Create Agent
                   </>
                 )}
               </button>
@@ -1451,16 +1451,16 @@ function CreateUserModal({
 
 // Permission Management Modal Component
 function PermissionManagementModal({
-  superAdmin,
+  organization,
   onClose,
   onUpdatePermissions
 }: {
-  superAdmin: CrmUserProfile
+  organization: CrmUserProfile
   onClose: () => void
-  onUpdatePermissions: (superAdminId: string, permissions: OrganizationPermission[]) => void
+  onUpdatePermissions: (organizationId: string, permissions: OrganizationPermission[]) => void
 }) {
   const [selectedPermissions, setSelectedPermissions] = useState<OrganizationPermission[]>(
-    (superAdmin.permissions as OrganizationPermission[]) || []
+    (organization.permissions as OrganizationPermission[]) || []
   )
 
   const handlePermissionToggle = (permission: OrganizationPermission) => {
@@ -1472,7 +1472,7 @@ function PermissionManagementModal({
   }
 
   const handleSave = async () => {
-    await onUpdatePermissions(superAdmin.id, selectedPermissions)
+    await onUpdatePermissions(organization.id, selectedPermissions)
     onClose()
   }
 
@@ -1496,7 +1496,7 @@ function PermissionManagementModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Permissions</h2>
-              <p className="text-primary-light">{superAdmin.name}</p>
+              <p className="text-primary-light">{organization.name}</p>
             </div>
             <button
               onClick={onClose}
@@ -1552,18 +1552,18 @@ function PermissionManagementModal({
 
 // Edit Organization Modal Component
 function EditOrganizationModal({
-  superAdmin,
+  organization,
   onClose,
   onUpdate
 }: {
-  superAdmin: CrmUserProfile
+  organization: CrmUserProfile
   onClose: () => void
   onUpdate: (data: { name: string; email: string; status: string }) => void
 }) {
   const [formData, setFormData] = useState({
-    name: superAdmin.name,
-    email: superAdmin.email,
-    status: superAdmin.status
+    name: organization.name,
+    email: organization.email,
+    status: organization.status
   })
   const [loading, setLoading] = useState(false)
 

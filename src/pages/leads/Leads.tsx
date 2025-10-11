@@ -60,7 +60,7 @@ export default function Leads() {
 
       // Apply role-based filtering
       if (profile?.role === 'organization') {
-        // Super admins can only see their organization's leads
+        // Organizations can only see their organization's leads
         query = query.eq('organization_id', profile.id)
       } else if (profile?.role === 'manager' || profile?.role === 'agent') {
         // Managers and agents can only see their organization's leads
@@ -241,7 +241,7 @@ export default function Leads() {
             </div>
             <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
             <p className="text-neutral-600 mb-4">
-              You don't have permission to view leads. Only administrators and super admins can access this section.
+              You don't have permission to view leads. Only administrators and organizations can access this section.
             </p>
             <div className="bg-warning-light border border-warning-light rounded-lg p-4">
               <div className="flex items-center">
@@ -605,7 +605,7 @@ function AssignLeadModal({
               Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
             </h3>
             <p className="text-neutral-600 text-sm">
-              Select a user or sub-admin to assign this lead to:
+              Select a user or manager to assign this lead to:
             </p>
           </div>
 
@@ -616,12 +616,12 @@ function AssignLeadModal({
             {loadingUsers ? (
               <div className="flex items-center justify-center p-4 border border-neutral-300 rounded-lg">
                 <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
-                <span className="text-neutral-600">Loading users...</span>
+                <span className="text-neutral-600">Loading agents...</span>
               </div>
             ) : assignableUsers.length === 0 ? (
               <div className="p-4 border border-neutral-300 rounded-lg text-center">
                 <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
-                <p className="text-neutral-600">No users available for assignment</p>
+                <p className="text-neutral-600">No agents available for assignment</p>
               </div>
             ) : (
               <select

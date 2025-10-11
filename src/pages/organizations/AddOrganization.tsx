@@ -22,7 +22,7 @@ type ManagerPlan = {
 
 type PlannedUser = {
   id: string
-  subAdminId: string
+  managerId: string
   name: string
   email: string
   password?: string
@@ -124,7 +124,7 @@ export default function AddOrganization() {
           permissions: organization.permissions,
         })
       if (saErr) throw new Error(saErr.message)
-      // update super admin with password hash
+      // update organization with password hash
       {
         const orgPlain = organization.password || generateTempPassword()
         const orgHash = await hashPassword(orgPlain)
@@ -154,9 +154,9 @@ export default function AddOrganization() {
           await supabase.from('users').update({ password_hash: subHash }).eq('id', subId)
         }
 
-        // 3) Create users under sub admin. Prefer explicit planned users; else fallback to usersCount
+        // 3) Create users under manager. Prefer explicit planned users; else fallback to usersCount
         let usersCreated = 0
-        const explicit = plannedUsers.filter((u) => u.subAdminId === s.id)
+        const explicit = plannedUsers.filter((u) => u.managerId === s.id)
         if (explicit.length > 0) {
           for (const u of explicit) {
             const { error: userErr } = await supabase.from('users').insert({
@@ -302,7 +302,7 @@ export default function AddOrganization() {
               {createdSummary.managers.map((s, i) => (
                 <div key={i} className="bg-white rounded-lg p-3 flex items-center justify-between">
                   <span className="text-sm text-neutral-800">{s.email}</span>
-                  <span className="text-sm font-semibold text-primary">{s.usersCreated} users</span>
+                  <span className="text-sm font-semibold text-primary">{s.usersCreated} agents</span>
                 </div>
               ))}
             </div>
@@ -512,7 +512,7 @@ export default function AddOrganization() {
                       <label className="block text-sm font-semibold text-neutral-600">Name</label>
                       <input
                         type="text"
-                        placeholder="Sub admin name"
+                        placeholder="Manager name"
                         value={s.name}
                         onChange={(e) => updateManager(s.id, { name: e.target.value })}
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
@@ -554,10 +554,10 @@ export default function AddOrganization() {
                     desiredCount={s.usersCount}
                     subId={s.id}
                     onChange={(list) => setPlannedUsers((prev) => {
-                      const others = prev.filter(u => u.subAdminId !== s.id)
+                      const others = prev.filter(u => u.managerId !== s.id)
                       return [...others, ...list]
                     })}
-                    existing={plannedUsers.filter(u => u.subAdminId === s.id)}
+                    existing={plannedUsers.filter(u => u.managerId === s.id)}
                   />
                 </div>
               ))}
@@ -680,7 +680,7 @@ export default function AddOrganization() {
                 </div>
                 <div className="space-y-1">
                   <div className="text-sm font-semibold text-neutral-800">{managers.length} Managers</div>
-                  <div className="text-sm font-semibold text-neutral-800">{totalUsers} Users</div>
+                  <div className="text-sm font-semibold text-neutral-800">{totalUsers} Agents</div>
                 </div>
               </div>
             </div>
@@ -756,7 +756,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     if (limit > target.length) {
       const toAdd = limit - target.length
       for (let i = 0; i < toAdd; i++) {
-        target.push({ id: crypto.randomUUID(), subAdminId: subId, name: '', email: '', password: '' })
+        target.push({ id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '' })
       }
       if (toAdd > 0) onChange(target)
     } else if (limit < target.length) {
@@ -776,7 +776,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     const limit = Math.max(0, desiredCount)
     const current = (existing ?? []).length
     if (current >= limit) return
-    onChange([...(existing ?? []), { id: crypto.randomUUID(), subAdminId: subId, name: '', email: '', password: '' }])
+    onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '' }])
   }
 
   function removeRow(id: string): void {
@@ -795,7 +795,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
             <i className="fas fa-user-plus text-primary text-sm"></i>
           </div>
           <div>
-            <div className="text-sm font-semibold text-neutral-800">Planned Users</div>
+            <div className="text-sm font-semibold text-neutral-800">Planned Agents</div>
             <div className="text-xs text-neutral-500">Optional: Pre-create user accounts</div>
           </div>
         </div>
@@ -814,8 +814,8 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 mx-auto mb-3">
             <i className="fas fa-users text-neutral-300"></i>
           </div>
-          <div className="text-sm font-medium text-neutral-800 mb-1">No planned users added</div>
-          <div className="text-xs text-neutral-500">Add users to pre-create accounts for this Manager</div>
+          <div className="text-sm font-medium text-neutral-800 mb-1">No planned agents added</div>
+          <div className="text-xs text-neutral-500">Add agents to pre-create accounts for this Manager</div>
         </div>
       ) : (
         <div className="space-y-3">

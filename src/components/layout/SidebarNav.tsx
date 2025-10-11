@@ -112,7 +112,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       </div>
 
-      {/* Team Management Section - Only shown to super admins */}
+      {/* Team Management Section - Only shown to organizations */}
       {showTeamSection && (
         <div>
           <button
