@@ -241,7 +241,7 @@ export default function Leads() {
             </div>
             <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
             <p className="text-neutral-600 mb-4">
-              You don't have permission to view leads. Only administrators and super admins can access this section.
+              You don't have permission to view leads. Only administrators and organizations can access this section.
             </p>
             <div className="bg-warning-light border border-warning-light rounded-lg p-4">
               <div className="flex items-center">
@@ -605,7 +605,7 @@ function AssignLeadModal({
               Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
             </h3>
             <p className="text-neutral-600 text-sm">
-              Select a user or sub-admin to assign this lead to:
+              Select a user or manager to assign this lead to:
             </p>
           </div>
 

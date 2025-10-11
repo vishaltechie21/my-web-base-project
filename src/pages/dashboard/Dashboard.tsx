@@ -531,7 +531,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
         </>
       )
     
-    case 'user':
+    case 'agent':
     default:
       return (
         <>
@@ -655,7 +655,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
         </>
       )
     
-    case 'user':
+    case 'agent':
     default:
       return (
         <>
