@@ -331,6 +331,7 @@ export default function AddOrganization() {
                   type="text"
                   placeholder="Enter organization name"
                   value={organization.name}
+                  autoComplete='off'
                   onChange={(e) => setOrganization((p) => ({ ...p, name: e.target.value }))}
                   className="w-full rounded-xl border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 />
@@ -339,9 +340,10 @@ export default function AddOrganization() {
                 <label className="block text-sm font-semibold text-neutral-600">Email Address</label>
                 <input
                   type="email"
-                  placeholder="admin@company.com"
+                  placeholder="Enter your email"
                   value={organization.email}
                   onChange={(e) => setOrganization((p) => ({ ...p, email: e.target.value }))}
+                  autoComplete='new-password'
                   className="w-full rounded-xl border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 />
               </div>
@@ -352,6 +354,8 @@ export default function AddOrganization() {
                   placeholder="Set a secure password"
                   value={organization.password}
                   onChange={(e) => setOrganization((p) => ({ ...p, password: e.target.value }))}
+                  autoComplete='new-password'
+                
                   className="w-full rounded-xl border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 />
                 <p className="text-xs text-neutral-500">Minimum 8 characters required</p>
@@ -515,6 +519,7 @@ export default function AddOrganization() {
                         placeholder="Manager name"
                         value={s.name}
                         onChange={(e) => updateManager(s.id, { name: e.target.value })}
+                        autoComplete='off'
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                       />
                     </div>
@@ -522,9 +527,10 @@ export default function AddOrganization() {
                       <label className="block text-sm font-semibold text-neutral-600">Email</label>
                       <input
                         type="email"
-                        placeholder="sub@company.com"
+                        placeholder="Enter your email"
                         value={s.email}
                         onChange={(e) => updateManager(s.id, { email: e.target.value })}
+                        autoComplete='off'
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                       />
                     </div>
@@ -535,11 +541,12 @@ export default function AddOrganization() {
                         placeholder="Password"
                         value={s.password}
                         onChange={(e) => updateManager(s.id, { password: e.target.value })}
+                        autoComplete='new-password'
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-neutral-600">Users to Create</label>
+                      <label className="block text-sm font-semibold text-neutral-600">Agents to Create</label>
                       <input
                         type="number"
                         min="0"
@@ -796,17 +803,17 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
           </div>
           <div>
             <div className="text-sm font-semibold text-neutral-800">Planned Agents</div>
-            <div className="text-xs text-neutral-500">Optional: Pre-create user accounts</div>
+            <div className="text-xs text-neutral-500">Optional: Pre-create agent accounts</div>
           </div>
         </div>
-        <button
+        {/* <button
           type="button"
           className="px-3 py-2 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-primary-dark transition-colors duration-200"
           onClick={addUserRow}
         >
           <i className="fas fa-plus mr-1"></i>
           Add User
-        </button>
+        </button> */}
       </div>
 
       {(existing ?? []).length === 0 ? (
@@ -826,7 +833,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100">
                     <span className="text-xs font-semibold text-primary">{i + 1}</span>
                   </div>
-                  <div className="text-sm font-semibold text-neutral-800">User {i + 1}</div>
+                  <div className="text-sm font-semibold text-neutral-800">Agent {i + 1}</div>
                 </div>
                 <button
                   type="button"
@@ -845,6 +852,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                     placeholder="Full name"
                     value={u.name}
                     onChange={(e) => updateRow(u.id, { name: e.target.value })}
+                    autoComplete='off'
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
@@ -852,8 +860,9 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                   <label className="block text-xs font-semibold text-neutral-600">Email</label>
                   <input
                     type="email"
-                    placeholder="user@company.com"
+                    placeholder="Enter your email"
                     value={u.email}
+                    autoComplete='off'
                     onChange={(e) => updateRow(u.id, { email: e.target.value })}
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
@@ -865,6 +874,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                     placeholder="Password"
                     value={u.password ?? ''}
                     onChange={(e) => updateRow(u.id, { password: e.target.value })}
+                    autoComplete='new-password'
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>

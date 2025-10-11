@@ -694,7 +694,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
     default:
       return (
         <>
-          {/* Recent Leads for User */}
+          {/* Recent Leads for agent */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
