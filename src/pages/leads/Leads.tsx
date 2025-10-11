@@ -25,6 +25,10 @@ export default function Leads() {
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
   const [assignableUsers, setAssignableUsers] = useState<{id: string, name: string, email: string, role: string}[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(10)
 
   // Check if user has permission to view leads
   const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization'
@@ -135,6 +139,18 @@ export default function Leads() {
     
     return matchesSearch && matchesStatus && matchesOrganization
   })
+
+  // Pagination calculations
+  const totalItems = filteredRows.length
+  const totalPages = Math.ceil(totalItems / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const paginatedRows = filteredRows.slice(startIndex, endIndex)
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, statusFilter, organizationFilter])
 
   const handleRowClick = (leadId: string) => {
     navigate(`/leads/${leadId}`)
@@ -377,6 +393,109 @@ export default function Leads() {
         </div>
       </div>
 
+      {/* Pagination Controls */}
+      {totalItems > 0 && (
+        <div className="bg-white border border-neutral-200 rounded-lg p-3 mb-4">
+          <div className="flex flex-col lg:flex-row items-center justify-between gap-3">
+            {/* Left Section: Items per page */}
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-neutral-600 font-medium">Items per page</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value))
+                  setCurrentPage(1)
+                }}
+                className="px-2 py-1 border border-neutral-300 rounded focus:ring-1 focus:ring-primary focus:border-primary transition-colors duration-200 text-sm bg-white"
+              >
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+              <span className="text-sm text-neutral-600">
+                {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
+              </span>
+            </div>
+
+            {/* Right Section: Page Navigation */}
+            <div className="flex items-center gap-1">
+              {/* First Page Button */}
+              <button
+                onClick={() => setCurrentPage(1)}
+                disabled={currentPage === 1}
+                className={`p-1.5 rounded transition-colors duration-200 ${
+                  currentPage === 1
+                    ? 'text-neutral-400 cursor-not-allowed'
+                    : 'text-primary hover:bg-primary-50'
+                }`}
+                title="First page"
+              >
+                <i className="fas fa-angle-double-left text-sm"></i>
+              </button>
+
+              {/* Previous Button */}
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className={`flex items-center gap-1 px-2 py-1.5 rounded transition-colors duration-200 ${
+                  currentPage === 1
+                    ? 'text-neutral-400 cursor-not-allowed'
+                    : 'text-primary hover:bg-primary-50'
+                }`}
+              >
+                <i className="fas fa-angle-left text-sm"></i>
+                <span className="text-sm font-medium">Previous</span>
+              </button>
+
+              {/* Current Page Input */}
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  min="1"
+                  max={totalPages}
+                  value={currentPage}
+                  onChange={(e) => {
+                    const page = Math.max(1, Math.min(totalPages, Number(e.target.value)))
+                    setCurrentPage(page)
+                  }}
+                  className="w-12 px-2 py-1 text-center border border-neutral-300 rounded focus:ring-1 focus:ring-primary focus:border-primary transition-colors duration-200 text-sm bg-white"
+                />
+                <span className="text-sm text-neutral-600">of {totalPages}</span>
+              </div>
+
+              {/* Next Button */}
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className={`flex items-center gap-1 px-2 py-1.5 rounded transition-colors duration-200 ${
+                  currentPage === totalPages
+                    ? 'text-neutral-400 cursor-not-allowed'
+                    : 'text-primary hover:bg-primary-50'
+                }`}
+              >
+                <span className="text-sm font-medium">Next</span>
+                <i className="fas fa-angle-right text-sm"></i>
+              </button>
+
+              {/* Last Page Button */}
+              <button
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={currentPage === totalPages}
+                className={`p-1.5 rounded transition-colors duration-200 ${
+                  currentPage === totalPages
+                    ? 'text-neutral-400 cursor-not-allowed'
+                    : 'text-primary hover:bg-primary-50'
+                }`}
+                title="Last page"
+              >
+                <i className="fas fa-angle-double-right text-sm"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
         {loading ? (
@@ -396,7 +515,7 @@ export default function Leads() {
               </div>
             </div>
           </div>
-        ) : filteredRows.length === 0 ? (
+        ) : totalItems === 0 ? (
           <div className="p-12 text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
               <i className="fas fa-users text-neutral-400 text-2xl"></i>
@@ -458,7 +577,7 @@ export default function Leads() {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-neutral-200">
-                {filteredRows.map((row) => (
+                {paginatedRows.map((row) => (
                   <tr 
                     key={row.id} 
                     className="hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
@@ -521,7 +640,6 @@ export default function Leads() {
           </div>
         )}
       </div>
-
 
       {/* Assign Lead Modal */}
       {showAssignModal && assigningLead && (

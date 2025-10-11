@@ -22,6 +22,7 @@ import LeadForm from './pages/leads/LeadForm'
 import ImportLeads from './pages/leads/ImportLeads'
 import Managers from './pages/user-management/Managers'
 import Agents from './pages/user-management/Users'
+import MyTeam from './pages/manager/MyTeam'
 import Integrations from './pages/integrations/Integrations'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
@@ -103,9 +104,14 @@ export default function App() {
                     <Managers />
                   </RoleGuard>
                 } />
-<Route path="/user-management/agents" element={
+                <Route path="/user-management/agents" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <Agents />
+                  </RoleGuard>
+                } />
+                <Route path="/manager/my-team" element={
+                  <RoleGuard allowedRoles={['manager']}>
+                    <MyTeam />
                   </RoleGuard>
                 } />
               </Route>

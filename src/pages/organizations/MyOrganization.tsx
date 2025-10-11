@@ -8,6 +8,27 @@ import type { Database } from '../../../supabase/types/database.types'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
+function StatCard({ title, value, icon, isDate = false }: { 
+  title: string
+  value: string
+  icon: string
+  isDate?: boolean
+}) {
+  return (
+    <div className="bg-white p-6 rounded-lg shadow-lg border">
+      <div className="flex items-center">
+        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
+          <i className={`${icon} text-xl text-primary`}></i>
+        </div>
+        <div>
+          <p className="text-sm font-medium text-neutral-600">{title}</p>
+          <p className={`${isDate ? 'text-sm font-medium text-neutral-700' : 'text-2xl font-bold text-neutral-900'}`}>{value}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function MyOrganization() {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
@@ -513,10 +534,42 @@ export default function MyOrganization() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-neutral-600">Loading organization details...</p>
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="animate-pulse">
+          {/* Header Skeleton */}
+          <div className="mb-8">
+            <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
+          </div>
+          
+          {/* Metrics Cards Skeleton */}
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="bg-white rounded-lg shadow-lg border">
+                <div className="bg-neutral-200 p-6 h-32"></div>
+              </div>
+            ))}
+          </div>
+          
+          {/* Managers Grid Skeleton */}
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="bg-white rounded-lg shadow-lg border p-6">
+                <div className="flex items-center mb-4">
+                  <div className="w-12 h-12 bg-neutral-200 rounded-full"></div>
+                  <div className="ml-4">
+                    <div className="h-4 bg-neutral-200 rounded w-24 mb-2"></div>
+                    <div className="h-3 bg-neutral-200 rounded w-32"></div>
+                  </div>
+                </div>
+                <div className="h-16 bg-neutral-200 rounded mb-4"></div>
+                <div className="flex space-x-2">
+                  <div className="h-8 bg-neutral-200 rounded w-16"></div>
+                  <div className="h-8 bg-neutral-200 rounded w-20"></div>
+                  <div className="h-8 bg-neutral-200 rounded w-8"></div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -524,19 +577,19 @@ export default function MyOrganization() {
 
   if (error || !organization) {
     return (
-      <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-error text-6xl mb-4">
-            <i className="fas fa-exclamation-triangle"></i>
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="mt-4 rounded-lg bg-error-light p-4">
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <i className="fas fa-exclamation-triangle text-error"></i>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-sm font-medium text-error">Error loading organization</h3>
+              <div className="mt-2 text-sm text-error">
+                {error || 'Organization not found'}
+              </div>
+            </div>
           </div>
-          <h2 className="text-2xl font-bold text-neutral-800 mb-2">Error</h2>
-          <p className="text-neutral-600 mb-6">{error || 'Organization not found'}</p>
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors"
-          >
-            Back to Dashboard
-          </button>
         </div>
       </div>
     )
@@ -544,202 +597,175 @@ export default function MyOrganization() {
 
   const totalAgents = agents.length
   const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
-    weekday: 'long',
     year: 'numeric',
-    month: 'long',
+    month: 'short',
     day: 'numeric'
   })
 
   return (
-    <div className="min-h-screen bg-neutral-100">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-4">
-              <div>
-                <h1 className="text-xl font-semibold text-neutral-800">{organization.name}</h1>
-                <p className="text-sm text-neutral-500">{organization.email}</p>
-              </div>
-            </div>
-            <div className={`px-3 py-1 rounded-full text-sm font-medium ${organization.status === 'active'
-                ? 'bg-success-light text-success-dark'
-                : 'bg-error-light text-error-dark'
-              }`}>
-              {organization.status === 'active' ? 'Active' : 'Suspended'}
-            </div>
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="flex items-center mb-4">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-building text-white text-xl"></i>
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">{organization.name}</h1>
+            <p className="text-neutral-600 text-lg">
+              Welcome back, <span className="font-medium">{organization.name}</span> - Organization
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-primary-100 rounded-lg p-6">
-            <div className="flex items-center">
-              <div className="p-2 bg-primary-100 rounded-lg">
-                <i className="fas fa-users text-primary"></i>
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-primary">Managers</p>
-                <p className="text-2xl font-bold text-primary-dark">{managers.length}</p>
-              </div>
-            </div>
-          </div>
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+        <StatCard 
+          title="Managers" 
+          value={managers.length.toString()} 
+          icon="fas fa-user-tie"
+        />
+        <StatCard 
+          title="Total Agents" 
+          value={totalAgents.toString()} 
+          icon="fas fa-users"
+        />
+        <StatCard 
+          title="Created" 
+          value={createdDate} 
+          icon="fas fa-calendar"
+          isDate={true}
+        />
+      </div>
 
-          <div className="bg-success-light rounded-lg p-6">
-            <div className="flex items-center">
-              <div className="p-2 bg-success-light rounded-lg">
-                <i className="fas fa-user text-success"></i>
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-success">Total Agents</p>
-                <p className="text-2xl font-bold text-success-dark">{totalAgents}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-primary-100 rounded-lg p-6">
-            <div className="flex items-center">
-              <div className="p-2 bg-primary-100 rounded-lg">
-                <i className="fas fa-calendar text-primary"></i>
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-primary">Created</p>
-                <p className="text-sm font-bold text-primary-dark">{createdDate}</p>
-              </div>
-            </div>
-          </div>
+      {/* Managers Section */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-semibold text-neutral-800">
+            Managers ({managers.length})
+          </h2>
+          <button 
+            onClick={() => setShowAddManagerModal(true)}
+            className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors"
+          >
+            <i className="fas fa-plus mr-2"></i>
+            Add Manager
+          </button>
         </div>
 
-        {/* Managers Section */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg font-semibold text-neutral-800">
-              Managers ({managers.length})
-            </h2>
-            <button 
-              onClick={() => setShowAddManagerModal(true)}
-              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors"
-            >
-              <i className="fas fa-plus mr-2"></i>
-              Add Manager
-            </button>
+        {managers.length === 0 ? (
+          <div className="text-center py-12 bg-white rounded-lg shadow-lg border">
+            <i className="fas fa-users text-neutral-300 text-4xl mb-4"></i>
+            <p className="text-neutral-500">No managers found</p>
           </div>
-
-          {managers.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
-              <i className="fas fa-users text-neutral-300 text-4xl mb-4"></i>
-              <p className="text-neutral-500">No managers found</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {managers.map((manager) => (
-                <div key={manager.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
-                  <div className="p-6">
-                    {/* Header */}
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center space-x-3">
-                        <div className="p-2 bg-primary-100 rounded-lg">
-                          <i className="fas fa-users text-primary"></i>
-                        </div>
-                        <div>
-                          <h3 className="font-semibold text-neutral-800">{manager.name}</h3>
-                          <p className="text-sm text-neutral-500">{manager.email}</p>
-                        </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {managers.map((manager) => (
+              <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
+                <div className="p-6">
+                  {/* Header */}
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
+                        <i className="fas fa-user-tie text-primary text-lg"></i>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
-                          ? 'bg-success-light text-success-dark'
-                          : 'bg-error-light text-error-dark'
-                        }`}>
-                        {manager.status}
-                      </span>
-                    </div>
-
-                    {/* Stats */}
-                    <div className="mb-4">
-                      <div className="text-center p-3 bg-neutral-100 rounded-lg">
-                        <div className="text-lg font-bold text-neutral-800">1</div>
-                        <div className="text-sm text-neutral-500">Agents</div>
+                      <div>
+                        <h3 className="font-semibold text-neutral-800">{manager.name}</h3>
+                        <p className="text-sm text-neutral-500">{manager.email}</p>
                       </div>
                     </div>
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
+                        ? 'bg-success-light text-success'
+                        : 'bg-error-light text-error'
+                      }`}>
+                      {manager.status}
+                    </span>
+                  </div>
 
-                    {/* Actions */}
-                    <div className="flex flex-wrap gap-2">
-                      <button 
-                        onClick={() => handleViewAgents(manager)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
-                      >
-                        <i className="fas fa-eye mr-1"></i>
-                        View Agents
-                      </button>
-                      <button 
-                        onClick={() => {
-                          setSelectedManagerForAgent(manager)
-                          setShowAddAgentModal(true)
-                        }}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light transition-colors"
-                      >
-                        <i className="fas fa-plus mr-1"></i>
-                        Add Agent
-                      </button>
-                      <button 
-                        onClick={() => handleEditManager(manager)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
-                      >
-                        <i className="fas fa-edit mr-1"></i>
-                        Edit
-                      </button>
-                      <button 
-                        onClick={() => handleDeleteManager(manager)}
-                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
-                      >
-                        <i className="fas fa-trash"></i>
-                      </button>
+                  {/* Stats */}
+                  <div className="mb-4">
+                    <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                      <div className="text-lg font-bold text-neutral-800">1</div>
+                      <div className="text-sm text-neutral-500">Agents</div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
 
-        {/* Agents Section - Only show when a manager is selected */}
-        {showAgents && selectedManager && (
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center space-x-4">
-                <button
-                  onClick={handleCloseAgents}
-                  className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
-                >
-                  <i className="fas fa-arrow-left text-lg"></i>
-                </button>
-                <div>
-                  <h2 className="text-lg font-semibold text-neutral-800">
-                    Agents under {selectedManager.name} ({agents.length})
-                  </h2>
-                  <p className="text-sm text-neutral-500">{selectedManager.email}</p>
+                  {/* Actions */}
+                  <div className="flex flex-wrap gap-2">
+                    <button 
+                      onClick={() => handleViewAgents(manager)}
+                      className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors"
+                    >
+                      <i className="fas fa-eye mr-1"></i>
+                      View Agents
+                    </button>
+                    <button 
+                      onClick={() => {
+                        setSelectedManagerForAgent(manager)
+                        setShowAddAgentModal(true)
+                      }}
+                      className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light/80 transition-colors"
+                    >
+                      <i className="fas fa-plus mr-1"></i>
+                      Add Agent
+                    </button>
+                    <button 
+                      onClick={() => handleEditManager(manager)}
+                      className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors"
+                    >
+                      <i className="fas fa-edit mr-1"></i>
+                      Edit
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteManager(manager)}
+                      className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
+                    >
+                      <i className="fas fa-trash"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Agents Section - Only show when a manager is selected */}
+      {showAgents && selectedManager && (
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center space-x-4">
+              <button
+                onClick={handleCloseAgents}
+                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
+              >
+                <i className="fas fa-arrow-left text-lg"></i>
+              </button>
+              <div>
+                <h2 className="text-lg font-semibold text-neutral-800">
+                  Agents under {selectedManager.name} ({agents.length})
+                </h2>
+                <p className="text-sm text-neutral-500">{selectedManager.email}</p>
+              </div>
             </div>
+          </div>
 
           {agents.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
+            <div className="text-center py-12 bg-white rounded-lg shadow-lg border">
               <i className="fas fa-user text-neutral-300 text-4xl mb-4"></i>
               <p className="text-neutral-500">No agents found</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {agents.map((agent) => (
-                <div key={agent.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
+                <div key={agent.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center space-x-3">
-                        <div className="p-2 bg-success-light rounded-lg">
-                          <i className="fas fa-user text-success"></i>
+                        <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
+                          <i className="fas fa-user text-success text-lg"></i>
                         </div>
                         <div>
                           <h3 className="font-semibold text-neutral-800">{agent.name}</h3>
@@ -747,8 +773,8 @@ export default function MyOrganization() {
                         </div>
                       </div>
                       <span className={`px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
-                          ? 'bg-success-light text-success-dark'
-                          : 'bg-error-light text-error-dark'
+                          ? 'bg-success-light text-success'
+                          : 'bg-error-light text-error'
                         }`}>
                         {agent.status}
                       </span>
@@ -766,14 +792,14 @@ export default function MyOrganization() {
                     <div className="flex flex-wrap gap-2">
                       <button 
                         onClick={() => handleEditAgent(agent)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
                         onClick={() => handleAssignLead(agent)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors"
                       >
                         <i className="fas fa-tasks mr-1"></i>
                         Assign Lead
@@ -790,14 +816,8 @@ export default function MyOrganization() {
               ))}
             </div>
           )}
-          </div>
-        )}
-
-        {/* Footer */}
-        <div className="mt-8 text-center text-sm text-neutral-500">
-          Organization created on {createdDate}
         </div>
-      </div>
+      )}
 
       {/* Add Manager Modal */}
       {showAddManagerModal && (

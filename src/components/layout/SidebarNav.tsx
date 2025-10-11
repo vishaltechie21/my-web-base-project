@@ -26,9 +26,11 @@ function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: Re
 export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const [orgOpen, setOrgOpen] = useState(false)
   const [leadsOpen, setLeadsOpen] = useState(false)
+  const [managerOrgOpen, setManagerOrgOpen] = useState(false)
   const { data: profile } = useProfile()
   const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'organization'
+  const showManagerOrgSection = profile?.role === 'manager'
   
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-6 flex flex-col">
@@ -122,6 +124,34 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
             <NavItem to="/my-organization" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="My Organisation" onClick={onNavigate} collapsed={collapsed} />
           </div>
+        </div>
+      )}
+
+      {/* Organization Section - Only shown to managers */}
+      {showManagerOrgSection && (
+        <div>
+          <button
+            type="button"
+            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
+            onClick={() => setManagerOrgOpen((v) => !v)}
+            aria-expanded={managerOrgOpen}
+            title="Organization"
+          >
+            <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
+              <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
+              {!collapsed && <span className="font-medium">Organization</span>}
+            </span>
+            {!collapsed && (
+              <span className="text-neutral-500" aria-hidden>
+                <i className={`fa-solid ${managerOrgOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+              </span>
+            )}
+          </button>
+          {!collapsed && managerOrgOpen && (
+            <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
+              <NavItem to="/manager/my-team" icon={<i className="fa-solid fa-users" aria-hidden></i>} label="My Team" onClick={onNavigate} collapsed={collapsed} />
+            </div>
+          )}
         </div>
       )}
 
