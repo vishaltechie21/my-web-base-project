@@ -9,6 +9,7 @@ import { DashboardService } from '../../services/dashboardService'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
+  const navigate = useNavigate()
   
   // State for System Analytics date range
   const [analyticsData, setAnalyticsData] = useState<SystemAnalyticsData[] | undefined>(dashboardData?.systemAnalytics)
@@ -144,7 +145,7 @@ export default function Dashboard() {
           ? 'sm:grid-cols-2 lg:grid-cols-4' 
           : 'sm:grid-cols-2 xl:grid-cols-4'
       }`}>
-        {getMetricsCards(user?.role, metrics)}
+        {getMetricsCards(user?.role, metrics, navigate)}
       </div>
 
       {/* Main Content Grid */}
@@ -254,14 +255,18 @@ export default function Dashboard() {
   )
 }
 
-function StatCard({ title, value, icon }: { 
+function StatCard({ title, value, icon, onClick }: { 
   title: string
   value: string
   icon: string
+  onClick?: () => void
 }) {
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border">
+    <div 
+      className={`bg-white p-6 rounded-lg shadow-lg border ${onClick ? 'cursor-pointer hover:shadow-xl transition-shadow duration-200' : ''}`}
+      onClick={onClick}
+    >
       <div className="flex items-center">
         <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
           <i className={`${icon} text-xl text-primary`}></i>
@@ -490,7 +495,7 @@ function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: stri
   )
 }
 
-function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics) {
+function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -499,6 +504,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Total Organizations" 
             value={metrics.deals.total.toLocaleString()} 
             icon="fas fa-building"
+            onClick={() => navigate('/organizations')}
           />
           <StatCard 
             title="Total Managers" 
@@ -514,6 +520,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Total Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="fas fa-chart-bar"
+            onClick={() => navigate('/leads')}
           />
         </>
       )
@@ -525,6 +532,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="fas fa-users"
+            onClick={() => navigate('/leads')}
           />
           <StatCard 
             title="Deals" 
@@ -551,6 +559,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Team Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="fas fa-users"
+            onClick={() => navigate('/leads')}
           />
           <StatCard 
             title="Team Deals" 
@@ -578,6 +587,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="My Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="fas fa-users"
+            onClick={() => navigate('/leads')}
           />
           <StatCard 
             title="My Deals" 
