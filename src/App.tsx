@@ -14,6 +14,7 @@ import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
+import MyOrganization from './pages/organizations/MyOrganization'
 
 import './App.css'
 import CreateLead from './pages/leads/CreateLead'
@@ -21,6 +22,7 @@ import LeadForm from './pages/leads/LeadForm'
 import ImportLeads from './pages/leads/ImportLeads'
 import Managers from './pages/user-management/Managers'
 import Agents from './pages/user-management/Users'
+import MyTeam from './pages/manager/MyTeam'
 import Integrations from './pages/integrations/Integrations'
 import ProfileSettings from './pages/profile/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
@@ -53,6 +55,11 @@ export default function App() {
                 <Route path="/organizations/new" element={<AddOrganization />} />
                 <Route path="/organizations/:id" element={<OrganizationDetails />} />
                 <Route path="/organizations/tokens" element={<OrganizationTokens />} />
+                <Route path="/my-organization" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <MyOrganization />
+                  </RoleGuard>
+                } />
                 <Route path="/leads/new" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <CreateLead />
@@ -93,8 +100,21 @@ export default function App() {
                     <XAdsCallback />
                   </RoleGuard>
                 } />
-                <Route path="/user-management/managers" element={<Managers />} />
-                <Route path="/user-management/agents" element={<Agents />} />
+                <Route path="/user-management/managers" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <Managers />
+                  </RoleGuard>
+                } />
+                <Route path="/user-management/agents" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <Agents />
+                  </RoleGuard>
+                } />
+                <Route path="/manager/my-team" element={
+                  <RoleGuard allowedRoles={['manager']}>
+                    <MyTeam />
+                  </RoleGuard>
+                } />
                 <Route path="/profile" element={<ProfileSettings />} />
               </Route>
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
