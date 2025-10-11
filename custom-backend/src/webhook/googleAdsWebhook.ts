@@ -16,7 +16,7 @@ export class GoogleAdsWebhook {
         .from('users')
         .select('id, name, role')
         .eq('organization_token', organizationToken)
-        .eq('role', 'super_admin')
+        .eq('role', 'organization')
         .single();
 
       if (orgError || !organization) {
@@ -238,7 +238,7 @@ export class GoogleAdsWebhook {
                 .single();
                 
               if (user) {
-                organizationId = user.role === 'super_admin' ? user.id : user.organization_id;
+                organizationId = user.role === 'organization' ? user.id : user.organization_id;
               }
             }
           }

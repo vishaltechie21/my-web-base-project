@@ -3,16 +3,16 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 
-export default function SubAdmins() {
+export default function Managers() {
   const { data: profile } = useProfile()
-  const [subAdmins, setSubAdmins] = useState<CrmUserProfile[]>([])
+  const [managers, setManagers] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let isMounted = true
 
-    async function loadSubAdmins() {
+    async function loadManagers() {
       try {
         if (!profile?.id) return
 
@@ -26,12 +26,12 @@ export default function SubAdmins() {
         if (queryError) throw queryError
 
         if (isMounted) {
-          setSubAdmins(data as CrmUserProfile[] ?? [])
+          setManagers(data as CrmUserProfile[] ?? [])
           setError(null)
         }
       } catch (e) {
         if (isMounted) {
-          setError(e instanceof Error ? e.message : 'Failed to load sub admins')
+          setError(e instanceof Error ? e.message : 'Failed to load managers')
         }
       } finally {
         if (isMounted) {
@@ -40,7 +40,7 @@ export default function SubAdmins() {
       }
     }
 
-    loadSubAdmins()
+    loadManagers()
     return () => {
       isMounted = false
     }
@@ -50,14 +50,14 @@ export default function SubAdmins() {
     <div className="mx-auto w-full max-w-7xl p-3 sm:p-4 lg:p-6">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-theme-primary sm:text-2xl">Sub Admins</h1>
-          <p className="text-sm text-theme-secondary">Manage your sub administrators and their users.</p>
+          <h1 className="text-xl font-semibold text-theme-primary sm:text-2xl">Managers</h1>
+          <p className="text-sm text-theme-secondary">Manage your managers and their agents.</p>
         </div>
       </div>
 
       <div className="mt-4">
         {loading && (
-          <div className="text-sm text-theme-secondary">Loading sub admins...</div>
+          <div className="text-sm text-theme-secondary">Loading managers...</div>
         )}
 
         {error && (
@@ -66,16 +66,16 @@ export default function SubAdmins() {
           </div>
         )}
 
-        {!loading && !error && subAdmins.length === 0 && (
+        {!loading && !error && managers.length === 0 && (
           <div className="rounded-2xl border border-dashed bg-white p-8 text-center">
             <div className="text-2xl mb-2">👥</div>
-            <div className="text-sm font-medium text-theme-primary">No sub admins yet</div>
-            <div className="mt-1 text-xs text-theme-secondary">Sub administrators you add will appear here</div>
+            <div className="text-sm font-medium text-theme-primary">No managers yet</div>
+            <div className="mt-1 text-xs text-theme-secondary">Managers you add will appear here</div>
           </div>
         )}
 
         <div className="mt-4 space-y-4">
-          {subAdmins.map((admin) => (
+          {managers.map((admin) => (
             <div key={admin.id} className="rounded-2xl bg-gradient-to-r from-primary-200 via-primary-300 to-primary-400 p-[1.5px]">
               <div className="rounded-2xl bg-white overflow-hidden">
                 <div className="h-1 w-full bg-gradient-to-r from-primary via-primary-500 to-primary-dark opacity-80" />
@@ -87,7 +87,7 @@ export default function SubAdmins() {
                     </div>
                     <div className="flex items-center gap-2 text-xs">
                       <span className="inline-flex items-center rounded-full bg-primary-100/80 px-2 py-0.5 text-xs font-medium text-primary-dark ring-1 ring-inset ring-primary/20">
-                        Sub Admin
+                        Manager
                       </span>
                       <span className="text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded-full">
                         Created: {new Date(admin.created_at).toLocaleDateString()}

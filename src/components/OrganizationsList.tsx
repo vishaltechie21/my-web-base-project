@@ -1,4 +1,4 @@
-interface SuperAdminMember {
+interface OrganizationMember {
   id: string
   name: string
   email: string
@@ -8,7 +8,7 @@ interface SuperAdminMember {
 }
 
 interface OrganizationsListProps {
-  members: SuperAdminMember[]
+  members: OrganizationMember[]
 }
 
 export function OrganizationsList({ members }: OrganizationsListProps) {
@@ -27,7 +27,7 @@ export function OrganizationsList({ members }: OrganizationsListProps) {
               <div className="text-xs text-neutral-500 truncate">{member.email}</div>
               <div className="flex items-center mt-1 space-x-2">
                 <span className="text-xs text-primary font-medium">
-                  Super Admin
+                  Organization
                 </span>
                 <div className={`w-2 h-2 rounded-full ${
                   member.status === 'active' ? 'bg-success' : 

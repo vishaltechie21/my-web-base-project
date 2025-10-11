@@ -1,13 +1,13 @@
 import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '../../hooks/useProfile'
-import type { CrmUserProfile, SuperAdminPermission } from '../../types/user'
+import type { CrmUserProfile, OrganizationPermission } from '../../types/user'
 import { hasPermission } from '../../utils/permissions'
 
 interface PermissionContextType {
   user: CrmUserProfile | null
-  hasPermission: (permission: SuperAdminPermission) => boolean
-  canPerformAction : (action: SuperAdminPermission) => boolean
+  hasPermission: (permission: OrganizationPermission) => boolean
+  canPerformAction : (action: OrganizationPermission) => boolean
   isLoading: boolean
 }
 
@@ -16,11 +16,11 @@ const PermissionContext = createContext<PermissionContextType | undefined>(undef
 export function PermissionProvider({ children }: { children: ReactNode }) {
   const { data: user, loading } = useProfile()
 
-  const checkPermission = (permission: SuperAdminPermission): boolean => {
+  const checkPermission = (permission: OrganizationPermission): boolean => {
     return hasPermission(user, permission)
   }
 
-  const checkAction = (action: SuperAdminPermission): boolean => {
+  const checkAction = (action: OrganizationPermission): boolean => {
     return hasPermission(user, action)
   }
 

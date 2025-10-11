@@ -48,8 +48,8 @@ export interface DashboardTask {
 export interface SystemAnalyticsData {
   month: string
   organizations: number
-  subAdmins: number
-  users: number
+  managers: number
+  agents: number
   leads: number
 }
 
@@ -148,26 +148,26 @@ export class DashboardService {
       .eq('role', 'organization')
 
     // Get all managers
-    const { data: subAdmins, error: subAdminError } = await supabase
+    const { data: managers, error: managerError } = await supabase
       .from('users')
       .select('id, created_at')
       .eq('role', 'manager')
 
-    // Get all users
-    const { data: users, error: usersError } = await supabase
+    // Get all agents
+    const { data: agents, error: agentError } = await supabase
       .from('users')
       .select('id, created_at')
       .eq('role', 'agent')
 
-    if (leadsError || orgError || subAdminError || usersError) {
-      console.error('Error fetching administrator metrics:', { leadsError, orgError, subAdminError, usersError })
+    if (leadsError || orgError || managerError || agentError) {
+      console.error('Error fetching administrator metrics:', { leadsError, orgError, managerError, agentError })
       return this.getDefaultMetrics()
     }
 
     const leads = allLeads || []
     const orgs = organizations || []
-    const subAdminsList = subAdmins || []
-    const usersList = users || []
+    const managersList = managers || []
+    const agentsList = agents || []
     
     // Calculate last month leads
     const lastMonthLeads = leads.filter(lead => {
@@ -182,22 +182,22 @@ export class DashboardService {
     }).length
 
     // Calculate last month managers
-    const lastMonthSubAdmins = subAdminsList.filter(subAdmin => {
-      const createdAt = new Date(subAdmin.created_at)
+    const lastMonthManagers = managersList.filter(manager => {
+      const createdAt = new Date(manager.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
-    // Calculate last month users
-    const lastMonthUsers = usersList.filter(user => {
-      const createdAt = new Date(user.created_at)
+    // Calculate last month agents
+    const lastMonthAgents = agentsList.filter(agent => {
+      const createdAt = new Date(agent.created_at)
       return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
     }).length
 
     return {
       leads: this.calculateTrend(leads.length, lastMonthLeads), // Total Leads across all organizations
       deals: this.calculateTrend(orgs.length, lastMonthOrgs), // Total Organizations
-      revenue: this.calculateTrend(subAdminsList.length, lastMonthSubAdmins), // Total Sub Admins
-      activities: this.calculateTrend(usersList.length, lastMonthUsers) // Total Users
+      revenue: this.calculateTrend(managersList.length, lastMonthManagers), // Total Managers
+      activities: this.calculateTrend(agentsList.length, lastMonthAgents) // Total Agents
     }
   }
 
@@ -609,16 +609,16 @@ export class DashboardService {
           .gte('created_at', monthStart.toISOString())
           .lte('created_at', monthEnd.toISOString())
 
-        // Get sub admins created in this month
-        const { data: subAdmins } = await supabase
+        // Get managers created in this month
+        const { data: managers } = await supabase
           .from('users')
           .select('id')
           .eq('role', 'manager')
           .gte('created_at', monthStart.toISOString())
           .lte('created_at', monthEnd.toISOString())
 
-        // Get users created in this month
-        const { data: users } = await supabase
+        // Get agents created in this month
+        const { data: agents } = await supabase
           .from('users')
           .select('id')
           .eq('role', 'agent')
@@ -635,8 +635,8 @@ export class DashboardService {
         analyticsData.push({
           month,
           organizations: orgs?.length || 0,
-          subAdmins: subAdmins?.length || 0,
-          users: users?.length || 0,
+          managers: managers?.length || 0,
+          agents: agents?.length || 0,
           leads: leads?.length || 0
         })
       }

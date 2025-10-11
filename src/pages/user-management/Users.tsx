@@ -97,7 +97,7 @@ export default function Users() {
               <tr className="bg-neutral-50">
                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Name</th>
                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Email</th>
-                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Sub Admin</th>
+                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Manager</th>
                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Status</th>
                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-theme-primary">Created</th>
               </tr>

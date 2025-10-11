@@ -12,7 +12,7 @@ interface OrganizationToken {
 }
 
 export default function OrganizationTokens() {
-  
+
   const { data: profile } = useProfile();
   const [organizations, setOrganizations] = useState<OrganizationToken[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,7 +46,7 @@ export default function OrganizationTokens() {
   const generateToken = async (organizationId: string, organizationName: string) => {
     try {
       setGenerating(organizationId);
-      
+
       // Generate a unique token
       const tokenPrefix = organizationName.toLowerCase().replace(/[^a-z]/g, '').substring(0, 3);
       const randomSuffix = Math.random().toString(36).substring(2, 10);
@@ -121,7 +121,7 @@ export default function OrganizationTokens() {
 
   const copyIntegrationDetails = (organization: OrganizationToken) => {
     const integrationUrl = `https://your-crm-backend.com/api/webhooks/leads/${organization.organization_token}`;
-    
+
     const details = `
 Organization: ${organization.name}
 Token: ${organization.organization_token}
@@ -213,7 +213,7 @@ Example Integration:
                         </div>
                         <div>
                           <div className="text-sm font-medium text-neutral-900">{org.name}</div>
-                          <div className="text-sm text-neutral-500">Super Admin</div>
+                          <div className="text-sm text-neutral-500">Organization</div>
                         </div>
                       </div>
                     </td>

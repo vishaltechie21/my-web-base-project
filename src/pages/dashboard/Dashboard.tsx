@@ -454,7 +454,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="🏢"
           />
           <StatCard 
-            title="Total Sub Admins" 
+            title="Total Managers" 
             value={metrics.revenue.total.toLocaleString()} 
             icon="👨‍💼"
           />
@@ -572,7 +572,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
     case 'organization':
       return (
         <>
-          {/* Team Overview for Super Admin */}
+          {/* Team Overview for Organization */}
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
@@ -591,7 +591,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
             </div>
           )}
           
-          {/* Recent Leads for Super Admin */}
+          {/* Recent Leads for Organization */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
@@ -615,7 +615,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
     case 'manager':
       return (
         <>
-          {/* Team Members for Sub Admin */}
+          {/* Team Members for Manager */}
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
@@ -634,7 +634,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
             </div>
           )}
           
-          {/* Recent Leads for Sub Admin */}
+          {/* Recent Leads for Manager */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-white p-6 rounded-lg shadow-lg border">
@@ -683,7 +683,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
 }
 
 // System Analytics Chart Component
-function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organizations: number; subAdmins: number; users: number; leads: number }> }) {
+function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }> }) {
   // Use real data if available, otherwise show empty state
   if (!data || data.length === 0) {
     return (
@@ -694,7 +694,7 @@ function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organiza
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
             <p className="text-neutral-600 font-medium">No analytics data available</p>
-            <p className="text-neutral-400 text-sm mt-1">Data will appear as organizations and users are created</p>
+            <p className="text-neutral-400 text-sm mt-1">Data will appear as organizations and agents are created</p>
           </div>
         </div>
       </div>
@@ -743,21 +743,21 @@ function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organiza
             />
             <Line 
               type="monotone" 
-              dataKey="subAdmins" 
+              dataKey="managers" 
               stroke="var(--color-error)" 
               strokeWidth={3}
               dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
               activeDot={{ r: 7 }}
-              name="Sub Admins"
+              name="Managers"
             />
             <Line 
               type="monotone" 
-              dataKey="users" 
+              dataKey="agents" 
               stroke="var(--color-warning)" 
               strokeWidth={3}
               dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
               activeDot={{ r: 7 }}
-              name="Users"
+              name="Agents"
             />
             <Line 
               type="monotone" 
