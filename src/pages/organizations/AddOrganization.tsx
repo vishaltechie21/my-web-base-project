@@ -512,7 +512,7 @@ export default function AddOrganization() {
                       <label className="block text-sm font-semibold text-neutral-600">Name</label>
                       <input
                         type="text"
-                        placeholder="Sub admin name"
+                        placeholder="Manager name"
                         value={s.name}
                         onChange={(e) => updateManager(s.id, { name: e.target.value })}
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
