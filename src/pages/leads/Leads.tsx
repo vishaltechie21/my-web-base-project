@@ -395,10 +395,10 @@ export default function Leads() {
 
       {/* Pagination Controls */}
       {totalItems > 0 && (
-        <div className="bg-white border border-neutral-200 rounded-lg p-3 mb-4">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-3">
+        <div className="bg-white border border-neutral-200 rounded-lg p-6 mb-4 shadow-sm">
+          <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
             {/* Left Section: Items per page */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4">
               <span className="text-sm text-neutral-600 font-medium">Items per page</span>
               <select
                 value={itemsPerPage}
@@ -406,28 +406,28 @@ export default function Leads() {
                   setItemsPerPage(Number(e.target.value))
                   setCurrentPage(1)
                 }}
-                className="px-2 py-1 border border-neutral-300 rounded focus:ring-1 focus:ring-primary focus:border-primary transition-colors duration-200 text-sm bg-white"
+                className="px-3 py-2 border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm"
               >
                 <option value={10}>10</option>
-                <option value={25}>25</option>
+                <option value={25}>20</option>
                 <option value={50}>50</option>
                 <option value={100}>100</option>
               </select>
-              <span className="text-sm text-neutral-600">
+              <span className="text-sm text-neutral-600 font-medium">
                 {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
               </span>
             </div>
 
             {/* Right Section: Page Navigation */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               {/* First Page Button */}
               <button
                 onClick={() => setCurrentPage(1)}
                 disabled={currentPage === 1}
-                className={`p-1.5 rounded transition-colors duration-200 ${
+                className={`p-2 rounded-md border transition-all duration-200 ${
                   currentPage === 1
-                    ? 'text-neutral-400 cursor-not-allowed'
-                    : 'text-primary hover:bg-primary-50'
+                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
+                    : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
                 }`}
                 title="First page"
               >
@@ -438,10 +438,10 @@ export default function Leads() {
               <button
                 onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                 disabled={currentPage === 1}
-                className={`flex items-center gap-1 px-2 py-1.5 rounded transition-colors duration-200 ${
+                className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${
                   currentPage === 1
-                    ? 'text-neutral-400 cursor-not-allowed'
-                    : 'text-primary hover:bg-primary-50'
+                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
+                    : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
                 }`}
               >
                 <i className="fas fa-angle-left text-sm"></i>
@@ -449,7 +449,7 @@ export default function Leads() {
               </button>
 
               {/* Current Page Input */}
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
                 <input
                   type="number"
                   min="1"
@@ -459,19 +459,19 @@ export default function Leads() {
                     const page = Math.max(1, Math.min(totalPages, Number(e.target.value)))
                     setCurrentPage(page)
                   }}
-                  className="w-12 px-2 py-1 text-center border border-neutral-300 rounded focus:ring-1 focus:ring-primary focus:border-primary transition-colors duration-200 text-sm bg-white"
+                  className="w-14 px-3 py-2 text-center border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm"
                 />
-                <span className="text-sm text-neutral-600">of {totalPages}</span>
+                <span className="text-sm text-neutral-600 font-medium">of {totalPages}</span>
               </div>
 
               {/* Next Button */}
               <button
                 onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                 disabled={currentPage === totalPages}
-                className={`flex items-center gap-1 px-2 py-1.5 rounded transition-colors duration-200 ${
+                className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${
                   currentPage === totalPages
-                    ? 'text-neutral-400 cursor-not-allowed'
-                    : 'text-primary hover:bg-primary-50'
+                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
+                    : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
                 }`}
               >
                 <span className="text-sm font-medium">Next</span>
@@ -482,10 +482,10 @@ export default function Leads() {
               <button
                 onClick={() => setCurrentPage(totalPages)}
                 disabled={currentPage === totalPages}
-                className={`p-1.5 rounded transition-colors duration-200 ${
+                className={`p-2 rounded-md border transition-all duration-200 ${
                   currentPage === totalPages
-                    ? 'text-neutral-400 cursor-not-allowed'
-                    : 'text-primary hover:bg-primary-50'
+                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
+                    : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
                 }`}
                 title="Last page"
               >
