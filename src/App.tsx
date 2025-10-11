@@ -22,6 +22,7 @@ import ImportLeads from './pages/leads/ImportLeads'
 import Managers from './pages/user-management/Managers'
 import Agents from './pages/user-management/Users'
 import Integrations from './pages/integrations/Integrations'
+import ProfileSettings from './pages/profile/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
 import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
@@ -94,6 +95,7 @@ export default function App() {
                 } />
                 <Route path="/user-management/managers" element={<Managers />} />
                 <Route path="/user-management/agents" element={<Agents />} />
+                <Route path="/profile" element={<ProfileSettings />} />
               </Route>
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
