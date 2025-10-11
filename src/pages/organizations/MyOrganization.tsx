@@ -15,7 +15,7 @@ function StatCard({ title, value, icon, isDate = false }: {
   isDate?: boolean
 }) {
   return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border">
+    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
       <div className="flex items-center">
         <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
           <i className={`${icon} text-xl text-primary`}></i>
@@ -659,7 +659,7 @@ export default function MyOrganization() {
           </h2>
           <button 
             onClick={() => setShowAddManagerModal(true)}
-            className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors"
+            className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer"
           >
             <i className="fas fa-plus mr-2"></i>
             Add Manager
@@ -707,7 +707,7 @@ export default function MyOrganization() {
                   <div className="flex flex-wrap gap-2">
                     <button 
                       onClick={() => handleViewAgents(manager)}
-                      className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors"
+                      className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
                     >
                       <i className="fas fa-eye mr-1"></i>
                       View Agents
@@ -717,21 +717,21 @@ export default function MyOrganization() {
                         setSelectedManagerForAgent(manager)
                         setShowAddAgentModal(true)
                       }}
-                      className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light/80 transition-colors"
+                      className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light/80 transition-colors cursor-pointer"
                     >
                       <i className="fas fa-plus mr-1"></i>
                       Add Agent
                     </button>
                     <button 
                       onClick={() => handleEditManager(manager)}
-                      className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors"
+                      className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
                     >
                       <i className="fas fa-edit mr-1"></i>
                       Edit
                     </button>
                     <button 
                       onClick={() => handleDeleteManager(manager)}
-                      className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
+                      className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
                     >
                       <i className="fas fa-trash"></i>
                     </button>
@@ -750,7 +750,7 @@ export default function MyOrganization() {
             <div className="flex items-center space-x-4">
               <button
                 onClick={handleCloseAgents}
-                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
+                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
               >
                 <i className="fas fa-arrow-left text-lg"></i>
               </button>
@@ -804,21 +804,21 @@ export default function MyOrganization() {
                     <div className="flex flex-wrap gap-2">
                       <button 
                         onClick={() => handleEditAgent(agent)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
                         onClick={() => handleAssignLead(agent)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-tasks mr-1"></i>
                         Assign Lead
                       </button>
                       <button 
                         onClick={() => handleDeleteAgent(agent)}
-                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
+                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
