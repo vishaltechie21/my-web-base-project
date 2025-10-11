@@ -29,6 +29,7 @@ coding_principles:
   - Comments: explain "why" not "what"; add JSDoc for complex functions.
   - Styling: Tailwind utilities; no inline style objects; responsive first.
   - **Colors: MANDATORY use of global theme variables from `src/index.css`; NEVER hardcoded colors.**
+  - **Icons: NEVER use emojis; ALWAYS use Font Awesome icons (`fas fa-icon-name`) or React Icons.**
   - Security: use Supabase auth; guard routes; avoid exposing secrets.
   - Performance: lazy-load route pages when they become larger; avoid unnecessary re-renders.
   coding:
@@ -149,12 +150,31 @@ security:
   - Validate/sanitize user inputs; never expose secrets to client.
   - Use Supabase auth; protect routes with `ProtectedRoute`.
 
+icon_usage_guidelines:
+  - **MANDATORY**: Use Font Awesome icons (`fas fa-icon-name`) or React Icons instead of emojis.
+  - **Common icons**: 
+    - Organizations: `fas fa-building`
+    - Managers: `fas fa-user-tie` 
+    - Agents: `fas fa-users`
+    - Leads: `fas fa-chart-bar` or `fas fa-users`
+    - Deals: `fas fa-handshake`
+    - Revenue: `fas fa-dollar-sign`
+    - Activities: `fas fa-bolt`
+    - Charts: `fas fa-chart-line`, `fas fa-chart-pie`
+    - Settings: `fas fa-cog`
+    - Add: `fas fa-plus`
+    - Edit: `fas fa-edit`
+    - Delete: `fas fa-trash`
+  - **Implementation**: Use `<i className="fas fa-icon-name"></i>` for Font Awesome icons.
+  - **Consistency**: Maintain consistent icon usage across similar UI elements.
+
 documentation:
   - Keep README sections accurate; document complex logic inline with JSDoc.
 
 donts:
   - No `any`; no console.log in committed code; no inline styles.
   - **NO hardcoded colors**: no `bg-blue-500`, `text-red-600`, `#ffffff`, `rgb()` values.
+  - **NO emojis**: no 🏢👥📊💰⚡🤝 or any emoji characters in code.
   - Do not ignore ESLint errors; do not mutate props/state directly; no `var`.
 
 review_checklist:

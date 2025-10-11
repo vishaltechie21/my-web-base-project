@@ -1,12 +1,52 @@
 import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
-import type { DashboardMetrics } from '../../services/dashboardService'
+import type { DashboardMetrics, SystemAnalyticsData } from '../../services/dashboardService'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+import { useState, useEffect } from 'react'
+import { DashboardService } from '../../services/dashboardService'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
+  
+  // State for System Analytics date range
+  const [analyticsData, setAnalyticsData] = useState<SystemAnalyticsData[] | undefined>(dashboardData?.systemAnalytics)
+  const [analyticsLoading, setAnalyticsLoading] = useState(false)
+  const [dateRange, setDateRange] = useState({
+    startYear: new Date().getFullYear(),
+    startMonth: new Date().getMonth() - 5, // 6 months ago
+    endYear: new Date().getFullYear(),
+    endMonth: new Date().getMonth()
+  })
+
+  // Load analytics data with custom date range
+  const loadAnalyticsData = async () => {
+    if (!user) return
+    
+    setAnalyticsLoading(true)
+    try {
+      const dashboardService = new DashboardService(user)
+      const data = await dashboardService.getSystemAnalyticsWithDateRange(
+        dateRange.startYear,
+        dateRange.startMonth,
+        dateRange.endYear,
+        dateRange.endMonth
+      )
+      setAnalyticsData(data)
+    } catch (error) {
+      console.error('Failed to load analytics data:', error)
+    } finally {
+      setAnalyticsLoading(false)
+    }
+  }
+
+  // Update analytics data when date range changes
+  useEffect(() => {
+    if (user?.role === 'administrator') {
+      loadAnalyticsData()
+    }
+  }, [dateRange, user])
 
   if (loading) {
     return (
@@ -20,7 +60,7 @@ export default function Dashboard() {
           {/* Metrics Cards Skeleton */}
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl shadow-lg border border-neutral-200 overflow-hidden">
+              <div key={i} className="bg-white rounded-2xl shadow-lg overflow-hidden">
                 <div className="bg-gradient-to-r from-neutral-200 to-neutral-300 p-6 h-32"></div>
               </div>
             ))}
@@ -28,19 +68,19 @@ export default function Dashboard() {
           
           {/* Main Content Skeleton */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-            <div className="lg:col-span-2">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
-                <div className="bg-neutral-100 px-6 py-4 h-16"></div>
-                <div className="p-6">
-                  <div className="h-48 rounded-xl bg-neutral-100"></div>
+            <div className="lg:col-span-2 h-full">
+              <div className="bg-white p-6 rounded-lg shadow-lg h-full flex flex-col">
+                <div className="bg-neutral-100 px-6 py-4 h-16 rounded-lg mb-6"></div>
+                <div className="flex-1">
+                  <div className="h-full rounded-xl bg-neutral-100"></div>
                 </div>
               </div>
             </div>
-            <div>
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
-                <div className="bg-neutral-100 px-6 py-4 h-16"></div>
-                <div className="p-6 space-y-3">
-                  {[...Array(3)].map((_, i) => (
+            <div className="h-full">
+              <div className="bg-white p-6 rounded-lg shadow-lg h-full flex flex-col">
+                <div className="bg-neutral-100 px-6 py-4 h-16 rounded-lg mb-6"></div>
+                <div className="flex-1 space-y-3">
+                  {[...Array(4)].map((_, i) => (
                     <div key={i} className="h-16 bg-neutral-100 rounded-xl"></div>
                   ))}
                 </div>
@@ -114,15 +154,22 @@ export default function Dashboard() {
           <div className="lg:col-span-2 h-full">
             <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
-                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                  System Analytics
-                </h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    System Analytics
+                  </h2>
+                  <SystemAnalyticsControls 
+                    dateRange={dateRange}
+                    onDateRangeChange={setDateRange}
+                    loading={analyticsLoading}
+                  />
+                </div>
               </div>
               <div className="flex-1">
-                <SystemAnalyticsChart data={systemAnalytics} />
+                <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
               </div>
             </div>
           </div>
@@ -217,7 +264,7 @@ function StatCard({ title, value, icon }: {
     <div className="bg-white p-6 rounded-lg shadow-lg border">
       <div className="flex items-center">
         <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <div className="text-xl text-primary">{icon}</div>
+          <i className={`${icon} text-xl text-primary`}></i>
         </div>
         <div>
           <p className="text-sm font-medium text-neutral-600">{title}</p>
@@ -451,22 +498,22 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           <StatCard 
             title="Total Organizations" 
             value={metrics.deals.total.toLocaleString()} 
-            icon="🏢"
+            icon="fas fa-building"
           />
           <StatCard 
             title="Total Managers" 
             value={metrics.revenue.total.toLocaleString()} 
-            icon="👨‍💼"
+            icon="fas fa-user-tie"
           />
           <StatCard 
             title="Total Agents" 
             value={metrics.activities.total.toLocaleString()} 
-            icon="👥"
+            icon="fas fa-users"
           />
           <StatCard 
             title="Total Leads" 
             value={metrics.leads.total.toLocaleString()} 
-            icon="📊"
+            icon="fas fa-chart-bar"
           />
         </>
       )
@@ -477,26 +524,22 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           <StatCard 
             title="Leads" 
             value={metrics.leads.total.toLocaleString()} 
-            icon="👥"
-            
+            icon="fas fa-users"
           />
           <StatCard 
             title="Deals" 
             value={metrics.deals.total.toLocaleString()} 
-            icon="🤝"
-            
+            icon="fas fa-handshake"
           />
           <StatCard 
             title="Revenue" 
             value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
-            icon="💰"
-            
+            icon="fas fa-dollar-sign"
           />
           <StatCard 
             title="Activities" 
             value={metrics.activities.total.toLocaleString()} 
-            icon="⚡"
-            
+            icon="fas fa-bolt"
           />
         </>
       )
@@ -507,26 +550,22 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           <StatCard 
             title="Team Leads" 
             value={metrics.leads.total.toLocaleString()} 
-            icon="👥"
-            
+            icon="fas fa-users"
           />
           <StatCard 
             title="Team Deals" 
             value={metrics.deals.total.toLocaleString()} 
-            icon="🤝"
-            
+            icon="fas fa-handshake"
           />
           <StatCard 
             title="Team Revenue" 
             value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
-            icon="💰"
-            
+            icon="fas fa-dollar-sign"
           />
           <StatCard 
             title="Team Activities" 
             value={metrics.activities.total.toLocaleString()} 
-            icon="⚡"
-            
+            icon="fas fa-bolt"
           />
         </>
       )
@@ -538,26 +577,22 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           <StatCard 
             title="My Leads" 
             value={metrics.leads.total.toLocaleString()} 
-            icon="👥"
-            
+            icon="fas fa-users"
           />
           <StatCard 
             title="My Deals" 
             value={metrics.deals.total.toLocaleString()} 
-            icon="🤝"
-            
+            icon="fas fa-handshake"
           />
           <StatCard 
             title="My Revenue" 
             value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
-            icon="💰"
-            
+            icon="fas fa-dollar-sign"
           />
           <StatCard 
             title="My Activities" 
             value={metrics.activities.total.toLocaleString()} 
-            icon="⚡"
-            
+            icon="fas fa-bolt"
           />
         </>
       )
@@ -683,7 +718,21 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
 }
 
 // System Analytics Chart Component
-function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }> }) {
+function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, loading?: boolean }) {
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="h-full flex flex-col">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-neutral-600 font-medium">Loading analytics data...</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   // Use real data if available, otherwise show empty state
   if (!data || data.length === 0) {
     return (
@@ -703,74 +752,187 @@ function SystemAnalyticsChart({ data }: { data?: Array<{ month: string; organiza
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex-1 min-h-[300px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart
-            data={data}
-            margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-          >
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
-            <XAxis 
-              dataKey="month" 
-              stroke="var(--color-gray-500)"
-              style={{ fontSize: '12px', fontWeight: 500 }}
-            />
-            <YAxis 
-              stroke="var(--color-gray-500)"
-              style={{ fontSize: '12px' }}
-            />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: 'var(--color-white)',
-                border: '1px solid var(--color-gray-200)',
-                borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
-              }}
-              labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
-            />
-            <Legend 
-              wrapperStyle={{ paddingTop: '20px' }}
-              iconType="circle"
-            />
-            <Line 
-              type="monotone" 
-              dataKey="organizations" 
-              stroke="var(--color-chart-green-light)" 
-              strokeWidth={3}
-              dot={{ fill: 'var(--color-chart-green-light)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-              activeDot={{ r: 7 }}
-              name="Organizations"
-            />
-            <Line 
-              type="monotone" 
-              dataKey="managers" 
-              stroke="var(--color-error)" 
-              strokeWidth={3}
-              dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-              activeDot={{ r: 7 }}
-              name="Managers"
-            />
-            <Line 
-              type="monotone" 
-              dataKey="agents" 
-              stroke="var(--color-warning)" 
-              strokeWidth={3}
-              dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-              activeDot={{ r: 7 }}
-              name="Agents"
-            />
-            <Line 
-              type="monotone" 
-              dataKey="leads" 
-              stroke="var(--color-chart-purple)" 
-              strokeWidth={3}
-              dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-              activeDot={{ r: 7 }}
-              name="Leads"
-            />
-          </LineChart>
-        </ResponsiveContainer>
+      <style>
+        {`
+          .recharts-legend-item {
+            margin-right: 32px !important;
+          }
+          .recharts-legend-item:last-child {
+            margin-right: 0 !important;
+          }
+        `}
+      </style>
+      <div className="flex-1 min-h-[300px] overflow-x-auto">
+        <div className="min-w-[600px] h-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart
+              data={data}
+              margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
+              <XAxis 
+                dataKey="month" 
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '12px', fontWeight: 500 }}
+                angle={-45}
+                textAnchor="end"
+                height={80}
+              />
+              <YAxis 
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '12px' }}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'var(--color-white)',
+                  border: '1px solid var(--color-gray-200)',
+                  borderRadius: '8px',
+                  boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
+                }}
+                labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
+              />
+              <Legend 
+                wrapperStyle={{ 
+                  paddingTop: '20px',
+                  paddingLeft: '20px',
+                  paddingRight: '20px'
+                }}
+                iconType="circle"
+                verticalAlign="bottom"
+                height={36}
+              />
+              <Line 
+                type="monotone" 
+                dataKey="organizations" 
+                stroke="var(--color-chart-green-light)" 
+                strokeWidth={3}
+                dot={{ fill: 'var(--color-chart-green-light)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 7 }}
+                name="Organizations"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="managers" 
+                stroke="var(--color-error)" 
+                strokeWidth={3}
+                dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 7 }}
+                name="Managers"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="agents"
+                stroke="var(--color-warning)" 
+                strokeWidth={3}
+                dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 7 }}
+                name="Agents"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="leads" 
+                stroke="var(--color-chart-purple)" 
+                strokeWidth={3}
+                dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 7 }}
+                name="Leads"
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
       </div>
+    </div>
+  )
+}
+
+// System Analytics Controls Component
+function SystemAnalyticsControls({ 
+  dateRange, 
+  onDateRangeChange, 
+  loading 
+}: { 
+  dateRange: { startYear: number; startMonth: number; endYear: number; endMonth: number }
+  onDateRangeChange: (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => void
+  loading: boolean
+}) {
+  const currentYear = new Date().getFullYear()
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i) // Last 5 years
+  const months = [
+    { value: 0, label: 'Jan' },
+    { value: 1, label: 'Feb' },
+    { value: 2, label: 'Mar' },
+    { value: 3, label: 'Apr' },
+    { value: 4, label: 'May' },
+    { value: 5, label: 'Jun' },
+    { value: 6, label: 'Jul' },
+    { value: 7, label: 'Aug' },
+    { value: 8, label: 'Sep' },
+    { value: 9, label: 'Oct' },
+    { value: 10, label: 'Nov' },
+    { value: 11, label: 'Dec' }
+  ]
+
+  const handleStartYearChange = (year: number) => {
+    onDateRangeChange({ ...dateRange, startYear: year })
+  }
+
+  const handleStartMonthChange = (month: number) => {
+    onDateRangeChange({ ...dateRange, startMonth: month })
+  }
+
+  const handleEndYearChange = (year: number) => {
+    onDateRangeChange({ ...dateRange, endYear: year })
+  }
+
+  const handleEndMonthChange = (month: number) => {
+    onDateRangeChange({ ...dateRange, endMonth: month })
+  }
+
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <span className="text-neutral-600 font-medium">From:</span>
+      <select
+        value={dateRange.startYear}
+        onChange={(e) => handleStartYearChange(Number(e.target.value))}
+        disabled={loading}
+        className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+      >
+        {years.map(year => (
+          <option key={year} value={year}>{year}</option>
+        ))}
+      </select>
+      <select
+        value={dateRange.startMonth}
+        onChange={(e) => handleStartMonthChange(Number(e.target.value))}
+        disabled={loading}
+        className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+      >
+        {months.map(month => (
+          <option key={month.value} value={month.value}>{month.label}</option>
+        ))}
+      </select>
+      
+      <span className="text-neutral-600 font-medium">To:</span>
+      <select
+        value={dateRange.endYear}
+        onChange={(e) => handleEndYearChange(Number(e.target.value))}
+        disabled={loading}
+        className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+      >
+        {years.map(year => (
+          <option key={year} value={year}>{year}</option>
+        ))}
+      </select>
+      <select
+        value={dateRange.endMonth}
+        onChange={(e) => handleEndMonthChange(Number(e.target.value))}
+        disabled={loading}
+        className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+      >
+        {months.map(month => (
+          <option key={month.value} value={month.value}>{month.label}</option>
+        ))}
+      </select>
     </div>
   )
 }
@@ -838,7 +1000,9 @@ function RecentSystemActivity({ data }: { data?: Array<{ id: string; message: st
     <div className="space-y-3">
       {data.map((activity) => (
         <div key={activity.id} className="flex items-start space-x-3 p-3 bg-neutral-50 rounded-lg">
-          <div className={`text-lg ${activity.color}`}>{activity.icon}</div>
+          <div className={`text-lg ${activity.color}`}>
+            <i className={activity.icon}></i>
+          </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-neutral-800">{activity.message}</p>
             <p className="text-xs text-neutral-500">{activity.timestamp}</p>

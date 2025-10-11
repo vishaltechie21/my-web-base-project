@@ -111,6 +111,13 @@ export class DashboardService {
   }
 
   /**
+   * Get system analytics data with custom date range
+   */
+  async getSystemAnalyticsWithDateRange(startYear?: number, startMonth?: number, endYear?: number, endMonth?: number): Promise<SystemAnalyticsData[] | undefined> {
+    return this.getSystemAnalytics(startYear, startMonth, endYear, endMonth)
+  }
+
+  /**
    * Get metrics based on user role
    */
   private async getMetrics(): Promise<DashboardMetrics> {
@@ -579,7 +586,7 @@ export class DashboardService {
   /**
    * Get system analytics data for administrators
    */
-  private async getSystemAnalytics(): Promise<SystemAnalyticsData[] | undefined> {
+  private async getSystemAnalytics(startYear?: number, startMonth?: number, endYear?: number, endMonth?: number): Promise<SystemAnalyticsData[] | undefined> {
     if (this.user?.role !== 'administrator') {
       return undefined
     }
@@ -588,11 +595,22 @@ export class DashboardService {
       const now = new Date()
       const months = []
       
-      // Generate last 6 months
-      for (let i = 5; i >= 0; i--) {
-        const date = new Date(now.getFullYear(), now.getMonth() - i, 1)
-        const monthName = date.toLocaleDateString('en-US', { month: 'short' })
-        months.push({ month: monthName, date })
+      // Use provided date range or default to last 6 months
+      const startDate = startYear && startMonth !== undefined 
+        ? new Date(startYear, startMonth, 1)
+        : new Date(now.getFullYear(), now.getMonth() - 5, 1)
+      
+      const endDate = endYear && endMonth !== undefined
+        ? new Date(endYear, endMonth + 1, 0) // Last day of the month
+        : new Date(now.getFullYear(), now.getMonth(), 0) // Last day of current month
+      
+      // Generate months in the range
+      const current = new Date(startDate)
+      while (current <= endDate) {
+        const monthName = current.toLocaleDateString('en-US', { month: 'short' })
+        const yearMonth = `${monthName} ${current.getFullYear()}`
+        months.push({ month: yearMonth, date: new Date(current) })
+        current.setMonth(current.getMonth() + 1)
       }
 
       const analyticsData: SystemAnalyticsData[] = []
@@ -704,7 +722,7 @@ export class DashboardService {
           id: `activity-${index}`,
           message: `${activity.count} new leads imported in ${activity.orgName}`,
           timestamp: activity.timestamp,
-          icon: '📊',
+          icon: 'fas fa-chart-bar',
           color: 'text-primary'
         }))
 
