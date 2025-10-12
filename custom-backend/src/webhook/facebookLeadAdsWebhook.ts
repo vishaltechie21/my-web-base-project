@@ -1,0 +1,524 @@
+import { Request, Response } from 'express';
+import { supabase } from '../config/database.js';
+import { notifyNewLeadToOrganization } from '../services/notificationService.js';
+
+export class FacebookLeadAdsWebhook {
+  private static readonly VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'test_webhook_token_123';
+  private static readonly APP_SECRET = process.env.FACEBOOK_APP_SECRET || 'a063aebddeed769471415e07859e0702';
+  private static readonly PAGE_ACCESS_TOKEN = process.env.FACEBOOK_PAGE_ACCESS_TOKEN || '';
+  private static readonly PAGE_ID = process.env.FACEBOOK_PAGE_ID || '849032321617972';
+  private static readonly BUSINESS_MANAGER_ID = process.env.FACEBOOK_BUSINESS_MANAGER_ID || '3742628306040446';
+  private static readonly LEADGEN_FORM_ID = process.env.FACEBOOK_LEADGEN_FORM_ID || '2930627593993454';
+
+  /**
+   * Webhook verification (GET /webhook/facebook-leadgen)
+   */
+  static async verifyWebhook(req: Request, res: Response): Promise<void> {
+    const mode = req.query['hub.mode'] as string;
+    const token = req.query['hub.verify_token'] as string;
+    const challenge = req.query['hub.challenge'] as string;
+
+    console.log('Facebook webhook verification request:', { mode, token, challenge });
+
+    if (mode === 'subscribe' && token === FacebookLeadAdsWebhook.VERIFY_TOKEN) {
+      console.log('✅ Facebook webhook verified successfully!');
+      res.status(200).send(challenge);
+    } else {
+      console.log('❌ Facebook webhook verification failed');
+      res.sendStatus(403);
+    }
+  }
+
+  /**
+   * Receive lead notifications (POST /webhook/facebook-leadgen)
+   */
+  static async handleWebhook(req: Request, res: Response): Promise<void> {
+    try {
+      const body = req.body;
+      const signature = req.headers['x-hub-signature-256'] as string;
+      
+      console.log('=== FACEBOOK LEADGEN WEBHOOK RECEIVED ===');
+      console.log('Timestamp:', new Date().toISOString());
+      console.log('Body:', JSON.stringify(body, null, 2));
+
+      // Verify signature
+      if (signature && FacebookLeadAdsWebhook.APP_SECRET) {
+        const elements = signature.split('=');
+        const method = elements[0];
+        const signatureHash = elements[1];
+        const expectedHash = require('crypto')
+          .createHmac('sha256', FacebookLeadAdsWebhook.APP_SECRET)
+          .update(JSON.stringify(body))
+          .digest('hex');
+
+        if (method !== 'sha256' || signatureHash !== expectedHash) {
+          console.error('❌ Invalid signature');
+          return res.sendStatus(401);
+        } else {
+          console.log('✅ Signature verified successfully');
+        }
+      }
+
+      // Process lead event
+      if (body.object === 'page') {
+        console.log('📄 Processing Facebook page object');
+        body.entry.forEach((entry: any, entryIndex: number) => {
+          console.log(`📝 Processing entry ${entryIndex}:`, entry.id);
+          entry.changes.forEach((change: any, changeIndex: number) => {
+            console.log(`🔄 Processing change ${changeIndex}:`, change.field);
+            if (change.field === 'leadgen') {
+              const leadgenId = change.value.leadgen_id;
+              console.log(`🎯 NEW FACEBOOK LEAD DETECTED: ${leadgenId}`);
+              
+              // Process the lead asynchronously
+              this.fetchAndProcessLead(leadgenId).catch(err => {
+                console.error(`❌ Error processing lead ${leadgenId}:`, err);
+              });
+            }
+          });
+        });
+      }
+
+      console.log('=== FACEBOOK WEBHOOK PROCESSING COMPLETE ===');
+      res.status(200).send('EVENT_RECEIVED');
+
+    } catch (error) {
+      console.error('💥 Facebook webhook error:', error);
+      res.status(500).json({
+        error: 'Internal server error',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Handle Facebook webhook with organization context (POST /webhook/facebook-leadgen/:organizationToken)
+   */
+  static async handleWebhookByOrganization(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationToken } = req.params;
+      const body = req.body;
+      const signature = req.headers['x-hub-signature-256'] as string;
+      
+      console.log('=== FACEBOOK LEADGEN WEBHOOK RECEIVED FOR ORGANIZATION ===');
+      console.log('Organization Token:', organizationToken);
+      console.log('Timestamp:', new Date().toISOString());
+      console.log('Body:', JSON.stringify(body, null, 2));
+
+      // Get organization by token
+      const { data: organization, error: orgError } = await supabase
+        .from('users')
+        .select('id, name, role')
+        .eq('organization_token', organizationToken)
+        .eq('role', 'organization')
+        .single();
+
+      if (orgError || !organization) {
+        console.error("❌ Organization not found for token:", organizationToken);
+        res.status(404).json({ error: 'Organization not found' });
+        return;
+      }
+
+      console.log("🏢 Organization found:", organization.name);
+
+      // Verify signature
+      if (signature && FacebookLeadAdsWebhook.APP_SECRET) {
+        const elements = signature.split('=');
+        const method = elements[0];
+        const signatureHash = elements[1];
+        const expectedHash = require('crypto')
+          .createHmac('sha256', FacebookLeadAdsWebhook.APP_SECRET)
+          .update(JSON.stringify(body))
+          .digest('hex');
+
+        if (method !== 'sha256' || signatureHash !== expectedHash) {
+          console.error('❌ Invalid signature');
+          return res.sendStatus(401);
+        } else {
+          console.log('✅ Signature verified successfully');
+        }
+      }
+
+      // Process lead event
+      if (body.object === 'page') {
+        console.log('📄 Processing Facebook page object for organization:', organization.name);
+        body.entry.forEach((entry: any, entryIndex: number) => {
+          console.log(`📝 Processing entry ${entryIndex}:`, entry.id);
+          entry.changes.forEach((change: any, changeIndex: number) => {
+            console.log(`🔄 Processing change ${changeIndex}:`, change.field);
+            if (change.field === 'leadgen') {
+              const leadgenId = change.value.leadgen_id;
+              console.log(`🎯 NEW FACEBOOK LEAD DETECTED FOR ${organization.name}: ${leadgenId}`);
+              
+              // Process the lead asynchronously with organization context
+              this.fetchAndProcessLeadForOrganization(leadgenId, organization.id).catch(err => {
+                console.error(`❌ Error processing lead ${leadgenId} for organization ${organization.name}:`, err);
+              });
+            }
+          });
+        });
+      }
+
+      console.log('=== FACEBOOK WEBHOOK PROCESSING COMPLETE FOR ORGANIZATION ===');
+      res.status(200).send('EVENT_RECEIVED');
+
+    } catch (error) {
+      console.error('💥 Facebook webhook error for organization:', error);
+      res.status(500).json({
+        error: 'Internal server error',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Fetch lead details from Facebook Graph API and save to existing leads table for specific organization
+   */
+  private static async fetchAndProcessLeadForOrganization(leadgenId: string, organizationId: string): Promise<void> {
+    console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId} for organization: ${organizationId}`);
+    
+    if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
+      console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch lead details');
+      return;
+    }
+
+    try {
+      const response = await fetch(`https://graph.facebook.com/v23.0/${leadgenId}?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
+      const leadData = await response.json();
+      
+      console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
+      
+      if (leadData.error) {
+        console.error('❌ Facebook Graph API Error:', leadData.error);
+        throw new Error(`Facebook Graph API error: ${leadData.error.message}`);
+      }
+
+      // Transform Facebook lead data to match your existing leads table structure with organization
+      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId);
+      
+      // Check if lead already exists using ad_lead_id field
+      const { data: existingLead } = await supabase
+        .from('leads')
+        .select('id')
+        .eq('ad_lead_id', leadData.id)
+        .single();
+
+      if (existingLead) {
+        console.log(`⚠️ Lead ${leadData.id} already exists, skipping duplicate`);
+        return;
+      }
+
+      // Insert lead into your existing leads table
+      const { data: insertedLead, error } = await supabase
+        .from('leads')
+        .insert(transformedLead)
+        .select()
+        .single();
+
+      if (error) {
+        throw new Error(`Database error: ${error.message}`);
+      }
+
+      console.log('✅ Facebook lead saved to CRM leads table for organization:', insertedLead.id);
+      
+      // Send notification for new lead creation
+      const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
+      
+      await notifyNewLeadToOrganization({
+        leadId: insertedLead.id,
+        leadName: leadName,
+        leadSource: 'Facebook Lead Ads',
+        organizationId: organizationId,
+        organizationName: 'Facebook Lead Organization', // You might want to get the actual org name
+        leadEmail: insertedLead.email,
+        leadPhone: insertedLead.phone,
+        leadCompany: insertedLead.company
+      });
+
+    } catch (error) {
+      console.error('❌ Error fetching/processing Facebook lead for organization:', error);
+    }
+  }
+
+  /**
+   * Fetch lead details from Facebook Graph API and save to existing leads table
+   */
+  private static async fetchAndProcessLead(leadgenId: string): Promise<void> {
+    console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId}`);
+    
+    if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
+      console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch lead details');
+      return;
+    }
+
+    try {
+      const response = await fetch(`https://graph.facebook.com/v23.0/${leadgenId}?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
+      const leadData = await response.json();
+      
+      console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
+      
+      if (leadData.error) {
+        console.error('❌ Facebook Graph API Error:', leadData.error);
+        throw new Error(`Facebook Graph API error: ${leadData.error.message}`);
+      }
+
+      // Transform Facebook lead data to match your existing leads table structure
+      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData);
+      
+      // Check if lead already exists using ad_lead_id field
+      const { data: existingLead } = await supabase
+        .from('leads')
+        .select('id')
+        .eq('ad_lead_id', leadData.id)
+        .single();
+
+      if (existingLead) {
+        console.log(`⚠️ Lead ${leadData.id} already exists, skipping duplicate`);
+        return;
+      }
+
+      // Insert lead into your existing leads table
+      const { data: insertedLead, error } = await supabase
+        .from('leads')
+        .insert(transformedLead)
+        .select()
+        .single();
+
+      if (error) {
+        throw new Error(`Database error: ${error.message}`);
+      }
+
+      console.log('✅ Facebook lead saved to CRM leads table:', insertedLead.id);
+      
+      // Send notification for new lead creation
+      const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
+      
+      await notifyNewLeadToOrganization({
+        leadId: insertedLead.id,
+        leadName: leadName,
+        leadSource: 'Facebook Lead Ads',
+        organizationId: insertedLead.organization_id,
+        organizationName: 'Facebook Lead Organization',
+        leadEmail: insertedLead.email,
+        leadPhone: insertedLead.phone,
+        leadCompany: insertedLead.company
+      });
+
+    } catch (error) {
+      console.error('❌ Error fetching/processing Facebook lead:', error);
+    }
+  }
+
+  /**
+   * Transform Facebook lead data to match your existing leads table structure
+   */
+  private static async transformFacebookLeadToCRMFormat(leadData: any, organizationId?: string): Promise<any> {
+    // Extract field data from Facebook lead
+    const fieldData = leadData.field_data || [];
+    const fields: Record<string, string> = {};
+    
+    fieldData.forEach((field: any) => {
+      if (field.values && field.values.length > 0) {
+        fields[field.name] = field.values[0];
+      }
+    });
+
+    // Map Facebook fields to your CRM fields
+    const firstName = fields.full_name?.split(' ')[0] || fields.first_name || '';
+    const lastName = fields.full_name?.split(' ').slice(1).join(' ') || fields.last_name || '';
+    
+    // Determine organization_id if not provided
+    let finalOrganizationId = organizationId;
+    if (!finalOrganizationId) {
+      // Try to find organization by form_id or use default
+      if (leadData.form_id) {
+        const { data: adAccount } = await supabase
+          .from('ad_accounts')
+          .select('user_id')
+          .eq('account_id', leadData.form_id)
+          .single();
+          
+        if (adAccount) {
+          const { data: user } = await supabase
+            .from('users')
+            .select('id, organization_id, role')
+            .eq('id', adAccount.user_id)
+            .single();
+            
+          if (user) {
+            finalOrganizationId = user.role === 'organization' ? user.id : user.organization_id;
+          }
+        }
+      }
+      
+      // If still no organization found, try to find a default organization
+      if (!finalOrganizationId) {
+        const { data: defaultOrg } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'organization')
+          .limit(1)
+          .single();
+          
+        if (defaultOrg) {
+          finalOrganizationId = defaultOrg.id;
+        }
+      }
+    }
+    
+    return {
+      // Required fields for your leads table
+      id: `fb_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      first_name: firstName,
+      last_name: lastName,
+      full_name: fields.full_name || `${firstName} ${lastName}`.trim(),
+      email: fields.email || null,
+      phone: fields.phone_number || fields.phone || null,
+      mobile: fields.phone_number || fields.phone || null, // Also populate mobile field
+      company: fields.company_name || fields.company || null,
+      title: fields.job_title || fields.title || null,
+      city: fields.city || null,
+      country: fields.country || null,
+      postal_code: fields.zip_code || fields.postal_code || null,
+      state: fields.state || null,
+      
+      // Lead management fields
+      lead_source: 'Facebook Lead Ads',
+      status: 'Not Contacted', // Default status
+      priority: 'Normal', // Default priority
+      
+      // Ad platform fields (using your existing ad_* columns)
+      ad_platform: 'facebook',
+      ad_campaign_id: leadData.ad_id || null,
+      ad_lead_id: leadData.id, // Store Facebook lead ID
+      ad_network: 'Facebook',
+      ad_device: null,
+      ad_click_id: leadData.id, // Use Facebook lead ID as click ID
+      
+      // Additional fields
+      created_at: new Date(leadData.created_time).toISOString(),
+      organization_id: finalOrganizationId, // Now properly determined
+      assigned_to: null,
+      
+      // Optional fields that might be populated
+      message: fields.message || fields.comments || null,
+      industry: fields.industry || null,
+      project_interested: fields.project_interested || null,
+      
+      // Store raw Facebook data in a field if you have one, or skip if not available
+      // raw_data: leadData // Only if you have a JSON field for raw data
+    };
+  }
+
+  /**
+   * Fetch all existing leads from Facebook Leadgen form (for initial sync)
+   */
+  static async fetchAllLeadsFromForm(): Promise<void> {
+    console.log(`🔄 Auto-fetching all Facebook leads from form: ${FacebookLeadAdsWebhook.LEADGEN_FORM_ID}`);
+    
+    if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
+      console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch leads');
+      return;
+    }
+
+    try {
+      const response = await fetch(`https://graph.facebook.com/v23.0/${FacebookLeadAdsWebhook.LEADGEN_FORM_ID}/leads?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
+      const data = await response.json();
+      
+      if (data.error) {
+        console.error('❌ Facebook Graph API Error:', data.error);
+        throw new Error(`Facebook Graph API error: ${data.error.message}`);
+      }
+
+      if (!data.data || !Array.isArray(data.data)) {
+        console.log('⚠️ No leads data received');
+        return;
+      }
+
+      console.log(`📋 Found ${data.data.length} Facebook leads in form`);
+      
+      let newLeadsCount = 0;
+      let existingLeadsCount = 0;
+
+      // Process each lead
+      for (const leadData of data.data) {
+        // Check if lead already exists
+        const { data: existingLead } = await supabase
+          .from('leads')
+          .select('id')
+          .eq('ad_lead_id', leadData.id)
+          .single();
+
+        if (existingLead) {
+          existingLeadsCount++;
+          console.log(`⚠️ Lead ${leadData.id} already exists, skipping`);
+          continue;
+        }
+
+        // Transform and insert lead
+        const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData);
+        
+        const { error } = await supabase
+          .from('leads')
+          .insert(transformedLead);
+
+        if (!error) {
+          newLeadsCount++;
+          console.log(`✅ New Facebook lead saved: ${leadData.id}`);
+        } else {
+          console.error(`❌ Failed to save lead ${leadData.id}:`, error);
+        }
+      }
+
+      console.log(`🎉 Facebook auto-fetch complete: ${newLeadsCount} new leads, ${existingLeadsCount} existing leads`);
+
+    } catch (error) {
+      console.error('❌ Error auto-fetching Facebook leads:', error);
+    }
+  }
+
+  /**
+   * Test webhook endpoint
+   */
+  static async testWebhook(req: Request, res: Response): Promise<void> {
+    const testLeadData = {
+      id: `test_fb_${Date.now()}`,
+      ad_id: 'test_ad',
+      form_id: FacebookLeadAdsWebhook.LEADGEN_FORM_ID,
+      created_time: new Date().toISOString(),
+      field_data: [
+        { name: 'full_name', values: ['Test User'] },
+        { name: 'email', values: [`test.${Date.now()}@example.com`] },
+        { name: 'phone_number', values: ['+1234567890'] },
+        { name: 'company_name', values: ['Test Company'] }
+      ]
+    };
+
+    console.log('🧪 Running Facebook test webhook with payload:', testLeadData);
+    
+    try {
+      const transformedLead = await this.transformFacebookLeadToCRMFormat(testLeadData);
+      
+      const { data, error } = await supabase
+        .from('leads')
+        .insert(transformedLead)
+        .select()
+        .single();
+
+      if (error) {
+        throw new Error(`Database error: ${error.message}`);
+      }
+
+      res.json({
+        message: 'Facebook test webhook successful',
+        testData: testLeadData,
+        insertedLead: data
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: 'Facebook test webhook failed',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+}

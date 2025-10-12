@@ -12,6 +12,8 @@ import websiteLeadRoutes from './src/routes/websiteLead.js';
 import whatsappRoutes from './src/routes/whatsapp.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
+import facebookLeadAdsRoutes from './src/routes/facebookLeadAds.js';
+import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
 
 const app = express();
 
@@ -35,20 +37,35 @@ app.use('/api/x-ads', xAdsRoutes);
 app.use('/api/website-lead', websiteLeadRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
-app.use('/webhook/notification', notificationWebhookRoutes);
+app.use('/api/facebook-leadads', facebookLeadAdsRoutes);
 
 // Start server with proper shutdown handling
 const server = app.listen(SERVER_CONFIG.PORT, () => {
-  console.log('🚀 Google Ads Webhook Server Started');
-  console.log('=====================================');
+  console.log('🚀 RushClick CRM Custom Backend Server Started');
+  console.log('==============================================');
   console.log(`Port: ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Debug Config: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/debug/google-ads-config`);
-  console.log(`Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
-  console.log(`Test URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
+  console.log(`Google Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
+  console.log(`Facebook Lead Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen`);
+  console.log(`Test URLs:`);
+  console.log(`  - Google Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
+  console.log(`  - Facebook Lead Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen/test`);
   console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
-  console.log('=====================================');
-  console.log('✅ Server is ready to receive Google Ads webhooks!');
+  console.log('==============================================');
+  console.log('✅ Server is ready to receive webhooks from all platforms!');
+  
+  // Auto-fetch Facebook leads every 10 minutes
+  setInterval(() => {
+    console.log('⏰ Facebook auto-fetch timer triggered');
+    FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
+  }, 10 * 60 * 1000);
+
+  // Initial Facebook lead fetch after 5 seconds
+  setTimeout(() => {
+    console.log('\n🚀 Performing initial Facebook lead fetch...');
+    FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
+  }, 5000);
 });
 
 // Graceful shutdown handling
@@ -86,3 +103,5 @@ process.on('unhandledRejection', (reason, promise) => {
 console.log('Environment variables check:');
 console.log('WHATSAPP_ACCESS_TOKEN:', process.env.WHATSAPP_ACCESS_TOKEN ? 'Set' : 'Not Set');
 console.log('WHATSAPP_PHONE_NUMBER_ID:', process.env.WHATSAPP_PHONE_NUMBER_ID ? 'Set' : 'Not Set');
+console.log('FACEBOOK_PAGE_ACCESS_TOKEN:', process.env.FACEBOOK_PAGE_ACCESS_TOKEN ? 'Set' : 'Not Set');
+console.log('FACEBOOK_LEADGEN_FORM_ID:', process.env.FACEBOOK_LEADGEN_FORM_ID ? 'Set' : 'Not Set');
