@@ -3,6 +3,7 @@ dotenv.config();
 
 import express from 'express';
 import cors from 'cors';
+import { exec } from 'child_process';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import webhookRoutes from './src/routes/webhooks.js';
@@ -11,7 +12,6 @@ import xAdsRoutes from './src/routes/xAds.js';
 import websiteLeadRoutes from './src/routes/websiteLead.js';
 import whatsappRoutes from './src/routes/whatsapp.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
-import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import facebookLeadAdsRoutes from './src/routes/facebookLeadAds.js';
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
 
@@ -39,34 +39,76 @@ app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/api/facebook-leadads', facebookLeadAdsRoutes);
 
-// Start server with proper shutdown handling
-const server = app.listen(SERVER_CONFIG.PORT, () => {
-  console.log('🚀 RushClick CRM Custom Backend Server Started');
-  console.log('==============================================');
-  console.log(`Port: ${SERVER_CONFIG.PORT}`);
-  console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
-  console.log(`Debug Config: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/debug/google-ads-config`);
-  console.log(`Google Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
-  console.log(`Facebook Lead Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen`);
-  console.log(`Test URLs:`);
-  console.log(`  - Google Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
-  console.log(`  - Facebook Lead Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen/test`);
-  console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
-  console.log('==============================================');
-  console.log('✅ Server is ready to receive webhooks from all platforms!');
-  
-  // Auto-fetch Facebook leads every 10 minutes
-  setInterval(() => {
-    console.log('⏰ Facebook auto-fetch timer triggered');
-    FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
-  }, 10 * 60 * 1000);
+// Start server with proper shutdown handling and port conflict resolution
+const startServer = () => {
+  const server = app.listen(SERVER_CONFIG.PORT, () => {
+    console.log('🚀 RushClick CRM Custom Backend Server Started');
+    console.log('==============================================');
+    console.log(`Port: ${SERVER_CONFIG.PORT}`);
+    console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
+    console.log(`Debug Config: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/debug/google-ads-config`);
+    console.log(`Google Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
+    console.log(`Facebook Lead Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen`);
+    console.log(`Test URLs:`);
+    console.log(`  - Google Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
+    console.log(`  - Facebook Lead Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen/test`);
+    console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
+    console.log('==============================================');
+    console.log('✅ Server is ready to receive webhooks from all platforms!');
+    
+    // Auto-fetch Facebook leads every 10 minutes
+    setInterval(() => {
+      console.log('⏰ Facebook auto-fetch timer triggered');
+      FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
+    }, 10 * 60 * 1000);
 
-  // Initial Facebook lead fetch after 5 seconds
-  setTimeout(() => {
-    console.log('\n🚀 Performing initial Facebook lead fetch...');
-    FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
-  }, 5000);
-});
+    // Initial Facebook lead fetch after 5 seconds
+    setTimeout(() => {
+      console.log('\n🚀 Performing initial Facebook lead fetch...');
+      FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
+    }, 5000);
+  });
+
+  // Handle port conflict
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      console.log(`❌ Port ${SERVER_CONFIG.PORT} is already in use`);
+      console.log('🔄 Attempting to find and kill the process using this port...');
+      
+      // Try to find and kill the process using this port
+      exec(`lsof -ti:${SERVER_CONFIG.PORT}`, (error: any, stdout: string) => {
+        if (!error && stdout.trim()) {
+          const pid = stdout.trim();
+          console.log(`🔍 Found process ${pid} using port ${SERVER_CONFIG.PORT}`);
+          exec(`kill -9 ${pid}`, (killError: any) => {
+            if (!killError) {
+              console.log(`✅ Successfully killed process ${pid}`);
+              console.log('🔄 Retrying server start in 2 seconds...');
+              setTimeout(() => {
+                startServer();
+              }, 2000);
+            } else {
+              console.log(`❌ Failed to kill process ${pid}:`, killError.message);
+              console.log('💡 Please manually kill the process or use a different port');
+              process.exit(1);
+            }
+          });
+        } else {
+          console.log('❌ Could not find process using this port');
+          console.log('💡 Please check if another server is running or use a different port');
+          process.exit(1);
+        }
+      });
+    } else {
+      console.error('💥 Server error:', err);
+      process.exit(1);
+    }
+  });
+
+  return server;
+};
+
+const server = startServer();
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {

@@ -52,11 +52,11 @@ export class WhatsAppController {
         }
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('❌ Error in sendMessage:', error);
       res.status(500).json({
         success: false,
-        error: error.message || 'Failed to send WhatsApp message'
+        error: error instanceof Error ? error.message : 'Failed to send WhatsApp message'
       });
     }
   }
@@ -80,7 +80,7 @@ export class WhatsAppController {
         }
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getStatus:', error);
       res.status(500).json({
         success: false,

@@ -33,6 +33,28 @@ export interface MetaAdsLead {
   createdTime: string;
 }
 
+interface FacebookAccount {
+  id: string;
+  name: string;
+  currency: string;
+  timezone_name: string;
+  business: { id: string };
+  account_type: string;
+}
+
+interface FacebookCampaign {
+  id: string;
+  name: string;
+  status: string;
+  objective: string;
+  created_time: string;
+}
+
+interface FacebookLeadField {
+  name: string;
+  values: string[];
+}
+
 export interface MetaAdsCampaign {
   campaignId: string;
   campaignName: string;
@@ -139,7 +161,7 @@ class MetaAdsAPI {
     }
 
     const data = await response.json();
-    return data.data?.map((account: any) => ({
+    return data.data?.map((account: FacebookAccount) => ({
       accountId: account.id,
       accountName: account.name,
       currency: account.currency,
@@ -163,7 +185,7 @@ class MetaAdsAPI {
     }
 
     const data = await response.json();
-    return data.data?.map((campaign: any) => ({
+    return data.data?.map((campaign: FacebookCampaign) => ({
       campaignId: campaign.id,
       campaignName: campaign.name,
       status: campaign.status,
@@ -198,7 +220,7 @@ class MetaAdsAPI {
         return [];
       }
 
-      let allLeads: MetaAdsLead[] = [];
+      const allLeads: MetaAdsLead[] = [];
 
       // Fetch leads from each form
       for (const form of leadForms) {
@@ -226,7 +248,7 @@ class MetaAdsAPI {
             const fieldData = lead.field_data || [];
             const fields: Record<string, string> = {};
             
-            fieldData.forEach((field: any) => {
+            fieldData.forEach((field: FacebookLeadField) => {
               if (field.values && field.values.length > 0) {
                 fields[field.name] = field.values[0];
               }
@@ -278,7 +300,7 @@ class MetaAdsAPI {
   /**
    * Get lead forms for a specific account
    */
-  async getLeadForms(accessToken: string, accountId: string): Promise<any[]> {
+  async getLeadForms(accessToken: string, accountId: string): Promise<Array<{id: string; name: string; status: string}>> {
     const response = await fetch(
       `https://graph.facebook.com/v18.0/${accountId}/leadgen_forms?fields=id,name,status&access_token=${accessToken}`
     );

@@ -120,7 +120,7 @@ export default function Dashboard() {
     )
   }
 
-  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity } = dashboardData
+  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemActivity } = dashboardData
 
   return (
     <div className="mx-auto w-full max-w-7xl">

@@ -1,14 +1,49 @@
 import { Request, Response } from 'express';
+import { createHmac } from 'crypto';
 import { supabase } from '../config/database.js';
 import { notifyNewLeadToOrganization } from '../services/notificationService.js';
+
+// Facebook webhook data types
+interface FacebookWebhookEntry {
+  id: string;
+  changes: FacebookWebhookChange[];
+}
+
+interface FacebookWebhookChange {
+  field: string;
+  value: {
+    leadgen_id: string;
+  };
+}
+
+interface FacebookWebhookBody {
+  object: string;
+  entry: FacebookWebhookEntry[];
+}
+
+interface FacebookLeadField {
+  name: string;
+  values: string[];
+}
+
+interface FacebookLeadData {
+  id: string;
+  ad_id?: string;
+  form_id?: string;
+  created_time: string;
+  field_data: FacebookLeadField[];
+}
 
 export class FacebookLeadAdsWebhook {
   private static readonly VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'test_webhook_token_123';
   private static readonly APP_SECRET = process.env.FACEBOOK_APP_SECRET || 'a063aebddeed769471415e07859e0702';
-  private static readonly PAGE_ACCESS_TOKEN = process.env.FACEBOOK_PAGE_ACCESS_TOKEN || '';
+  private static readonly PAGE_ACCESS_TOKEN = process.env.FACEBOOK_PAGE_ACCESS_TOKEN || 'EAALpTDvTlugBPm1HZAzt9ii0hBg3lmQ13AZBbQDe9xkYYl0xHggjAei8CZCVFKc3OOecPmk2NWkaUMKqfvmhdrj2gU2ZCKgwvdRJbDSZA8ZAmQnB4CvMKbgJwOooi9ssvTKPRvhMJJkmEeJjk7wdZC45dTMZBSDTS183aPqPocxCRoVWZBQMOCmXTHkjuaAhTNUyDxKq8m4f2';
   private static readonly PAGE_ID = process.env.FACEBOOK_PAGE_ID || '849032321617972';
   private static readonly BUSINESS_MANAGER_ID = process.env.FACEBOOK_BUSINESS_MANAGER_ID || '3742628306040446';
   private static readonly LEADGEN_FORM_ID = process.env.FACEBOOK_LEADGEN_FORM_ID || '2930627593993454';
+  
+  // Facebook Leads Test Organization ID - Update this with your actual organization ID
+  private static readonly FACEBOOK_LEADS_TEST_ORG_ID = process.env.FACEBOOK_LEADS_TEST_ORG_ID || '6f4cf041-de38-4d78-b022-d5521910556c';
 
   /**
    * Webhook verification (GET /webhook/facebook-leadgen)
@@ -34,7 +69,7 @@ export class FacebookLeadAdsWebhook {
    */
   static async handleWebhook(req: Request, res: Response): Promise<void> {
     try {
-      const body = req.body;
+      const body = req.body as FacebookWebhookBody;
       const signature = req.headers['x-hub-signature-256'] as string;
       
       console.log('=== FACEBOOK LEADGEN WEBHOOK RECEIVED ===');
@@ -46,14 +81,14 @@ export class FacebookLeadAdsWebhook {
         const elements = signature.split('=');
         const method = elements[0];
         const signatureHash = elements[1];
-        const expectedHash = require('crypto')
-          .createHmac('sha256', FacebookLeadAdsWebhook.APP_SECRET)
+        const expectedHash = createHmac('sha256', FacebookLeadAdsWebhook.APP_SECRET)
           .update(JSON.stringify(body))
           .digest('hex');
 
         if (method !== 'sha256' || signatureHash !== expectedHash) {
           console.error('❌ Invalid signature');
-          return res.sendStatus(401);
+          res.sendStatus(401);
+          return;
         } else {
           console.log('✅ Signature verified successfully');
         }
@@ -62,9 +97,9 @@ export class FacebookLeadAdsWebhook {
       // Process lead event
       if (body.object === 'page') {
         console.log('📄 Processing Facebook page object');
-        body.entry.forEach((entry: any, entryIndex: number) => {
+        body.entry.forEach((entry: FacebookWebhookEntry, entryIndex: number) => {
           console.log(`📝 Processing entry ${entryIndex}:`, entry.id);
-          entry.changes.forEach((change: any, changeIndex: number) => {
+          entry.changes.forEach((change: FacebookWebhookChange, changeIndex: number) => {
             console.log(`🔄 Processing change ${changeIndex}:`, change.field);
             if (change.field === 'leadgen') {
               const leadgenId = change.value.leadgen_id;
@@ -126,14 +161,14 @@ export class FacebookLeadAdsWebhook {
         const elements = signature.split('=');
         const method = elements[0];
         const signatureHash = elements[1];
-        const expectedHash = require('crypto')
-          .createHmac('sha256', FacebookLeadAdsWebhook.APP_SECRET)
+        const expectedHash = createHmac('sha256', FacebookLeadAdsWebhook.APP_SECRET)
           .update(JSON.stringify(body))
           .digest('hex');
 
         if (method !== 'sha256' || signatureHash !== expectedHash) {
           console.error('❌ Invalid signature');
-          return res.sendStatus(401);
+          res.sendStatus(401);
+          return;
         } else {
           console.log('✅ Signature verified successfully');
         }
@@ -142,9 +177,9 @@ export class FacebookLeadAdsWebhook {
       // Process lead event
       if (body.object === 'page') {
         console.log('📄 Processing Facebook page object for organization:', organization.name);
-        body.entry.forEach((entry: any, entryIndex: number) => {
+        body.entry.forEach((entry: FacebookWebhookEntry, entryIndex: number) => {
           console.log(`📝 Processing entry ${entryIndex}:`, entry.id);
-          entry.changes.forEach((change: any, changeIndex: number) => {
+          entry.changes.forEach((change: FacebookWebhookChange, changeIndex: number) => {
             console.log(`🔄 Processing change ${changeIndex}:`, change.field);
             if (change.field === 'leadgen') {
               const leadgenId = change.value.leadgen_id;
@@ -312,14 +347,16 @@ export class FacebookLeadAdsWebhook {
   /**
    * Transform Facebook lead data to match your existing leads table structure
    */
-  private static async transformFacebookLeadToCRMFormat(leadData: any, organizationId?: string): Promise<any> {
+  private static async transformFacebookLeadToCRMFormat(leadData: FacebookLeadData, organizationId?: string): Promise<Record<string, unknown>> {
     // Extract field data from Facebook lead
     const fieldData = leadData.field_data || [];
     const fields: Record<string, string> = {};
     
-    fieldData.forEach((field: any) => {
+    fieldData.forEach((field: FacebookLeadField) => {
       if (field.values && field.values.length > 0) {
-        fields[field.name] = field.values[0];
+        if (field.name && field.values[0]) {
+          fields[field.name] = field.values[0];
+        }
       }
     });
 
@@ -330,29 +367,21 @@ export class FacebookLeadAdsWebhook {
     // Determine organization_id if not provided
     let finalOrganizationId = organizationId;
     if (!finalOrganizationId) {
-      // Try to find organization by form_id or use default
-      if (leadData.form_id) {
-        const { data: adAccount } = await supabase
-          .from('ad_accounts')
-          .select('user_id')
-          .eq('account_id', leadData.form_id)
-          .single();
-          
-        if (adAccount) {
-          const { data: user } = await supabase
-            .from('users')
-            .select('id, organization_id, role')
-            .eq('id', adAccount.user_id)
-            .single();
-            
-          if (user) {
-            finalOrganizationId = user.role === 'organization' ? user.id : user.organization_id;
-          }
-        }
-      }
+      // Always assign Facebook leads to the Facebook Leads Test organization
+      finalOrganizationId = FacebookLeadAdsWebhook.FACEBOOK_LEADS_TEST_ORG_ID;
+      console.log('🎯 Assigning Facebook lead to Facebook Leads Test organization:', finalOrganizationId);
       
-      // If still no organization found, try to find a default organization
-      if (!finalOrganizationId) {
+      // Verify the organization exists
+      const { data: orgCheck } = await supabase
+        .from('users')
+        .select('id, name, role')
+        .eq('id', finalOrganizationId)
+        .eq('role', 'organization')
+        .single();
+        
+      if (!orgCheck) {
+        console.log('⚠️ Facebook Leads Test organization not found, searching for any organization...');
+        // Fallback to any organization if the specific one doesn't exist
         const { data: defaultOrg } = await supabase
           .from('users')
           .select('id')
@@ -362,7 +391,10 @@ export class FacebookLeadAdsWebhook {
           
         if (defaultOrg) {
           finalOrganizationId = defaultOrg.id;
+          console.log('✅ Using fallback organization:', defaultOrg.id);
         }
+      } else {
+        console.log('✅ Facebook Leads Test organization found:', orgCheck.name);
       }
     }
     
@@ -387,8 +419,8 @@ export class FacebookLeadAdsWebhook {
       status: 'Not Contacted', // Default status
       priority: 'Normal', // Default priority
       
-      // Ad platform fields (using your existing ad_* columns)
-      ad_platform: 'facebook',
+        // Ad platform fields (using your existing ad_* columns)
+        ad_platform: 'meta_ads',
       ad_campaign_id: leadData.ad_id || null,
       ad_lead_id: leadData.id, // Store Facebook lead ID
       ad_network: 'Facebook',

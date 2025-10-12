@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
@@ -31,7 +30,6 @@ function StatCard({ title, value, icon, isDate = false }: {
 }
 
 export default function MyOrganization() {
-  const navigate = useNavigate()
   const { data: profile } = useProfile()
   
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)

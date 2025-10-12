@@ -139,7 +139,7 @@ export class LeadTransformer {
 
   static cleanLeadData(leadData: Partial<Lead>): Partial<Lead> {
     return Object.fromEntries(
-      Object.entries(leadData).filter(([_, value]) => 
+      Object.entries(leadData).filter(([, value]) => 
         value !== null && value !== undefined && value !== ''
       )
     ) as Partial<Lead>;

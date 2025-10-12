@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { supabase } from '../config/database.js';
+import { MetaAdsAPI } from '../services/metaAdsService.js';
 
 export class FacebookLeadAdsController {
   // Fetch Facebook Lead Ads leads
@@ -16,8 +16,7 @@ export class FacebookLeadAdsController {
       console.log('📊 Account ID:', accountId);
       console.log('📅 Date range:', startDate || 'default', 'to', endDate || 'default');
 
-      // Import MetaAdsAPI dynamically to avoid circular dependencies
-      const { MetaAdsAPI } = await import('../services/metaAdsService.js');
+      // Use MetaAdsAPI directly
       const metaAdsAPI = new MetaAdsAPI();
 
       // Fetch leads from Facebook Lead Ads API
@@ -50,8 +49,7 @@ export class FacebookLeadAdsController {
       console.log('🔄 Backend: Processing Facebook Lead Forms fetch request...');
       console.log('📊 Account ID:', accountId);
 
-      // Import MetaAdsAPI dynamically to avoid circular dependencies
-      const { MetaAdsAPI } = await import('../services/metaAdsService.js');
+      // Use MetaAdsAPI directly
       const metaAdsAPI = new MetaAdsAPI();
 
       // Fetch lead forms from Facebook Graph API
