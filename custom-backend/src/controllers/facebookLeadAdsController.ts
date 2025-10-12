@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { MetaAdsAPI } from '../services/metaAdsService';
+import { MetaAdsAPI } from '../services/metaAdsService.js';
 
 export class FacebookLeadAdsController {
   // Fetch Facebook Lead Ads leads
