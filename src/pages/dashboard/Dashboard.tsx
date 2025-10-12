@@ -143,9 +143,11 @@ export default function Dashboard() {
       <div className={`grid grid-cols-1 gap-6 mb-8 ${
         user?.role === 'administrator' 
           ? 'sm:grid-cols-2 lg:grid-cols-4' 
+          : user?.role === 'agent'
+          ? 'sm:grid-cols-2 lg:grid-cols-2'
           : 'sm:grid-cols-2 xl:grid-cols-4'
       }`}>
-        {getMetricsCards(user?.role, metrics, navigate)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads)}
       </div>
 
       {/* Main Content Grid */}
@@ -193,7 +195,7 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
           {/* Pipeline Overview */}
           <div className="lg:col-span-2 h-full">
             <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
@@ -207,23 +209,6 @@ export default function Dashboard() {
               </div>
               <div className="flex-1">
                 <PipelineChart stages={pipelineStages} />
-              </div>
-            </div>
-          </div>
-
-          {/* Tasks */}
-          <div className="h-full">
-            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
-              <div className="mb-6">
-                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                  </svg>
-                  Recent Tasks
-                </h2>
-              </div>
-              <div className="flex-1 overflow-y-auto">
-                <TasksList tasks={recentTasks} />
               </div>
             </div>
           </div>
@@ -250,7 +235,7 @@ export default function Dashboard() {
       )}
 
       {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads)}
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate)}
     </div>
   )
 }
@@ -349,62 +334,6 @@ function PipelineChart({ stages }: { stages: Array<{ stage: string; count: numbe
   )
 }
 
-function TasksList({ tasks }: { tasks: Array<{ id: string; title: string; priority: string; dueDate: string | null; status: string }> }) {
-  if (tasks.length === 0) {
-    return (
-      <div className="text-center py-12">
-        <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg className="w-8 h-8 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-          </svg>
-        </div>
-        <p className="text-neutral-600 font-medium">No tasks available</p>
-        <p className="text-neutral-400 text-sm mt-1">Tasks will appear here as leads are processed</p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-3">
-      {tasks.map((task) => (
-        <div key={task.id} className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <div className="font-semibold text-neutral-800">{task.title}</div>
-              <div className="flex items-center mt-2 space-x-3">
-                <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                  task.priority === 'High' ? 'bg-warning-light text-warning' : 
-                  task.priority === 'Urgent' ? 'bg-error-light text-error' : 
-                  'bg-neutral-100 text-neutral-600'
-                }`}>
-                  <div className={`w-2 h-2 rounded-full mr-1 ${
-                    task.priority === 'High' ? 'bg-warning' : 
-                    task.priority === 'Urgent' ? 'bg-error' : 
-                    'bg-neutral-400'
-                  }`}></div>
-                  {task.priority}
-                </div>
-                {task.dueDate && (
-                  <div className="text-xs text-neutral-500">
-                    Due: {new Date(task.dueDate).toLocaleDateString()}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className={`px-3 py-1 rounded-full text-xs font-semibold ${
-              task.status === 'completed' ? 'bg-success-light text-success' :
-              task.status === 'in_progress' ? 'bg-info-light text-info' :
-              'bg-neutral-100 text-neutral-700'
-            }`}>
-              {task.status.replace('_', ' ')}
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 function TeamMembersList({ members }: { members: Array<{ id: string; name: string; email: string; role: string; status: string }> }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -495,7 +424,7 @@ function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: stri
   )
 }
 
-function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void) {
+function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -587,29 +516,26 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="My Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="fas fa-users"
-            onClick={() => navigate('/leads')}
           />
           <StatCard 
-            title="My Deals" 
-            value={metrics.deals.total.toLocaleString()} 
+            title="Qualified Leads" 
+            value={(recentLeads?.filter((lead: any) => lead.status === 'Qualified').length || 0).toLocaleString()} 
             icon="fas fa-handshake"
-          />
-          <StatCard 
-            title="My Revenue" 
-            value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
-            icon="fas fa-dollar-sign"
-          />
-          <StatCard 
-            title="My Activities" 
-            value={metrics.activities.total.toLocaleString()} 
-            icon="fas fa-bolt"
           />
         </>
       )
   }
 }
 
-function getRoleSpecificSections(userRole: string | null | undefined, teamMembers: any, recentLeads: any) {
+function getRoleSpecificSections(
+  userRole: string | null | undefined, 
+  teamMembers: any, 
+  recentLeads: any, 
+  recentTasks?: any, 
+  pipelineStages?: any, 
+  metrics?: any, 
+  navigate?: (path: string) => void
+) {
   switch (userRole) {
     case 'administrator':
       return null
@@ -704,24 +630,65 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
     default:
       return (
         <>
-          {/* Recent Leads for agent */}
-          {recentLeads.length > 0 && (
-            <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
+          {/* Agent Dashboard - My Leads & Quick Actions */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+            
+            {/* My Leads */}
+            <div className="lg:col-span-2 h-full">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
                 <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                    </svg>
+                  <h2 className="text-lg font-semibold text-gray-900 flex items-center">
+                    <i className="fas fa-users text-success mr-2"></i>
                     My Leads
                   </h2>
                 </div>
-                <div className="p-6">
+                <div className="flex-1">
                   <RecentLeadsList leads={recentLeads} />
                 </div>
               </div>
             </div>
-          )}
+
+            {/* Quick Actions */}
+            <div className="h-full">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+                <div className="mb-6">
+                  <h2 className="text-lg font-semibold text-gray-900 flex items-center">
+                    <i className="fas fa-bolt text-warning mr-2"></i>
+                    Quick Actions
+                  </h2>
+                </div>
+                <div className="flex-1">
+                  <div className="space-y-4">
+                    <button 
+                      onClick={() => navigate?.('/leads/new')}
+                      className="w-full p-4 bg-primary-50 hover:bg-primary-100 rounded-lg border border-primary-200 transition-colors duration-200 cursor-pointer flex items-center space-x-3"
+                    >
+                      <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                        <i className="fas fa-plus text-white text-xl"></i>
+                      </div>
+                      <div className="text-left">
+                        <div className="font-semibold text-gray-800">Add Lead</div>
+                        <div className="text-sm text-gray-600">Create new lead</div>
+                      </div>
+                    </button>
+                    
+                    <button 
+                      onClick={() => navigate?.('/leads')}
+                      className="w-full p-4 bg-info-light hover:bg-info rounded-lg border border-info transition-colors duration-200 cursor-pointer flex items-center space-x-3"
+                    >
+                      <div className="w-12 h-12 bg-info rounded-xl flex items-center justify-center">
+                        <i className="fas fa-eye text-white text-xl"></i>
+                      </div>
+                      <div className="text-left">
+                        <div className="font-semibold text-gray-800">View Leads</div>
+                        <div className="text-sm text-gray-600">View all leads</div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </>
       )
   }
