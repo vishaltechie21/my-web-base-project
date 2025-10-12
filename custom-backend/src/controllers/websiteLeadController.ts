@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { supabase } from "../config/database.js";
+import { notifyNewLeadToOrganization } from "../services/notificationService.js";
 
 export class WebsiteLeadController {
 
@@ -164,6 +165,22 @@ export class WebsiteLeadController {
         console.error("❌ Supabase insert error:", error);
         res.status(500).json({ error: error.message });
         return;
+      }
+
+      // Send notification for new lead creation
+      if (data) {
+        const leadName = data.full_name || `${data.first_name || ''} ${data.last_name || ''}`.trim() || 'Unknown Lead';
+        
+        await notifyNewLeadToOrganization({
+          leadId: data.id,
+          leadName: leadName,
+          leadSource: data.lead_source || 'Website',
+          organizationId: organization.id,
+          organizationName: organization.name,
+          leadEmail: data.email,
+          leadPhone: data.phone,
+          leadCompany: data.company
+        });
       }
 
       res.json(data);

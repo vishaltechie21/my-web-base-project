@@ -4,6 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
+import { sendLeadAssignmentNotifications } from '../../utils/notifications'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -167,6 +168,15 @@ export default function Leads() {
     if (!assigningLead) return
 
     try {
+      // Get user details for notification
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id, name, role')
+        .eq('id', userId)
+        .single()
+
+      if (userError) throw userError
+
       const { error } = await supabase
         .from('leads')
         .update({
@@ -176,6 +186,22 @@ export default function Leads() {
         .eq('id', assigningLead.id)
 
       if (error) throw error
+
+      // Send notification for lead assignment
+      if (userData && profile) {
+        const leadName = assigningLead.full_name || `${assigningLead.first_name || ''} ${assigningLead.last_name || ''}`.trim() || 'Unknown Lead'
+        
+        await sendLeadAssignmentNotifications({
+          leadId: assigningLead.id,
+          leadName: leadName,
+          assignedToUserId: userId,
+          assignedToUserName: userData.name,
+          assignedToUserRole: userData.role,
+          assignedByUserId: profile.id,
+          assignedByUserName: profile.name,
+          organizationId: assigningLead.organization_id || undefined
+        })
+      }
 
       // Update local state
       setRows(prevRows => 
