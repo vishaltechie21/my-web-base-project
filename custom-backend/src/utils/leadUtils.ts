@@ -61,7 +61,7 @@ export class LeadTransformer {
       postal_code: address.postalCode,
       country: address.country,
       industry: null,
-      lead_source: 'Google Ads',
+      lead_source: 'Google Ads Webhook',
       status: 'Not Contacted',
       priority: 'Normal',
       web_page: null,

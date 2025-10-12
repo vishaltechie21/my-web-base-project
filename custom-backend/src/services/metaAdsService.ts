@@ -1,4 +1,4 @@
-import { MetaAdsLead, MetaAdsCampaign } from '../types/metaAds.js';
+import { MetaAdsLead, MetaAdsCampaign } from '../types/metaAds';
 
 interface FacebookCampaign {
   id: string;

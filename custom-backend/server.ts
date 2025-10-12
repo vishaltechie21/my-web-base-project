@@ -1,10 +1,11 @@
 import dotenv from "dotenv";
-dotenv.config(); 
+dotenv.config();
 
 import express from 'express';
 import cors from 'cors';
 import { exec } from 'child_process';
 import { SERVER_CONFIG } from './src/config/constants.js';
+import { KeepAliveService } from './src/services/keepAliveService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import webhookRoutes from './src/routes/webhooks.js';
 import notificationRoutes from './src/routes/notifications.js';
@@ -23,7 +24,7 @@ app.use(express.json());
 
 
 // server test 
-app.get("/",(req,res)=>{
+app.get("/", (req, res) => {
   res.send("Server runninng!")
 })
 
@@ -55,7 +56,7 @@ const startServer = () => {
     console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
     console.log('==============================================');
     console.log('✅ Server is ready to receive webhooks from all platforms!');
-    
+
     // Auto-fetch Facebook leads every 10 minutes
     setInterval(() => {
       console.log('⏰ Facebook auto-fetch timer triggered');
@@ -74,7 +75,7 @@ const startServer = () => {
     if (err.code === 'EADDRINUSE') {
       console.log(`❌ Port ${SERVER_CONFIG.PORT} is already in use`);
       console.log('🔄 Attempting to find and kill the process using this port...');
-      
+
       // Try to find and kill the process using this port
       exec(`lsof -ti:${SERVER_CONFIG.PORT}`, (error: any, stdout: string) => {
         if (!error && stdout.trim()) {
@@ -113,6 +114,7 @@ const server = startServer();
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
   console.log('🛑 SIGTERM received, shutting down gracefully...');
+  KeepAliveService.stop();
   server.close(() => {
     console.log('✅ Server closed');
     process.exit(0);
@@ -121,6 +123,7 @@ process.on('SIGTERM', () => {
 
 process.on('SIGINT', () => {
   console.log('🛑 SIGINT received, shutting down gracefully...');
+  KeepAliveService.stop();
   server.close(() => {
     console.log('✅ Server closed');
     process.exit(0);
