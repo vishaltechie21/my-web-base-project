@@ -105,7 +105,7 @@ export default function GoogleAdsCallback() {
       
       // Call backend to fetch Google Ads accounts
       try {
-        const backendResponse = await fetch('http://localhost:3002/api/google-ads/fetch-accounts', {
+        const backendResponse = await fetch('https://rushclick-crm-doh0.onrender.com/api/google-ads/fetch-accounts', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

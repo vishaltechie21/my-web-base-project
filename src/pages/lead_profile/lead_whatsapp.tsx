@@ -119,7 +119,7 @@ export default function LeadWhatsapp() {
         if (editableTemplate.trim()) {
             setLoading(true)
             try {
-                const response = await axios.post('http://localhost:3002/api/whatsapp/send', {
+                const response = await axios.post('https://rushclick-crm-doh0.onrender.com/api/whatsapp/send', {
                     phoneNumber: phoneNumber,
                     message: editableTemplate
                 })
@@ -150,7 +150,7 @@ export default function LeadWhatsapp() {
         if (sessionMessage.trim()) {
             setLoading(true)
             try {
-                const response = await axios.post('http://localhost:3002/api/whatsapp/send', {
+                const response = await axios.post('https://rushclick-crm-doh0.onrender.com/api/whatsapp/send', {
                     phoneNumber: phoneNumber,
                     message: sessionMessage
                 })

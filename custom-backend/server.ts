@@ -28,6 +28,32 @@ app.get("/", (req, res) => {
   res.send("Server runninng!")
 })
 
+// Direct Facebook webhook routes (Facebook expects /webhook, not /webhook/facebook-leadgen)
+app.get('/webhook', (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  console.log('🔍 Facebook webhook verification request:', { mode, token, challenge });
+
+  if (mode === 'subscribe' && token === 'test_webhook_token_123') {
+    console.log('✅ Facebook webhook verified successfully!');
+    res.status(200).send(challenge);
+  } else {
+    console.log('❌ Facebook webhook verification failed');
+    res.sendStatus(403);
+  }
+});
+
+app.post('/webhook', (req, res) => {
+  console.log('=== FACEBOOK WEBHOOK POST RECEIVED ===');
+  console.log('Timestamp:', new Date().toISOString());
+  console.log('Body:', JSON.stringify(req.body, null, 2));
+  
+  // Forward to your existing webhook handler
+  FacebookLeadAdsWebhook.handleWebhook(req, res);
+});
+
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
 app.use('/webhook', webhookRoutes);
@@ -49,7 +75,8 @@ const startServer = () => {
     console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
     console.log(`Debug Config: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/debug/google-ads-config`);
     console.log(`Google Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
-    console.log(`Facebook Lead Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen`);
+    console.log(`Facebook Lead Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook`);
+    console.log(`Facebook Lead Ads Webhook URL (Legacy): http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen`);
     console.log(`Test URLs:`);
     console.log(`  - Google Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
     console.log(`  - Facebook Lead Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen/test`);

@@ -262,7 +262,7 @@ export default function Integrations() {
       if (account.platform === 'google_ads') {
         // Call backend endpoint instead of frontend API
         console.log('🔄 Calling backend to fetch Google Ads leads...');
-        const backendResponse = await fetch('http://localhost:3002/api/google-ads/fetch-leads', {
+        const backendResponse = await fetch('https://rushclick-crm-doh0.onrender.com/api/google-ads/fetch-leads', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

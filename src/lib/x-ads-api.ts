@@ -124,7 +124,7 @@ async exchangeCodeForTokens(code: string): Promise<{
   }
 
   const backendUrl =
-    import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002';
+    import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-doh0.onrender.com';
 
   const response = await fetch(`${backendUrl}/api/x-ads/oauth2/token`, {
     method: 'POST',
