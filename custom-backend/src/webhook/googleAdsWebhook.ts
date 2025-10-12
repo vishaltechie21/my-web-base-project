@@ -117,7 +117,7 @@ export class GoogleAdsWebhook {
           await notifyNewLeadToOrganization({
             leadId: data.id,
             leadName: leadName,
-            leadSource: data.lead_source || 'Google Ads',
+            leadSource: data.lead_source || 'Google Ads Webhook',
             organizationId: organization.id,
             organizationName: organization.name,
             leadEmail: data.email,
