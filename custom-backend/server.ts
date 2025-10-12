@@ -4,6 +4,7 @@ dotenv.config();
 import express from 'express';
 import cors from 'cors';
 import { SERVER_CONFIG } from './src/config/constants.js';
+import { KeepAliveService } from './src/services/keepAliveService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import webhookRoutes from './src/routes/webhooks.js';
 import notificationRoutes from './src/routes/notifications.js';
@@ -49,11 +50,17 @@ const server = app.listen(SERVER_CONFIG.PORT, () => {
   console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
   console.log('=====================================');
   console.log('✅ Server is ready to receive Google Ads webhooks!');
+  
+  // Start keep-alive service for Render free tier
+  if (process.env.NODE_ENV === 'production') {
+    KeepAliveService.start();
+  }
 });
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
   console.log('🛑 SIGTERM received, shutting down gracefully...');
+  KeepAliveService.stop();
   server.close(() => {
     console.log('✅ Server closed');
     process.exit(0);
@@ -62,6 +69,7 @@ process.on('SIGTERM', () => {
 
 process.on('SIGINT', () => {
   console.log('🛑 SIGINT received, shutting down gracefully...');
+  KeepAliveService.stop();
   server.close(() => {
     console.log('✅ Server closed');
     process.exit(0);
