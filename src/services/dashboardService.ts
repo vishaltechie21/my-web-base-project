@@ -213,7 +213,7 @@ export class DashboardService {
    */
   private async getOrganizationMetrics(): Promise<DashboardMetrics> {
     // Get leads for this organization
-    const leadsQuery = this.buildLeadsQuery()
+    const leadsQuery = await this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
 
     if (leadsError) {
@@ -278,14 +278,25 @@ export class DashboardService {
       .from('users')
       .select('id')
       .eq('parent_id', this.user?.id)
+      .eq('role', 'agent')
 
     if (teamError) {
       console.error('Error fetching team members:', teamError)
       return this.getDefaultMetrics()
     }
 
-    // Get leads assigned to team members (this would need a proper assignment system)
-    const leadsQuery = this.buildLeadsQuery()
+    const agentIds = teamMembers?.map(agent => agent.id) || []
+    
+    // Get leads assigned to team members
+    let leadsQuery = supabase.from('leads').select('*')
+    
+    if (agentIds.length > 0) {
+      leadsQuery = leadsQuery.in('assigned_to', agentIds)
+    } else {
+      // If manager has no agents, return empty metrics
+      return this.getDefaultMetrics()
+    }
+
     const { data: leadsData, error: leadsError } = await leadsQuery
 
     if (leadsError) {
@@ -341,8 +352,8 @@ export class DashboardService {
    * Agent metrics - Personal level data
    */
   private async getAgentMetrics(): Promise<DashboardMetrics> {
-    // Get leads assigned to this user (this would need a proper assignment system)
-    const leadsQuery = this.buildLeadsQuery()
+    // Get leads assigned to this user
+    const leadsQuery = await this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
 
     if (leadsError) {
@@ -398,7 +409,7 @@ export class DashboardService {
    * Get pipeline stages based on lead statuses
    */
   private async getPipelineStages(): Promise<PipelineStage[]> {
-    const leadsQuery = this.buildLeadsQuery()
+    const leadsQuery = await this.buildLeadsQuery()
     const { data: leadsData, error } = await leadsQuery
 
     if (error || !leadsData) {
@@ -433,7 +444,7 @@ export class DashboardService {
   private async getRecentTasks(): Promise<DashboardTask[]> {
     // This would typically come from a tasks table
     // For now, we'll generate mock tasks based on recent leads
-    const leadsQuery = this.buildLeadsQuery()
+    const leadsQuery = await this.buildLeadsQuery()
     const { data: leadsData } = await leadsQuery
 
     if (!leadsData || leadsData.length === 0) {
@@ -464,7 +475,7 @@ export class DashboardService {
       return []
     }
 
-    const leadsQuery = this.buildLeadsQuery()
+    const leadsQuery = await this.buildLeadsQuery()
     const { data: leadsData, error } = await leadsQuery
 
     if (error || !leadsData) {
@@ -516,7 +527,7 @@ export class DashboardService {
   /**
    * Build leads query based on user role and permissions
    */
-  private buildLeadsQuery() {
+  private async buildLeadsQuery() {
     const query = supabase.from('leads').select('*')
 
     switch (this.user?.role) {
@@ -528,12 +539,24 @@ export class DashboardService {
         query.eq('organization_id', this.user.id)
         break
       case 'manager':
-        // Manager sees leads in their organization
-        query.eq('organization_id', this.user.organization_id)
+        // Manager sees leads assigned to their agents
+        const { data: managerAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', this.user.id)
+          .eq('role', 'agent')
+        
+        const agentIds = managerAgents?.map(agent => agent.id) || []
+        if (agentIds.length > 0) {
+          query.in('assigned_to', agentIds)
+        } else {
+          // If manager has no agents, return empty result
+          query.eq('id', 'no-agents-for-manager')
+        }
         break
       case 'agent':
-        // Agent sees leads in their organization
-        query.eq('organization_id', this.user.organization_id)
+        // Agent sees only leads assigned to them
+        query.eq('assigned_to', this.user.id)
         break
     }
 

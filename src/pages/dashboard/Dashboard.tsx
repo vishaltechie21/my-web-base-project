@@ -367,7 +367,13 @@ function TeamMembersList({ members }: { members: Array<{ id: string; name: strin
   )
 }
 
-function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string }> }) {
+function RecentLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string }>, navigate?: (path: string) => void }) {
+  const handleLeadClick = (leadId: string) => {
+    if (navigate) {
+      navigate(`/leads/${leadId}`)
+    }
+  }
+
   return (
     <div className="overflow-hidden rounded-lg border border-neutral-200">
       <div className="overflow-x-auto">
@@ -382,7 +388,11 @@ function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: stri
           </thead>
           <tbody className="bg-white divide-y divide-neutral-100">
             {leads.map((lead, index) => (
-              <tr key={lead.id} className={`${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50'}`}>
+              <tr 
+                key={lead.id} 
+                className={`${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
+                onClick={() => handleLeadClick(lead.id)}
+              >
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center">
                     <div className="w-8 h-8 bg-neutral-400 rounded-full flex items-center justify-center mr-3">
@@ -575,7 +585,7 @@ function getRoleSpecificSections(
                   </h2>
                 </div>
                 <div className="p-6">
-                  <RecentLeadsList leads={recentLeads} />
+                  <RecentLeadsList leads={recentLeads} navigate={navigate} />
                 </div>
               </div>
             </div>
@@ -618,7 +628,7 @@ function getRoleSpecificSections(
                   </h2>
                 </div>
                 <div className="p-6">
-                  <RecentLeadsList leads={recentLeads} />
+                  <RecentLeadsList leads={recentLeads} navigate={navigate} />
                 </div>
               </div>
             </div>
@@ -643,7 +653,7 @@ function getRoleSpecificSections(
                   </h2>
                 </div>
                 <div className="flex-1">
-                  <RecentLeadsList leads={recentLeads} />
+                  <RecentLeadsList leads={recentLeads} navigate={navigate} />
                 </div>
               </div>
             </div>
