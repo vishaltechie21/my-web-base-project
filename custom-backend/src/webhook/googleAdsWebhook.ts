@@ -3,6 +3,7 @@ import { supabase } from '../config/database.js';
 import { GoogleAdsWebhookPayload, WebhookResponse, ProcessedLead, WebhookError } from '../types/webhook.js';
 import { GoogleAdsLead } from '../types/googleAds.js';
 import { LeadValidator, LeadTransformer } from '../utils/leadUtils.js';
+import { notifyNewLeadToOrganization } from '../services/notificationService.js';
 
 export class GoogleAdsWebhook {
   
@@ -109,6 +110,21 @@ export class GoogleAdsWebhook {
           }
 
           console.log('✅ Successfully inserted lead for organization:', organization.name, 'Lead ID:', data.id);
+          
+          // Send notification for new lead creation
+          const leadName = data.full_name || `${data.first_name || ''} ${data.last_name || ''}`.trim() || 'Unknown Lead';
+          
+          await notifyNewLeadToOrganization({
+            leadId: data.id,
+            leadName: leadName,
+            leadSource: data.lead_source || 'Google Ads Webhook',
+            organizationId: organization.id,
+            organizationName: organization.name,
+            leadEmail: data.email,
+            leadPhone: data.phone,
+            leadCompany: data.company
+          });
+
           processedLeads.push({
             id: data.id,
             email: data.email,

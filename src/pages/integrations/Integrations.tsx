@@ -6,6 +6,7 @@ import { metaAdsAPI } from '../../lib/meta-ads-api';
 import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 import { xAdsAPI } from '../../lib/x-ads-api';
 import { SiGoogleads } from 'react-icons/si';
+import { sendAdPlatformSyncNotification } from '../../utils/notifications';
 
 interface AdAccount {
   id: string;
@@ -380,6 +381,24 @@ export default function Integrations() {
         })
         .eq('id', accountId);
 
+      // Send notification for ad platform lead sync
+      if (importedCount > 0 && user) {
+        const organizationId = user.role === 'organization' ? user.id : user.organization_id;
+        if (organizationId) {
+          const platformName = account.platform === 'google_ads' ? 'Google Ads' :
+            account.platform === 'meta_ads' ? 'Meta Ads' :
+              account.platform === 'linkedin_ads' ? 'LinkedIn Ads' :
+                account.platform === 'x_ads' ? 'X Ads' : account.platform;
+
+          await sendAdPlatformSyncNotification({
+            organizationId,
+            organizationName: user.role === 'organization' ? user.name : 'Organization',
+            platform: platformName,
+            leadCount: importedCount
+          })
+        }
+      }
+
       // Reload data
       await loadAdAccounts();
       await loadSyncLogs();
@@ -507,407 +526,407 @@ export default function Integrations() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center mb-4">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-plug text-white text-xl"></i>
+      {/* Header */}
+      <div className="mb-8">
+        <div className="flex items-center mb-4">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-plug text-white text-xl"></i>
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Platform Integrations</h1>
+            <p className="text-neutral-600 text-lg">
+              Connect your advertising platforms to automatically import leads into your CRM
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Error Message */}
+      {error && (
+        <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <i className="fas fa-exclamation-triangle text-error"></i>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Platform Integrations</h1>
-              <p className="text-neutral-600 text-lg">
-                Connect your advertising platforms to automatically import leads into your CRM
-              </p>
+            <div className="ml-3">
+              <h3 className="text-sm font-medium text-error-dark mb-1">Connection Error</h3>
+              <p className="text-sm text-error">{error}</p>
+            </div>
+            <div className="ml-auto pl-3">
+              <button
+                onClick={() => setError(null)}
+                className="text-red-400 hover:text-red-600 cursor-pointer"
+              >
+                <i className="fas fa-times"></i>
+              </button>
             </div>
           </div>
         </div>
+      )}
 
-        {/* Error Message */}
-        {error && (
-          <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
-            <div className="flex">
-              <div className="flex-shrink-0">
-                <i className="fas fa-exclamation-triangle text-error"></i>
+      {/* Available Integrations */}
+      <div className="mb-8">
+        <div className="flex items-center mb-6">
+          <h2 className="text-2xl font-bold text-neutral-800 mr-4">Available Platforms</h2>
+          <div className="flex-1 h-px bg-neutral-300"></div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {/* Google Ads */}
+          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center mb-6">
+              <div className={`w-16 h-16 ${getPlatformColor('google_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
+                {typeof getPlatformIcon('google_ads') === 'string' ? (
+                  <i className={`${getPlatformIcon('google_ads')} text-white text-2xl`}></i>
+                ) : (
+                  <div className="text-white">{getPlatformIcon('google_ads')}</div>
+                )}
               </div>
-              <div className="ml-3">
-                <h3 className="text-sm font-medium text-error-dark mb-1">Connection Error</h3>
-                <p className="text-sm text-error">{error}</p>
-              </div>
-              <div className="ml-auto pl-3">
-                <button
-                  onClick={() => setError(null)}
-                  className="text-red-400 hover:text-red-600 cursor-pointer"
-                >
-                  <i className="fas fa-times"></i>
-                </button>
+              <div className="flex-1">
+                <h3 className="text-xl font-bold text-neutral-800 mb-1">Google Ads</h3>
+                <p className="text-neutral-600 text-sm">Import leads from Google Ads campaigns</p>
               </div>
             </div>
-          </div>
-        )}
 
-        {/* Available Integrations */}
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Lead form submissions
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Campaign performance data
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Keyword tracking & analytics
+              </div>
+            </div>
+
+            <button
+              onClick={handleLinkGoogleAds}
+              disabled={isLinking && linkingPlatform === 'google_ads'}
+              className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
+            >
+              {isLinking && linkingPlatform === 'google_ads' ? (
+                <>
+                  <i className="fas fa-spinner fa-spin mr-2"></i>
+                  Connecting...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-link mr-2"></i>
+                  Connect Google Ads
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Meta Ads */}
+          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center mb-6">
+              <div className={`w-16 h-16 ${getPlatformColor('meta_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
+                {typeof getPlatformIcon('meta_ads') === 'string' ? (
+                  <i className={`${getPlatformIcon('meta_ads')} text-white text-2xl`}></i>
+                ) : (
+                  <div className="text-white">{getPlatformIcon('meta_ads')}</div>
+                )}
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-bold text-neutral-800 mb-1">Meta Ads</h3>
+                <p className="text-neutral-600 text-sm">Import leads from Facebook & Instagram ads</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Lead form submissions
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Campaign performance data
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Audience insights & targeting
+              </div>
+            </div>
+
+            <button
+              onClick={handleLinkMetaAds}
+              disabled={isLinking && linkingPlatform === 'meta_ads'}
+              className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
+            >
+              {isLinking && linkingPlatform === 'meta_ads' ? (
+                <>
+                  <i className="fas fa-spinner fa-spin mr-2"></i>
+                  Connecting...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-link mr-2"></i>
+                  Connect Meta Ads
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* LinkedIn Ads */}
+          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center mb-6">
+              <div className={`w-16 h-16 ${getPlatformColor('linkedin_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
+                <i className={`${getPlatformIcon('linkedin_ads')} text-white text-2xl`}></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-bold text-neutral-800 mb-1">LinkedIn Ads</h3>
+                <p className="text-neutral-600 text-sm">Import leads from LinkedIn advertising</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Lead form submissions
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Campaign performance data
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Professional audience insights
+              </div>
+            </div>
+
+            <button
+              onClick={handleLinkLinkedInAds}
+              disabled={isLinking && linkingPlatform === 'linkedin_ads'}
+              className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
+            >
+              {isLinking && linkingPlatform === 'linkedin_ads' ? (
+                <>
+                  <i className="fas fa-spinner fa-spin mr-2"></i>
+                  Connecting...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-link mr-2"></i>
+                  Connect LinkedIn Ads
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* X Ads */}
+          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center mb-6">
+              <div className={`w-16 h-16 ${getPlatformColor('x_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
+                <i className={`${getPlatformIcon('x_ads')} text-white text-2xl`}></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-bold text-neutral-800 mb-1">X Ads</h3>
+                <p className="text-neutral-600 text-sm">Import leads from X (Twitter) advertising</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Lead generation cards
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Campaign performance data
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Real-time engagement metrics
+              </div>
+            </div>
+
+            <button
+              onClick={handleLinkXAds}
+              disabled={isLinking && linkingPlatform === 'x_ads'}
+              className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
+            >
+              {isLinking && linkingPlatform === 'x_ads' ? (
+                <>
+                  <i className="fas fa-spinner fa-spin mr-2"></i>
+                  Connecting...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-link mr-2"></i>
+                  Connect X Ads
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Linked Accounts */}
+      {adAccounts.length > 0 && (
         <div className="mb-8">
           <div className="flex items-center mb-6">
-            <h2 className="text-2xl font-bold text-neutral-800 mr-4">Available Platforms</h2>
+            <h2 className="text-2xl font-bold text-neutral-800 mr-4">Connected Accounts</h2>
             <div className="flex-1 h-px bg-neutral-300"></div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {/* Google Ads */}
-            <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
-              <div className="flex items-center mb-6">
-                  <div className={`w-16 h-16 ${getPlatformColor('google_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
-                    {typeof getPlatformIcon('google_ads') === 'string' ? (
-                      <i className={`${getPlatformIcon('google_ads')} text-white text-2xl`}></i>
-                    ) : (
-                      <div className="text-white">{getPlatformIcon('google_ads')}</div>
-                    )}
+            {adAccounts.map((account) => (
+              <div key={account.id} className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300">
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center flex-1 min-w-0">
+                    <div className={`w-12 h-12 ${getPlatformColor(account.platform)} rounded-xl flex items-center justify-center mr-3 shadow-lg flex-shrink-0`}>
+                      {typeof getPlatformIcon(account.platform) === 'string' ? (
+                        <i className={`${getPlatformIcon(account.platform)} text-white text-lg`}></i>
+                      ) : (
+                        <div className="text-white">{getPlatformIcon(account.platform)}</div>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-lg font-bold text-neutral-800 truncate">
+                        {getPlatformName(account.platform)}
+                      </h3>
+                      <p className="text-neutral-600 text-sm truncate">{account.account_name}</p>
+                    </div>
                   </div>
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-neutral-800 mb-1">Google Ads</h3>
-                  <p className="text-neutral-600 text-sm">Import leads from Google Ads campaigns</p>
-                </div>
-              </div>
-
-              <div className="space-y-3 mb-6">
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Lead form submissions
-                </div>
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Campaign performance data
-                </div>
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Keyword tracking & analytics
-                </div>
-              </div>
-
-              <button
-                onClick={handleLinkGoogleAds}
-                disabled={isLinking && linkingPlatform === 'google_ads'}
-                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
-              >
-                {isLinking && linkingPlatform === 'google_ads' ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Connecting...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-link mr-2"></i>
-                    Connect Google Ads
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* Meta Ads */}
-            <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
-              <div className="flex items-center mb-6">
-                  <div className={`w-16 h-16 ${getPlatformColor('meta_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
-                    {typeof getPlatformIcon('meta_ads') === 'string' ? (
-                      <i className={`${getPlatformIcon('meta_ads')} text-white text-2xl`}></i>
-                    ) : (
-                      <div className="text-white">{getPlatformIcon('meta_ads')}</div>
-                    )}
+                  <div className="flex items-center ml-3 flex-shrink-0">
+                    <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center ${account.is_active
+                      ? 'bg-success-light text-success-dark border border-success-light shadow-sm'
+                      : 'bg-error-light text-error-dark border border-error-light shadow-sm'
+                      }`}>
+                      <i className={`fas ${account.is_active ? 'fa-check-circle' : 'fa-times-circle'} mr-1.5`}></i>
+                      {account.is_active ? 'Active' : 'Inactive'}
+                    </span>
                   </div>
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-neutral-800 mb-1">Meta Ads</h3>
-                  <p className="text-neutral-600 text-sm">Import leads from Facebook & Instagram ads</p>
+                </div>
+
+                <div className="space-y-3 mb-6">
+                  <div className="flex items-center text-neutral-600 text-sm">
+                    <i className="fas fa-id-card text-primary mr-3"></i>
+                    <span className="font-medium">Account ID:</span>
+                    <span className="ml-2 font-mono text-xs bg-neutral-100 px-2 py-1 rounded">
+                      {account.account_id}
+                    </span>
+                  </div>
+                  {account.last_sync_at && (
+                    <div className="flex items-center text-neutral-600 text-sm">
+                      <i className="fas fa-clock text-primary mr-3"></i>
+                      <span className="font-medium">Last Sync:</span>
+                      <span className="ml-2">
+                        {new Date(account.last_sync_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex space-x-3">
+                  <button
+                    onClick={() => handleSyncLeads(account.id)}
+                    className="flex-1 bg-primary text-white py-2 px-4 rounded-lg text-sm font-semibold hover:bg-primary-dark flex items-center justify-center transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-sync-alt mr-2"></i>
+                    Sync Leads
+                  </button>
+                  <button
+                    onClick={() => handleUnlinkAccount(account.id)}
+                    className="bg-red-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors duration-200 cursor-pointer"
+                    title="Unlink Account"
+                  >
+                    <i className="fas fa-unlink"></i>
+                  </button>
                 </div>
               </div>
+            ))}
+          </div>
+        </div>
+      )}
 
-              <div className="space-y-3 mb-6">
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Lead form submissions
-                </div>
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Campaign performance data
-                </div>
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Audience insights & targeting
-                </div>
-              </div>
-
-              <button
-                onClick={handleLinkMetaAds}
-                disabled={isLinking && linkingPlatform === 'meta_ads'}
-                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
-              >
-                {isLinking && linkingPlatform === 'meta_ads' ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Connecting...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-link mr-2"></i>
-                    Connect Meta Ads
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* LinkedIn Ads */}
-            <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
-              <div className="flex items-center mb-6">
-                <div className={`w-16 h-16 ${getPlatformColor('linkedin_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
-                  <i className={`${getPlatformIcon('linkedin_ads')} text-white text-2xl`}></i>
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-neutral-800 mb-1">LinkedIn Ads</h3>
-                  <p className="text-neutral-600 text-sm">Import leads from LinkedIn advertising</p>
-                </div>
-              </div>
-
-              <div className="space-y-3 mb-6">
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Lead form submissions
-                </div>
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Campaign performance data
-                </div>
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Professional audience insights
-                </div>
-              </div>
-
-              <button
-                onClick={handleLinkLinkedInAds}
-                disabled={isLinking && linkingPlatform === 'linkedin_ads'}
-                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
-              >
-                {isLinking && linkingPlatform === 'linkedin_ads' ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Connecting...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-link mr-2"></i>
-                    Connect LinkedIn Ads
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* X Ads */}
-            <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
-              <div className="flex items-center mb-6">
-                <div className={`w-16 h-16 ${getPlatformColor('x_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
-                  <i className={`${getPlatformIcon('x_ads')} text-white text-2xl`}></i>
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-neutral-800 mb-1">X Ads</h3>
-                  <p className="text-neutral-600 text-sm">Import leads from X (Twitter) advertising</p>
-                </div>
-              </div>
-
-              <div className="space-y-3 mb-6">
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Lead generation cards
-                </div>
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Campaign performance data
-                </div>
-                <div className="flex items-center text-neutral-600 text-sm">
-                  <i className="fas fa-check-circle text-success mr-3"></i>
-                  Real-time engagement metrics
-                </div>
-              </div>
-
-              <button
-                onClick={handleLinkXAds}
-                disabled={isLinking && linkingPlatform === 'x_ads'}
-                className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
-              >
-                {isLinking && linkingPlatform === 'x_ads' ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Connecting...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-link mr-2"></i>
-                    Connect X Ads
-                  </>
-                )}
-              </button>
+      {/* Recent Sync Activity */}
+      {syncLogs.length > 0 && (
+        <div>
+          <div className="flex items-center mb-6">
+            <h2 className="text-2xl font-bold text-neutral-800 mr-4">Recent Sync Activity</h2>
+            <div className="flex-1 h-px bg-neutral-300"></div>
+          </div>
+          <div className="bg-white rounded-lg shadow-lg overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-neutral-200">
+                <thead className="bg-neutral-50">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-chart-line mr-2"></i>
+                      Platform
+                    </th>
+                    <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-tasks mr-2"></i>
+                      Type
+                    </th>
+                    <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-info-circle mr-2"></i>
+                      Status
+                    </th>
+                    <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-database mr-2"></i>
+                      Records
+                    </th>
+                    <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-calendar mr-2"></i>
+                      Date
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-neutral-200">
+                  {syncLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-neutral-50 transition-colors duration-200">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                            {typeof getPlatformIcon(log.platform) === 'string' ? (
+                              <i className={`${getPlatformIcon(log.platform)} text-white text-sm`}></i>
+                            ) : (
+                              <div className="text-white scale-75">{getPlatformIcon(log.platform)}</div>
+                            )}
+                          </div>
+                          <div className="text-sm font-semibold text-neutral-900">
+                            {getPlatformName(log.platform)}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600 capitalize">
+                        <span className="bg-primary-100 text-primary-800 px-2 py-1 rounded-full text-xs font-semibold">
+                          {log.sync_type}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(log.status)}`}>
+                          <i className={`fas ${log.status === 'success' ? 'fa-check-circle' :
+                            log.status === 'error' ? 'fa-exclamation-circle' :
+                              'fa-clock'
+                            } mr-1`}></i>
+                          {log.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900 font-semibold">
+                        <span className="bg-success-light text-success-dark px-2 py-1 rounded-full text-xs">
+                          {log.records_imported} imported
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        <div className="flex items-center">
+                          <i className="fas fa-clock mr-2 text-primary"></i>
+                          {new Date(log.sync_started_at).toLocaleDateString()}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
-
-        {/* Linked Accounts */}
-        {adAccounts.length > 0 && (
-          <div className="mb-8">
-            <div className="flex items-center mb-6">
-              <h2 className="text-2xl font-bold text-neutral-800 mr-4">Connected Accounts</h2>
-              <div className="flex-1 h-px bg-neutral-300"></div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {adAccounts.map((account) => (
-                <div key={account.id} className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300">
-                  <div className="flex items-center justify-between mb-6">
-                    <div className="flex items-center flex-1 min-w-0">
-                        <div className={`w-12 h-12 ${getPlatformColor(account.platform)} rounded-xl flex items-center justify-center mr-3 shadow-lg flex-shrink-0`}>
-                          {typeof getPlatformIcon(account.platform) === 'string' ? (
-                            <i className={`${getPlatformIcon(account.platform)} text-white text-lg`}></i>
-                          ) : (
-                            <div className="text-white">{getPlatformIcon(account.platform)}</div>
-                          )}
-                        </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-bold text-neutral-800 truncate">
-                          {getPlatformName(account.platform)}
-                        </h3>
-                        <p className="text-neutral-600 text-sm truncate">{account.account_name}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center ml-3 flex-shrink-0">
-                      <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center ${account.is_active
-                          ? 'bg-success-light text-success-dark border border-success-light shadow-sm'
-                          : 'bg-error-light text-error-dark border border-error-light shadow-sm'
-                        }`}>
-                        <i className={`fas ${account.is_active ? 'fa-check-circle' : 'fa-times-circle'} mr-1.5`}></i>
-                        {account.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3 mb-6">
-                    <div className="flex items-center text-neutral-600 text-sm">
-                      <i className="fas fa-id-card text-primary mr-3"></i>
-                      <span className="font-medium">Account ID:</span>
-                      <span className="ml-2 font-mono text-xs bg-neutral-100 px-2 py-1 rounded">
-                        {account.account_id}
-                      </span>
-                    </div>
-                    {account.last_sync_at && (
-                      <div className="flex items-center text-neutral-600 text-sm">
-                        <i className="fas fa-clock text-primary mr-3"></i>
-                        <span className="font-medium">Last Sync:</span>
-                        <span className="ml-2">
-                          {new Date(account.last_sync_at).toLocaleDateString()}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex space-x-3">
-                    <button
-                      onClick={() => handleSyncLeads(account.id)}
-                      className="flex-1 bg-primary text-white py-2 px-4 rounded-lg text-sm font-semibold hover:bg-primary-dark flex items-center justify-center transition-colors duration-200 cursor-pointer"
-                    >
-                      <i className="fas fa-sync-alt mr-2"></i>
-                      Sync Leads
-                    </button>
-                    <button
-                      onClick={() => handleUnlinkAccount(account.id)}
-                      className="bg-red-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors duration-200 cursor-pointer"
-                      title="Unlink Account"
-                    >
-                      <i className="fas fa-unlink"></i>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Recent Sync Activity */}
-        {syncLogs.length > 0 && (
-          <div>
-            <div className="flex items-center mb-6">
-              <h2 className="text-2xl font-bold text-neutral-800 mr-4">Recent Sync Activity</h2>
-              <div className="flex-1 h-px bg-neutral-300"></div>
-            </div>
-            <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-neutral-200">
-                  <thead className="bg-neutral-50">
-                    <tr>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-chart-line mr-2"></i>
-                        Platform
-                      </th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-tasks mr-2"></i>
-                        Type
-                      </th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-info-circle mr-2"></i>
-                        Status
-                      </th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-database mr-2"></i>
-                        Records
-                      </th>
-                      <th className="px-6 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-calendar mr-2"></i>
-                        Date
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-neutral-200">
-                    {syncLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-neutral-50 transition-colors duration-200">
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center">
-                              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                                {typeof getPlatformIcon(log.platform) === 'string' ? (
-                                  <i className={`${getPlatformIcon(log.platform)} text-white text-sm`}></i>
-                                ) : (
-                                  <div className="text-white scale-75">{getPlatformIcon(log.platform)}</div>
-                                )}
-                              </div>
-                            <div className="text-sm font-semibold text-neutral-900">
-                              {getPlatformName(log.platform)}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600 capitalize">
-                          <span className="bg-primary-100 text-primary-800 px-2 py-1 rounded-full text-xs font-semibold">
-                            {log.sync_type}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(log.status)}`}>
-                            <i className={`fas ${log.status === 'success' ? 'fa-check-circle' :
-                                log.status === 'error' ? 'fa-exclamation-circle' :
-                                  'fa-clock'
-                              } mr-1`}></i>
-                            {log.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900 font-semibold">
-                          <span className="bg-success-light text-success-dark px-2 py-1 rounded-full text-xs">
-                            {log.records_imported} imported
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                          <div className="flex items-center">
-                            <i className="fas fa-clock mr-2 text-primary"></i>
-                            {new Date(log.sync_started_at).toLocaleDateString()}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
+import { sendLeadAssignmentNotifications } from '../../utils/notifications'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -36,6 +37,7 @@ export default function MyOrganization() {
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
   const [agents, setAgents] = useState<CrmUserProfile[]>([])
+  const [allOrganizationAgents, setAllOrganizationAgents] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
@@ -89,8 +91,10 @@ export default function MyOrganization() {
 
         if (agentError) throw agentError
         setAgents(agentData || [])
+        setAllOrganizationAgents(agentData || [])
       } else {
         setAgents([])
+        setAllOrganizationAgents([])
       }
 
     } catch (err) {
@@ -152,7 +156,7 @@ export default function MyOrganization() {
   const handleCloseAgents = () => {
     setShowAgents(false)
     setSelectedManager(null)
-    setAgents([])
+    setAgents(allOrganizationAgents)
     setAgentLeadCounts({})
   }
 
@@ -242,6 +246,15 @@ export default function MyOrganization() {
     try {
       console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
       
+      // Get the lead details for notification
+      const { data: leadData, error: leadError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('id', leadId)
+        .single()
+
+      if (leadError) throw leadError
+
       const { error } = await supabase
         .from('leads')
         .update({ assigned_to: selectedAgent.id })
@@ -250,6 +263,22 @@ export default function MyOrganization() {
       console.log('Assignment result:', error)
 
       if (error) throw error
+
+      // Send notification for lead assignment
+      if (leadData && profile) {
+        const leadName = leadData.full_name || `${leadData.first_name || ''} ${leadData.last_name || ''}`.trim() || 'Unknown Lead'
+        
+        await sendLeadAssignmentNotifications({
+          leadId: leadId,
+          leadName: leadName,
+          assignedToUserId: selectedAgent.id,
+          assignedToUserName: selectedAgent.name,
+          assignedToUserRole: selectedAgent.role,
+          assignedByUserId: profile.id,
+          assignedByUserName: profile.name,
+          organizationId: organization?.id
+        })
+      }
 
       // Update the lead count for this agent
       setAgentLeadCounts(prev => ({
@@ -304,6 +333,9 @@ export default function MyOrganization() {
       if (showAgents && selectedManager) {
         await handleViewAgents(selectedManager)
       }
+      
+      // Refresh the complete organization agents list
+      await fetchOrganizationDetails()
 
       // Success message
       await Swal.fire({
@@ -442,6 +474,9 @@ export default function MyOrganization() {
         if (showAgents && selectedManager) {
           await handleViewAgents(selectedManager)
         }
+        
+        // Refresh the complete organization agents list
+        await fetchOrganizationDetails()
       } catch (err) {
         console.error('Error deleting agent:', err)
         await Swal.fire({
@@ -530,6 +565,9 @@ export default function MyOrganization() {
       if (showAgents && selectedManager) {
         await handleViewAgents(selectedManager)
       }
+      
+      // Refresh the complete organization agents list
+      await fetchOrganizationDetails()
 
       setShowEditAgentModal(false)
       setSelectedAgentForEdit(null)
@@ -607,7 +645,7 @@ export default function MyOrganization() {
     )
   }
 
-  const totalAgents = agents.length
+  const totalAgents = allOrganizationAgents.length
   const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',

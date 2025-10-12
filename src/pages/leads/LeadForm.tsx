@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { Database } from '../../../supabase/types/database.types';
+import { sendNewLeadNotification } from '../../utils/notifications';
 
 type LeadFormState = {
   id: string;
@@ -276,11 +277,32 @@ const LeadForm: React.FC = () => {
     };
 
     try {
-      const { error } = await supabase.from('leads').insert(payload);
+      const { data: insertedLead, error } = await supabase.from('leads').insert(payload).select().single();
       
       if (error) {
         setErrors({ company: error.message });
         return;
+      }
+
+      // Send notification for new lead creation
+      if (insertedLead && me) {
+        const organizationId = me.role === 'organization' ? me.id : me.organization_id;
+        if (organizationId) {
+          const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
+          
+          await sendNewLeadNotification({
+            leadId: insertedLead.id,
+            leadName: leadName,
+            leadSource: insertedLead.lead_source || 'Manual Entry',
+            organizationId: organizationId,
+            organizationName: me.role === 'organization' ? me.name : undefined,
+            leadEmail: insertedLead.email,
+            leadPhone: insertedLead.phone,
+            leadCompany: insertedLead.company,
+            createdByUserId: me.id,
+            createdByUserName: me.name
+          });
+        }
       }
 
       // Success: reset form and clear errors
