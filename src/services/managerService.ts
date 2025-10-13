@@ -167,6 +167,14 @@ export class ManagerService {
 
     console.log('Fetching team members for manager:', this.user.id, 'role:', this.user.role)
 
+    // First, let's check ALL users to see what's in the database
+    const { data: allUsersInDb, error: allUsersDbError } = await supabase
+      .from('users')
+      .select('id, name, role, parent_id')
+      .order('name')
+    
+    console.log('ALL users in database:', { allUsersInDb, allUsersDbError })
+
     // First, let's check if there are any users with this manager as parent
     const { data: allUsers, error: allUsersError } = await supabase
       .from('users')

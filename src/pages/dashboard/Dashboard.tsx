@@ -4,7 +4,7 @@ import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData } from '../../services/dashboardService'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
 import LeadConversionActivities from '../../components/LeadConversionActivities'
@@ -32,6 +32,31 @@ export default function Dashboard() {
     endYear: new Date().getFullYear(),
     endMonth: new Date().getMonth()
   })
+
+  // State for manager-specific data
+  const [managerTeamMembers, setManagerTeamMembers] = useState<any[]>([])
+  const [managerConversionRate, setManagerConversionRate] = useState<number>(0)
+
+  // Load manager-specific data
+  const loadManagerData = useCallback(async () => {
+    if (!user || user.role !== 'manager') return
+    
+    try {
+      console.log('Loading manager data for user:', user.id, user.role)
+      const managerService = new ManagerService(user)
+      const [teamMembers, performanceMetrics] = await Promise.all([
+        managerService.getTeamMembers(),
+        managerService.getTeamPerformanceMetrics()
+      ])
+      
+      console.log('Manager team members loaded:', teamMembers)
+      console.log('Performance metrics loaded:', performanceMetrics)
+      setManagerTeamMembers(teamMembers)
+      setManagerConversionRate(performanceMetrics?.conversionRate || 0)
+    } catch (error) {
+      console.error('Failed to load manager data:', error)
+    }
+  }, [user])
 
   // Load analytics data with custom date range
   const loadAnalyticsData = async () => {
@@ -74,6 +99,13 @@ export default function Dashboard() {
       setPipelineLoading(false)
     }
   }
+
+  // Load manager data when user changes
+  useEffect(() => {
+    if (user?.role === 'manager') {
+      loadManagerData()
+    }
+  }, [user, loadManagerData])
 
   // Update analytics data when date range changes
   useEffect(() => {
@@ -181,9 +213,11 @@ export default function Dashboard() {
           ? 'sm:grid-cols-2 lg:grid-cols-4' 
           : user?.role === 'agent'
           ? 'sm:grid-cols-2 lg:grid-cols-2'
+          : user?.role === 'manager'
+          ? 'sm:grid-cols-2 lg:grid-cols-4'
           : 'sm:grid-cols-2 xl:grid-cols-4'
       }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData)}
       </div>
 
       {/* Main Content Grid */}
@@ -300,7 +334,7 @@ export default function Dashboard() {
       )}
 
       {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData)}
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData)}
     </div>
   )
 }
@@ -649,7 +683,7 @@ function RecentLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_
   )
 }
 
-function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any) {
+function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any, managerTeamMembers?: any[], managerConversionRate?: number, pipelineAnalyticsData?: PipelineAnalyticsData[]) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -721,14 +755,25 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-handshake"
           />
           <StatCard 
-            title="Team Revenue" 
-            value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
-            icon="fas fa-dollar-sign"
+            title="Total Agents" 
+            value={(() => {
+              // Use pipeline analytics data instead of manager service
+              if (pipelineAnalyticsData && pipelineAnalyticsData.length > 0) {
+                // Get the latest data point (most recent month)
+                const latestData = pipelineAnalyticsData[pipelineAnalyticsData.length - 1];
+                const agentCount = latestData?.agents || 0;
+                console.log('Total Agents from pipeline data:', agentCount, 'data:', latestData);
+                return agentCount.toString();
+              }
+              console.log('No pipeline data available, using fallback');
+              return '0';
+            })()} 
+            icon="fas fa-user-tie"
           />
           <StatCard 
-            title="Team Activities" 
-            value={metrics.activities.total.toLocaleString()} 
-            icon="fas fa-bolt"
+            title="Conversion Rate" 
+            value={`${(managerConversionRate || 0).toFixed(1)}%`} 
+            icon="fas fa-percentage"
           />
         </>
       )
@@ -764,7 +809,9 @@ function getRoleSpecificSections(
   pipelineDateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number },
   setPipelineDateRange?: (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => void,
   pipelineLoading?: boolean,
-  pipelineAnalyticsData?: PipelineAnalyticsData[]
+  pipelineAnalyticsData?: PipelineAnalyticsData[],
+  managerTeamMembers?: any[],
+  loadManagerData?: () => void
 ) {
   switch (userRole) {
     case 'administrator':
