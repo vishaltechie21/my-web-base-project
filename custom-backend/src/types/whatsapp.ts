@@ -6,6 +6,24 @@ export interface WhatsAppMessage {
   };
 }
 
+export interface WhatsAppTemplateMessage {
+  to: string;
+  type: 'template';
+  template: {
+    name: string;
+    language: {
+      code: string;
+    };
+    components?: Array<{
+      type: 'body';
+      parameters: Array<{
+        type: 'text';
+        text: string;
+      }>;
+    }>;
+  };
+}
+
 export interface WhatsAppResponse {
   messaging_product: string;
   contacts: Array<{
@@ -31,5 +49,11 @@ export interface SendMessageRequest {
   phoneNumber: string;
   message: string;
   templateName?: string;
+  templateParams?: string[];
+}
+
+export interface SendTemplateMessageRequest {
+  phoneNumber: string;
+  templateName: string;
   templateParams?: string[];
 }
