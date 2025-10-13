@@ -72,13 +72,17 @@ export interface LeadActivity {
 
 export interface PipelineAnalyticsData {
   month: string
-  notContacted: number
-  attemptedToContact: number
-  contacted: number
-  qualified: number
-  unqualified: number
-  junkLead: number
-  lostLead: number
+  managers?: number
+  agents?: number
+  totalLeads?: number
+  // Lead status data for agents
+  notContacted?: number
+  attemptedToContact?: number
+  contacted?: number
+  qualified?: number
+  unqualified?: number
+  junkLead?: number
+  lostLead?: number
 }
 
 export interface DashboardData {
@@ -597,6 +601,36 @@ export class DashboardService {
   }
 
   /**
+   * Build users query based on user role and permissions
+   */
+  private async buildUsersQuery() {
+    const query = supabase.from('users').select('*')
+
+    switch (this.user?.role) {
+      case 'administrator':
+        // Administrator sees all users
+        break
+      case 'organization':
+        // Organization sees users in their organization
+        query.eq('organization_id', this.user.id)
+        break
+      case 'manager':
+        // Manager sees users under them
+        query.eq('parent_id', this.user.id)
+        break
+      case 'agent':
+        // Agent sees their own data for analytics
+        query.eq('id', this.user.id)
+        break
+      default:
+        // No access
+        return { data: [], error: null }
+    }
+
+    return query.order('created_at', { ascending: false })
+  }
+
+  /**
    * Calculate trend percentage and direction
    */
   private calculateTrend(current: number, previous: number): {
@@ -723,7 +757,9 @@ export class DashboardService {
   }
 
   /**
-   * Get pipeline analytics data for leads only with date range support
+   * Get pipeline analytics data with role-specific content
+   * - Agents: Lead status data (Qualified, Contacted, etc.)
+   * - Managers/Organizations: User counts (Managers, Agents, Total Leads)
    */
   private async getPipelineAnalytics(startYear?: number, startMonth?: number, endYear?: number, endMonth?: number): Promise<PipelineAnalyticsData[] | undefined> {
     // Only show pipeline analytics for agents, managers, and organizations
@@ -732,14 +768,6 @@ export class DashboardService {
     }
 
     try {
-      const leadsQuery = await this.buildLeadsQuery()
-      const { data: leadsData, error } = await leadsQuery
-
-      if (error || !leadsData) {
-        console.error('Error fetching leads for pipeline analytics:', error)
-        return []
-      }
-
       // Generate month range based on date range parameters or default to 10 months
       const now = new Date()
       let startDate: Date
@@ -766,7 +794,7 @@ export class DashboardService {
         months.push({
           monthKey,
           monthName,
-          data: {
+          data: this.user?.role === 'agent' ? {
             notContacted: 0,
             attemptedToContact: 0,
             contacted: 0,
@@ -774,6 +802,10 @@ export class DashboardService {
             unqualified: 0,
             junkLead: 0,
             lostLead: 0
+          } : {
+            managers: 0,
+            agents: 0,
+            totalLeads: 0
           }
         })
         
@@ -781,43 +813,106 @@ export class DashboardService {
         currentDate.setMonth(currentDate.getMonth() + 1)
       }
 
-      // Group leads by month and status
+      // Group data by month
       const monthlyData = new Map(months.map(m => [m.monthKey, m.data]))
 
-      leadsData.forEach(lead => {
-        const createdAt = new Date(lead.created_at)
-        const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
-        
-        // Only process if this month is in our range
-        if (monthlyData.has(monthKey)) {
-          const data = monthlyData.get(monthKey)!
-          
-          // Count leads by status
-          switch (lead.status) {
-            case 'Not Contacted':
-              data.notContacted++
-              break
-            case 'Attempted to Contact':
-              data.attemptedToContact++
-              break
-            case 'Contacted':
-              data.contacted++
-              break
-            case 'Qualified':
-              data.qualified++
-              break
-            case 'Unqualified':
-              data.unqualified++
-              break
-            case 'Junk Lead':
-              data.junkLead++
-              break
-            case 'Lost Lead':
-              data.lostLead++
-              break
-          }
+      if (this.user?.role === 'agent') {
+        // For agents: Show lead status data
+        const leadsQuery = await this.buildLeadsQuery()
+        const { data: leadsData, error: leadsError } = await leadsQuery
+
+        if (leadsError || !leadsData) {
+          console.error('Error fetching leads for agent pipeline analytics:', leadsError)
+          return []
         }
-      })
+
+        // Count leads by status and month
+        leadsData.forEach((lead: LeadRow) => {
+          const createdAt = new Date(lead.created_at)
+          const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
+          
+          // Only process if this month is in our range
+          if (monthlyData.has(monthKey)) {
+            const data = monthlyData.get(monthKey)!
+            
+            // Count leads by status
+            switch (lead.status) {
+              case 'Not Contacted':
+                data.notContacted!++
+                break
+              case 'Attempted to Contact':
+                data.attemptedToContact!++
+                break
+              case 'Contacted':
+                data.contacted!++
+                break
+              case 'Qualified':
+                data.qualified!++
+                break
+              case 'Unqualified':
+                data.unqualified!++
+                break
+              case 'Junk Lead':
+                data.junkLead!++
+                break
+              case 'Lost Lead':
+                data.lostLead!++
+                break
+            }
+          }
+        })
+      } else {
+        // For managers and organizations: Show user counts
+        const [usersQuery, leadsQuery] = await Promise.all([
+          this.buildUsersQuery(),
+          this.buildLeadsQuery()
+        ])
+        
+        const [{ data: usersData, error: usersError }, { data: leadsData, error: leadsError }] = await Promise.all([
+          usersQuery,
+          leadsQuery
+        ])
+
+        if (usersError || !usersData) {
+          console.error('Error fetching users for pipeline analytics:', usersError)
+          return []
+        }
+
+        if (leadsError || !leadsData) {
+          console.error('Error fetching leads for pipeline analytics:', leadsError)
+          return []
+        }
+
+        // Count users by role and month
+        usersData.forEach((user: UserRow) => {
+          const createdAt = new Date(user.created_at)
+          const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
+          
+          // Only process if this month is in our range
+          if (monthlyData.has(monthKey)) {
+            const data = monthlyData.get(monthKey)!
+            
+            // Count users by role - exclude managers count for manager role
+            if (user.role === 'manager' && this.user?.role !== 'manager') {
+              data.managers!++
+            } else if (user.role === 'agent') {
+              data.agents!++
+            }
+          }
+        })
+
+        // Count leads by month
+        leadsData.forEach((lead: LeadRow) => {
+          const createdAt = new Date(lead.created_at)
+          const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
+          
+          // Only process if this month is in our range
+          if (monthlyData.has(monthKey)) {
+            const data = monthlyData.get(monthKey)!
+            data.totalLeads!++
+          }
+        })
+      }
 
       // Convert to final array format
       const pipelineData: PipelineAnalyticsData[] = months.map(({ monthName, data }) => ({

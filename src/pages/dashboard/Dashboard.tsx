@@ -250,28 +250,30 @@ export default function Dashboard() {
                 </div>
               </div>
               <div className="flex-1">
-                <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} dateRange={pipelineDateRange} />
+                <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} dateRange={pipelineDateRange} userRole={user?.role} />
               </div>
             </div>
           </div>
 
-          {/* Lead Conversion Activities */}
-          <div className="h-full">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-              <div className="mb-6">
-                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <i className="fas fa-chart-line text-primary mr-2"></i>
-                  Lead Conversion Activities
-                </h2>
-              </div>
-              <div className="flex-1">
-                <LeadConversionActivities 
-                  activities={leadActivities || []} 
-                  navigate={navigate} 
-                />
+          {/* Lead Conversion Activities - Only for Agent role */}
+          {user?.role === 'agent' && (
+            <div className="h-full">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+                <div className="mb-6">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <i className="fas fa-chart-line text-primary mr-2"></i>
+                    Lead Conversion Activities
+                  </h2>
+                </div>
+                <div className="flex-1">
+                  <LeadConversionActivities 
+                    activities={leadActivities || []} 
+                    navigate={navigate} 
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -325,20 +327,26 @@ function StatCard({ title, value, icon, onClick }: {
   )
 }
 
-// Pipeline Analytics Chart Component - Shows all lead statuses with filtering
-function PipelineAnalyticsChart({ data, loading, dateRange }: { 
+// Pipeline Analytics Chart Component - Shows different data based on user role
+function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: { 
   data?: Array<{ 
     month: string; 
-    notContacted: number; 
-    attemptedToContact: number; 
-    contacted: number; 
-    qualified: number; 
-    unqualified: number; 
-    junkLead: number; 
-    lostLead: number; 
+    // User count data for managers/organizations
+    managers?: number; 
+    agents?: number; 
+    totalLeads?: number; 
+    // Lead status data for agents
+    notContacted?: number;
+    attemptedToContact?: number;
+    contacted?: number;
+    qualified?: number;
+    unqualified?: number;
+    junkLead?: number;
+    lostLead?: number;
   }>, 
   loading?: boolean,
-  dateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number }
+  dateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number },
+  userRole?: string | null
 }) {
   
   if (loading) {
@@ -364,7 +372,12 @@ function PipelineAnalyticsChart({ data, loading, dateRange }: {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
             <p className="text-neutral-600 font-medium">No pipeline data available</p>
-            <p className="text-neutral-400 text-sm mt-1">Data will appear as leads are created and updated</p>
+            <p className="text-neutral-400 text-sm mt-1">
+              {userRole === 'agent' 
+                ? 'Data will appear as leads are created and updated' 
+                : 'Data will appear as managers, agents, and leads are created'
+              }
+            </p>
           </div>
         </div>
       </div>
@@ -389,103 +402,145 @@ function PipelineAnalyticsChart({ data, loading, dateRange }: {
             data={data}
             margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
           >
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
-              <XAxis 
-                dataKey="month" 
-                stroke="var(--color-gray-500)"
-                style={{ fontSize: '12px', fontWeight: 500 }}
-                angle={-45}
-                textAnchor="end"
-                height={80}
-              />
-              <YAxis 
-                stroke="var(--color-gray-500)"
-                style={{ fontSize: '12px' }}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'var(--color-white)',
-                  border: '1px solid var(--color-gray-200)',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
-                }}
-                labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
-              />
-              <Legend 
-                wrapperStyle={{ 
-                  paddingTop: '20px',
-                  paddingLeft: '20px',
-                  paddingRight: '20px'
-                }}
-                iconType="circle"
-                verticalAlign="bottom"
-                height={36}
-              />
-              <Line 
-                type="monotone" 
-                dataKey="notContacted"
-                stroke="var(--color-neutral-400)" 
-                strokeWidth={2}
-                dot={{ fill: 'var(--color-neutral-400)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 6 }}
-                name="Not Contacted"
-              />
-              <Line 
-                type="monotone" 
-                dataKey="attemptedToContact" 
-                stroke="var(--color-warning)" 
-                strokeWidth={2}
-                dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 6 }}
-                name="Attempted to Contact"
-              />
-              <Line 
-                type="monotone" 
-                dataKey="contacted"
-                stroke="var(--color-info)" 
-                strokeWidth={2}
-                dot={{ fill: 'var(--color-info)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 6 }}
-                name="Contacted"
-              />
-              <Line 
-                type="monotone" 
-                dataKey="qualified"
-                stroke="var(--color-success)" 
-                strokeWidth={2}
-                dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 6 }}
-                name="Qualified"
-              />
-              <Line 
-                type="monotone" 
-                dataKey="unqualified" 
-                stroke="var(--color-error)" 
-                strokeWidth={2}
-                dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 6 }}
-                name="Unqualified"
-              />
-              <Line 
-                type="monotone" 
-                dataKey="junkLead" 
-                stroke="var(--color-neutral-500)" 
-                strokeWidth={2}
-                dot={{ fill: 'var(--color-neutral-500)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 6 }}
-                name="Junk Lead"
-              />
-              <Line 
-                type="monotone" 
-                dataKey="lostLead" 
-                stroke="var(--color-chart-purple)" 
-                strokeWidth={2}
-                dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 6 }}
-                name="Lost Lead"
-              />
-            </LineChart>
-          </ResponsiveContainer>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
+            <XAxis 
+              dataKey="month" 
+              stroke="var(--color-gray-500)"
+              style={{ fontSize: '12px', fontWeight: 500 }}
+              angle={-45}
+              textAnchor="end"
+              height={80}
+            />
+            <YAxis 
+              stroke="var(--color-gray-500)"
+              style={{ fontSize: '12px' }}
+            />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: 'var(--color-white)',
+                border: '1px solid var(--color-gray-200)',
+                borderRadius: '8px',
+                boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
+              }}
+              labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
+            />
+            <Legend 
+              wrapperStyle={{ 
+                paddingTop: '20px',
+                paddingLeft: '20px',
+                paddingRight: '20px',
+                paddingBottom: '20px'
+              }}
+              iconType="circle"
+              verticalAlign="bottom"
+              height={56}
+            />
+            
+            {/* Render different lines based on user role */}
+            {userRole === 'agent' ? (
+              // Agent dashboard: Show lead status lines
+              <>
+                <Line 
+                  type="monotone" 
+                  dataKey="notContacted"
+                  stroke="var(--color-neutral-400)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-neutral-400)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Not Contacted"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="attemptedToContact" 
+                  stroke="var(--color-warning)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Attempted to Contact"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="contacted"
+                  stroke="var(--color-info)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-info)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Contacted"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="qualified"
+                  stroke="var(--color-success)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Qualified"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="unqualified" 
+                  stroke="var(--color-error)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Unqualified"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="junkLead" 
+                  stroke="var(--color-neutral-500)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-neutral-500)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Junk Lead"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="lostLead" 
+                  stroke="var(--color-chart-purple)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Lost Lead"
+                />
+              </>
+            ) : (
+              // Manager/Organization dashboard: Show user count lines
+              <>
+                {/* Only show managers line if user is not a manager */}
+                {userRole !== 'manager' && (
+                  <Line 
+                    type="monotone" 
+                    dataKey="managers"
+                    stroke="var(--color-error)" 
+                    strokeWidth={2}
+                    dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                    activeDot={{ r: 6 }}
+                    name="Managers"
+                  />
+                )}
+                <Line 
+                  type="monotone" 
+                  dataKey="agents" 
+                  stroke="var(--color-warning)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Agents"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="totalLeads"
+                  stroke="var(--color-chart-purple)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Total Leads"
+                />
+              </>
+            )}
+          </LineChart>
+        </ResponsiveContainer>
       </div>
     </div>
   )
