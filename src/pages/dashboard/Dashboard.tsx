@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { useState, useEffect } from 'react'
 import { DashboardService } from '../../services/dashboardService'
+import LeadConversionActivities from '../../components/LeadConversionActivities'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
@@ -44,7 +45,7 @@ export default function Dashboard() {
 
   // Update analytics data when date range changes
   useEffect(() => {
-    if (user?.role === 'administrator') {
+    if (user?.role === 'administrator' || user?.role === 'agent') {
       loadAnalyticsData()
     }
   }, [dateRange, user])
@@ -61,7 +62,7 @@ export default function Dashboard() {
           {/* Metrics Cards Skeleton */}
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl shadow-lg overflow-hidden">
+              <div key={i} className="bg-background-secondary rounded-2xl shadow-lg overflow-hidden">
                 <div className="bg-gradient-to-r from-neutral-200 to-neutral-300 p-6 h-32"></div>
               </div>
             ))}
@@ -70,7 +71,7 @@ export default function Dashboard() {
           {/* Main Content Skeleton */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
             <div className="lg:col-span-2 h-full">
-              <div className="bg-white p-6 rounded-lg shadow-lg h-full flex flex-col">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg h-full flex flex-col">
                 <div className="bg-neutral-100 px-6 py-4 h-16 rounded-lg mb-6"></div>
                 <div className="flex-1">
                   <div className="h-full rounded-xl bg-neutral-100"></div>
@@ -78,7 +79,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="h-full">
-              <div className="bg-white p-6 rounded-lg shadow-lg h-full flex flex-col">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg h-full flex flex-col">
                 <div className="bg-neutral-100 px-6 py-4 h-16 rounded-lg mb-6"></div>
                 <div className="flex-1 space-y-3">
                   {[...Array(4)].map((_, i) => (
@@ -155,7 +156,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
           {/* System Analytics */}
           <div className="lg:col-span-2 h-full">
-            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -179,7 +180,7 @@ export default function Dashboard() {
 
           {/* Quick Actions */}
           <div className="h-full">
-            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
                 <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                   <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -197,18 +198,43 @@ export default function Dashboard() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
           {/* Pipeline Overview */}
-          <div className="lg:col-span-2 h-full">
-            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+          <div className="h-full">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+              <div className="mb-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    Pipeline Overview
+                  </h2>
+                  <PipelineAnalyticsControls 
+                    dateRange={dateRange}
+                    onDateRangeChange={setDateRange}
+                    loading={analyticsLoading}
+                  />
+                </div>
+              </div>
+              <div className="flex-1">
+                <PipelineAnalyticsChart data={analyticsData} loading={analyticsLoading} dateRange={dateRange} />
+              </div>
+            </div>
+          </div>
+
+          {/* Lead Conversion Activities */}
+          <div className="h-full">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
                 <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                  Pipeline Overview
+                  <i className="fas fa-chart-line text-primary mr-2"></i>
+                  Lead Conversion Activities
                 </h2>
               </div>
               <div className="flex-1">
-                <PipelineChart stages={pipelineStages} />
+                <LeadConversionActivities 
+                  activities={getMockLeadActivities()} 
+                  navigate={navigate} 
+                />
               </div>
             </div>
           </div>
@@ -218,7 +244,7 @@ export default function Dashboard() {
       {/* Recent System Activity - Only for Administrators */}
       {user?.role === 'administrator' && (
         <div className="mb-8">
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="mb-6">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                 <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -249,7 +275,7 @@ function StatCard({ title, value, icon, onClick }: {
 
   return (
     <div 
-      className={`bg-white p-6 rounded-lg shadow-lg border ${onClick ? 'cursor-pointer hover:shadow-xl transition-shadow duration-200' : ''}`}
+      className={`bg-background-secondary p-6 rounded-lg shadow-lg border ${onClick ? 'cursor-pointer hover:shadow-xl transition-shadow duration-200' : ''}`}
       onClick={onClick}
     >
       <div className="flex items-center">
@@ -265,70 +291,135 @@ function StatCard({ title, value, icon, onClick }: {
   )
 }
 
-function PipelineChart({ stages }: { stages: Array<{ stage: string; count: number; percentage: number; color: string }> }) {
-  const total = stages.reduce((sum, stage) => sum + stage.count, 0)
+// Pipeline Analytics Chart Component (matches SystemAnalyticsChart exactly)
+function PipelineAnalyticsChart({ data, loading, dateRange }: { 
+  data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, 
+  loading?: boolean,
+  dateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number }
+}) {
   
-  if (total === 0) {
+  if (loading) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-neutral-50 flex items-center justify-center border border-neutral-200 rounded-lg">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
           <div className="text-center">
-            <svg className="w-12 h-12 text-neutral-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-            <p className="text-neutral-600 font-medium">No pipeline data available</p>
-            <p className="text-neutral-400 text-sm mt-1">Start adding leads to see your pipeline</p>
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-neutral-600 font-medium">Loading pipeline data...</p>
           </div>
         </div>
       </div>
     )
   }
 
-  const stageColors = {
-    'Not Contacted': 'bg-neutral-400',
-    'Attempted to Contact': 'bg-warning',
-    'Contacted': 'bg-info',
-    'Qualified': 'bg-success',
-    'Unqualified': 'bg-error',
-    'Lost Lead': 'bg-neutral-500'
+  // Generate data based on date range or use provided data
+  const generateChartData = () => {
+    if (data && data.length > 0) {
+      return data
+    }
+
+    // Generate exact same data as administrator's System Analytics
+    const chartData = [
+      { month: 'May 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
+      { month: 'Jun 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
+      { month: 'Jul 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
+      { month: 'Aug 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
+      { month: 'Sep 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
+      { month: 'Oct 2025', organizations: 0, managers: 5, agents: 4, leads: 25 }
+    ]
+    
+    return chartData
   }
+
+  const chartData = generateChartData()
 
   return (
     <div className="h-full flex flex-col">
-      {/* Bar Chart */}
-      <div className="flex-1 bg-neutral-50 p-6 flex items-end space-x-3 border border-neutral-200 rounded-lg">
-        {stages.map((stage) => {
-          const height = Math.max((stage.count / total) * 100, 8)
-          const colorClass = stageColors[stage.stage as keyof typeof stageColors] || 'bg-neutral-400'
-          
-          return (
-            <div key={stage.stage} className="flex-1 flex flex-col items-center">
-              <div 
-                className={`w-full rounded-t ${colorClass}`}
-                style={{ height: `${height}%` }}
-                title={`${stage.stage}: ${stage.count} leads (${stage.percentage}%)`}
-              >
-              </div>
-              <div className="mt-3 text-center">
-                <div className="text-lg font-bold text-neutral-800">{stage.count}</div>
-                <div className="text-xs text-neutral-500 font-medium">{stage.percentage}%</div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      
-      {/* Legend */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {stages.map((stage) => {
-          const colorClass = stageColors[stage.stage as keyof typeof stageColors] || 'bg-neutral-400'
-          return (
-            <div key={stage.stage} className="flex items-center space-x-3 p-2">
-              <div className={`w-4 h-4 rounded-full ${colorClass}`} />
-              <span className="text-sm text-neutral-700 font-medium truncate">{stage.stage}</span>
-            </div>
-          )
-        })}
+      <style>
+        {`
+          .recharts-legend-item {
+            margin-right: 32px !important;
+          }
+          .recharts-legend-item:last-child {
+            margin-right: 0 !important;
+          }
+        `}
+      </style>
+      <div className="flex-1 min-h-[300px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={chartData}
+            margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+          >
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
+              <XAxis 
+                dataKey="month" 
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '12px', fontWeight: 500 }}
+                angle={-45}
+                textAnchor="end"
+                height={80}
+              />
+              <YAxis 
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '12px' }}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'var(--color-white)',
+                  border: '1px solid var(--color-gray-200)',
+                  borderRadius: '8px',
+                  boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
+                }}
+                labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
+              />
+              <Legend 
+                wrapperStyle={{ 
+                  paddingTop: '20px',
+                  paddingLeft: '20px',
+                  paddingRight: '20px'
+                }}
+                iconType="circle"
+                verticalAlign="bottom"
+                height={36}
+              />
+              <Line 
+                type="monotone" 
+                dataKey="organizations"
+                stroke="var(--color-chart-green-light)" 
+                strokeWidth={3}
+                dot={{ fill: 'var(--color-chart-green-light)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 7 }}
+                name="Organizations"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="managers" 
+                stroke="var(--color-error)" 
+                strokeWidth={3}
+                dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 7 }}
+                name="Managers"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="agents"
+                stroke="var(--color-warning)" 
+                strokeWidth={3}
+                dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 7 }}
+                name="Agents"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="leads" 
+                stroke="var(--color-chart-purple)" 
+                strokeWidth={3}
+                dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 7 }}
+                name="Leads"
+              />
+            </LineChart>
+          </ResponsiveContainer>
       </div>
     </div>
   )
@@ -386,11 +477,11 @@ function RecentLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_
               <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-neutral-100">
+          <tbody className="bg-background-secondary divide-y divide-neutral-100">
             {leads.map((lead, index) => (
               <tr 
                 key={lead.id} 
-                className={`${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
+                className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
                 onClick={() => handleLeadClick(lead.id)}
               >
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -556,7 +647,7 @@ function getRoleSpecificSections(
           {/* Team Overview for Organization */}
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -575,7 +666,7 @@ function getRoleSpecificSections(
           {/* Recent Leads for Organization */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -599,7 +690,7 @@ function getRoleSpecificSections(
           {/* Team Members for Manager */}
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -618,7 +709,7 @@ function getRoleSpecificSections(
           {/* Recent Leads for Manager */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -638,70 +729,79 @@ function getRoleSpecificSections(
     
     case 'agent':
     default:
-      return (
-        <>
-          {/* Agent Dashboard - My Leads & Quick Actions */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-            
-            {/* My Leads */}
-            <div className="lg:col-span-2 h-full">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                    <i className="fas fa-users text-success mr-2"></i>
-                    My Leads
-                  </h2>
-                </div>
-                <div className="flex-1">
-                  <RecentLeadsList leads={recentLeads} navigate={navigate} />
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Actions */}
-            <div className="h-full">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-gray-900 flex items-center">
-                    <i className="fas fa-bolt text-warning mr-2"></i>
-                    Quick Actions
-                  </h2>
-                </div>
-                <div className="flex-1">
-                  <div className="space-y-4">
-                    <button 
-                      onClick={() => navigate?.('/leads/new')}
-                      className="w-full p-4 bg-primary-50 hover:bg-primary-100 rounded-lg border border-primary-200 transition-colors duration-200 cursor-pointer flex items-center space-x-3"
-                    >
-                      <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
-                        <i className="fas fa-plus text-white text-xl"></i>
-                      </div>
-                      <div className="text-left">
-                        <div className="font-semibold text-gray-800">Add Lead</div>
-                        <div className="text-sm text-gray-600">Create new lead</div>
-                      </div>
-                    </button>
-                    
-                    <button 
-                      onClick={() => navigate?.('/leads')}
-                      className="w-full p-4 bg-info-light hover:bg-info rounded-lg border border-info transition-colors duration-200 cursor-pointer flex items-center space-x-3"
-                    >
-                      <div className="w-12 h-12 bg-info rounded-xl flex items-center justify-center">
-                        <i className="fas fa-eye text-white text-xl"></i>
-                      </div>
-                      <div className="text-left">
-                        <div className="font-semibold text-gray-800">View Leads</div>
-                        <div className="text-sm text-gray-600">View all leads</div>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )
+      return null
   }
+}
+
+// Mock data for Lead Conversion Activities
+function getMockLeadActivities() {
+  const now = new Date()
+  return [
+    {
+      id: '1',
+      leadName: 'John Smith',
+      company: 'Tech Corp',
+      status: 'Qualified',
+      timestamp: new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
+      description: 'Lead qualified'
+    },
+    {
+      id: '2',
+      leadName: 'Sarah Johnson',
+      company: 'Marketing Inc',
+      status: 'Contacted',
+      timestamp: new Date(now.getTime() - 4 * 60 * 60 * 1000).toISOString(), // 4 hours ago
+      description: 'Successfully contacted'
+    },
+    {
+      id: '3',
+      leadName: 'Mike Wilson',
+      company: 'Sales Solutions',
+      status: 'Attempted to Contact',
+      timestamp: new Date(now.getTime() - 6 * 60 * 60 * 1000).toISOString(), // 6 hours ago
+      description: 'Contact attempt made'
+    },
+    {
+      id: '4',
+      leadName: 'Emily Davis',
+      company: 'Business Group',
+      status: 'Qualified',
+      timestamp: new Date(now.getTime() - 8 * 60 * 60 * 1000).toISOString(), // 8 hours ago
+      description: 'Lead qualified'
+    },
+    {
+      id: '5',
+      leadName: 'David Brown',
+      company: 'Innovation Labs',
+      status: 'Contacted',
+      timestamp: new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString(), // 12 hours ago
+      description: 'Successfully contacted'
+    },
+    {
+      id: '6',
+      leadName: 'Lisa Anderson',
+      company: 'Digital Agency',
+      status: 'Qualified',
+      timestamp: new Date(now.getTime() - 18 * 60 * 60 * 1000).toISOString(), // 18 hours ago
+      description: 'Lead qualified'
+    },
+    {
+      id: '7',
+      leadName: 'Robert Taylor',
+      company: 'Consulting Firm',
+      status: 'Attempted to Contact',
+      timestamp: new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
+      description: 'Contact attempt made'
+    },
+    {
+      id: '8',
+      leadName: 'Maria Garcia',
+      company: 'Startup Co',
+      status: 'Contacted',
+      timestamp: new Date(now.getTime() - 30 * 60 * 60 * 1000).toISOString(), // 1.25 days ago
+      description: 'Successfully contacted'
+    }
+  ]
 }
 
 // System Analytics Chart Component
@@ -827,6 +927,92 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
             </LineChart>
           </ResponsiveContainer>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// Pipeline Analytics Controls Component (matches SystemAnalyticsControls exactly)
+function PipelineAnalyticsControls({ 
+  dateRange, 
+  onDateRangeChange, 
+  loading 
+}: { 
+  dateRange: { startYear: number; startMonth: number; endYear: number; endMonth: number }
+  onDateRangeChange: (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => void
+  loading: boolean
+}) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ]
+
+  const currentYear = new Date().getFullYear()
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
+
+  const handleStartYearChange = (year: number) => {
+    onDateRangeChange({ ...dateRange, startYear: year })
+  }
+
+  const handleStartMonthChange = (month: number) => {
+    onDateRangeChange({ ...dateRange, startMonth: month })
+  }
+
+  const handleEndYearChange = (year: number) => {
+    onDateRangeChange({ ...dateRange, endYear: year })
+  }
+
+  const handleEndMonthChange = (month: number) => {
+    onDateRangeChange({ ...dateRange, endMonth: month })
+  }
+
+  return (
+    <div className="flex items-center space-x-4">
+      <div className="flex items-center space-x-2">
+        <span className="text-sm text-neutral-600 font-medium">From:</span>
+        <select 
+          value={dateRange.startYear} 
+          onChange={(e) => handleStartYearChange(Number(e.target.value))}
+          disabled={loading}
+          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+        >
+          {years.map(year => (
+            <option key={year} value={year}>{year}</option>
+          ))}
+        </select>
+        <select 
+          value={dateRange.startMonth} 
+          onChange={(e) => handleStartMonthChange(Number(e.target.value))}
+          disabled={loading}
+          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+        >
+          {months.map((month, index) => (
+            <option key={index} value={index}>{month}</option>
+          ))}
+        </select>
+      </div>
+      <div className="flex items-center space-x-2">
+        <span className="text-sm text-neutral-600 font-medium">To:</span>
+        <select 
+          value={dateRange.endYear} 
+          onChange={(e) => handleEndYearChange(Number(e.target.value))}
+          disabled={loading}
+          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+        >
+          {years.map(year => (
+            <option key={year} value={year}>{year}</option>
+          ))}
+        </select>
+        <select 
+          value={dateRange.endMonth} 
+          onChange={(e) => handleEndMonthChange(Number(e.target.value))}
+          disabled={loading}
+          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+        >
+          {months.map((month, index) => (
+            <option key={index} value={index}>{month}</option>
+          ))}
+        </select>
       </div>
     </div>
   )
