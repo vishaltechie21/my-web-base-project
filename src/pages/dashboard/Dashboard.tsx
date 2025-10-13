@@ -1,7 +1,7 @@
 import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
-import type { DashboardMetrics, SystemAnalyticsData } from '../../services/dashboardService'
+import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData } from '../../services/dashboardService'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { useState, useEffect } from 'react'
@@ -16,6 +16,16 @@ export default function Dashboard() {
   const [analyticsData, setAnalyticsData] = useState<SystemAnalyticsData[] | undefined>(dashboardData?.systemAnalytics)
   const [analyticsLoading, setAnalyticsLoading] = useState(false)
   const [dateRange, setDateRange] = useState({
+    startYear: new Date().getFullYear(),
+    startMonth: new Date().getMonth() - 5, // 6 months ago
+    endYear: new Date().getFullYear(),
+    endMonth: new Date().getMonth()
+  })
+
+  // State for Pipeline Analytics date range
+  const [pipelineAnalyticsData, setPipelineAnalyticsData] = useState<PipelineAnalyticsData[] | undefined>(dashboardData?.pipelineAnalytics)
+  const [pipelineLoading, setPipelineLoading] = useState(false)
+  const [pipelineDateRange, setPipelineDateRange] = useState({
     startYear: new Date().getFullYear(),
     startMonth: new Date().getMonth() - 5, // 6 months ago
     endYear: new Date().getFullYear(),
@@ -43,12 +53,36 @@ export default function Dashboard() {
     }
   }
 
+  // Load pipeline analytics data with custom date range
+  const loadPipelineAnalyticsData = async () => {
+    if (!user) return
+    
+    setPipelineLoading(true)
+    try {
+      const dashboardService = new DashboardService(user)
+      const data = await dashboardService.getPipelineAnalyticsWithDateRange(
+        pipelineDateRange.startYear,
+        pipelineDateRange.startMonth,
+        pipelineDateRange.endYear,
+        pipelineDateRange.endMonth
+      )
+      setPipelineAnalyticsData(data)
+    } catch (error) {
+      console.error('Failed to load pipeline analytics data:', error)
+    } finally {
+      setPipelineLoading(false)
+    }
+  }
+
   // Update analytics data when date range changes
   useEffect(() => {
     if (user?.role === 'administrator' || user?.role === 'agent') {
       loadAnalyticsData()
     }
-  }, [dateRange, user])
+    if (user?.role === 'agent' || user?.role === 'manager' || user?.role === 'organization') {
+      loadPipelineAnalyticsData()
+    }
+  }, [dateRange, pipelineDateRange, user])
 
   if (loading) {
     return (
@@ -121,7 +155,7 @@ export default function Dashboard() {
     )
   }
 
-  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity } = dashboardData
+  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity, leadActivities, pipelineAnalytics } = dashboardData
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -209,14 +243,14 @@ export default function Dashboard() {
                     Pipeline Overview
                   </h2>
                   <PipelineAnalyticsControls 
-                    dateRange={dateRange}
-                    onDateRangeChange={setDateRange}
-                    loading={analyticsLoading}
+                    dateRange={pipelineDateRange}
+                    onDateRangeChange={setPipelineDateRange}
+                    loading={pipelineLoading}
                   />
                 </div>
               </div>
               <div className="flex-1">
-                <PipelineAnalyticsChart data={analyticsData} loading={analyticsLoading} dateRange={dateRange} />
+                <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} dateRange={pipelineDateRange} />
               </div>
             </div>
           </div>
@@ -232,7 +266,7 @@ export default function Dashboard() {
               </div>
               <div className="flex-1">
                 <LeadConversionActivities 
-                  activities={getMockLeadActivities()} 
+                  activities={leadActivities || []} 
                   navigate={navigate} 
                 />
               </div>
@@ -291,9 +325,18 @@ function StatCard({ title, value, icon, onClick }: {
   )
 }
 
-// Pipeline Analytics Chart Component (matches SystemAnalyticsChart exactly)
+// Pipeline Analytics Chart Component - Shows all lead statuses with filtering
 function PipelineAnalyticsChart({ data, loading, dateRange }: { 
-  data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, 
+  data?: Array<{ 
+    month: string; 
+    notContacted: number; 
+    attemptedToContact: number; 
+    contacted: number; 
+    qualified: number; 
+    unqualified: number; 
+    junkLead: number; 
+    lostLead: number; 
+  }>, 
   loading?: boolean,
   dateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number }
 }) {
@@ -311,26 +354,22 @@ function PipelineAnalyticsChart({ data, loading, dateRange }: {
     )
   }
 
-  // Generate data based on date range or use provided data
-  const generateChartData = () => {
-    if (data && data.length > 0) {
-      return data
-    }
-
-    // Generate exact same data as administrator's System Analytics
-    const chartData = [
-      { month: 'May 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
-      { month: 'Jun 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
-      { month: 'Jul 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
-      { month: 'Aug 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
-      { month: 'Sep 2025', organizations: 0, managers: 0, agents: 0, leads: 0 },
-      { month: 'Oct 2025', organizations: 0, managers: 5, agents: 4, leads: 25 }
-    ]
-    
-    return chartData
+  // Use real data if available, otherwise show empty state
+  if (!data || data.length === 0) {
+    return (
+      <div className="h-full flex flex-col">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
+          <div className="text-center">
+            <svg className="w-12 h-12 text-neutral-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            <p className="text-neutral-600 font-medium">No pipeline data available</p>
+            <p className="text-neutral-400 text-sm mt-1">Data will appear as leads are created and updated</p>
+          </div>
+        </div>
+      </div>
+    )
   }
-
-  const chartData = generateChartData()
 
   return (
     <div className="h-full flex flex-col">
@@ -347,7 +386,7 @@ function PipelineAnalyticsChart({ data, loading, dateRange }: {
       <div className="flex-1 min-h-[300px]">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
-            data={chartData}
+            data={data}
             margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
           >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
@@ -384,39 +423,66 @@ function PipelineAnalyticsChart({ data, loading, dateRange }: {
               />
               <Line 
                 type="monotone" 
-                dataKey="organizations"
-                stroke="var(--color-chart-green-light)" 
-                strokeWidth={3}
-                dot={{ fill: 'var(--color-chart-green-light)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 7 }}
-                name="Organizations"
+                dataKey="notContacted"
+                stroke="var(--color-neutral-400)" 
+                strokeWidth={2}
+                dot={{ fill: 'var(--color-neutral-400)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 6 }}
+                name="Not Contacted"
               />
               <Line 
                 type="monotone" 
-                dataKey="managers" 
-                stroke="var(--color-error)" 
-                strokeWidth={3}
-                dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 7 }}
-                name="Managers"
-              />
-              <Line 
-                type="monotone" 
-                dataKey="agents"
+                dataKey="attemptedToContact" 
                 stroke="var(--color-warning)" 
-                strokeWidth={3}
-                dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 7 }}
-                name="Agents"
+                strokeWidth={2}
+                dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 6 }}
+                name="Attempted to Contact"
               />
               <Line 
                 type="monotone" 
-                dataKey="leads" 
+                dataKey="contacted"
+                stroke="var(--color-info)" 
+                strokeWidth={2}
+                dot={{ fill: 'var(--color-info)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 6 }}
+                name="Contacted"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="qualified"
+                stroke="var(--color-success)" 
+                strokeWidth={2}
+                dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 6 }}
+                name="Qualified"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="unqualified" 
+                stroke="var(--color-error)" 
+                strokeWidth={2}
+                dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 6 }}
+                name="Unqualified"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="junkLead" 
+                stroke="var(--color-neutral-500)" 
+                strokeWidth={2}
+                dot={{ fill: 'var(--color-neutral-500)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 6 }}
+                name="Junk Lead"
+              />
+              <Line 
+                type="monotone" 
+                dataKey="lostLead" 
                 stroke="var(--color-chart-purple)" 
-                strokeWidth={3}
-                dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 7 }}
-                name="Leads"
+                strokeWidth={2}
+                dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                activeDot={{ r: 6 }}
+                name="Lost Lead"
               />
             </LineChart>
           </ResponsiveContainer>
@@ -733,76 +799,6 @@ function getRoleSpecificSections(
   }
 }
 
-// Mock data for Lead Conversion Activities
-function getMockLeadActivities() {
-  const now = new Date()
-  return [
-    {
-      id: '1',
-      leadName: 'John Smith',
-      company: 'Tech Corp',
-      status: 'Qualified',
-      timestamp: new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
-      description: 'Lead qualified'
-    },
-    {
-      id: '2',
-      leadName: 'Sarah Johnson',
-      company: 'Marketing Inc',
-      status: 'Contacted',
-      timestamp: new Date(now.getTime() - 4 * 60 * 60 * 1000).toISOString(), // 4 hours ago
-      description: 'Successfully contacted'
-    },
-    {
-      id: '3',
-      leadName: 'Mike Wilson',
-      company: 'Sales Solutions',
-      status: 'Attempted to Contact',
-      timestamp: new Date(now.getTime() - 6 * 60 * 60 * 1000).toISOString(), // 6 hours ago
-      description: 'Contact attempt made'
-    },
-    {
-      id: '4',
-      leadName: 'Emily Davis',
-      company: 'Business Group',
-      status: 'Qualified',
-      timestamp: new Date(now.getTime() - 8 * 60 * 60 * 1000).toISOString(), // 8 hours ago
-      description: 'Lead qualified'
-    },
-    {
-      id: '5',
-      leadName: 'David Brown',
-      company: 'Innovation Labs',
-      status: 'Contacted',
-      timestamp: new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString(), // 12 hours ago
-      description: 'Successfully contacted'
-    },
-    {
-      id: '6',
-      leadName: 'Lisa Anderson',
-      company: 'Digital Agency',
-      status: 'Qualified',
-      timestamp: new Date(now.getTime() - 18 * 60 * 60 * 1000).toISOString(), // 18 hours ago
-      description: 'Lead qualified'
-    },
-    {
-      id: '7',
-      leadName: 'Robert Taylor',
-      company: 'Consulting Firm',
-      status: 'Attempted to Contact',
-      timestamp: new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
-      description: 'Contact attempt made'
-    },
-    {
-      id: '8',
-      leadName: 'Maria Garcia',
-      company: 'Startup Co',
-      status: 'Contacted',
-      timestamp: new Date(now.getTime() - 30 * 60 * 60 * 1000).toISOString(), // 1.25 days ago
-      description: 'Successfully contacted'
-    }
-  ]
-}
 
 // System Analytics Chart Component
 function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, loading?: boolean }) {

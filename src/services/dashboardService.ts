@@ -61,6 +61,26 @@ export interface SystemActivity {
   color: string
 }
 
+export interface LeadActivity {
+  id: string
+  leadName: string
+  company: string | null
+  status: string
+  timestamp: string
+  description: string
+}
+
+export interface PipelineAnalyticsData {
+  month: string
+  notContacted: number
+  attemptedToContact: number
+  contacted: number
+  qualified: number
+  unqualified: number
+  junkLead: number
+  lostLead: number
+}
+
 export interface DashboardData {
   metrics: DashboardMetrics
   pipelineStages: PipelineStage[]
@@ -69,6 +89,8 @@ export interface DashboardData {
   teamMembers?: UserRow[]
   systemAnalytics?: SystemAnalyticsData[]
   systemActivity?: SystemActivity[]
+  leadActivities?: LeadActivity[]
+  pipelineAnalytics?: PipelineAnalyticsData[]
 }
 
 /**
@@ -89,14 +111,16 @@ export class DashboardService {
       throw new Error('User not authenticated')
     }
 
-    const [metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity] = await Promise.all([
+    const [metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity, leadActivities, pipelineAnalytics] = await Promise.all([
       this.getMetrics(),
       this.getPipelineStages(),
       this.getRecentTasks(),
       this.getRecentLeads(),
       this.getTeamMembers(),
       this.getSystemAnalytics(),
-      this.getSystemActivity()
+      this.getSystemActivity(),
+      this.getLeadActivities(),
+      this.getPipelineAnalytics()
     ])
 
     return {
@@ -106,7 +130,9 @@ export class DashboardService {
       recentLeads,
       teamMembers,
       systemAnalytics,
-      systemActivity
+      systemActivity,
+      leadActivities,
+      pipelineAnalytics
     }
   }
 
@@ -115,6 +141,13 @@ export class DashboardService {
    */
   async getSystemAnalyticsWithDateRange(startYear?: number, startMonth?: number, endYear?: number, endMonth?: number): Promise<SystemAnalyticsData[] | undefined> {
     return this.getSystemAnalytics(startYear, startMonth, endYear, endMonth)
+  }
+
+  /**
+   * Get pipeline analytics data with custom date range
+   */
+  async getPipelineAnalyticsWithDateRange(startYear?: number, startMonth?: number, endYear?: number, endMonth?: number): Promise<PipelineAnalyticsData[] | undefined> {
+    return this.getPipelineAnalytics(startYear, startMonth, endYear, endMonth)
   }
 
   /**
@@ -686,6 +719,181 @@ export class DashboardService {
     } catch (error) {
       console.error('Error fetching system analytics:', error)
       return undefined
+    }
+  }
+
+  /**
+   * Get pipeline analytics data for leads only with date range support
+   */
+  private async getPipelineAnalytics(startYear?: number, startMonth?: number, endYear?: number, endMonth?: number): Promise<PipelineAnalyticsData[] | undefined> {
+    // Only show pipeline analytics for agents, managers, and organizations
+    if (this.user?.role === 'administrator') {
+      return undefined
+    }
+
+    try {
+      const leadsQuery = await this.buildLeadsQuery()
+      const { data: leadsData, error } = await leadsQuery
+
+      if (error || !leadsData) {
+        console.error('Error fetching leads for pipeline analytics:', error)
+        return []
+      }
+
+      // Generate month range based on date range parameters or default to 10 months
+      const now = new Date()
+      let startDate: Date
+      let endDate: Date
+      
+      if (startYear !== undefined && startMonth !== undefined && endYear !== undefined && endMonth !== undefined) {
+        // Use provided date range
+        startDate = new Date(startYear, startMonth, 1)
+        endDate = new Date(endYear, endMonth + 1, 0) // Last day of end month
+      } else {
+        // Default to past 6 months + current + next 3 months
+        startDate = new Date(now.getFullYear(), now.getMonth() - 6, 1)
+        endDate = new Date(now.getFullYear(), now.getMonth() + 3, 0)
+      }
+
+      const months = []
+      const currentDate = new Date(startDate)
+      
+      // Generate all months in the range
+      while (currentDate <= endDate) {
+        const monthKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`
+        const monthName = currentDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+        
+        months.push({
+          monthKey,
+          monthName,
+          data: {
+            notContacted: 0,
+            attemptedToContact: 0,
+            contacted: 0,
+            qualified: 0,
+            unqualified: 0,
+            junkLead: 0,
+            lostLead: 0
+          }
+        })
+        
+        // Move to next month
+        currentDate.setMonth(currentDate.getMonth() + 1)
+      }
+
+      // Group leads by month and status
+      const monthlyData = new Map(months.map(m => [m.monthKey, m.data]))
+
+      leadsData.forEach(lead => {
+        const createdAt = new Date(lead.created_at)
+        const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
+        
+        // Only process if this month is in our range
+        if (monthlyData.has(monthKey)) {
+          const data = monthlyData.get(monthKey)!
+          
+          // Count leads by status
+          switch (lead.status) {
+            case 'Not Contacted':
+              data.notContacted++
+              break
+            case 'Attempted to Contact':
+              data.attemptedToContact++
+              break
+            case 'Contacted':
+              data.contacted++
+              break
+            case 'Qualified':
+              data.qualified++
+              break
+            case 'Unqualified':
+              data.unqualified++
+              break
+            case 'Junk Lead':
+              data.junkLead++
+              break
+            case 'Lost Lead':
+              data.lostLead++
+              break
+          }
+        }
+      })
+
+      // Convert to final array format
+      const pipelineData: PipelineAnalyticsData[] = months.map(({ monthName, data }) => ({
+        month: monthName,
+        ...data
+      }))
+
+      return pipelineData
+    } catch (error) {
+      console.error('Error fetching pipeline analytics:', error)
+      return []
+    }
+  }
+
+  /**
+   * Get lead activities for agents - real data from database
+   */
+  private async getLeadActivities(): Promise<LeadActivity[] | undefined> {
+    // Only show lead activities for agents
+    if (this.user?.role !== 'agent') {
+      return undefined
+    }
+
+    try {
+      // Get recent leads assigned to this agent
+      const leadsQuery = await this.buildLeadsQuery()
+      const { data: leadsData, error } = await leadsQuery
+
+      if (error || !leadsData) {
+        console.error('Error fetching leads for activities:', error)
+        return []
+      }
+
+      // Convert leads to activities based on their status and timestamps
+      const activities: LeadActivity[] = leadsData
+        .filter(lead => lead.status && lead.status !== 'Not Contacted') // Only show leads with activity
+        .map(lead => {
+          // Use activity_time if available, otherwise use updated_at, fallback to created_at
+          const timestamp = lead.activity_time || lead.updated_at || lead.created_at
+          
+          // Generate description based on status
+          const getDescription = (status: string) => {
+            switch (status) {
+              case 'Qualified':
+                return 'Lead qualified'
+              case 'Contacted':
+                return 'Successfully contacted'
+              case 'Attempted to Contact':
+                return 'Contact attempt made'
+              case 'Unqualified':
+                return 'Lead marked as unqualified'
+              case 'Junk Lead':
+                return 'Lead marked as junk'
+              case 'Lost Lead':
+                return 'Lead lost'
+              default:
+                return 'Lead status updated'
+            }
+          }
+
+          return {
+            id: lead.id,
+            leadName: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead',
+            company: lead.company,
+            status: lead.status,
+            timestamp: timestamp,
+            description: getDescription(lead.status)
+          }
+        })
+        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()) // Sort by most recent first
+        .slice(0, 8) // Limit to 8 most recent activities
+
+      return activities
+    } catch (error) {
+      console.error('Error fetching lead activities:', error)
+      return []
     }
   }
 
