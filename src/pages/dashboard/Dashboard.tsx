@@ -1,11 +1,12 @@
 import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
-import type { DashboardMetrics, SystemAnalyticsData } from '../../services/dashboardService'
+import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData } from '../../services/dashboardService'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { useState, useEffect } from 'react'
 import { DashboardService } from '../../services/dashboardService'
+import LeadConversionActivities from '../../components/LeadConversionActivities'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
@@ -15,6 +16,16 @@ export default function Dashboard() {
   const [analyticsData, setAnalyticsData] = useState<SystemAnalyticsData[] | undefined>(dashboardData?.systemAnalytics)
   const [analyticsLoading, setAnalyticsLoading] = useState(false)
   const [dateRange, setDateRange] = useState({
+    startYear: new Date().getFullYear(),
+    startMonth: new Date().getMonth() - 5, // 6 months ago
+    endYear: new Date().getFullYear(),
+    endMonth: new Date().getMonth()
+  })
+
+  // State for Pipeline Analytics date range
+  const [pipelineAnalyticsData, setPipelineAnalyticsData] = useState<PipelineAnalyticsData[] | undefined>(dashboardData?.pipelineAnalytics)
+  const [pipelineLoading, setPipelineLoading] = useState(false)
+  const [pipelineDateRange, setPipelineDateRange] = useState({
     startYear: new Date().getFullYear(),
     startMonth: new Date().getMonth() - 5, // 6 months ago
     endYear: new Date().getFullYear(),
@@ -42,12 +53,36 @@ export default function Dashboard() {
     }
   }
 
+  // Load pipeline analytics data with custom date range
+  const loadPipelineAnalyticsData = async () => {
+    if (!user) return
+    
+    setPipelineLoading(true)
+    try {
+      const dashboardService = new DashboardService(user)
+      const data = await dashboardService.getPipelineAnalyticsWithDateRange(
+        pipelineDateRange.startYear,
+        pipelineDateRange.startMonth,
+        pipelineDateRange.endYear,
+        pipelineDateRange.endMonth
+      )
+      setPipelineAnalyticsData(data)
+    } catch (error) {
+      console.error('Failed to load pipeline analytics data:', error)
+    } finally {
+      setPipelineLoading(false)
+    }
+  }
+
   // Update analytics data when date range changes
   useEffect(() => {
-    if (user?.role === 'administrator') {
+    if (user?.role === 'administrator' || user?.role === 'agent') {
       loadAnalyticsData()
     }
-  }, [dateRange, user])
+    if (user?.role === 'agent' || user?.role === 'manager' || user?.role === 'organization') {
+      loadPipelineAnalyticsData()
+    }
+  }, [dateRange, pipelineDateRange, user])
 
   if (loading) {
     return (
@@ -61,7 +96,7 @@ export default function Dashboard() {
           {/* Metrics Cards Skeleton */}
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="bg-white rounded-2xl shadow-lg overflow-hidden">
+              <div key={i} className="bg-background-secondary rounded-2xl shadow-lg overflow-hidden">
                 <div className="bg-gradient-to-r from-neutral-200 to-neutral-300 p-6 h-32"></div>
               </div>
             ))}
@@ -70,7 +105,7 @@ export default function Dashboard() {
           {/* Main Content Skeleton */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
             <div className="lg:col-span-2 h-full">
-              <div className="bg-white p-6 rounded-lg shadow-lg h-full flex flex-col">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg h-full flex flex-col">
                 <div className="bg-neutral-100 px-6 py-4 h-16 rounded-lg mb-6"></div>
                 <div className="flex-1">
                   <div className="h-full rounded-xl bg-neutral-100"></div>
@@ -78,7 +113,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="h-full">
-              <div className="bg-white p-6 rounded-lg shadow-lg h-full flex flex-col">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg h-full flex flex-col">
                 <div className="bg-neutral-100 px-6 py-4 h-16 rounded-lg mb-6"></div>
                 <div className="flex-1 space-y-3">
                   {[...Array(4)].map((_, i) => (
@@ -120,7 +155,7 @@ export default function Dashboard() {
     )
   }
 
-  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity } = dashboardData
+  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity, leadActivities, pipelineAnalytics } = dashboardData
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -143,9 +178,11 @@ export default function Dashboard() {
       <div className={`grid grid-cols-1 gap-6 mb-8 ${
         user?.role === 'administrator' 
           ? 'sm:grid-cols-2 lg:grid-cols-4' 
+          : user?.role === 'agent'
+          ? 'sm:grid-cols-2 lg:grid-cols-2'
           : 'sm:grid-cols-2 xl:grid-cols-4'
       }`}>
-        {getMetricsCards(user?.role, metrics, navigate)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads)}
       </div>
 
       {/* Main Content Grid */}
@@ -153,7 +190,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
           {/* System Analytics */}
           <div className="lg:col-span-2 h-full">
-            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -177,7 +214,7 @@ export default function Dashboard() {
 
           {/* Quick Actions */}
           <div className="h-full">
-            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
                 <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                   <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -193,47 +230,57 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
           {/* Pipeline Overview */}
-          <div className="lg:col-span-2 h-full">
-            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
+          <div className="h-full">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
-                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                  Pipeline Overview
-                </h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    Pipeline Overview
+                  </h2>
+                  <PipelineAnalyticsControls 
+                    dateRange={pipelineDateRange}
+                    onDateRangeChange={setPipelineDateRange}
+                    loading={pipelineLoading}
+                  />
+                </div>
               </div>
               <div className="flex-1">
-                <PipelineChart stages={pipelineStages} />
+                <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} dateRange={pipelineDateRange} userRole={user?.role} />
               </div>
             </div>
           </div>
 
-          {/* Tasks */}
-          <div className="h-full">
-            <div className="bg-white p-6 rounded-lg shadow-lg border h-full flex flex-col">
-              <div className="mb-6">
-                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                  </svg>
-                  Recent Tasks
-                </h2>
-              </div>
-              <div className="flex-1 overflow-y-auto">
-                <TasksList tasks={recentTasks} />
+          {/* Lead Conversion Activities - Only for Agent role */}
+          {user?.role === 'agent' && (
+            <div className="h-full">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+                <div className="mb-6">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <i className="fas fa-chart-line text-primary mr-2"></i>
+                    Lead Conversion Activities
+                  </h2>
+                </div>
+                <div className="flex-1">
+                  <LeadConversionActivities 
+                    activities={leadActivities || []} 
+                    navigate={navigate} 
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
       {/* Recent System Activity - Only for Administrators */}
       {user?.role === 'administrator' && (
         <div className="mb-8">
-          <div className="bg-white p-6 rounded-lg shadow-lg border">
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="mb-6">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                 <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -250,7 +297,7 @@ export default function Dashboard() {
       )}
 
       {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads)}
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate)}
     </div>
   )
 }
@@ -264,7 +311,7 @@ function StatCard({ title, value, icon, onClick }: {
 
   return (
     <div 
-      className={`bg-white p-6 rounded-lg shadow-lg border ${onClick ? 'cursor-pointer hover:shadow-xl transition-shadow duration-200' : ''}`}
+      className={`bg-background-secondary p-6 rounded-lg shadow-lg border ${onClick ? 'cursor-pointer hover:shadow-xl transition-shadow duration-200' : ''}`}
       onClick={onClick}
     >
       <div className="flex items-center">
@@ -280,127 +327,221 @@ function StatCard({ title, value, icon, onClick }: {
   )
 }
 
-function PipelineChart({ stages }: { stages: Array<{ stage: string; count: number; percentage: number; color: string }> }) {
-  const total = stages.reduce((sum, stage) => sum + stage.count, 0)
+// Pipeline Analytics Chart Component - Shows different data based on user role
+function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: { 
+  data?: Array<{ 
+    month: string; 
+    // User count data for managers/organizations
+    managers?: number; 
+    agents?: number; 
+    totalLeads?: number; 
+    // Lead status data for agents
+    notContacted?: number;
+    attemptedToContact?: number;
+    contacted?: number;
+    qualified?: number;
+    unqualified?: number;
+    junkLead?: number;
+    lostLead?: number;
+  }>, 
+  loading?: boolean,
+  dateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number },
+  userRole?: string | null
+}) {
   
-  if (total === 0) {
+  if (loading) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-neutral-50 flex items-center justify-center border border-neutral-200 rounded-lg">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-neutral-600 font-medium">Loading pipeline data...</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Use real data if available, otherwise show empty state
+  if (!data || data.length === 0) {
+    return (
+      <div className="h-full flex flex-col">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
           <div className="text-center">
             <svg className="w-12 h-12 text-neutral-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
             <p className="text-neutral-600 font-medium">No pipeline data available</p>
-            <p className="text-neutral-400 text-sm mt-1">Start adding leads to see your pipeline</p>
+            <p className="text-neutral-400 text-sm mt-1">
+              {userRole === 'agent' 
+                ? 'Data will appear as leads are created and updated' 
+                : 'Data will appear as managers, agents, and leads are created'
+              }
+            </p>
           </div>
         </div>
       </div>
     )
   }
 
-  const stageColors = {
-    'Not Contacted': 'bg-neutral-400',
-    'Attempted to Contact': 'bg-warning',
-    'Contacted': 'bg-info',
-    'Qualified': 'bg-success',
-    'Unqualified': 'bg-error',
-    'Lost Lead': 'bg-neutral-500'
-  }
-
   return (
     <div className="h-full flex flex-col">
-      {/* Bar Chart */}
-      <div className="flex-1 bg-neutral-50 p-6 flex items-end space-x-3 border border-neutral-200 rounded-lg">
-        {stages.map((stage) => {
-          const height = Math.max((stage.count / total) * 100, 8)
-          const colorClass = stageColors[stage.stage as keyof typeof stageColors] || 'bg-neutral-400'
-          
-          return (
-            <div key={stage.stage} className="flex-1 flex flex-col items-center">
-              <div 
-                className={`w-full rounded-t ${colorClass}`}
-                style={{ height: `${height}%` }}
-                title={`${stage.stage}: ${stage.count} leads (${stage.percentage}%)`}
-              >
-              </div>
-              <div className="mt-3 text-center">
-                <div className="text-lg font-bold text-neutral-800">{stage.count}</div>
-                <div className="text-xs text-neutral-500 font-medium">{stage.percentage}%</div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      
-      {/* Legend */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {stages.map((stage) => {
-          const colorClass = stageColors[stage.stage as keyof typeof stageColors] || 'bg-neutral-400'
-          return (
-            <div key={stage.stage} className="flex items-center space-x-3 p-2">
-              <div className={`w-4 h-4 rounded-full ${colorClass}`} />
-              <span className="text-sm text-neutral-700 font-medium truncate">{stage.stage}</span>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-function TasksList({ tasks }: { tasks: Array<{ id: string; title: string; priority: string; dueDate: string | null; status: string }> }) {
-  if (tasks.length === 0) {
-    return (
-      <div className="text-center py-12">
-        <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg className="w-8 h-8 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-          </svg>
-        </div>
-        <p className="text-neutral-600 font-medium">No tasks available</p>
-        <p className="text-neutral-400 text-sm mt-1">Tasks will appear here as leads are processed</p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-3">
-      {tasks.map((task) => (
-        <div key={task.id} className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <div className="font-semibold text-neutral-800">{task.title}</div>
-              <div className="flex items-center mt-2 space-x-3">
-                <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                  task.priority === 'High' ? 'bg-warning-light text-warning' : 
-                  task.priority === 'Urgent' ? 'bg-error-light text-error' : 
-                  'bg-neutral-100 text-neutral-600'
-                }`}>
-                  <div className={`w-2 h-2 rounded-full mr-1 ${
-                    task.priority === 'High' ? 'bg-warning' : 
-                    task.priority === 'Urgent' ? 'bg-error' : 
-                    'bg-neutral-400'
-                  }`}></div>
-                  {task.priority}
-                </div>
-                {task.dueDate && (
-                  <div className="text-xs text-neutral-500">
-                    Due: {new Date(task.dueDate).toLocaleDateString()}
-                  </div>
+      <style>
+        {`
+          .recharts-legend-item {
+            margin-right: 32px !important;
+          }
+          .recharts-legend-item:last-child {
+            margin-right: 0 !important;
+          }
+        `}
+      </style>
+      <div className="flex-1 min-h-[300px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={data}
+            margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
+            <XAxis 
+              dataKey="month" 
+              stroke="var(--color-gray-500)"
+              style={{ fontSize: '12px', fontWeight: 500 }}
+              angle={-45}
+              textAnchor="end"
+              height={80}
+            />
+            <YAxis 
+              stroke="var(--color-gray-500)"
+              style={{ fontSize: '12px' }}
+            />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: 'var(--color-white)',
+                border: '1px solid var(--color-gray-200)',
+                borderRadius: '8px',
+                boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
+              }}
+              labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
+            />
+            <Legend 
+              wrapperStyle={{ 
+                paddingTop: '20px',
+                paddingLeft: '20px',
+                paddingRight: '20px',
+                paddingBottom: '20px'
+              }}
+              iconType="circle"
+              verticalAlign="bottom"
+              height={56}
+            />
+            
+            {/* Render different lines based on user role */}
+            {userRole === 'agent' ? (
+              // Agent dashboard: Show lead status lines
+              <>
+                <Line 
+                  type="monotone" 
+                  dataKey="notContacted"
+                  stroke="var(--color-neutral-400)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-neutral-400)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Not Contacted"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="attemptedToContact" 
+                  stroke="var(--color-warning)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Attempted to Contact"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="contacted"
+                  stroke="var(--color-info)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-info)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Contacted"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="qualified"
+                  stroke="var(--color-success)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Qualified"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="unqualified" 
+                  stroke="var(--color-error)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Unqualified"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="junkLead" 
+                  stroke="var(--color-neutral-500)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-neutral-500)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Junk Lead"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="lostLead" 
+                  stroke="var(--color-chart-purple)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Lost Lead"
+                />
+              </>
+            ) : (
+              // Manager/Organization dashboard: Show user count lines
+              <>
+                {/* Only show managers line if user is not a manager */}
+                {userRole !== 'manager' && (
+                  <Line 
+                    type="monotone" 
+                    dataKey="managers"
+                    stroke="var(--color-error)" 
+                    strokeWidth={2}
+                    dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                    activeDot={{ r: 6 }}
+                    name="Managers"
+                  />
                 )}
-              </div>
-            </div>
-            <div className={`px-3 py-1 rounded-full text-xs font-semibold ${
-              task.status === 'completed' ? 'bg-success-light text-success' :
-              task.status === 'in_progress' ? 'bg-info-light text-info' :
-              'bg-neutral-100 text-neutral-700'
-            }`}>
-              {task.status.replace('_', ' ')}
-            </div>
-          </div>
-        </div>
-      ))}
+                <Line 
+                  type="monotone" 
+                  dataKey="agents" 
+                  stroke="var(--color-warning)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Agents"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="totalLeads"
+                  stroke="var(--color-chart-purple)" 
+                  strokeWidth={2}
+                  dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  activeDot={{ r: 6 }}
+                  name="Total Leads"
+                />
+              </>
+            )}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   )
 }
@@ -438,7 +579,13 @@ function TeamMembersList({ members }: { members: Array<{ id: string; name: strin
   )
 }
 
-function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string }> }) {
+function RecentLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string }>, navigate?: (path: string) => void }) {
+  const handleLeadClick = (leadId: string) => {
+    if (navigate) {
+      navigate(`/leads/${leadId}`)
+    }
+  }
+
   return (
     <div className="overflow-hidden rounded-lg border border-neutral-200">
       <div className="overflow-x-auto">
@@ -451,9 +598,13 @@ function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: stri
               <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-neutral-100">
+          <tbody className="bg-background-secondary divide-y divide-neutral-100">
             {leads.map((lead, index) => (
-              <tr key={lead.id} className={`${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50'}`}>
+              <tr 
+                key={lead.id} 
+                className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
+                onClick={() => handleLeadClick(lead.id)}
+              >
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center">
                     <div className="w-8 h-8 bg-neutral-400 rounded-full flex items-center justify-center mr-3">
@@ -495,7 +646,7 @@ function RecentLeadsList({ leads }: { leads: Array<{ id: string; full_name: stri
   )
 }
 
-function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void) {
+function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -587,29 +738,26 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="My Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="fas fa-users"
-            onClick={() => navigate('/leads')}
           />
           <StatCard 
-            title="My Deals" 
-            value={metrics.deals.total.toLocaleString()} 
+            title="Qualified Leads" 
+            value={(recentLeads?.filter((lead: any) => lead.status === 'Qualified').length || 0).toLocaleString()} 
             icon="fas fa-handshake"
-          />
-          <StatCard 
-            title="My Revenue" 
-            value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
-            icon="fas fa-dollar-sign"
-          />
-          <StatCard 
-            title="My Activities" 
-            value={metrics.activities.total.toLocaleString()} 
-            icon="fas fa-bolt"
           />
         </>
       )
   }
 }
 
-function getRoleSpecificSections(userRole: string | null | undefined, teamMembers: any, recentLeads: any) {
+function getRoleSpecificSections(
+  userRole: string | null | undefined, 
+  teamMembers: any, 
+  recentLeads: any, 
+  recentTasks?: any, 
+  pipelineStages?: any, 
+  metrics?: any, 
+  navigate?: (path: string) => void
+) {
   switch (userRole) {
     case 'administrator':
       return null
@@ -620,7 +768,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
           {/* Team Overview for Organization */}
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -639,7 +787,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
           {/* Recent Leads for Organization */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -649,7 +797,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
                   </h2>
                 </div>
                 <div className="p-6">
-                  <RecentLeadsList leads={recentLeads} />
+                  <RecentLeadsList leads={recentLeads} navigate={navigate} />
                 </div>
               </div>
             </div>
@@ -663,7 +811,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
           {/* Team Members for Manager */}
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -682,7 +830,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
           {/* Recent Leads for Manager */}
           {recentLeads.length > 0 && (
             <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -692,7 +840,7 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
                   </h2>
                 </div>
                 <div className="p-6">
-                  <RecentLeadsList leads={recentLeads} />
+                  <RecentLeadsList leads={recentLeads} navigate={navigate} />
                 </div>
               </div>
             </div>
@@ -702,30 +850,10 @@ function getRoleSpecificSections(userRole: string | null | undefined, teamMember
     
     case 'agent':
     default:
-      return (
-        <>
-          {/* Recent Leads for agent */}
-          {recentLeads.length > 0 && (
-            <div className="mb-8">
-              <div className="bg-white p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                    </svg>
-                    My Leads
-                  </h2>
-                </div>
-                <div className="p-6">
-                  <RecentLeadsList leads={recentLeads} />
-                </div>
-              </div>
-            </div>
-          )}
-        </>
-      )
+      return null
   }
 }
+
 
 // System Analytics Chart Component
 function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, loading?: boolean }) {
@@ -850,6 +978,92 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
             </LineChart>
           </ResponsiveContainer>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// Pipeline Analytics Controls Component (matches SystemAnalyticsControls exactly)
+function PipelineAnalyticsControls({ 
+  dateRange, 
+  onDateRangeChange, 
+  loading 
+}: { 
+  dateRange: { startYear: number; startMonth: number; endYear: number; endMonth: number }
+  onDateRangeChange: (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => void
+  loading: boolean
+}) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ]
+
+  const currentYear = new Date().getFullYear()
+  const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
+
+  const handleStartYearChange = (year: number) => {
+    onDateRangeChange({ ...dateRange, startYear: year })
+  }
+
+  const handleStartMonthChange = (month: number) => {
+    onDateRangeChange({ ...dateRange, startMonth: month })
+  }
+
+  const handleEndYearChange = (year: number) => {
+    onDateRangeChange({ ...dateRange, endYear: year })
+  }
+
+  const handleEndMonthChange = (month: number) => {
+    onDateRangeChange({ ...dateRange, endMonth: month })
+  }
+
+  return (
+    <div className="flex items-center space-x-4">
+      <div className="flex items-center space-x-2">
+        <span className="text-sm text-neutral-600 font-medium">From:</span>
+        <select 
+          value={dateRange.startYear} 
+          onChange={(e) => handleStartYearChange(Number(e.target.value))}
+          disabled={loading}
+          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+        >
+          {years.map(year => (
+            <option key={year} value={year}>{year}</option>
+          ))}
+        </select>
+        <select 
+          value={dateRange.startMonth} 
+          onChange={(e) => handleStartMonthChange(Number(e.target.value))}
+          disabled={loading}
+          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+        >
+          {months.map((month, index) => (
+            <option key={index} value={index}>{month}</option>
+          ))}
+        </select>
+      </div>
+      <div className="flex items-center space-x-2">
+        <span className="text-sm text-neutral-600 font-medium">To:</span>
+        <select 
+          value={dateRange.endYear} 
+          onChange={(e) => handleEndYearChange(Number(e.target.value))}
+          disabled={loading}
+          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+        >
+          {years.map(year => (
+            <option key={year} value={year}>{year}</option>
+          ))}
+        </select>
+        <select 
+          value={dateRange.endMonth} 
+          onChange={(e) => handleEndMonthChange(Number(e.target.value))}
+          disabled={loading}
+          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+        >
+          {months.map((month, index) => (
+            <option key={index} value={index}>{month}</option>
+          ))}
+        </select>
       </div>
     </div>
   )
