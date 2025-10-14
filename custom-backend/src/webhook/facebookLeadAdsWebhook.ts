@@ -364,6 +364,25 @@ export class FacebookLeadAdsWebhook {
     const firstName = fields.full_name?.split(' ')[0] || fields.first_name || '';
     const lastName = fields.full_name?.split(' ').slice(1).join(' ') || fields.last_name || '';
     
+    // Get form name from Facebook API and store in industry field
+    let formName = 'Unknown Form';
+    if (leadData.form_id && FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
+      try {
+        console.log(`🔍 Fetching form name for form ID: ${leadData.form_id}`);
+        const formResponse = await fetch(`https://graph.facebook.com/v23.0/${leadData.form_id}?fields=name&access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
+        const formData = await formResponse.json();
+        
+        if (formData.error) {
+          console.error('❌ Error fetching form name:', formData.error);
+        } else if (formData.name) {
+          formName = formData.name;
+          console.log(`📋 Form name found: ${formName}`);
+        }
+      } catch (error) {
+        console.error('❌ Error fetching form name:', error);
+      }
+    }
+    
     // Determine organization_id if not provided
     let finalOrganizationId = organizationId;
     if (!finalOrganizationId) {
@@ -434,7 +453,7 @@ export class FacebookLeadAdsWebhook {
       
       // Optional fields that might be populated
       message: fields.message || fields.comments || null,
-      industry: fields.industry || null,
+      industry: formName, // Store form name in industry field as requested
       project_interested: fields.project_interested || null,
       
       // Store raw Facebook data in a field if you have one, or skip if not available
