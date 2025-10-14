@@ -74,14 +74,9 @@ export default function Login() {
         <div className="mx-auto w-full max-w-md">
           {/* Logo and Header */}
           <div className="mb-10">
-            <div className="flex items-center mb-8">
-              <div className="flex items-center space-x-1">
-                <div className="w-9 h-9 rounded-lg border-2 border-error bg-error-light"></div>
-                <div className="w-9 h-9 rounded-lg border-2 border-success bg-success-light"></div>
-                <div className="w-9 h-9 rounded-lg border-2 border-primary bg-primary-100"></div>
-                <div className="w-9 h-9 rounded-lg border-2 border-warning bg-warning-light"></div>
-              </div>
-              <span className="ml-3 text-xl font-bold text-neutral-800">Rush Click</span>
+            <div className="flex items-center mb-10">
+              <img src="/logo.png" alt="RushClick CRM" className="w-16 h-16 object-contain" />
+              <span className="text-2xl font-bold text-neutral-900 leading-none">Rush Click</span>
             </div>
             
             <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in</h1>
