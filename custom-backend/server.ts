@@ -77,9 +77,14 @@ const startServer = () => {
     console.log(`Google Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
     console.log(`Facebook Lead Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook`);
     console.log(`Facebook Lead Ads Webhook URL (Legacy): http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen`);
+    console.log(`Meta Ads Campaign Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/meta-ads/campaigns`);
     console.log(`Test URLs:`);
     console.log(`  - Google Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
     console.log(`  - Facebook Lead Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen/test`);
+    console.log(`  - Facebook Form ID: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen/form-id`);
+    console.log(`  - Facebook All Forms: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen/all-forms`);
+    console.log(`  - Meta Ads Campaigns: http://localhost:${SERVER_CONFIG.PORT}/webhook/meta-ads/campaigns/test`);
+    console.log(`  - Meta Ads Token Check: http://localhost:${SERVER_CONFIG.PORT}/webhook/meta-ads/campaigns/check-tokens`);
     console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
     console.log('==============================================');
     console.log('✅ Server is ready to receive webhooks from all platforms!');
@@ -95,6 +100,125 @@ const startServer = () => {
       console.log('\n🚀 Performing initial Facebook lead fetch...');
       FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
     }, 5000);
+
+    // Auto-monitor Meta Ads campaigns every 15 minutes
+    setInterval(async () => {
+      console.log('⏰ Meta Ads campaign monitoring timer triggered');
+      try {
+        const { MetaAdsAPI } = await import('./src/services/metaAdsService.js');
+        const { supabase } = await import('./src/config/database.js');
+        
+        // Get all active Meta Ads accounts
+        const { data: adAccounts } = await supabase
+          .from('ad_accounts')
+          .select('*')
+          .eq('platform', 'meta_ads')
+          .eq('is_active', true);
+
+        if (adAccounts && adAccounts.length > 0) {
+          const metaAdsAPI = new MetaAdsAPI();
+          
+          for (const account of adAccounts) {
+            try {
+              console.log(`🔍 Monitoring campaigns for account: ${account.account_name}`);
+              const campaignsWithLeadgen = await metaAdsAPI.monitorNewActiveCampaigns(
+                account.access_token, 
+                account.account_id
+              );
+              
+              // Auto-fetch leads for campaigns with leadgen forms
+              for (const { campaign, leadgenFormId } of campaignsWithLeadgen) {
+                console.log(`🚀 Auto-fetching leads for campaign ${campaign.name} from form ${leadgenFormId}`);
+                await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId);
+              }
+            } catch (error) {
+              console.error(`❌ Error monitoring account ${account.account_name}:`, error);
+            }
+          }
+        } else {
+          console.log('⚠️ No active Meta Ads accounts found for monitoring');
+        }
+      } catch (error) {
+        console.error('❌ Error in Meta Ads campaign monitoring:', error);
+      }
+    }, 15 * 60 * 1000); // Every 15 minutes
+
+    // Token expiration monitoring - runs every 6 hours
+    setInterval(async () => {
+      console.log('🔍 Meta Ads token expiration check...');
+      try {
+        const { MetaAdsAPI } = await import('./src/services/metaAdsService.js');
+        const { supabase } = await import('./src/config/database.js');
+        
+        // Get all active Meta Ads accounts
+        const { data: adAccounts } = await supabase
+          .from('ad_accounts')
+          .select('*')
+          .eq('platform', 'meta_ads')
+          .eq('is_active', true);
+
+        if (adAccounts && adAccounts.length > 0) {
+          console.log(`📊 Checking ${adAccounts.length} Meta Ads accounts for token expiration`);
+          
+          for (const account of adAccounts) {
+            try {
+              console.log(`\n🔍 Checking token for account: ${account.account_name}`);
+              console.log(`   Account ID: ${account.account_id}`);
+              console.log(`   Token expires at: ${account.token_expires_at || 'Not set'}`);
+              
+              // Check token expiration
+              const { isExpired, daysUntilExpiry, shouldRefresh } = MetaAdsAPI.checkTokenExpiration(
+                account.access_token,
+                account.token_expires_at
+              );
+              
+              if (isExpired) {
+                console.log(`❌ TOKEN EXPIRED for ${account.account_name}! Immediate action required.`);
+              } else if (shouldRefresh) {
+                console.log(`⚠️ Token expires in ${daysUntilExpiry} days for ${account.account_name} - refresh recommended`);
+                
+                // Attempt token refresh if refresh token is available
+                if (account.refresh_token) {
+                  try {
+                    console.log(`🔄 Attempting token refresh for ${account.account_name}...`);
+                    const newTokenData = await MetaAdsAPI.refreshAccessToken(account.refresh_token);
+                    
+                    // Update token in database
+                    const { error: updateError } = await supabase
+                      .from('ad_accounts')
+                      .update({ 
+                        access_token: newTokenData.access_token,
+                        token_expires_at: new Date(Date.now() + newTokenData.expires_in * 1000).toISOString()
+                      })
+                      .eq('id', account.id);
+                    
+                    if (updateError) {
+                      console.error(`❌ Failed to update token in database for ${account.account_name}:`, updateError);
+                    } else {
+                      console.log(`✅ Token refreshed and updated for ${account.account_name}`);
+                    }
+                  } catch (refreshError) {
+                    console.error(`❌ Token refresh failed for ${account.account_name}:`, refreshError);
+                  }
+                } else {
+                  console.log(`⚠️ No refresh token available for ${account.account_name} - manual refresh required`);
+                }
+              } else {
+                console.log(`✅ Token valid for ${account.account_name} (${daysUntilExpiry} days remaining)`);
+              }
+            } catch (error) {
+              console.error(`❌ Error checking token for ${account.account_name}:`, error);
+            }
+          }
+        } else {
+          console.log('⚠️ No active Meta Ads accounts found for token monitoring');
+        }
+        
+        console.log('🔍 Token expiration check complete\n');
+      } catch (error) {
+        console.error('❌ Error in token expiration monitoring:', error);
+      }
+    }, 6 * 60 * 60 * 1000); // Every 6 hours
   });
 
   // Handle port conflict

@@ -443,6 +443,88 @@ export class FacebookLeadAdsWebhook {
   }
 
   /**
+   * Fetch all existing leads from a specific Facebook Leadgen form
+   */
+  static async fetchAllLeadsFromFormById(formId: string): Promise<void> {
+    console.log(`🔄 Auto-fetching all Facebook leads from form: ${formId}`);
+    
+    if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
+      console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch leads');
+      return;
+    }
+
+    try {
+      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
+      const data = await response.json();
+      
+      console.log('📋 Found', data.data?.length || 0, 'Facebook leads in form');
+      
+      if (data.data && data.data.length > 0) {
+        let newLeadsCount = 0;
+        let existingLeadsCount = 0;
+        
+        for (const lead of data.data) {
+          try {
+            // Check if lead already exists using ad_lead_id field
+            const { data: existingLead } = await supabase
+              .from('leads')
+              .select('id')
+              .eq('ad_lead_id', lead.id)
+              .single();
+
+            if (existingLead) {
+              console.log(`⚠️ Lead ${lead.id} already exists, skipping`);
+              existingLeadsCount++;
+              continue;
+            }
+
+            // Transform Facebook lead data to match your existing leads table structure
+            const transformedLead = await this.transformFacebookLeadToCRMFormat(lead);
+            
+            // Insert lead into your existing leads table
+            const { data: insertedLead, error } = await supabase
+              .from('leads')
+              .insert(transformedLead)
+              .select()
+              .single();
+
+            if (error) {
+              throw new Error(`Database error: ${error.message}`);
+            }
+
+            console.log('✅ Facebook lead saved to CRM leads table:', insertedLead.id);
+            newLeadsCount++;
+            
+            // Send notification for new lead creation
+            const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
+            
+            await notifyNewLeadToOrganization({
+              leadId: insertedLead.id,
+              leadName: leadName,
+              leadSource: insertedLead.lead_source || 'Facebook Lead Ads',
+              organizationId: FacebookLeadAdsWebhook.FACEBOOK_LEADS_TEST_ORG_ID,
+              organizationName: 'Facebook Leads Test',
+              leadEmail: insertedLead.email,
+              leadPhone: insertedLead.phone,
+              leadCompany: insertedLead.company
+            });
+
+          } catch (error) {
+            console.error(`❌ Error processing lead ${lead.id}:`, error);
+          }
+        }
+        
+        console.log(`🎉 Facebook auto-fetch complete: ${newLeadsCount} new leads, ${existingLeadsCount} existing leads`);
+      } else {
+        console.log('📋 No leads found in form');
+      }
+      
+    } catch (error) {
+      console.error('❌ Error fetching Facebook leads:', error);
+    }
+  }
+
+  /**
    * Fetch all existing leads from Facebook Leadgen form (for initial sync)
    */
   static async fetchAllLeadsFromForm(): Promise<void> {
@@ -550,6 +632,129 @@ export class FacebookLeadAdsWebhook {
       res.status(500).json({
         error: 'Facebook test webhook failed',
         message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Get current form ID endpoint
+   */
+  static async getFormId(req: Request, res: Response): Promise<void> {
+    try {
+      console.log('📋 Getting Facebook Leadgen Form ID');
+      
+      const formId = FacebookLeadAdsWebhook.LEADGEN_FORM_ID;
+      const pageAccessToken = FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN;
+      
+      console.log(`📋 Current Form ID: ${formId}`);
+      console.log(`🔑 Page Access Token: ${pageAccessToken ? 'Set' : 'Not Set'}`);
+      
+      // Try to get form details from Facebook API
+      let formDetails = null;
+      if (pageAccessToken) {
+        try {
+          const response = await fetch(`https://graph.facebook.com/v23.0/${formId}?fields=id,name,status,leads_count&access_token=${pageAccessToken}`);
+          const data = await response.json();
+          
+          if (data.error) {
+            console.error('❌ Error fetching form details:', data.error);
+          } else {
+            formDetails = data;
+            console.log(`📊 Form Details:`, formDetails);
+          }
+        } catch (error) {
+          console.error('❌ Error fetching form details:', error);
+        }
+      }
+      
+      res.json({
+        success: true,
+        formId: formId,
+        pageAccessToken: pageAccessToken ? 'Set' : 'Not Set',
+        formDetails: formDetails,
+        message: `Current Facebook Leadgen Form ID: ${formId}`
+      });
+      
+    } catch (error) {
+      console.error('❌ Error getting form ID:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Get all available form IDs from Facebook page
+   */
+  static async getAllFormIds(req: Request, res: Response): Promise<void> {
+    try {
+      console.log('📋 Getting all Facebook Leadgen Form IDs');
+      
+      const pageAccessToken = FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN;
+      
+      if (!pageAccessToken) {
+        return res.status(400).json({
+          success: false,
+          error: 'Page Access Token not set',
+          message: 'Please configure FACEBOOK_PAGE_ACCESS_TOKEN environment variable'
+        });
+      }
+      
+      console.log(`🔑 Page Access Token: Set`);
+      
+      // Get page ID first
+      let pageId = null;
+      try {
+        const pageResponse = await fetch(`https://graph.facebook.com/v23.0/me?fields=id,name&access_token=${pageAccessToken}`);
+        const pageData = await pageResponse.json();
+        
+        if (pageData.error) {
+          console.error('❌ Error fetching page info:', pageData.error);
+        } else {
+          pageId = pageData.id;
+          console.log(`📄 Page ID: ${pageId}, Page Name: ${pageData.name}`);
+        }
+      } catch (error) {
+        console.error('❌ Error fetching page info:', error);
+      }
+      
+      // Get all leadgen forms
+      let allForms = [];
+      if (pageId) {
+        try {
+          const formsResponse = await fetch(`https://graph.facebook.com/v23.0/${pageId}/leadgen_forms?fields=id,name,status,leads_count&access_token=${pageAccessToken}`);
+          const formsData = await formsResponse.json();
+          
+          if (formsData.error) {
+            console.error('❌ Error fetching forms:', formsData.error);
+          } else {
+            allForms = formsData.data || [];
+            console.log(`📊 Found ${allForms.length} leadgen forms`);
+            allForms.forEach(form => {
+              console.log(`   - Form ID: ${form.id}, Name: ${form.name}, Status: ${form.status}, Leads: ${form.leads_count}`);
+            });
+          }
+        } catch (error) {
+          console.error('❌ Error fetching forms:', error);
+        }
+      }
+      
+      res.json({
+        success: true,
+        pageAccessToken: 'Set',
+        pageId: pageId,
+        currentFormId: FacebookLeadAdsWebhook.LEADGEN_FORM_ID,
+        allForms: allForms,
+        totalForms: allForms.length,
+        message: `Found ${allForms.length} Facebook Leadgen Forms`
+      });
+      
+    } catch (error) {
+      console.error('❌ Error getting all form IDs:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
       });
     }
   }

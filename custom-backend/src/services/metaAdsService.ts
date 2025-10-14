@@ -15,6 +15,72 @@ interface FacebookLeadField {
 
 export class MetaAdsAPI {
   /**
+   * Check if access token is expired or close to expiration
+   */
+  static checkTokenExpiration(accessToken: string, tokenExpiresAt?: string): {
+    isExpired: boolean;
+    daysUntilExpiry: number;
+    shouldRefresh: boolean;
+  } {
+    if (!tokenExpiresAt) {
+      console.log('⚠️ No token expiration date provided - assuming token is valid');
+      return { isExpired: false, daysUntilExpiry: 999, shouldRefresh: false };
+    }
+
+    const expiresAt = new Date(tokenExpiresAt);
+    const now = new Date();
+    const daysUntilExpiry = Math.floor((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+    const isExpired = daysUntilExpiry <= 0;
+    const shouldRefresh = daysUntilExpiry <= 7; // Refresh if less than 7 days
+
+    console.log(`🔍 Token expiration check:`);
+    console.log(`   Expires at: ${expiresAt.toISOString()}`);
+    console.log(`   Days until expiry: ${daysUntilExpiry}`);
+    console.log(`   Is expired: ${isExpired}`);
+    console.log(`   Should refresh: ${shouldRefresh}`);
+
+    return { isExpired, daysUntilExpiry, shouldRefresh };
+  }
+
+  /**
+   * Refresh access token using refresh token
+   */
+  static async refreshAccessToken(refreshToken: string): Promise<{
+    access_token: string;
+    expires_in: number;
+  }> {
+    console.log('🔄 Attempting to refresh Meta Ads access token...');
+    
+    try {
+      const response = await fetch('https://graph.facebook.com/v18.0/oauth/access_token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'fb_exchange_token',
+          client_id: process.env.META_ADS_CLIENT_ID || '',
+          client_secret: process.env.META_ADS_CLIENT_SECRET || '',
+          fb_exchange_token: refreshToken
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(`Token refresh failed: ${errorData.error?.message || response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log('✅ Token refresh successful');
+      console.log(`   New token expires in: ${data.expires_in} seconds`);
+      
+      return data;
+    } catch (error) {
+      console.error('❌ Token refresh failed:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Get Facebook Lead Ads campaigns
    */
   async getCampaigns(accessToken: string, accountId: string): Promise<MetaAdsCampaign[]> {
@@ -141,6 +207,112 @@ export class MetaAdsAPI {
 
     } catch (error) {
       console.error('❌ Error fetching Facebook leads:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get campaign details including leadgen form ID
+   */
+  async getCampaignWithLeadgenForm(accessToken: string, campaignId: string): Promise<{
+    campaign: MetaAdsCampaign;
+    leadgenFormId: string | null;
+  }> {
+    try {
+      // Get campaign details
+      const response = await fetch(
+        `https://graph.facebook.com/v18.0/${campaignId}?fields=id,name,status,objective,created_time&access_token=${accessToken}`
+      );
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch campaign details: ${response.statusText}`);
+      }
+      
+      const campaignData = await response.json();
+      
+      // Get ad sets for this campaign to find leadgen forms
+      const adSetsResponse = await fetch(
+        `https://graph.facebook.com/v18.0/${campaignId}/adsets?fields=id,name,leadgen_form_id&access_token=${accessToken}`
+      );
+      
+      let leadgenFormId = null;
+      if (adSetsResponse.ok) {
+        const adSetsData = await adSetsResponse.json();
+        const adSetWithForm = adSetsData.data?.find((adset: any) => adset.leadgen_form_id);
+        leadgenFormId = adSetWithForm?.leadgen_form_id || null;
+      }
+      
+      const campaign: MetaAdsCampaign = {
+        campaignId: campaignData.id,
+        name: campaignData.name,
+        status: campaignData.status,
+        objective: campaignData.objective,
+        createdTime: campaignData.created_time,
+        updatedTime: campaignData.created_time
+      };
+      
+      return { campaign, leadgenFormId };
+      
+    } catch (error) {
+      console.error('❌ Error getting campaign with leadgen form:', error);
+      return { 
+        campaign: {
+          campaignId: '',
+          name: '',
+          status: '',
+          objective: '',
+          createdTime: '',
+          updatedTime: ''
+        }, 
+        leadgenFormId: null 
+      };
+    }
+  }
+
+  /**
+   * Monitor campaigns for new active campaigns with leadgen forms
+   */
+  async monitorNewActiveCampaigns(accessToken: string, accountId: string): Promise<Array<{
+    campaign: MetaAdsCampaign;
+    leadgenFormId: string;
+  }>> {
+    try {
+      console.log(`🔍 Monitoring campaigns for account ${accountId}`);
+      
+      // Get all campaigns
+      const campaigns = await this.getCampaigns(accessToken, accountId);
+      
+      // Filter for active campaigns
+      const activeCampaigns = campaigns.filter(c => c.status === 'ACTIVE');
+      console.log(`📊 Found ${activeCampaigns.length} active campaigns`);
+      
+      const campaignsWithLeadgen: Array<{
+        campaign: MetaAdsCampaign;
+        leadgenFormId: string;
+      }> = [];
+      
+      // Check each active campaign for leadgen forms
+      for (const campaign of activeCampaigns) {
+        try {
+          const { leadgenFormId } = await this.getCampaignWithLeadgenForm(accessToken, campaign.campaignId);
+          
+          if (leadgenFormId) {
+            console.log(`🎯 Campaign ${campaign.name} has leadgen form: ${leadgenFormId}`);
+            campaignsWithLeadgen.push({
+              campaign,
+              leadgenFormId
+            });
+          }
+        } catch (error) {
+          console.error(`❌ Error checking campaign ${campaign.campaignId}:`, error);
+        }
+      }
+      
+      console.log(`✅ Found ${campaignsWithLeadgen.length} active campaigns with leadgen forms`);
+      return campaignsWithLeadgen;
+      
+    } catch (error) {
+      console.error('❌ Error monitoring campaigns:', error);
       return [];
     }
   }

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { GoogleAdsWebhook } from '../webhook/googleAdsWebhook.js';
 import { FacebookLeadAdsWebhook } from '../webhook/facebookLeadAdsWebhook.js';
+import { MetaAdsCampaignWebhook } from '../webhook/metaAdsCampaignWebhook.js';
 
 const router = Router();
 
@@ -14,5 +15,14 @@ router.get('/facebook-leadgen', FacebookLeadAdsWebhook.verifyWebhook);
 router.post('/facebook-leadgen', FacebookLeadAdsWebhook.handleWebhook);
 router.post('/facebook-leadgen/:organizationToken', FacebookLeadAdsWebhook.handleWebhookByOrganization);
 router.post('/facebook-leadgen/test', FacebookLeadAdsWebhook.testWebhook);
+router.get('/facebook-leadgen/form-id', FacebookLeadAdsWebhook.getFormId);
+router.get('/facebook-leadgen/all-forms', FacebookLeadAdsWebhook.getAllFormIds);
+
+// Meta Ads Campaign webhook routes
+router.get('/meta-ads/campaigns', MetaAdsCampaignWebhook.verifyWebhook.bind(MetaAdsCampaignWebhook));
+router.post('/meta-ads/campaigns/test', MetaAdsCampaignWebhook.testWebhook.bind(MetaAdsCampaignWebhook));
+router.post('/meta-ads/campaigns/check-tokens', MetaAdsCampaignWebhook.checkTokenExpiration.bind(MetaAdsCampaignWebhook));
+router.post('/meta-ads/campaigns', MetaAdsCampaignWebhook.handleWebhook.bind(MetaAdsCampaignWebhook));
+router.post('/meta-ads/campaigns/:organizationToken', MetaAdsCampaignWebhook.handleWebhookByOrganization.bind(MetaAdsCampaignWebhook));
 
 export default router;
