@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { sendFCMNotification } from '../config/firebase.js';
+import { emailService } from '../services/emailService.js';
 
 export interface NotificationWebhookPayload {
   id: number;
@@ -120,14 +121,42 @@ async function processEmailNotification(payload: NotificationWebhookPayload) {
   try {
     console.log('Processing email notification:', payload.id);
     
-    // Here you would integrate with email service:
-    // - SendGrid
-    // - Amazon SES
-    // - Mailchimp
-    // - Custom SMTP
+    // Get user's email from database
+    const userEmail = await getUserEmail(payload.user_id);
     
-    console.log(`Would send email notification to user ${payload.user_id}`);
-    // Implementation would go here
+    if (!userEmail) {
+      console.log(`No email found for user ${payload.user_id}`);
+      await markNotificationFailed(payload.id, 'No email found for user');
+      return;
+    }
+    
+    console.log(`Sending email notification to ${userEmail} for user ${payload.user_id}`);
+    
+    // Determine template name based on notification type
+    const templateName = getTemplateNameFromType(payload.type);
+    
+    // Send email using template
+    const result = await emailService.sendTemplateEmail(
+      userEmail,
+      getEmailSubject(payload),
+      {
+        title: payload.title,
+        body: payload.body,
+        type: payload.type,
+        priority: payload.priority,
+        metadata: payload.metadata
+      },
+      templateName
+    );
+    
+    if (result.success) {
+      // Mark notification as sent
+      await markNotificationSent(payload.id);
+      console.log(`Email notification sent successfully: ${result.messageId}`);
+    } else {
+      await markNotificationFailed(payload.id, 'Email sending failed');
+      console.log(`Email notification failed`);
+    }
     
   } catch (error) {
     console.error('Error processing email notification:', error);
@@ -192,6 +221,61 @@ async function markNotificationFailed(notificationId: number, errorMessage: stri
 
   if (error) {
     console.error('Failed to mark notification as failed:', error);
+  }
+}
+
+/**
+ * Get user's email from database
+ */
+async function getUserEmail(userId: string): Promise<string | null> {
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .select('email')
+      .eq('id', userId)
+      .single();
+
+    if (error) {
+      console.error('Error getting user email:', error);
+      return null;
+    }
+
+    return data?.email || null;
+  } catch (error) {
+    console.error('Error getting user email:', error);
+    return null;
+  }
+}
+
+/**
+ * Get template name based on notification type
+ */
+function getTemplateNameFromType(type: string): string {
+  switch (type) {
+    case 'lead_assigned':
+      return 'lead_assigned';
+    case 'lead_updated':
+      return 'lead_updated';
+    case 'system_alert':
+      return 'system_alert';
+    default:
+      return 'default';
+  }
+}
+
+/**
+ * Get email subject based on notification type
+ */
+function getEmailSubject(payload: NotificationWebhookPayload): string {
+  switch (payload.type) {
+    case 'lead_assigned':
+      return `New Lead Assigned: ${payload.title}`;
+    case 'lead_updated':
+      return `Lead Updated: ${payload.title}`;
+    case 'system_alert':
+      return `System Alert: ${payload.title}`;
+    default:
+      return payload.title;
   }
 }
 
