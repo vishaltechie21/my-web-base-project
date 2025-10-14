@@ -1,5 +1,6 @@
 import { GoogleAdsLead } from '../types/googleAds.js';
 import { Lead } from '../types/database.js';
+import { DuplicateLeadService, LeadData } from '../services/duplicateLeadService.js';
 
 export class LeadValidator {
   static validateEmail(email: string | null | undefined): boolean {
@@ -30,6 +31,72 @@ export class LeadValidator {
 
   static generateLeadId(): string {
     return `google_ads_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+  }
+
+  /**
+   * Check for duplicate leads before creating a new one
+   */
+  static async checkForDuplicates(leadData: LeadData): Promise<{
+    isDuplicate: boolean;
+    duplicateType: 'email' | 'mobile' | 'both' | 'none';
+    existingLead?: any;
+    message?: string;
+  }> {
+    return await DuplicateLeadService.checkForDuplicates(leadData);
+  }
+
+  /**
+   * Validate if a lead should be created based on duplicate policy
+   */
+  static async validateLeadCreation(leadData: LeadData, duplicatePolicy: 'reject' | 'allow' | 'update' = 'reject'): Promise<{
+    isValid: boolean;
+    reason: string;
+    duplicateResult?: any;
+  }> {
+    const result = await DuplicateLeadService.shouldCreateLead(leadData, duplicatePolicy);
+    return {
+      isValid: result.shouldCreate,
+      reason: result.reason,
+      duplicateResult: result.duplicateResult
+    };
+  }
+
+  /**
+   * Normalize email for duplicate checking
+   */
+  static normalizeEmail(email: string | null | undefined): string | null {
+    if (!email) return null;
+    return LeadValidator.sanitizeString(email.toLowerCase());
+  }
+
+  /**
+   * Normalize phone for duplicate checking
+   */
+  static normalizePhone(phone: string | null | undefined): string | null {
+    if (!phone) return null;
+    return LeadValidator.cleanPhone(phone);
+  }
+
+  /**
+   * Check if two phone numbers are the same (considering different formats)
+   */
+  static arePhonesSame(phone1: string | null | undefined, phone2: string | null | undefined): boolean {
+    const normalized1 = LeadValidator.normalizePhone(phone1);
+    const normalized2 = LeadValidator.normalizePhone(phone2);
+    
+    if (!normalized1 || !normalized2) return false;
+    return normalized1 === normalized2;
+  }
+
+  /**
+   * Check if two emails are the same (case-insensitive)
+   */
+  static areEmailsSame(email1: string | null | undefined, email2: string | null | undefined): boolean {
+    const normalized1 = LeadValidator.normalizeEmail(email1);
+    const normalized2 = LeadValidator.normalizeEmail(email2);
+    
+    if (!normalized1 || !normalized2) return false;
+    return normalized1 === normalized2;
   }
 }
 

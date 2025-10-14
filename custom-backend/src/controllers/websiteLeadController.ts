@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { supabase } from "../config/database.js";
 import { notifyNewLeadToOrganization } from "../services/notificationService.js";
+import { LeadValidator } from "../utils/leadUtils.js";
 
 export class WebsiteLeadController {
 
@@ -88,6 +89,29 @@ export class WebsiteLeadController {
 
       console.log("📥 Website lead payload:", req.body);
       console.log("🏢 Organization:", organization.name);
+
+      // Check for duplicate leads before inserting
+      const duplicateCheckData = {
+        email: email,
+        phone: phone,
+        mobile: mobile,
+        organization_id: organization.id
+      };
+
+      const duplicateValidation = await LeadValidator.validateLeadCreation(duplicateCheckData, 'reject');
+      
+      if (!duplicateValidation.isValid) {
+        console.log("🚫 Duplicate lead detected:", duplicateValidation.reason);
+        res.status(409).json({ 
+          error: 'Duplicate lead detected',
+          message: duplicateValidation.reason,
+          duplicateType: duplicateValidation.duplicateResult?.duplicateType,
+          existingLead: duplicateValidation.duplicateResult?.existingLead
+        });
+        return;
+      }
+
+      console.log("✅ No duplicate found, proceeding with lead creation");
 
       const { data, error } = await supabase
         .from("leads")
@@ -255,6 +279,29 @@ export class WebsiteLeadController {
         Math.random().toString(36).substring(2, 11);
 
       console.log("📥 Website lead payload:", req.body);
+
+      // Check for duplicate leads before inserting
+      const duplicateCheckData = {
+        email: email,
+        phone: phone,
+        mobile: mobile,
+        organization_id: null // This method doesn't have organization context
+      };
+
+      const duplicateValidation = await LeadValidator.validateLeadCreation(duplicateCheckData, 'reject');
+      
+      if (!duplicateValidation.isValid) {
+        console.log("🚫 Duplicate lead detected:", duplicateValidation.reason);
+        res.status(409).json({ 
+          error: 'Duplicate lead detected',
+          message: duplicateValidation.reason,
+          duplicateType: duplicateValidation.duplicateResult?.duplicateType,
+          existingLead: duplicateValidation.duplicateResult?.existingLead
+        });
+        return;
+      }
+
+      console.log("✅ No duplicate found, proceeding with lead creation");
 
       const { data, error } = await supabase
         .from("leads")

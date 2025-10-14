@@ -93,8 +93,8 @@ export default function AppLayout() {
         >
           <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-md">
-                <i className="fas fa-rocket text-white text-sm"></i>
+              <div className="w-12 h-12 bg-white rounded-lg flex items-center justify-center shadow-md p-1">
+                <img src="/logo.png" alt="RushClick CRM" className="w-full h-full object-contain" />
               </div>
               {isSidebarExpanded && <span className="text-primary font-bold">RushClick CRM</span>}
             </div>
@@ -112,8 +112,8 @@ export default function AppLayout() {
             <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0">
               <div className="h-16 border-b border-neutral-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center shadow-md">
-                    <i className="fas fa-rocket text-white text-sm"></i>
+                  <div className="w-12 h-12 bg-white rounded-lg flex items-center justify-center shadow-md p-1">
+                    <img src="/logo.png" alt="RushClick CRM" className="w-full h-full object-contain" />
                   </div>
                   <span className="text-primary font-bold">RushClick CRM</span>
                 </div>

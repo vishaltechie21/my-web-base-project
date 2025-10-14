@@ -254,16 +254,17 @@ export default function LeadProfile() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Main Information */}
                 <div className="lg:col-span-2 space-y-6">
-                    {/* Personal Information */}
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-user mr-3 text-primary"></i>
-                            Personal Information
-                        </h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {/* Full Name - Special handling for multiple fields */}
+                    {/* Personal Information - Show if there's personal data OR if editing */}
+                    {(isEditing || lead.full_name || lead.salutation || lead.first_name || lead.last_name || lead.title || lead.email || lead.secondary_email || lead.phone || lead.mobile || lead.date_of_birth || lead.fax) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-user mr-3 text-primary"></i>
+                                Personal Information
+                            </h2>
+                            
                             {isEditing ? (
-                                <>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {/* Full Name - Special handling for multiple fields */}
                                     <div>
                                         <label className="block text-sm font-medium text-neutral-600 mb-1">Salutation</label>
                                         <select
@@ -311,213 +312,506 @@ export default function LeadProfile() {
                                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                         />
                                     </div>
-                                </>
+                                    {renderEditableField('Title', lead.title, 'title')}
+                                    {renderEditableField('Email', lead.email, 'email', 'email')}
+                                    {renderEditableField('Secondary Email', lead.secondary_email, 'secondary_email', 'email')}
+                                    {renderEditableField('Phone', lead.phone, 'phone', 'tel')}
+                                    {renderEditableField('Mobile', lead.mobile, 'mobile', 'tel')}
+                                    {renderEditableField('Date of Birth', lead.date_of_birth, 'date_of_birth', 'date')}
+                                    {renderEditableField('Fax', lead.fax, 'fax', 'tel')}
+                                </div>
                             ) : (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Full Name</label>
-                                    <p className="text-neutral-900 font-semibold">
-                                        {lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '-')}
-                                    </p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {/* Full Name Card */}
+                                    {(lead.full_name || lead.salutation || lead.first_name || lead.last_name) && (
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Full Name</h3>
+                                                <i className="fas fa-user text-primary"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                {lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {/* Title Card */}
+                                    {lead.title && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Title</h3>
+                                                <i className="fas fa-briefcase text-info"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.title}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Email Card */}
+                                    {lead.email && (
+                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Email</h3>
+                                                <i className="fas fa-envelope text-success"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.email}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Secondary Email Card */}
+                                    {lead.secondary_email && (
+                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Secondary Email</h3>
+                                                <i className="fas fa-envelope-open text-warning"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.secondary_email}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Phone Card */}
+                                    {lead.phone && (
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
+                                                <i className="fas fa-phone text-primary"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.phone}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Mobile Card */}
+                                    {lead.mobile && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
+                                                <i className="fas fa-mobile-alt text-info"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.mobile}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Date of Birth Card */}
+                                    {lead.date_of_birth && (
+                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Date of Birth</h3>
+                                                <i className="fas fa-birthday-cake text-success"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                {new Date(lead.date_of_birth).toLocaleDateString('en-US', {
+                                                    year: 'numeric',
+                                                    month: 'long',
+                                                    day: 'numeric'
+                                                })}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {/* Fax Card */}
+                                    {lead.fax && (
+                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Fax</h3>
+                                                <i className="fas fa-fax text-warning"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.fax}</p>
+                                        </div>
+                                    )}
                                 </div>
                             )}
-                            {renderEditableField('Title', lead.title, 'title')}
-                            {renderEditableField('Email', lead.email, 'email', 'email')}
-                            {renderEditableField('Secondary Email', lead.secondary_email, 'secondary_email', 'email')}
-                            {renderEditableField('Phone', lead.phone, 'phone', 'tel')}
-                            {renderEditableField('Mobile', lead.mobile, 'mobile', 'tel')}
-                            {renderEditableField('Date of Birth', lead.date_of_birth, 'date_of_birth', 'date')}
-                            {renderEditableField('Fax', lead.fax, 'fax', 'tel')}
                         </div>
-                    </div>
+                    )}
 
-                    {/* Company Information */}
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-building mr-3 text-primary"></i>
-                            Company Information
-                        </h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {renderEditableField('Company', lead.company, 'company')}
-                            {renderEditableField('Industry', lead.industry, 'industry')}
-                            {renderEditableField('Website', lead.website, 'website', 'text')}
-                            {renderEditableField('Web Page', lead.web_page, 'web_page', 'text')}
-                        </div>
-                    </div>
-
-                    {/* Address Information */}
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
-                            Address Information
-                        </h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="md:col-span-2">
-                                {renderEditableField('Street Address', lead.street, 'street')}
-                            </div>
-                            {renderEditableField('City', lead.city, 'city')}
-                            {renderEditableField('State', lead.state, 'state')}
-                            {renderEditableField('Postal Code', lead.postal_code, 'postal_code')}
-                            {renderEditableField('Country', lead.country, 'country')}
-                        </div>
-                    </div>
-
-                    {/* Social Media & Communication */}
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-share-alt mr-3 text-primary"></i>
-                            Social Media & Communication
-                        </h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {renderEditableField('Twitter', lead.twitter, 'twitter')}
-                            {renderEditableField('Skype ID', lead.skype_id, 'skype_id')}
-                            {/* Email Opt Out - Special handling for boolean */}
+                    {/* Company Information - Show if there's company data OR if editing */}
+                    {(isEditing || lead.company || lead.industry || lead.website || lead.web_page) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-building mr-3 text-primary"></i>
+                                Company Information
+                            </h2>
+                            
                             {isEditing ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Email Opt Out</label>
-                                    <select
-                                        value={formData.email_opt_out ? 'true' : 'false'}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, email_opt_out: e.target.value === 'true' }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                    >
-                                        <option value="false">Subscribed</option>
-                                        <option value="true">Opted Out</option>
-                                    </select>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {renderEditableField('Company', lead.company, 'company')}
+                                    {renderEditableField('Industry', lead.industry, 'industry')}
+                                    {renderEditableField('Website', lead.website, 'website', 'text')}
+                                    {renderEditableField('Web Page', lead.web_page, 'web_page', 'text')}
                                 </div>
                             ) : (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Email Opt Out</label>
-                                    <p className="text-neutral-900">
-                                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.email_opt_out ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
-                                            <i className={`fas ${lead.email_opt_out ? 'fa-times' : 'fa-check'} mr-1`}></i>
-                                            {lead.email_opt_out ? 'Opted Out' : 'Subscribed'}
-                                        </span>
-                                    </p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {/* Company Card */}
+                                    {lead.company && (
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Company</h3>
+                                                <i className="fas fa-building text-primary"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.company}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Industry Card */}
+                                    {lead.industry && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Industry</h3>
+                                                <i className="fas fa-industry text-info"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.industry}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Website Card */}
+                                    {lead.website && (
+                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Website</h3>
+                                                <i className="fas fa-globe text-success"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                <a href={lead.website} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                                    {lead.website}
+                                                </a>
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {/* Web Page Card */}
+                                    {lead.web_page && (
+                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
+                                                <i className="fas fa-link text-warning"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                <a href={lead.web_page} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                                    {lead.web_page}
+                                                </a>
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
-                    </div>
+                    )}
+
+                    {/* Address Information - Show if there's address data OR if editing */}
+                    {(isEditing || lead.street || lead.city || lead.state || lead.postal_code || lead.country) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
+                                Address Information
+                            </h2>
+                            
+                            {isEditing ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className="md:col-span-2">
+                                        {renderEditableField('Street Address', lead.street, 'street')}
+                                    </div>
+                                    {renderEditableField('City', lead.city, 'city')}
+                                    {renderEditableField('State', lead.state, 'state')}
+                                    {renderEditableField('Postal Code', lead.postal_code, 'postal_code')}
+                                    {renderEditableField('Country', lead.country, 'country')}
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {/* Street Address Card */}
+                                    {lead.street && (
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 md:col-span-2 lg:col-span-3">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Street Address</h3>
+                                                <i className="fas fa-map-marker-alt text-primary"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.street}</p>
+                                        </div>
+                                    )}
+
+                                    {/* City Card */}
+                                    {lead.city && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">City</h3>
+                                                <i className="fas fa-city text-info"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.city}</p>
+                                        </div>
+                                    )}
+
+                                    {/* State Card */}
+                                    {lead.state && (
+                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">State</h3>
+                                                <i className="fas fa-map text-success"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.state}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Postal Code Card */}
+                                    {lead.postal_code && (
+                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Postal Code</h3>
+                                                <i className="fas fa-mail-bulk text-warning"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.postal_code}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Country Card */}
+                                    {lead.country && (
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Country</h3>
+                                                <i className="fas fa-flag text-primary"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.country}</p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Social Media & Communication - Show if there's social media data OR if editing */}
+                    {(isEditing || lead.twitter || lead.skype_id || lead.email_opt_out !== null) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-share-alt mr-3 text-primary"></i>
+                                Social Media & Communication
+                            </h2>
+                            
+                            {isEditing ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {renderEditableField('Twitter', lead.twitter, 'twitter')}
+                                    {renderEditableField('Skype ID', lead.skype_id, 'skype_id')}
+                                    {/* Email Opt Out - Special handling for boolean */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Email Opt Out</label>
+                                        <select
+                                            value={formData.email_opt_out ? 'true' : 'false'}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, email_opt_out: e.target.value === 'true' }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        >
+                                            <option value="false">Subscribed</option>
+                                            <option value="true">Opted Out</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {/* Twitter Card */}
+                                    {lead.twitter && (
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Twitter</h3>
+                                                <i className="fab fa-twitter text-primary"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                <a href={`https://twitter.com/${lead.twitter}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                                    @{lead.twitter}
+                                                </a>
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {/* Skype ID Card */}
+                                    {lead.skype_id && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Skype ID</h3>
+                                                <i className="fab fa-skype text-info"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.skype_id}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Email Opt Out Card */}
+                                    {lead.email_opt_out !== null && (
+                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Email Subscription</h3>
+                                                <i className={`fas ${lead.email_opt_out ? 'fa-times' : 'fa-check'} text-success`}></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.email_opt_out ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
+                                                    {lead.email_opt_out ? 'Opted Out' : 'Subscribed'}
+                                                </span>
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 {/* Sidebar */}
                 <div className="space-y-6">
-                    {/* Lead Details */}
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-info-circle mr-3 text-primary"></i>
-                            Lead Details
-                        </h2>
-                        <div className="space-y-4">
-                            {/* Lead Source - Read-only field */}
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Lead Source</label>
-                                <div className="flex items-center">
-                                    <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
-                                        {lead.lead_source ?? '-'}
-                                    </span>
-                                    {isEditing && (
-                                        <span className="ml-2 text-xs text-neutral-500 flex items-center">
-                                            <i className="fas fa-lock mr-1"></i>
-                                            Read-only
-                                        </span>
+                    {/* Lead Details - Show if there's lead details data OR if editing */}
+                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.status || lead.private !== null) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-info-circle mr-3 text-primary"></i>
+                                Lead Details
+                            </h2>
+                            
+                            {isEditing ? (
+                                <div className="space-y-4">
+                                    {/* Lead Source - Read-only field */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Lead Source</label>
+                                        <div className="flex items-center">
+                                            <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
+                                                {lead.lead_source ?? '-'}
+                                            </span>
+                                            <span className="ml-2 text-xs text-neutral-500 flex items-center">
+                                                <i className="fas fa-lock mr-1"></i>
+                                                Read-only
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/* Priority - Special handling for dropdown */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
+                                        <select
+                                            value={formData.priority || 'Normal'}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, priority: e.target.value as 'High' | 'Normal' | 'Urgent' }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        >
+                                            <option value="Normal">Normal</option>
+                                            <option value="High">High</option>
+                                            <option value="Urgent">Urgent</option>
+                                        </select>
+                                    </div>
+
+                                    {renderEditableField('Currency', lead.currency, 'currency')}
+
+                                    {/* Status - Special handling for dropdown */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
+                                        <select
+                                            value={formData.status || 'Not Contacted'}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        >
+                                            <option value="Not Contacted">Not Contacted</option>
+                                            <option value="Attempted to Contact">Attempted to Contact</option>
+                                            <option value="Contacted">Contacted</option>
+                                            <option value="Qualified">Qualified</option>
+                                            <option value="Unqualified">Unqualified</option>
+                                            <option value="Junk Lead">Junk Lead</option>
+                                            <option value="Lost Lead">Lost Lead</option>
+                                        </select>
+                                    </div>
+
+                                    {/* Private - Special handling for boolean */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Private</label>
+                                        <select
+                                            value={formData.private ? 'true' : 'false'}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, private: e.target.value === 'true' }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        >
+                                            <option value="false">Public</option>
+                                            <option value="true">Private</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {/* Lead Source Card */}
+                                    {lead.lead_source && (
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Lead Source</h3>
+                                                <i className="fas fa-source text-primary"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.lead_source}</p>
+                                        </div>
                                     )}
-                                </div>
-                            </div>
 
-                            {/* Priority - Special handling for dropdown */}
-                            {isEditing ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
-                                    <select
-                                        value={formData.priority || 'Normal'}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, priority: e.target.value as 'High' | 'Normal' | 'Urgent' }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                    >
-                                        <option value="Normal">Normal</option>
-                                        <option value="High">High</option>
-                                        <option value="Urgent">Urgent</option>
-                                    </select>
-                                </div>
-                            ) : (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
-                                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${lead.priority === 'High' ? 'bg-error-light text-error-dark' :
-                                        lead.priority === 'Normal' ? 'bg-warning-light text-warning-dark' :
-                                            'bg-success-light text-success-dark'
-                                        }`}>
-                                        {lead.priority ?? 'Normal'}
-                                    </span>
-                                </div>
-                            )}
+                                    {/* Priority Card */}
+                                    {lead.priority && (
+                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Priority</h3>
+                                                <i className="fas fa-flag text-warning"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                <span className={`px-3 py-1 rounded-full text-sm font-semibold ${lead.priority === 'High' ? 'bg-error-light text-error-dark' :
+                                                    lead.priority === 'Normal' ? 'bg-warning-light text-warning-dark' :
+                                                        'bg-success-light text-success-dark'
+                                                    }`}>
+                                                    {lead.priority}
+                                                </span>
+                                            </p>
+                                        </div>
+                                    )}
 
-                            {renderEditableField('Currency', lead.currency, 'currency')}
+                                    {/* Currency Card */}
+                                    {lead.currency && (
+                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Currency</h3>
+                                                <i className="fas fa-dollar-sign text-success"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.currency}</p>
+                                        </div>
+                                    )}
 
-                            {/* Status - Special handling for dropdown */}
-                            {isEditing ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
-                                    <select
-                                        value={formData.status || 'Not Contacted'}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                    >
-                                        <option value="Not Contacted">Not Contacted</option>
-                                        <option value="Attempted to Contact">Attempted to Contact</option>
-                                        <option value="Contacted">Contacted</option>
-                                        <option value="Qualified">Qualified</option>
-                                        <option value="Unqualified">Unqualified</option>
-                                        <option value="Junk Lead">Junk Lead</option>
-                                        <option value="Lost Lead">Lost Lead</option>
-                                    </select>
-                                </div>
-                            ) : (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
-                                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${getStatusColor(lead.status)}`}>
-                                        <i className={`fas ${getStatusIcon(lead.status)} mr-1`}></i>
-                                        {lead.status ?? 'Not Contacted'}
-                                    </span>
-                                </div>
-                            )}
+                                    {/* Status Card */}
+                                    {lead.status && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Status</h3>
+                                                <i className={`fas ${getStatusIcon(lead.status)} text-info`}></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${getStatusColor(lead.status)}`}>
+                                                    {lead.status}
+                                                </span>
+                                            </p>
+                                        </div>
+                                    )}
 
-                            {/* Private - Special handling for boolean */}
-                            {isEditing ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Private</label>
-                                    <select
-                                        value={formData.private ? 'true' : 'false'}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, private: e.target.value === 'true' }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                    >
-                                        <option value="false">Public</option>
-                                        <option value="true">Private</option>
-                                    </select>
-                                </div>
-                            ) : (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Private</label>
-                                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.private ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
-                                        <i className={`fas ${lead.private ? 'fa-lock' : 'fa-unlock'} mr-1`}></i>
-                                        {lead.private ? 'Private' : 'Public'}
-                                    </span>
+                                    {/* Private Card */}
+                                    {lead.private !== null && (
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Visibility</h3>
+                                                <i className={`fas ${lead.private ? 'fa-lock' : 'fa-unlock'} text-primary`}></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.private ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
+                                                    {lead.private ? 'Private' : 'Public'}
+                                                </span>
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
-                    </div>
+                    )}
 
                     {/* Site Visit - Only show if there's site visit data */}
                     {(lead.date || lead.time || lead.number_of_visitor) && (
-                        <div className="bg-white rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-map-marked-alt mr-3 text-primary"></i>
                                 Site Visit
                             </h2>
                             <div className="space-y-4">
-                                {/* Site Visit Date */}
+                                {/* Site Visit Date Card */}
                                 {lead.date && (
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Visit Date</label>
-                                        <p className="text-neutral-900 flex items-center">
-                                            <i className="fas fa-calendar mr-2 text-primary"></i>
+                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <h3 className="text-sm font-medium text-neutral-600">Visit Date</h3>
+                                            <i className="fas fa-calendar text-primary"></i>
+                                        </div>
+                                        <p className="text-lg font-semibold text-neutral-900">
                                             {new Date(lead.date).toLocaleDateString('en-US', {
                                                 year: 'numeric',
                                                 month: 'long',
@@ -527,23 +821,25 @@ export default function LeadProfile() {
                                     </div>
                                 )}
 
-                                {/* Site Visit Time */}
+                                {/* Site Visit Time Card */}
                                 {lead.time && (
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Visit Time</label>
-                                        <p className="text-neutral-900 flex items-center">
-                                            <i className="fas fa-clock mr-2 text-primary"></i>
-                                            {lead.time}
-                                        </p>
+                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <h3 className="text-sm font-medium text-neutral-600">Visit Time</h3>
+                                            <i className="fas fa-clock text-info"></i>
+                                        </div>
+                                        <p className="text-lg font-semibold text-neutral-900">{lead.time}</p>
                                     </div>
                                 )}
 
-                                {/* Number of Visitors */}
+                                {/* Number of Visitors Card */}
                                 {lead.number_of_visitor && (
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Number of Visitors</label>
-                                        <p className="text-neutral-900 flex items-center">
-                                            <i className="fas fa-users mr-2 text-primary"></i>
+                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <h3 className="text-sm font-medium text-neutral-600">Number of Visitors</h3>
+                                            <i className="fas fa-users text-success"></i>
+                                        </div>
+                                        <p className="text-lg font-semibold text-neutral-900">
                                             {lead.number_of_visitor} {lead.number_of_visitor === 1 ? 'visitor' : 'visitors'}
                                         </p>
                                     </div>
@@ -553,7 +849,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Timeline */}
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
+                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-clock mr-3 text-primary"></i>
                             Timeline
@@ -570,7 +866,7 @@ export default function LeadProfile() {
                     </div>
 
                     {/* Actions */}
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
+                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-cogs mr-3 text-primary"></i>
                             Actions
@@ -580,13 +876,13 @@ export default function LeadProfile() {
                                 <>
                                     <button
                                         onClick={handleEditLead}
-                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
+                                        className="w-full bg-success text-white px-4 py-2 rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-save mr-2"></i>
                                         Save Changes
                                     </button>
                                     <button
                                         onClick={handleCancelEdit}
-                                        className="w-full bg-neutral-600 text-white px-4 py-2 rounded-lg hover:bg-neutral-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-secondary text-white px-4 py-2 rounded-lg hover:bg-secondary-dark transition-colors duration-200 flex items-center justify-center">
                                         <i className="fas fa-times mr-2"></i>
                                         Cancel
                                     </button>

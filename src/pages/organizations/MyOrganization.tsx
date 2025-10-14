@@ -35,6 +35,7 @@ export default function MyOrganization() {
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
   const [agents, setAgents] = useState<CrmUserProfile[]>([])
+  const [allOrganizationAgents, setAllOrganizationAgents] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
@@ -88,8 +89,10 @@ export default function MyOrganization() {
 
         if (agentError) throw agentError
         setAgents(agentData || [])
+        setAllOrganizationAgents(agentData || [])
       } else {
         setAgents([])
+        setAllOrganizationAgents([])
       }
 
     } catch (err) {
@@ -151,7 +154,7 @@ export default function MyOrganization() {
   const handleCloseAgents = () => {
     setShowAgents(false)
     setSelectedManager(null)
-    setAgents([])
+    setAgents(allOrganizationAgents)
     setAgentLeadCounts({})
   }
 
@@ -328,6 +331,9 @@ export default function MyOrganization() {
       if (showAgents && selectedManager) {
         await handleViewAgents(selectedManager)
       }
+      
+      // Refresh the complete organization agents list
+      await fetchOrganizationDetails()
 
       // Success message
       await Swal.fire({
@@ -466,6 +472,9 @@ export default function MyOrganization() {
         if (showAgents && selectedManager) {
           await handleViewAgents(selectedManager)
         }
+        
+        // Refresh the complete organization agents list
+        await fetchOrganizationDetails()
       } catch (err) {
         console.error('Error deleting agent:', err)
         await Swal.fire({
@@ -554,6 +563,9 @@ export default function MyOrganization() {
       if (showAgents && selectedManager) {
         await handleViewAgents(selectedManager)
       }
+      
+      // Refresh the complete organization agents list
+      await fetchOrganizationDetails()
 
       setShowEditAgentModal(false)
       setSelectedAgentForEdit(null)
@@ -631,7 +643,7 @@ export default function MyOrganization() {
     )
   }
 
-  const totalAgents = agents.length
+  const totalAgents = allOrganizationAgents.length
   const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
