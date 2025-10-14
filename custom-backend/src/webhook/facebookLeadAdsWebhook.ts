@@ -694,11 +694,12 @@ export class FacebookLeadAdsWebhook {
       const pageAccessToken = FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN;
       
       if (!pageAccessToken) {
-        return res.status(400).json({
+        res.status(400).json({
           success: false,
           error: 'Page Access Token not set',
           message: 'Please configure FACEBOOK_PAGE_ACCESS_TOKEN environment variable'
         });
+        return;
       }
       
       console.log(`🔑 Page Access Token: Set`);
@@ -731,7 +732,7 @@ export class FacebookLeadAdsWebhook {
           } else {
             allForms = formsData.data || [];
             console.log(`📊 Found ${allForms.length} leadgen forms`);
-            allForms.forEach(form => {
+            allForms.forEach((form: {id: string; name: string; status: string; leads_count: number}) => {
               console.log(`   - Form ID: ${form.id}, Name: ${form.name}, Status: ${form.status}, Leads: ${form.leads_count}`);
             });
           }
