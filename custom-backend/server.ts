@@ -240,6 +240,26 @@ const startServer = () => {
     console.log('🎯 Benefits: Only active forms, better efficiency, comprehensive coverage');
     console.log('='.repeat(80) + '\n');
 
+    // Add countdown timer for monitoring cycles
+    let minutesElapsed = 0;
+    const countdownInterval = setInterval(() => {
+      minutesElapsed++;
+      const remainingMonitoring = 15 - (minutesElapsed % 15);
+      const remainingLeadFetch = 10 - (minutesElapsed % 10);
+      
+      const nextMonitoring = remainingMonitoring === 15 ? 'NOW' : `${remainingMonitoring} min`;
+      const nextLeadFetch = remainingLeadFetch === 10 ? 'NOW' : `${remainingLeadFetch} min`;
+      
+      console.log(`⏰ Countdown: Monitoring in ${nextMonitoring}, Lead Fetch in ${nextLeadFetch} (${minutesElapsed} min elapsed)`);
+      
+      // Log every 5 minutes for visibility
+      if (minutesElapsed % 5 === 0) {
+        console.log(`📊 System Status: ${minutesElapsed} minutes running`);
+        console.log(`   🔍 Next Monitoring: ${remainingMonitoring} minutes`);
+        console.log(`   📨 Next Lead Fetch: ${remainingLeadFetch} minutes`);
+      }
+    }, 60 * 1000); // Every minute
+
     // Initial cache population and Facebook lead fetch after 5 seconds
     setTimeout(async () => {
       console.log('\n' + '='.repeat(60));
@@ -258,7 +278,57 @@ const startServer = () => {
 
         if (adAccounts && adAccounts.length > 0) {
           console.log(`📊 Found ${adAccounts.length} active Meta Ads accounts`);
-          console.log('⏳ Cache will be populated on first monitoring cycle (15 min)');
+          console.log('🔄 Running immediate form detection from configured accounts...');
+          
+          // Run immediate form detection from configured accounts
+          const { MetaAdsAPI } = await import('./src/services/metaAdsService.js');
+          const { ActiveFormsCacheService } = await import('./src/services/activeFormsCacheService.js');
+          
+          const metaAdsAPI = new MetaAdsAPI();
+          
+          for (const account of adAccounts) {
+            try {
+              console.log(`🔍 Detecting forms from account: ${account.account_name}`);
+              
+              // Get leadgen forms from account
+              const leadForms = await metaAdsAPI.getLeadForms(account.access_token, account.account_id);
+              console.log(`📋 Found ${leadForms.length} leadgen forms for account ${account.account_name}`);
+              
+              // Get campaigns with leadgen forms
+              const campaignsWithLeadgen = await metaAdsAPI.monitorNewActiveCampaigns(
+                account.access_token, 
+                account.account_id
+              );
+              
+              console.log(`🎯 Found ${campaignsWithLeadgen.length} active campaigns with leadgen forms`);
+              
+              // Store active forms in cache immediately
+              campaignsWithLeadgen.forEach(({ campaign, leadgenFormId }) => {
+                console.log(`📊 Campaign: ${campaign.name} | Form ID: ${leadgenFormId}`);
+                
+                // Find the form name from leadForms array
+                const formInfo = leadForms.find(form => form.id === leadgenFormId);
+                const formName = formInfo?.name || `Form ${leadgenFormId}`;
+                
+                // Add to active forms cache
+                ActiveFormsCacheService.addActiveForm({
+                  formId: leadgenFormId,
+                  formName: formName,
+                  accountId: account.account_id,
+                  accountName: account.account_name,
+                  campaignId: campaign.campaignId,
+                  campaignName: campaign.name
+                });
+              });
+              
+            } catch (error) {
+              console.error(`❌ Error detecting forms from account ${account.account_name}:`, error);
+            }
+          }
+          
+          // Log cache status after immediate detection
+          ActiveFormsCacheService.logCacheStatus();
+          
         } else {
           console.log('⚠️  No active Meta Ads accounts found in database');
           console.log('🔄 Using direct form detection from Facebook Page...');
