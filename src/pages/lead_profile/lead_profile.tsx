@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
+import ClickToCall from '../../components/ClickToCall'
+import CallHistory from '../../components/CallHistory'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -924,6 +926,26 @@ export default function LeadProfile() {
                             )}
                         </div>
                     </div>
+
+                    {/* Call Management */}
+                    {(lead.phone || lead.mobile) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-phone mr-3 text-primary"></i>
+                                Call Management
+                            </h2>
+                            
+                            <div className="space-y-4">
+                                <ClickToCall
+                                    leadId={lead.id}
+                                    phoneNumber={lead.phone || lead.mobile || ''}
+                                    leadName={lead.full_name || lead.first_name || 'Lead'}
+                                />
+                                
+                                <CallHistory leadId={lead.id} />
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

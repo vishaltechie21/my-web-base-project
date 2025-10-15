@@ -1,0 +1,174 @@
+import { useState, useEffect } from 'react';
+import { useProfile } from '../hooks/useProfile';
+import { tataTeleAPI } from '../lib/tata-tele-api';
+import type { TataTeleCallLog } from '../lib/tata-tele-api';
+
+interface CallHistoryProps {
+  leadId: string;
+  className?: string;
+}
+
+export default function CallHistory({ leadId, className = '' }: CallHistoryProps) {
+  const { data: user } = useProfile();
+  const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user?.organization_token) {
+      loadCallHistory();
+    }
+  }, [user?.organization_token, leadId]);
+
+  const loadCallHistory = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const logs = await tataTeleAPI.getCallLogs(user!.organization_token!, 20);
+      
+      // Filter calls for this specific lead
+      const leadCalls = logs.filter(call => call.lead_id === leadId);
+      setCallLogs(leadCalls);
+    } catch (err) {
+      console.error('Error loading call history:', err);
+      setError('Failed to load call history');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getCallStatusIcon = (status: TataTeleCallLog['call_status']) => {
+    switch (status) {
+      case 'completed':
+        return 'fas fa-check-circle text-success';
+      case 'answered':
+        return 'fas fa-phone text-success';
+      case 'initiated':
+        return 'fas fa-clock text-info';
+      case 'ringing':
+        return 'fas fa-phone-volume text-warning';
+      case 'missed':
+        return 'fas fa-phone-slash text-error';
+      case 'no_answer':
+        return 'fas fa-times-circle text-error';
+      case 'failed':
+        return 'fas fa-exclamation-triangle text-error';
+      case 'busy':
+        return 'fas fa-phone-slash text-warning';
+      default:
+        return 'fas fa-question-circle text-neutral-500';
+    }
+  };
+
+  const getCallTypeIcon = (type: TataTeleCallLog['call_type']) => {
+    return type === 'inbound' ? 'fas fa-phone-volume' : 'fas fa-phone';
+  };
+
+  if (loading) {
+    return (
+      <div className={`space-y-3 ${className}`}>
+        <h3 className="text-lg font-semibold text-neutral-800">Call History</h3>
+        <div className="animate-pulse space-y-2">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="bg-neutral-200 h-16 rounded"></div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`space-y-3 ${className}`}>
+      <div className="flex items-center justify-between">
+        <h3 className="text-lg font-semibold text-neutral-800">Call History</h3>
+        <span className="text-sm text-neutral-500">{callLogs.length} calls</span>
+      </div>
+
+      {error && (
+        <div className="text-sm text-error bg-error-light p-3 rounded">
+          <i className="fas fa-exclamation-triangle mr-2"></i>
+          {error}
+        </div>
+      )}
+
+      {callLogs.length === 0 ? (
+        <div className="text-center py-8 text-neutral-500">
+          <i className="fas fa-phone-slash text-3xl mb-2"></i>
+          <p>No call history for this lead</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {callLogs.map((call) => (
+            <div key={call.id} className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center">
+                  <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                    <i className={`${getCallTypeIcon(call.call_type)} text-white text-sm`}></i>
+                  </div>
+                  <div>
+                    <div className="text-sm font-medium text-neutral-900 capitalize">
+                      {call.call_type} Call
+                    </div>
+                    <div className="text-xs text-neutral-500">
+                      {call.call_start_time ? new Date(call.call_start_time).toLocaleString() : 'Unknown time'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${tataTeleAPI.getCallStatusColor(call.call_status)}`}>
+                    <i className={`${getCallStatusIcon(call.call_status)} mr-1`}></i>
+                    {call.call_status}
+                  </span>
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-neutral-500">Duration:</span>
+                  <span className="ml-2 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration)}</span>
+                </div>
+                <div>
+                  <span className="text-neutral-500">Phone:</span>
+                  <span className="ml-2 font-medium">
+                    {call.call_type === 'inbound' ? call.caller_number : call.called_number}
+                  </span>
+                </div>
+              </div>
+
+              {call.call_outcome && (
+                <div className="mt-2">
+                  <span className="text-neutral-500 text-sm">Outcome:</span>
+                  <span className={`ml-2 inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(call.call_outcome)}`}>
+                    {call.call_outcome}
+                  </span>
+                </div>
+              )}
+
+              {call.notes && (
+                <div className="mt-2">
+                  <span className="text-neutral-500 text-sm">Notes:</span>
+                  <p className="text-sm text-neutral-700 mt-1">{call.notes}</p>
+                </div>
+              )}
+
+              {call.recording_url && (
+                <div className="mt-2">
+                  <a
+                    href={call.recording_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:text-primary-dark text-sm cursor-pointer"
+                  >
+                    <i className="fas fa-play mr-1"></i>
+                    Listen to Recording
+                  </a>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

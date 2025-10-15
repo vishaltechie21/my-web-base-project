@@ -7,6 +7,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import { useState, useEffect } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import LeadConversionActivities from '../../components/LeadConversionActivities'
+import MissedCallNotifications from '../../components/MissedCallNotifications'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
@@ -230,35 +231,41 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
-          {/* Pipeline Overview */}
-          <div className="h-full">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-              <div className="mb-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                    </svg>
-                    Pipeline Overview
-                  </h2>
-                  <PipelineAnalyticsControls 
-                    dateRange={pipelineDateRange}
-                    onDateRangeChange={setPipelineDateRange}
-                    loading={pipelineLoading}
-                  />
+        <>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+            {/* Pipeline Overview */}
+            <div className="lg:col-span-2 h-full">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+                <div className="mb-6">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                      <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                      Pipeline Overview
+                    </h2>
+                    <PipelineAnalyticsControls 
+                      dateRange={pipelineDateRange}
+                      onDateRangeChange={setPipelineDateRange}
+                      loading={pipelineLoading}
+                    />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} dateRange={pipelineDateRange} userRole={user?.role} />
                 </div>
               </div>
-              <div className="flex-1">
-                <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} dateRange={pipelineDateRange} userRole={user?.role} />
-              </div>
+            </div>
+
+            {/* Missed Call Notifications */}
+            <div className="h-full">
+              <MissedCallNotifications />
             </div>
           </div>
 
-          {/* Lead Conversion Activities - Only for Agent role */}
           {user?.role === 'agent' && (
-            <div className="h-full">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+            <div className="mb-8">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <i className="fas fa-chart-line text-primary mr-2"></i>
@@ -274,7 +281,7 @@ export default function Dashboard() {
               </div>
             </div>
           )}
-        </div>
+        </>
       )}
 
       {/* Recent System Activity - Only for Administrators */}

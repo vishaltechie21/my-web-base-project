@@ -1,0 +1,134 @@
+import { useState, useEffect } from 'react';
+import { supabase } from '../../supabase/lib/supabase';
+import { useProfile } from '../hooks/useProfile';
+
+interface MissedCallNotification {
+  id: string;
+  caller_number: string;
+  call_time: string;
+  call_id: string;
+  lead_name?: string;
+}
+
+export default function MissedCallNotifications() {
+  const { data: user } = useProfile();
+  const [missedCalls, setMissedCalls] = useState<MissedCallNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (user?.organization_token) {
+      loadMissedCalls();
+    }
+  }, [user?.organization_token]);
+
+  const loadMissedCalls = async () => {
+    try {
+      setLoading(true);
+      
+      // Get missed calls from the last 24 hours
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      
+      const { data, error } = await supabase
+        .from('call_logs')
+        .select(`
+          id,
+          caller_number,
+          call_start_time,
+          smartflo_call_id,
+          leads!left(full_name)
+        `)
+        .eq('organization_id', user?.id)
+        .in('call_status', ['missed', 'no_answer'])
+        .gte('call_start_time', yesterday.toISOString())
+        .order('call_start_time', { ascending: false })
+        .limit(10);
+
+      if (error) {
+        console.error('Error loading missed calls:', error);
+        return;
+      }
+
+      setMissedCalls(data?.map(call => ({
+        id: call.id,
+        caller_number: call.caller_number || 'Unknown',
+        call_time: call.call_start_time || '',
+        call_id: call.smartflo_call_id,
+        lead_name: (call.leads as any)?.full_name
+      })) || []);
+    } catch (err) {
+      console.error('Error loading missed calls:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatTime = (timeString: string) => {
+    return new Date(timeString).toLocaleString();
+  };
+
+  if (loading) {
+    return (
+      <div className="bg-white rounded-lg shadow-lg border p-4">
+        <div className="animate-pulse">
+          <div className="h-4 bg-neutral-200 rounded w-1/3 mb-3"></div>
+          <div className="space-y-2">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-12 bg-neutral-200 rounded"></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white rounded-lg shadow-lg border p-4">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-semibold text-neutral-800 flex items-center">
+          <i className="fas fa-phone-slash text-error mr-2"></i>
+          Missed Calls
+        </h3>
+        <span className="text-sm text-neutral-500">{missedCalls.length} missed</span>
+      </div>
+
+      {missedCalls.length === 0 ? (
+        <div className="text-center py-8 text-neutral-500">
+          <i className="fas fa-check-circle text-3xl mb-2 text-success"></i>
+          <p>No missed calls in the last 24 hours</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {missedCalls.map((call) => (
+            <div key={call.id} className="flex items-center justify-between p-3 bg-error-light rounded-lg border border-error-light">
+              <div className="flex items-center">
+                <div className="w-10 h-10 bg-error rounded-full flex items-center justify-center mr-3">
+                  <i className="fas fa-phone-slash text-white text-sm"></i>
+                </div>
+                <div>
+                  <div className="text-sm font-medium text-error-dark">
+                    {call.lead_name || call.caller_number}
+                  </div>
+                  <div className="text-xs text-error">
+                    {formatTime(call.call_time)}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => {
+                    // Navigate to call management or lead profile
+                    window.location.href = `/calls`;
+                  }}
+                  className="text-error hover:text-error-dark text-sm cursor-pointer"
+                >
+                  <i className="fas fa-eye"></i>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
