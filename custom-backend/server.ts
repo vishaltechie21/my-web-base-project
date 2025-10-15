@@ -103,6 +103,7 @@ const startServer = () => {
       console.log('⏰ Meta Ads campaign monitoring timer triggered (15 min)');
       try {
         const { MetaAdsAPI } = await import('./src/services/metaAdsService.js');
+        const { ActiveFormsCacheService } = await import('./src/services/activeFormsCacheService.js');
         const { supabase } = await import('./src/config/database.js');
         
         // Get all active Meta Ads accounts
@@ -131,15 +132,33 @@ const startServer = () => {
               
               console.log(`🎯 Found ${campaignsWithLeadgen.length} active campaigns with leadgen forms`);
               
-              // Log campaign details (but don't fetch leads here - let the 10-min timer handle it)
+              // Store active forms in cache for lead fetching
               campaignsWithLeadgen.forEach(({ campaign, leadgenFormId }) => {
                 console.log(`📊 Campaign: ${campaign.name} | Form ID: ${leadgenFormId}`);
+                
+                // Find the form name from leadForms array
+                const formInfo = leadForms.find(form => form.id === leadgenFormId);
+                const formName = formInfo?.name || `Form ${leadgenFormId}`;
+                
+                // Add to active forms cache
+                ActiveFormsCacheService.addActiveForm({
+                  formId: leadgenFormId,
+                  formName: formName,
+                  accountId: account.account_id,
+                  accountName: account.account_name,
+                  campaignId: campaign.campaignId,
+                  campaignName: campaign.name
+                });
               });
               
             } catch (error) {
               console.error(`❌ Error monitoring account ${account.account_name}:`, error);
             }
           }
+          
+          // Log cache status after monitoring
+          ActiveFormsCacheService.logCacheStatus();
+          
         } else {
           console.log('⚠️ No active Meta Ads accounts found for monitoring');
         }
@@ -149,9 +168,9 @@ const startServer = () => {
     }, 15 * 60 * 1000);
     
     console.log('🚀 Optimized Facebook Leads System Started:');
-    console.log('  📊 Campaign Monitoring: Every 15 minutes (finds active forms)');
-    console.log('  📨 Lead Fetching: Every 10 minutes (fetches leads)');
-    console.log('  🎯 Benefits: Better separation of concerns, improved logging');
+    console.log('  📊 Campaign Monitoring: Every 15 minutes (finds & caches active forms)');
+    console.log('  📨 Lead Fetching: Every 10 minutes (fetches from ALL active forms)');
+    console.log('  🎯 Benefits: Only active forms, better efficiency, comprehensive coverage');
 
     // Initial Facebook lead fetch after 5 seconds
     setTimeout(() => {

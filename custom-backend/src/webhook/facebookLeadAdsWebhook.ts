@@ -544,10 +544,11 @@ export class FacebookLeadAdsWebhook {
   }
 
   /**
-   * Fetch all existing leads from Facebook Leadgen form (for initial sync)
+   * Fetch leads from ALL active forms (optimized approach)
+   * Uses cached active form IDs from campaign monitoring
    */
   static async fetchAllLeadsFromForm(): Promise<void> {
-    console.log(`🔄 Auto-fetching all Facebook leads from form: ${FacebookLeadAdsWebhook.LEADGEN_FORM_ID}`);
+    console.log('🔄 Auto-fetching Facebook leads from ALL active forms...');
     
     if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
       console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch leads');
@@ -555,55 +556,100 @@ export class FacebookLeadAdsWebhook {
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v23.0/${FacebookLeadAdsWebhook.LEADGEN_FORM_ID}/leads?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
-      const data = await response.json();
+      // Import the cache service
+      const { ActiveFormsCacheService } = await import('../services/activeFormsCacheService.js');
       
-      if (data.error) {
-        console.error('❌ Facebook Graph API Error:', data.error);
-        throw new Error(`Facebook Graph API error: ${data.error.message}`);
-      }
-
-      if (!data.data || !Array.isArray(data.data)) {
-        console.log('⚠️ No leads data received');
+      // Get all active forms from cache
+      const activeForms = ActiveFormsCacheService.getActiveForms();
+      
+      if (activeForms.length === 0) {
+        console.log('⚠️ No active forms found in cache. Using fallback form...');
+        // Fallback to the original hardcoded form if no active forms in cache
+        await this.fetchAllLeadsFromFormById(FacebookLeadAdsWebhook.LEADGEN_FORM_ID);
         return;
       }
 
-      console.log(`📋 Found ${data.data.length} Facebook leads in form`);
-      
-      let newLeadsCount = 0;
-      let existingLeadsCount = 0;
+      console.log(`🎯 Found ${activeForms.length} active forms to fetch leads from:`);
+      activeForms.forEach(form => {
+        console.log(`   • ${form.formName} (${form.formId}) - Account: ${form.accountName}`);
+      });
 
-      // Process each lead
-      for (const leadData of data.data) {
-        // Check if lead already exists
-        const { data: existingLead } = await supabase
-          .from('leads')
-          .select('id')
-          .eq('ad_lead_id', leadData.id)
-          .single();
+      let totalNewLeads = 0;
+      let totalExistingLeads = 0;
+      let totalErrors = 0;
 
-        if (existingLead) {
-          existingLeadsCount++;
-          console.log(`⚠️ Lead ${leadData.id} already exists, skipping`);
-          continue;
-        }
+      // Fetch leads from each active form
+      for (const form of activeForms) {
+        try {
+          console.log(`\n📋 Fetching leads from form: ${form.formName} (${form.formId})`);
+          
+          const response = await fetch(
+            `https://graph.facebook.com/v23.0/${form.formId}/leads?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`
+          );
+          const data = await response.json();
+          
+          if (data.error) {
+            console.error(`❌ Facebook Graph API Error for form ${form.formId}:`, data.error);
+            totalErrors++;
+            continue;
+          }
 
-        // Transform and insert lead
-        const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData);
-        
-        const { error } = await supabase
-          .from('leads')
-          .insert(transformedLead);
+          if (!data.data || !Array.isArray(data.data)) {
+            console.log(`⚠️ No leads data received for form ${form.formId}`);
+            continue;
+          }
 
-        if (!error) {
-          newLeadsCount++;
-          console.log(`✅ New Facebook lead saved: ${leadData.id}`);
-        } else {
-          console.error(`❌ Failed to save lead ${leadData.id}:`, error);
+          console.log(`📋 Found ${data.data.length} Facebook leads in form ${form.formName}`);
+          
+          let formNewLeads = 0;
+          let formExistingLeads = 0;
+
+          // Process each lead
+          for (const leadData of data.data) {
+            // Check if lead already exists
+            const { data: existingLead } = await supabase
+              .from('leads')
+              .select('id')
+              .eq('ad_lead_id', leadData.id)
+              .single();
+
+            if (existingLead) {
+              formExistingLeads++;
+              continue;
+            }
+
+            // Transform and insert lead
+            const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData);
+            
+            const { error } = await supabase
+              .from('leads')
+              .insert(transformedLead);
+
+            if (!error) {
+              formNewLeads++;
+              console.log(`✅ New Facebook lead saved: ${leadData.id}`);
+            } else {
+              console.error(`❌ Failed to save lead ${leadData.id}:`, error);
+              totalErrors++;
+            }
+          }
+
+          totalNewLeads += formNewLeads;
+          totalExistingLeads += formExistingLeads;
+          
+          console.log(`✅ Form ${form.formName} completed: ${formNewLeads} new, ${formExistingLeads} existing leads`);
+
+        } catch (error) {
+          console.error(`❌ Error fetching leads from form ${form.formId}:`, error);
+          totalErrors++;
         }
       }
 
-      console.log(`🎉 Facebook auto-fetch complete: ${newLeadsCount} new leads, ${existingLeadsCount} existing leads`);
+      console.log(`\n🎉 Facebook auto-fetch complete:`);
+      console.log(`   📊 Total Forms Processed: ${activeForms.length}`);
+      console.log(`   ✅ New Leads: ${totalNewLeads}`);
+      console.log(`   ⚠️ Existing Leads: ${totalExistingLeads}`);
+      console.log(`   ❌ Errors: ${totalErrors}`);
 
     } catch (error) {
       console.error('❌ Error auto-fetching Facebook leads:', error);
