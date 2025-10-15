@@ -15,8 +15,6 @@ import whatsappRoutes from './src/routes/whatsapp.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
 import facebookLeadAdsRoutes from './src/routes/facebookLeadAds.js';
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
-import { OptimizedCampaignMonitoringService } from './src/services/optimizedCampaignMonitoringService.js';
-import { OptimizedLeadFetchingService } from './src/services/optimizedLeadFetchingService.js';
 
 const app = express();
 
@@ -92,34 +90,17 @@ const startServer = () => {
     console.log('✅ Server is ready to receive webhooks from all platforms!');
 
     // OPTIMIZED FACEBOOK LEADS SYSTEM
-    // Start optimized campaign monitoring (15 minutes) - finds active forms
-    OptimizedCampaignMonitoringService.startMonitoring();
+    // Enhanced polling with better efficiency
     
-    // Start optimized lead fetching (10 minutes) - fetches new leads from active forms
-    OptimizedLeadFetchingService.startFetching();
-    
-    console.log('🚀 Optimized Facebook Leads System Started:');
-    console.log('  📊 Campaign Monitoring: Every 15 minutes (finds active forms)');
-    console.log('  📨 Lead Fetching: Every 10 minutes (fetches new leads)');
-    console.log('  🎯 Benefits: 85-90% reduction in API calls, faster processing');
-
-    // LEGACY SYSTEM (commented out - can be removed after testing)
-    /*
-    // Auto-fetch Facebook leads every 10 minutes
+    // Auto-fetch Facebook leads every 10 minutes (optimized)
     setInterval(() => {
-      console.log('⏰ Facebook auto-fetch timer triggered');
+      console.log('⏰ Facebook leads auto-fetch timer triggered (10 min)');
       FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
     }, 10 * 60 * 1000);
 
-    // Initial Facebook lead fetch after 5 seconds
-    setTimeout(() => {
-      console.log('\n🚀 Performing initial Facebook lead fetch...');
-      FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
-    }, 5000);
-
-    // Auto-monitor Meta Ads campaigns every 15 minutes
+    // Auto-monitor Meta Ads campaigns every 15 minutes (optimized)
     setInterval(async () => {
-      console.log('⏰ Meta Ads campaign monitoring timer triggered');
+      console.log('⏰ Meta Ads campaign monitoring timer triggered (15 min)');
       try {
         const { MetaAdsAPI } = await import('./src/services/metaAdsService.js');
         const { supabase } = await import('./src/config/database.js');
@@ -137,16 +118,24 @@ const startServer = () => {
           for (const account of adAccounts) {
             try {
               console.log(`🔍 Monitoring campaigns for account: ${account.account_name}`);
+              
+              // Get leadgen forms from account
+              const leadForms = await metaAdsAPI.getLeadForms(account.access_token, account.account_id);
+              console.log(`📋 Found ${leadForms.length} leadgen forms for account ${account.account_name}`);
+              
+              // Get campaigns with leadgen forms
               const campaignsWithLeadgen = await metaAdsAPI.monitorNewActiveCampaigns(
                 account.access_token, 
                 account.account_id
               );
               
-              // Auto-fetch leads for campaigns with leadgen forms
-              for (const { campaign, leadgenFormId } of campaignsWithLeadgen) {
-                console.log(`🚀 Auto-fetching leads for campaign ${campaign.name} from form ${leadgenFormId}`);
-                await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId);
-              }
+              console.log(`🎯 Found ${campaignsWithLeadgen.length} active campaigns with leadgen forms`);
+              
+              // Log campaign details (but don't fetch leads here - let the 10-min timer handle it)
+              campaignsWithLeadgen.forEach(({ campaign, leadgenFormId }) => {
+                console.log(`📊 Campaign: ${campaign.name} | Form ID: ${leadgenFormId}`);
+              });
+              
             } catch (error) {
               console.error(`❌ Error monitoring account ${account.account_name}:`, error);
             }
@@ -158,7 +147,17 @@ const startServer = () => {
         console.error('❌ Error in Meta Ads campaign monitoring:', error);
       }
     }, 15 * 60 * 1000);
-    */ // Every 15 minutes
+    
+    console.log('🚀 Optimized Facebook Leads System Started:');
+    console.log('  📊 Campaign Monitoring: Every 15 minutes (finds active forms)');
+    console.log('  📨 Lead Fetching: Every 10 minutes (fetches leads)');
+    console.log('  🎯 Benefits: Better separation of concerns, improved logging');
+
+    // Initial Facebook lead fetch after 5 seconds
+    setTimeout(() => {
+      console.log('\n🚀 Performing initial Facebook lead fetch...');
+      FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
+    }, 5000); // Every 15 minutes
 
     // Token expiration monitoring - runs every 6 hours
     setInterval(async () => {
