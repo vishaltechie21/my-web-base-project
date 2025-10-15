@@ -123,72 +123,6 @@ export type Database = {
           },
         ]
       }
-      call_logs: {
-        Row: {
-          call_duration: number | null
-          call_end_time: string | null
-          call_id: string
-          call_notes: string | null
-          call_start_time: string | null
-          call_status: string
-          caller_number: string
-          created_at: string | null
-          id: string
-          lead_id: string | null
-          recipient_number: string
-          recording_url: string | null
-          updated_at: string | null
-          user_id: string | null
-        }
-        Insert: {
-          call_duration?: number | null
-          call_end_time?: string | null
-          call_id: string
-          call_notes?: string | null
-          call_start_time?: string | null
-          call_status: string
-          caller_number: string
-          created_at?: string | null
-          id?: string
-          lead_id?: string | null
-          recipient_number: string
-          recording_url?: string | null
-          updated_at?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          call_duration?: number | null
-          call_end_time?: string | null
-          call_id?: string
-          call_notes?: string | null
-          call_start_time?: string | null
-          call_status?: string
-          caller_number?: string
-          created_at?: string | null
-          id?: string
-          lead_id?: string | null
-          recipient_number?: string
-          recording_url?: string | null
-          updated_at?: string | null
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "call_logs_lead_id_fkey"
-            columns: ["lead_id"]
-            isOneToOne: false
-            referencedRelation: "leads"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "call_logs_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       leads: {
         Row: {
           activity_time: string | null
@@ -420,53 +354,6 @@ export type Database = {
         }
         Relationships: []
       }
-      smartflo_config: {
-        Row: {
-          api_key: string
-          api_token: string
-          caller_number: string
-          created_at: string | null
-          destination_type: string
-          destination_value: string
-          id: string
-          is_active: boolean | null
-          updated_at: string | null
-          user_id: string | null
-        }
-        Insert: {
-          api_key: string
-          api_token: string
-          caller_number: string
-          created_at?: string | null
-          destination_type: string
-          destination_value: string
-          id?: string
-          is_active?: boolean | null
-          updated_at?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          api_key?: string
-          api_token?: string
-          caller_number?: string
-          created_at?: string | null
-          destination_type?: string
-          destination_value?: string
-          id?: string
-          is_active?: boolean | null
-          updated_at?: string | null
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "smartflo_config_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       users: {
         Row: {
           created_at: string
@@ -481,6 +368,7 @@ export type Database = {
           parent_id: string | null
           password_hash: string | null
           permissions: string[] | null
+          preferences: Json | null
           role: Database["public"]["Enums"]["crm_role"]
           status: Database["public"]["Enums"]["crm_user_status"]
           token_active: boolean | null
@@ -500,6 +388,7 @@ export type Database = {
           parent_id?: string | null
           password_hash?: string | null
           permissions?: string[] | null
+          preferences?: Json | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
           token_active?: boolean | null
@@ -519,6 +408,7 @@ export type Database = {
           parent_id?: string | null
           password_hash?: string | null
           permissions?: string[] | null
+          preferences?: Json | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
           token_active?: boolean | null
