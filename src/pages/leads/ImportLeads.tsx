@@ -20,26 +20,131 @@ function parseBoolean(value: unknown): boolean | null {
 
 function parseDob(value: unknown): string | null {
   if (!value) return null
+  
   const s = String(value).trim()
-  // Expect dd/mm/yyyy
-  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
-  if (!m) return null
-  const [ dd, mm, yyyy] = m
-  return `${yyyy}-${mm}-${dd}`
+  
+  // Handle various date formats
+  const patterns = [
+    // dd/mm/yyyy
+    /^(\d{2})\/(\d{2})\/(\d{4})$/,
+    // dd-mm-yyyy
+    /^(\d{2})-(\d{2})-(\d{4})$/,
+    // mm/dd/yyyy
+    /^(\d{2})\/(\d{2})\/(\d{4})$/,
+    // yyyy-mm-dd
+    /^(\d{4})-(\d{2})-(\d{2})$/
+  ]
+  
+  for (const pattern of patterns) {
+    const match = s.match(pattern)
+    if (match) {
+      let dd, mm, yyyy
+      
+      if (pattern.source.includes('\\d{4}-\\d{2}-\\d{2}')) {
+        // yyyy-mm-dd format
+        [, yyyy, mm, dd] = match
+      } else {
+        // dd/mm/yyyy or dd-mm-yyyy format
+        [, dd, mm, yyyy] = match
+      }
+      
+      // Validate the date components
+      const day = parseInt(dd, 10)
+      const month = parseInt(mm, 10)
+      const year = parseInt(yyyy, 10)
+      
+      if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+        return `${year}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`
+      }
+    }
+  }
+  
+  // If no pattern matches, try to parse as a JavaScript Date
+  try {
+    const date = new Date(s)
+    if (!isNaN(date.getTime())) {
+      return date.toISOString().split('T')[0] // Return only the date part
+    }
+  } catch (e) {
+    // Ignore parsing errors
+  }
+  
+  return null
 }
 
 function parseDateTime(value: unknown): string | null {
   if (!value) return null
+  
   const s = String(value).trim()
-  // Expect dd/mm/yyyy HH:MM:SS
-  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/)
-  if (!m) return null
-  const [ dd, mm, yyyy, HH, MM, SS] = m
-  // Build ISO string in local timezone; Supabase accepts without Z
-  return `${yyyy}-${mm}-${dd}T${HH}:${MM}:${SS}`
+  
+  // Handle various date formats and clean up malformed strings
+  let cleanedDate = s
+  
+  // Remove any extra characters and fix common Excel date issues
+  cleanedDate = cleanedDate.replace(/[^\d\/\-\s:T]/g, '') // Keep only digits, slashes, dashes, spaces, colons, T
+  
+  // Handle specific malformed patterns like "10-12-12/10/2016 23:33:23T2016:23:33"
+  // Extract just the first valid date-time part
+  const firstDateTimeMatch = cleanedDate.match(/(\d{2}[-/]\d{2}[-/]\d{4}\s+\d{2}:\d{2}:\d{2})/)
+  if (firstDateTimeMatch) {
+    cleanedDate = firstDateTimeMatch[1]
+  }
+  
+  // Try multiple date format patterns
+  const patterns = [
+    // dd/mm/yyyy HH:MM:SS
+    /^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/,
+    // dd-mm-yyyy HH:MM:SS  
+    /^(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/,
+    // mm/dd/yyyy HH:MM:SS
+    /^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/,
+    // yyyy-mm-dd HH:MM:SS
+    /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/,
+    // Handle malformed dates like "10-12-12/10/2016 23:33:23"
+    /^(\d{2})-(\d{2})-(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/
+  ]
+  
+  for (const pattern of patterns) {
+    const match = cleanedDate.match(pattern)
+    if (match) {
+      let dd, mm, yyyy, HH, MM, SS
+      
+      if (pattern.source.includes('\\d{4}-\\d{2}-\\d{2}')) {
+        // yyyy-mm-dd format
+        [, yyyy, mm, dd, HH, MM, SS] = match
+      } else if (pattern.source.includes('\\d{2}-\\d{2}-\\d{2}\\/\\d{2}\\/\\d{4}')) {
+        // Handle malformed format: dd-mm-dd/mm/yyyy
+        [, dd, mm, , , yyyy, HH, MM, SS] = match
+      } else {
+        // dd/mm/yyyy or dd-mm-yyyy format
+        [, dd, mm, yyyy, HH, MM, SS] = match
+      }
+      
+      // Validate the date components
+      const day = parseInt(dd, 10)
+      const month = parseInt(mm, 10)
+      const year = parseInt(yyyy, 10)
+      
+      if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+        return `${year}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}T${HH}:${MM}:${SS}`
+      }
+    }
+  }
+  
+  // If no pattern matches, try to parse as a JavaScript Date
+  try {
+    const date = new Date(s)
+    if (!isNaN(date.getTime())) {
+      return date.toISOString().replace('Z', '')
+    }
+  } catch (e) {
+    // Ignore parsing errors
+  }
+  
+  return null
 }
 
-function mapExcelRowToDb(row: ExcelRow): LeadsInsert {
+function mapExcelRowToDb(row: ExcelRow, organizationId?: string): LeadsInsert {
   return {
     id: String(row['Id'] ?? '').trim(),
     title: row['Title'] ? String(row['Title']) : null,
@@ -62,6 +167,11 @@ function mapExcelRowToDb(row: ExcelRow): LeadsInsert {
     private: parseBoolean(row['Private']),
     web_page: row['Web Page'] ? String(row['Web Page']) : null,
     email_opt_out: parseBoolean(row['Email Opt Out']),
+    // Add required fields for the current database schema
+    status: 'Not Contacted', // Default status
+    organization_id: organizationId || null, // Link to organization
+    lead_source: 'Excel Import', // Mark as imported from Excel
+    created_at: new Date().toISOString(), // Explicit creation timestamp
   }
 }
 
@@ -209,6 +319,7 @@ export default function ImportLeads() {
       setMessage('Please select a file first.')
       return
     }
+    
     setIsImporting(true)
     try {
       const rows = await parseSelectedFile()
@@ -217,13 +328,23 @@ export default function ImportLeads() {
         setIsImporting(false)
         return
       }
+      // Get organization ID from profile
+      const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id || undefined
+      
       const mapped: LeadsInsert[] = rows
-        .map(mapExcelRowToDb)
+        .map(row => mapExcelRowToDb(row, organizationId))
         .filter((r) => r.id && r.id.length > 0)
 
-      const { error } = await supabase
+      if (mapped.length === 0) {
+        setMessage('No valid records found to import.')
+        setIsImporting(false)
+        return
+      }
+
+      const { data: insertData, error } = await supabase
         .from('leads')
         .upsert(mapped, { onConflict: 'id' })
+        .select()
 
       if (error) {
         setMessage(`Import failed: ${error.message}`)
