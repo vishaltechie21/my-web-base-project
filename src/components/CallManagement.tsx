@@ -4,6 +4,7 @@ import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog, TataTeleAgent } from '../lib/tata-tele-api';
 import CallOutcomeUpdate from './CallOutcomeUpdate';
+import CallDetails from './CallDetails';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -347,6 +348,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       Time
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                      Recording
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                       Actions
                     </th>
                   </tr>
@@ -381,12 +385,27 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
                         {call.call_start_time ? new Date(call.call_start_time).toLocaleString() : '-'}
                       </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
+                        {call.recording_url ? (
+                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-success-light text-success-dark">
+                            <i className="fas fa-volume-up mr-1"></i>
+                            Available
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-neutral-100 text-neutral-500">
+                            <i className="fas fa-volume-mute mr-1"></i>
+                            N/A
+                          </span>
+                        )}
+                      </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <button
                           onClick={() => setSelectedCall(call)}
-                          className="text-primary hover:text-primary-dark cursor-pointer"
+                          className="bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary-dark cursor-pointer flex items-center text-xs font-medium"
+                          title="View call details and recording"
                         >
-                          <i className="fas fa-eye"></i>
+                          <i className="fas fa-eye mr-1"></i>
+                          View Details
                         </button>
                       </td>
                     </tr>
@@ -439,77 +458,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       {/* Call Details Modal */}
       {selectedCall && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-neutral-800">Call Details</h3>
-              <button
-                onClick={() => setSelectedCall(null)}
-                className="text-neutral-400 hover:text-neutral-600 cursor-pointer"
-              >
-                <i className="fas fa-times"></i>
-              </button>
-            </div>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Call Type</label>
-                <p className="text-sm text-neutral-900 capitalize">{selectedCall.call_type}</p>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Phone Number</label>
-                <p className="text-sm text-neutral-900">
-                  {selectedCall.call_type === 'inbound' ? selectedCall.caller_number : selectedCall.called_number}
-                </p>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Status</label>
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${tataTeleAPI.getCallStatusColor(selectedCall.call_status)}`}>
-                  {selectedCall.call_status}
-                </span>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Duration</label>
-                <p className="text-sm text-neutral-900">{tataTeleAPI.formatCallDuration(selectedCall.call_duration)}</p>
-              </div>
-              
-              {selectedCall.call_outcome && (
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Outcome</label>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(selectedCall.call_outcome)}`}>
-                    {selectedCall.call_outcome}
-                  </span>
-                </div>
-              )}
-              
-              {selectedCall.notes && (
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Notes</label>
-                  <p className="text-sm text-neutral-900">{selectedCall.notes}</p>
-                </div>
-              )}
-              
-              <div className="flex justify-end space-x-3 mt-6">
-                <button
-                  onClick={() => setShowOutcomeModal(true)}
-                  className="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark cursor-pointer"
-                >
-                  <i className="fas fa-edit mr-2"></i>
-                  Update Outcome
-                </button>
-                <button
-                  onClick={() => setSelectedCall(null)}
-                  className="px-4 py-2 text-neutral-600 hover:text-neutral-800 cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <CallDetails
+          call={selectedCall}
+          onClose={() => setSelectedCall(null)}
+          onUpdate={loadCallData}
+        />
       )}
 
       {/* Make Call Modal */}
