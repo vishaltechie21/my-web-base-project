@@ -1,6 +1,8 @@
 // Tata Tele API Client
 // This file provides a client-side API for interacting with the Tata Tele backend
 
+import { API_BASE_URL } from '../api';
+
 export interface TataTeleCallLog {
   id: string;
   organization_id: string;
@@ -70,7 +72,7 @@ class TataTeleAPI {
   private baseUrl: string;
 
   constructor() {
-    this.baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002';
+    this.baseUrl = API_BASE_URL;
   }
 
   private async fetchWithAuth(endpoint: string, options?: RequestInit): Promise<Response> {
@@ -201,6 +203,37 @@ class TataTeleAPI {
       return `${minutes}m ${seconds}s`;
     }
     return `${seconds}s`;
+  }
+
+  async testConnection(params: {
+    organizationToken: string;
+    apiKey: string;
+    apiSecret: string;
+    accountId: string;
+  }): Promise<{ success: boolean; message: string }> {
+    try {
+      const response = await this.fetchWithAuth('/api/tata-tele/test-connection', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          organizationToken: params.organizationToken,
+          apiKey: params.apiKey,
+          apiSecret: params.apiSecret,
+          accountId: params.accountId
+        })
+      });
+
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error('Test connection error:', error);
+      return {
+        success: false,
+        message: 'Failed to test connection'
+      };
+    }
   }
 }
 

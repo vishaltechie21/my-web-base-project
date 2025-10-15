@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../../api';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { googleAdsAPI } from '../../lib/google-ads-api';
@@ -269,7 +270,7 @@ export default function Integrations() {
       if (account.platform === 'google_ads') {
         // Call backend endpoint instead of frontend API
         console.log('🔄 Calling backend to fetch Google Ads leads...');
-        const backendResponse = await fetch('http://localhost:3002/api/google-ads/fetch-leads', {
+        const backendResponse = await fetch(`${API_BASE_URL}/api/google-ads/fetch-leads`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

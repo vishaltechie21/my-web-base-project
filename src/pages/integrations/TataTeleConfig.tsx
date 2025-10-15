@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../../api';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { tataTeleAPI } from '../../lib/tata-tele-api';
@@ -124,8 +125,24 @@ export default function TataTeleConfig() {
       setError(null);
       setSuccess(null);
 
-      // For now, just show success message
-      setSuccess('Tata Tele configuration saved successfully!');
+      if (!user?.organization_token) {
+        setError('Organization token not found');
+        return;
+      }
+
+      // Test the API credentials by calling Tata Tele
+      const result = await tataTeleAPI.testConnection({
+        organizationToken: user.organization_token,
+        apiKey: formData.smartflo_api_key,
+        apiSecret: formData.smartflo_api_secret,
+        accountId: formData.smartflo_account_id
+      });
+
+      if (result.success) {
+        setSuccess('Tata Tele connection test successful!');
+      } else {
+        setError(result.message || 'Connection test failed');
+      }
     } catch (err) {
       console.error('Error testing Tata Tele connection:', err);
       setError('Failed to test Tata Tele connection');
@@ -373,8 +390,8 @@ export default function TataTeleConfig() {
           <div className="ml-3">
             <h3 className="text-lg font-semibold text-info-dark mb-2">Integration Information</h3>
             <div className="space-y-2 text-sm text-info">
-              <p><strong>Webhook URL:</strong> <code className="bg-white px-2 py-1 rounded text-xs">{window.location.origin.replace('localhost:5173', 'localhost:3002')}/webhook/tata-tele/{user?.organization_token}</code></p>
-              <p><strong>API Dialplan URL:</strong> <code className="bg-white px-2 py-1 rounded text-xs">{window.location.origin.replace('localhost:5173', 'localhost:3002')}/api/tata-tele/call-routing/{user?.organization_token}</code></p>
+              <p><strong>Webhook URL:</strong> <code className="bg-white px-2 py-1 rounded text-xs">{API_BASE_URL}/webhook/tata-tele/{user?.organization_token}</code></p>
+              <p><strong>API Dialplan URL:</strong> <code className="bg-white px-2 py-1 rounded text-xs">{API_BASE_URL}/webhook/tata-tele/{user?.organization_token}</code></p>
               <p><strong>Features:</strong> Inbound call routing, outbound calling, call logging, agent availability management</p>
             </div>
           </div>

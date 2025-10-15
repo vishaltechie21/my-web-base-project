@@ -340,33 +340,36 @@ export class TataTeleController {
         return;
       }
 
+      // Create routing request
+      const routingRequest: CallRoutingRequest = {
+        organizationToken: organizationToken || '',
+        incomingNumber: incomingNumber || '',
+        callerNumber: callerNumber || ''
+      };
+
+      console.log('📞 Routing request details:', routingRequest);
+
       // Generate call ID for routing
       const callId = `tt_inbound_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
       // Assign call to available agent
       const routingResult = await TataTeleService.assignCallToAgent(organization.id, callId);
 
-      if (routingResult.success) {
-        console.log('✅ Call routed successfully to agent:', routingResult.agentName);
-        res.status(200).json({
-          success: true,
-          agent_id: routingResult.agentId,
-          agent_name: routingResult.agentName,
-          agent_number: routingResult.agentNumber,
-          call_id: callId,
-          message: 'Call routed successfully'
-        });
+      // Create routing response
+      const routingResponse: CallRoutingResponse = {
+        success: routingResult.success,
+        agentId: routingResult.agentId,
+        agentName: routingResult.agentName,
+        agentNumber: routingResult.agentNumber,
+        message: routingResult.success ? 'Call routed successfully' : 'No available agents, routing to voicemail'
+      };
+
+      if (routingResponse.success) {
+        console.log('✅ Call routed successfully to agent:', routingResponse.agentName);
+        res.status(200).json(routingResponse);
       } else {
         console.log('⚠️ No available agents, routing to voicemail');
-        res.status(200).json({
-          success: false,
-          agent_id: null,
-          agent_name: null,
-          agent_number: null,
-          call_id: callId,
-          message: 'No available agents, routing to voicemail',
-          fallback: 'voicemail'
-        });
+        res.status(200).json(routingResponse);
       }
 
     } catch (error) {
@@ -392,6 +395,37 @@ export class TataTeleController {
     } catch (error) {
       console.error('💥 Test webhook error:', error);
       res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  static async testConnection(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationToken, apiKey, apiSecret, accountId } = req.body;
+
+      if (!organizationToken || !apiKey || !apiSecret || !accountId) {
+        res.status(400).json({
+          success: false,
+          message: 'Missing required parameters'
+        });
+        return;
+      }
+
+      // Test the Tata Tele API credentials
+      const result = await TataTeleService.testConnection({
+        organizationToken,
+        apiKey,
+        apiSecret,
+        accountId
+      });
+
+      res.status(result.success ? 200 : 400).json(result);
+
+    } catch (error) {
+      console.error('💥 Test connection error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error'
+      });
     }
   }
 }

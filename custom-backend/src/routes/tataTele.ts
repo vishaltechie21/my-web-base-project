@@ -15,5 +15,6 @@ router.put('/api/tata-tele/call-outcome/:callId', TataTeleController.updateCallO
 router.get('/api/tata-tele/available-agents/:organizationToken', TataTeleController.getAvailableAgents);
 router.put('/api/tata-tele/agent-availability/:organizationToken', TataTeleController.updateAgentAvailability);
 router.post('/api/tata-tele/call-routing/:organizationToken', TataTeleController.handleCallRouting);
+router.post('/api/tata-tele/test-connection', TataTeleController.testConnection);
 
 export default router;

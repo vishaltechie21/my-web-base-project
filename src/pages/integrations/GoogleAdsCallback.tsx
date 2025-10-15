@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { API_BASE_URL } from '../../api';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { googleAdsAPI } from '../../lib/google-ads-api';
@@ -105,7 +106,7 @@ export default function GoogleAdsCallback() {
       
       // Call backend to fetch Google Ads accounts
       try {
-        const backendResponse = await fetch('http://localhost:3002/api/google-ads/fetch-accounts', {
+        const backendResponse = await fetch(`${API_BASE_URL}/api/google-ads/fetch-accounts`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

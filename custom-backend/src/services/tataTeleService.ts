@@ -477,4 +477,49 @@ export class TataTeleService {
       return false;
     }
   }
+
+  static async testConnection(params: {
+    organizationToken: string;
+    apiKey: string;
+    apiSecret: string;
+    accountId: string;
+  }): Promise<{ success: boolean; message: string }> {
+    try {
+      console.log('🔍 Testing Tata Tele connection...');
+
+      // Test the API credentials by making a simple API call
+      const response = await fetch('https://api-smartflo.tatateleservices.com/v1/click_to_call_support', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          customer_number: '919876543210', // Test number
+          api_key: params.apiKey,
+          async: 1
+        })
+      });
+
+      if (response.ok) {
+        console.log('✅ Tata Tele connection test successful');
+        return {
+          success: true,
+          message: 'Tata Tele API credentials are valid'
+        };
+      } else {
+        const errorData = await response.json();
+        console.log('❌ Tata Tele connection test failed:', errorData);
+        return {
+          success: false,
+          message: `API test failed: ${errorData.message || 'Invalid credentials'}`
+        };
+      }
+    } catch (error) {
+      console.error('❌ Tata Tele connection test error:', error);
+      return {
+        success: false,
+        message: 'Failed to connect to Tata Tele API'
+      };
+    }
+  }
 }
