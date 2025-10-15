@@ -256,7 +256,7 @@ export default function LeadProfile() {
                 <div className="lg:col-span-2 space-y-6">
                     {/* Personal Information - Show if there's personal data OR if editing */}
                     {(isEditing || lead.full_name || lead.salutation || lead.first_name || lead.last_name || lead.title || lead.email || lead.secondary_email || lead.phone || lead.mobile || lead.date_of_birth || lead.fax) && (
-                        <div className="bg-white rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-user mr-3 text-primary"></i>
                                 Personal Information
@@ -424,7 +424,7 @@ export default function LeadProfile() {
 
                     {/* Company Information - Show if there's company data OR if editing */}
                     {(isEditing || lead.company || lead.industry || lead.website || lead.web_page) && (
-                        <div className="bg-white rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-building mr-3 text-primary"></i>
                                 Company Information
@@ -497,7 +497,7 @@ export default function LeadProfile() {
 
                     {/* Address Information - Show if there's address data OR if editing */}
                     {(isEditing || lead.street || lead.city || lead.state || lead.postal_code || lead.country) && (
-                        <div className="bg-white rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
                                 Address Information
@@ -576,7 +576,7 @@ export default function LeadProfile() {
 
                     {/* Social Media & Communication - Show if there's social media data OR if editing */}
                     {(isEditing || lead.twitter || lead.skype_id || lead.email_opt_out !== null) && (
-                        <div className="bg-white rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-share-alt mr-3 text-primary"></i>
                                 Social Media & Communication
@@ -651,7 +651,7 @@ export default function LeadProfile() {
                 <div className="space-y-6">
                     {/* Lead Details - Show if there's lead details data OR if editing */}
                     {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.status || lead.private !== null) && (
-                        <div className="bg-white rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-info-circle mr-3 text-primary"></i>
                                 Lead Details
@@ -798,7 +798,7 @@ export default function LeadProfile() {
 
                     {/* Site Visit - Only show if there's site visit data */}
                     {(lead.date || lead.time || lead.number_of_visitor) && (
-                        <div className="bg-white rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-map-marked-alt mr-3 text-primary"></i>
                                 Site Visit
@@ -849,7 +849,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Timeline */}
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
+                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-clock mr-3 text-primary"></i>
                             Timeline
@@ -866,7 +866,7 @@ export default function LeadProfile() {
                     </div>
 
                     {/* Actions */}
-                    <div className="bg-white rounded-lg shadow-lg border p-6">
+                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-cogs mr-3 text-primary"></i>
                             Actions
@@ -876,13 +876,13 @@ export default function LeadProfile() {
                                 <>
                                     <button
                                         onClick={handleEditLead}
-                                        className="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors duration-200 flex items-center justify-center cursor-pointer">
+                                        className="w-full bg-success text-white px-4 py-2 rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center justify-center cursor-pointer">
                                         <i className="fas fa-save mr-2"></i>
                                         Save Changes
                                     </button>
                                     <button
                                         onClick={handleCancelEdit}
-                                        className="w-full bg-neutral-600 text-white px-4 py-2 rounded-lg hover:bg-neutral-700 transition-colors duration-200 flex items-center justify-center">
+                                        className="w-full bg-secondary text-white px-4 py-2 rounded-lg hover:bg-secondary-dark transition-colors duration-200 flex items-center justify-center">
                                         <i className="fas fa-times mr-2"></i>
                                         Cancel
                                     </button>

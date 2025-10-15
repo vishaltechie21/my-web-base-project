@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
 import type { Notification } from '../types/notification';
+import { formatDistanceToNow, parseISO } from 'date-fns';
 
 interface NotificationCentreProps {
   className?: string;
@@ -55,17 +56,46 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
   };
 
   const formatTimeAgo = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    return `${diffDays}d ago`;
+    try {
+      console.log('🔍 DEBUG formatTimeAgo:', {
+        input: dateString,
+        currentTime: new Date().toISOString(),
+        localTime: new Date().toString()
+      });
+      
+      // Ensure the timestamp is treated as UTC
+      // Supabase might return timestamps without 'Z' suffix
+      let utcString = dateString;
+      if (!utcString.endsWith('Z') && !utcString.includes('+') && !utcString.includes('-', 10)) {
+        utcString = utcString + 'Z';
+      }
+      
+      console.log('🔍 DEBUG UTC string:', utcString);
+      
+      // Parse the date string as ISO format (UTC)
+      const date = parseISO(utcString);
+      
+      console.log('🔍 DEBUG parsed date:', {
+        parsed: date.toString(),
+        parsedISO: date.toISOString(),
+        timezoneOffset: date.getTimezoneOffset()
+      });
+      
+      // Get the time difference in a human-readable format
+      const timeAgo = formatDistanceToNow(date, { addSuffix: true });
+      
+      console.log('🔍 DEBUG timeAgo result:', timeAgo);
+      
+      // Customize the output to match the existing format
+      if (timeAgo.includes('less than a minute')) {
+        return 'Just now';
+      }
+      
+      return timeAgo;
+    } catch (error) {
+      console.error('Error formatting date:', error);
+      return 'Just now';
+    }
   };
 
   const getPriorityColor = (priority: Notification['priority']) => {

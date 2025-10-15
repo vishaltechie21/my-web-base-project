@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { formatDistanceToNow, parseISO } from 'date-fns'
 
 interface LeadConversionActivity {
   id: string
@@ -16,19 +17,22 @@ interface LeadConversionActivitiesProps {
 
 export default function LeadConversionActivities({ activities, navigate }: LeadConversionActivitiesProps) {
   const formatTimestamp = (timestamp: string): string => {
-    const date = new Date(timestamp)
-    const now = new Date()
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60))
-    
-    if (diffInHours < 1) {
-      return 'Just now'
-    } else if (diffInHours < 24) {
-      return `${diffInHours}h ago`
-    } else {
-      const diffInDays = Math.floor(diffInHours / 24)
-      return `${diffInDays}d ago`
+    try {
+      // Parse the timestamp as ISO format (UTC)
+      const date = parseISO(timestamp);
+      const timeAgo = formatDistanceToNow(date, { addSuffix: true });
+      
+      // Customize the output to match the existing format
+      if (timeAgo.includes('less than a minute')) {
+        return 'Just now';
+      }
+      
+      return timeAgo;
+    } catch (error) {
+      console.error('Error formatting timestamp:', error);
+      return 'Just now';
     }
-  }
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
