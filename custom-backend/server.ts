@@ -323,6 +323,14 @@ const startServer = () => {
               
             } catch (error) {
               console.error(`❌ Error detecting forms from account ${account.account_name}:`, error);
+              console.log(`🔄 Falling back to direct form detection from Facebook Page...`);
+              
+              // Fallback to direct form detection if account-based detection fails
+              try {
+                await detectFormsDirectly();
+              } catch (fallbackError) {
+                console.error(`❌ Fallback form detection also failed:`, fallbackError);
+              }
             }
           }
           
