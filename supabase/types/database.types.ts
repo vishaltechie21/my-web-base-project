@@ -503,6 +503,7 @@ export type Database = {
           parent_id: string | null
           password_hash: string | null
           permissions: string[] | null
+          phone: string | null
           preferences: Json | null
           role: Database["public"]["Enums"]["crm_role"]
           status: Database["public"]["Enums"]["crm_user_status"]
@@ -526,6 +527,7 @@ export type Database = {
           parent_id?: string | null
           password_hash?: string | null
           permissions?: string[] | null
+          phone?: string | null
           preferences?: Json | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
@@ -549,6 +551,7 @@ export type Database = {
           parent_id?: string | null
           password_hash?: string | null
           permissions?: string[] | null
+          phone?: string | null
           preferences?: Json | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
