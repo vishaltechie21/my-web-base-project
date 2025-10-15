@@ -123,6 +123,85 @@ export type Database = {
           },
         ]
       }
+      call_logs: {
+        Row: {
+          agent_id: string | null
+          call_duration: number | null
+          call_end_time: string | null
+          call_outcome: string | null
+          call_start_time: string | null
+          call_status: string
+          call_type: string
+          called_number: string | null
+          caller_number: string | null
+          created_at: string | null
+          id: string
+          lead_id: string | null
+          notes: string | null
+          organization_id: string
+          recording_url: string | null
+          smartflo_call_id: string
+        }
+        Insert: {
+          agent_id?: string | null
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_outcome?: string | null
+          call_start_time?: string | null
+          call_status: string
+          call_type: string
+          called_number?: string | null
+          caller_number?: string | null
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          notes?: string | null
+          organization_id: string
+          recording_url?: string | null
+          smartflo_call_id: string
+        }
+        Update: {
+          agent_id?: string | null
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_outcome?: string | null
+          call_start_time?: string | null
+          call_status?: string
+          call_type?: string
+          called_number?: string | null
+          caller_number?: string | null
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          notes?: string | null
+          organization_id?: string
+          recording_url?: string | null
+          smartflo_call_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "call_logs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_logs_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           activity_time: string | null
@@ -133,8 +212,10 @@ export type Database = {
           ad_lead_id: string | null
           ad_network: string | null
           ad_platform: string | null
+          advertised_phone_number: string | null
           area_in_yards: string | null
           assigned_to: string | null
+          call_count: number | null
           city: string | null
           company: string | null
           country: string | null
@@ -149,6 +230,7 @@ export type Database = {
           full_name: string | null
           id: string
           industry: string | null
+          last_call_time: string | null
           last_name: string | null
           lead_source: string | null
           location: string | null
@@ -184,8 +266,10 @@ export type Database = {
           ad_lead_id?: string | null
           ad_network?: string | null
           ad_platform?: string | null
+          advertised_phone_number?: string | null
           area_in_yards?: string | null
           assigned_to?: string | null
+          call_count?: number | null
           city?: string | null
           company?: string | null
           country?: string | null
@@ -200,6 +284,7 @@ export type Database = {
           full_name?: string | null
           id: string
           industry?: string | null
+          last_call_time?: string | null
           last_name?: string | null
           lead_source?: string | null
           location?: string | null
@@ -235,8 +320,10 @@ export type Database = {
           ad_lead_id?: string | null
           ad_network?: string | null
           ad_platform?: string | null
+          advertised_phone_number?: string | null
           area_in_yards?: string | null
           assigned_to?: string | null
+          call_count?: number | null
           city?: string | null
           company?: string | null
           country?: string | null
@@ -251,6 +338,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           industry?: string | null
+          last_call_time?: string | null
           last_name?: string | null
           lead_source?: string | null
           location?: string | null
@@ -354,13 +442,60 @@ export type Database = {
         }
         Relationships: []
       }
+      organization_tata_tele_config: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          organization_id: string
+          smartflo_account_id: string
+          smartflo_api_key: string
+          smartflo_api_secret: string
+          smartflo_phone_number: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          organization_id: string
+          smartflo_account_id: string
+          smartflo_api_key: string
+          smartflo_api_secret: string
+          smartflo_phone_number: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          organization_id?: string
+          smartflo_account_id?: string
+          smartflo_api_key?: string
+          smartflo_api_secret?: string
+          smartflo_phone_number?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_tata_tele_config_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           created_at: string
+          current_call_id: string | null
           device_type: string | null
           email: string
           fcm_token: string | null
           id: string
+          is_available_for_calls: boolean | null
+          last_seen: string | null
           last_token_refresh: string | null
           name: string
           organization_id: string | null
@@ -377,10 +512,13 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          current_call_id?: string | null
           device_type?: string | null
           email: string
           fcm_token?: string | null
           id?: string
+          is_available_for_calls?: boolean | null
+          last_seen?: string | null
           last_token_refresh?: string | null
           name: string
           organization_id?: string | null
@@ -397,10 +535,13 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          current_call_id?: string | null
           device_type?: string | null
           email?: string
           fcm_token?: string | null
           id?: string
+          is_available_for_calls?: boolean | null
+          last_seen?: string | null
           last_token_refresh?: string | null
           name?: string
           organization_id?: string | null
