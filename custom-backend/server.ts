@@ -161,6 +161,19 @@ const startServer = () => {
           
         } else {
           console.log('⚠️ No active Meta Ads accounts found for monitoring');
+          console.log('💡 Tip: Add Meta Ads accounts to ad_accounts table to enable automatic form detection');
+          
+          // Fallback: Add the hardcoded form to cache if no accounts are configured
+          const { ActiveFormsCacheService } = await import('./src/services/activeFormsCacheService.js');
+          ActiveFormsCacheService.addActiveForm({
+            formId: process.env.FACEBOOK_LEADGEN_FORM_ID || '2930627593993454',
+            formName: 'Default Facebook Form',
+            accountId: process.env.FACEBOOK_BUSINESS_MANAGER_ID || '3742628306040446',
+            accountName: 'Default Account',
+            campaignId: 'default_campaign',
+            campaignName: 'Default Campaign'
+          });
+          console.log('✅ Added default form to cache as fallback');
         }
       } catch (error) {
         console.error('❌ Error in Meta Ads campaign monitoring:', error);
@@ -172,11 +185,45 @@ const startServer = () => {
     console.log('  📨 Lead Fetching: Every 10 minutes (fetches from ALL active forms)');
     console.log('  🎯 Benefits: Only active forms, better efficiency, comprehensive coverage');
 
-    // Initial Facebook lead fetch after 5 seconds
-    setTimeout(() => {
-      console.log('\n🚀 Performing initial Facebook lead fetch...');
-      FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
-    }, 5000); // Every 15 minutes
+    // Initial cache population and Facebook lead fetch after 5 seconds
+    setTimeout(async () => {
+      console.log('\n🚀 Performing initial setup...');
+      
+      try {
+        // Check if we have active Meta Ads accounts
+        const { supabase } = await import('./src/config/database.js');
+        const { data: adAccounts } = await supabase
+          .from('ad_accounts')
+          .select('*')
+          .eq('platform', 'meta_ads')
+          .eq('is_active', true);
+
+        if (adAccounts && adAccounts.length > 0) {
+          console.log(`📊 Found ${adAccounts.length} active Meta Ads accounts - will populate cache on first monitoring cycle`);
+        } else {
+          console.log('⚠️ No active Meta Ads accounts found - using default form');
+          
+          // Add default form to cache immediately
+          const { ActiveFormsCacheService } = await import('./src/services/activeFormsCacheService.js');
+          ActiveFormsCacheService.addActiveForm({
+            formId: process.env.FACEBOOK_LEADGEN_FORM_ID || '2930627593993454',
+            formName: 'Default Facebook Form',
+            accountId: process.env.FACEBOOK_BUSINESS_MANAGER_ID || '3742628306040446',
+            accountName: 'Default Account',
+            campaignId: 'default_campaign',
+            campaignName: 'Default Campaign'
+          });
+          console.log('✅ Added default form to cache');
+        }
+        
+        // Perform initial Facebook lead fetch
+        console.log('🔄 Performing initial Facebook lead fetch...');
+        FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
+        
+      } catch (error) {
+        console.error('❌ Error in initial setup:', error);
+      }
+    }, 5000);
 
     // Token expiration monitoring - runs every 6 hours
     setInterval(async () => {
