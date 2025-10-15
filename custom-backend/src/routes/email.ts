@@ -10,3 +10,6 @@ router.get('/status', emailController.getStatus.bind(emailController));
 router.get('/test-connection', emailController.testConnection.bind(emailController));
 
 export default router;
+
+
+
