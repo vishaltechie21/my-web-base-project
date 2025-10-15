@@ -1,6 +1,7 @@
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { Database } from '../../supabase/types/database.types'
+import { formatDistanceToNow, parseISO } from 'date-fns'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -1063,16 +1064,21 @@ export class DashboardService {
    * Format timestamp to relative time
    */
   private formatTimestamp(date: Date): string {
-    const now = new Date()
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60))
-    
-    if (diffInHours < 1) {
-      return 'Just now'
-    } else if (diffInHours < 24) {
-      return `${diffInHours} hours ago`
-    } else {
-      const diffInDays = Math.floor(diffInHours / 24)
-      return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`
+    try {
+      // Convert Date to ISO string and parse with date-fns
+      const isoString = date.toISOString();
+      const parsedDate = parseISO(isoString);
+      const timeAgo = formatDistanceToNow(parsedDate, { addSuffix: true });
+      
+      // Customize the output to match the existing format
+      if (timeAgo.includes('less than a minute')) {
+        return 'Just now';
+      }
+      
+      return timeAgo;
+    } catch (error) {
+      console.error('Error formatting timestamp:', error);
+      return 'Just now';
     }
   }
 }

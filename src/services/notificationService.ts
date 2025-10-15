@@ -69,6 +69,16 @@ export class NotificationService {
       throw new Error(`Failed to fetch notifications: ${error.message}`);
     }
 
+    // Debug: Log the raw timestamps from database
+    if (data && data.length > 0) {
+      console.log('🔍 DEBUG Raw notification timestamps from DB:', data.map(n => ({
+        id: n.id,
+        title: n.title,
+        created_at: n.created_at,
+        created_at_type: typeof n.created_at
+      })));
+    }
+
     return data as Notification[];
   }
 
