@@ -64,7 +64,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, className =
       <button
         onClick={handleCall}
         disabled={isCalling || !phoneNumber}
-        className={`w-full py-2 px-4 rounded-lg font-semibold text-sm flex items-center justify-center transition-colors duration-200 ${
+        className={`w-full py-2 px-3 rounded-lg font-medium text-sm flex items-center justify-center transition-colors duration-200 ${
           isCalling || !phoneNumber
             ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
             : 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
@@ -78,7 +78,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, className =
         ) : (
           <>
             <i className="fas fa-phone mr-2"></i>
-            Call {leadName || 'Lead'}
+            Call Now
           </>
         )}
       </button>
@@ -94,13 +94,6 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, className =
         <div className="text-xs text-success bg-success-light p-2 rounded">
           <i className="fas fa-check-circle mr-1"></i>
           {success}
-        </div>
-      )}
-
-      {phoneNumber && (
-        <div className="text-xs text-neutral-500 text-center">
-          <i className="fas fa-phone mr-1"></i>
-          {phoneNumber}
         </div>
       )}
     </div>

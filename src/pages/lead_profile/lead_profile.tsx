@@ -377,7 +377,13 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
                                                 <i className="fas fa-phone text-primary"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.phone}</p>
+                                            <p className="text-lg font-semibold text-neutral-900 mb-3">{lead.phone}</p>
+                                            <ClickToCall
+                                                leadId={lead.id}
+                                                phoneNumber={lead.phone}
+                                                leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                className="mb-2"
+                                            />
                                         </div>
                                     )}
 
@@ -388,7 +394,13 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                 <i className="fas fa-mobile-alt text-info"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.mobile}</p>
+                                            <p className="text-lg font-semibold text-neutral-900 mb-3">{lead.mobile}</p>
+                                            <ClickToCall
+                                                leadId={lead.id}
+                                                phoneNumber={lead.mobile}
+                                                leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                className="mb-2"
+                                            />
                                         </div>
                                     )}
 
@@ -927,23 +939,14 @@ export default function LeadProfile() {
                         </div>
                     </div>
 
-                    {/* Call Management */}
+                    {/* Call History - Show if there are phone numbers */}
                     {(lead.phone || lead.mobile) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                                <i className="fas fa-phone mr-3 text-primary"></i>
-                                Call Management
+                                <i className="fas fa-history mr-3 text-primary"></i>
+                                Call History
                             </h2>
-                            
-                            <div className="space-y-4">
-                                <ClickToCall
-                                    leadId={lead.id}
-                                    phoneNumber={lead.phone || lead.mobile || ''}
-                                    leadName={lead.full_name || lead.first_name || 'Lead'}
-                                />
-                                
-                                <CallHistory leadId={lead.id} />
-                            </div>
+                            <CallHistory leadId={lead.id} />
                         </div>
                     )}
                 </div>
