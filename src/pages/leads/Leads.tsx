@@ -230,10 +230,8 @@ export default function Leads() {
   }, [searchTerm, statusFilter, organizationFilter])
 
   const handleRowClick = (leadId: string) => {
-    navigate(`/leads/${leadId}`)
+    navigate(`/leads/profile/${leadId}`)
   }
-
-
 
   const handleAssignLead = (lead: LeadRow) => {
     setAssigningLead(lead)
@@ -864,12 +862,12 @@ export default function Leads() {
                       <div className="flex items-center justify-center space-x-3">
                         {/* Only organizations can assign leads */}
                         {profile?.role === 'organization' && (
-                          <div className="flex flex-col items-center space-y-2">
+                          <div className="flex flex-col items-center space-y-3">
                             {/* Show assignment status */}
                             {row.assigned_user ? (
-                              <div className="flex items-center space-x-2">
-                                <span className="bg-success-light text-success px-2 py-1 rounded-full text-xs font-semibold">
-                                  <i className="fas fa-user-check mr-1"></i>
+                              <>
+                                <span className="bg-success-light text-success-dark px-3 py-2 rounded-lg text-xs font-semibold flex items-center">
+                                  <i className="fas fa-user-check mr-2"></i>
                                   Assigned to {row.assigned_user.name}
                                 </span>
                                 <button
@@ -877,25 +875,25 @@ export default function Leads() {
                                     e.stopPropagation()
                                     handleAssignLead(row)
                                   }}
-                                  className="bg-warning text-white px-2 py-1 rounded text-xs hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer"
+                                  className="bg-warning text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer"
                                   title="Reassign Lead"
                                   disabled={viewMode === 'agent'}
                                 >
-                                  <i className="fas fa-user-edit mr-1"></i>
+                                  <i className="fas fa-user-edit mr-2"></i>
                                   Reassign
                                 </button>
-                              </div>
+                              </>
                             ) : (
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   handleAssignLead(row)
                                 }}
-                                className="bg-primary text-white p-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="bg-primary text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                 title="Assign Lead"
                                 disabled={viewMode === 'agent'}
                               >
-                                <i className="fas fa-user-plus mr-1"></i>
+                                <i className="fas fa-user-plus mr-2"></i>
                                 Assign
                               </button>
                             )}

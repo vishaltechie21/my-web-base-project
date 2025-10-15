@@ -116,11 +116,16 @@ export class DashboardService {
       throw new Error('User not authenticated')
     }
 
+    // For managers, get leads with agent info, otherwise get regular leads
+    const recentLeadsPromise = this.user.role === 'manager' 
+      ? this.getRecentLeadsWithAgentInfo()
+      : this.getRecentLeads()
+
     const [metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity, leadActivities, pipelineAnalytics] = await Promise.all([
       this.getMetrics(),
       this.getPipelineStages(),
       this.getRecentTasks(),
-      this.getRecentLeads(),
+      recentLeadsPromise,
       this.getTeamMembers(),
       this.getSystemAnalytics(),
       this.getSystemActivity(),
@@ -517,6 +522,55 @@ export class DashboardService {
     const { data: leadsData, error } = await leadsQuery
 
     if (error || !leadsData) {
+      return []
+    }
+
+    return leadsData
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 10)
+  }
+
+  /**
+   * Get recent leads with agent assignment data for managers
+   */
+  private async getRecentLeadsWithAgentInfo(): Promise<any[]> {
+    if (this.user?.role !== 'manager') {
+      return []
+    }
+
+    // Get team members under this manager
+    const { data: teamMembers, error: teamError } = await supabase
+      .from('users')
+      .select('id, name, email')
+      .eq('parent_id', this.user.id)
+      .eq('role', 'agent')
+
+    if (teamError) {
+      console.error('Error fetching team members:', teamError)
+      return []
+    }
+
+    const agentIds = teamMembers?.map(agent => agent.id) || []
+    
+    if (agentIds.length === 0) {
+      return []
+    }
+
+    // Get leads assigned to team members with agent info
+    const { data: leadsData, error: leadsError } = await supabase
+      .from('leads')
+      .select(`
+        *,
+        assigned_user:assigned_to(
+          id,
+          name,
+          email
+        )
+      `)
+      .in('assigned_to', agentIds)
+
+    if (leadsError || !leadsData) {
+      console.error('Error fetching leads with agent info:', leadsError)
       return []
     }
 

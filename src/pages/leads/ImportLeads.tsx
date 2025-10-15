@@ -62,6 +62,7 @@ function mapExcelRowToDb(row: ExcelRow): LeadsInsert {
     private: parseBoolean(row['Private']),
     web_page: row['Web Page'] ? String(row['Web Page']) : null,
     email_opt_out: parseBoolean(row['Email Opt Out']),
+    lead_source: row['Lead Source'] ? String(row['Lead Source']) : 'Excel Import',
   }
 }
 
@@ -71,12 +72,17 @@ export default function ImportLeads() {
   const [selectedCrm, setSelectedCrm] = useState('')
   const [previewData, setPreviewData] = useState<ExcelRow[] | null>(null)
   const [isImporting, setIsImporting] = useState(false)
+  const [isCancelled, setIsCancelled] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (file) {
       setSelectedFile(file)
+      // Reset state when new file is selected
+      setIsCancelled(false)
+      setMessage(null)
+      setPreviewData(null)
     }
   }
 
@@ -85,6 +91,10 @@ export default function ImportLeads() {
     const file = event.dataTransfer.files[0]
     if (file) {
       setSelectedFile(file)
+      // Reset state when new file is dropped
+      setIsCancelled(false)
+      setMessage(null)
+      setPreviewData(null)
     }
   }
 
@@ -94,6 +104,19 @@ export default function ImportLeads() {
 
   const handleCrmChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     setSelectedCrm(event.target.value)
+  }
+
+  const handleCancel = () => {
+    if (isImporting) {
+      setIsCancelled(true)
+      setIsImporting(false)
+      setMessage('Import cancelled by user')
+    } else {
+      // Reset state for fresh start
+      setIsCancelled(false)
+      setMessage(null)
+      setPreviewData(null)
+    }
   }
 
   const handleDownloadSample = () => {
@@ -120,7 +143,8 @@ export default function ImportLeads() {
         'Priority': 'Normal',
         'Private': 'FALSE',
         'Web Page': 'www.matta.au',
-        'Email Opt Out': '1'
+        'Email Opt Out': '1',
+        'Lead Source': 'Excel Import'
       },
       {
         'Id': 'zcrm_9398239832939',
@@ -143,7 +167,8 @@ export default function ImportLeads() {
         'Priority': 'High',
         'Private': 'TRUE',
         'Web Page': 'www.agentk.com',
-        'Email Opt Out': '0'
+        'Email Opt Out': '0',
+        'Lead Source': 'Excel Import'
       },
       {
         'Id': 'zcrm_9398239832940',
@@ -166,7 +191,8 @@ export default function ImportLeads() {
         'Priority': 'Urgent',
         'Private': 'FALSE',
         'Web Page': 'http://www.ralderton.co',
-        'Email Opt Out': '1'
+        'Email Opt Out': '1',
+        'Lead Source': 'Excel Import'
       }
     ]
 
@@ -205,6 +231,7 @@ export default function ImportLeads() {
 
   const handleImport = async () => {
     setMessage(null)
+    setIsCancelled(false)
     if (!selectedFile) {
       setMessage('Please select a file first.')
       return
@@ -217,13 +244,35 @@ export default function ImportLeads() {
         setIsImporting(false)
         return
       }
+      
+      // Check if cancelled during parsing
+      if (isCancelled) {
+        setMessage('Import cancelled by user')
+        setIsImporting(false)
+        return
+      }
+      
       const mapped: LeadsInsert[] = rows
         .map(mapExcelRowToDb)
         .filter((r) => r.id && r.id.length > 0)
 
+      // Check if cancelled during mapping
+      if (isCancelled) {
+        setMessage('Import cancelled by user')
+        setIsImporting(false)
+        return
+      }
+
       const { error } = await supabase
         .from('leads')
         .upsert(mapped, { onConflict: 'id' })
+
+      // Check if cancelled during database operation
+      if (isCancelled) {
+        setMessage('Import cancelled by user')
+        setIsImporting(false)
+        return
+      }
 
       if (error) {
         setMessage(`Import failed: ${error.message}`)
@@ -284,7 +333,7 @@ export default function ImportLeads() {
           >
             <p className="text-theme-secondary mb-4">Drag and drop your file here.</p>
             <div className="text-neutral-400 text-sm mb-4">- or -</div>
-            <button className="bg-primary text-white px-6 py-2 rounded-md hover:bg-primary-dark transition-colors">
+            <button className="bg-primary text-white px-6 py-2 rounded-md hover:bg-primary-dark transition-colors cursor-pointer">
               Browse
             </button>
             <input
@@ -378,19 +427,23 @@ export default function ImportLeads() {
 
       {/* Footer */}
       <div className="flex justify-end gap-4 mt-8 max-w-6xl mx-auto">
-        <button className="px-6 py-2 border border-neutral-300 text-theme-secondary rounded-md hover:bg-theme transition-colors">
-          Cancel
+        <button 
+          onClick={handleCancel}
+          disabled={!isImporting && !message}
+          className="px-6 py-2 border border-neutral-300 text-theme-secondary rounded-md hover:bg-theme transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {isImporting ? 'Cancel' : message ? 'Reset' : 'Cancel'}
         </button>
         <div className="flex items-center gap-4">
           <button 
-            className="px-6 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700 transition-colors"
+            className="px-6 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700 transition-colors cursor-pointer"
             onClick={async () => { await parseSelectedFile() }}
             disabled={!selectedFile}
           >
             Preview
           </button>
           <button 
-            className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+            className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50 cursor-pointer"
             onClick={handleImport}
             disabled={!selectedFile || isImporting}
           >
