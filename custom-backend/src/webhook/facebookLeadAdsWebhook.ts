@@ -549,6 +549,7 @@ export class FacebookLeadAdsWebhook {
    */
   static async fetchAllLeadsFromForm(): Promise<void> {
     console.log('🔄 Auto-fetching Facebook leads from ALL active forms...');
+    console.log(`⏰ Started at: ${new Date().toLocaleString()}`);
     
     if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
       console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch leads');
@@ -563,16 +564,20 @@ export class FacebookLeadAdsWebhook {
       const activeForms = ActiveFormsCacheService.getActiveForms();
       
       if (activeForms.length === 0) {
-        console.log('⚠️ No active forms found in cache. Using fallback form...');
-        // Fallback to the original hardcoded form if no active forms in cache
-        await this.fetchAllLeadsFromFormById(FacebookLeadAdsWebhook.LEADGEN_FORM_ID);
+        console.log('⚠️  No active forms found in cache!');
+        console.log('💡 Possible solutions:');
+        console.log('   • Check if Facebook Page has active leadgen forms');
+        console.log('   • Verify Page Access Token permissions');
+        console.log('   • Wait for next monitoring cycle (15 min)');
+        console.log('   • Check server logs for form detection errors');
         return;
       }
 
-      console.log(`🎯 Found ${activeForms.length} active forms to fetch leads from:`);
-      activeForms.forEach(form => {
-        console.log(`   • ${form.formName} (${form.formId}) - Account: ${form.accountName}`);
+      console.log(`\n🎯 Found ${activeForms.length} active forms to fetch leads from:`);
+      activeForms.forEach((form, index) => {
+        console.log(`   ${index + 1}. ${form.formName} (${form.formId}) - Account: ${form.accountName}`);
       });
+      console.log('');
 
       let totalNewLeads = 0;
       let totalExistingLeads = 0;
@@ -581,7 +586,9 @@ export class FacebookLeadAdsWebhook {
       // Fetch leads from each active form
       for (const form of activeForms) {
         try {
-          console.log(`\n📋 Fetching leads from form: ${form.formName} (${form.formId})`);
+          console.log(`\n📋 Processing Form ${activeForms.indexOf(form) + 1}/${activeForms.length}: ${form.formName}`);
+          console.log(`   Form ID: ${form.formId}`);
+          console.log(`   Account: ${form.accountName}`);
           
           const response = await fetch(
             `https://graph.facebook.com/v23.0/${form.formId}/leads?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`
@@ -595,11 +602,11 @@ export class FacebookLeadAdsWebhook {
           }
 
           if (!data.data || !Array.isArray(data.data)) {
-            console.log(`⚠️ No leads data received for form ${form.formId}`);
+            console.log(`⚠️  No leads data received for form ${form.formId}`);
             continue;
           }
 
-          console.log(`📋 Found ${data.data.length} Facebook leads in form ${form.formName}`);
+          console.log(`📊 Found ${data.data.length} Facebook leads in form "${form.formName}"`);
           
           let formNewLeads = 0;
           let formExistingLeads = 0;
@@ -627,9 +634,9 @@ export class FacebookLeadAdsWebhook {
 
             if (!error) {
               formNewLeads++;
-              console.log(`✅ New Facebook lead saved: ${leadData.id}`);
+              console.log(`   ✅ New lead saved: ${leadData.id}`);
             } else {
-              console.error(`❌ Failed to save lead ${leadData.id}:`, error);
+              console.error(`   ❌ Failed to save lead ${leadData.id}:`, error);
               totalErrors++;
             }
           }
@@ -637,7 +644,10 @@ export class FacebookLeadAdsWebhook {
           totalNewLeads += formNewLeads;
           totalExistingLeads += formExistingLeads;
           
-          console.log(`✅ Form ${form.formName} completed: ${formNewLeads} new, ${formExistingLeads} existing leads`);
+          console.log(`✅ Form "${form.formName}" completed:`);
+          console.log(`   📈 New leads: ${formNewLeads}`);
+          console.log(`   🔄 Existing leads: ${formExistingLeads}`);
+          console.log(`   📊 Total processed: ${formNewLeads + formExistingLeads}`);
 
         } catch (error) {
           console.error(`❌ Error fetching leads from form ${form.formId}:`, error);
@@ -645,11 +655,16 @@ export class FacebookLeadAdsWebhook {
         }
       }
 
-      console.log(`\n🎉 Facebook auto-fetch complete:`);
-      console.log(`   📊 Total Forms Processed: ${activeForms.length}`);
-      console.log(`   ✅ New Leads: ${totalNewLeads}`);
-      console.log(`   ⚠️ Existing Leads: ${totalExistingLeads}`);
-      console.log(`   ❌ Errors: ${totalErrors}`);
+      console.log(`\n` + '='.repeat(60));
+      console.log('🎉 FACEBOOK LEADS AUTO-FETCH COMPLETED');
+      console.log('='.repeat(60));
+      console.log(`⏰ Completed at: ${new Date().toLocaleString()}`);
+      console.log(`📊 Total Forms Processed: ${activeForms.length}`);
+      console.log(`✅ New Leads Imported: ${totalNewLeads}`);
+      console.log(`🔄 Existing Leads Skipped: ${totalExistingLeads}`);
+      console.log(`❌ Errors Encountered: ${totalErrors}`);
+      console.log(`📈 Success Rate: ${totalErrors === 0 ? '100%' : `${Math.round(((totalNewLeads + totalExistingLeads) / (totalNewLeads + totalExistingLeads + totalErrors)) * 100)}%`}`);
+      console.log('='.repeat(60));
 
     } catch (error) {
       console.error('❌ Error auto-fetching Facebook leads:', error);

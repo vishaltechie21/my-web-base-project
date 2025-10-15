@@ -153,17 +153,27 @@ export class ActiveFormsCacheService {
    */
   static logCacheStatus(): void {
     const stats = this.getCacheStats();
-    console.log('\n📊 Active Forms Cache Status:');
-    console.log(`   Total Forms: ${stats.totalForms}`);
-    console.log(`   Active Forms: ${stats.activeForms}`);
-    console.log(`   Inactive Forms: ${stats.inactiveForms}`);
-    console.log(`   Expired Forms: ${stats.expiredForms}`);
+    console.log('\n' + '─'.repeat(50));
+    console.log('📊 ACTIVE FORMS CACHE STATUS');
+    console.log('─'.repeat(50));
+    console.log(`📋 Total Forms: ${stats.totalForms}`);
+    console.log(`✅ Active Forms: ${stats.activeForms}`);
+    console.log(`⚠️  Inactive Forms: ${stats.inactiveForms}`);
+    console.log(`⏰ Expired Forms: ${stats.expiredForms}`);
+    console.log(`🕒 Last Updated: ${new Date().toLocaleString()}`);
     
     if (stats.activeForms > 0) {
       console.log('\n🎯 Currently Active Forms:');
-      this.getActiveForms().forEach(form => {
-        console.log(`   • ${form.formName} (${form.formId}) - Account: ${form.accountName}`);
+      this.getActiveForms().forEach((form, index) => {
+        console.log(`   ${index + 1}. ${form.formName} (${form.formId})`);
+        console.log(`      Account: ${form.accountName}`);
+        console.log(`      Campaign: ${form.campaignName}`);
+        console.log(`      Last Checked: ${form.lastChecked.toLocaleString()}`);
       });
+    } else {
+      console.log('\n⚠️  No active forms in cache');
+      console.log('💡 This means no leads will be fetched until forms are detected');
     }
+    console.log('─'.repeat(50));
   }
 }

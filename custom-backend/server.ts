@@ -94,13 +94,17 @@ const startServer = () => {
     
     // Auto-fetch Facebook leads every 10 minutes (optimized)
     setInterval(() => {
-      console.log('⏰ Facebook leads auto-fetch timer triggered (10 min)');
+      console.log('\n' + '─'.repeat(60));
+      console.log('⏰ FACEBOOK LEADS AUTO-FETCH TIMER TRIGGERED (10 min)');
+      console.log('─'.repeat(60));
       FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
     }, 10 * 60 * 1000);
 
     // Auto-monitor Meta Ads campaigns every 15 minutes (optimized)
     setInterval(async () => {
-      console.log('⏰ Meta Ads campaign monitoring timer triggered (15 min)');
+      console.log('\n' + '─'.repeat(60));
+      console.log('⏰ META ADS CAMPAIGN MONITORING TIMER TRIGGERED (15 min)');
+      console.log('─'.repeat(60));
       try {
         const { MetaAdsAPI } = await import('./src/services/metaAdsService.js');
         const { ActiveFormsCacheService } = await import('./src/services/activeFormsCacheService.js');
@@ -160,37 +164,91 @@ const startServer = () => {
           ActiveFormsCacheService.logCacheStatus();
           
         } else {
-          console.log('⚠️ No active Meta Ads accounts found for monitoring');
-          console.log('💡 Tip: Add Meta Ads accounts to ad_accounts table to enable automatic form detection');
+          console.log('⚠️  No active Meta Ads accounts found for monitoring');
+          console.log('🔄 Using direct form detection from Facebook Page...');
           
-          // Fallback: Add the hardcoded form to cache if no accounts are configured
-          const { ActiveFormsCacheService } = await import('./src/services/activeFormsCacheService.js');
-          ActiveFormsCacheService.addActiveForm({
-            formId: process.env.FACEBOOK_LEADGEN_FORM_ID || '2930627593993454',
-            formName: 'Default Facebook Form',
-            accountId: process.env.FACEBOOK_BUSINESS_MANAGER_ID || '3742628306040446',
-            accountName: 'Default Account',
-            campaignId: 'default_campaign',
-            campaignName: 'Default Campaign'
-          });
-          console.log('✅ Added default form to cache as fallback');
+          // Direct form detection using Page ID
+          await detectFormsDirectly();
         }
       } catch (error) {
         console.error('❌ Error in Meta Ads campaign monitoring:', error);
       }
     }, 15 * 60 * 1000);
     
-    console.log('🚀 Optimized Facebook Leads System Started:');
-    console.log('  📊 Campaign Monitoring: Every 15 minutes (finds & caches active forms)');
-    console.log('  📨 Lead Fetching: Every 10 minutes (fetches from ALL active forms)');
-    console.log('  🎯 Benefits: Only active forms, better efficiency, comprehensive coverage');
+    // Direct form detection function
+    const detectFormsDirectly = async () => {
+      try {
+        const { MetaAdsAPI } = await import('./src/services/metaAdsService.js');
+        const { ActiveFormsCacheService } = await import('./src/services/activeFormsCacheService.js');
+        
+        const businessManagerId = process.env.FACEBOOK_BUSINESS_MANAGER_ID || '3742628306040446';
+        const pageId = process.env.FACEBOOK_PAGE_ID || '849032321617972';
+        const accessToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN || 'EAALpTDvTlugBPm1HZAzt9ii0hBg3lmQ13AZBbQDe9xkYYl0xHggjAei8CZCVFKc3OOecPmk2NWkaUMKqfvmhdrj2gU2ZCKgwvdRJbDSZA8ZAmQnB4CvMKbgJwOooi9ssvTKPRvhMJJkmEeJjk7wdZC45dTMZBSDTS183aPqPocxCRoVWZBQMOCmXTHkjuaAhTNUyDxKq8m4f2';
+        
+        console.log(`🔍 Detecting forms directly from Facebook Page: ${pageId}`);
+        console.log(`🔑 Using Page Access Token: ${accessToken.substring(0, 20)}...`);
+        
+        const metaAdsAPI = new MetaAdsAPI();
+        
+        // Get all leadgen forms from Page (not Business Manager)
+        console.log('📡 Fetching forms from Facebook Graph API...');
+        const leadForms = await metaAdsAPI.getLeadForms(accessToken, pageId);
+        console.log(`📋 Found ${leadForms.length} leadgen forms in Facebook Page`);
+        
+        if (leadForms.length > 0) {
+          console.log('\n📋 Forms detected:');
+          leadForms.forEach((form, index) => {
+            console.log(`   ${index + 1}. ${form.name} (${form.id}) - Status: ${form.status}`);
+          });
+          
+          console.log('\n🔄 Adding forms to cache...');
+          // Add all forms to cache
+          leadForms.forEach(form => {
+            ActiveFormsCacheService.addActiveForm({
+              formId: form.id,
+              formName: form.name,
+              accountId: pageId,
+              accountName: 'Facebook Page',
+              campaignId: 'direct_detection',
+              campaignName: 'Direct Form Detection'
+            });
+            console.log(`✅ Added form to cache: ${form.name} (${form.id}) - Status: ${form.status}`);
+          });
+          
+          console.log(`\n🎯 Successfully cached ${leadForms.length} forms for lead fetching`);
+        } else {
+          console.log('⚠️  No leadgen forms found in Facebook Page');
+          console.log('💡 This could mean:');
+          console.log('   • No forms exist on this Page');
+          console.log('   • Access token doesn\'t have permission to view forms');
+          console.log('   • Forms are on a different Page');
+        }
+        
+        // Log cache status
+        ActiveFormsCacheService.logCacheStatus();
+        
+      } catch (error) {
+        console.error('❌ Error in direct form detection:', error);
+      }
+    };
+    
+    console.log('\n' + '='.repeat(80));
+    console.log('🚀 RUSHCLICK CRM - FACEBOOK LEADS SYSTEM STARTED');
+    console.log('='.repeat(80));
+    console.log('📊 Campaign Monitoring: Every 15 minutes (finds & caches active forms)');
+    console.log('📨 Lead Fetching: Every 10 minutes (fetches from ALL active forms)');
+    console.log('🎯 Benefits: Only active forms, better efficiency, comprehensive coverage');
+    console.log('='.repeat(80) + '\n');
 
     // Initial cache population and Facebook lead fetch after 5 seconds
     setTimeout(async () => {
-      console.log('\n🚀 Performing initial setup...');
+      console.log('\n' + '='.repeat(60));
+      console.log('🚀 PERFORMING INITIAL SETUP');
+      console.log('='.repeat(60));
       
       try {
         // Check if we have active Meta Ads accounts
+        console.log('🔍 Checking for active Meta Ads accounts in database...');
         const { supabase } = await import('./src/config/database.js');
         const { data: adAccounts } = await supabase
           .from('ad_accounts')
@@ -199,25 +257,19 @@ const startServer = () => {
           .eq('is_active', true);
 
         if (adAccounts && adAccounts.length > 0) {
-          console.log(`📊 Found ${adAccounts.length} active Meta Ads accounts - will populate cache on first monitoring cycle`);
+          console.log(`📊 Found ${adAccounts.length} active Meta Ads accounts`);
+          console.log('⏳ Cache will be populated on first monitoring cycle (15 min)');
         } else {
-          console.log('⚠️ No active Meta Ads accounts found - using default form');
+          console.log('⚠️  No active Meta Ads accounts found in database');
+          console.log('🔄 Using direct form detection from Facebook Page...');
           
-          // Add default form to cache immediately
-          const { ActiveFormsCacheService } = await import('./src/services/activeFormsCacheService.js');
-          ActiveFormsCacheService.addActiveForm({
-            formId: process.env.FACEBOOK_LEADGEN_FORM_ID || '2930627593993454',
-            formName: 'Default Facebook Form',
-            accountId: process.env.FACEBOOK_BUSINESS_MANAGER_ID || '3742628306040446',
-            accountName: 'Default Account',
-            campaignId: 'default_campaign',
-            campaignName: 'Default Campaign'
-          });
-          console.log('✅ Added default form to cache');
+          // Use direct form detection to find all forms
+          await detectFormsDirectly();
         }
         
         // Perform initial Facebook lead fetch
-        console.log('🔄 Performing initial Facebook lead fetch...');
+        console.log('\n🔄 Performing initial Facebook lead fetch...');
+        console.log('─'.repeat(40));
         FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
         
       } catch (error) {
