@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
@@ -12,6 +13,7 @@ interface CallManagementProps {
 
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
+  const navigate = useNavigate();
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,7 +33,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       hasOrgToken: !!orgToken,
       userRole: user?.role
     });
-    
+
     if (orgToken) {
       loadCallData();
     } else {
@@ -76,7 +78,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Get phone number from the form (you'll need to add state for this)
       const phoneNumber = '9852208695'; // For now, using the pre-filled number
-      
+
       // Use the first available agent
       const agent = availableAgents[0];
 
@@ -140,7 +142,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const handleUpdateCallOutcome = async (callId: string, outcome: TataTeleCallLog['call_outcome'], notes?: string) => {
     try {
       const success = await tataTeleAPI.updateCallOutcome(callId, { outcome: outcome!, notes });
-      
+
       if (success) {
         await loadCallData(); // Refresh data
         setSelectedCall(null);
@@ -345,9 +347,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       Duration
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                      Time
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                       Recording
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
@@ -382,10 +381,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                         {tataTeleAPI.formatCallDuration(call.call_duration)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                        {call.call_start_time ? new Date(call.call_start_time).toLocaleString() : '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-center">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-center">
                         {call.recording_url ? (
                           <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-success-light text-success-dark">
                             <i className="fas fa-volume-up mr-1"></i>
@@ -400,12 +396,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <button
-                          onClick={() => setSelectedCall(call)}
+                          onClick={() => {
+                            // Navigate to call details page
+                            navigate(`/calls/${call.id}`);
+                          }}
                           className="bg-primary text-white px-3 py-1 rounded-lg hover:bg-primary-dark cursor-pointer flex items-center text-xs font-medium"
                           title="View call details and recording"
                         >
                           <i className="fas fa-eye mr-1"></i>
-                          View Details
+                          Details
                         </button>
                       </td>
                     </tr>
@@ -438,9 +437,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                         </div>
                         <div>
                           <p className="text-sm font-medium text-neutral-900">{agent.agent_name}</p>
-                          <p className="text-xs text-neutral-500">
-                            Last seen: {new Date(agent.last_seen).toLocaleTimeString()}
-                          </p>
+
                         </div>
                       </div>
                       <div className="flex items-center">
@@ -478,7 +475,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <i className="fas fa-times"></i>
               </button>
             </div>
-            
+
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-1">Phone Number</label>
@@ -488,7 +485,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-1">Available Agent</label>
                 <select className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary">
@@ -500,7 +497,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 </select>
               </div>
             </div>
-            
+
             <div className="flex justify-end space-x-3 mt-6">
               <button
                 onClick={() => setShowCallModal(false)}

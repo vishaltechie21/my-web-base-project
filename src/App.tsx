@@ -31,6 +31,7 @@ import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
 import TataTeleConfig from './pages/integrations/TataTeleConfig'
 import CallManagementPage from './pages/calls/CallManagement'
+import CallDetails from './pages/calls/CallDetails'
 
 export default function App() {
   return (
@@ -110,6 +111,11 @@ export default function App() {
                 <Route path="/calls" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <CallManagementPage />
+                  </RoleGuard>
+                } />
+                <Route path="/calls/:callId" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <CallDetails />
                   </RoleGuard>
                 } />
                 <Route path="/user-management/managers" element={

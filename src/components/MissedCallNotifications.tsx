@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 
@@ -12,6 +13,7 @@ interface MissedCallNotification {
 
 export default function MissedCallNotifications() {
   const { data: user } = useProfile();
+  const navigate = useNavigate();
   const [missedCalls, setMissedCalls] = useState<MissedCallNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -117,8 +119,8 @@ export default function MissedCallNotifications() {
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => {
-                    // Navigate to call management or lead profile
-                    window.location.href = `/calls`;
+                    // Navigate to call details page
+                    navigate(`/calls/${call.id}`);
                   }}
                   className="text-error hover:text-error-dark text-sm cursor-pointer"
                 >

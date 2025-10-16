@@ -342,6 +342,9 @@ export class TataTeleService {
         return;
       }
 
+      // Use duration from Tata Tele webhook (prefer duration over billsec)
+      const callDuration = payload.duration || payload.billsec || 0;
+
       const callLogData = {
         organization_id: organizationId,
         smartflo_call_id: payload.uuid,
@@ -349,7 +352,7 @@ export class TataTeleService {
         caller_number: callType === 'inbound' ? payload.caller_id_number : payload.call_to_number,
         called_number: callType === 'inbound' ? payload.call_to_number : payload.caller_id_number,
         call_status: callStatus,
-        call_duration: payload.billsec || 0,
+        call_duration: callDuration,
         call_start_time: payload.start_stamp ? new Date(payload.start_stamp).toISOString() : null,
         call_end_time: payload.end_stamp ? new Date(payload.end_stamp).toISOString() : null,
         recording_url: payload.recording_url,

@@ -30,6 +30,7 @@ coding_principles:
   - Styling: Tailwind utilities; no inline style objects; responsive first.
   - **Colors: MANDATORY use of global theme variables from `src/index.css`; NEVER hardcoded colors.**
   - **Icons: NEVER use emojis; ALWAYS use Font Awesome icons (`fas fa-icon-name`) or React Icons.**
+  - **Data: NEVER use mock/fake data; ALWAYS fetch real data from APIs/database; show loading states instead of fake data.**
   - Security: use Supabase auth; guard routes; avoid exposing secrets.
   - Performance: lazy-load route pages when they become larger; avoid unnecessary re-renders.
   coding:
