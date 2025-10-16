@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import * as XLSX from 'xlsx'
+import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import LeadsPreviewTable from '../../components/LeadsPreviewTable'
@@ -20,26 +22,131 @@ function parseBoolean(value: unknown): boolean | null {
 
 function parseDob(value: unknown): string | null {
   if (!value) return null
+  
   const s = String(value).trim()
-  // Expect dd/mm/yyyy
-  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
-  if (!m) return null
-  const [ dd, mm, yyyy] = m
-  return `${yyyy}-${mm}-${dd}`
+  
+  // Handle various date formats
+  const patterns = [
+    // dd/mm/yyyy
+    /^(\d{2})\/(\d{2})\/(\d{4})$/,
+    // dd-mm-yyyy
+    /^(\d{2})-(\d{2})-(\d{4})$/,
+    // mm/dd/yyyy
+    /^(\d{2})\/(\d{2})\/(\d{4})$/,
+    // yyyy-mm-dd
+    /^(\d{4})-(\d{2})-(\d{2})$/
+  ]
+  
+  for (const pattern of patterns) {
+    const match = s.match(pattern)
+    if (match) {
+      let dd, mm, yyyy
+      
+      if (pattern.source.includes('\\d{4}-\\d{2}-\\d{2}')) {
+        // yyyy-mm-dd format
+        [, yyyy, mm, dd] = match
+      } else {
+        // dd/mm/yyyy or dd-mm-yyyy format
+        [, dd, mm, yyyy] = match
+      }
+      
+      // Validate the date components
+      const day = parseInt(dd, 10)
+      const month = parseInt(mm, 10)
+      const year = parseInt(yyyy, 10)
+      
+      if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+        return `${year}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`
+      }
+    }
+  }
+  
+  // If no pattern matches, try to parse as a JavaScript Date
+  try {
+    const date = new Date(s)
+    if (!isNaN(date.getTime())) {
+      return date.toISOString().split('T')[0] // Return only the date part
+    }
+  } catch (e) {
+    // Ignore parsing errors
+  }
+  
+  return null
 }
 
 function parseDateTime(value: unknown): string | null {
   if (!value) return null
+  
   const s = String(value).trim()
-  // Expect dd/mm/yyyy HH:MM:SS
-  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/)
-  if (!m) return null
-  const [ dd, mm, yyyy, HH, MM, SS] = m
-  // Build ISO string in local timezone; Supabase accepts without Z
-  return `${yyyy}-${mm}-${dd}T${HH}:${MM}:${SS}`
+  
+  // Handle various date formats and clean up malformed strings
+  let cleanedDate = s
+  
+  // Remove any extra characters and fix common Excel date issues
+  cleanedDate = cleanedDate.replace(/[^\d\/\-\s:T]/g, '') // Keep only digits, slashes, dashes, spaces, colons, T
+  
+  // Handle specific malformed patterns like "10-12-12/10/2016 23:33:23T2016:23:33"
+  // Extract just the first valid date-time part
+  const firstDateTimeMatch = cleanedDate.match(/(\d{2}[-/]\d{2}[-/]\d{4}\s+\d{2}:\d{2}:\d{2})/)
+  if (firstDateTimeMatch) {
+    cleanedDate = firstDateTimeMatch[1]
+  }
+  
+  // Try multiple date format patterns
+  const patterns = [
+    // dd/mm/yyyy HH:MM:SS
+    /^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/,
+    // dd-mm-yyyy HH:MM:SS  
+    /^(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/,
+    // mm/dd/yyyy HH:MM:SS
+    /^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/,
+    // yyyy-mm-dd HH:MM:SS
+    /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/,
+    // Handle malformed dates like "10-12-12/10/2016 23:33:23"
+    /^(\d{2})-(\d{2})-(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/
+  ]
+  
+  for (const pattern of patterns) {
+    const match = cleanedDate.match(pattern)
+    if (match) {
+      let dd, mm, yyyy, HH, MM, SS
+      
+      if (pattern.source.includes('\\d{4}-\\d{2}-\\d{2}')) {
+        // yyyy-mm-dd format
+        [, yyyy, mm, dd, HH, MM, SS] = match
+      } else if (pattern.source.includes('\\d{2}-\\d{2}-\\d{2}\\/\\d{2}\\/\\d{4}')) {
+        // Handle malformed format: dd-mm-dd/mm/yyyy
+        [, dd, mm, , , yyyy, HH, MM, SS] = match
+      } else {
+        // dd/mm/yyyy or dd-mm-yyyy format
+        [, dd, mm, yyyy, HH, MM, SS] = match
+      }
+      
+      // Validate the date components
+      const day = parseInt(dd, 10)
+      const month = parseInt(mm, 10)
+      const year = parseInt(yyyy, 10)
+      
+      if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+        return `${year}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}T${HH}:${MM}:${SS}`
+      }
+    }
+  }
+  
+  // If no pattern matches, try to parse as a JavaScript Date
+  try {
+    const date = new Date(s)
+    if (!isNaN(date.getTime())) {
+      return date.toISOString().replace('Z', '')
+    }
+  } catch (e) {
+    // Ignore parsing errors
+  }
+  
+  return null
 }
 
-function mapExcelRowToDb(row: ExcelRow): LeadsInsert {
+function mapExcelRowToDb(row: ExcelRow, organizationId?: string): LeadsInsert {
   return {
     id: String(row['Id'] ?? '').trim(),
     title: row['Title'] ? String(row['Title']) : null,
@@ -62,27 +169,27 @@ function mapExcelRowToDb(row: ExcelRow): LeadsInsert {
     private: parseBoolean(row['Private']),
     web_page: row['Web Page'] ? String(row['Web Page']) : null,
     email_opt_out: parseBoolean(row['Email Opt Out']),
-    lead_source: row['Lead Source'] ? String(row['Lead Source']) : 'Excel Import',
+    // Add required fields for the current database schema
+    status: 'Not Contacted', // Default status
+    organization_id: organizationId || null, // Link to organization
+    lead_source: 'Excel Import', // Mark as imported from Excel
+    created_at: new Date().toISOString(), // Explicit creation timestamp
   }
 }
 
 export default function ImportLeads() {
   const { data: profile } = useProfile()
+  const navigate = useNavigate()
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [selectedCrm, setSelectedCrm] = useState('')
   const [previewData, setPreviewData] = useState<ExcelRow[] | null>(null)
   const [isImporting, setIsImporting] = useState(false)
-  const [isCancelled, setIsCancelled] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (file) {
       setSelectedFile(file)
-      // Reset state when new file is selected
-      setIsCancelled(false)
-      setMessage(null)
-      setPreviewData(null)
     }
   }
 
@@ -91,10 +198,6 @@ export default function ImportLeads() {
     const file = event.dataTransfer.files[0]
     if (file) {
       setSelectedFile(file)
-      // Reset state when new file is dropped
-      setIsCancelled(false)
-      setMessage(null)
-      setPreviewData(null)
     }
   }
 
@@ -106,17 +209,101 @@ export default function ImportLeads() {
     setSelectedCrm(event.target.value)
   }
 
-  const handleCancel = () => {
-    if (isImporting) {
-      setIsCancelled(true)
-      setIsImporting(false)
-      setMessage('Import cancelled by user')
-    } else {
-      // Reset state for fresh start
-      setIsCancelled(false)
-      setMessage(null)
-      setPreviewData(null)
-    }
+  const showSuccessPopup = (importedCount: number) => {
+    Swal.fire({
+      title: 'Import Successful!',
+      html: `
+        <div class="text-center">
+          <div class="mb-4">
+            <i class="fas fa-check-circle text-success text-6xl"></i>
+          </div>
+          <p class="text-lg text-neutral-700 mb-2">
+            Successfully imported <strong class="text-primary">${importedCount}</strong> leads
+          </p>
+          <p class="text-sm text-neutral-500">
+            Your leads have been added to the system and are ready for management.
+          </p>
+        </div>
+      `,
+      icon: 'success',
+      confirmButtonText: 'View Leads',
+      confirmButtonColor: '#2d65bc',
+      showCancelButton: true,
+      cancelButtonText: 'Import More',
+      cancelButtonColor: '#6b7280',
+      customClass: {
+        popup: 'rounded-lg',
+        confirmButton: 'px-6 py-2 rounded-md font-medium',
+        cancelButton: 'px-6 py-2 rounded-md font-medium'
+      },
+      buttonsStyling: false,
+      allowOutsideClick: false,
+      allowEscapeKey: false
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Navigate to leads page
+        navigate('/leads')
+      } else if (result.dismiss === Swal.DismissReason.cancel) {
+        // Reset form for new import
+        setSelectedFile(null)
+        setPreviewData(null)
+        setMessage(null)
+        // Clear file input
+        const fileInput = document.getElementById('file-input') as HTMLInputElement
+        if (fileInput) fileInput.value = ''
+      }
+    })
+  }
+
+  const showErrorPopup = (errorMessage: string) => {
+    Swal.fire({
+      title: 'Import Failed',
+      html: `
+        <div class="text-center">
+          <div class="mb-4">
+            <i class="fas fa-exclamation-triangle text-error text-6xl"></i>
+          </div>
+          <p class="text-lg text-neutral-700 mb-2">
+            Import could not be completed
+          </p>
+          <div class="bg-error-light border border-error rounded-md p-3 mb-4">
+            <p class="text-sm text-error font-medium">
+              ${errorMessage}
+            </p>
+          </div>
+          <p class="text-sm text-neutral-500">
+            Please check your file format and try again.
+          </p>
+        </div>
+      `,
+      icon: 'error',
+      confirmButtonText: 'Try Again',
+      confirmButtonColor: '#d3322f',
+      showCancelButton: true,
+      cancelButtonText: 'Cancel',
+      cancelButtonColor: '#6b7280',
+      customClass: {
+        popup: 'rounded-lg',
+        confirmButton: 'px-6 py-2 rounded-md font-medium',
+        cancelButton: 'px-6 py-2 rounded-md font-medium'
+      },
+      buttonsStyling: false,
+      allowOutsideClick: false,
+      allowEscapeKey: false
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Reset form for retry
+        setSelectedFile(null)
+        setPreviewData(null)
+        setMessage(null)
+        // Clear file input
+        const fileInput = document.getElementById('file-input') as HTMLInputElement
+        if (fileInput) fileInput.value = ''
+      } else if (result.dismiss === Swal.DismissReason.cancel) {
+        // Navigate back to leads page
+        navigate('/leads')
+      }
+    })
   }
 
   const handleDownloadSample = () => {
@@ -143,8 +330,7 @@ export default function ImportLeads() {
         'Priority': 'Normal',
         'Private': 'FALSE',
         'Web Page': 'www.matta.au',
-        'Email Opt Out': '1',
-        'Lead Source': 'Excel Import'
+        'Email Opt Out': '1'
       },
       {
         'Id': 'zcrm_9398239832939',
@@ -167,8 +353,7 @@ export default function ImportLeads() {
         'Priority': 'High',
         'Private': 'TRUE',
         'Web Page': 'www.agentk.com',
-        'Email Opt Out': '0',
-        'Lead Source': 'Excel Import'
+        'Email Opt Out': '0'
       },
       {
         'Id': 'zcrm_9398239832940',
@@ -191,8 +376,7 @@ export default function ImportLeads() {
         'Priority': 'Urgent',
         'Private': 'FALSE',
         'Web Page': 'http://www.ralderton.co',
-        'Email Opt Out': '1',
-        'Lead Source': 'Excel Import'
+        'Email Opt Out': '1'
       }
     ]
 
@@ -231,53 +415,43 @@ export default function ImportLeads() {
 
   const handleImport = async () => {
     setMessage(null)
-    setIsCancelled(false)
     if (!selectedFile) {
       setMessage('Please select a file first.')
       return
     }
+    
     setIsImporting(true)
     try {
       const rows = await parseSelectedFile()
       if (rows.length === 0) {
-        setMessage('No rows found in the file.')
         setIsImporting(false)
+        showErrorPopup('No rows found in the file. Please check your Excel file and try again.')
         return
       }
       
-      // Check if cancelled during parsing
-      if (isCancelled) {
-        setMessage('Import cancelled by user')
-        setIsImporting(false)
-        return
-      }
+      // Get organization ID from profile
+      const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id || undefined
       
       const mapped: LeadsInsert[] = rows
-        .map(mapExcelRowToDb)
+        .map(row => mapExcelRowToDb(row, organizationId))
         .filter((r) => r.id && r.id.length > 0)
 
-      // Check if cancelled during mapping
-      if (isCancelled) {
-        setMessage('Import cancelled by user')
+      if (mapped.length === 0) {
         setIsImporting(false)
+        showErrorPopup('No valid records found to import. Please check your data format.')
         return
       }
 
-      const { error } = await supabase
+      const { data: insertData, error } = await supabase
         .from('leads')
         .upsert(mapped, { onConflict: 'id' })
-
-      // Check if cancelled during database operation
-      if (isCancelled) {
-        setMessage('Import cancelled by user')
-        setIsImporting(false)
-        return
-      }
+        .select()
 
       if (error) {
-        setMessage(`Import failed: ${error.message}`)
+        setIsImporting(false)
+        showErrorPopup(`Database error: ${error.message}`)
       } else {
-        setMessage(`Imported ${mapped.length} rows successfully.`)
+        setIsImporting(false)
         
         // Send notification for bulk import
         if (profile && mapped.length > 0) {
@@ -290,12 +464,14 @@ export default function ImportLeads() {
             })
           }
         }
+        
+        // Show success popup
+        showSuccessPopup(mapped.length)
       }
     } catch (e) {
       const err = e as Error
-      setMessage(`Import failed: ${err.message}`)
-    } finally {
       setIsImporting(false)
+      showErrorPopup(`Import failed: ${err.message}`)
     }
   }
 
@@ -333,7 +509,7 @@ export default function ImportLeads() {
           >
             <p className="text-theme-secondary mb-4">Drag and drop your file here.</p>
             <div className="text-neutral-400 text-sm mb-4">- or -</div>
-            <button className="bg-primary text-white px-6 py-2 rounded-md hover:bg-primary-dark transition-colors cursor-pointer">
+            <button className="bg-primary text-white px-6 py-2 rounded-md hover:bg-primary-dark transition-colors">
               Browse
             </button>
             <input
@@ -427,16 +603,12 @@ export default function ImportLeads() {
 
       {/* Footer */}
       <div className="flex justify-end gap-4 mt-8 max-w-6xl mx-auto">
-        <button 
-          onClick={handleCancel}
-          disabled={!isImporting && !message}
-          className="px-6 py-2 border border-neutral-300 text-theme-secondary rounded-md hover:bg-theme transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-        >
-          {isImporting ? 'Cancel' : message ? 'Reset' : 'Cancel'}
+        <button className="px-6 py-2 border border-neutral-300 text-theme-secondary rounded-md hover:bg-theme transition-colors">
+          Cancel
         </button>
         <div className="flex items-center gap-4">
           <button 
-            className="px-6 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700 transition-colors cursor-pointer"
+            className="px-6 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700 transition-colors"
             onClick={async () => { await parseSelectedFile() }}
             disabled={!selectedFile}
           >
@@ -449,7 +621,6 @@ export default function ImportLeads() {
           >
             {isImporting ? 'Importing...' : 'Import'}
           </button>
-          {message && <span className="text-sm text-theme-secondary">{message}</span>}
         </div>
       </div>
     </div>
