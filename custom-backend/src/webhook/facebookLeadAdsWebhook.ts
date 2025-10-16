@@ -370,17 +370,27 @@ export class FacebookLeadAdsWebhook {
       try {
         console.log(`🔍 Fetching form name for form ID: ${leadData.form_id}`);
         const formResponse = await fetch(`https://graph.facebook.com/v23.0/${leadData.form_id}?fields=name&access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
-        const formData = await formResponse.json();
         
-        if (formData.error) {
-          console.error('❌ Error fetching form name:', formData.error);
-        } else if (formData.name) {
-          formName = formData.name;
-          console.log(`📋 Form name found: ${formName}`);
+        if (!formResponse.ok) {
+          console.error('❌ HTTP error fetching form name:', formResponse.status, formResponse.statusText);
+        } else {
+          const formData = await formResponse.json();
+          console.log('📋 Form API response:', JSON.stringify(formData));
+          
+          if (formData.error) {
+            console.error('❌ Facebook API error fetching form name:', formData.error);
+          } else if (formData.name) {
+            formName = formData.name;
+            console.log(`✅ Form name found: ${formName}`);
+          } else {
+            console.log('⚠️ No name field in form response:', formData);
+          }
         }
       } catch (error) {
         console.error('❌ Error fetching form name:', error);
       }
+    } else {
+      console.log('⚠️ Cannot fetch form name - missing form_id or PAGE_ACCESS_TOKEN');
     }
     
     // Determine organization_id if not provided
