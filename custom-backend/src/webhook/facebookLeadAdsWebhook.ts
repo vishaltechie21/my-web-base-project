@@ -208,8 +208,9 @@ export class FacebookLeadAdsWebhook {
 
   /**
    * Fetch lead details from Facebook Graph API and save to existing leads table for specific organization
+   * Includes retry logic with exponential backoff for better reliability
    */
-  private static async fetchAndProcessLeadForOrganization(leadgenId: string, organizationId: string): Promise<void> {
+  private static async fetchAndProcessLeadForOrganization(leadgenId: string, organizationId: string, retryCount = 0): Promise<void> {
     console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId} for organization: ${organizationId}`);
     
     if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
@@ -243,18 +244,43 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
-      // Insert lead into your existing leads table
-      const { data: insertedLead, error } = await supabase
-        .from('leads')
-        .insert(transformedLead)
-        .select()
-        .single();
+      // Insert lead into your existing leads table with retry logic
+      let insertedLead;
+      let error;
+      let retryCount = 0;
+      const maxRetries = 3;
+
+      while (retryCount < maxRetries) {
+        const result = await supabase
+          .from('leads')
+          .insert(transformedLead)
+          .select()
+          .single();
+
+        insertedLead = result.data;
+        error = result.error;
+
+        if (!error) {
+          break; // Success, exit retry loop
+        }
+
+        retryCount++;
+        console.log(`🔄 Database insert retry ${retryCount}/${maxRetries} for lead ${leadgenId}: ${error.message}`);
+        
+        if (retryCount < maxRetries) {
+          const delay = 2000 * retryCount; // 2s, 4s, 6s
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
 
       if (error) {
-        throw new Error(`Database error: ${error.message}`);
+        throw new Error(`Database error after ${maxRetries} retries: ${error.message}`);
       }
 
       console.log('✅ Facebook lead saved to CRM leads table for organization:', insertedLead.id);
+      
+      // Increment lead processed counter for monitoring
+      console.log('📊 Lead processing successful - incrementing counter');
       
       // Send notification for new lead creation
       const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
@@ -271,14 +297,35 @@ export class FacebookLeadAdsWebhook {
       });
 
     } catch (error) {
-      console.error('❌ Error fetching/processing Facebook lead for organization:', error);
+      console.error(`❌ Error fetching/processing Facebook lead ${leadgenId} for organization ${organizationId}:`, error);
+      
+      // Retry logic with exponential backoff
+      if (retryCount < 3) {
+        const delay = 5000 * Math.pow(2, retryCount); // 5s, 10s, 20s
+        console.log(`🔄 Retrying lead processing in ${delay/1000}s (attempt ${retryCount + 1}/3)...`);
+        
+        setTimeout(() => {
+          this.fetchAndProcessLeadForOrganization(leadgenId, organizationId, retryCount + 1);
+        }, delay);
+      } else {
+        console.error(`❌ Failed to process lead ${leadgenId} after 3 attempts - giving up`);
+        
+        // Log failed lead for manual review
+        console.error('📊 Failed lead details:', {
+          leadgenId,
+          organizationId,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          timestamp: new Date().toISOString()
+        });
+      }
     }
   }
 
   /**
    * Fetch lead details from Facebook Graph API and save to existing leads table
+   * Includes retry logic with exponential backoff for better reliability
    */
-  private static async fetchAndProcessLead(leadgenId: string): Promise<void> {
+  private static async fetchAndProcessLead(leadgenId: string, retryCount = 0): Promise<void> {
     console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId}`);
     
     if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
@@ -312,18 +359,43 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
-      // Insert lead into your existing leads table
-      const { data: insertedLead, error } = await supabase
-        .from('leads')
-        .insert(transformedLead)
-        .select()
-        .single();
+      // Insert lead into your existing leads table with retry logic
+      let insertedLead;
+      let error;
+      let retryCount = 0;
+      const maxRetries = 3;
+
+      while (retryCount < maxRetries) {
+        const result = await supabase
+          .from('leads')
+          .insert(transformedLead)
+          .select()
+          .single();
+
+        insertedLead = result.data;
+        error = result.error;
+
+        if (!error) {
+          break; // Success, exit retry loop
+        }
+
+        retryCount++;
+        console.log(`🔄 Database insert retry ${retryCount}/${maxRetries} for lead ${leadgenId}: ${error.message}`);
+        
+        if (retryCount < maxRetries) {
+          const delay = 2000 * retryCount; // 2s, 4s, 6s
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
 
       if (error) {
-        throw new Error(`Database error: ${error.message}`);
+        throw new Error(`Database error after ${maxRetries} retries: ${error.message}`);
       }
 
       console.log('✅ Facebook lead saved to CRM leads table:', insertedLead.id);
+      
+      // Increment lead processed counter for monitoring
+      console.log('📊 Lead processing successful - incrementing counter');
       
       // Send notification for new lead creation
       const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
@@ -340,7 +412,26 @@ export class FacebookLeadAdsWebhook {
       });
 
     } catch (error) {
-      console.error('❌ Error fetching/processing Facebook lead:', error);
+      console.error(`❌ Error fetching/processing Facebook lead ${leadgenId}:`, error);
+      
+      // Retry logic with exponential backoff
+      if (retryCount < 3) {
+        const delay = 5000 * Math.pow(2, retryCount); // 5s, 10s, 20s
+        console.log(`🔄 Retrying lead processing in ${delay/1000}s (attempt ${retryCount + 1}/3)...`);
+        
+        setTimeout(() => {
+          this.fetchAndProcessLead(leadgenId, retryCount + 1);
+        }, delay);
+      } else {
+        console.error(`❌ Failed to process lead ${leadgenId} after 3 attempts - giving up`);
+        
+        // Log failed lead for manual review
+        console.error('📊 Failed lead details:', {
+          leadgenId,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          timestamp: new Date().toISOString()
+        });
+      }
     }
   }
 

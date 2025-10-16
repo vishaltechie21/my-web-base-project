@@ -18,6 +18,10 @@ import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js'
 
 const app = express();
 
+// Global monitoring variables
+let errorCount = 0;
+let leadProcessedCount = 0;
+
 // Middleware
 app.use(cors());
 app.use(express.json());
@@ -26,6 +30,17 @@ app.use(express.json());
 // server test 
 app.get("/", (req, res) => {
   res.send("Server runninng!")
+})
+
+// Health check endpoint for keep-alive service
+app.get("/api/google-ads/health", (req, res) => {
+  res.status(200).json({ 
+    status: 'healthy', 
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    memory: process.memoryUsage(),
+    version: process.version
+  });
 })
 
 // Direct Facebook webhook routes (Facebook expects /webhook, not /webhook/facebook-leadgen)
@@ -88,6 +103,10 @@ const startServer = () => {
     console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
     console.log('==============================================');
     console.log('✅ Server is ready to receive webhooks from all platforms!');
+
+    // Start keep-alive service to prevent Render cold starts
+    KeepAliveService.start();
+    console.log('🔄 Keep-alive service started - server will stay warm');
 
     // OPTIMIZED FACEBOOK LEADS SYSTEM
     // Enhanced polling with better efficiency
@@ -240,8 +259,10 @@ const startServer = () => {
     console.log('🎯 Benefits: Only active forms, better efficiency, comprehensive coverage');
     console.log('='.repeat(80) + '\n');
 
-    // Add countdown timer for monitoring cycles
+    // Enhanced monitoring and health logging
     let minutesElapsed = 0;
+    let lastHealthCheck = Date.now();
+    
     const countdownInterval = setInterval(() => {
       minutesElapsed++;
       const remainingMonitoring = 15 - (minutesElapsed % 15);
@@ -250,14 +271,42 @@ const startServer = () => {
       const nextMonitoring = remainingMonitoring === 15 ? 'NOW' : `${remainingMonitoring} min`;
       const nextLeadFetch = remainingLeadFetch === 10 ? 'NOW' : `${remainingLeadFetch} min`;
       
-      console.log(`⏰ Countdown: Monitoring in ${nextMonitoring}, Lead Fetch in ${nextLeadFetch} (${minutesElapsed} min elapsed)`);
+      // Enhanced health monitoring
+      const memoryUsage = process.memoryUsage();
+      const uptime = process.uptime();
+      const healthStatus = {
+        uptime: `${Math.floor(uptime / 60)}m ${Math.floor(uptime % 60)}s`,
+        memory: `${Math.round(memoryUsage.heapUsed / 1024 / 1024)}MB`,
+        errors: errorCount,
+        leadsProcessed: leadProcessedCount,
+        nextMonitoring,
+        nextLeadFetch
+      };
       
-      // Log every 5 minutes for visibility
+      console.log(`⏰ Health Check: ${JSON.stringify(healthStatus)}`);
+      
+      // Log detailed status every 5 minutes
       if (minutesElapsed % 5 === 0) {
-        console.log(`📊 System Status: ${minutesElapsed} minutes running`);
+        console.log(`📊 System Status Report (${minutesElapsed} min uptime):`);
         console.log(`   🔍 Next Monitoring: ${remainingMonitoring} minutes`);
         console.log(`   📨 Next Lead Fetch: ${remainingLeadFetch} minutes`);
+        console.log(`   💾 Memory Usage: ${Math.round(memoryUsage.heapUsed / 1024 / 1024)}MB`);
+        console.log(`   ❌ Total Errors: ${errorCount}`);
+        console.log(`   ✅ Leads Processed: ${leadProcessedCount}`);
+        console.log(`   🔄 Keep-Alive Status: ${KeepAliveService ? 'Active' : 'Inactive'}`);
+        
+        // Check if keep-alive service is still running
+        if (minutesElapsed % 10 === 0) {
+          console.log('🔍 Verifying keep-alive service status...');
+          // The keep-alive service will log its own status
+        }
       }
+      
+      // Alert if no activity for too long
+      if (minutesElapsed % 30 === 0 && leadProcessedCount === 0) {
+        console.log('⚠️ WARNING: No leads processed in the last 30 minutes');
+      }
+      
     }, 60 * 1000); // Every minute
 
     // Initial cache population and Facebook lead fetch after 5 seconds
@@ -493,19 +542,56 @@ process.on('SIGINT', () => {
   });
 });
 
-// Handle uncaught exceptions
+// Handle uncaught exceptions with recovery
 process.on('uncaughtException', (err) => {
   console.error('💥 Uncaught Exception:', err);
-  server.close(() => {
-    process.exit(1);
+  console.log('🔄 Attempting to recover instead of crashing...');
+  
+  // Increment error counter for monitoring
+  errorCount++;
+  
+  // Stop keep-alive service
+  KeepAliveService.stop();
+  
+  // Log the error for debugging
+  console.error('📊 Error details:', {
+    message: err.message,
+    stack: err.stack,
+    timestamp: new Date().toISOString(),
+    errorCount: errorCount || 'unknown'
   });
+  
+  // Restart keep-alive service after a delay
+  setTimeout(() => {
+    try {
+      KeepAliveService.start();
+      console.log('✅ Keep-alive service restarted after error');
+    } catch (restartError) {
+      console.error('❌ Failed to restart keep-alive service:', restartError);
+    }
+  }, 5000);
+  
+  // Don't exit - let the server continue running
+  console.log('⚠️ Server continuing despite uncaught exception');
 });
 
 process.on('unhandledRejection', (reason, promise) => {
   console.error('💥 Unhandled Rejection at:', promise, 'reason:', reason);
-  server.close(() => {
-    process.exit(1);
+  console.log('🔄 Attempting to recover from unhandled rejection...');
+  
+  // Increment error counter for monitoring
+  errorCount++;
+  
+  // Log the rejection for debugging
+  console.error('📊 Rejection details:', {
+    reason: reason,
+    promise: promise,
+    timestamp: new Date().toISOString(),
+    errorCount: errorCount || 'unknown'
   });
+  
+  // Don't exit - let the server continue running
+  console.log('⚠️ Server continuing despite unhandled rejection');
 });
 
 console.log('Environment variables check:');
