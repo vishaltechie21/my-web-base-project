@@ -41,7 +41,7 @@ export class NotificationService {
   private static async triggerPushNotification(notification: Notification): Promise<void> {
     try {
       // Call both webhook endpoints to ensure email notifications work
-      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-zg9w.onrender.com';
+      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-7iwd.onrender.com';
       const webhookUrls = [
         `${backendUrl}/webhook/notification/process`,
       ];

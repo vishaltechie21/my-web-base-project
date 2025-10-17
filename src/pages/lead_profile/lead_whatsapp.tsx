@@ -119,7 +119,7 @@ export default function LeadWhatsapp() {
         if (editableTemplate.trim()) {
             setLoading(true)
             try {
-                const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-zg9w.onrender.com';
+                const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-7iwd.onrender.com';
                 const response = await axios.post(`${backendUrl}/api/whatsapp/send`, {
                     phoneNumber: phoneNumber,
                     message: editableTemplate
@@ -151,7 +151,7 @@ export default function LeadWhatsapp() {
         if (sessionMessage.trim()) {
             setLoading(true)
             try {
-                const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-zg9w.onrender.com';
+                const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-7iwd.onrender.com';
                 const response = await axios.post(`${backendUrl}/api/whatsapp/send`, {
                     phoneNumber: phoneNumber,
                     message: sessionMessage
