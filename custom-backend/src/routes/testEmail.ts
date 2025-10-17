@@ -52,7 +52,7 @@ router.get('/test-email', async (req, res) => {
     
     console.log('🧪 Test email result:', result);
     
-    res.json({
+    return res.json({
       success: true,
       message: 'Test email sent successfully',
       result,
@@ -61,7 +61,7 @@ router.get('/test-email', async (req, res) => {
 
   } catch (error) {
     console.error('🧪 EMAIL TEST ERROR:', error);
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error',
       details: error instanceof Error ? error.stack : 'No stack trace'
