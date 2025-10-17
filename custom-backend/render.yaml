@@ -26,3 +26,7 @@ services:
         value: priya.rushclickmedia@gmail.com
       - key: EMAIL_FROM_NAME
         value: RushClick CRM
+      - key: SENDGRID_API_KEY
+        value: SG.placeholder-key-replace-with-real-key
+      - key: EMAIL_SERVICE_PROVIDER
+        value: sendgrid

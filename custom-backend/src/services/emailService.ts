@@ -20,7 +20,11 @@ export class EmailService {
       auth: {
         user: process.env.SMTP_USER || 'priya.rushclickmedia@gmail.com',
         pass: process.env.SMTP_PASS || 'oqrpjaxkfxjumpzj'
-      }
+      },
+      // Add timeout and connection settings for Render
+      connectionTimeout: 10000, // 10 seconds
+      greetingTimeout: 5000,    // 5 seconds
+      socketTimeout: 10000,      // 10 seconds
     };
     
     this.initializeTransporter();
@@ -46,16 +50,26 @@ export class EmailService {
 
     try {
       console.log('🔧 Creating nodemailer transporter...');
-      this.transporter = nodemailer.createTransport(this.smtpConfig);      
+      this.transporter = nodemailer.createTransporter(this.smtpConfig);      
       
       console.log('🔧 Verifying SMTP connection...');
-      // Verify connection
-      await this.transporter.verify();
+      // Verify connection with timeout
+      const verifyPromise = this.transporter.verify();
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('SMTP verification timeout')), 15000)
+      );
+      
+      await Promise.race([verifyPromise, timeoutPromise]);
       console.log('✅ SMTP transporter verified and ready');
     } catch (error) {
       console.error('❌ SMTP verification failed:', error);
       console.error('❌ Error details:', error instanceof Error ? error.message : 'Unknown error');
-      this.transporter = null;
+      console.error('❌ This is likely due to Render blocking outbound SMTP connections');
+      console.error('❌ Consider using SendGrid or another email service provider');
+      
+      // Don't set transporter to null - let it try anyway
+      // Some hosting providers block verification but allow actual sending
+      console.log('⚠️ Keeping transporter for potential sending attempts');
     }
   }
 
@@ -99,7 +113,14 @@ export class EmailService {
       });
 
       console.log('📧 Attempting to send email...');
-      const info = await this.transporter!.sendMail(mailOptions);
+      
+      // Add timeout wrapper for sendMail
+      const sendPromise = this.transporter!.sendMail(mailOptions);
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Email sending timeout')), 30000)
+      );
+      
+      const info = await Promise.race([sendPromise, timeoutPromise]);
       
       console.log('✅ EMAIL SENT SUCCESSFULLY!');
       console.log('✅ Message ID:', info.messageId);
@@ -564,7 +585,16 @@ export class EmailService {
    * Check if email service is properly configured
    */
   isConfigured(): boolean {
-    return !!(this.smtpConfig.auth.user && this.smtpConfig.auth.pass && this.transporter);
+    // Check if we have credentials and transporter (even if verification failed)
+    const hasCredentials = !!(this.smtpConfig.auth.user && this.smtpConfig.auth.pass);
+    const hasTransporter = !!this.transporter;
+    
+    console.log('🔍 Email service configuration check:');
+    console.log('🔍 Has credentials:', hasCredentials);
+    console.log('🔍 Has transporter:', hasTransporter);
+    console.log('🔍 Overall configured:', hasCredentials && hasTransporter);
+    
+    return hasCredentials && hasTransporter;
   }
 
   /**
