@@ -1,5 +1,7 @@
 import express from 'express';
 import { sendFCMNotification } from '../config/firebase.js';
+import { emailService } from '../services/emailService.js';
+import { supabase } from '../config/database.js';
 
 const router = express.Router();
 
@@ -46,73 +48,126 @@ router.post('/process', async (req, res) => {
                           notification.channels.includes('push') && 
                           notification.type !== 'system_alert'; // Skip system alerts
     
-    if (!shouldSendPush) {
-      console.log('Skipping push notification - not required for this type/channel');
-      res.json({ 
-        success: true, 
-        message: 'Notification processed (no push required)',
-        pushSent: false
-      });
-      return;
-    }
-
-    // Get user's FCM token
-    const { createClient } = await import('@supabase/supabase-js');
-    const supabase = createClient(
-      process.env.SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!
-    );
-
-    const { data: userData, error: userError } = await supabase
-      .from('users')
-      .select('fcm_token')
-      .eq('id', notification.user_id)
-      .eq('token_active', true)
-      .not('fcm_token', 'is', null)
-      .single();
-
-    if (userError || !userData?.fcm_token) {
-      console.log('No FCM token found for user:', notification.user_id);
-      res.json({ 
-        success: true, 
-        message: 'No FCM token found',
-        pushSent: false
-      });
-      return;
-    }
-
-    // Send FCM notification
-    console.log('Sending FCM notification to token:', userData.fcm_token.substring(0, 20) + '...');
+    // Check if email notification should be sent
+    const shouldSendEmail = notification.channels && 
+                           notification.channels.includes('email');
     
-    const result = await sendFCMNotification([userData.fcm_token], {
-      title: notification.title,
-      body: notification.body,
-      data: notification.metadata || {}
-    });
+    console.log('Notification channels:', notification.channels);
+    console.log('Should send push:', shouldSendPush);
+    console.log('Should send email:', shouldSendEmail);
+    
+    let pushResult = { success: false, message: 'Not required' };
+    let emailResult = { success: false, message: 'Not required' };
 
-    console.log('FCM result:', {
-      successCount: result.successCount,
-      failureCount: result.failureCount,
-      failedTokens: result.failedTokens.length
-    });
+    // Process Push Notification
+    if (shouldSendPush) {
+      try {
+        console.log('Processing push notification...');
+        
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('fcm_token')
+          .eq('id', notification.user_id)
+          .eq('token_active', true)
+          .not('fcm_token', 'is', null)
+          .single();
+
+        if (userError || !userData?.fcm_token) {
+          console.log('No FCM token found for user:', notification.user_id);
+          pushResult = { success: false, message: 'No FCM token found' };
+        } else {
+          console.log('Sending FCM notification to token:', userData.fcm_token.substring(0, 20) + '...');
+          
+          const result = await sendFCMNotification([userData.fcm_token], {
+            title: notification.title,
+            body: notification.body,
+            data: notification.metadata || {}
+          });
+
+          console.log('FCM result:', {
+            successCount: result.successCount,
+            failureCount: result.failureCount,
+            failedTokens: result.failedTokens.length
+          });
+
+          pushResult = { 
+            success: result.successCount > 0, 
+            message: `Push sent: ${result.successCount}/${result.successCount + result.failureCount}`
+          };
+        }
+      } catch (error) {
+        console.error('Error processing push notification:', error);
+        pushResult = { success: false, message: 'Push notification failed' };
+      }
+    }
+
+    // Process Email Notification
+    if (shouldSendEmail) {
+      try {
+        console.log('Processing email notification...');
+        
+        // Get user's email from database
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('email, name')
+          .eq('id', notification.user_id)
+          .single();
+
+        if (userError || !userData?.email) {
+          console.log('No email found for user:', notification.user_id);
+          emailResult = { success: false, message: 'No email found for user' };
+        } else {
+          console.log(`Sending email notification to ${userData.email} for user ${notification.user_id}`);
+          
+          // Determine template name based on notification type
+          const templateName = getTemplateNameFromType(notification.type);
+          
+          // Send email using template
+          const result = await emailService.sendTemplateEmail(
+            userData.email,
+            getEmailSubject(notification),
+            {
+              title: notification.title,
+              body: notification.body,
+              type: notification.type,
+              priority: notification.priority,
+              metadata: notification.metadata,
+              user_name: userData.name
+            },
+            templateName
+          );
+          
+          if (result.success) {
+            console.log(`Email notification sent successfully: ${result.messageId}`);
+            emailResult = { success: true, message: `Email sent to ${userData.email}` };
+          } else {
+            console.log('Email notification failed');
+            emailResult = { success: false, message: 'Email sending failed' };
+          }
+        }
+      } catch (error) {
+        console.error('Error processing email notification:', error);
+        emailResult = { success: false, message: 'Email notification failed' };
+      }
+    }
 
     // Update notification status in database
+    const overallSuccess = pushResult.success || emailResult.success;
     await supabase
       .from('notification')
       .update({ 
-        delivery_status: result.successCount > 0 ? 'sent' : 'failed',
+        delivery_status: overallSuccess ? 'sent' : 'failed',
         sent_at: new Date().toISOString()
       })
       .eq('id', notification.id);
 
     res.json({
       success: true,
-      message: 'Push notification processed',
-      pushSent: true,
-      result: {
-        successCount: result.successCount,
-        failureCount: result.failureCount
-      }
+      message: 'Notification processed',
+      pushSent: pushResult.success,
+      emailSent: emailResult.success,
+      pushResult: pushResult,
+      emailResult: emailResult
     });
 
   } catch (error) {
@@ -135,5 +190,67 @@ router.get('/health', (req, res) => {
     timestamp: new Date().toISOString()
   });
 });
+
+/**
+ * Get template name based on notification type
+ */
+function getTemplateNameFromType(type: string): string {
+  switch (type) {
+    case 'lead_assigned':
+      return 'lead_assigned';
+    case 'lead_updated':
+      return 'lead_updated';
+    case 'lead_created':
+      return 'lead_created';
+    case 'user_created':
+      return 'user_created';
+    case 'user_approved':
+      return 'user_approved';
+    case 'permission_granted':
+      return 'user_approved'; // Use same template as user_approved
+    case 'integration_sync':
+      return 'integration_sync';
+    case 'task_reminder':
+      return 'task_reminder';
+    case 'system_alert':
+      return 'system_alert';
+    case 'message':
+      return 'default'; // Use default template for general messages
+    default:
+      return 'default';
+  }
+}
+
+/**
+ * Get email subject based on notification type
+ */
+function getEmailSubject(notification: any): string {
+  const baseSubject = notification.title || 'RushClick CRM Notification';
+  
+  switch (notification.type) {
+    case 'lead_assigned':
+      return `New Lead Assigned: ${baseSubject}`;
+    case 'lead_updated':
+      return `Lead Updated: ${baseSubject}`;
+    case 'lead_created':
+      return `New Lead Received: ${baseSubject}`;
+    case 'user_created':
+      return `New User Created: ${baseSubject}`;
+    case 'user_approved':
+      return `User Approved: ${baseSubject}`;
+    case 'permission_granted':
+      return `Permission Granted: ${baseSubject}`;
+    case 'integration_sync':
+      return `Integration Sync: ${baseSubject}`;
+    case 'task_reminder':
+      return `Task Reminder: ${baseSubject}`;
+    case 'system_alert':
+      return `System Alert: ${baseSubject}`;
+    case 'message':
+      return baseSubject;
+    default:
+      return `RushClick CRM: ${baseSubject}`;
+  }
+}
 
 export default router;

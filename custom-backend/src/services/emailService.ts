@@ -195,6 +195,217 @@ export class EmailService {
           </html>
         `;
         
+      case 'lead_created':
+        return `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>New Lead Received</title>
+          </head>
+          <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8fafc;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 20px;">
+              <div style="text-align: center; margin-bottom: 30px;">
+                <h1 style="color: #2563eb; margin: 0;">RushClick CRM</h1>
+              </div>
+              
+              <h2 style="color: #059669; margin-bottom: 20px;">New Lead Received</h2>
+              
+              <p style="color: #374151; line-height: 1.6;">Hello ${data.user_name || ''},</p>
+              <p style="color: #374151; line-height: 1.6;">You have received a new lead:</p>
+              
+              <div style="background-color: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #059669;">
+                <h3 style="color: #1f2937; margin-top: 0;">${data.title || 'New Lead'}</h3>
+                <p style="color: #374151; line-height: 1.6; margin-bottom: 0;">${data.body || 'Please check the lead details in your CRM dashboard.'}</p>
+                ${data.metadata?.lead_name ? `<p style="color: #374151; line-height: 1.6; margin: 10px 0 0 0;"><strong>Lead:</strong> ${data.metadata.lead_name}</p>` : ''}
+                ${data.metadata?.lead_source ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Source:</strong> ${data.metadata.lead_source}</p>` : ''}
+              </div>
+              
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${baseUrl}/leads" style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 500;">View Leads Dashboard</a>
+              </div>
+              
+              <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; margin-top: 30px;">
+                <p style="color: #6b7280; font-size: 14px; margin: 0;">
+                  This is an automated notification from RushClick CRM.<br>
+                  If you have any questions, please contact your administrator.
+                </p>
+              </div>
+            </div>
+          </body>
+          </html>
+        `;
+
+      case 'user_created':
+        return `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>New User Created</title>
+          </head>
+          <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8fafc;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 20px;">
+              <div style="text-align: center; margin-bottom: 30px;">
+                <h1 style="color: #2563eb; margin: 0;">RushClick CRM</h1>
+              </div>
+              
+              <h2 style="color: #7c3aed; margin-bottom: 20px;">New User Created</h2>
+              
+              <p style="color: #374151; line-height: 1.6;">Hello ${data.user_name || ''},</p>
+              <p style="color: #374151; line-height: 1.6;">A new user has been created in your organization:</p>
+              
+              <div style="background-color: #faf5ff; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #7c3aed;">
+                <h3 style="color: #1f2937; margin-top: 0;">${data.title || 'New User'}</h3>
+                <p style="color: #374151; line-height: 1.6; margin-bottom: 0;">${data.body || 'Please review the new user details in your CRM dashboard.'}</p>
+                ${data.metadata?.user_role ? `<p style="color: #374151; line-height: 1.6; margin: 10px 0 0 0;"><strong>Role:</strong> ${data.metadata.user_role}</p>` : ''}
+                ${data.metadata?.created_by ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Created by:</strong> ${data.metadata.created_by}</p>` : ''}
+              </div>
+              
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${baseUrl}/user-management" style="background-color: #7c3aed; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 500;">View User Management</a>
+              </div>
+              
+              <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; margin-top: 30px;">
+                <p style="color: #6b7280; font-size: 14px; margin: 0;">
+                  This is an automated notification from RushClick CRM.<br>
+                  If you have any questions, please contact your administrator.
+                </p>
+              </div>
+            </div>
+          </body>
+          </html>
+        `;
+
+      case 'user_approved':
+        return `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>User Approved</title>
+          </head>
+          <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8fafc;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 20px;">
+              <div style="text-align: center; margin-bottom: 30px;">
+                <h1 style="color: #2563eb; margin: 0;">RushClick CRM</h1>
+              </div>
+              
+              <h2 style="color: #059669; margin-bottom: 20px;">User Approved</h2>
+              
+              <p style="color: #374151; line-height: 1.6;">Hello ${data.user_name || ''},</p>
+              <p style="color: #374151; line-height: 1.6;">Great news! A user has been approved:</p>
+              
+              <div style="background-color: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #059669;">
+                <h3 style="color: #1f2937; margin-top: 0;">${data.title || 'User Approved'}</h3>
+                <p style="color: #374151; line-height: 1.6; margin-bottom: 0;">${data.body || 'The user can now access the CRM system.'}</p>
+                ${data.metadata?.approved_by ? `<p style="color: #374151; line-height: 1.6; margin: 10px 0 0 0;"><strong>Approved by:</strong> ${data.metadata.approved_by}</p>` : ''}
+                ${data.metadata?.user_role ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Role:</strong> ${data.metadata.user_role}</p>` : ''}
+              </div>
+              
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${baseUrl}/user-management" style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 500;">View User Management</a>
+              </div>
+              
+              <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; margin-top: 30px;">
+                <p style="color: #6b7280; font-size: 14px; margin: 0;">
+                  This is an automated notification from RushClick CRM.<br>
+                  If you have any questions, please contact your administrator.
+                </p>
+              </div>
+            </div>
+          </body>
+          </html>
+        `;
+
+      case 'integration_sync':
+        return `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Integration Sync</title>
+          </head>
+          <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8fafc;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 20px;">
+              <div style="text-align: center; margin-bottom: 30px;">
+                <h1 style="color: #2563eb; margin: 0;">RushClick CRM</h1>
+              </div>
+              
+              <h2 style="color: #ea580c; margin-bottom: 20px;">Integration Sync</h2>
+              
+              <p style="color: #374151; line-height: 1.6;">Hello ${data.user_name || ''},</p>
+              <p style="color: #374151; line-height: 1.6;">Your ad platform integration has been synchronized:</p>
+              
+              <div style="background-color: #fff7ed; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #ea580c;">
+                <h3 style="color: #1f2937; margin-top: 0;">${data.title || 'Integration Sync Complete'}</h3>
+                <p style="color: #374151; line-height: 1.6; margin-bottom: 0;">${data.body || 'Your ad platform data has been synchronized successfully.'}</p>
+                ${data.metadata?.platform ? `<p style="color: #374151; line-height: 1.6; margin: 10px 0 0 0;"><strong>Platform:</strong> ${data.metadata.platform}</p>` : ''}
+                ${data.metadata?.lead_count ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Leads Synced:</strong> ${data.metadata.lead_count}</p>` : ''}
+                ${data.metadata?.sync_time ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Sync Time:</strong> ${data.metadata.sync_time}</p>` : ''}
+              </div>
+              
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${baseUrl}/integrations" style="background-color: #ea580c; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 500;">View Integrations</a>
+              </div>
+              
+              <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; margin-top: 30px;">
+                <p style="color: #6b7280; font-size: 14px; margin: 0;">
+                  This is an automated notification from RushClick CRM.<br>
+                  If you have any questions, please contact your administrator.
+                </p>
+              </div>
+            </div>
+          </body>
+          </html>
+        `;
+
+      case 'task_reminder':
+        return `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Task Reminder</title>
+          </head>
+          <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8fafc;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 20px;">
+              <div style="text-align: center; margin-bottom: 30px;">
+                <h1 style="color: #2563eb; margin: 0;">RushClick CRM</h1>
+              </div>
+              
+              <h2 style="color: #dc2626; margin-bottom: 20px;">Task Reminder</h2>
+              
+              <p style="color: #374151; line-height: 1.6;">Hello ${data.user_name || ''},</p>
+              <p style="color: #374151; line-height: 1.6;">This is a reminder for an important task:</p>
+              
+              <div style="background-color: #fef2f2; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626;">
+                <h3 style="color: #1f2937; margin-top: 0;">${data.title || 'Task Reminder'}</h3>
+                <p style="color: #374151; line-height: 1.6; margin-bottom: 0;">${data.body || 'Please complete this task as soon as possible.'}</p>
+                ${data.metadata?.due_date ? `<p style="color: #374151; line-height: 1.6; margin: 10px 0 0 0;"><strong>Due Date:</strong> ${data.metadata.due_date}</p>` : ''}
+                ${data.metadata?.priority ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Priority:</strong> ${data.metadata.priority}</p>` : ''}
+              </div>
+              
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${baseUrl}/dashboard" style="background-color: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 500;">View Dashboard</a>
+              </div>
+              
+              <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; margin-top: 30px;">
+                <p style="color: #6b7280; font-size: 14px; margin: 0;">
+                  This is an automated notification from RushClick CRM.<br>
+                  If you have any questions, please contact your administrator.
+                </p>
+              </div>
+            </div>
+          </body>
+          </html>
+        `;
+
       case 'system_alert':
         return `
           <!DOCTYPE html>
@@ -212,11 +423,13 @@ export class EmailService {
               
               <h2 style="color: #dc2626; margin-bottom: 20px;">System Alert</h2>
               
-              <p style="color: #374151; line-height: 1.6;">Hello,</p>
+              <p style="color: #374151; line-height: 1.6;">Hello ${data.user_name || ''},</p>
               
               <div style="background-color: #fef2f2; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626;">
                 <h3 style="color: #1f2937; margin-top: 0;">${data.title || 'System Alert'}</h3>
                 <p style="color: #374151; line-height: 1.6; margin-bottom: 0;">${data.body || 'Please take appropriate action if required.'}</p>
+                ${data.metadata?.alert_type ? `<p style="color: #374151; line-height: 1.6; margin: 10px 0 0 0;"><strong>Alert Type:</strong> ${data.metadata.alert_type}</p>` : ''}
+                ${data.metadata?.severity ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Severity:</strong> ${data.metadata.severity}</p>` : ''}
               </div>
               
               <div style="text-align: center; margin: 30px 0;">
@@ -241,7 +454,7 @@ export class EmailService {
           <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>${data.title || 'Notification'}</title>
+            <title>${data.title || 'RushClick CRM Notification'}</title>
           </head>
           <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8fafc;">
             <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 20px;">
@@ -251,10 +464,17 @@ export class EmailService {
               
               <h2 style="color: #1f2937; margin-bottom: 20px;">${data.title || 'Notification'}</h2>
               
-              <p style="color: #374151; line-height: 1.6;">Hello,</p>
+              <p style="color: #374151; line-height: 1.6;">Hello ${data.user_name || ''},</p>
               
-              <div style="background-color: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0;">
+              <div style="background-color: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #2563eb;">
                 <p style="color: #374151; line-height: 1.6; margin: 0;">${data.body || 'Please check your CRM dashboard for more details.'}</p>
+                ${data.metadata && Object.keys(data.metadata).length > 0 ? `
+                  <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #e5e7eb;">
+                    ${Object.entries(data.metadata).map(([key, value]) => 
+                      `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}:</strong> ${value}</p>`
+                    ).join('')}
+                  </div>
+                ` : ''}
               </div>
               
               <div style="text-align: center; margin: 30px 0;">

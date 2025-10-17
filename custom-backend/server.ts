@@ -49,7 +49,7 @@ const server = app.listen(SERVER_CONFIG.PORT, () => {
   console.log(`Debug Config: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/debug/google-ads-config`);
   console.log(`Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
   console.log(`Test URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
-  console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
+  console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/notification/process`);
   console.log(`Email API URL: http://localhost:${SERVER_CONFIG.PORT}/api/email/status`);
   console.log('=====================================');
   console.log('✅ Server is ready to receive Google Ads webhooks!');

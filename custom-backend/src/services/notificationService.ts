@@ -37,7 +37,7 @@ export async function notifyNewLeadToOrganization(leadData: NewLeadNotificationD
       body: `You have received a new lead: ${leadData.leadName} from ${leadData.leadSource}`,
       type: 'lead_created',
       priority: 'normal',
-      channels: ['in_app', 'push'],
+      channels: ['in_app', 'push', 'email'],
       lead_id: leadData.leadId,
       organization_id: leadData.organizationId,
       action_type: 'lead_created',
@@ -86,7 +86,7 @@ export async function notifyBulkLeadImport(importData: BulkImportNotificationDat
       body: `Successfully imported ${importData.leadCount} leads into your CRM`,
       type: 'lead_created',
       priority: 'normal',
-      channels: ['in_app', 'push'],
+      channels: ['in_app', 'push', 'email'],
       organization_id: importData.organizationId,
       action_type: 'bulk_import',
       metadata: {
@@ -128,7 +128,7 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncNotificat
       body: `Successfully synced ${syncData.leadCount} leads from ${syncData.platform}`,
       type: 'integration_sync',
       priority: 'normal',
-      channels: ['in_app', 'push'],
+      channels: ['in_app', 'push', 'email'],
       organization_id: syncData.organizationId,
       action_type: 'ad_platform_sync',
       metadata: {
@@ -165,7 +165,7 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncNotificat
  */
 async function triggerNotificationWebhook(notification: any): Promise<void> {
   try {
-    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || 'http://localhost:3001/api/notifications/webhook/process';
+    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || 'http://localhost:3002/webhook/notification/process';
     
     const response = await fetch(webhookUrl, {
       method: 'POST',

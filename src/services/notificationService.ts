@@ -15,7 +15,7 @@ export class NotificationService {
         body: request.body,
         type: request.type,
         priority: request.priority || 'normal',
-        channels: request.channels || ['in_app', 'push'],
+        channels: request.channels || ['in_app', 'push', 'email'],
         send_at: request.send_at || null,
         lead_id: request.lead_id || null,
         organization_id: request.organization_id || null,
@@ -40,15 +40,30 @@ export class NotificationService {
    */
   private static async triggerPushNotification(notification: Notification): Promise<void> {
     try {
-      const response = await fetch(`https://rushclick-crm.onrender.com/webhook/notification/process`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notification })
+      // Call both webhook endpoints to ensure email notifications work
+      const webhookUrls = [
+        'http://localhost:3002/webhook/notification/process',
+      ];
+
+      const promises = webhookUrls.map(async (url) => {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ notification })
+          });
+
+          if (!response.ok) {
+            console.warn(`Failed to trigger webhook ${url}:`, await response.text());
+          } else {
+            console.log(`✅ Webhook ${url} triggered successfully`);
+          }
+        } catch (error) {
+          console.error(`Error triggering webhook ${url}:`, error);
+        }
       });
 
-      if (!response.ok) {
-        console.warn('Failed to trigger push notification:', await response.text());
-      }
+      await Promise.allSettled(promises);
     } catch (error) {
       console.error('Error triggering push notification:', error);
     }
@@ -123,7 +138,7 @@ export class NotificationService {
       body: 'This is a test push notification from RushClick CRM',
       type: 'message',
       priority: 'normal',
-      channels: ['in_app', 'push'],
+      channels: ['in_app', 'push', 'email'],
       metadata: {
         source: 'test_button',
         timestamp: Date.now()
