@@ -143,8 +143,8 @@ export class EmailService {
         name: this.fromName
       },
       subject: message.subject,
-      text: message.text,
-      html: message.html,
+      text: message.text || '',
+      html: message.html || '',
     };
 
     console.log('📧 SendGrid message:', {
