@@ -55,7 +55,7 @@ class LinkedInAdsAPI {
     // this.clientSecret = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_SECRET || '';
     this.clientId ="86natxejsim78s";
     this.clientSecret = "WPL_AP1.7ptDw34jR2VN4GPl.VF7wlA==";
-    this.redirectUri = `http://localhost:5173/integrations/linkedin-ads/callback`;
+    this.redirectUri = `https://rushclick-crm-frontend.vercel.app/integrations/linkedin-ads/callback`;
     
     // Check if required credentials are present
     if (!this.clientId || !this.clientSecret) {
