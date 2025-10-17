@@ -50,17 +50,21 @@ export class EmailService {
 
     try {
       console.log('🔧 Creating nodemailer transporter...');
-      this.transporter = nodemailer.createTransporter(this.smtpConfig);      
+      this.transporter = nodemailer.createTransport(this.smtpConfig);      
       
       console.log('🔧 Verifying SMTP connection...');
       // Verify connection with timeout
-      const verifyPromise = this.transporter.verify();
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('SMTP verification timeout')), 15000)
-      );
-      
-      await Promise.race([verifyPromise, timeoutPromise]);
-      console.log('✅ SMTP transporter verified and ready');
+      if (this.transporter) {
+        const verifyPromise = this.transporter.verify();
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('SMTP verification timeout')), 15000)
+        );
+        
+        await Promise.race([verifyPromise, timeoutPromise]);
+        console.log('✅ SMTP transporter verified and ready');
+      } else {
+        throw new Error('Transporter is null');
+      }
     } catch (error) {
       console.error('❌ SMTP verification failed:', error);
       console.error('❌ Error details:', error instanceof Error ? error.message : 'Unknown error');
