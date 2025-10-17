@@ -22,6 +22,10 @@ cp .env.development .env
 echo "📦 Installing dependencies..."
 npm ci
 
+# Link to development project
+echo "🔗 Linking to development project..."
+npm run db:link:dev
+
 # Generate TypeScript types for development
 echo "🔧 Generating TypeScript types for development..."
 npm run gen:types:dev

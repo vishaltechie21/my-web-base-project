@@ -22,6 +22,10 @@ cp .env.production .env
 echo "📦 Installing dependencies..."
 npm ci
 
+# Link to production project
+echo "🔗 Linking to production project..."
+npm run db:link:prod
+
 # Generate TypeScript types for production
 echo "🔧 Generating TypeScript types for production..."
 npm run gen:types:prod
