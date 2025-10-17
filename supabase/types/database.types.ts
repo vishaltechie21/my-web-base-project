@@ -125,54 +125,67 @@ export type Database = {
       }
       call_logs: {
         Row: {
+          agent_id: string | null
           call_duration: number | null
           call_end_time: string | null
-          call_id: string
-          call_notes: string | null
+          call_outcome: string | null
           call_start_time: string | null
           call_status: string
-          caller_number: string
+          call_type: string
+          called_number: string | null
+          caller_number: string | null
           created_at: string | null
           id: string
           lead_id: string | null
-          recipient_number: string
+          notes: string | null
+          organization_id: string
           recording_url: string | null
-          updated_at: string | null
-          user_id: string | null
+          smartflo_call_id: string
         }
         Insert: {
+          agent_id?: string | null
           call_duration?: number | null
           call_end_time?: string | null
-          call_id: string
-          call_notes?: string | null
+          call_outcome?: string | null
           call_start_time?: string | null
           call_status: string
-          caller_number: string
+          call_type: string
+          called_number?: string | null
+          caller_number?: string | null
           created_at?: string | null
           id?: string
           lead_id?: string | null
-          recipient_number: string
+          notes?: string | null
+          organization_id: string
           recording_url?: string | null
-          updated_at?: string | null
-          user_id?: string | null
+          smartflo_call_id: string
         }
         Update: {
+          agent_id?: string | null
           call_duration?: number | null
           call_end_time?: string | null
-          call_id?: string
-          call_notes?: string | null
+          call_outcome?: string | null
           call_start_time?: string | null
           call_status?: string
-          caller_number?: string
+          call_type?: string
+          called_number?: string | null
+          caller_number?: string | null
           created_at?: string | null
           id?: string
           lead_id?: string | null
-          recipient_number?: string
+          notes?: string | null
+          organization_id?: string
           recording_url?: string | null
-          updated_at?: string | null
-          user_id?: string | null
+          smartflo_call_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "call_logs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "call_logs_lead_id_fkey"
             columns: ["lead_id"]
@@ -181,8 +194,8 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "call_logs_user_id_fkey"
-            columns: ["user_id"]
+            foreignKeyName: "call_logs_organization_id_fkey"
+            columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -199,8 +212,10 @@ export type Database = {
           ad_lead_id: string | null
           ad_network: string | null
           ad_platform: string | null
+          advertised_phone_number: string | null
           area_in_yards: string | null
           assigned_to: string | null
+          call_count: number | null
           city: string | null
           company: string | null
           country: string | null
@@ -215,6 +230,7 @@ export type Database = {
           full_name: string | null
           id: string
           industry: string | null
+          last_call_time: string | null
           last_name: string | null
           lead_source: string | null
           location: string | null
@@ -250,8 +266,10 @@ export type Database = {
           ad_lead_id?: string | null
           ad_network?: string | null
           ad_platform?: string | null
+          advertised_phone_number?: string | null
           area_in_yards?: string | null
           assigned_to?: string | null
+          call_count?: number | null
           city?: string | null
           company?: string | null
           country?: string | null
@@ -266,6 +284,7 @@ export type Database = {
           full_name?: string | null
           id: string
           industry?: string | null
+          last_call_time?: string | null
           last_name?: string | null
           lead_source?: string | null
           location?: string | null
@@ -301,8 +320,10 @@ export type Database = {
           ad_lead_id?: string | null
           ad_network?: string | null
           ad_platform?: string | null
+          advertised_phone_number?: string | null
           area_in_yards?: string | null
           assigned_to?: string | null
+          call_count?: number | null
           city?: string | null
           company?: string | null
           country?: string | null
@@ -317,6 +338,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           industry?: string | null
+          last_call_time?: string | null
           last_name?: string | null
           lead_source?: string | null
           location?: string | null
@@ -420,48 +442,45 @@ export type Database = {
         }
         Relationships: []
       }
-      smartflo_config: {
+      organization_tata_tele_config: {
         Row: {
-          api_key: string
-          api_token: string
-          caller_number: string
           created_at: string | null
-          destination_type: string
-          destination_value: string
           id: string
           is_active: boolean | null
+          organization_id: string
+          smartflo_account_id: string
+          smartflo_api_key: string
+          smartflo_api_secret: string
+          smartflo_phone_number: string
           updated_at: string | null
-          user_id: string | null
         }
         Insert: {
-          api_key: string
-          api_token: string
-          caller_number: string
           created_at?: string | null
-          destination_type: string
-          destination_value: string
           id?: string
           is_active?: boolean | null
+          organization_id: string
+          smartflo_account_id: string
+          smartflo_api_key: string
+          smartflo_api_secret: string
+          smartflo_phone_number: string
           updated_at?: string | null
-          user_id?: string | null
         }
         Update: {
-          api_key?: string
-          api_token?: string
-          caller_number?: string
           created_at?: string | null
-          destination_type?: string
-          destination_value?: string
           id?: string
           is_active?: boolean | null
+          organization_id?: string
+          smartflo_account_id?: string
+          smartflo_api_key?: string
+          smartflo_api_secret?: string
+          smartflo_phone_number?: string
           updated_at?: string | null
-          user_id?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "smartflo_config_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
+            foreignKeyName: "organization_tata_tele_config_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -470,10 +489,13 @@ export type Database = {
       users: {
         Row: {
           created_at: string
+          current_call_id: string | null
           device_type: string | null
           email: string
           fcm_token: string | null
           id: string
+          is_available_for_calls: boolean | null
+          last_seen: string | null
           last_token_refresh: string | null
           name: string
           organization_id: string | null
@@ -481,6 +503,8 @@ export type Database = {
           parent_id: string | null
           password_hash: string | null
           permissions: string[] | null
+          phone: string | null
+          preferences: Json | null
           role: Database["public"]["Enums"]["crm_role"]
           status: Database["public"]["Enums"]["crm_user_status"]
           token_active: boolean | null
@@ -489,10 +513,13 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          current_call_id?: string | null
           device_type?: string | null
           email: string
           fcm_token?: string | null
           id?: string
+          is_available_for_calls?: boolean | null
+          last_seen?: string | null
           last_token_refresh?: string | null
           name: string
           organization_id?: string | null
@@ -500,6 +527,8 @@ export type Database = {
           parent_id?: string | null
           password_hash?: string | null
           permissions?: string[] | null
+          phone?: string | null
+          preferences?: Json | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
           token_active?: boolean | null
@@ -508,10 +537,13 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          current_call_id?: string | null
           device_type?: string | null
           email?: string
           fcm_token?: string | null
           id?: string
+          is_available_for_calls?: boolean | null
+          last_seen?: string | null
           last_token_refresh?: string | null
           name?: string
           organization_id?: string | null
@@ -519,6 +551,8 @@ export type Database = {
           parent_id?: string | null
           password_hash?: string | null
           permissions?: string[] | null
+          phone?: string | null
+          preferences?: Json | null
           role?: Database["public"]["Enums"]["crm_role"]
           status?: Database["public"]["Enums"]["crm_user_status"]
           token_active?: boolean | null
