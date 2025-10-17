@@ -14,6 +14,7 @@ import whatsappRoutes from './src/routes/whatsapp.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
+import testEmailRoutes from './src/routes/testEmail.js';
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
+app.use('/api', testEmailRoutes);
 
 // Start server with proper shutdown handling
 const server = app.listen(SERVER_CONFIG.PORT, () => {

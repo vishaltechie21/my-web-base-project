@@ -27,26 +27,34 @@ export class EmailService {
   }
 
   private async initializeTransporter() {
+    console.log('🔧 EMAIL SERVICE INITIALIZATION STARTED');
     console.log('🔧 Email Service Configuration:');
     console.log('📧 SMTP Host:', this.smtpConfig.host);
     console.log('📧 SMTP Port:', this.smtpConfig.port);
     console.log('📧 SMTP User:', this.smtpConfig.auth.user);
+    console.log('📧 SMTP Pass:', this.smtpConfig.auth.pass ? 'SET' : 'NOT SET');
     console.log('📧 SMTP Secure:', this.smtpConfig.secure);
     console.log('📧 From Email:', this.fromEmail);
     console.log('📧 From Name:', this.fromName);
 
     if (!this.smtpConfig.auth.user || !this.smtpConfig.auth.pass) {
       console.warn('⚠️ SMTP credentials not configured. Set SMTP_USER and SMTP_PASS environment variables.');
+      console.warn('⚠️ SMTP User missing:', !this.smtpConfig.auth.user);
+      console.warn('⚠️ SMTP Pass missing:', !this.smtpConfig.auth.pass);
       return;
     }
 
     try {
-        this.transporter = nodemailer.createTransport(this.smtpConfig);      
+      console.log('🔧 Creating nodemailer transporter...');
+      this.transporter = nodemailer.createTransport(this.smtpConfig);      
+      
+      console.log('🔧 Verifying SMTP connection...');
       // Verify connection
       await this.transporter.verify();
       console.log('✅ SMTP transporter verified and ready');
     } catch (error) {
       console.error('❌ SMTP verification failed:', error);
+      console.error('❌ Error details:', error instanceof Error ? error.message : 'Unknown error');
       this.transporter = null;
     }
   }
@@ -56,10 +64,19 @@ export class EmailService {
    */
   async sendEmail(message: EmailMessage): Promise<EmailResponse> {
     try {
+      console.log('📧 EMAIL SERVICE: sendEmail called');
+      console.log('📧 Message to:', message.to);
+      console.log('📧 Message subject:', message.subject);
+      
       if (!this.isConfigured()) {
+        console.error('❌ EMAIL SERVICE: Not configured!');
+        console.error('❌ SMTP User:', this.smtpConfig.auth.user);
+        console.error('❌ SMTP Pass:', this.smtpConfig.auth.pass ? 'SET' : 'NOT SET');
+        console.error('❌ Transporter:', this.transporter ? 'INITIALIZED' : 'NULL');
         throw new Error('Email service not configured. Please set SMTP_USER and SMTP_PASS environment variables.');
       }
 
+      console.log('✅ EMAIL SERVICE: Configuration verified');
       console.log('📤 Sending email to:', message.to);
       console.log('📧 Subject:', message.subject);
 
@@ -72,9 +89,21 @@ export class EmailService {
         attachments: message.attachments
       };
 
+      console.log('📧 Mail options:', {
+        from: mailOptions.from,
+        to: mailOptions.to,
+        subject: mailOptions.subject,
+        hasText: !!mailOptions.text,
+        hasHtml: !!mailOptions.html,
+        attachmentsCount: mailOptions.attachments?.length || 0
+      });
+
+      console.log('📧 Attempting to send email...');
       const info = await this.transporter!.sendMail(mailOptions);
       
-      console.log('✅ Email sent successfully:', info.messageId);
+      console.log('✅ EMAIL SENT SUCCESSFULLY!');
+      console.log('✅ Message ID:', info.messageId);
+      console.log('✅ Response:', info.response);
       
       return {
         success: true,
@@ -83,7 +112,11 @@ export class EmailService {
       };
 
     } catch (error: any) {
-      console.error('❌ Error sending email:', error);
+      console.error('❌ EMAIL SERVICE ERROR:', error);
+      console.error('❌ Error message:', error.message);
+      console.error('❌ Error code:', error.code);
+      console.error('❌ Error response:', error.response);
+      console.error('❌ Error stack:', error.stack);
       throw new Error(`Failed to send email: ${error.message}`);
     }
   }
@@ -97,15 +130,32 @@ export class EmailService {
     templateData: Record<string, any>,
     templateName: string = 'default'
   ): Promise<EmailResponse> {
-    const html = this.generateEmailTemplate(templateName, templateData);
-    const text = this.generateTextFromHtml(html);
+    console.log('📧 EMAIL SERVICE: sendTemplateEmail called');
+    console.log('📧 To:', to);
+    console.log('📧 Subject:', subject);
+    console.log('📧 Template name:', templateName);
+    console.log('📧 Template data:', JSON.stringify(templateData, null, 2));
+    
+    try {
+      const html = this.generateEmailTemplate(templateName, templateData);
+      const text = this.generateTextFromHtml(html);
+      
+      console.log('📧 Generated HTML length:', html.length);
+      console.log('📧 Generated text length:', text.length);
 
-    return await this.sendEmail({
-      to,
-      subject,
-      html,
-      text
-    });
+      const result = await this.sendEmail({
+        to,
+        subject,
+        html,
+        text
+      });
+      
+      console.log('📧 EMAIL SERVICE: sendTemplateEmail result:', result);
+      return result;
+    } catch (error) {
+      console.error('📧 EMAIL SERVICE: sendTemplateEmail error:', error);
+      throw error;
+    }
   }
 
   /**

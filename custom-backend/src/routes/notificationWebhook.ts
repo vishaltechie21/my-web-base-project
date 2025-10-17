@@ -104,25 +104,37 @@ router.post('/process', async (req, res) => {
     // Process Email Notification
     if (shouldSendEmail) {
       try {
-        console.log('Processing email notification...');
+        console.log('📧 EMAIL PROCESSING STARTED');
+        console.log('📧 Notification ID:', notification.id);
+        console.log('📧 User ID:', notification.user_id);
+        console.log('📧 Channels:', notification.channels);
         
         // Get user's email from database
+        console.log('📧 Fetching user data from database...');
         const { data: userData, error: userError } = await supabase
           .from('users')
           .select('email, name')
           .eq('id', notification.user_id)
           .single();
 
+        console.log('📧 Database query result:', { userData, userError });
+
         if (userError || !userData?.email) {
-          console.log('No email found for user:', notification.user_id);
+          console.log('❌ EMAIL FAILED: No email found for user:', notification.user_id);
+          console.log('❌ Database error:', userError);
+          console.log('❌ User data:', userData);
           emailResult = { success: false, message: 'No email found for user' };
         } else {
-          console.log(`Sending email notification to ${userData.email} for user ${notification.user_id}`);
+          console.log('✅ User email found:', userData.email);
+          console.log('✅ User name:', userData.name);
+          console.log('📧 Sending email notification to:', userData.email);
           
           // Determine template name based on notification type
           const templateName = getTemplateNameFromType(notification.type);
+          console.log('📧 Template name:', templateName);
           
           // Send email using template
+          console.log('📧 Calling emailService.sendTemplateEmail...');
           const result = await emailService.sendTemplateEmail(
             userData.email,
             getEmailSubject(notification),
@@ -137,18 +149,25 @@ router.post('/process', async (req, res) => {
             templateName
           );
           
+          console.log('📧 Email service result:', result);
+          
           if (result.success) {
-            console.log(`Email notification sent successfully: ${result.messageId}`);
+            console.log('✅ EMAIL SENT SUCCESSFULLY:', result.messageId);
             emailResult = { success: true, message: `Email sent to ${userData.email}` };
           } else {
-            console.log('Email notification failed');
+            console.log('❌ EMAIL SENDING FAILED:', result);
             emailResult = { success: false, message: 'Email sending failed' };
           }
         }
       } catch (error) {
-        console.error('Error processing email notification:', error);
+        console.error('💥 EMAIL PROCESSING ERROR:', error);
+        console.error('💥 Error stack:', error instanceof Error ? error.stack : 'No stack trace');
         emailResult = { success: false, message: 'Email notification failed' };
       }
+    } else {
+      console.log('📧 Email channel not enabled for this notification');
+      console.log('📧 Channels:', notification.channels);
+      console.log('📧 Should send email:', shouldSendEmail);
     }
 
     // Update notification status in database
