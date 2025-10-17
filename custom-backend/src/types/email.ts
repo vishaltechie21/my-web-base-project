@@ -38,6 +38,11 @@ export interface SMTPConfig {
   connectionTimeout?: number;
   greetingTimeout?: number;
   socketTimeout?: number;
+  pool?: boolean;
+  maxConnections?: number;
+  maxMessages?: number;
+  rateDelta?: number;
+  rateLimit?: number;
 }
 
 

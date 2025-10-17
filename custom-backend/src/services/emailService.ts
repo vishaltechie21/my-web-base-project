@@ -18,16 +18,21 @@ export class EmailService {
     
     this.smtpConfig = {
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port: parseInt(process.env.SMTP_PORT || '587'),
+      port: parseInt(process.env.SMTP_PORT || '465'),
       secure: process.env.SMTP_SECURE === 'true',
       auth: {
         user: process.env.SMTP_USER || 'priya.rushclickmedia@gmail.com',
         pass: process.env.SMTP_PASS || 'oqrpjaxkfxjumpzj'
       },
-      // Add timeout and connection settings for Render
-      connectionTimeout: 10000, // 10 seconds
-      greetingTimeout: 5000,    // 5 seconds
-      socketTimeout: 10000,      // 10 seconds
+      // Enhanced settings for Render hosting
+      connectionTimeout: 30000,  // 30 seconds
+      greetingTimeout: 10000,     // 10 seconds
+      socketTimeout: 30000,       // 30 seconds
+      pool: true,                 // Use connection pooling
+      maxConnections: 5,          // Max connections in pool
+      maxMessages: 100,           // Max messages per connection
+      rateDelta: 20000,           // Rate limiting
+      rateLimit: 5,               // Max 5 emails per 20 seconds
     };
     
     // Initialize email service based on provider
