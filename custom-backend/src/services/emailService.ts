@@ -2,16 +2,19 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import nodemailer, { Transporter } from 'nodemailer';
+import sgMail from '@sendgrid/mail';
 import type { EmailMessage, EmailResponse, SMTPConfig } from '../types/email.js';
 export class EmailService {
   private transporter: Transporter | null = null;
   private fromEmail: string;
   private fromName: string;
   private smtpConfig: SMTPConfig;
+  private emailProvider: string;
 
   constructor() {
     this.fromEmail = process.env.EMAIL_FROM || 'priya.rushclickmedia@gmail.com';
     this.fromName = process.env.EMAIL_FROM_NAME || 'RushClick CRM';
+    this.emailProvider = process.env.EMAIL_SERVICE_PROVIDER || 'smtp';
     
     this.smtpConfig = {
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
@@ -27,7 +30,28 @@ export class EmailService {
       socketTimeout: 10000,      // 10 seconds
     };
     
-    this.initializeTransporter();
+    // Initialize email service based on provider
+    if (this.emailProvider === 'sendgrid') {
+      this.initializeSendGrid();
+    } else {
+      this.initializeTransporter();
+    }
+  }
+
+  private initializeSendGrid() {
+    console.log('🔧 SENDGRID EMAIL SERVICE INITIALIZATION STARTED');
+    
+    const apiKey = process.env.SENDGRID_API_KEY;
+    if (!apiKey || apiKey === 'SG.placeholder-replace-with-real-sendgrid-key') {
+      console.error('❌ SendGrid API key not configured');
+      console.error('❌ Set SENDGRID_API_KEY environment variable');
+      return;
+    }
+    
+    sgMail.setApiKey(apiKey);
+    console.log('✅ SendGrid initialized successfully');
+    console.log('📧 From Email:', this.fromEmail);
+    console.log('📧 From Name:', this.fromName);
   }
 
   private async initializeTransporter() {
@@ -50,7 +74,13 @@ export class EmailService {
 
     try {
       console.log('🔧 Creating nodemailer transporter...');
-      this.transporter = nodemailer.createTransport(this.smtpConfig);      
+      this.transporter = nodemailer.createTransport(this.smtpConfig);
+      
+      if (!this.transporter) {
+        throw new Error('Failed to create transporter');
+      }
+      
+      console.log('🔧 Transporter created successfully');
       
       console.log('🔧 Verifying SMTP connection...');
       // Verify connection with timeout
@@ -74,6 +104,7 @@ export class EmailService {
       // Don't set transporter to null - let it try anyway
       // Some hosting providers block verification but allow actual sending
       console.log('⚠️ Keeping transporter for potential sending attempts');
+      // Note: transporter is NOT set to null here - it remains available
     }
   }
 
@@ -83,59 +114,15 @@ export class EmailService {
   async sendEmail(message: EmailMessage): Promise<EmailResponse> {
     try {
       console.log('📧 EMAIL SERVICE: sendEmail called');
+      console.log('📧 Provider:', this.emailProvider);
       console.log('📧 Message to:', message.to);
       console.log('📧 Message subject:', message.subject);
       
-      if (!this.isConfigured()) {
-        console.error('❌ EMAIL SERVICE: Not configured!');
-        console.error('❌ SMTP User:', this.smtpConfig.auth.user);
-        console.error('❌ SMTP Pass:', this.smtpConfig.auth.pass ? 'SET' : 'NOT SET');
-        console.error('❌ Transporter:', this.transporter ? 'INITIALIZED' : 'NULL');
-        throw new Error('Email service not configured. Please set SMTP_USER and SMTP_PASS environment variables.');
+      if (this.emailProvider === 'sendgrid') {
+        return await this.sendEmailViaSendGrid(message);
+      } else {
+        return await this.sendEmailViaSMTP(message);
       }
-
-      console.log('✅ EMAIL SERVICE: Configuration verified');
-      console.log('📤 Sending email to:', message.to);
-      console.log('📧 Subject:', message.subject);
-
-      const mailOptions = {
-        from: `"${this.fromName}" <${this.fromEmail}>`,
-        to: Array.isArray(message.to) ? message.to.join(', ') : message.to,
-        subject: message.subject,
-        text: message.text,
-        html: message.html,
-        attachments: message.attachments
-      };
-
-      console.log('📧 Mail options:', {
-        from: mailOptions.from,
-        to: mailOptions.to,
-        subject: mailOptions.subject,
-        hasText: !!mailOptions.text,
-        hasHtml: !!mailOptions.html,
-        attachmentsCount: mailOptions.attachments?.length || 0
-      });
-
-      console.log('📧 Attempting to send email...');
-      
-      // Add timeout wrapper for sendMail
-      const sendPromise = this.transporter!.sendMail(mailOptions);
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Email sending timeout')), 30000)
-      );
-      
-      const info = await Promise.race([sendPromise, timeoutPromise]);
-      
-      console.log('✅ EMAIL SENT SUCCESSFULLY!');
-      console.log('✅ Message ID:', info.messageId);
-      console.log('✅ Response:', info.response);
-      
-      return {
-        success: true,
-        messageId: info.messageId,
-        service: 'smtp'
-      };
-
     } catch (error: any) {
       console.error('❌ EMAIL SERVICE ERROR:', error);
       console.error('❌ Error message:', error.message);
@@ -144,6 +131,93 @@ export class EmailService {
       console.error('❌ Error stack:', error.stack);
       throw new Error(`Failed to send email: ${error.message}`);
     }
+  }
+
+  private async sendEmailViaSendGrid(message: EmailMessage): Promise<EmailResponse> {
+    console.log('📧 Sending email via SendGrid...');
+    
+    const msg = {
+      to: Array.isArray(message.to) ? message.to : [message.to],
+      from: {
+        email: this.fromEmail,
+        name: this.fromName
+      },
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+    };
+
+    console.log('📧 SendGrid message:', {
+      to: msg.to,
+      from: msg.from,
+      subject: msg.subject,
+      hasText: !!msg.text,
+      hasHtml: !!msg.html
+    });
+
+    const response = await sgMail.send(msg);
+    console.log('✅ EMAIL SENT VIA SENDGRID SUCCESSFULLY!');
+    console.log('✅ Response:', response[0].statusCode);
+    
+    return {
+      success: true,
+      messageId: response[0].headers['x-message-id'] || 'unknown',
+      service: 'sendgrid'
+    };
+  }
+
+  private async sendEmailViaSMTP(message: EmailMessage): Promise<EmailResponse> {
+    console.log('📧 Sending email via SMTP...');
+    
+    if (!this.isConfigured()) {
+      console.error('❌ EMAIL SERVICE: Not configured!');
+      console.error('❌ SMTP User:', this.smtpConfig.auth.user);
+      console.error('❌ SMTP Pass:', this.smtpConfig.auth.pass ? 'SET' : 'NOT SET');
+      console.error('❌ Transporter:', this.transporter ? 'INITIALIZED' : 'NULL');
+      throw new Error('Email service not configured. Please set SMTP_USER and SMTP_PASS environment variables.');
+    }
+
+    console.log('✅ EMAIL SERVICE: Configuration verified');
+    console.log('📤 Sending email to:', message.to);
+    console.log('📧 Subject:', message.subject);
+
+    const mailOptions = {
+      from: `"${this.fromName}" <${this.fromEmail}>`,
+      to: Array.isArray(message.to) ? message.to.join(', ') : message.to,
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      attachments: message.attachments
+    };
+
+    console.log('📧 Mail options:', {
+      from: mailOptions.from,
+      to: mailOptions.to,
+      subject: mailOptions.subject,
+      hasText: !!mailOptions.text,
+      hasHtml: !!mailOptions.html,
+      attachmentsCount: mailOptions.attachments?.length || 0
+    });
+
+    console.log('📧 Attempting to send email...');
+    
+    // Add timeout wrapper for sendMail
+    const sendPromise = this.transporter!.sendMail(mailOptions);
+    const timeoutPromise = new Promise((_, reject) => 
+      setTimeout(() => reject(new Error('Email sending timeout')), 30000)
+    );
+    
+    const info = await Promise.race([sendPromise, timeoutPromise]);
+    
+    console.log('✅ EMAIL SENT VIA SMTP SUCCESSFULLY!');
+    console.log('✅ Message ID:', info.messageId);
+    console.log('✅ Response:', info.response);
+    
+    return {
+      success: true,
+      messageId: info.messageId,
+      service: 'smtp'
+    };
   }
 
   /**
@@ -589,16 +663,28 @@ export class EmailService {
    * Check if email service is properly configured
    */
   isConfigured(): boolean {
-    // Check if we have credentials and transporter (even if verification failed)
-    const hasCredentials = !!(this.smtpConfig.auth.user && this.smtpConfig.auth.pass);
-    const hasTransporter = !!this.transporter;
-    
-    console.log('🔍 Email service configuration check:');
-    console.log('🔍 Has credentials:', hasCredentials);
-    console.log('🔍 Has transporter:', hasTransporter);
-    console.log('🔍 Overall configured:', hasCredentials && hasTransporter);
-    
-    return hasCredentials && hasTransporter;
+    if (this.emailProvider === 'sendgrid') {
+      const apiKey = process.env.SENDGRID_API_KEY;
+      const isConfigured = !!(apiKey && apiKey !== 'SG.placeholder-replace-with-real-sendgrid-key');
+      
+      console.log('🔍 SendGrid configuration check:');
+      console.log('🔍 Has API key:', !!apiKey);
+      console.log('🔍 API key is valid:', isConfigured);
+      console.log('🔍 Overall configured:', isConfigured);
+      
+      return isConfigured;
+    } else {
+      // Check if we have credentials and transporter (even if verification failed)
+      const hasCredentials = !!(this.smtpConfig.auth.user && this.smtpConfig.auth.pass);
+      const hasTransporter = !!this.transporter;
+      
+      console.log('🔍 SMTP configuration check:');
+      console.log('🔍 Has credentials:', hasCredentials);
+      console.log('🔍 Has transporter:', hasTransporter);
+      console.log('🔍 Overall configured:', hasCredentials && hasTransporter);
+      
+      return hasCredentials && hasTransporter;
+    }
   }
 
   /**
