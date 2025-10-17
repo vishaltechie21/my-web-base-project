@@ -1,7 +1,8 @@
 import axios from 'axios';
 
 export class KeepAliveService {
-  private static readonly RENDER_URL = process.env.RENDER_URL || 'https://rushclick-crm.onrender.com';
+  // private static readonly RENDER_URL = process.env.RENDER_URL || 'https://rushclick-crm.onrender.com';
+  private static readonly RENDER_URL = process.env.RENDER_URL || 'https://rushclick-crm-doh0.onrender.com';
   private static readonly KEEP_ALIVE_INTERVAL = 10 * 60 * 1000; // 10 minutes (well under 15min timeout)
   private static intervalId: NodeJS.Timeout | null = null;
 
