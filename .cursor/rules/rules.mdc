@@ -54,7 +54,6 @@ supabase_guidelines:
   - Protect pages with `ProtectedRoute`.
   - Migrations: always add new files with unique timestamped names; never overwrite or reuse an existing version. Validate with `npx supabase db lint` before push when possible.
   - Migration Cleanup: if a migration fails to apply or becomes obsolete during debugging, delete it immediately to avoid migration management issues.
-  - Edge Functions: when debugging, create test scripts in `scripts/test/` with detailed error response reading.
   - Database Constraints: be aware of timing issues when creating self-referencing records; modify constraints to allow proper creation flow.
   - Testing: always use unique timestamps/emails in test data to avoid conflicts.
 
@@ -80,8 +79,6 @@ cursor_workflow:
   - Plan: for multi-step tasks, keep a brief internal todo and proceed.
   - Implement: create/edit files with correct imports and types; keep changes lint-clean.
   - Validate: run/advise `npm run lint` and ensure no react-refresh violations.
-  - Debug: when Edge Functions fail, create detailed debug scripts to read error response bodies.
-  - Test: always test Edge Functions with unique data to avoid conflicts.
   - Clean: remove debug files after resolving issues.
   - Communicate concisely; include run instructions only when needed.
 
@@ -188,6 +185,82 @@ review_checklist:
   - Errors/loading handled; responsive; accessibility considered.
   - Security/performance implications reviewed.
 
+# DATABASE MIGRATION SAFETY RULES - CRITICAL
+database_migration_safety:
+  # MANDATORY: Always follow these rules for database changes
+  migration_workflow:
+    - **NEVER** make destructive changes directly (DROP COLUMN, DROP TABLE, etc.)
+    - **ALWAYS** test migrations in development first
+    - **ALWAYS** create backwards-compatible migrations
+    - **ALWAYS** backup production before major changes
+    - **ALWAYS** use multi-step approach for column/table removal
+
+  # Safe Migration Patterns
+  safe_patterns:
+    add_column:
+      - "ALTER TABLE table_name ADD COLUMN new_column TYPE;"
+      - "CREATE INDEX idx_table_new_column ON table_name(new_column);"
+      - "ALTER TABLE table_name ADD CONSTRAINT constraint_name CHECK (condition);"
+    
+    remove_column_safely:
+      phase_1: "ALTER TABLE table_name ADD COLUMN new_column TYPE;"
+      phase_2: "UPDATE table_name SET new_column = old_column WHERE old_column IS NOT NULL;"
+      phase_3: "ALTER TABLE table_name DROP COLUMN old_column;"
+    
+    change_column_type:
+      - "ALTER TABLE table_name ALTER COLUMN column_name TYPE new_type USING column_name::new_type;"
+      - "Use USING clause to handle data conversion safely"
+
+  # Forbidden Migration Patterns
+  forbidden_patterns:
+    - "ALTER TABLE table_name DROP COLUMN column_name;" # Without data migration
+    - "DROP TABLE table_name;" # Without backup and confirmation
+    - "ALTER TABLE table_name ALTER COLUMN column_name TYPE new_type;" # Without USING clause
+    - "TRUNCATE TABLE table_name;" # Without explicit confirmation
+
+  # Migration Commands
+  commands:
+    create_migration: "npx supabase migration new descriptive_name"
+    apply_dev: "npm run db:push:dev"
+    apply_prod: "npm run db:push:prod"
+    check_status: "npx supabase migration list --project-id PROJECT_ID"
+    rollback: "npx supabase migration down --project-id PROJECT_ID"
+
+  # Environment-Specific Rules
+  environments:
+    development:
+      - "Make any changes needed for testing"
+      - "Test all migrations thoroughly"
+      - "Use test data, not production data"
+      - "Commands: npm run db:push:dev, npm run gen:types:dev"
+    
+    production:
+      - "NEVER make destructive changes without backup"
+      - "ALWAYS test in development first"
+      - "Use backwards-compatible migrations only"
+      - "Commands: npm run db:push:prod, npm run gen:types:prod"
+      - "Create backup before major migrations"
+
+  # Data Safety Rules
+  data_safety:
+    - "NEVER remove columns that contain user data"
+    - "ALWAYS migrate data before removing columns"
+    - "ALWAYS backup production data before schema changes"
+    - "ALWAYS test migrations with production-like data"
+    - "ALWAYS use conditional migrations for safety"
+
+  # Migration File Naming
+  file_naming:
+    - "Use descriptive names: add_user_phone_column.sql"
+    - "Include action: add_, remove_, modify_, create_, drop_"
+    - "Include table name: users_, leads_, organizations_"
+    - "Include purpose: phone_, email_, status_, permissions_"
+
+  # Emergency Procedures
+  emergency:
+    rollback_migration: "npx supabase migration down --project-id PROJECT_ID"
+    restore_backup: "Use Supabase dashboard or pg_dump restore"
+    contact_support: "Create Supabase support ticket for data recovery"
 
 # ROLE NAMING CONVENTION - CRITICAL RULES
 role_naming_convention:

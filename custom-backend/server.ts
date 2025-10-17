@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
-dotenv.config(); 
+// Load environment variables from root directory
+dotenv.config({ path: '../.env' }); 
 
 import express from 'express';
 import cors from 'cors';
