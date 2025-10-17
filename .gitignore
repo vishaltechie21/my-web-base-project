@@ -23,6 +23,5 @@ dist-ssr
 *.sln
 *.sw?
 
-# TypeScript build cache
-*.tsbuildinfo
+# test files
 /scripts/testing

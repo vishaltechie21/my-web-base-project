@@ -226,6 +226,19 @@ database_migration_safety:
     check_status: "npx supabase migration list --project-id PROJECT_ID"
     rollback: "npx supabase migration down --project-id PROJECT_ID"
 
+  # MANDATORY: Migration Enforcement Rules
+  migration_enforcement:
+    - **NEVER suggest using Supabase SQL Editor or Dashboard SQL editor for migrations**
+    - **ALWAYS use `npm run db:push:prod` or `npx supabase db push --include-all` for production migrations**
+    - **ALWAYS use `npm run db:push:prod` or `npx supabase db push --include-all 
+    for development migrations**
+    - **ALWAYS use `npm run db:push:dev` or `npx supabase db push --include-all --project-id PROJECT_ID` for development migrations**
+    - **NEVER suggest manual SQL execution through Supabase dashboard**
+    - **NEVER suggest copying SQL to Supabase SQL editor**
+    - **ALWAYS troubleshoot migration issues by fixing migration files, not by using SQL editor**
+    - **If connection issues occur, troubleshoot network/authentication, not SQL editor workarounds**
+    - **Migration files must be version-controlled and applied through CLI commands only**
+
   # Environment-Specific Rules
   environments:
     development:
