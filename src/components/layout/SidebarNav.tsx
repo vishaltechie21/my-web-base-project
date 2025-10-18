@@ -73,6 +73,18 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         )}
       </div>
 
+      {/* Calls Section - Only shown to organizations, managers, and agents */}
+      {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent') && (
+        <div>
+          {!collapsed && (
+            <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Communication</div>
+          )}
+          <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
+            <NavItem to="/calls" icon={<i className="fa-solid fa-phone" aria-hidden></i>} label="Call Management" onClick={onNavigate} collapsed={collapsed} />
+          </div>
+        </div>
+      )}
+
       {/* Collapsible Organizations Section - Only shown to administrators */}
       {showOrgSection && (
         <div>

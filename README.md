@@ -13,6 +13,7 @@ A comprehensive Customer Relationship Management (CRM) system for lead managemen
 - [Features](#features)
 - [Project Structure](#project-structure)
 - [Setup & Installation](#setup--installation)
+- [Environment Configuration](#environment-configuration)
 - [Development Workflow](#development-workflow)
 - [Deployment](#deployment)
 
@@ -108,7 +109,6 @@ Administrator (CRM Owner)
   - Authentication & Authorization
   - For now we will not implement the Row Level Security (RLS) when it wil come in production then we will intriagte this.
   - Storage for file uploads
-  - Edge Functions for custom logic
 
 ### Development Tools
 - **ESLint** - Code Linting
@@ -166,6 +166,113 @@ VITE_APP_URL=http://localhost:5173
 3. Set up Row Level Security policies
 4. Configure authentication providers
 
+## 🌍 Environment Configuration
+
+RushClick CRM supports separate environments for development and production. This ensures proper data isolation and security.
+
+### Quick Start
+
+1. **Copy environment template:**
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **For Development:**
+   ```bash
+   cp .env.development .env
+   # Edit .env with your development Supabase credentials
+   ```
+
+3. **For Production:**
+   ```bash
+   cp .env.production .env
+   # Edit .env with your production Supabase credentials
+   ```
+
+### Environment Files
+
+- `.env.development` - Development environment configuration
+- `.env.production` - Production environment configuration
+- `.env` - Active environment file (created from above)
+
+### Required Environment Variables
+
+```env
+# Supabase Configuration
+VITE_SUPABASE_URL=your_supabase_project_url
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+VITE_SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+
+# Google Ads API Configuration
+VITE_GOOGLE_ADS_CLIENT_ID=your_google_ads_client_id
+VITE_GOOGLE_ADS_CLIENT_SECRET=your_google_ads_client_secret
+VITE_GOOGLE_ADS_DEVELOPER_TOKEN=your_google_ads_developer_token
+
+# Meta Ads API Configuration
+VITE_META_ADS_CLIENT_ID=your_meta_ads_client_id
+VITE_META_ADS_CLIENT_SECRET=your_meta_ads_client_secret
+
+# LinkedIn Ads API Configuration
+VITE_LINKEDIN_ADS_CLIENT_ID=your_linkedin_ads_client_id
+VITE_LINKEDIN_ADS_CLIENT_SECRET=your_linkedin_ads_client_secret
+
+# X (Twitter) Ads API Configuration
+VITE_X_ADS_CLIENT_ID=your_x_ads_client_id
+VITE_X_ADS_CLIENT_SECRET=your_x_ads_client_secret
+
+# Firebase Configuration
+VITE_FIREBASE_API_KEY=your_firebase_api_key
+VITE_FIREBASE_AUTH_DOMAIN=your_firebase_auth_domain
+VITE_FIREBASE_PROJECT_ID=your_firebase_project_id
+VITE_FIREBASE_STORAGE_BUCKET=your_firebase_storage_bucket
+VITE_FIREBASE_MESSAGING_SENDER_ID=your_firebase_messaging_sender_id
+VITE_FIREBASE_APP_ID=your_firebase_app_id
+```
+
+### Supabase Project Setup
+
+1. **Create Development Project:**
+   - Go to [Supabase Dashboard](https://supabase.com/dashboard)
+   - Create new project: `rushclick-crm-dev`
+   - Get credentials from Settings > API
+
+2. **Create Production Project:**
+   - Create new project: `rushclick-crm-prod`
+   - Use different region if needed
+   - Get credentials from Settings > API
+
+### Environment-Specific Commands
+
+**Development:**
+```bash
+npm run dev              # Start development server
+npm run build:dev        # Build for development
+npm run db:push:dev      # Push migrations to dev database
+npm run gen:types:dev    # Generate types for dev project
+```
+
+**Production:**
+```bash
+npm run build:prod       # Build for production
+npm run db:push:prod     # Push migrations to prod database
+npm run gen:types:prod   # Generate types for prod project
+npm run preview:prod     # Preview production build
+```
+
+### Automated Deployment
+
+Use the provided deployment scripts:
+
+```bash
+# Deploy to development
+./scripts/deployment/deploy-dev.sh
+
+# Deploy to production
+./scripts/deployment/deploy-prod.sh
+```
+
+For detailed environment setup instructions, see [Environment Setup Guide](documentation/environment-setup.md).
+
 ### 5. Start Development Server
 ```bash
 npm run dev
@@ -197,21 +304,6 @@ npm run db:push
 ```bash
 npm run gen:types
 ```
-
-- Deploy an Edge Function (requires Docker running):
-```bash
-npm run fn:deploy -- create_org_bundle
-```
-
-- Serve Edge Functions locally (all functions):
-```bash
-npm run fn:serve
-```
-
-Notes:
-- Use `-- <function_folder_name>` after `fn:deploy` to specify which function to deploy.
-- Ensure `supabase login` and `supabase link --project-ref <PROJECT_REF>` are completed before `gen:types`.
-- For Edge Functions deploy/serve, Docker Desktop must be running.
 
 macOS/Linux:
 ```bash

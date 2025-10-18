@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
-dotenv.config();
+// Load environment variables from root directory
+dotenv.config({ path: '../.env' });
 
 import express from 'express';
 import cors from 'cors';
@@ -15,6 +16,8 @@ import whatsappRoutes from './src/routes/whatsapp.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
 import facebookLeadAdsRoutes from './src/routes/facebookLeadAds.js';
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
+import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
+import tataTeleRoutes from './src/routes/tataTele.js';
 
 const app = express();
 
@@ -80,6 +83,8 @@ app.use('/api/website-lead', websiteLeadRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/api/facebook-leadads', facebookLeadAdsRoutes);
+app.use('/webhook/notification', notificationWebhookRoutes);
+app.use('/', tataTeleRoutes);
 
 // Start server with proper shutdown handling and port conflict resolution
 const startServer = () => {
@@ -93,6 +98,7 @@ const startServer = () => {
     console.log(`Facebook Lead Ads Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook`);
     console.log(`Facebook Lead Ads Webhook URL (Legacy): http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen`);
     console.log(`Meta Ads Campaign Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/meta-ads/campaigns`);
+    console.log(`Tata Tele Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/tata-tele`);
     console.log(`Test URLs:`);
     console.log(`  - Google Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
     console.log(`  - Facebook Lead Ads: http://localhost:${SERVER_CONFIG.PORT}/webhook/facebook-leadgen/test`);

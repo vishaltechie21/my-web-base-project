@@ -14,11 +14,11 @@ export class WhatsAppService {
   private apiVersion: string;
 
   constructor() {
-    this.accessToken = process.env.WHATSAPP_ACCESS_TOKEN || '';
-    this.phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
+    this.accessToken = process.env.WHATSAPP_ACCESS_TOKEN || process.env.VITE_WHATSAPP_ACCESS_TOKEN || '';
+    this.phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.VITE_WHATSAPP_PHONE_NUMBER_ID || '';
     this.businessAccountId = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || '';
-    this.defaultCountryCode = process.env.DEFAULT_COUNTRY_CODE || '91';
-    this.apiVersion = process.env.WHATSAPP_API_VERSION || 'v18.0';
+    this.defaultCountryCode = process.env.DEFAULT_COUNTRY_CODE || process.env.VITE_DEFAULT_COUNTRY_CODE || '91';
+    this.apiVersion = process.env.WHATSAPP_API_VERSION || 'v22.0';
     
     this.baseUrl = `https://graph.facebook.com/${this.apiVersion}/${this.phoneNumberId}/messages`;
     this.businessApiUrl = `https://graph.facebook.com/${this.apiVersion}`;

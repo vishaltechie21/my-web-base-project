@@ -18,6 +18,8 @@ export interface CrmUserProfile {
   permissions: OrganizationPermission[] | null
   parent_id: string | null
   organization_id: string | null
+  organization_token: string | null
+  organization_token_inherited?: string | null
   status: 'active' | 'inactive' | 'suspended'
   created_at: string
   updated_at: string

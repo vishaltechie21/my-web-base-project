@@ -1,6 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import axios from 'axios'
+import { API_BASE_URL } from '../../api';
 
 export default function LeadWhatsapp() {
     const { phoneNumber } = useParams<{ phoneNumber: string }>()
@@ -119,7 +120,7 @@ export default function LeadWhatsapp() {
         if (editableTemplate.trim()) {
             setLoading(true)
             try {
-                const response = await axios.post('https://rushclick-crm-doh0.onrender.com/api/whatsapp/send', {
+                const response = await axios.post(`${API_BASE_URL}/api/whatsapp/send`, {
                     phoneNumber: phoneNumber,
                     message: editableTemplate
                 })
@@ -150,7 +151,7 @@ export default function LeadWhatsapp() {
         if (sessionMessage.trim()) {
             setLoading(true)
             try {
-                const response = await axios.post('https://rushclick-crm-doh0.onrender.com/api/whatsapp/send', {
+                const response = await axios.post(`${API_BASE_URL}/api/whatsapp/send`, {
                     phoneNumber: phoneNumber,
                     message: sessionMessage
                 })

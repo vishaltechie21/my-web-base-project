@@ -2,13 +2,16 @@ import { Router } from 'express';
 import { GoogleAdsWebhook } from '../webhook/googleAdsWebhook.js';
 import { FacebookLeadAdsWebhook } from '../webhook/facebookLeadAdsWebhook.js';
 import { MetaAdsCampaignWebhook } from '../webhook/metaAdsCampaignWebhook.js';
+import { TataTeleController } from '../controllers/tataTeleController.js';
 
 const router = Router();
 
 // Google Ads webhook routes
 router.post('/google-ads', GoogleAdsWebhook.handleWebhook);
 router.post('/google-ads/:organizationToken', GoogleAdsWebhook.handleWebhookByToken);
+router.post('/tata-tele/:organizationToken', TataTeleController.handleWebhookByToken);
 router.post('/test', GoogleAdsWebhook.testWebhook);
+router.post('/tata-tele-test', TataTeleController.testWebhook);
 
 // Facebook Lead Ads webhook routes
 router.get('/facebook-leadgen', FacebookLeadAdsWebhook.verifyWebhook);

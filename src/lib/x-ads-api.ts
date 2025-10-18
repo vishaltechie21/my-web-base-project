@@ -1,6 +1,8 @@
 // X (Twitter) Ads API Integration Service
 // This service handles OAuth2 authentication and API calls to X Ads
 
+import { API_BASE_URL } from '../api';
+
 export interface XAdsAccount {
   accountId: string;
   accountName: string;
@@ -123,8 +125,7 @@ async exchangeCodeForTokens(code: string): Promise<{
     throw new Error('Missing PKCE verifier. Please restart the authorization flow.');
   }
 
-  const backendUrl =
-    import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-doh0.onrender.com';
+  const backendUrl = API_BASE_URL;
 
   const response = await fetch(`${backendUrl}/api/x-ads/oauth2/token`, {
     method: 'POST',
