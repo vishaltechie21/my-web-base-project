@@ -51,7 +51,8 @@ export default function App() {
               >
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/leads" element={<Leads />} />
-                <Route path="/leads/:id" element={<LeadProfile />} />
+                <Route path="/leads/agent/:agentId" element={<Leads />} />
+                <Route path="/leads/profile/:id" element={<LeadProfile />} />
                 <Route path="/lead_whatsapp/:phoneNumber" element={<LeadWhatsapp />} />
                 
                 <Route path="/organizations" element={<Organizations />} />
