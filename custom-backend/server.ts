@@ -1,9 +1,11 @@
 import dotenv from "dotenv";
-dotenv.config(); 
+// Load environment variables from root directory
+dotenv.config({ path: '../.env' }); 
 
 import express from 'express';
 import cors from 'cors';
 import { SERVER_CONFIG } from './src/config/constants.js';
+import { KeepAliveService } from './src/services/keepAliveService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import webhookRoutes from './src/routes/webhooks.js';
 import notificationRoutes from './src/routes/notifications.js';
@@ -12,6 +14,7 @@ import websiteLeadRoutes from './src/routes/websiteLead.js';
 import whatsappRoutes from './src/routes/whatsapp.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
+import tataTeleRoutes from './src/routes/tataTele.js';
 
 const app = express();
 
@@ -36,24 +39,32 @@ app.use('/api/website-lead', websiteLeadRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/webhook/notification', notificationWebhookRoutes);
+app.use('/', tataTeleRoutes);
 
 // Start server with proper shutdown handling
 const server = app.listen(SERVER_CONFIG.PORT, () => {
-  console.log('🚀 Google Ads Webhook Server Started');
+  console.log('🚀 RushClick CRM Backend Server Started');
   console.log('=====================================');
   console.log(`Port: ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Debug Config: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/debug/google-ads-config`);
-  console.log(`Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
-  console.log(`Test URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
-  console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
+  console.log(`Google Ads Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
+  console.log(`Tata Tele Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/tata-tele`);
+  console.log(`Test Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
+  console.log(`Notification Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
   console.log('=====================================');
-  console.log('✅ Server is ready to receive Google Ads webhooks!');
+  console.log('✅ Server is ready to receive webhooks!');
+  
+  // Start keep-alive service for Render free tier
+  if (process.env.NODE_ENV === 'production') {
+    KeepAliveService.start();
+  }
 });
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
   console.log('🛑 SIGTERM received, shutting down gracefully...');
+  KeepAliveService.stop();
   server.close(() => {
     console.log('✅ Server closed');
     process.exit(0);
@@ -62,6 +73,7 @@ process.on('SIGTERM', () => {
 
 process.on('SIGINT', () => {
   console.log('🛑 SIGINT received, shutting down gracefully...');
+  KeepAliveService.stop();
   server.close(() => {
     console.log('✅ Server closed');
     process.exit(0);

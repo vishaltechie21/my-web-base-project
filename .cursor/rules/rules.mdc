@@ -29,6 +29,8 @@ coding_principles:
   - Comments: explain "why" not "what"; add JSDoc for complex functions.
   - Styling: Tailwind utilities; no inline style objects; responsive first.
   - **Colors: MANDATORY use of global theme variables from `src/index.css`; NEVER hardcoded colors.**
+  - **Icons: NEVER use emojis; ALWAYS use Font Awesome icons (`fas fa-icon-name`) or React Icons.**
+  - **Data: NEVER use mock/fake data; ALWAYS fetch real data from APIs/database; show loading states instead of fake data.**
   - Security: use Supabase auth; guard routes; avoid exposing secrets.
   - Performance: lazy-load route pages when they become larger; avoid unnecessary re-renders.
   coding:
@@ -52,7 +54,6 @@ supabase_guidelines:
   - Protect pages with `ProtectedRoute`.
   - Migrations: always add new files with unique timestamped names; never overwrite or reuse an existing version. Validate with `npx supabase db lint` before push when possible.
   - Migration Cleanup: if a migration fails to apply or becomes obsolete during debugging, delete it immediately to avoid migration management issues.
-  - Edge Functions: when debugging, create test scripts in `scripts/test/` with detailed error response reading.
   - Database Constraints: be aware of timing issues when creating self-referencing records; modify constraints to allow proper creation flow.
   - Testing: always use unique timestamps/emails in test data to avoid conflicts.
 
@@ -61,6 +62,11 @@ lint_build_rules:
   - Respect `verbatimModuleSyntax`: type-only imports like `import type { X }`.
   - Avoid unused vars/params; extract shared code if needed.
   - Keep code compiling with `npm run build`.
+  - **CRITICAL**: When fixing unused variable lint errors, NEVER simply remove the import/variable. First analyze WHY it was initially imported/used, then fix the underlying issue properly. Common fixes include:
+    - Adding missing functionality that uses the import
+    - Converting to type-only import if only types are needed
+    - Implementing the missing feature that requires the import
+    - Fixing broken references that should be using the import
 
 editing_rules:
   - Preserve file indentation and formatting; match existing style.
@@ -73,8 +79,6 @@ cursor_workflow:
   - Plan: for multi-step tasks, keep a brief internal todo and proceed.
   - Implement: create/edit files with correct imports and types; keep changes lint-clean.
   - Validate: run/advise `npm run lint` and ensure no react-refresh violations.
-  - Debug: when Edge Functions fail, create detailed debug scripts to read error response bodies.
-  - Test: always test Edge Functions with unique data to avoid conflicts.
   - Clean: remove debug files after resolving issues.
   - Communicate concisely; include run instructions only when needed.
 
@@ -149,12 +153,31 @@ security:
   - Validate/sanitize user inputs; never expose secrets to client.
   - Use Supabase auth; protect routes with `ProtectedRoute`.
 
+icon_usage_guidelines:
+  - **MANDATORY**: Use Font Awesome icons (`fas fa-icon-name`) or React Icons instead of emojis.
+  - **Common icons**: 
+    - Organizations: `fas fa-building`
+    - Managers: `fas fa-user-tie` 
+    - Agents: `fas fa-users`
+    - Leads: `fas fa-chart-bar` or `fas fa-users`
+    - Deals: `fas fa-handshake`
+    - Revenue: `fas fa-dollar-sign`
+    - Activities: `fas fa-bolt`
+    - Charts: `fas fa-chart-line`, `fas fa-chart-pie`
+    - Settings: `fas fa-cog`
+    - Add: `fas fa-plus`
+    - Edit: `fas fa-edit`
+    - Delete: `fas fa-trash`
+  - **Implementation**: Use `<i className="fas fa-icon-name"></i>` for Font Awesome icons.
+  - **Consistency**: Maintain consistent icon usage across similar UI elements.
+
 documentation:
   - Keep README sections accurate; document complex logic inline with JSDoc.
 
 donts:
   - No `any`; no console.log in committed code; no inline styles.
   - **NO hardcoded colors**: no `bg-blue-500`, `text-red-600`, `#ffffff`, `rgb()` values.
+  - **NO emojis**: no 🏢👥📊💰⚡🤝 or any emoji characters in code.
   - Do not ignore ESLint errors; do not mutate props/state directly; no `var`.
 
 review_checklist:
@@ -162,6 +185,193 @@ review_checklist:
   - Errors/loading handled; responsive; accessibility considered.
   - Security/performance implications reviewed.
 
+# DATABASE MIGRATION SAFETY RULES - CRITICAL
+database_migration_safety:
+  # MANDATORY: Always follow these rules for database changes
+  migration_workflow:
+    - **NEVER** make destructive changes directly (DROP COLUMN, DROP TABLE, etc.)
+    - **ALWAYS** test migrations in development first
+    - **ALWAYS** create backwards-compatible migrations
+    - **ALWAYS** backup production before major changes
+    - **ALWAYS** use multi-step approach for column/table removal
+
+  # Safe Migration Patterns
+  safe_patterns:
+    add_column:
+      - "ALTER TABLE table_name ADD COLUMN new_column TYPE;"
+      - "CREATE INDEX idx_table_new_column ON table_name(new_column);"
+      - "ALTER TABLE table_name ADD CONSTRAINT constraint_name CHECK (condition);"
+    
+    remove_column_safely:
+      phase_1: "ALTER TABLE table_name ADD COLUMN new_column TYPE;"
+      phase_2: "UPDATE table_name SET new_column = old_column WHERE old_column IS NOT NULL;"
+      phase_3: "ALTER TABLE table_name DROP COLUMN old_column;"
+    
+    change_column_type:
+      - "ALTER TABLE table_name ALTER COLUMN column_name TYPE new_type USING column_name::new_type;"
+      - "Use USING clause to handle data conversion safely"
+
+  # Forbidden Migration Patterns
+  forbidden_patterns:
+    - "ALTER TABLE table_name DROP COLUMN column_name;" # Without data migration
+    - "DROP TABLE table_name;" # Without backup and confirmation
+    - "ALTER TABLE table_name ALTER COLUMN column_name TYPE new_type;" # Without USING clause
+    - "TRUNCATE TABLE table_name;" # Without explicit confirmation
+
+  # Migration Commands
+  commands:
+    create_migration: "npx supabase migration new descriptive_name"
+    apply_dev: "npm run db:push:dev"
+    apply_prod: "npm run db:push:prod"
+    check_status: "npx supabase migration list --project-id PROJECT_ID"
+    rollback: "npx supabase migration down --project-id PROJECT_ID"
+
+  # MANDATORY: Migration Enforcement Rules
+  migration_enforcement:
+    - **NEVER suggest using Supabase SQL Editor or Dashboard SQL editor for migrations**
+    - **ALWAYS use `npm run db:push:prod` or `npx supabase db push --include-all` for production migrations**
+    - **ALWAYS use `npm run db:push:prod` or `npx supabase db push --include-all 
+    for development migrations**
+    - **ALWAYS use `npm run db:push:dev` or `npx supabase db push --include-all --project-id PROJECT_ID` for development migrations**
+    - **NEVER suggest manual SQL execution through Supabase dashboard**
+    - **NEVER suggest copying SQL to Supabase SQL editor**
+    - **ALWAYS troubleshoot migration issues by fixing migration files, not by using SQL editor**
+    - **If connection issues occur, troubleshoot network/authentication, not SQL editor workarounds**
+    - **Migration files must be version-controlled and applied through CLI commands only**
+
+  # Environment-Specific Rules
+  environments:
+    development:
+      - "Make any changes needed for testing"
+      - "Test all migrations thoroughly"
+      - "Use test data, not production data"
+      - "Commands: npm run db:push:dev, npm run gen:types:dev"
+    
+    production:
+      - "NEVER make destructive changes without backup"
+      - "ALWAYS test in development first"
+      - "Use backwards-compatible migrations only"
+      - "Commands: npm run db:push:prod, npm run gen:types:prod"
+      - "Create backup before major migrations"
+
+  # Data Safety Rules
+  data_safety:
+    - "NEVER remove columns that contain user data"
+    - "ALWAYS migrate data before removing columns"
+    - "ALWAYS backup production data before schema changes"
+    - "ALWAYS test migrations with production-like data"
+    - "ALWAYS use conditional migrations for safety"
+
+  # Migration File Naming
+  file_naming:
+    - "Use descriptive names: add_user_phone_column.sql"
+    - "Include action: add_, remove_, modify_, create_, drop_"
+    - "Include table name: users_, leads_, organizations_"
+    - "Include purpose: phone_, email_, status_, permissions_"
+
+  # Emergency Procedures
+  emergency:
+    rollback_migration: "npx supabase migration down --project-id PROJECT_ID"
+    restore_backup: "Use Supabase dashboard or pg_dump restore"
+    contact_support: "Create Supabase support ticket for data recovery"
+
+# ROLE NAMING CONVENTION - CRITICAL RULES
+role_naming_convention:
+  hierarchy: "Administrator → Organization → Manager → Agent"
+  
+  # MANDATORY: Always use these exact terms
+  correct_terms:
+    - "Administrator" (not "admin", "super_admin", "super admin")
+    - "Organization" (not "super_admin", "super admin", "superadmin")
+    - "Manager" (not "sub_admin", "sub admin", "subadmin")
+    - "Agent" (not "user", "users", "employee")
+  
+  # FORBIDDEN: Never use these old terms
+  forbidden_terms:
+    - "super_admin", "super admin", "superadmin"
+    - "sub_admin", "sub admin", "subadmin" 
+    - "user" (when referring to agents)
+    - "users" (when referring to agents)
+  
+  # Automatic detection and correction
+  auto_correction_rules:
+    - If you see "super_admin" → change to "organization"
+    - If you see "sub_admin" → change to "manager"
+    - If you see "user" (in role context) → change to "agent"
+    - If you see "users" (in role context) → change to "agents"
+  
+  # Component naming
+  component_naming:
+    - "AddUserModal" → "AddAgentModal"
+    - "EditUserModal" → "EditAgentModal"
+    - "CreateUserModal" → "CreateAgentModal"
+    - "UserManagement" → "AgentManagement"
+    - "SubAdmins" → "Managers"
+    - "SuperAdmins" → "Organizations"
+  
+  # Function naming
+  function_naming:
+    - "handleCreateUser" → "handleCreateAgent"
+    - "handleDeleteUser" → "handleDeleteAgent"
+    - "handleEditUser" → "handleEditAgent"
+    - "handleUpdateUser" → "handleUpdateAgent"
+    - "handleCreateSubAdmin" → "handleCreateManager"
+    - "handleDeleteSubAdmin" → "handleDeleteManager"
+    - "handleCreateSuperAdmin" → "handleCreateOrganization"
+  
+  # Variable naming
+  variable_naming:
+    - "users" → "agents"
+    - "subAdmins" → "managers"
+    - "superAdmins" → "organizations"
+    - "selectedUser" → "selectedAgent"
+    - "selectedSubAdmin" → "selectedManager"
+    - "selectedSuperAdmin" → "selectedOrganization"
+    - "showUserModal" → "showAgentModal"
+    - "showSubAdminModal" → "showManagerModal"
+  
+  # UI text
+  ui_text_rules:
+    - "Users" → "Agents"
+    - "Sub Admins" → "Managers"
+    - "Super Admins" → "Organizations"
+    - "Create User" → "Create Agent"
+    - "Edit User" → "Edit Agent"
+    - "Delete User" → "Delete Agent"
+    - "User Management" → "Agent Management"
+    - "Total Users" → "Total Agents"
+    - "Add User" → "Add Agent"
+    - "User Name" → "Agent Name"
+    - "Enter user name" → "Enter agent name"
+  
+  # Database/API references
+  database_naming:
+    - Role values: "organization", "manager", "agent" (not "super_admin", "sub_admin", "user")
+    - Table references: Use correct role names in queries
+    - Comments: Update all comments to use new terminology
+  
+  # Routes
+  route_naming:
+    - "/user-management/users" → "/user-management/agents"
+    - "/user-management/sub-admins" → "/user-management/managers"
+    - "/user-management/super-admins" → "/user-management/organizations"
+  
+  # CRITICAL: Always check for old naming patterns
+  enforcement:
+    - Before writing any code, scan for old naming patterns
+    - If you encounter old terms, IMMEDIATELY update them
+    - When creating new components/functions, use new naming convention
+    - When editing existing code, update any old references you find
+    - Always use semantic search to find related code that might need updates
+  
+  # Examples of correct usage
+  correct_examples:
+    - "const [agents, setAgents] = useState<CrmUserProfile[]>([])"
+    - "const handleCreateAgent = async (agentData: AgentFormData) => {}"
+    - "title: 'Create Agent'"
+    - "placeholder: 'Enter agent name'"
+    - "role: 'agent'"
+    - "const { data: managers } = await supabase.from('users').eq('role', 'manager')"
 
 process:
   always_read_repo_rules_first: true

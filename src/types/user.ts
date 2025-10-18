@@ -1,7 +1,7 @@
 export type CrmRole = 'administrator' | 'organization' | 'manager' | 'agent'
 
 export type OrganizationPermission = 
-  | 'block_unblock_users'
+  | 'block_unblock_agents'
   | 'block_unblock_managers' 
   | 'assign_leads'
   | 'view_analytics'
@@ -18,6 +18,8 @@ export interface CrmUserProfile {
   permissions: OrganizationPermission[] | null
   parent_id: string | null
   organization_id: string | null
+  organization_token: string | null
+  organization_token_inherited?: string | null
   status: 'active' | 'inactive' | 'suspended'
   created_at: string
   updated_at: string

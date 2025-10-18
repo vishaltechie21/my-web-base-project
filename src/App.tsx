@@ -14,6 +14,7 @@ import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
+import MyOrganization from './pages/organizations/MyOrganization'
 
 import './App.css'
 import CreateLead from './pages/leads/CreateLead'
@@ -21,11 +22,16 @@ import LeadForm from './pages/leads/LeadForm'
 import ImportLeads from './pages/leads/ImportLeads'
 import Managers from './pages/user-management/Managers'
 import Agents from './pages/user-management/Users'
+import MyTeam from './pages/manager/MyTeam'
 import Integrations from './pages/integrations/Integrations'
+import ProfileSettings from './pages/profile/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
 import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
+import TataTeleConfig from './pages/integrations/TataTeleConfig'
+import CallManagementPage from './pages/calls/CallManagement'
+import CallDetails from './pages/calls/CallDetails'
 
 export default function App() {
   return (
@@ -52,6 +58,11 @@ export default function App() {
                 <Route path="/organizations/new" element={<AddOrganization />} />
                 <Route path="/organizations/:id" element={<OrganizationDetails />} />
                 <Route path="/organizations/tokens" element={<OrganizationTokens />} />
+                <Route path="/my-organization" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <MyOrganization />
+                  </RoleGuard>
+                } />
                 <Route path="/leads/new" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <CreateLead />
@@ -67,13 +78,62 @@ export default function App() {
                     <ImportLeads />
                   </RoleGuard>
                 } />
-                <Route path="/integrations" element={<Integrations />} />
-                <Route path="/integrations/google-ads/callback" element={<GoogleAdsCallback />} />
-                <Route path="/integrations/meta-ads/callback" element={<MetaAdsCallback />} />
-                <Route path="/integrations/linkedin-ads/callback" element={<LinkedInAdsCallback />} />
-                <Route path="/integrations/x-ads/callback" element={<XAdsCallback />} />
-                <Route path="/user-management/managers" element={<Managers />} />
-                <Route path="/user-management/agents" element={<Agents />} />
+                <Route path="/integrations" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <Integrations />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/google-ads/callback" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <GoogleAdsCallback />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/meta-ads/callback" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <MetaAdsCallback />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/linkedin-ads/callback" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <LinkedInAdsCallback />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/x-ads/callback" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <XAdsCallback />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/tata-tele" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <TataTeleConfig />
+                  </RoleGuard>
+                } />
+                <Route path="/calls" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <CallManagementPage />
+                  </RoleGuard>
+                } />
+                <Route path="/calls/:callId" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <CallDetails />
+                  </RoleGuard>
+                } />
+                <Route path="/user-management/managers" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <Managers />
+                  </RoleGuard>
+                } />
+                <Route path="/user-management/agents" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <Agents />
+                  </RoleGuard>
+                } />
+                <Route path="/manager/my-team" element={
+                  <RoleGuard allowedRoles={['manager']}>
+                    <MyTeam />
+                  </RoleGuard>
+                } />
+                <Route path="/profile" element={<ProfileSettings />} />
               </Route>
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

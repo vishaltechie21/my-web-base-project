@@ -1,7 +1,6 @@
 -- RushClick CRM: Organization linkage and hierarchy validation
 -- - Adds organization_id to users
 -- - Validates role-based parent/organization relationships
--- - Adds audit_logs table stub (Edge Functions will write to it)
 
 -- 1) Add organization_id referencing users(id)
 ALTER TABLE public.users
@@ -81,17 +80,3 @@ DROP TRIGGER IF EXISTS trg_users_validate_hierarchy ON public.users;
 CREATE TRIGGER trg_users_validate_hierarchy
 BEFORE INSERT OR UPDATE ON public.users
 FOR EACH ROW EXECUTE FUNCTION public.fn_validate_user_hierarchy();
-
--- 4) Minimal audit log table (Edge Functions will insert entries)
-CREATE TABLE IF NOT EXISTS public.audit_logs (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  actor_user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE SET NULL,
-  action text NOT NULL,
-  entity text NOT NULL,
-  entity_id uuid NULL,
-  payload jsonb NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON public.audit_logs(actor_user_id);
-CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON public.audit_logs(entity, entity_id);

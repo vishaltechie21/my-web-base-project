@@ -1,0 +1,1506 @@
+import React, { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { supabase } from '../../../supabase/lib/supabase'
+import { useProfile } from '../../hooks/useProfile'
+import Swal from 'sweetalert2'
+import type { CrmUserProfile } from '../../types/user'
+import type { Database } from '../../../supabase/types/database.types'
+import { sendLeadAssignmentNotifications } from '../../utils/notifications'
+
+type Lead = Database['public']['Tables']['leads']['Row']
+
+function StatCard({ title, value, icon, isDate = false }: { 
+  title: string
+  value: string
+  icon: string
+  isDate?: boolean
+}) {
+  return (
+    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
+      <div className="flex items-center">
+        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
+          <i className={`${icon} text-xl text-primary`}></i>
+        </div>
+        <div>
+          <p className="text-sm font-medium text-neutral-600">{title}</p>
+          <p className={`${isDate ? 'text-sm font-medium text-neutral-700' : 'text-2xl font-bold text-neutral-900'}`}>{value}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function MyOrganization() {
+  const navigate = useNavigate()
+  const { data: profile } = useProfile()
+  
+  const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
+  const [managers, setManagers] = useState<CrmUserProfile[]>([])
+  const [agents, setAgents] = useState<CrmUserProfile[]>([])
+  const [allOrganizationAgents, setAllOrganizationAgents] = useState<CrmUserProfile[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
+  const [showAgents, setShowAgents] = useState(false)
+  const [showAddManagerModal, setShowAddManagerModal] = useState(false)
+  const [showAddAgentModal, setShowAddAgentModal] = useState(false)
+  const [showEditManagerModal, setShowEditManagerModal] = useState(false)
+  const [showEditAgentModal, setShowEditAgentModal] = useState(false)
+  const [showLeadAssignmentModal, setShowLeadAssignmentModal] = useState(false)
+  const [selectedAgent, setSelectedAgent] = useState<CrmUserProfile | null>(null)
+  const [selectedManagerForAgent, setSelectedManagerForAgent] = useState<CrmUserProfile | null>(null)
+  const [selectedManagerForEdit, setSelectedManagerForEdit] = useState<CrmUserProfile | null>(null)
+  const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
+  const [leads, setLeads] = useState<Lead[]>([])
+  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    if (profile?.role === 'organization') {
+      fetchOrganizationDetails()
+    }
+  }, [profile])
+
+  const fetchOrganizationDetails = async () => {
+    if (!profile) return
+    
+    try {
+      setLoading(true)
+      setError(null)
+
+      // Set the current user as the organization
+      setOrganization(profile)
+
+      // Fetch managers under this organization
+      const { data: managerData, error: managerError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('organization_id', profile.id)
+        .eq('role', 'manager')
+
+      if (managerError) throw managerError
+      setManagers(managerData || [])
+
+      // Fetch all agents for this organization
+      const managerIds = (managerData || []).map(m => m.id)
+      if (managerIds.length > 0) {
+        const { data: agentData, error: agentError } = await supabase
+          .from('users')
+          .select('*')
+          .in('parent_id', managerIds)
+          .eq('role', 'agent')
+
+        if (agentError) throw agentError
+        setAgents(agentData || [])
+        setAllOrganizationAgents(agentData || [])
+      } else {
+        setAgents([])
+        setAllOrganizationAgents([])
+      }
+
+    } catch (err) {
+      console.error('Error fetching organization details:', err)
+      setError(err instanceof Error ? err.message : 'Failed to fetch organization details')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleViewAgents = async (manager: CrmUserProfile) => {
+    setSelectedManager(manager)
+    setShowAgents(true)
+    
+    try {
+      // Fetch agents for this specific manager
+      const { data: agentData, error: agentError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('parent_id', manager.id)
+        .eq('role', 'agent')
+
+      if (agentError) throw agentError
+      setAgents(agentData || [])
+
+      // Fetch lead counts for each agent
+      await fetchAgentLeadCounts(agentData || [])
+    } catch (err) {
+      console.error('Error fetching agents:', err)
+      setError(err instanceof Error ? err.message : 'Failed to fetch agents')
+    }
+  }
+
+  // Fetch lead counts for agents
+  const fetchAgentLeadCounts = async (agentList: CrmUserProfile[]) => {
+    try {
+      const agentIds = agentList.map(agent => agent.id)
+      if (agentIds.length === 0) return
+
+      const { data: leadCounts, error } = await supabase
+        .from('leads')
+        .select('assigned_to')
+        .in('assigned_to', agentIds)
+
+      if (error) throw error
+
+      // Count leads per agent
+      const counts: Record<string, number> = {}
+      agentIds.forEach(agentId => {
+        counts[agentId] = leadCounts?.filter(lead => lead.assigned_to === agentId).length || 0
+      })
+
+      setAgentLeadCounts(counts)
+    } catch (err) {
+      console.error('Error fetching lead counts:', err)
+    }
+  }
+
+  const handleCloseAgents = () => {
+    setShowAgents(false)
+    setSelectedManager(null)
+    setAgents(allOrganizationAgents)
+    setAgentLeadCounts({})
+  }
+
+  // Create Manager
+  const handleCreateManager = async (managerData: { name: string; email: string; password: string }) => {
+    if (!organization) return
+
+    try {
+      // Hash the password using a simple hash function
+      const hashedPassword = await hashPassword(managerData.password)
+
+      const { error } = await supabase
+        .from('users')
+        .insert({
+          name: managerData.name,
+          email: managerData.email,
+          role: 'manager',
+          parent_id: organization.id,
+          organization_id: organization.id,
+          status: 'active',
+          password_hash: hashedPassword
+        })
+
+      if (error) throw error
+
+      // Refresh managers list
+      await fetchOrganizationDetails()
+
+      // Success message
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Manager has been created successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      setShowAddManagerModal(false)
+    } catch (err) {
+      console.error('Error creating manager:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to create manager',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Simple password hashing function
+  const hashPassword = async (password: string): Promise<string> => {
+    const encoder = new TextEncoder()
+    const data = encoder.encode(password)
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data)
+    const hashArray = Array.from(new Uint8Array(hashBuffer))
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+  }
+
+  // Handle Lead Assignment
+  const handleAssignLead = async (agent: CrmUserProfile) => {
+    setSelectedAgent(agent)
+    setShowLeadAssignmentModal(true)
+    
+    try {
+      console.log('Fetching leads for organization:', organization?.id)
+      
+      // Fetch available leads (try without organization_id filter first)
+      const { data: leadsData, error: leadsError } = await supabase
+        .from('leads')
+        .select('*')
+        .is('assigned_to', null) // Only unassigned leads
+        .limit(20)
+
+      console.log('Unassigned leads:', leadsData)
+      console.log('Leads error:', leadsError)
+
+      if (leadsError) throw leadsError
+      setLeads(leadsData || [])
+    } catch (err) {
+      console.error('Error fetching leads:', err)
+      setError(err instanceof Error ? err.message : 'Failed to fetch leads')
+    }
+  }
+
+  const handleAssignLeadToAgent = async (leadId: string) => {
+    if (!selectedAgent) return
+
+    try {
+      console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
+      
+      // Get the lead details for notification
+      const { data: leadData, error: leadError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('id', leadId)
+        .single()
+
+      if (leadError) throw leadError
+
+      const { error } = await supabase
+        .from('leads')
+        .update({ assigned_to: selectedAgent.id })
+        .eq('id', leadId)
+
+      console.log('Assignment result:', error)
+
+      if (error) throw error
+
+      // Send notification for lead assignment
+      if (leadData && profile) {
+        const leadName = leadData.full_name || `${leadData.first_name || ''} ${leadData.last_name || ''}`.trim() || 'Unknown Lead'
+        
+        await sendLeadAssignmentNotifications({
+          leadId: leadId,
+          leadName: leadName,
+          assignedToUserId: selectedAgent.id,
+          assignedToUserName: selectedAgent.name,
+          assignedToUserRole: selectedAgent.role,
+          assignedByUserId: profile.id,
+          assignedByUserName: profile.name,
+          organizationId: organization?.id
+        })
+      }
+
+      // Update the lead count for this agent
+      setAgentLeadCounts(prev => ({
+        ...prev,
+        [selectedAgent.id]: (prev[selectedAgent.id] || 0) + 1
+      }))
+
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Lead has been assigned successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      setShowLeadAssignmentModal(false)
+      setSelectedAgent(null)
+      setLeads([])
+    } catch (err) {
+      console.error('Error assigning lead:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to assign lead',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Create Agent
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string }) => {
+    if (!selectedManagerForAgent) return
+
+    try {
+      // Hash the password using a simple hash function
+      const hashedPassword = await hashPassword(agentData.password)
+
+      const { error } = await supabase
+        .from('users')
+        .insert({
+          name: agentData.name,
+          email: agentData.email,
+          role: 'agent',
+          parent_id: selectedManagerForAgent.id,
+          organization_id: organization?.id,
+          status: 'active',
+          password_hash: hashedPassword
+        })
+
+      if (error) throw error
+
+      // Refresh agents list if we're currently viewing agents
+      if (showAgents && selectedManager) {
+        await handleViewAgents(selectedManager)
+      }
+      
+      // Refresh the complete organization agents list
+      await fetchOrganizationDetails()
+
+      // Success message
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Agent has been created successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      setShowAddAgentModal(false)
+      setSelectedManagerForAgent(null)
+    } catch (err) {
+      console.error('Error creating user:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to create agent',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Delete Manager
+  const handleDeleteManager = async (manager: CrmUserProfile) => {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: `Do you want to delete ${manager.name}? This will also delete all agents under this manager. This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
+      confirmButtonText: 'Yes, delete it!',
+      cancelButtonText: 'Cancel'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        // Show loading
+        Swal.fire({
+          title: 'Deleting...',
+          text: 'Please wait while we delete the manager and all associated data.',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading()
+          }
+        })
+
+        // 1. First, delete all agents under this manager
+        const { error: usersError } = await supabase
+          .from('users')
+          .delete()
+          .eq('parent_id', manager.id)
+
+        if (usersError) {
+          console.error('Error deleting agents:', usersError)
+          throw new Error(`Failed to delete agents: ${usersError.message}`)
+        }
+
+        // 2. Then delete the manager
+        const { error: managerError } = await supabase
+          .from('users')
+          .delete()
+          .eq('id', manager.id)
+
+        if (managerError) {
+          console.error('Error deleting manager:', managerError)
+          throw new Error(`Failed to delete manager: ${managerError.message}`)
+        }
+
+        // Success message
+        await Swal.fire({
+          title: 'Success!',
+          text: `Manager "${manager.name}" and all associated data have been deleted.`,
+          icon: 'success',
+          confirmButtonText: 'OK'
+        })
+
+        // Refresh the organization details
+        await fetchOrganizationDetails()
+      } catch (err) {
+        console.error('Error deleting manager:', err)
+        await Swal.fire({
+          title: 'Error!',
+          text: err instanceof Error ? err.message : 'Failed to delete manager',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+      }
+    }
+  }
+
+  // Delete Agent
+  const handleDeleteAgent = async (agent: CrmUserProfile) => {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: `Do you want to delete ${agent.name}? This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
+      confirmButtonText: 'Yes, delete it!',
+      cancelButtonText: 'Cancel'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        // Show loading
+        Swal.fire({
+          title: 'Deleting...',
+          text: 'Please wait while we delete the user.',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading()
+          }
+        })
+
+        // Delete the agent
+        const { error } = await supabase
+          .from('users')
+          .delete()
+          .eq('id', agent.id)
+
+        if (error) {
+          console.error('Error deleting user:', error)
+          throw new Error(`Failed to delete agent: ${error.message}`)
+        }
+
+        await Swal.fire({
+          title: 'Success!',
+          text: `Agent "${agent.name}" has been deleted successfully.`,
+          icon: 'success',
+          confirmButtonText: 'OK'
+        })
+
+        // Refresh users list if we're currently viewing users
+        if (showAgents && selectedManager) {
+          await handleViewAgents(selectedManager)
+        }
+        
+        // Refresh the complete organization agents list
+        await fetchOrganizationDetails()
+      } catch (err) {
+        console.error('Error deleting agent:', err)
+        await Swal.fire({
+          title: 'Error!',
+          text: err instanceof Error ? err.message : 'Failed to delete agent',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+      }
+    }
+  }
+
+  // Edit Manager
+  const handleEditManager = (manager: CrmUserProfile) => {
+    setSelectedManagerForEdit(manager)
+    setShowEditManagerModal(true)
+  }
+
+  const handleUpdateManager = async (managerData: { name: string; email: string; status: string }) => {
+    if (!selectedManagerForEdit) return
+
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({
+          name: managerData.name,
+          email: managerData.email,
+          status: managerData.status
+        })
+        .eq('id', selectedManagerForEdit.id)
+
+      if (error) throw error
+
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Manager has been updated successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      // Refresh the organization details
+      await fetchOrganizationDetails()
+
+      setShowEditManagerModal(false)
+      setSelectedManagerForEdit(null)
+    } catch (err) {
+      console.error('Error updating manager:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to update manager',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Edit Agent
+  const handleEditAgent = (agent: CrmUserProfile) => {
+    setSelectedAgentForEdit(agent)
+    setShowEditAgentModal(true)
+  }
+
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string }) => {
+    if (!selectedAgentForEdit) return
+
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({
+          name: agentData.name,
+          email: agentData.email,
+          status: agentData.status
+        })
+        .eq('id', selectedAgentForEdit.id)
+
+      if (error) throw error
+
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Agent has been updated successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      // Refresh agents list if we're currently viewing agents
+      if (showAgents && selectedManager) {
+        await handleViewAgents(selectedManager)
+      }
+      
+      // Refresh the complete organization agents list
+      await fetchOrganizationDetails()
+
+      setShowEditAgentModal(false)
+      setSelectedAgentForEdit(null)
+    } catch (err) {
+      console.error('Error updating user:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to update agent',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="animate-pulse">
+          {/* Header Skeleton */}
+          <div className="mb-8">
+            <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
+          </div>
+          
+          {/* Metrics Cards Skeleton */}
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="bg-white rounded-lg shadow-lg border">
+                <div className="bg-neutral-200 p-6 h-32"></div>
+              </div>
+            ))}
+          </div>
+          
+          {/* Managers Grid Skeleton */}
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="bg-white rounded-lg shadow-lg border p-6">
+                <div className="flex items-center mb-4">
+                  <div className="w-12 h-12 bg-neutral-200 rounded-full"></div>
+                  <div className="ml-4">
+                    <div className="h-4 bg-neutral-200 rounded w-24 mb-2"></div>
+                    <div className="h-3 bg-neutral-200 rounded w-32"></div>
+                  </div>
+                </div>
+                <div className="h-16 bg-neutral-200 rounded mb-4"></div>
+                <div className="flex space-x-2">
+                  <div className="h-8 bg-neutral-200 rounded w-16"></div>
+                  <div className="h-8 bg-neutral-200 rounded w-20"></div>
+                  <div className="h-8 bg-neutral-200 rounded w-8"></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !organization) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="mt-4 rounded-lg bg-error-light p-4">
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <i className="fas fa-exclamation-triangle text-error"></i>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-sm font-medium text-error">Error loading organization</h3>
+              <div className="mt-2 text-sm text-error">
+                {error || 'Organization not found'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const totalAgents = allOrganizationAgents.length
+  const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  })
+
+  return (
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="flex items-center mb-4">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-building text-white text-xl"></i>
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">{organization.name}</h1>
+            <p className="text-neutral-600 text-lg">
+              Welcome back, <span className="font-medium">{organization.name}</span> - Organization
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+        <StatCard 
+          title="Managers" 
+          value={managers.length.toString()} 
+          icon="fas fa-user-tie"
+        />
+        <StatCard 
+          title="Total Agents" 
+          value={totalAgents.toString()} 
+          icon="fas fa-users"
+        />
+        <StatCard 
+          title="Created" 
+          value={createdDate} 
+          icon="fas fa-calendar"
+          isDate={true}
+        />
+      </div>
+
+      {/* Managers Section */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-semibold text-neutral-800">
+            Managers ({managers.length})
+          </h2>
+          <button 
+            onClick={() => setShowAddManagerModal(true)}
+            className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer"
+          >
+            <i className="fas fa-plus mr-2"></i>
+            Add Manager
+          </button>
+        </div>
+
+        {managers.length === 0 ? (
+          <div className="text-center py-12 bg-white rounded-lg shadow-lg border">
+            <i className="fas fa-users text-neutral-300 text-4xl mb-4"></i>
+            <p className="text-neutral-500">No managers found</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {managers.map((manager) => (
+              <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
+                <div className="p-6">
+                  {/* Header */}
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
+                        <i className="fas fa-user-tie text-primary text-lg"></i>
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-neutral-800">{manager.name}</h3>
+                        <p className="text-sm text-neutral-500">{manager.email}</p>
+                      </div>
+                    </div>
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
+                        ? 'bg-success-light text-success'
+                        : 'bg-error-light text-error'
+                      }`}>
+                      {manager.status}
+                    </span>
+                  </div>
+
+                  {/* Stats */}
+                  <div className="mb-4">
+                    <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                      <div className="text-lg font-bold text-neutral-800">1</div>
+                      <div className="text-sm text-neutral-500">Agents</div>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-wrap gap-2">
+                    <button 
+                      onClick={() => handleViewAgents(manager)}
+                      className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+                    >
+                      <i className="fas fa-eye mr-1"></i>
+                      View Agents
+                    </button>
+                    <button 
+                      onClick={() => {
+                        setSelectedManagerForAgent(manager)
+                        setShowAddAgentModal(true)
+                      }}
+                      className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light/80 transition-colors cursor-pointer"
+                    >
+                      <i className="fas fa-plus mr-1"></i>
+                      Add Agent
+                    </button>
+                    <button 
+                      onClick={() => handleEditManager(manager)}
+                      className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+                    >
+                      <i className="fas fa-edit mr-1"></i>
+                      Edit
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteManager(manager)}
+                      className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
+                    >
+                      <i className="fas fa-trash"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Agents Section - Only show when a manager is selected */}
+      {showAgents && selectedManager && (
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center space-x-4">
+              <button
+                onClick={handleCloseAgents}
+                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
+              >
+                <i className="fas fa-arrow-left text-lg"></i>
+              </button>
+              <div>
+                <h2 className="text-lg font-semibold text-neutral-800">
+                  Agents under {selectedManager.name} ({agents.length})
+                </h2>
+                <p className="text-sm text-neutral-500">{selectedManager.email}</p>
+              </div>
+            </div>
+          </div>
+
+          {agents.length === 0 ? (
+            <div className="text-center py-12 bg-white rounded-lg shadow-lg border">
+              <i className="fas fa-user text-neutral-300 text-4xl mb-4"></i>
+              <p className="text-neutral-500">No agents found</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {agents.map((agent) => (
+                <div key={agent.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
+                  <div className="p-6">
+                    {/* Header */}
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
+                          <i className="fas fa-user text-success text-lg"></i>
+                        </div>
+                        <div>
+                          <h3 className="font-semibold text-neutral-800">{agent.name}</h3>
+                          <p className="text-sm text-neutral-500">{agent.email}</p>
+                        </div>
+                      </div>
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
+                          ? 'bg-success-light text-success'
+                          : 'bg-error-light text-error'
+                        }`}>
+                        {agent.status}
+                      </span>
+                    </div>
+
+                    {/* Stats */}
+                    <div className="mb-4">
+                      <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                        <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
+                        <div className="text-sm text-neutral-500">Leads</div>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex flex-wrap gap-2">
+                      <button 
+                        onClick={() => handleEditAgent(agent)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+                      >
+                        <i className="fas fa-edit mr-1"></i>
+                        Edit
+                      </button>
+                      <button 
+                        onClick={() => handleAssignLead(agent)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
+                      >
+                        <i className="fas fa-tasks mr-1"></i>
+                        Assign Lead
+                      </button>
+                      <button 
+                        onClick={() => handleDeleteAgent(agent)}
+                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
+                      >
+                        <i className="fas fa-trash"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Add Manager Modal */}
+      {showAddManagerModal && (
+        <AddManagerModal
+          onClose={() => setShowAddManagerModal(false)}
+          onCreateManager={handleCreateManager}
+        />
+      )}
+
+      {/* Add Agent Modal */}
+      {showAddAgentModal && selectedManagerForAgent && (
+        <AddAgentModal
+          manager={selectedManagerForAgent}
+          onClose={() => {
+            setShowAddAgentModal(false)
+            setSelectedManagerForAgent(null)
+          }}
+          onCreateAgent={handleCreateAgent}
+        />
+      )}
+
+      {/* Edit Manager Modal */}
+      {showEditManagerModal && selectedManagerForEdit && (
+        <EditManagerModal
+          manager={selectedManagerForEdit}
+          onClose={() => {
+            setShowEditManagerModal(false)
+            setSelectedManagerForEdit(null)
+          }}
+          onUpdate={handleUpdateManager}
+        />
+      )}
+
+      {/* Edit Agent Modal */}
+      {showEditAgentModal && selectedAgentForEdit && (
+        <EditAgentModal
+          agent={selectedAgentForEdit}
+          onClose={() => {
+            setShowEditAgentModal(false)
+            setSelectedAgentForEdit(null)
+          }}
+          onUpdate={handleUpdateAgent}
+        />
+      )}
+
+      {/* Lead Assignment Modal */}
+      {showLeadAssignmentModal && selectedAgent && (
+        <LeadAssignmentModal
+          user={selectedAgent}
+          leads={leads}
+          onClose={() => {
+            setShowLeadAssignmentModal(false)
+            setSelectedAgent(null)
+            setLeads([])
+          }}
+          onAssignLead={handleAssignLeadToAgent}
+        />
+      )}
+    </div>
+  )
+}
+
+// Edit Manager Modal Component
+function EditManagerModal({
+  manager,
+  onClose,
+  onUpdate
+}: {
+  manager: CrmUserProfile
+  onClose: () => void
+  onUpdate: (data: { name: string; email: string; status: string }) => void
+}) {
+  const [formData, setFormData] = useState({
+    name: manager.name,
+    email: manager.email,
+    status: manager.status
+  })
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await onUpdate(formData)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{ 
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+        {/* Header */}
+        <div className="bg-gradient-primary px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold">Edit Manager</h2>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-300 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Name
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => handleInputChange("name", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => handleInputChange("email", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Status
+            </label>
+            <select
+              value={formData.status}
+              onChange={(e) => handleInputChange("status", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+            </select>
+          </div>
+
+          {/* Footer */}
+          <div className="flex items-center justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+            >
+              {loading ? "Updating..." : "Update Manager"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+// Edit Agent Modal Component
+function EditAgentModal({
+  agent,
+  onClose,
+  onUpdate
+}: {
+  agent: CrmUserProfile
+  onClose: () => void
+  onUpdate: (data: { name: string; email: string; status: string }) => void
+}) {
+  const [formData, setFormData] = useState({
+    name: agent.name,
+    email: agent.email,
+    status: agent.status
+  })
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await onUpdate(formData)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{ 
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+        {/* Header */}
+        <div className="bg-gradient-success px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold">Edit Agent</h2>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-300 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Name
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => handleInputChange("name", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => handleInputChange("email", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Status
+            </label>
+            <select
+              value={formData.status}
+              onChange={(e) => handleInputChange("status", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+            >
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+            </select>
+          </div>
+
+          {/* Footer */}
+          <div className="flex items-center justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
+            >
+              {loading ? "Updating..." : "Update Agent"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+// Add Agent Modal Component
+function AddAgentModal({
+  manager,
+  onClose,
+  onCreateAgent
+}: {
+  manager: CrmUserProfile
+  onClose: () => void
+  onCreateAgent: (data: { name: string; email: string; password: string }) => void
+}) {
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    password: ''
+  })
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await onCreateAgent(formData)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{ 
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+        {/* Header */}
+        <div className="bg-gradient-primary px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">Add Agent</h2>
+              <p className="text-primary-light">Adding agent under {manager.name}</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-300 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Name
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => handleInputChange("name", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => handleInputChange("email", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Password
+            </label>
+            <input
+              type="password"
+              value={formData.password}
+              onChange={(e) => handleInputChange("password", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+          </div>
+
+          {/* Footer */}
+          <div className="flex items-center justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+            >
+              {loading ? "Creating..." : "Create Agent"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+// Add Manager Modal Component
+function AddManagerModal({
+  onClose,
+  onCreateManager
+}: {
+  onClose: () => void
+  onCreateManager: (data: { name: string; email: string; password: string }) => void
+}) {
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    password: ''
+  })
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await onCreateManager(formData)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{ 
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+        {/* Header */}
+        <div className="bg-gradient-success px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold">Add Manager</h2>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-300 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Name
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => handleInputChange("name", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => handleInputChange("email", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Password
+            </label>
+            <input
+              type="password"
+              value={formData.password}
+              onChange={(e) => handleInputChange("password", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              required
+            />
+          </div>
+
+          {/* Footer */}
+          <div className="flex items-center justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
+            >
+              {loading ? "Creating..." : "Create Manager"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+// Lead Assignment Modal Component
+function LeadAssignmentModal({
+  user,
+  leads,
+  onClose,
+  onAssignLead
+}: {
+  user: CrmUserProfile
+  leads: Lead[]
+  onClose: () => void
+  onAssignLead: (leadId: string) => void
+}) {
+  return (
+    <div className="fixed inset-0 bg-neutral-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+        {/* Header */}
+        <div className="bg-gradient-warning px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">Assign Lead</h2>
+              <p className="text-warning-light">Assigning lead to {user.name}</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-300 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
+          {leads.length === 0 ? (
+            <div className="text-center py-12">
+              <i className="fas fa-tasks text-neutral-300 text-4xl mb-4"></i>
+              <p className="text-neutral-500">No unassigned leads available</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {leads.map((lead) => (
+                <div key={lead.id} className="border border-neutral-200 rounded-lg p-4 hover:bg-neutral-100 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-neutral-800">{lead.full_name || lead.first_name || lead.last_name || 'Unnamed Lead'}</h3>
+                      <p className="text-sm text-neutral-500">{lead.email || 'No email'}</p>
+                      <p className="text-sm text-neutral-500">{lead.phone || lead.mobile || 'No phone'}</p>
+                      <p className="text-sm text-neutral-500">{lead.company || 'No company'}</p>
+                    </div>
+                    <button
+                      onClick={() => onAssignLead(lead.id)}
+                      className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors"
+                    >
+                      Assign
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

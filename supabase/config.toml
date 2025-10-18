@@ -302,16 +302,11 @@ enabled = false
 # domain = "example.clerk.accounts.dev"
 
 [edge_runtime]
-enabled = true
-# Supported request policies: `oneshot`, `per_worker`.
-# `per_worker` (default) — enables hot reload during local development.
-# `oneshot` — fallback mode if hot reload causes issues (e.g. in large repos or with symlinks).
-policy = "per_worker"
-# Port to attach the Chrome inspector for debugging edge functions.
-inspector_port = 8083
-# The Deno major version to use.
-deno_version = 2
+enabled = false
+# Edge Functions are not used in this project
+# All backend logic is handled by custom-backend (Node.js/Express)
 
+# Edge Functions secrets (not used)
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 

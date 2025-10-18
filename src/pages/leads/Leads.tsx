@@ -4,6 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
+import { sendLeadAssignmentNotifications } from '../../utils/notifications'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -25,9 +26,13 @@ export default function Leads() {
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
   const [assignableUsers, setAssignableUsers] = useState<{id: string, name: string, email: string, role: string}[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(10)
 
   // Check if user has permission to view leads
-  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization'
+  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent'
 
   // Handle URL parameters for organization filter
   useEffect(() => {
@@ -58,13 +63,30 @@ export default function Leads() {
         `)
         .order('created_at', { ascending: false })
 
-      // Apply role-based filtering
+      // Apply role-based filtering for lead visibility
       if (profile?.role === 'organization') {
-        // Organizations can only see their organization's leads
+        // Organizations can see all their organization's leads
         query = query.eq('organization_id', profile.id)
-      } else if (profile?.role === 'manager' || profile?.role === 'agent') {
-        // Managers and agents can only see their organization's leads
-        query = query.eq('organization_id', profile.organization_id)
+      } else if (profile?.role === 'manager') {
+        // Managers can only see leads assigned to their agents
+        const { data: managerAgents, error: agentsError } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', profile.id)
+          .eq('role', 'agent')
+        
+        if (agentsError) throw agentsError
+        
+        const agentIds = managerAgents?.map(agent => agent.id) || []
+        if (agentIds.length > 0) {
+          query = query.in('assigned_to', agentIds)
+        } else {
+          // If manager has no agents, show no leads
+          query = query.eq('id', 'no-leads-for-manager')
+        }
+      } else if (profile?.role === 'agent') {
+        // Agents can only see leads assigned to them
+        query = query.eq('assigned_to', profile.id)
       }
       // Administrators can see all leads (no additional filter)
 
@@ -95,10 +117,14 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role])
 
-  // Fetch assignable users (managers and agents)
+  // Fetch assignable users (only organizations can assign leads)
   useEffect(() => {
     const fetchAssignableUsers = async () => {
-      if (!canViewLeads) return
+      // Only organizations can assign leads
+      if (!profile || profile.role !== 'organization') {
+        setAssignableUsers([])
+        return
+      }
 
       setLoadingUsers(true)
       try {
@@ -107,6 +133,7 @@ export default function Leads() {
           .select('id, name, email, role')
           .in('role', ['manager', 'agent'])
           .eq('status', 'active')
+          .eq('organization_id', profile.id)
           .order('name')
 
         if (error) throw error
@@ -120,7 +147,7 @@ export default function Leads() {
     }
 
     fetchAssignableUsers()
-  }, [canViewLeads])
+  }, [profile?.id, profile?.role])
 
   const filteredRows = rows.filter(row => {
     const matchesSearch = !searchTerm || 
@@ -136,6 +163,18 @@ export default function Leads() {
     return matchesSearch && matchesStatus && matchesOrganization
   })
 
+  // Pagination calculations
+  const totalItems = filteredRows.length
+  const totalPages = Math.ceil(totalItems / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const paginatedRows = filteredRows.slice(startIndex, endIndex)
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, statusFilter, organizationFilter])
+
   const handleRowClick = (leadId: string) => {
     navigate(`/leads/${leadId}`)
   }
@@ -150,16 +189,99 @@ export default function Leads() {
   const handleAssignLeadToUser = async (userId: string, userName: string) => {
     if (!assigningLead) return
 
+    console.log('Starting lead assignment:', {
+      leadId: assigningLead.id,
+      userId,
+      userName,
+      profile: profile?.role,
+      organizationId: profile?.organization_id,
+      currentUserId: profile?.id,
+      authUser: await supabase.auth.getUser()
+    })
+
     try {
+      // Get user details for notification
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id, name, role')
+        .eq('id', userId)
+        .single()
+
+      if (userError) {
+        console.error('Error fetching user data:', userError)
+        throw userError
+      }
+
+      console.log('User data fetched:', userData)
+
+      console.log('Updating lead with:', {
+        leadId: assigningLead.id,
+        assignedTo: userId,
+        userIdType: typeof userId,
+        userIdLength: userId?.length
+      })
+
+      // Validate UUID format
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      if (!uuidRegex.test(userId)) {
+        throw new Error(`Invalid UUID format: ${userId}`)
+      }
+
+      // Remove updated_at since it doesn't exist in leads table
+      // Also ensure organization_id is set for the lead
+      const updateData: any = {
+        assigned_to: userId
+      }
+      
+      // If the lead doesn't have an organization_id, set it to current user's organization
+      if (!assigningLead.organization_id && profile?.role === 'organization') {
+        updateData.organization_id = profile.id
+      }
+
       const { error } = await supabase
         .from('leads')
-        .update({
-          assigned_to: userId,
-          updated_at: new Date().toISOString()
-        })
+        .update(updateData)
         .eq('id', assigningLead.id)
 
-      if (error) throw error
+      if (error) {
+        console.error('Error updating lead:', error)
+        throw error
+      }
+
+      console.log('Lead updated successfully')
+
+      // Send notification for lead assignment (non-blocking)
+      if (userData && profile) {
+        const leadName = assigningLead.full_name || `${assigningLead.first_name || ''} ${assigningLead.last_name || ''}`.trim() || 'Unknown Lead'
+        
+        console.log('Sending notification:', {
+          leadId: assigningLead.id,
+          leadName,
+          assignedToUserId: userId,
+          assignedToUserName: userData.name,
+          assignedToUserRole: userData.role,
+          assignedByUserId: profile.id,
+          assignedByUserName: profile.name,
+          organizationId: assigningLead.organization_id || undefined
+        })
+
+        try {
+          await sendLeadAssignmentNotifications({
+            leadId: assigningLead.id,
+            leadName: leadName,
+            assignedToUserId: userId,
+            assignedToUserName: userData.name,
+            assignedToUserRole: userData.role,
+            assignedByUserId: profile.id,
+            assignedByUserName: profile.name,
+            organizationId: assigningLead.organization_id || undefined
+          })
+          console.log('✅ Lead assignment notification sent successfully')
+        } catch (notificationError) {
+          console.error('❌ Notification failed but assignment succeeded:', notificationError)
+          // Don't throw - assignment was successful
+        }
+      }
 
       // Update local state
       setRows(prevRows => 
@@ -170,9 +292,15 @@ export default function Leads() {
         )
       )
 
+      console.log('Local state updated, closing modal')
+
+      // Close modal first
       setShowAssignModal(false)
       setAssigningLead(null)
 
+      console.log('Modal closed, showing success message')
+
+      // Show success message
       await Swal.fire({
         title: 'Success!',
         text: `Lead assigned to ${userName}`,
@@ -182,9 +310,16 @@ export default function Leads() {
       })
     } catch (error) {
       console.error('Error assigning lead:', error)
+      
+      console.log('Assignment failed, closing modal')
+      
+      // Close modal even on error
+      setShowAssignModal(false)
+      setAssigningLead(null)
+      
       await Swal.fire({
         title: 'Error!',
-        text: 'Failed to assign lead. Please try again.',
+        text: `Failed to assign lead: ${error instanceof Error ? error.message : 'Unknown error'}`,
         icon: 'error'
       })
     }
@@ -241,7 +376,7 @@ export default function Leads() {
             </div>
             <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
             <p className="text-neutral-600 mb-4">
-              You don't have permission to view leads. Only administrators and organizations can access this section.
+              You don't have permission to view leads. Only administrators, organizations, managers, and agents can access this section.
             </p>
             <div className="bg-warning-light border border-warning-light rounded-lg p-4">
               <div className="flex items-center">
@@ -269,14 +404,22 @@ export default function Leads() {
             <i className="fas fa-users text-white text-xl"></i>
           </div>
           <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Leads Management</h1>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+              {profile?.role === 'organization' ? 'Leads Management' :
+               profile?.role === 'manager' ? 'Agent Leads Overview' :
+               profile?.role === 'agent' ? 'My Assigned Leads' :
+               'Leads Management'}
+            </h1>
             <p className="text-neutral-600 text-lg">
-              View and manage all your leads in one place
+              {profile?.role === 'organization' ? 'View and manage all your organization\'s leads' :
+               profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
+               profile?.role === 'agent' ? 'View and work on your assigned leads' :
+               'View and manage all leads'}
             </p>
           </div>
         </div>
 
-        {/* Stats Cards - Only show for organization members, not administrators */}
+        {/* Stats Cards - Show for all roles except administrators */}
         {profile?.role !== 'administrator' && (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
             <div className="bg-white p-6 rounded-lg shadow-lg border">
@@ -285,7 +428,11 @@ export default function Leads() {
                   <i className="fas fa-users text-primary text-xl"></i>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-neutral-600">Total Leads</p>
+                  <p className="text-sm font-medium text-neutral-600">
+                    {profile?.role === 'organization' ? 'Total Leads' : 
+                     profile?.role === 'manager' ? 'Agent Leads' : 
+                     'My Leads'}
+                  </p>
                   <p className="text-2xl font-bold text-neutral-900">{rows.length}</p>
                 </div>
               </div>
@@ -377,6 +524,109 @@ export default function Leads() {
         </div>
       </div>
 
+      {/* Pagination Controls */}
+      {totalItems > 0 && (
+        <div className="bg-white border border-neutral-200 rounded-lg p-6 mb-4 shadow-sm">
+          <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
+            {/* Left Section: Items per page */}
+            <div className="flex items-center gap-4">
+              <span className="text-sm text-neutral-600 font-medium">Items per page</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value))
+                  setCurrentPage(1)
+                }}
+                className="px-3 py-2 border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm"
+              >
+                <option value={10}>10</option>
+                <option value={25}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+              <span className="text-sm text-neutral-600 font-medium">
+                {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
+              </span>
+            </div>
+
+            {/* Right Section: Page Navigation */}
+            <div className="flex items-center gap-2">
+              {/* First Page Button */}
+              <button
+                onClick={() => setCurrentPage(1)}
+                disabled={currentPage === 1}
+                className={`p-2 rounded-md border transition-all duration-200 ${
+                  currentPage === 1
+                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
+                    : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
+                }`}
+                title="First page"
+              >
+                <i className="fas fa-angle-double-left text-sm"></i>
+              </button>
+
+              {/* Previous Button */}
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${
+                  currentPage === 1
+                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
+                    : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
+                }`}
+              >
+                <i className="fas fa-angle-left text-sm"></i>
+                <span className="text-sm font-medium">Previous</span>
+              </button>
+
+              {/* Current Page Input */}
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max={totalPages}
+                  value={currentPage}
+                  onChange={(e) => {
+                    const page = Math.max(1, Math.min(totalPages, Number(e.target.value)))
+                    setCurrentPage(page)
+                  }}
+                  className="w-14 px-3 py-2 text-center border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm"
+                />
+                <span className="text-sm text-neutral-600 font-medium">of {totalPages}</span>
+              </div>
+
+              {/* Next Button */}
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${
+                  currentPage === totalPages
+                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
+                    : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
+                }`}
+              >
+                <span className="text-sm font-medium">Next</span>
+                <i className="fas fa-angle-right text-sm"></i>
+              </button>
+
+              {/* Last Page Button */}
+              <button
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={currentPage === totalPages}
+                className={`p-2 rounded-md border transition-all duration-200 ${
+                  currentPage === totalPages
+                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
+                    : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
+                }`}
+                title="Last page"
+              >
+                <i className="fas fa-angle-double-right text-sm"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
         {loading ? (
@@ -396,7 +646,7 @@ export default function Leads() {
               </div>
             </div>
           </div>
-        ) : filteredRows.length === 0 ? (
+        ) : totalItems === 0 ? (
           <div className="p-12 text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
               <i className="fas fa-users text-neutral-400 text-2xl"></i>
@@ -452,13 +702,22 @@ export default function Leads() {
                     Created
                   </th>
                   <th className="px-6 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-cog mr-2"></i>
-                    Actions
+                    {profile?.role === 'organization' ? (
+                      <>
+                        <i className="fas fa-cog mr-2"></i>
+                        Actions
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-user-check mr-2"></i>
+                        Assigned To
+                      </>
+                    )}
                   </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-neutral-200">
-                {filteredRows.map((row) => (
+                {paginatedRows.map((row) => (
                   <tr 
                     key={row.id} 
                     className="hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
@@ -502,16 +761,26 @@ export default function Leads() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500 text-center">
                       <div className="flex items-center justify-center space-x-3">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleAssignLead(row)
-                          }}
-                          className="bg-blue-500 text-white p-2 rounded-lg hover:bg-blue-600 transition-colors duration-200 flex items-center cursor-pointer"
-                          title="Assign Lead"
-                        >
-                          <i className="fas fa-user-plus"></i>
-                        </button>
+                        {/* Only organizations can assign leads */}
+                        {profile?.role === 'organization' && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleAssignLead(row)
+                            }}
+                            className="bg-primary text-white p-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer"
+                            title="Assign Lead"
+                          >
+                            <i className="fas fa-user-plus"></i>
+                          </button>
+                        )}
+                        {/* Show assigned user info for other roles */}
+                        {profile?.role !== 'organization' && row.assigned_user && (
+                          <div className="text-sm text-neutral-600">
+                            <i className="fas fa-user-check text-success mr-1"></i>
+                            {row.assigned_user.name}
+                          </div>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -522,7 +791,6 @@ export default function Leads() {
         )}
       </div>
 
-
       {/* Assign Lead Modal */}
       {showAssignModal && assigningLead && (
         <AssignLeadModal
@@ -530,8 +798,10 @@ export default function Leads() {
           assignableUsers={assignableUsers}
           loadingUsers={loadingUsers}
           onClose={() => {
+            console.log('Modal close button clicked')
             setShowAssignModal(false)
             setAssigningLead(null)
+            console.log('Modal closed - showAssignModal:', false, 'assigningLead:', null)
           }}
           onAssign={handleAssignLeadToUser}
         />
@@ -559,13 +829,23 @@ function AssignLeadModal({
 }) {
   const [selectedUserId, setSelectedUserId] = useState('')
 
+  // Reset form when modal opens
+  useEffect(() => {
+    setSelectedUserId('')
+  }, [lead.id])
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    console.log('Form submitted with selectedUserId:', selectedUserId)
     if (!selectedUserId) return
 
     const selectedUser = assignableUsers.find(user => user.id === selectedUserId)
+    console.log('Selected user:', selectedUser)
     if (selectedUser) {
+      console.log('Calling onAssign with:', selectedUserId, selectedUser.name)
       onAssign(selectedUserId, selectedUser.name)
+      // Reset the form after assignment
+      setSelectedUserId('')
     }
   }
 
@@ -611,7 +891,7 @@ function AssignLeadModal({
 
           <div className="mb-6">
             <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Select User *
+              Select Profile *
             </label>
             {loadingUsers ? (
               <div className="flex items-center justify-center p-4 border border-neutral-300 rounded-lg">
@@ -630,7 +910,7 @@ function AssignLeadModal({
                 required
                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
               >
-                <option value="">Select a user...</option>
+                <option value="">Select a profile...</option>
                 {assignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>
                     {user.name} ({user.email}) - {user.role === 'manager' ? 'Manager' : 'Agent'}

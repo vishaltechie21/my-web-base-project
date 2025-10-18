@@ -4,11 +4,14 @@ import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
+import { sendLeadAssignmentNotifications } from '../../utils/notifications'
+import { useProfile } from '../../hooks/useProfile'
 type Lead = Database['public']['Tables']['leads']['Row']
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
 
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
@@ -63,8 +66,20 @@ export default function OrganizationDetails() {
       if (managerError) throw managerError
       setManagers(managerData || [])
 
-      // Don't fetch all agents initially - fetch them on demand when viewing a manager
-      setAgents([])
+      // Fetch all agents for this organization
+      const managerIds = (managerData || []).map(m => m.id)
+      if (managerIds.length > 0) {
+        const { data: agentData, error: agentError } = await supabase
+          .from('users')
+          .select('*')
+          .in('parent_id', managerIds)
+          .eq('role', 'agent')
+
+        if (agentError) throw agentError
+        setAgents(agentData || [])
+      } else {
+        setAgents([])
+      }
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -228,6 +243,15 @@ export default function OrganizationDetails() {
     try {
       console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
       
+      // Get the lead details for notification
+      const { data: leadData, error: leadError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('id', leadId)
+        .single()
+
+      if (leadError) throw leadError
+
       const { error } = await supabase
         .from('leads')
         .update({ assigned_to: selectedAgent.id })
@@ -236,6 +260,22 @@ export default function OrganizationDetails() {
       console.log('Assignment result:', error)
 
       if (error) throw error
+
+      // Send notification for lead assignment
+      if (leadData && profile) {
+        const leadName = leadData.full_name || `${leadData.first_name || ''} ${leadData.last_name || ''}`.trim() || 'Unknown Lead'
+        
+        await sendLeadAssignmentNotifications({
+          leadId: leadId,
+          leadName: leadName,
+          assignedToUserId: selectedAgent.id,
+          assignedToUserName: selectedAgent.name,
+          assignedToUserRole: selectedAgent.role,
+          assignedByUserId: profile.id,
+          assignedByUserName: profile.name,
+          organizationId: organization?.id
+        })
+      }
 
       // Update the lead count for this agent
       setAgentLeadCounts(prev => ({
@@ -552,7 +592,7 @@ export default function OrganizationDetails() {
           <p className="text-neutral-600 mb-6">{error || 'Organization not found'}</p>
           <button
             onClick={handleBack}
-            className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors"
+            className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors cursor-pointer"
           >
             Back to Organizations
           </button>
@@ -578,7 +618,7 @@ export default function OrganizationDetails() {
             <div className="flex items-center space-x-4">
               <button
                 onClick={handleBack}
-                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
+                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
               >
                 <i className="fas fa-arrow-left text-lg"></i>
               </button>
@@ -601,7 +641,7 @@ export default function OrganizationDetails() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-primary-100 rounded-lg p-6">
+          <div className="bg-primary-100 rounded-lg p-6 cursor-pointer hover:shadow-md transition-shadow duration-200">
             <div className="flex items-center">
               <div className="p-2 bg-primary-100 rounded-lg">
                 <i className="fas fa-users text-primary"></i>
@@ -613,7 +653,7 @@ export default function OrganizationDetails() {
             </div>
           </div>
 
-          <div className="bg-success-light rounded-lg p-6">
+          <div className="bg-success-light rounded-lg p-6 cursor-pointer hover:shadow-md transition-shadow duration-200">
             <div className="flex items-center">
               <div className="p-2 bg-success-light rounded-lg">
                 <i className="fas fa-user text-success"></i>
@@ -646,7 +686,7 @@ export default function OrganizationDetails() {
             </h2>
             <button 
               onClick={() => setShowAddManagerModal(true)}
-              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors"
+              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer"
             >
               <i className="fas fa-plus mr-2"></i>
               Add Manager
@@ -661,30 +701,36 @@ export default function OrganizationDetails() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {managers.map((manager) => (
-                <div key={manager.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
+                <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center space-x-3">
-                        <div className="p-2 bg-primary-100 rounded-lg">
-                          <i className="fas fa-users text-primary"></i>
+                        <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
+                          <span className="text-white font-bold text-lg">
+                            {manager.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                          </span>
                         </div>
                         <div>
                           <h3 className="font-semibold text-neutral-800">{manager.name}</h3>
                           <p className="text-sm text-neutral-500">{manager.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
-                          ? 'bg-success-light text-success-dark'
-                          : 'bg-error-light text-error-dark'
-                        }`}>
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                        manager.status === 'active'
+                          ? 'bg-success-light text-success-dark ring-1 ring-inset ring-success/20'
+                          : 'bg-error-light text-error-dark ring-1 ring-inset ring-error/20'
+                      }`}>
+                        <div className={`w-2 h-2 rounded-full mr-1 inline-block ${
+                          manager.status === 'active' ? 'bg-success' : 'bg-error'
+                        }`}></div>
                         {manager.status}
                       </span>
                     </div>
 
                     {/* Stats */}
                     <div className="mb-4">
-                      <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                      <div className="text-center p-3 bg-neutral-50 rounded-lg border border-neutral-200">
                         <div className="text-lg font-bold text-neutral-800">1</div>
                         <div className="text-sm text-neutral-500">Agents</div>
                       </div>
@@ -694,7 +740,7 @@ export default function OrganizationDetails() {
                     <div className="flex flex-wrap gap-2">
                       <button 
                         onClick={() => handleViewAgents(manager)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-white bg-primary rounded-md hover:bg-primary-dark transition-colors cursor-pointer"
                       >
                         <i className="fas fa-eye mr-1"></i>
                         View Agents
@@ -704,21 +750,21 @@ export default function OrganizationDetails() {
                           setSelectedManagerForAgent(manager)
                           setShowAddAgentModal(true)
                         }}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-white bg-success rounded-md hover:bg-success-dark transition-colors cursor-pointer"
                       >
                         <i className="fas fa-plus mr-1"></i>
                         Add Agent
                       </button>
                       <button 
                         onClick={() => handleEditManager(manager)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-white bg-info rounded-md hover:bg-info-dark transition-colors cursor-pointer"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
                         onClick={() => handleDeleteManager(manager)}
-                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
+                        className="px-3 py-2 text-white bg-error rounded-md hover:bg-error-dark transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
@@ -737,7 +783,7 @@ export default function OrganizationDetails() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleCloseAgents}
-                  className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors"
+                  className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
                 >
                   <i className="fas fa-arrow-left text-lg"></i>
                 </button>
@@ -758,30 +804,36 @@ export default function OrganizationDetails() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {agents.map((agent) => (
-                <div key={agent.id} className="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow duration-200">
+                <div key={agent.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center space-x-3">
-                        <div className="p-2 bg-success-light rounded-lg">
-                          <i className="fas fa-user text-success"></i>
+                        <div className="w-12 h-12 bg-success rounded-full flex items-center justify-center">
+                          <span className="text-white font-bold text-lg">
+                            {agent.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                          </span>
                         </div>
                         <div>
                           <h3 className="font-semibold text-neutral-800">{agent.name}</h3>
                           <p className="text-sm text-neutral-500">{agent.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
-                          ? 'bg-success-light text-success-dark'
-                          : 'bg-error-light text-error-dark'
-                        }`}>
+                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                        agent.status === 'active'
+                          ? 'bg-success-light text-success-dark ring-1 ring-inset ring-success/20'
+                          : 'bg-error-light text-error-dark ring-1 ring-inset ring-error/20'
+                      }`}>
+                        <div className={`w-2 h-2 rounded-full mr-1 inline-block ${
+                          agent.status === 'active' ? 'bg-success' : 'bg-error'
+                        }`}></div>
                         {agent.status}
                       </span>
                     </div>
 
                     {/* Stats */}
                     <div className="mb-4">
-                      <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                      <div className="text-center p-3 bg-neutral-50 rounded-lg border border-neutral-200">
                         <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
                         <div className="text-sm text-neutral-500">Leads</div>
                       </div>
@@ -791,21 +843,21 @@ export default function OrganizationDetails() {
                     <div className="flex flex-wrap gap-2">
                       <button 
                         onClick={() => handleEditAgent(agent)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-100 transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-white bg-info rounded-md hover:bg-info-dark transition-colors cursor-pointer"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
                         onClick={() => handleAssignLead(agent)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light transition-colors"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-white bg-warning rounded-md hover:bg-warning-dark transition-colors cursor-pointer"
                       >
                         <i className="fas fa-tasks mr-1"></i>
                         Assign Lead
                       </button>
                       <button 
                         onClick={() => handleDeleteAgent(agent)}
-                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors"
+                        className="px-3 py-2 text-white bg-error rounded-md hover:bg-error-dark transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>

@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
 import { supabase } from "../config/database.js";
+import { notifyNewLeadToOrganization } from "../services/notificationService.js";
+import { LeadValidator } from "../utils/leadUtils.js";
 
 export class WebsiteLeadController {
 
@@ -18,6 +20,50 @@ export class WebsiteLeadController {
         areaInYards,
         location,
         lead_source,
+        // Additional fields for better lead tracking
+        subsource,
+        project_interested,
+        date,
+        time,
+        number_of_visitor,
+        city,
+        state,
+        country,
+        postal_code,
+        company,
+        title,
+        industry,
+        website,
+        mobile,
+        secondary_email,
+        first_name,
+        last_name,
+        full_name,
+        street,
+        fax,
+        skype_id,
+        twitter,
+        web_page,
+        salutation,
+        priority,
+        private: isPrivate,
+        email_opt_out,
+        date_of_birth,
+        currency,
+        activity_time,
+        ad_platform,
+        ad_campaign_id,
+        ad_lead_id,
+        ad_keyword,
+        ad_network,
+        ad_device,
+        ad_click_id,
+        utm_source,
+        utm_medium,
+        utm_campaign,
+        utm_term,
+        utm_content,
+        status
       } = req.body;
 
       // Get organization by token
@@ -44,19 +90,96 @@ export class WebsiteLeadController {
       console.log("📥 Website lead payload:", req.body);
       console.log("🏢 Organization:", organization.name);
 
+      // Check for duplicate leads before inserting
+      const duplicateCheckData = {
+        email: email,
+        phone: phone,
+        mobile: mobile,
+        organization_id: organization.id
+      };
+
+      const duplicateValidation = await LeadValidator.validateLeadCreation(duplicateCheckData, 'reject');
+      
+      if (!duplicateValidation.isValid) {
+        console.log("🚫 Duplicate lead detected:", duplicateValidation.reason);
+        res.status(409).json({ 
+          error: 'Duplicate lead detected',
+          message: duplicateValidation.reason,
+          duplicateType: duplicateValidation.duplicateResult?.duplicateType,
+          existingLead: duplicateValidation.duplicateResult?.existingLead
+        });
+        return;
+      }
+
+      console.log("✅ No duplicate found, proceeding with lead creation");
+
       const { data, error } = await supabase
         .from("leads")
         .insert({
           id: id,
-          full_name: name,
-          phone,
-          email,
-          subject,
-          message,
+          // Basic contact information
+          full_name: name || full_name,
+          first_name: first_name,
+          last_name: last_name,
+          phone: phone,
+          mobile: mobile,
+          email: email,
+          secondary_email: secondary_email,
+          // Form-specific fields
+          subject: subject,
+          message: message,
           area_in_yards: areaInYards,
           location: location,
+          // Lead source tracking
           lead_source: lead_source ?? 'Website',
-          organization_id: organization.id, // Use the organization's ID
+          subsource: subsource,
+          // Project and visit details
+          project_interested: project_interested,
+          date: date,
+          time: time,
+          number_of_visitor: number_of_visitor,
+          // Address information
+          street: street,
+          city: city,
+          state: state,
+          postal_code: postal_code,
+          country: country,
+          // Business information
+          company: company,
+          title: title,
+          industry: industry,
+          website: website,
+          web_page: web_page,
+          // Additional contact methods
+          fax: fax,
+          skype_id: skype_id,
+          twitter: twitter,
+          // Personal information
+          salutation: salutation,
+          date_of_birth: date_of_birth,
+          // Lead management
+          priority: priority,
+          private: isPrivate,
+          email_opt_out: email_opt_out,
+          status: status,
+          currency: currency,
+          activity_time: activity_time,
+          // Ad platform tracking
+          ad_platform: ad_platform,
+          ad_campaign_id: ad_campaign_id,
+          ad_lead_id: ad_lead_id,
+          ad_keyword: ad_keyword,
+          ad_network: ad_network,
+          ad_device: ad_device,
+          ad_click_id: ad_click_id,
+          // UTM tracking
+          utm_source: utm_source,
+          utm_medium: utm_medium,
+          utm_campaign: utm_campaign,
+          utm_term: utm_term,
+          utm_content: utm_content,
+          // Organization assignment
+          organization_id: organization.id,
           assigned_to: null,
         })
         .select()
@@ -66,6 +189,22 @@ export class WebsiteLeadController {
         console.error("❌ Supabase insert error:", error);
         res.status(500).json({ error: error.message });
         return;
+      }
+
+      // Send notification for new lead creation
+      if (data) {
+        const leadName = data.full_name || `${data.first_name || ''} ${data.last_name || ''}`.trim() || 'Unknown Lead';
+        
+        await notifyNewLeadToOrganization({
+          leadId: data.id,
+          leadName: leadName,
+          leadSource: data.lead_source || 'Website',
+          organizationId: organization.id,
+          organizationName: organization.name,
+          leadEmail: data.email,
+          leadPhone: data.phone,
+          leadCompany: data.company
+        });
       }
 
       res.json(data);
@@ -86,6 +225,50 @@ export class WebsiteLeadController {
         areaInYards,
         location,
         lead_source,
+        // Additional fields for better lead tracking
+        subsource,
+        project_interested,
+        date,
+        time,
+        number_of_visitor,
+        city,
+        state,
+        country,
+        postal_code,
+        company,
+        title,
+        industry,
+        website,
+        mobile,
+        secondary_email,
+        first_name,
+        last_name,
+        full_name,
+        street,
+        fax,
+        skype_id,
+        twitter,
+        web_page,
+        salutation,
+        priority,
+        private: isPrivate,
+        email_opt_out,
+        date_of_birth,
+        currency,
+        activity_time,
+        ad_platform,
+        ad_campaign_id,
+        ad_lead_id,
+        ad_keyword,
+        ad_network,
+        ad_device,
+        ad_click_id,
+        utm_source,
+        utm_medium,
+        utm_campaign,
+        utm_term,
+        utm_content,
+        status
       } = req.body;
 
       const id =
@@ -97,18 +280,95 @@ export class WebsiteLeadController {
 
       console.log("📥 Website lead payload:", req.body);
 
+      // Check for duplicate leads before inserting
+      const duplicateCheckData = {
+        email: email,
+        phone: phone,
+        mobile: mobile,
+        organization_id: null // This method doesn't have organization context
+      };
+
+      const duplicateValidation = await LeadValidator.validateLeadCreation(duplicateCheckData, 'reject');
+      
+      if (!duplicateValidation.isValid) {
+        console.log("🚫 Duplicate lead detected:", duplicateValidation.reason);
+        res.status(409).json({ 
+          error: 'Duplicate lead detected',
+          message: duplicateValidation.reason,
+          duplicateType: duplicateValidation.duplicateResult?.duplicateType,
+          existingLead: duplicateValidation.duplicateResult?.existingLead
+        });
+        return;
+      }
+
+      console.log("✅ No duplicate found, proceeding with lead creation");
+
       const { data, error } = await supabase
         .from("leads")
         .insert({
           id: id,
-          full_name: name,
-          phone,
-          email,
-          subject,
-          message,
+          // Basic contact information
+          full_name: name || full_name,
+          first_name: first_name,
+          last_name: last_name,
+          phone: phone,
+          mobile: mobile,
+          email: email,
+          secondary_email: secondary_email,
+          // Form-specific fields
+          subject: subject,
+          message: message,
           area_in_yards: areaInYards,
           location: location,
+          // Lead source tracking
           lead_source: lead_source ?? 'Website',
+          subsource: subsource,
+          // Project and visit details
+          project_interested: project_interested,
+          date: date,
+          time: time,
+          number_of_visitor: number_of_visitor,
+          // Address information
+          street: street,
+          city: city,
+          state: state,
+          postal_code: postal_code,
+          country: country,
+          // Business information
+          company: company,
+          title: title,
+          industry: industry,
+          website: website,
+          web_page: web_page,
+          // Additional contact methods
+          fax: fax,
+          skype_id: skype_id,
+          twitter: twitter,
+          // Personal information
+          salutation: salutation,
+          date_of_birth: date_of_birth,
+          // Lead management
+          priority: priority,
+          private: isPrivate,
+          email_opt_out: email_opt_out,
+          status: status,
+          currency: currency,
+          activity_time: activity_time,
+          // Ad platform tracking
+          ad_platform: ad_platform,
+          ad_campaign_id: ad_campaign_id,
+          ad_lead_id: ad_lead_id,
+          ad_keyword: ad_keyword,
+          ad_network: ad_network,
+          ad_device: ad_device,
+          ad_click_id: ad_click_id,
+          // UTM tracking
+          utm_source: utm_source,
+          utm_medium: utm_medium,
+          utm_campaign: utm_campaign,
+          utm_term: utm_term,
+          utm_content: utm_content,
+          // Organization assignment
           organization_id: req.body.organization_id || null,
           assigned_to: null,
         })
