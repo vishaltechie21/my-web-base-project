@@ -243,7 +243,7 @@ export default function OrganizationDetails() {
     try {
       console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
       
-      // Get the lead details for notification
+      // STEP 1: Get the lead details and check for duplicate assignment
       const { data: leadData, error: leadError } = await supabase
         .from('leads')
         .select('*')
@@ -251,6 +251,23 @@ export default function OrganizationDetails() {
         .single()
 
       if (leadError) throw leadError
+
+      // Check for duplicate assignment
+      if (leadData.assigned_to === selectedAgent.id) {
+        // Close modal first
+        setShowLeadAssignmentModal(false)
+        setSelectedAgent(null)
+        
+        // Then show the warning
+        await Swal.fire({
+          title: 'Already Assigned',
+          text: `This lead is already assigned to ${selectedAgent.name}`,
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        
+        return
+      }
 
       const { error } = await supabase
         .from('leads')
