@@ -73,28 +73,51 @@ CREATE TRIGGER trg_ad_accounts_touch_updated_at
   BEFORE UPDATE ON public.ad_accounts
   FOR EACH ROW EXECUTE FUNCTION public.fn_touch_updated_at();
 
--- 6. Add constraints for platform values
-ALTER TABLE public.ad_accounts 
-ADD CONSTRAINT chk_ad_accounts_platform 
-CHECK (platform IN ('google_ads', 'meta_ads', 'linkedin_ads', 'twitter_ads', 'tiktok_ads', 'pinterest_ads', 'snapchat_ads'));
+-- 6. Add constraints for platform values (if they don't exist)
+DO $$ 
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'chk_ad_accounts_platform') THEN
+    ALTER TABLE public.ad_accounts 
+    ADD CONSTRAINT chk_ad_accounts_platform 
+    CHECK (platform IN ('google_ads', 'meta_ads', 'linkedin_ads', 'twitter_ads', 'tiktok_ads', 'pinterest_ads', 'snapchat_ads'));
+  END IF;
+END $$;
 
-ALTER TABLE public.ad_sync_logs 
-ADD CONSTRAINT chk_ad_sync_logs_platform 
-CHECK (platform IN ('google_ads', 'meta_ads', 'linkedin_ads', 'twitter_ads', 'tiktok_ads', 'pinterest_ads', 'snapchat_ads'));
+DO $$ 
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'chk_ad_sync_logs_platform') THEN
+    ALTER TABLE public.ad_sync_logs 
+    ADD CONSTRAINT chk_ad_sync_logs_platform 
+    CHECK (platform IN ('google_ads', 'meta_ads', 'linkedin_ads', 'twitter_ads', 'tiktok_ads', 'pinterest_ads', 'snapchat_ads'));
+  END IF;
+END $$;
 
-ALTER TABLE public.ad_sync_logs 
-ADD CONSTRAINT chk_ad_sync_logs_sync_type 
-CHECK (sync_type IN ('leads', 'campaigns', 'both'));
+DO $$ 
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'chk_ad_sync_logs_sync_type') THEN
+    ALTER TABLE public.ad_sync_logs 
+    ADD CONSTRAINT chk_ad_sync_logs_sync_type 
+    CHECK (sync_type IN ('leads', 'campaigns', 'both'));
+  END IF;
+END $$;
 
-ALTER TABLE public.ad_sync_logs 
-ADD CONSTRAINT chk_ad_sync_logs_status 
-CHECK (status IN ('success', 'error', 'partial'));
+DO $$ 
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'chk_ad_sync_logs_status') THEN
+    ALTER TABLE public.ad_sync_logs 
+    ADD CONSTRAINT chk_ad_sync_logs_status 
+    CHECK (status IN ('success', 'error', 'partial'));
+  END IF;
+END $$;
 
--- 7. Add constraints for leads table ad_platform values
--- Note: ad_platform can be NULL for manually created leads
-ALTER TABLE public.leads 
-ADD CONSTRAINT chk_leads_ad_platform 
-CHECK (ad_platform IS NULL OR ad_platform IN ('google_ads', 'meta_ads', 'linkedin_ads', 'twitter_ads', 'tiktok_ads', 'pinterest_ads', 'snapchat_ads'));
+DO $$ 
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'chk_leads_ad_platform') THEN
+    ALTER TABLE public.leads 
+    ADD CONSTRAINT chk_leads_ad_platform 
+    CHECK (ad_platform IS NULL OR ad_platform IN ('google_ads', 'meta_ads', 'linkedin_ads', 'twitter_ads', 'tiktok_ads', 'pinterest_ads', 'snapchat_ads'));
+  END IF;
+END $$;
 
 -- 8. Add helpful comments
 COMMENT ON TABLE public.ad_accounts IS 'Stores linked ad platform accounts for lead import functionality';
