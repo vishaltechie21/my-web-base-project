@@ -3,9 +3,13 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 
+type AgentWithManager = CrmUserProfile & {
+  manager?: { name: string; email: string } | null;
+}
+
 export default function Users() {
   const { data: profile } = useProfile()
-  const [agents, setAgents] = useState<CrmUserProfile[]>([])
+  const [agents, setAgents] = useState<AgentWithManager[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -32,7 +36,7 @@ export default function Users() {
         .order('created_at', { ascending: false })
 
       if (error) throw error
-      setAgents(data || [])
+      setAgents((data || []) as AgentWithManager[])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load agents')
     } finally {

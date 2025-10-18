@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
+import AdvancedFilterPanel from '../../components/filters/AdvancedFilterPanel'
+import { FilterUtils } from '../../utils/filterUtils'
+import type { FilterGroup } from '../../types/filter'
+import { useDebounce } from '../../hooks/useDebounce'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -35,6 +39,19 @@ export default function Leads() {
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
+
+  // Advanced filtering state
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
+  const [advancedFilters, setAdvancedFilters] = useState<FilterGroup>({
+    id: 'default',
+    name: 'Default',
+    conditions: [],
+    logic: 'AND'
+  })
+  const [isApplyingFilters, setIsApplyingFilters] = useState(false)
+
+  // Performance optimization
+  const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
   // Check if user has permission to view leads
   const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent'
@@ -203,19 +220,79 @@ export default function Leads() {
     fetchAssignableUsers()
   }, [profile?.id, profile?.role])
 
-  const filteredRows = rows.filter(row => {
-    const matchesSearch = !searchTerm || 
-      (row.full_name && row.full_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      `${row.first_name} ${row.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      row.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      row.phone?.toLowerCase().includes(searchTerm.toLowerCase())
+  // Load saved filters from session storage
+  useEffect(() => {
+    const savedFilters = FilterUtils.loadFiltersFromSession()
+    if (savedFilters) {
+      setAdvancedFilters(savedFilters)
+    }
+  }, [])
+
+  // Advanced filter handlers
+  const handleApplyAdvancedFilters = async (filterGroup: FilterGroup) => {
+    setIsApplyingFilters(true)
+    try {
+      setAdvancedFilters(filterGroup)
+      FilterUtils.saveFiltersToSession(filterGroup)
+      setCurrentPage(1) // Reset to first page when filters change
+    } finally {
+      setIsApplyingFilters(false)
+    }
+  }
+
+  const handleClearAdvancedFilters = () => {
+    const emptyFilterGroup: FilterGroup = {
+      id: 'empty',
+      name: 'Empty',
+      conditions: [],
+      logic: 'AND'
+    }
+    setAdvancedFilters(emptyFilterGroup)
+    FilterUtils.clearSavedFilters()
+    setCurrentPage(1)
+  }
+
+  const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+    try {
+      await FilterUtils.exportFilteredData(rows, advancedFilters, format)
+    } catch (error) {
+      console.error('Export failed:', error)
+      await Swal.fire({
+        title: 'Export Failed',
+        text: 'Failed to export filtered results. Please try again.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Enhanced filtering logic that combines basic and advanced filters with performance tracking
+  const filteredRows = useMemo(() => {
+    const result = rows.filter(row => {
+      // Apply basic filters (existing logic) - use debounced search term
+      const matchesSearch = !debouncedSearchTerm || 
+        (row.full_name && row.full_name.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
+        `${row.first_name} ${row.last_name}`.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        row.email?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
+      
+      const matchesStatus = statusFilter === 'all' || row.status === statusFilter
+      
+      const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
+      
+      const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization
+
+      // Apply advanced filters if any are active
+      if (advancedFilters.conditions.length > 0) {
+        const advancedFiltersMatch = FilterUtils.applyFilters([row], advancedFilters).length > 0
+        return basicFiltersMatch && advancedFiltersMatch
+      }
+
+      return basicFiltersMatch
+    })
     
-    const matchesStatus = statusFilter === 'all' || row.status === statusFilter
-    
-    const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
-    
-    return matchesSearch && matchesStatus && matchesOrganization
-  })
+    return result
+  }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, advancedFilters])
 
   // Pagination calculations
   const totalItems = filteredRows.length
@@ -227,7 +304,7 @@ export default function Leads() {
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchTerm, statusFilter, organizationFilter])
+  }, [debouncedSearchTerm, statusFilter, organizationFilter, advancedFilters])
 
   const handleRowClick = (leadId: string) => {
     navigate(`/leads/profile/${leadId}`)
@@ -575,7 +652,7 @@ export default function Leads() {
           </div>
         )}
 
-        {/* Filters */}
+        {/* Basic Filters */}
         <div className="bg-white p-4 rounded-lg shadow-lg border mb-6">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1">
@@ -619,8 +696,70 @@ export default function Leads() {
                 </select>
               </div>
             )}
+            <div className="flex items-center">
+              <button
+                onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+                className={`px-4 py-2 rounded-lg font-medium transition-colors duration-200 ${
+                  showAdvancedFilters 
+                    ? 'bg-primary text-white' 
+                    : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                }`}
+              >
+                <i className={`fas fa-filter mr-2 ${showAdvancedFilters ? 'text-white' : 'text-neutral-500'}`}></i>
+                Advanced Filters
+                {advancedFilters.conditions.length > 0 && (
+                  <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full">
+                    {advancedFilters.conditions.length}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
+
+        {/* Advanced Filters Panel */}
+        {showAdvancedFilters && (
+          <AdvancedFilterPanel
+            userRole={profile?.role || 'agent'}
+            userId={profile?.id || ''}
+            organizationId={profile?.organization_id || undefined}
+            onApplyFilters={handleApplyAdvancedFilters}
+            onClearFilters={handleClearAdvancedFilters}
+            onExportResults={handleExportFilteredResults}
+            activeFilters={advancedFilters}
+            isLoading={isApplyingFilters}
+          />
+        )}
+
+        {/* Results Summary */}
+        {filteredRows.length !== rows.length && (
+          <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-center">
+                <i className="fas fa-info-circle text-info mr-2"></i>
+                <span className="text-info font-medium">
+                  Showing {filteredRows.length} of {rows.length} leads
+                </span>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => handleExportFilteredResults('csv')}
+                  className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200"
+                >
+                  <i className="fas fa-download mr-1"></i>
+                  Export Results
+                </button>
+                <button
+                  onClick={handleClearAdvancedFilters}
+                  className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200"
+                >
+                  <i className="fas fa-times mr-1"></i>
+                  Clear Filters
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Pagination Controls */}
