@@ -12,16 +12,6 @@ type OrganizationForm = {
   permissions: OrganizationPermission[]
 }
 
-type MetaAdsAccount = {
-  id: string
-  accountName: string
-  appId: string
-  appSecret: string
-  pageId: string
-  pageToken: string
-  description: string
-  isActive: boolean
-}
 
 type ManagerPlan = {
   id: string
@@ -47,9 +37,6 @@ export default function AddOrganization() {
     password: '',
     permissions: []
   })
-  const [metaAdsAccounts, setMetaAdsAccounts] = useState<MetaAdsAccount[]>([])
-  const [showMetaAdsForm, setShowMetaAdsForm] = useState(false)
-  const [editingAccount, setEditingAccount] = useState<MetaAdsAccount | null>(null)
   const [managers, setManagers] = useState<ManagerPlan[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [responseMsg, setResponseMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null)
@@ -76,49 +63,7 @@ export default function AddOrganization() {
   }, [])
   const totalUsers = managers.reduce((acc, s) => acc + s.usersCount, 0)
 
-  // Meta Ads Account Management Functions
-  function addMetaAdsAccount(): void {
-    const newAccount: MetaAdsAccount = {
-      id: `account-${Date.now()}`,
-      accountName: `Account ${metaAdsAccounts.length + 1}`,
-      appId: '',
-      appSecret: '',
-      pageId: '',
-      pageToken: '',
-      description: '',
-      isActive: true
-    }
-    setMetaAdsAccounts(prev => [...prev, newAccount])
-  }
 
-  function removeMetaAdsAccount(id: string): void {
-    setMetaAdsAccounts(prev => prev.filter(account => account.id !== id))
-  }
-
-  function updateMetaAdsAccount(id: string, data: Partial<MetaAdsAccount>): void {
-    setMetaAdsAccounts(prev => 
-      prev.map(account => 
-        account.id === id ? { ...account, ...data } : account
-      )
-    )
-  }
-
-  function toggleAccountActive(id: string): void {
-    setMetaAdsAccounts(prev => 
-      prev.map(account => 
-        account.id === id ? { ...account, isActive: !account.isActive } : account
-      )
-    )
-  }
-
-  function editMetaAdsAccount(account: MetaAdsAccount): void {
-    setEditingAccount(account)
-    setShowMetaAdsForm(true)
-  }
-
-  function deleteMetaAdsAccount(id: string): void {
-    setMetaAdsAccounts(prev => prev.filter(account => account.id !== id))
-  }
 
   function addManagerRow(): void {
     setManagers((prev) => [
@@ -552,13 +497,6 @@ export default function AddOrganization() {
               </div>
               <div className="flex space-x-3">
                 <button
-                  onClick={() => setShowMetaAdsForm(true)}
-                  className="px-4 py-2 bg-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-colors duration-200 shadow-lg cursor-pointer"
-                >
-                  <i className="fas fa-facebook mr-2"></i>
-                  Add Meta Ads Accounts
-                </button>
-                <button
                   onClick={addManagerRow}
                   className="px-4 py-2 bg-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-colors duration-200 shadow-lg cursor-pointer"
                 >
@@ -568,65 +506,6 @@ export default function AddOrganization() {
               </div>
             </div>
 
-            {/* Meta Ads Accounts Summary */}
-            {metaAdsAccounts.length > 0 && (
-              <div className="mb-6 rounded-xl border border-neutral-200 p-6 bg-primary-100">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100">
-                      <i className="fas fa-facebook text-primary"></i>
-                    </div>
-                    <div className="ml-3">
-                      <h3 className="text-lg font-semibold text-neutral-800">Meta Ads Accounts</h3>
-                      <p className="text-sm text-neutral-500">{metaAdsAccounts.length} accounts configured</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setShowMetaAdsForm(true)}
-                    className="px-3 py-2 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-primary-dark transition-colors duration-200"
-                  >
-                    <i className="fas fa-plus mr-1"></i>
-                    Add More
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {metaAdsAccounts.map((account, index) => (
-                    <div key={account.id} className="bg-white rounded-lg p-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <h4 className="text-sm font-semibold text-neutral-800">{account.accountName}</h4>
-                        <div className="flex items-center space-x-2">
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            account.isActive 
-                              ? 'bg-success-light text-success-dark' 
-                              : 'bg-error-light text-error-dark'
-                          }`}>
-                            {account.isActive ? 'Active' : 'Inactive'}
-                          </span>
-                          <button
-                            onClick={() => editMetaAdsAccount(account)}
-                            className="px-2 py-1 bg-primary text-white text-xs font-semibold rounded hover:bg-primary-dark transition-colors duration-200"
-                            title="Edit Account"
-                          >
-                            <i className="fas fa-edit"></i>
-                          </button>
-                          <button
-                            onClick={() => deleteMetaAdsAccount(account.id)}
-                            className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200"
-                            title="Delete Account"
-                          >
-                            <i className="fas fa-trash"></i>
-                          </button>
-                        </div>
-                      </div>
-                      <div className="text-xs text-neutral-500">
-                        <div>App ID: {account.appId}</div>
-                        <div>Page ID: {account.pageId}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
 
             <div className="space-y-6">
               {managers.length === 0 && (
@@ -847,56 +726,6 @@ export default function AddOrganization() {
               </div>
             </div>
 
-            {/* Meta Ads Accounts Summary */}
-            {metaAdsAccounts.length > 0 && (
-              <div className="mb-8 rounded-xl border border-neutral-200 p-6 bg-primary-100">
-                <div className="flex items-center mb-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100">
-                    <i className="fas fa-facebook text-primary"></i>
-                  </div>
-                  <div className="ml-3">
-                    <h3 className="text-lg font-semibold text-neutral-800">Meta Ads Accounts</h3>
-                    <p className="text-sm text-neutral-500">{metaAdsAccounts.length} accounts configured</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {metaAdsAccounts.map((account, index) => (
-                    <div key={account.id} className="bg-white rounded-lg p-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <h4 className="text-sm font-semibold text-neutral-800">{account.accountName}</h4>
-                        <div className="flex items-center space-x-2">
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            account.isActive 
-                              ? 'bg-success-light text-success-dark' 
-                              : 'bg-error-light text-error-dark'
-                          }`}>
-                            {account.isActive ? 'Active' : 'Inactive'}
-                          </span>
-                          <button
-                            onClick={() => editMetaAdsAccount(account)}
-                            className="px-2 py-1 bg-primary text-white text-xs font-semibold rounded hover:bg-primary-dark transition-colors duration-200"
-                            title="Edit Account"
-                          >
-                            <i className="fas fa-edit"></i>
-                          </button>
-                          <button
-                            onClick={() => deleteMetaAdsAccount(account.id)}
-                            className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200"
-                            title="Delete Account"
-                          >
-                            <i className="fas fa-trash"></i>
-                          </button>
-                        </div>
-                      </div>
-                      <div className="text-xs text-neutral-500">
-                        <div>App ID: {account.appId}</div>
-                        <div>Page ID: {account.pageId}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
 
             <div className="flex justify-between">
               <button
@@ -928,29 +757,6 @@ export default function AddOrganization() {
         )}
       </div>
 
-      {/* Meta Ads Form Modal */}
-      {showMetaAdsForm && (
-        <MetaAdsFormModal
-          account={editingAccount}
-          onClose={() => {
-            setShowMetaAdsForm(false)
-            setEditingAccount(null)
-          }}
-          onSave={(account) => {
-            if (editingAccount) {
-              // Update existing account
-              setMetaAdsAccounts(prev => 
-                prev.map(acc => acc.id === editingAccount.id ? account : acc)
-              )
-            } else {
-              // Add new account
-              setMetaAdsAccounts(prev => [...prev, account])
-            }
-            setShowMetaAdsForm(false)
-            setEditingAccount(null)
-          }}
-        />
-      )}
     </div>
   )
 
@@ -1117,130 +923,4 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
   )
 }
 
-// Meta Ads Form Modal Component
-function MetaAdsFormModal({ 
-  account,
-  onClose, 
-  onSave 
-}: { 
-  account?: MetaAdsAccount | null
-  onClose: () => void
-  onSave: (account: MetaAdsAccount) => void
-}) {
-  const [formData, setFormData] = useState({
-    appId: account?.appId || '',
-    appSecret: account?.appSecret || '',
-    pageId: account?.pageId || '',
-    pageToken: account?.pageToken || ''
-  })
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const updatedAccount: MetaAdsAccount = {
-      id: account?.id || `account-${Date.now()}`,
-      accountName: account?.accountName || `Meta Ads Account ${Date.now()}`,
-      appId: formData.appId,
-      appSecret: formData.appSecret,
-      pageId: formData.pageId,
-      pageToken: formData.pageToken,
-      description: '',
-      isActive: account?.isActive ?? true
-    }
-    onSave(updatedAccount)
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-2xl p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center space-x-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
-              <i className="fas fa-facebook text-primary text-xl"></i>
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold text-neutral-800">
-                {account ? 'Edit Meta Ads Account' : 'Add Meta Ads Account'}
-              </h2>
-              <p className="text-neutral-500">
-                {account ? 'Update Meta Ads integration settings' : 'Configure Meta Ads integration for this organization'}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors duration-200"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-neutral-600">App ID</label>
-              <input
-                type="text"
-                placeholder="Enter Meta App ID"
-                value={formData.appId}
-                onChange={(e) => setFormData(prev => ({ ...prev, appId: e.target.value }))}
-                className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-neutral-600">App Secret</label>
-              <input
-                type="password"
-                placeholder="Enter Meta App Secret"
-                value={formData.appSecret}
-                onChange={(e) => setFormData(prev => ({ ...prev, appSecret: e.target.value }))}
-                className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-neutral-600">Page ID</label>
-              <input
-                type="text"
-                placeholder="Enter Facebook Page ID"
-                value={formData.pageId}
-                onChange={(e) => setFormData(prev => ({ ...prev, pageId: e.target.value }))}
-                className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-neutral-600">Page Token</label>
-              <input
-                type="password"
-                placeholder="Enter Page Access Token"
-                value={formData.pageToken}
-                onChange={(e) => setFormData(prev => ({ ...prev, pageToken: e.target.value }))}
-                className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end space-x-3 pt-6 border-t border-neutral-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-lg hover:bg-neutral-100 transition-colors duration-200"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-3 bg-primary text-white font-semibold rounded-lg hover:bg-primary-dark transition-colors duration-200"
-            >
-              <i className="fas fa-save mr-2"></i>
-              {account ? 'Update Account' : 'Add Account'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  )
-}
 

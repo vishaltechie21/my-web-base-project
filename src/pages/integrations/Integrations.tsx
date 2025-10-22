@@ -182,6 +182,11 @@ export default function Integrations() {
     navigate('/integrations/tata-tele');
   };
 
+  // Meta Webhook integration
+  const handleMetaWebhookConfig = () => {
+    navigate('/integrations/meta-webhook-config');
+  };
+
   const handleUnlinkAccount = async (accountId: string) => {
     if (!confirm('Are you sure you want to unlink this account?')) return;
 
@@ -774,6 +779,46 @@ export default function Integrations() {
                   Connect X Ads
                 </>
               )}
+            </button>
+          </div>
+
+          {/* Meta Webhook */}
+          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center mb-6">
+              <div className="w-16 h-16 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300">
+                <i className="fab fa-meta text-white text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-bold text-neutral-800 mb-1">Meta Webhook</h3>
+                <p className="text-neutral-600 text-sm">Configure Meta Ads with your business credentials</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Direct API integration
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Business Manager support
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Webhook-based lead import
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Organization-level management
+              </div>
+            </div>
+
+            <button
+              onClick={handleMetaWebhookConfig}
+              className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark flex items-center justify-center transition-colors duration-200 cursor-pointer"
+            >
+              <i className="fas fa-cog mr-2"></i>
+              Configure Meta Webhook
             </button>
           </div>
 
