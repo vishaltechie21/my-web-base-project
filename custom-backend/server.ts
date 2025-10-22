@@ -149,11 +149,11 @@ const startServer = () => {
             try {
               console.log(`🔍 Monitoring campaigns for account: ${account.account_name}`);
               
-              // Get leadgen forms from account
+              // Get leadgen forms from account (now with resilient error handling)
               const leadForms = await metaAdsAPI.getLeadForms(account.access_token, account.account_id);
               console.log(`📋 Found ${leadForms.length} leadgen forms for account ${account.account_name}`);
               
-              // Get campaigns with leadgen forms
+              // Get campaigns with leadgen forms (now with resilient error handling)
               const campaignsWithLeadgen = await metaAdsAPI.monitorNewActiveCampaigns(
                 account.access_token, 
                 account.account_id
@@ -181,7 +181,9 @@ const startServer = () => {
               });
               
             } catch (error) {
-              console.error(`❌ Error monitoring account ${account.account_name}:`, error);
+              console.error(`⚠️ Error monitoring account ${account.account_name}:`, error);
+              console.log(`🔄 Continuing with other accounts despite this error`);
+              // Continue processing other accounts instead of stopping the entire monitoring cycle
             }
           }
           
@@ -220,34 +222,38 @@ const startServer = () => {
         const leadForms = await metaAdsAPI.getLeadForms(accessToken, pageId);
         console.log(`📋 Found ${leadForms.length} leadgen forms in Facebook Page`);
         
-        if (leadForms.length > 0) {
-          console.log('\n📋 Forms detected:');
-          leadForms.forEach((form, index) => {
-            console.log(`   ${index + 1}. ${form.name} (${form.id}) - Status: ${form.status}`);
-          });
-          
-          console.log('\n🔄 Adding forms to cache...');
-          // Add all forms to cache
-          leadForms.forEach(form => {
-            ActiveFormsCacheService.addActiveForm({
-              formId: form.id,
-              formName: form.name,
-              accountId: pageId,
-              accountName: 'Facebook Page',
-              campaignId: 'direct_detection',
-              campaignName: 'Direct Form Detection'
-            });
-            console.log(`✅ Added form to cache: ${form.name} (${form.id}) - Status: ${form.status}`);
-          });
-          
-          console.log(`\n🎯 Successfully cached ${leadForms.length} forms for lead fetching`);
-        } else {
-          console.log('⚠️  No leadgen forms found in Facebook Page');
+        // If no forms found, log helpful information but don't stop the system
+        if (leadForms.length === 0) {
+          console.log('⚠️ No leadgen forms found in Facebook Page');
           console.log('💡 This could mean:');
           console.log('   • No forms exist on this Page');
           console.log('   • Access token doesn\'t have permission to view forms');
           console.log('   • Forms are on a different Page');
+          console.log('   • API access is blocked (as seen in logs)');
+          console.log('🔄 System will continue operating despite this issue');
+          return;
         }
+        
+        console.log('\n📋 Forms detected:');
+        leadForms.forEach((form, index) => {
+          console.log(`   ${index + 1}. ${form.name} (${form.id}) - Status: ${form.status}`);
+        });
+        
+        console.log('\n🔄 Adding forms to cache...');
+        // Add all forms to cache
+        leadForms.forEach(form => {
+          ActiveFormsCacheService.addActiveForm({
+            formId: form.id,
+            formName: form.name,
+            accountId: pageId,
+            accountName: 'Facebook Page',
+            campaignId: 'direct_detection',
+            campaignName: 'Direct Form Detection'
+          });
+          console.log(`✅ Added form to cache: ${form.name} (${form.id}) - Status: ${form.status}`);
+        });
+        
+        console.log(`\n🎯 Successfully cached ${leadForms.length} forms for lead fetching`);
         
         // Log cache status
         ActiveFormsCacheService.logCacheStatus();

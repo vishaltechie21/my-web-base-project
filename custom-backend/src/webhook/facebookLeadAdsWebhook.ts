@@ -1006,6 +1006,8 @@ export class FacebookLeadAdsWebhook {
         console.log('   • Verify Page Access Token permissions');
         console.log('   • Wait for next monitoring cycle (15 min)');
         console.log('   • Check server logs for form detection errors');
+        console.log('   • API access might be blocked (as seen in logs)');
+        console.log('🔄 System will continue operating despite this issue');
         return;
       }
 
@@ -1045,7 +1047,8 @@ export class FacebookLeadAdsWebhook {
           const data = await response.json();
           
           if (data.error) {
-            console.error(`❌ Facebook Graph API Error for form ${form.formId}:`, data.error);
+            console.error(`⚠️ Facebook Graph API Error for form ${form.formId}:`, data.error);
+            console.log(`🔄 Continuing with other forms despite this API error`);
             totalErrors++;
             continue;
           }
