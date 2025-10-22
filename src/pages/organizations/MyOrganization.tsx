@@ -244,7 +244,7 @@ export default function MyOrganization() {
     try {
       console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
       
-      // Get the lead details for notification
+      // STEP 1: Get the lead details and check for duplicate assignment
       const { data: leadData, error: leadError } = await supabase
         .from('leads')
         .select('*')
@@ -252,6 +252,23 @@ export default function MyOrganization() {
         .single()
 
       if (leadError) throw leadError
+
+      // Check for duplicate assignment
+      if (leadData.assigned_to === selectedAgent.id) {
+        // Close modal first
+        setShowLeadAssignmentModal(false)
+        setSelectedAgent(null)
+        
+        // Then show the warning
+        await Swal.fire({
+          title: 'Already Assigned',
+          text: `This lead is already assigned to ${selectedAgent.name}`,
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        
+        return
+      }
 
       const { error } = await supabase
         .from('leads')
@@ -807,7 +824,11 @@ export default function MyOrganization() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {agents.map((agent) => (
-                <div key={agent.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
+                <div 
+                  key={agent.id} 
+                  className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group"
+                  onClick={() => navigate(`/leads/agent/${agent.id}`)}
+                >
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
@@ -836,24 +857,42 @@ export default function MyOrganization() {
                       </div>
                     </div>
 
+                    {/* Click hint */}
+                    <div className="mb-4 text-center">
+                      <div className="inline-flex items-center text-sm text-primary group-hover:text-primary-dark transition-colors duration-200">
+                        <i className="fas fa-eye mr-2"></i>
+                        <span className="font-medium">Click to view leads</span>
+                        <i className="fas fa-arrow-right ml-2"></i>
+                      </div>
+                    </div>
+
                     {/* Actions */}
                     <div className="flex flex-wrap gap-2">
                       <button 
-                        onClick={() => handleEditAgent(agent)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleEditAgent(agent)
+                        }}
                         className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button 
-                        onClick={() => handleAssignLead(agent)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleAssignLead(agent)
+                        }}
                         className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-tasks mr-1"></i>
                         Assign Lead
                       </button>
                       <button 
-                        onClick={() => handleDeleteAgent(agent)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleDeleteAgent(agent)
+                        }}
                         className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>

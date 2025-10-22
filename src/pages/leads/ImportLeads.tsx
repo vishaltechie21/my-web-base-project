@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import * as XLSX from 'xlsx'
+import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import LeadsPreviewTable from '../../components/LeadsPreviewTable'
@@ -177,6 +179,7 @@ function mapExcelRowToDb(row: ExcelRow, organizationId?: string): LeadsInsert {
 
 export default function ImportLeads() {
   const { data: profile } = useProfile()
+  const navigate = useNavigate()
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [selectedCrm, setSelectedCrm] = useState('')
   const [previewData, setPreviewData] = useState<ExcelRow[] | null>(null)
@@ -204,6 +207,103 @@ export default function ImportLeads() {
 
   const handleCrmChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     setSelectedCrm(event.target.value)
+  }
+
+  const showSuccessPopup = (importedCount: number) => {
+    Swal.fire({
+      title: 'Import Successful!',
+      html: `
+        <div class="text-center">
+          <div class="mb-4">
+            <i class="fas fa-check-circle text-success text-6xl"></i>
+          </div>
+          <p class="text-lg text-neutral-700 mb-2">
+            Successfully imported <strong class="text-primary">${importedCount}</strong> leads
+          </p>
+          <p class="text-sm text-neutral-500">
+            Your leads have been added to the system and are ready for management.
+          </p>
+        </div>
+      `,
+      icon: 'success',
+      confirmButtonText: 'View Leads',
+      confirmButtonColor: '#2d65bc',
+      showCancelButton: true,
+      cancelButtonText: 'Import More',
+      cancelButtonColor: '#6b7280',
+      customClass: {
+        popup: 'rounded-lg',
+        confirmButton: 'px-6 py-2 rounded-md font-medium',
+        cancelButton: 'px-6 py-2 rounded-md font-medium'
+      },
+      buttonsStyling: false,
+      allowOutsideClick: false,
+      allowEscapeKey: false
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Navigate to leads page
+        navigate('/leads')
+      } else if (result.dismiss === Swal.DismissReason.cancel) {
+        // Reset form for new import
+        setSelectedFile(null)
+        setPreviewData(null)
+        setMessage(null)
+        // Clear file input
+        const fileInput = document.getElementById('file-input') as HTMLInputElement
+        if (fileInput) fileInput.value = ''
+      }
+    })
+  }
+
+  const showErrorPopup = (errorMessage: string) => {
+    Swal.fire({
+      title: 'Import Failed',
+      html: `
+        <div class="text-center">
+          <div class="mb-4">
+            <i class="fas fa-exclamation-triangle text-error text-6xl"></i>
+          </div>
+          <p class="text-lg text-neutral-700 mb-2">
+            Import could not be completed
+          </p>
+          <div class="bg-error-light border border-error rounded-md p-3 mb-4">
+            <p class="text-sm text-error font-medium">
+              ${errorMessage}
+            </p>
+          </div>
+          <p class="text-sm text-neutral-500">
+            Please check your file format and try again.
+          </p>
+        </div>
+      `,
+      icon: 'error',
+      confirmButtonText: 'Try Again',
+      confirmButtonColor: '#d3322f',
+      showCancelButton: true,
+      cancelButtonText: 'Cancel',
+      cancelButtonColor: '#6b7280',
+      customClass: {
+        popup: 'rounded-lg',
+        confirmButton: 'px-6 py-2 rounded-md font-medium',
+        cancelButton: 'px-6 py-2 rounded-md font-medium'
+      },
+      buttonsStyling: false,
+      allowOutsideClick: false,
+      allowEscapeKey: false
+    }).then((result) => {
+      if (result.isConfirmed) {
+        // Reset form for retry
+        setSelectedFile(null)
+        setPreviewData(null)
+        setMessage(null)
+        // Clear file input
+        const fileInput = document.getElementById('file-input') as HTMLInputElement
+        if (fileInput) fileInput.value = ''
+      } else if (result.dismiss === Swal.DismissReason.cancel) {
+        // Navigate back to leads page
+        navigate('/leads')
+      }
+    })
   }
 
   const handleDownloadSample = () => {
@@ -324,10 +424,11 @@ export default function ImportLeads() {
     try {
       const rows = await parseSelectedFile()
       if (rows.length === 0) {
-        setMessage('No rows found in the file.')
         setIsImporting(false)
+        showErrorPopup('No rows found in the file. Please check your Excel file and try again.')
         return
       }
+      
       // Get organization ID from profile
       const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id || undefined
       
@@ -336,8 +437,8 @@ export default function ImportLeads() {
         .filter((r) => r.id && r.id.length > 0)
 
       if (mapped.length === 0) {
-        setMessage('No valid records found to import.')
         setIsImporting(false)
+        showErrorPopup('No valid records found to import. Please check your data format.')
         return
       }
 
@@ -347,9 +448,10 @@ export default function ImportLeads() {
         .select()
 
       if (error) {
-        setMessage(`Import failed: ${error.message}`)
+        setIsImporting(false)
+        showErrorPopup(`Database error: ${error.message}`)
       } else {
-        setMessage(`Imported ${mapped.length} rows successfully.`)
+        setIsImporting(false)
         
         // Send notification for bulk import
         if (profile && mapped.length > 0) {
@@ -362,12 +464,14 @@ export default function ImportLeads() {
             })
           }
         }
+        
+        // Show success popup
+        showSuccessPopup(mapped.length)
       }
     } catch (e) {
       const err = e as Error
-      setMessage(`Import failed: ${err.message}`)
-    } finally {
       setIsImporting(false)
+      showErrorPopup(`Import failed: ${err.message}`)
     }
   }
 
@@ -511,13 +615,12 @@ export default function ImportLeads() {
             Preview
           </button>
           <button 
-            className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+            className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50 cursor-pointer"
             onClick={handleImport}
             disabled={!selectedFile || isImporting}
           >
             {isImporting ? 'Importing...' : 'Import'}
           </button>
-          {message && <span className="text-sm text-theme-secondary">{message}</span>}
         </div>
       </div>
     </div>
