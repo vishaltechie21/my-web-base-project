@@ -466,7 +466,7 @@ export class FacebookLeadAdsWebhook {
       await notifyNewLeadToOrganization({
         leadId: insertedLead.id,
         leadName: leadName,
-        leadSource: 'Facebook Lead Ads',
+        leadSource: 'Meta Webhook',
         organizationId: organizationId,
         organizationName: 'Facebook Lead Organization', // You might want to get the actual org name
         leadEmail: insertedLead.email,
@@ -686,7 +686,7 @@ export class FacebookLeadAdsWebhook {
       await notifyNewLeadToOrganization({
         leadId: insertedLead.id,
         leadName: leadName,
-        leadSource: 'Facebook Lead Ads',
+        leadSource: 'Meta Webhook',
         organizationId: insertedLead.organization_id,
         organizationName: 'Facebook Lead Organization',
         leadEmail: insertedLead.email,
@@ -799,7 +799,7 @@ export class FacebookLeadAdsWebhook {
       state: fields.state || null,
       
       // Lead management fields
-      lead_source: 'Facebook Lead Ads',
+      lead_source: 'Meta Webhook',
       status: 'Not Contacted', // Default status
       priority: 'Normal', // Default priority
       
@@ -850,7 +850,7 @@ export class FacebookLeadAdsWebhook {
       state: fields.state || null,
       
       // Lead management fields
-      lead_source: 'Facebook Lead Ads',
+      lead_source: 'Meta Webhook',
       status: 'Not Contacted', // Default status
       priority: 'Normal', // Default priority
       
@@ -951,7 +951,7 @@ export class FacebookLeadAdsWebhook {
             await notifyNewLeadToOrganization({
               leadId: insertedLead.id,
               leadName: leadName,
-              leadSource: insertedLead.lead_source || 'Facebook Lead Ads',
+              leadSource: insertedLead.lead_source || 'Meta Webhook',
               organizationId: organizationId,
               organizationName: 'Meta Webhook Organization',
               leadEmail: insertedLead.email,
