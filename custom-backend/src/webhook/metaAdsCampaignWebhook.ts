@@ -500,7 +500,7 @@ export class MetaAdsCampaignWebhook {
       console.log(`🚀 Auto-fetching leads for campaign ${campaignId} from form ${leadgenFormId}`);
       
       // Use existing Facebook lead fetching logic
-      await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId);
+      await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId, 'webhook-fallback');
       
       console.log(`✅ Successfully auto-fetched leads for campaign ${campaignId}`);
       
@@ -521,7 +521,7 @@ export class MetaAdsCampaignWebhook {
       console.log(`🚀 Auto-fetching leads for campaign ${campaignId} from form ${leadgenFormId} for organization ${organizationId}`);
       
       // Use existing Facebook lead fetching logic with organization context
-      await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId);
+      await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId, 'webhook-fallback');
       
       console.log(`✅ Successfully auto-fetched leads for campaign ${campaignId} for organization ${organizationId}`);
       

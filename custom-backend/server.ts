@@ -122,7 +122,7 @@ const startServer = () => {
       console.log('\n' + '─'.repeat(60));
       console.log('⏰ FACEBOOK LEADS AUTO-FETCH TIMER TRIGGERED (10 min)');
       console.log('─'.repeat(60));
-      FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
+      FacebookLeadAdsWebhook.fetchAllLeadsFromForm('webhook-fallback');
     }, 10 * 60 * 1000);
 
     // Auto-monitor Meta Ads campaigns every 15 minutes (optimized)
@@ -403,7 +403,7 @@ const startServer = () => {
         // Perform initial Facebook lead fetch
         console.log('\n🔄 Performing initial Facebook lead fetch...');
         console.log('─'.repeat(40));
-        FacebookLeadAdsWebhook.fetchAllLeadsFromForm();
+        FacebookLeadAdsWebhook.fetchAllLeadsFromForm('webhook-fallback');
         
       } catch (error) {
         console.error('❌ Error in initial setup:', error);
