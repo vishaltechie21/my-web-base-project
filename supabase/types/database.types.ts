@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "13.0.5"
-  }
   public: {
     Tables: {
       ad_accounts: {
@@ -19,13 +14,17 @@ export type Database = {
           access_token: string | null
           account_id: string
           account_name: string
+          app_id: string | null
+          app_secret: string | null
           created_at: string
           id: string
           is_active: boolean | null
           last_sync_at: string | null
+          page_id: string | null
+          page_token: string | null
           platform: string
           platform_data: Json | null
-          refresh_token: string
+          refresh_token: string | null
           token_expires_at: string | null
           updated_at: string
           user_id: string
@@ -34,13 +33,17 @@ export type Database = {
           access_token?: string | null
           account_id: string
           account_name: string
+          app_id?: string | null
+          app_secret?: string | null
           created_at?: string
           id?: string
           is_active?: boolean | null
           last_sync_at?: string | null
+          page_id?: string | null
+          page_token?: string | null
           platform: string
           platform_data?: Json | null
-          refresh_token: string
+          refresh_token?: string | null
           token_expires_at?: string | null
           updated_at?: string
           user_id: string
@@ -49,13 +52,17 @@ export type Database = {
           access_token?: string | null
           account_id?: string
           account_name?: string
+          app_id?: string | null
+          app_secret?: string | null
           created_at?: string
           id?: string
           is_active?: boolean | null
           last_sync_at?: string | null
+          page_id?: string | null
+          page_token?: string | null
           platform?: string
           platform_data?: Json | null
-          refresh_token?: string
+          refresh_token?: string | null
           token_expires_at?: string | null
           updated_at?: string
           user_id?: string
@@ -387,60 +394,82 @@ export type Database = {
           action_type: string | null
           body: string
           channels: string[] | null
-          created_at: string | null
-          delivery_status: string | null
-          id: string
+          created_at: string
+          delivery_status: Database["public"]["Enums"]["crm_notification_delivery_status"]
+          id: number
           lead_id: string | null
           metadata: Json | null
           organization_id: string | null
-          priority: string | null
-          read: boolean | null
+          priority: Database["public"]["Enums"]["crm_notification_priority"]
+          read: boolean
           read_at: string | null
           send_at: string | null
           sent_at: string | null
           title: string
-          type: string | null
+          type: Database["public"]["Enums"]["crm_notification_type"]
           user_id: string
         }
         Insert: {
           action_type?: string | null
           body: string
           channels?: string[] | null
-          created_at?: string | null
-          delivery_status?: string | null
-          id?: string
+          created_at?: string
+          delivery_status?: Database["public"]["Enums"]["crm_notification_delivery_status"]
+          id?: number
           lead_id?: string | null
           metadata?: Json | null
           organization_id?: string | null
-          priority?: string | null
-          read?: boolean | null
+          priority?: Database["public"]["Enums"]["crm_notification_priority"]
+          read?: boolean
           read_at?: string | null
           send_at?: string | null
           sent_at?: string | null
           title: string
-          type?: string | null
+          type: Database["public"]["Enums"]["crm_notification_type"]
           user_id: string
         }
         Update: {
           action_type?: string | null
           body?: string
           channels?: string[] | null
-          created_at?: string | null
-          delivery_status?: string | null
-          id?: string
+          created_at?: string
+          delivery_status?: Database["public"]["Enums"]["crm_notification_delivery_status"]
+          id?: number
           lead_id?: string | null
           metadata?: Json | null
           organization_id?: string | null
-          priority?: string | null
-          read?: boolean | null
+          priority?: Database["public"]["Enums"]["crm_notification_priority"]
+          read?: boolean
           read_at?: string | null
           send_at?: string | null
           sent_at?: string | null
           title?: string
-          type?: string | null
+          type?: Database["public"]["Enums"]["crm_notification_type"]
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "notification_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       organization_tata_tele_config: {
         Row: {
@@ -608,23 +637,8 @@ export type Database = {
         | "integration_sync"
         | "task_reminder"
         | "message"
-      crm_role:
-        | "administrator"
-        | "super_admin"
-        | "sub_admin"
-        | "user"
-        | "organization"
-        | "manager"
-        | "agent"
+      crm_role: "administrator" | "organization" | "manager" | "agent"
       crm_user_status: "active" | "inactive" | "suspended"
-      lead_status:
-        | "Not Contacted"
-        | "Attempted to Contact"
-        | "Contacted"
-        | "Qualified"
-        | "Unqualified"
-        | "Junk Lead"
-        | "Lost Lead"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -772,25 +786,9 @@ export const Constants = {
         "task_reminder",
         "message",
       ],
-      crm_role: [
-        "administrator",
-        "super_admin",
-        "sub_admin",
-        "user",
-        "organization",
-        "manager",
-        "agent",
-      ],
+      crm_role: ["administrator", "organization", "manager", "agent"],
       crm_user_status: ["active", "inactive", "suspended"],
-      lead_status: [
-        "Not Contacted",
-        "Attempted to Contact",
-        "Contacted",
-        "Qualified",
-        "Unqualified",
-        "Junk Lead",
-        "Lost Lead",
-      ],
     },
   },
 } as const
+

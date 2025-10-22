@@ -25,49 +25,49 @@ BEGIN
     IF NEW.organization_id IS NOT NULL THEN
       RAISE EXCEPTION 'administrator must have NULL organization_id';
     END IF;
-  ELSIF NEW.role = 'super_admin' THEN
-    -- Super Admin: parent must be an administrator; organization_id must equal self id
+  ELSIF NEW.role = 'organization' THEN
+    -- Organization: parent must be an administrator; organization_id must equal self id
     IF NEW.parent_id IS NULL THEN
-      RAISE EXCEPTION 'super_admin requires parent_id (administrator)';
+      RAISE EXCEPTION 'organization requires parent_id (administrator)';
     END IF;
     SELECT role INTO parent_role FROM public.users WHERE id = NEW.parent_id;
     IF parent_role IS NULL OR parent_role <> 'administrator' THEN
-      RAISE EXCEPTION 'super_admin parent must be administrator';
+      RAISE EXCEPTION 'organization parent must be administrator';
     END IF;
     IF NEW.organization_id IS NULL OR NEW.organization_id <> NEW.id THEN
-      RAISE EXCEPTION 'super_admin organization_id must equal its own id';
+      RAISE EXCEPTION 'organization organization_id must equal its own id';
     END IF;
-  ELSIF NEW.role = 'sub_admin' THEN
-    -- Sub Admin: parent must be super_admin; organization_id must equal parent_id
+  ELSIF NEW.role = 'manager' THEN
+    -- Manager: parent must be organization; organization_id must equal parent_id
     IF NEW.parent_id IS NULL THEN
-      RAISE EXCEPTION 'sub_admin requires parent_id (super_admin)';
+      RAISE EXCEPTION 'manager requires parent_id (organization)';
     END IF;
     SELECT role INTO parent_role FROM public.users WHERE id = NEW.parent_id;
-    IF parent_role IS NULL OR parent_role <> 'super_admin' THEN
-      RAISE EXCEPTION 'sub_admin parent must be super_admin';
+    IF parent_role IS NULL OR parent_role <> 'organization' THEN
+      RAISE EXCEPTION 'manager parent must be organization';
     END IF;
     IF NEW.organization_id IS NULL OR NEW.organization_id <> NEW.parent_id THEN
-      RAISE EXCEPTION 'sub_admin organization_id must equal super_admin id (parent_id)';
+      RAISE EXCEPTION 'manager organization_id must equal organization id (parent_id)';
     END IF;
-  ELSIF NEW.role = 'user' THEN
-    -- User: parent must be sub_admin; organization_id must equal parent.organization_id
+  ELSIF NEW.role = 'agent' THEN
+    -- Agent: parent must be manager; organization_id must equal parent.organization_id
     IF NEW.parent_id IS NULL THEN
-      RAISE EXCEPTION 'user requires parent_id (sub_admin)';
+      RAISE EXCEPTION 'agent requires parent_id (manager)';
     END IF;
     SELECT role, organization_id INTO parent_role, parent_org FROM public.users WHERE id = NEW.parent_id;
-    IF parent_role IS NULL OR parent_role <> 'sub_admin' THEN
-      RAISE EXCEPTION 'user parent must be sub_admin';
+    IF parent_role IS NULL OR parent_role <> 'manager' THEN
+      RAISE EXCEPTION 'agent parent must be manager';
     END IF;
     IF NEW.organization_id IS NULL OR NEW.organization_id <> parent_org THEN
-      RAISE EXCEPTION 'user organization_id must equal sub_admin.organization_id';
+      RAISE EXCEPTION 'agent organization_id must equal manager.organization_id';
     END IF;
   END IF;
 
-  -- If organization_id is set, ensure it points to a super_admin
+  -- If organization_id is set, ensure it points to an organization
   IF NEW.organization_id IS NOT NULL THEN
     SELECT role INTO org_role FROM public.users WHERE id = NEW.organization_id;
-    IF org_role IS NULL OR org_role <> 'super_admin' THEN
-      RAISE EXCEPTION 'organization_id must reference a super_admin user';
+    IF org_role IS NULL OR org_role <> 'organization' THEN
+      RAISE EXCEPTION 'organization_id must reference an organization user';
     END IF;
   END IF;
 
