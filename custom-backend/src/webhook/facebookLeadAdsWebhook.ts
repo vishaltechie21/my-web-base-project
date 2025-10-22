@@ -60,6 +60,13 @@ export class FacebookLeadAdsWebhook {
     try {
       console.log(`🔍 Fetching Meta Webhook configurations for organization: ${organizationId}`);
       
+      // Check if organizationId is a valid UUID format
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(organizationId)) {
+        console.log(`⚠️ Organization ID "${organizationId}" is not a valid UUID, skipping database lookup`);
+        return [];
+      }
+      
       const { data: configs, error } = await supabase
         .from('meta_webhook_config')
         .select('app_id, app_secret, page_id, page_token')
@@ -151,6 +158,26 @@ export class FacebookLeadAdsWebhook {
       }
     }
 
+    // For system-level operations (like webhook-fallback), try to get ALL configurations
+    if (organizationId === 'webhook-fallback') {
+      console.log('🔄 System-level operation detected, trying to get configurations from all organizations...');
+      try {
+        const { data: allConfigs, error } = await supabase
+          .from('meta_webhook_config')
+          .select('app_id, app_secret, page_id, page_token');
+
+        if (!error && allConfigs && allConfigs.length > 0) {
+          console.log(`✅ Found ${allConfigs.length} Meta webhook config(s) across all organizations`);
+          allConfigs.forEach((config, index) => {
+            console.log(`   Config ${index + 1}: Page ID ${config.page_id}, App ID ${config.app_id?.substring(0, 10)}...`);
+          });
+          return allConfigs;
+        }
+      } catch (error) {
+        console.log('⚠️ Error fetching all configurations, falling back to environment variables...');
+      }
+    }
+
     console.log('⚠️ No database configs found, checking environment variables...');
     
     // Fallback to environment variables (single config)
@@ -172,6 +199,15 @@ export class FacebookLeadAdsWebhook {
     }
 
     console.error('❌ No Meta Webhook configuration found anywhere!');
+    console.log('💡 To fix this issue:');
+    console.log('   1. Configure Meta Webhook settings in the UI for your organization');
+    console.log('   2. Or set these environment variables:');
+    console.log('      - FACEBOOK_APP_ID');
+    console.log('      - FACEBOOK_APP_SECRET'); 
+    console.log('      - FACEBOOK_PAGE_ID');
+    console.log('      - FACEBOOK_PAGE_ACCESS_TOKEN');
+    console.log('   3. Or use a valid organization UUID instead of "webhook-fallback"');
+    
     throw new Error('No Meta Webhook configuration found. Please configure Meta Webhook settings in the UI or set FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_PAGE_ID and FACEBOOK_PAGE_ACCESS_TOKEN environment variables.');
   }
 
