@@ -73,6 +73,14 @@ export interface UserApprovalData {
   newStatus: string
 }
 
+export interface OrganizationWelcomeData {
+  organizationId: string
+  organizationName: string
+  organizationEmail: string
+  createdByUserId: string
+  createdByUserName: string
+}
+
 // ============================================================================
 // LEAD ASSIGNMENT NOTIFICATIONS
 // ============================================================================
@@ -404,4 +412,46 @@ export async function sendUserCreationNotification(userData: UserCreationData): 
  */
 export async function sendUserApprovalNotification(approvalData: UserApprovalData): Promise<void> {
   await notifyUserApproval(approvalData)
+}
+
+// ============================================================================
+// ORGANIZATION WELCOME NOTIFICATIONS
+// ============================================================================
+
+/**
+ * Send welcome notification to new organization
+ */
+export async function notifyOrganizationWelcome(welcomeData: OrganizationWelcomeData): Promise<void> {
+  try {
+    const notificationRequest: CreateNotificationRequest = {
+      user_id: welcomeData.organizationId,
+      title: 'Welcome to RushClick CRM',
+      body: `Welcome ${welcomeData.organizationName}! Your organization account has been created successfully.`,
+      type: 'organization_welcome',
+      priority: 'normal',
+      channels: ['in_app', 'email'],
+      organization_id: welcomeData.organizationId,
+      action_type: 'organization_welcome',
+      metadata: {
+        organization_name: welcomeData.organizationName,
+        organization_email: welcomeData.organizationEmail,
+        created_by: welcomeData.createdByUserName,
+        created_by_id: welcomeData.createdByUserId,
+        welcome_timestamp: new Date().toISOString()
+      }
+    }
+
+    await NotificationService.createNotification(notificationRequest)
+    console.log(`✅ Organization welcome notification sent to: ${welcomeData.organizationName}`)
+  } catch (error) {
+    console.error('❌ Failed to send organization welcome notification:', error)
+    // Don't throw error to avoid breaking the organization creation flow
+  }
+}
+
+/**
+ * Send welcome notification for organization creation (convenience function)
+ */
+export async function sendOrganizationWelcomeNotification(welcomeData: OrganizationWelcomeData): Promise<void> {
+  await notifyOrganizationWelcome(welcomeData)
 }

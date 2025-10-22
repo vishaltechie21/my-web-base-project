@@ -601,6 +601,57 @@ export class EmailService {
           </body>
           </html>
         `;
+
+      case 'organization_welcome':
+        return `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Welcome to RushClick CRM</title>
+          </head>
+          <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8fafc;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 20px;">
+              <div style="text-align: center; margin-bottom: 30px;">
+                <h1 style="color: #2563eb; margin: 0;">RushClick CRM</h1>
+              </div>
+              
+              <h2 style="color: #059669; margin-bottom: 20px;">Welcome to RushClick CRM!</h2>
+              
+              <p style="color: #374151; line-height: 1.6;">Dear ${data.metadata?.organization_name || 'Organization'},</p>
+              <p style="color: #374151; line-height: 1.6;">Welcome to RushClick CRM! We're excited to have you on board.</p>
+              
+              <div style="background-color: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #059669;">
+                <h3 style="color: #1f2937; margin-top: 0;">Your Organization Details</h3>
+                <p style="color: #374151; line-height: 1.6; margin: 10px 0 0 0;"><strong>Organization Name:</strong> ${data.metadata?.organization_name || 'N/A'}</p>
+                <p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Email:</strong> ${data.metadata?.organization_email || 'N/A'}</p>
+                <p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Role:</strong> Organization Administrator</p>
+                <p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Status:</strong> Active</p>
+                ${data.metadata?.created_by ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Created by:</strong> ${data.metadata.created_by}</p>` : ''}
+              </div>
+              
+             
+              
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${baseUrl}/dashboard" style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 500;">Access Your Dashboard</a>
+              </div>
+              
+              <div style="background-color: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #f59e0b;">
+                <p style="color: #92400e; line-height: 1.6; margin: 0; font-weight: 500;">Important:</p>
+                <p style="color: #92400e; line-height: 1.6; margin: 5px 0 0 0;">Please keep your login credentials secure. If you need to reset your password, contact your administrator.</p>
+              </div>
+              
+              <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; margin-top: 30px;">
+                <p style="color: #6b7280; font-size: 14px; margin: 0;">
+                  This is an automated welcome email from RushClick CRM.<br>
+                  If you have any questions or need assistance, please contact our support team.
+                </p>
+              </div>
+            </div>
+          </body>
+          </html>
+        `;
         
       default:
         return `

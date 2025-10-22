@@ -235,6 +235,8 @@ function getTemplateNameFromType(type: string): string {
       return 'task_reminder';
     case 'system_alert':
       return 'system_alert';
+    case 'organization_welcome':
+      return 'organization_welcome';
     case 'message':
       return 'default'; // Use default template for general messages
     default:
@@ -267,6 +269,8 @@ function getEmailSubject(notification: any): string {
       return `Task Reminder: ${baseSubject}`;
     case 'system_alert':
       return `System Alert: ${baseSubject}`;
+    case 'organization_welcome':
+      return `Welcome to RushClick CRM - ${baseSubject}`;
     case 'message':
       return baseSubject;
     default:

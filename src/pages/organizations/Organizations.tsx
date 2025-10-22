@@ -4,7 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, OrganizationPermission } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
-import { sendUserCreationNotification, sendUserApprovalNotification } from '../../utils/notifications'
+import { sendUserCreationNotification, sendUserApprovalNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import Swal from 'sweetalert2'
 
 export default function Organizations() {
@@ -150,6 +150,69 @@ export default function Organizations() {
     const hashBuffer = await crypto.subtle.digest('SHA-256', data)
     const hashArray = Array.from(new Uint8Array(hashBuffer))
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+  }
+
+  // Create Organization
+  const handleCreateOrganization = async (orgData: { name: string; email: string; password: string }) => {
+    try {
+      // Hash the password
+      const hashedPassword = await hashPassword(orgData.password)
+      
+      const organizationId = crypto.randomUUID()
+      
+      const { data: insertedOrg, error } = await supabase
+        .from('users')
+        .insert({
+          id: organizationId,
+          name: orgData.name,
+          email: orgData.email,
+          role: 'organization',
+          parent_id: me?.id,
+          organization_id: organizationId,
+          status: 'active',
+          password_hash: hashedPassword
+        })
+        .select()
+        .single()
+
+      if (error) throw error
+
+      // Send welcome email to the new organization
+      if (insertedOrg && me) {
+        try {
+          await sendOrganizationWelcomeNotification({
+            organizationId: insertedOrg.id,
+            organizationName: orgData.name,
+            organizationEmail: orgData.email,
+            createdByUserId: me.id,
+            createdByUserName: me.name
+          })
+        } catch (notificationError) {
+          console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
+          // Don't throw - organization creation was successful
+        }
+      }
+
+      // Success message
+      await Swal.fire({
+        title: 'Success!',
+        text: `Organization "${orgData.name}" has been created successfully and welcome email sent.`,
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      // Refresh the organizations list
+      await fetchOrganizations()
+
+    } catch (error: any) {
+      console.error('Error creating organization:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error.message || 'Failed to create organization',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
   }
 
   // Create Agent

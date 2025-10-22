@@ -258,6 +258,8 @@ function getTemplateNameFromType(type: string): string {
       return 'lead_updated';
     case 'system_alert':
       return 'system_alert';
+    case 'organization_welcome':
+      return 'organization_welcome';
     default:
       return 'default';
   }
@@ -274,8 +276,10 @@ function getEmailSubject(payload: NotificationWebhookPayload): string {
       return `Lead Updated: ${payload.title}`;
     case 'system_alert':
       return `System Alert: ${payload.title}`;
+    case 'organization_welcome':
+      return `Welcome to RushClick CRM - ${payload.title}`;
     default:
-      return payload.title;
+      return payload.title || 'RushClick CRM Notification';
   }
 }
 
