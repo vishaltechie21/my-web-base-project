@@ -145,7 +145,23 @@ const startServer = () => {
         if (adAccounts && adAccounts.length > 0) {
           const metaAdsAPI = new MetaAdsAPI();
           
-          for (const account of adAccounts) {
+          // Filter out test accounts (like Priya Saini)
+          const productionAccounts = adAccounts.filter(account => 
+            !account.account_name.toLowerCase().includes('priya') &&
+            !account.account_name.toLowerCase().includes('test') &&
+            !account.account_name.toLowerCase().includes('demo')
+          );
+          
+          if (productionAccounts.length === 0) {
+            console.log('⚠️ No production Meta Ads accounts found (test accounts filtered out)');
+            console.log('🔄 Using direct form detection from Facebook Page...');
+            await detectFormsDirectly();
+            return;
+          }
+          
+          console.log(`📊 Found ${productionAccounts.length} production Meta Ads accounts (${adAccounts.length - productionAccounts.length} test accounts filtered out)`);
+          
+          for (const account of productionAccounts) {
             try {
               console.log(`🔍 Monitoring campaigns for account: ${account.account_name}`);
               
@@ -338,7 +354,21 @@ const startServer = () => {
           .eq('is_active', true);
 
         if (adAccounts && adAccounts.length > 0) {
-          console.log(`📊 Found ${adAccounts.length} active Meta Ads accounts`);
+          // Filter out test accounts (like Priya Saini)
+          const productionAccounts = adAccounts.filter(account => 
+            !account.account_name.toLowerCase().includes('priya') &&
+            !account.account_name.toLowerCase().includes('test') &&
+            !account.account_name.toLowerCase().includes('demo')
+          );
+          
+          if (productionAccounts.length === 0) {
+            console.log('⚠️ No production Meta Ads accounts found (test accounts filtered out)');
+            console.log('🔄 Using direct form detection from Facebook Page...');
+            await detectFormsDirectly();
+            return;
+          }
+          
+          console.log(`📊 Found ${productionAccounts.length} production Meta Ads accounts (${adAccounts.length - productionAccounts.length} test accounts filtered out)`);
           console.log('🔄 Running immediate form detection from configured accounts...');
           
           // Run immediate form detection from configured accounts
@@ -347,7 +377,7 @@ const startServer = () => {
           
           const metaAdsAPI = new MetaAdsAPI();
           
-          for (const account of adAccounts) {
+          for (const account of productionAccounts) {
             try {
               console.log(`🔍 Detecting forms from account: ${account.account_name}`);
               
@@ -383,7 +413,7 @@ const startServer = () => {
               });
               
             } catch (error) {
-              console.error(`❌ Error detecting forms from account ${account.account_name}:`, error);
+              console.error(`⚠️ Error detecting forms from account ${account.account_name}:`, error);
               console.log(`🔄 Falling back to direct form detection from Facebook Page...`);
               
               // Fallback to direct form detection if account-based detection fails
@@ -431,9 +461,16 @@ const startServer = () => {
           .eq('is_active', true);
 
         if (adAccounts && adAccounts.length > 0) {
-          console.log(`📊 Checking ${adAccounts.length} Meta Ads accounts for token expiration`);
+          // Filter out test accounts (like Priya Saini)
+          const productionAccounts = adAccounts.filter(account => 
+            !account.account_name.toLowerCase().includes('priya') &&
+            !account.account_name.toLowerCase().includes('test') &&
+            !account.account_name.toLowerCase().includes('demo')
+          );
           
-          for (const account of adAccounts) {
+          console.log(`📊 Checking ${productionAccounts.length} production Meta Ads accounts for token expiration (${adAccounts.length - productionAccounts.length} test accounts filtered out)`);
+          
+          for (const account of productionAccounts) {
             try {
               console.log(`\n🔍 Checking token for account: ${account.account_name}`);
               console.log(`   Account ID: ${account.account_id}`);
