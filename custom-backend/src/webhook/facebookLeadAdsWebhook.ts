@@ -35,32 +35,169 @@ interface FacebookLeadData {
 }
 
 export class FacebookLeadAdsWebhook {
+  // Webhook verification token - used for Facebook webhook verification
   private static readonly VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'test_webhook_token_123';
-  private static readonly APP_SECRET = process.env.FACEBOOK_APP_SECRET || 'a063aebddeed769471415e07859e0702';
-  private static readonly PAGE_ACCESS_TOKEN = process.env.FACEBOOK_PAGE_ACCESS_TOKEN || 'EAALpTDvTlugBPm1HZAzt9ii0hBg3lmQ13AZBbQDe9xkYYl0xHggjAei8CZCVFKc3OOecPmk2NWkaUMKqfvmhdrj2gU2ZCKgwvdRJbDSZA8ZAmQnB4CvMKbgJwOooi9ssvTKPRvhMJJkmEeJjk7wdZC45dTMZBSDTS183aPqPocxCRoVWZBQMOCmXTHkjuaAhTNUyDxKq8m4f2';
-  private static readonly PAGE_ID = process.env.FACEBOOK_PAGE_ID || '849032321617972';
-  private static readonly BUSINESS_MANAGER_ID = process.env.FACEBOOK_BUSINESS_MANAGER_ID || '3742628306040446';
-  private static readonly LEADGEN_FORM_ID = process.env.FACEBOOK_LEADGEN_FORM_ID || '2930627593993454';
   
-  // Facebook Leads Test Organization ID - Update this with your actual organization ID
-  private static readonly FACEBOOK_LEADS_TEST_ORG_ID = process.env.FACEBOOK_LEADS_TEST_ORG_ID || '6f4cf041-de38-4d78-b022-d5521910556c';
+  // App secret for signature verification - used for webhook security
+  private static readonly APP_SECRET = process.env.FACEBOOK_APP_SECRET;
+
+  /**
+   * Validate required environment variables
+   */
+  private static validateEnvironmentVariables(): void {
+    if (!this.VERIFY_TOKEN) {
+      throw new Error('FACEBOOK_VERIFY_TOKEN environment variable is required');
+    }
+    if (!this.APP_SECRET) {
+      throw new Error('FACEBOOK_APP_SECRET environment variable is required');
+    }
+  }
+
+  /**
+   * Get all Meta Webhook configurations from database for a specific organization
+   */
+  private static async getMetaWebhookConfigs(organizationId: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string }[]> {
+    try {
+      console.log(`🔍 Fetching Meta Webhook configurations for organization: ${organizationId}`);
+      
+      const { data: configs, error } = await supabase
+        .from('meta_webhook_config')
+        .select('app_id, app_secret, page_id, page_token')
+        .eq('organization_id', organizationId);
+
+      if (error) {
+        console.error('❌ Error fetching Meta webhook configs:', error);
+        return [];
+      }
+
+      if (!configs || configs.length === 0) {
+        console.log('⚠️ No Meta webhook configs found for organization:', organizationId);
+        return [];
+      }
+
+      console.log(`✅ Found ${configs.length} Meta webhook config(s) for organization:`, organizationId);
+      configs.forEach((config, index) => {
+        console.log(`   Config ${index + 1}: Page ID ${config.page_id}, App ID ${config.app_id?.substring(0, 10)}...`);
+      });
+      
+      return configs;
+    } catch (error) {
+      console.error('❌ Error in getMetaWebhookConfigs:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get Meta Webhook configuration from database for a specific organization (single config for backward compatibility)
+   */
+  private static async getMetaWebhookConfig(organizationId: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string } | null> {
+    try {
+      const configs = await this.getMetaWebhookConfigs(organizationId);
+      return configs.length > 0 ? configs[0]! : null;
+    } catch (error) {
+      console.error('❌ Error in getMetaWebhookConfig:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Get Meta Webhook configuration with fallback to environment variables
+   * Priority: Database config > Environment variables
+   */
+  private static async getMetaWebhookConfigWithFallback(organizationId?: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string }> {
+    // Try to get config from database first (preferred method)
+    if (organizationId) {
+      const config = await this.getMetaWebhookConfig(organizationId);
+      if (config) {
+        console.log('✅ Using Meta webhook config from database for organization:', organizationId);
+        return config;
+      }
+    }
+
+    // Fallback to environment variables
+    const appId = process.env.FACEBOOK_APP_ID;
+    const appSecret = process.env.FACEBOOK_APP_SECRET;
+    const pageId = process.env.FACEBOOK_PAGE_ID;
+    const pageToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
+    
+    if (appId && appSecret && pageId && pageToken) {
+      console.log('⚠️ No database config found, using Meta webhook config from environment variables');
+      console.log('💡 Consider setting up Meta Webhook configuration in the UI for better organization-specific management');
+      return {
+        app_id: appId,
+        app_secret: appSecret,
+        page_id: pageId,
+        page_token: pageToken
+      };
+    }
+
+    // No configuration available
+    throw new Error('No Meta Webhook configuration found. Please configure Meta Webhook settings in the UI or set FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_PAGE_ID and FACEBOOK_PAGE_ACCESS_TOKEN environment variables.');
+  }
+
+  /**
+   * Get Meta Webhook configurations with fallback to environment variables
+   * Priority: Database configs > Environment variables
+   */
+  private static async getMetaWebhookConfigsWithFallback(organizationId?: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string }[]> {
+    console.log(`🔍 Getting Meta Webhook configurations with fallback for organization: ${organizationId || 'fallback'}`);
+    
+    // Try to get configs from database first (preferred method)
+    if (organizationId) {
+      const configs = await this.getMetaWebhookConfigs(organizationId);
+      if (configs.length > 0) {
+        console.log(`✅ Using ${configs.length} Meta webhook config(s) from database for organization:`, organizationId);
+        return configs;
+      }
+    }
+
+    console.log('⚠️ No database configs found, checking environment variables...');
+    
+    // Fallback to environment variables (single config)
+    const appId = process.env.FACEBOOK_APP_ID;
+    const appSecret = process.env.FACEBOOK_APP_SECRET;
+    const pageId = process.env.FACEBOOK_PAGE_ID;
+    const pageToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
+    
+    if (appId && appSecret && pageId && pageToken) {
+      console.log('⚠️ Using Meta webhook config from environment variables');
+      console.log(`   Environment Config: Page ID ${pageId}, App ID ${appId.substring(0, 10)}...`);
+      console.log('💡 Consider setting up Meta Webhook configuration in the UI for better organization-specific management');
+      return [{
+        app_id: appId,
+        app_secret: appSecret,
+        page_id: pageId,
+        page_token: pageToken
+      }];
+    }
+
+    console.error('❌ No Meta Webhook configuration found anywhere!');
+    throw new Error('No Meta Webhook configuration found. Please configure Meta Webhook settings in the UI or set FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_PAGE_ID and FACEBOOK_PAGE_ACCESS_TOKEN environment variables.');
+  }
 
   /**
    * Webhook verification (GET /webhook/facebook-leadgen)
    */
   static async verifyWebhook(req: Request, res: Response): Promise<void> {
-    const mode = req.query['hub.mode'] as string;
-    const token = req.query['hub.verify_token'] as string;
-    const challenge = req.query['hub.challenge'] as string;
+    try {
+      this.validateEnvironmentVariables();
+      
+      const mode = req.query['hub.mode'] as string;
+      const token = req.query['hub.verify_token'] as string;
+      const challenge = req.query['hub.challenge'] as string;
 
-    console.log('Facebook webhook verification request:', { mode, token, challenge });
+      console.log('Facebook webhook verification request:', { mode, token, challenge });
 
-    if (mode === 'subscribe' && token === FacebookLeadAdsWebhook.VERIFY_TOKEN) {
-      console.log('✅ Facebook webhook verified successfully!');
-      res.status(200).send(challenge);
-    } else {
-      console.log('❌ Facebook webhook verification failed');
-      res.sendStatus(403);
+      if (mode === 'subscribe' && token === this.VERIFY_TOKEN) {
+        console.log('✅ Facebook webhook verified successfully!');
+        res.status(200).send(challenge);
+      } else {
+        console.log('❌ Facebook webhook verification failed');
+        res.sendStatus(403);
+      }
+    } catch (error) {
+      console.error('❌ Webhook verification error:', error);
+      res.status(500).json({ error: 'Internal server error' });
     }
   }
 
@@ -106,7 +243,9 @@ export class FacebookLeadAdsWebhook {
               console.log(`🎯 NEW FACEBOOK LEAD DETECTED: ${leadgenId}`);
               
               // Process the lead asynchronously
-              this.fetchAndProcessLead(leadgenId).catch(err => {
+              // Note: For webhook processing, we'll use environment variables as fallback
+              // In production, webhooks should be configured per organization
+              this.fetchAndProcessLead(leadgenId, 'webhook-fallback').catch(err => {
                 console.error(`❌ Error processing lead ${leadgenId}:`, err);
               });
             }
@@ -185,8 +324,8 @@ export class FacebookLeadAdsWebhook {
               const leadgenId = change.value.leadgen_id;
               console.log(`🎯 NEW FACEBOOK LEAD DETECTED FOR ${organization.name}: ${leadgenId}`);
               
-              // Process the lead asynchronously with organization context
-              this.fetchAndProcessLeadForOrganization(leadgenId, organization.id).catch(err => {
+              // Process the lead asynchronously with all configurations for this organization
+              this.fetchAndProcessLeadForAllConfigs(leadgenId, organization.id).catch(err => {
                 console.error(`❌ Error processing lead ${leadgenId} for organization ${organization.name}:`, err);
               });
             }
@@ -213,13 +352,16 @@ export class FacebookLeadAdsWebhook {
   private static async fetchAndProcessLeadForOrganization(leadgenId: string, organizationId: string, retryCount = 0): Promise<void> {
     console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId} for organization: ${organizationId}`);
     
-    if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
-      console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch lead details');
+    // Get Meta webhook configuration for this organization
+    const config = await this.getMetaWebhookConfigWithFallback(organizationId);
+    
+    if (!config.page_token) {
+      console.error('❌ PAGE_TOKEN not available, cannot fetch lead details');
       return;
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v23.0/${leadgenId}?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
+      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?access_token=${config.page_token}`);
       const leadData = await response.json();
       
       console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
@@ -230,7 +372,7 @@ export class FacebookLeadAdsWebhook {
       }
 
       // Transform Facebook lead data to match your existing leads table structure with organization
-      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId);
+      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config);
       
       // Check if lead already exists using ad_lead_id field
       const { data: existingLead } = await supabase
@@ -322,19 +464,124 @@ export class FacebookLeadAdsWebhook {
   }
 
   /**
+   * Process lead for all Meta Webhook configurations of an organization
+   * This method tries each configuration until one succeeds
+   */
+  private static async fetchAndProcessLeadForAllConfigs(leadgenId: string, organizationId: string): Promise<void> {
+    console.log(`🔍 Processing lead ${leadgenId} for organization ${organizationId} with all configurations`);
+    
+    try {
+      // Get all Meta webhook configurations for this organization
+      const configs = await this.getMetaWebhookConfigsWithFallback(organizationId);
+      
+      if (configs.length === 0) {
+        console.error('❌ No Meta webhook configurations found for organization:', organizationId);
+        return;
+      }
+
+      console.log(`📋 Found ${configs.length} configuration(s) for organization ${organizationId}`);
+
+      // Try each configuration until one succeeds
+      let lastError: Error | null = null;
+      
+      for (let i = 0; i < configs.length; i++) {
+        const config = configs[i];
+        if (!config) continue;
+        
+        console.log(`🔄 Trying configuration ${i + 1}/${configs.length} (Page ID: ${config.page_id})`);
+        
+        try {
+          // Try to fetch lead with this configuration
+          const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?access_token=${config.page_token}`);
+          const leadData = await response.json();
+          
+          if (leadData.error) {
+            console.log(`⚠️ Configuration ${i + 1} failed:`, leadData.error.message);
+            lastError = new Error(`Configuration ${i + 1} error: ${leadData.error.message}`);
+            continue; // Try next configuration
+          }
+
+          console.log(`✅ Configuration ${i + 1} succeeded! Processing lead...`);
+          
+          // Transform and save the lead
+          const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config);
+          
+          // Check if lead already exists
+          const { data: existingLead } = await supabase
+            .from('leads')
+            .select('id')
+            .eq('ad_lead_id', leadData.id)
+            .single();
+
+          if (existingLead) {
+            console.log(`⚠️ Lead ${leadData.id} already exists, skipping duplicate`);
+            return;
+          }
+
+          // Insert lead into database
+          const { data: insertedLead, error: insertError } = await supabase
+            .from('leads')
+            .insert(transformedLead)
+            .select()
+            .single();
+
+          if (insertError) {
+            console.error('❌ Database insert error:', insertError);
+            lastError = new Error(`Database insert error: ${insertError.message}`);
+            continue; // Try next configuration
+          }
+
+          console.log(`✅ Lead ${leadData.id} successfully saved to database with configuration ${i + 1}`);
+          
+          // Send notification
+          await notifyNewLeadToOrganization({
+            organizationId: organizationId,
+            organizationName: 'Meta Webhook Organization',
+            leadId: insertedLead.id,
+            leadName: String(transformedLead.name || 'Unknown'),
+            leadEmail: String(transformedLead.email || 'No email'),
+            leadPhone: String(transformedLead.phone || 'No phone'),
+            leadSource: 'Meta Webhook'
+          });
+
+          console.log(`📧 Notification sent for lead ${leadData.id}`);
+          return; // Success! Exit the loop
+          
+        } catch (error) {
+          console.log(`⚠️ Configuration ${i + 1} failed with error:`, error instanceof Error ? error.message : 'Unknown error');
+          lastError = error instanceof Error ? error : new Error('Unknown error');
+          continue; // Try next configuration
+        }
+      }
+
+      // If we get here, all configurations failed
+      console.error(`❌ All ${configs.length} configurations failed for lead ${leadgenId}`);
+      if (lastError) {
+        console.error('📊 Last error:', lastError.message);
+      }
+      
+    } catch (error) {
+      console.error('❌ Error in fetchAndProcessLeadForAllConfigs:', error);
+    }
+  }
+
+  /**
    * Fetch lead details from Facebook Graph API and save to existing leads table
    * Includes retry logic with exponential backoff for better reliability
    */
-  private static async fetchAndProcessLead(leadgenId: string, retryCount = 0): Promise<void> {
+  private static async fetchAndProcessLead(leadgenId: string, organizationId: string, retryCount = 0): Promise<void> {
     console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId}`);
     
-    if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
-      console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch lead details');
+    // Get Meta webhook configuration with fallback
+    const config = await this.getMetaWebhookConfigWithFallback();
+    
+    if (!config.page_token) {
+      console.error('❌ PAGE_TOKEN not available, cannot fetch lead details');
       return;
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v23.0/${leadgenId}?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
+      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?access_token=${config.page_token}`);
       const leadData = await response.json();
       
       console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
@@ -345,7 +592,7 @@ export class FacebookLeadAdsWebhook {
       }
 
       // Transform Facebook lead data to match your existing leads table structure
-      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData);
+      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config);
       
       // Check if lead already exists using ad_lead_id field
       const { data: existingLead } = await supabase
@@ -420,7 +667,7 @@ export class FacebookLeadAdsWebhook {
         console.log(`🔄 Retrying lead processing in ${delay/1000}s (attempt ${retryCount + 1}/3)...`);
         
         setTimeout(() => {
-          this.fetchAndProcessLead(leadgenId, retryCount + 1);
+          this.fetchAndProcessLead(leadgenId, organizationId, retryCount + 1);
         }, delay);
       } else {
         console.error(`❌ Failed to process lead ${leadgenId} after 3 attempts - giving up`);
@@ -438,15 +685,21 @@ export class FacebookLeadAdsWebhook {
   /**
    * Transform Facebook lead data to match your existing leads table structure
    */
-  private static async transformFacebookLeadToCRMFormat(leadData: FacebookLeadData, organizationId?: string): Promise<Record<string, unknown>> {
+  private static async transformFacebookLeadToCRMFormat(leadData: FacebookLeadData, organizationId: string, config?: { app_id: string; app_secret: string; page_id: string; page_token: string }): Promise<Record<string, unknown>> {
+    console.log(`🔄 Transforming Facebook lead ${leadData.id} for organization ${organizationId}`);
+    console.log(`   Using config: Page ID ${config?.page_id || 'none'}, App ID ${config?.app_id?.substring(0, 10) || 'none'}...`);
+    
     // Extract field data from Facebook lead
     const fieldData = leadData.field_data || [];
     const fields: Record<string, string> = {};
+    
+    console.log(`   Extracting ${fieldData.length} fields from Facebook lead data`);
     
     fieldData.forEach((field: FacebookLeadField) => {
       if (field.values && field.values.length > 0) {
         if (field.name && field.values[0]) {
           fields[field.name] = field.values[0];
+          console.log(`   Field: ${field.name} = ${field.values[0]}`);
         }
       }
     });
@@ -456,11 +709,12 @@ export class FacebookLeadAdsWebhook {
     const lastName = fields.full_name?.split(' ').slice(1).join(' ') || fields.last_name || '';
     
     // Get form name from Facebook API and store in industry field
+    // Uses dynamic configuration from meta_webhook_config table
     let formName = 'Unknown Form';
-    if (leadData.form_id && FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
+    if (leadData.form_id && config?.page_token) {
       try {
         console.log(`🔍 Fetching form name for form ID: ${leadData.form_id}`);
-        const formResponse = await fetch(`https://graph.facebook.com/v23.0/${leadData.form_id}?fields=name&access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
+        const formResponse = await fetch(`https://graph.facebook.com/v18.0/${leadData.form_id}?fields=name&access_token=${config.page_token}`);
         
         if (!formResponse.ok) {
           console.error('❌ HTTP error fetching form name:', formResponse.status, formResponse.statusText);
@@ -481,42 +735,16 @@ export class FacebookLeadAdsWebhook {
         console.error('❌ Error fetching form name:', error);
       }
     } else {
-      console.log('⚠️ Cannot fetch form name - missing form_id or PAGE_ACCESS_TOKEN');
+      console.log('⚠️ Cannot fetch form name - missing form_id or page_token in config');
     }
     
-    // Determine organization_id if not provided
-    let finalOrganizationId = organizationId;
-    if (!finalOrganizationId) {
-      // Always assign Facebook leads to the Facebook Leads Test organization
-      finalOrganizationId = FacebookLeadAdsWebhook.FACEBOOK_LEADS_TEST_ORG_ID;
-      console.log('🎯 Assigning Facebook lead to Facebook Leads Test organization:', finalOrganizationId);
-      
-      // Verify the organization exists
-      const { data: orgCheck } = await supabase
-        .from('users')
-        .select('id, name, role')
-        .eq('id', finalOrganizationId)
-        .eq('role', 'organization')
-        .single();
-        
-      if (!orgCheck) {
-        console.log('⚠️ Facebook Leads Test organization not found, searching for any organization...');
-        // Fallback to any organization if the specific one doesn't exist
-        const { data: defaultOrg } = await supabase
-          .from('users')
-          .select('id')
-          .eq('role', 'organization')
-          .limit(1)
-          .single();
-          
-        if (defaultOrg) {
-          finalOrganizationId = defaultOrg.id;
-          console.log('✅ Using fallback organization:', defaultOrg.id);
-        }
-      } else {
-        console.log('✅ Facebook Leads Test organization found:', orgCheck.name);
-      }
+    // Organization ID is required for Meta Webhook configuration
+    if (!organizationId) {
+      throw new Error('Organization ID is required for Meta Webhook lead processing. Please ensure the webhook is called with a valid organization context.');
     }
+    
+    const finalOrganizationId = organizationId;
+    console.log('🎯 Processing Facebook lead for organization:', finalOrganizationId);
     
     return {
       // Required fields for your leads table
@@ -560,21 +788,87 @@ export class FacebookLeadAdsWebhook {
       // Store raw Facebook data in a field if you have one, or skip if not available
       // raw_data: leadData // Only if you have a JSON field for raw data
     };
+    
+    console.log(`✅ Successfully transformed lead ${leadData.id}:`);
+    console.log(`   Name: ${firstName} ${lastName}`);
+    console.log(`   Email: ${fields.email || 'none'}`);
+    console.log(`   Phone: ${fields.phone_number || fields.phone || 'none'}`);
+    console.log(`   Company: ${fields.company_name || fields.company || 'none'}`);
+    console.log(`   Form: ${formName}`);
+    console.log(`   Organization ID: ${finalOrganizationId}`);
+    
+    return {
+      // Required fields for your leads table
+      id: `fb_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      first_name: firstName,
+      last_name: lastName,
+      full_name: fields.full_name || `${firstName} ${lastName}`.trim(),
+      email: fields.email || null,
+      phone: fields.phone_number || fields.phone || null,
+      mobile: fields.phone_number || fields.phone || null, // Also populate mobile field
+      company: fields.company_name || fields.company || null,
+      title: fields.job_title || fields.title || null,
+      city: fields.city || null,
+      country: fields.country || null,
+      postal_code: fields.zip_code || fields.postal_code || null,
+      state: fields.state || null,
+      
+      // Lead management fields
+      lead_source: 'Facebook Lead Ads',
+      status: 'Not Contacted', // Default status
+      priority: 'Normal', // Default priority
+      
+        // Ad platform fields (using your existing ad_* columns)
+        ad_platform: 'meta_ads',
+      ad_campaign_id: leadData.ad_id || null,
+      ad_lead_id: leadData.id, // Store Facebook lead ID
+      ad_network: 'Facebook',
+      ad_device: null,
+      ad_click_id: leadData.id, // Use Facebook lead ID as click ID
+      
+      // Additional fields
+      created_at: new Date(leadData.created_time).toISOString(),
+      updated_at: new Date().toISOString(),
+      organization_id: finalOrganizationId, // Now properly determined
+      assigned_to: null,
+      
+      // Optional fields that might be populated
+      message: fields.message || fields.comments || null,
+      industry: formName, // Store form name in industry field as requested
+      project_interested: fields.project_interested || null,
+      
+      // Store raw Facebook data in a field if you have one, or skip if not available
+      // raw_data: leadData // Only if you have a JSON field for raw data
+    };
   }
 
   /**
    * Fetch all existing leads from a specific Facebook Leadgen form
    */
-  static async fetchAllLeadsFromFormById(formId: string): Promise<void> {
+  static async fetchAllLeadsFromFormById(formId: string, organizationId: string): Promise<void> {
     console.log(`🔄 Auto-fetching all Facebook leads from form: ${formId}`);
     
-    if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
-      console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch leads');
+    // Get Meta Webhook configurations from database (your form data)
+    const configs = await this.getMetaWebhookConfigsWithFallback(organizationId);
+    
+    if (configs.length === 0) {
+      console.error('❌ No Meta Webhook configurations found. Please configure Meta Webhook settings in the UI.');
       return;
     }
+    
+    // Use the first configuration (you can enhance this logic later)
+    const config = configs[0];
+    if (!config) {
+      console.error('❌ No Meta Webhook configuration available');
+      return;
+    }
+    
+    console.log(`📋 Using Page ID: ${config.page_id} for form: ${formId}`);
+    console.log(`📋 Using App ID: ${config.app_id?.substring(0, 10)}...`);
+    console.log(`📋 Fetching leads from: https://graph.facebook.com/v23.0/${formId}/leads`);
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`);
+      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?access_token=${config.page_token}`);
       const data = await response.json();
       
       console.log('📋 Found', data.data?.length || 0, 'Facebook leads in form');
@@ -598,8 +892,8 @@ export class FacebookLeadAdsWebhook {
               continue;
             }
 
-            // Transform Facebook lead data to match your existing leads table structure
-            const transformedLead = await this.transformFacebookLeadToCRMFormat(lead);
+            // Transform Facebook lead data to match your existing leads table structure using config
+            const transformedLead = await this.transformFacebookLeadToCRMFormat(lead, organizationId, config);
             
             // Insert lead into your existing leads table
             const { data: insertedLead, error } = await supabase
@@ -622,8 +916,8 @@ export class FacebookLeadAdsWebhook {
               leadId: insertedLead.id,
               leadName: leadName,
               leadSource: insertedLead.lead_source || 'Facebook Lead Ads',
-              organizationId: FacebookLeadAdsWebhook.FACEBOOK_LEADS_TEST_ORG_ID,
-              organizationName: 'Facebook Leads Test',
+              organizationId: organizationId,
+              organizationName: 'Meta Webhook Organization',
               leadEmail: insertedLead.email,
               leadPhone: insertedLead.phone,
               leadCompany: insertedLead.company
@@ -648,14 +942,19 @@ export class FacebookLeadAdsWebhook {
    * Fetch leads from ALL active forms (optimized approach)
    * Uses cached active form IDs from campaign monitoring
    */
-  static async fetchAllLeadsFromForm(): Promise<void> {
+  static async fetchAllLeadsFromForm(organizationId: string): Promise<void> {
     console.log('🔄 Auto-fetching Facebook leads from ALL active forms...');
     console.log(`⏰ Started at: ${new Date().toLocaleString()}`);
     
-    if (!FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN) {
-      console.error('❌ PAGE_ACCESS_TOKEN not set, cannot fetch leads');
+    // Get Meta Webhook configurations from database (your form data)
+    const configs = await this.getMetaWebhookConfigsWithFallback(organizationId);
+    
+    if (configs.length === 0) {
+      console.error('❌ No Meta Webhook configurations found. Please configure Meta Webhook settings in the UI.');
       return;
     }
+    
+    console.log(`📋 Found ${configs.length} Meta Webhook configuration(s) for organization ${organizationId}`);
 
     try {
       // Import the cache service
@@ -684,15 +983,28 @@ export class FacebookLeadAdsWebhook {
       let totalExistingLeads = 0;
       let totalErrors = 0;
 
-      // Fetch leads from each active form
+      // Fetch leads from each active form using Meta Webhook configurations
       for (const form of activeForms) {
         try {
           console.log(`\n📋 Processing Form ${activeForms.indexOf(form) + 1}/${activeForms.length}: ${form.formName}`);
           console.log(`   Form ID: ${form.formId}`);
           console.log(`   Account: ${form.accountName}`);
           
+          // Find the appropriate configuration for this form
+          // For now, use the first configuration (you can enhance this logic later)
+          const config = configs[0];
+          if (!config) {
+            console.error(`❌ No Meta Webhook configuration available for form ${form.formId}`);
+            totalErrors++;
+            continue;
+          }
+          
+          console.log(`   Using Page ID: ${config.page_id}`);
+          console.log(`   Using App ID: ${config.app_id?.substring(0, 10)}...`);
+          console.log(`   Fetching leads from: https://graph.facebook.com/v23.0/${form.formId}/leads`);
+          
           const response = await fetch(
-            `https://graph.facebook.com/v23.0/${form.formId}/leads?access_token=${FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN}`
+            `https://graph.facebook.com/v23.0/${form.formId}/leads?access_token=${config.page_token}`
           );
           const data = await response.json();
           
@@ -726,8 +1038,8 @@ export class FacebookLeadAdsWebhook {
               continue;
             }
 
-            // Transform and insert lead
-            const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData);
+            // Transform and insert lead using the configuration
+            const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config);
             
             const { error } = await supabase
               .from('leads')
@@ -774,12 +1086,23 @@ export class FacebookLeadAdsWebhook {
 
   /**
    * Test webhook endpoint
+   * Requires organization_id in query parameters
    */
   static async testWebhook(req: Request, res: Response): Promise<void> {
+    const { organization_id } = req.query;
+    
+    if (!organization_id || typeof organization_id !== 'string') {
+      res.status(400).json({
+        error: 'Missing organization_id',
+        message: 'Please provide organization_id as a query parameter'
+      });
+      return;
+    }
+
     const testLeadData = {
       id: `test_fb_${Date.now()}`,
       ad_id: 'test_ad',
-      form_id: FacebookLeadAdsWebhook.LEADGEN_FORM_ID,
+      form_id: process.env.FACEBOOK_LEADGEN_FORM_ID || 'test_form',
       created_time: new Date().toISOString(),
       field_data: [
         { name: 'full_name', values: ['Test User'] },
@@ -790,9 +1113,10 @@ export class FacebookLeadAdsWebhook {
     };
 
     console.log('🧪 Running Facebook test webhook with payload:', testLeadData);
+    console.log('🎯 Testing for organization:', organization_id);
     
     try {
-      const transformedLead = await this.transformFacebookLeadToCRMFormat(testLeadData);
+      const transformedLead = await this.transformFacebookLeadToCRMFormat(testLeadData, organization_id);
       
       const { data, error } = await supabase
         .from('leads')
@@ -824,8 +1148,8 @@ export class FacebookLeadAdsWebhook {
     try {
       console.log('📋 Getting Facebook Leadgen Form ID');
       
-      const formId = FacebookLeadAdsWebhook.LEADGEN_FORM_ID;
-      const pageAccessToken = FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN;
+      const formId = process.env.FACEBOOK_LEADGEN_FORM_ID;
+      const pageAccessToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
       
       console.log(`📋 Current Form ID: ${formId}`);
       console.log(`🔑 Page Access Token: ${pageAccessToken ? 'Set' : 'Not Set'}`);
@@ -872,7 +1196,7 @@ export class FacebookLeadAdsWebhook {
     try {
       console.log('📋 Getting all Facebook Leadgen Form IDs');
       
-      const pageAccessToken = FacebookLeadAdsWebhook.PAGE_ACCESS_TOKEN;
+      const pageAccessToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
       
       if (!pageAccessToken) {
         res.status(400).json({
@@ -926,7 +1250,7 @@ export class FacebookLeadAdsWebhook {
         success: true,
         pageAccessToken: 'Set',
         pageId: pageId,
-        currentFormId: FacebookLeadAdsWebhook.LEADGEN_FORM_ID,
+        currentFormId: process.env.FACEBOOK_LEADGEN_FORM_ID,
         allForms: allForms,
         totalForms: allForms.length,
         message: `Found ${allForms.length} Facebook Leadgen Forms`
@@ -934,6 +1258,111 @@ export class FacebookLeadAdsWebhook {
       
     } catch (error) {
       console.error('❌ Error getting all form IDs:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Test all Meta Webhook configurations for an organization
+   */
+  static async testAllConfigurations(req: Request, res: Response): Promise<void> {
+    try {
+      const organizationId = req.query.organization_id as string;
+      
+      if (!organizationId) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing organization_id parameter',
+          message: 'Please provide organization_id as a query parameter'
+        });
+        return;
+      }
+
+      console.log(`🧪 Testing all Meta Webhook configurations for organization: ${organizationId}`);
+      
+      // Get all configurations for this organization
+      const configs = await this.getMetaWebhookConfigsWithFallback(organizationId);
+      
+      if (configs.length === 0) {
+        res.status(404).json({
+          success: false,
+          error: 'No configurations found',
+          message: `No Meta Webhook configurations found for organization ${organizationId}`,
+          configs: []
+        });
+        return;
+      }
+
+      console.log(`📋 Found ${configs.length} configuration(s) to test`);
+
+      const results = [];
+      
+      // Test each configuration
+      for (let i = 0; i < configs.length; i++) {
+        const config = configs[i];
+        if (!config) continue;
+        
+        console.log(`🔄 Testing configuration ${i + 1}/${configs.length} (Page ID: ${config.page_id})`);
+        
+        try {
+          // Test Facebook API connection
+          const response = await fetch(`https://graph.facebook.com/v18.0/${config.page_id}?access_token=${config.page_token}`);
+          const pageData = await response.json();
+          
+          if (pageData.error) {
+            results.push({
+              configIndex: i + 1,
+              pageId: config.page_id,
+              appId: config.app_id,
+              status: 'error',
+              error: pageData.error.message,
+              details: pageData.error
+            });
+            console.log(`❌ Configuration ${i + 1} failed:`, pageData.error.message);
+          } else {
+            results.push({
+              configIndex: i + 1,
+              pageId: config.page_id,
+              appId: config.app_id,
+              status: 'success',
+              pageName: pageData.name,
+              pageData: pageData
+            });
+            console.log(`✅ Configuration ${i + 1} succeeded! Page: ${pageData.name}`);
+          }
+          
+        } catch (error) {
+          results.push({
+            configIndex: i + 1,
+            pageId: config.page_id,
+            appId: config.app_id,
+            status: 'error',
+            error: error instanceof Error ? error.message : 'Unknown error'
+          });
+          console.log(`❌ Configuration ${i + 1} failed with error:`, error instanceof Error ? error.message : 'Unknown error');
+        }
+      }
+
+      const successCount = results.filter(r => r.status === 'success').length;
+      const errorCount = results.filter(r => r.status === 'error').length;
+
+      console.log(`📊 Test Results: ${successCount} successful, ${errorCount} failed`);
+
+      res.status(200).json({
+        success: true,
+        message: `Tested ${configs.length} configuration(s) for organization ${organizationId}`,
+        organizationId,
+        totalConfigs: configs.length,
+        successCount,
+        errorCount,
+        results
+      });
+
+    } catch (error) {
+      console.error('❌ Error testing all configurations:', error);
       res.status(500).json({
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error'

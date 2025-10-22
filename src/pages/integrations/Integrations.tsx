@@ -37,16 +37,18 @@ export default function Integrations() {
   const navigate = useNavigate();
   const [adAccounts, setAdAccounts] = useState<AdAccount[]>([]);
   const [syncLogs, setSyncLogs] = useState<SyncLog[]>([]);
+  const [metaWebhookConfigs, setMetaWebhookConfigs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
   const [linkingPlatform, setLinkingPlatform] = useState<string | null>(null);
 
-  // Load ad accounts and sync logs
+  // Load ad accounts, sync logs, and meta webhook configs
   useEffect(() => {
     if (user?.id) {
       loadAdAccounts();
       loadSyncLogs();
+      loadMetaWebhookConfigs();
     }
   }, [user?.id]);
 
@@ -83,6 +85,55 @@ export default function Integrations() {
       setSyncLogs(data || []);
     } catch (err) {
       console.error('Failed to load sync logs:', err);
+    }
+  };
+
+  const loadMetaWebhookConfigs = async () => {
+    try {
+      let query = supabase
+        .from('meta_webhook_config')
+        .select(`
+          *,
+          organization:users!meta_webhook_config_organization_id_fkey(name, email, role)
+        `)
+        .order('created_at', { ascending: false });
+
+      // Administrators can see all configs, others only see their own
+      if (user?.role !== 'administrator') {
+        query = query.eq('organization_id', user?.id);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+      setMetaWebhookConfigs(data || []);
+    } catch (err) {
+      console.error('Failed to load Meta Webhook configs:', err);
+    }
+  };
+
+  const handleDeleteMetaWebhookConfig = async (configId: string) => {
+    if (!confirm('Are you sure you want to delete this Meta Webhook configuration? This action cannot be undone.')) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('meta_webhook_config')
+        .delete()
+        .eq('id', configId);
+
+      if (error) throw error;
+
+      // Reload configurations to update the UI
+      await loadMetaWebhookConfigs();
+      
+      // Show success message
+      setError(null);
+      // You could add a success state here if needed
+    } catch (err) {
+      console.error('Failed to delete Meta Webhook config:', err);
+      setError(err instanceof Error ? err.message : 'Failed to delete Meta Webhook configuration');
     }
   };
 
@@ -934,6 +985,82 @@ export default function Integrations() {
                     title="Unlink Account"
                   >
                     <i className="fas fa-unlink"></i>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Meta Webhook Configurations */}
+      {metaWebhookConfigs.length > 0 && (
+        <div className="mb-8">
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-neutral-800 mb-2">
+              {user?.role === 'administrator' ? 'All Meta Webhook Configurations' : 'Meta Webhook Configurations'}
+            </h2>
+            {user?.role === 'administrator' && (
+              <p className="text-neutral-600 text-sm">
+                View all Meta Webhook configurations across all organizations
+              </p>
+            )}
+            <div className="flex-1 h-px bg-neutral-300 mt-4"></div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {metaWebhookConfigs.map((config) => (
+              <div key={config.id} className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300">
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center flex-1 min-w-0">
+                    <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-3 shadow-lg flex-shrink-0">
+                      <i className="fab fa-meta text-white text-lg"></i>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-lg font-bold text-neutral-800 truncate">
+                        Meta Webhook
+                      </h3>
+                      <p className="text-neutral-600 text-sm truncate">Page ID: {config.page_id}</p>
+                      {user?.role === 'administrator' && config.organization && (
+                        <p className="text-neutral-500 text-xs truncate mt-1">
+                          <i className="fas fa-building mr-1"></i>
+                          {config.organization.name}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3 mb-6">
+                  <div className="flex items-center text-neutral-600 text-sm">
+                    <i className="fas fa-id-card text-primary mr-3"></i>
+                    <span className="font-medium">App ID:</span>
+                    <span className="ml-2 font-mono text-xs bg-neutral-100 px-2 py-1 rounded truncate">
+                      {config.app_id?.substring(0, 10)}...
+                    </span>
+                  </div>
+                  <div className="flex items-center text-neutral-600 text-sm">
+                    <i className="fas fa-clock text-primary mr-3"></i>
+                    <span className="font-medium">Created:</span>
+                    <span className="ml-2">
+                      {new Date(config.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex space-x-3">
+                  <button
+                    onClick={() => navigate('/integrations/meta-webhook-config')}
+                    className="flex-1 bg-primary text-white py-2 px-4 rounded-lg text-sm font-semibold hover:bg-primary-dark flex items-center justify-center transition-colors duration-200"
+                  >
+                    <i className="fas fa-edit mr-2"></i>
+                    Edit Configuration
+                  </button>
+                  <button
+                    onClick={() => handleDeleteMetaWebhookConfig(config.id)}
+                    className="bg-red-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors duration-200"
+                    title="Delete Configuration"
+                  >
+                    <i className="fas fa-trash"></i>
                   </button>
                 </div>
               </div>
