@@ -11,9 +11,9 @@ export class WhatsAppService {
   private defaultCountryCode: string;
 
   constructor() {
-    this.accessToken = process.env.WHATSAPP_ACCESS_TOKEN || '';
-    this.phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
-    this.defaultCountryCode = process.env.DEFAULT_COUNTRY_CODE || '91';
+    this.accessToken = process.env.WHATSAPP_ACCESS_TOKEN || process.env.VITE_WHATSAPP_ACCESS_TOKEN || '';
+    this.phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.VITE_WHATSAPP_PHONE_NUMBER_ID || '';
+    this.defaultCountryCode = process.env.DEFAULT_COUNTRY_CODE || process.env.VITE_DEFAULT_COUNTRY_CODE || '91';
     this.baseUrl = `https://graph.facebook.com/v22.0/${this.phoneNumberId}/messages`;
     
     console.log('🔧 WhatsApp Service Configuration:');

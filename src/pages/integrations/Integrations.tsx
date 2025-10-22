@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../../api';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { googleAdsAPI } from '../../lib/google-ads-api';
@@ -7,6 +8,7 @@ import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 import { xAdsAPI } from '../../lib/x-ads-api';
 import { SiGoogleads } from 'react-icons/si';
 import { sendAdPlatformSyncNotification } from '../../utils/notifications';
+import { useNavigate } from 'react-router-dom';
 
 interface AdAccount {
   id: string;
@@ -32,6 +34,7 @@ interface SyncLog {
 
 export default function Integrations() {
   const { data: user, loading: profileLoading } = useProfile();
+  const navigate = useNavigate();
   const [adAccounts, setAdAccounts] = useState<AdAccount[]>([]);
   const [syncLogs, setSyncLogs] = useState<SyncLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -174,6 +177,11 @@ export default function Integrations() {
     }
   };
 
+  // Tata Tele integration
+  const handleTataTeleConfig = () => {
+    navigate('/integrations/tata-tele');
+  };
+
   const handleUnlinkAccount = async (accountId: string) => {
     if (!confirm('Are you sure you want to unlink this account?')) return;
 
@@ -262,8 +270,7 @@ export default function Integrations() {
       if (account.platform === 'google_ads') {
         // Call backend endpoint instead of frontend API
         console.log('🔄 Calling backend to fetch Google Ads leads...');
-        const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-7iwd.onrender.com';
-        const backendResponse = await fetch(`${backendUrl}/api/google-ads/fetch-leads`, {
+        const backendResponse = await fetch(`${API_BASE_URL}/api/google-ads/fetch-leads`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -443,6 +450,8 @@ export default function Integrations() {
         return 'fab fa-pinterest';
       case 'snapchat_ads':
         return 'fab fa-snapchat';
+      case 'tata_tele':
+        return 'fas fa-phone';
       default:
         return 'fas fa-chart-line';
     }
@@ -466,6 +475,8 @@ export default function Integrations() {
         return 'bg-gradient-error';
       case 'snapchat_ads':
         return 'bg-gradient-warning';
+      case 'tata_tele':
+        return 'bg-gradient-to-br from-blue-600 to-blue-800';
       default:
         return 'bg-primary';
     }
@@ -489,6 +500,8 @@ export default function Integrations() {
         return 'Pinterest Ads';
       case 'snapchat_ads':
         return 'Snapchat Ads';
+      case 'tata_tele':
+        return 'Tata Tele';
       default:
         return platform;
     }
@@ -761,6 +774,46 @@ export default function Integrations() {
                   Connect X Ads
                 </>
               )}
+            </button>
+          </div>
+
+          {/* Tata Tele */}
+          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center mb-6">
+              <div className={`w-16 h-16 ${getPlatformColor('tata_tele')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
+                <i className={`${getPlatformIcon('tata_tele')} text-white text-2xl`}></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-bold text-neutral-800 mb-1">Tata Tele</h3>
+                <p className="text-neutral-600 text-sm">Call management and tracking system</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Inbound call routing
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Outbound calling
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Call logging & analytics
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Agent availability management
+              </div>
+            </div>
+
+            <button
+              onClick={handleTataTeleConfig}
+              className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark flex items-center justify-center transition-colors duration-200 cursor-pointer"
+            >
+              <i className="fas fa-cog mr-2"></i>
+              Configure Tata Tele
             </button>
           </div>
         </div>

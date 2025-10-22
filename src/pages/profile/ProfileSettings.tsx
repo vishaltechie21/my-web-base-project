@@ -576,48 +576,97 @@ export default function ProfileSettings() {
 
                 <form onSubmit={handlePreferencesUpdate} className="space-y-6">
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg">
-                      <div>
-                        <h3 className="text-sm font-medium text-neutral-900">Push Notifications</h3>
-                        <p className="text-sm text-neutral-500">Receive notifications for important updates</p>
+                    {/* Push Notifications Toggle */}
+                    <div className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg hover:border-primary-200 transition-colors duration-200">
+                      <div className="flex items-center space-x-3">
+                        <div className="flex-shrink-0">
+                          <i className="fas fa-bell text-lg text-neutral-600"></i>
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-medium text-neutral-900">Push Notifications</h3>
+                          <p className="text-sm text-neutral-500">Receive notifications for important updates</p>
+                        </div>
                       </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={preferences.notifications}
-                          onChange={(e) => setPreferences({ ...preferences, notifications: e.target.checked })}
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-neutral-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-                      </label>
+                      <div className="flex items-center space-x-3">
+                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${
+                          preferences.notifications 
+                            ? 'bg-success-light text-success' 
+                            : 'bg-neutral-100 text-neutral-500'
+                        }`}>
+                          {preferences.notifications ? 'ON' : 'OFF'}
+                        </span>
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={preferences.notifications}
+                            onChange={(e) => setPreferences({ ...preferences, notifications: e.target.checked })}
+                            className="sr-only peer"
+                          />
+                          <div className={`w-12 h-6 rounded-full transition-all duration-300 ease-in-out peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary/30 ${
+                            preferences.notifications 
+                              ? 'bg-success shadow-lg shadow-success/25' 
+                              : 'bg-neutral-300'
+                          }`}>
+                            <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ease-in-out ${
+                              preferences.notifications ? 'translate-x-6' : 'translate-x-0'
+                            }`}></div>
+                          </div>
+                        </label>
+                      </div>
                     </div>
 
-
-                    <div className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg">
-                      <div>
-                        <h3 className="text-sm font-medium text-neutral-900">Dark Mode</h3>
-                        <p className="text-sm text-neutral-500">Switch to dark theme (coming soon)</p>
+                    {/* Dark Mode Toggle */}
+                    <div className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg hover:border-primary-200 transition-colors duration-200">
+                      <div className="flex items-center space-x-3">
+                        <div className="flex-shrink-0">
+                          <i className="fas fa-moon text-lg text-neutral-600"></i>
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-medium text-neutral-900">Dark Mode</h3>
+                          <p className="text-sm text-neutral-500">Switch to dark theme (coming soon)</p>
+                        </div>
                       </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={preferences.darkMode}
-                          onChange={(e) => setPreferences({ ...preferences, darkMode: e.target.checked })}
-                          className="sr-only peer"
-                          disabled
-                        />
-                        <div className="w-11 h-6 bg-neutral-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary opacity-50"></div>
-                      </label>
+                      <div className="flex items-center space-x-3">
+                        <span className="text-xs font-medium px-2 py-1 rounded-full bg-neutral-100 text-neutral-500">
+                          OFF
+                        </span>
+                        <label className="relative inline-flex items-center cursor-not-allowed opacity-50">
+                          <input
+                            type="checkbox"
+                            checked={preferences.darkMode}
+                            onChange={(e) => setPreferences({ ...preferences, darkMode: e.target.checked })}
+                            className="sr-only peer"
+                            disabled
+                          />
+                          <div className="w-12 h-6 bg-neutral-300 rounded-full transition-all duration-300 ease-in-out peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary/30">
+                            <div className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ease-in-out translate-x-0"></div>
+                          </div>
+                        </label>
+                      </div>
                     </div>
                   </div>
 
                   <div className="flex justify-end pt-6 border-t border-neutral-200">
                     <button
                       type="submit"
-                      disabled={true}
-                      className="px-6 py-2 bg-neutral-300 text-neutral-500 rounded-lg cursor-not-allowed transition-colors duration-200"
+                      disabled={saving}
+                      className={`px-6 py-2 rounded-lg font-medium transition-all duration-200 flex items-center space-x-2 ${
+                        saving
+                          ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                          : 'bg-primary text-white hover:bg-primary-dark focus:outline-none focus:ring-4 focus:ring-primary/20'
+                      }`}
                     >
-                      Save Preferences
+                      {saving ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-neutral-500"></div>
+                          <span>Saving...</span>
+                        </>
+                      ) : (
+                        <>
+                          <i className="fas fa-save"></i>
+                          <span>Save Preferences</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </form>

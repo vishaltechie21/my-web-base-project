@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
-dotenv.config(); 
+// Load environment variables from root directory
+dotenv.config({ path: '../.env' }); 
 
 import express from 'express';
 import cors from 'cors';
@@ -15,6 +16,7 @@ import fcmPushRoutes from './src/routes/fcmPush.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
 import testEmailRoutes from './src/routes/testEmail.js';
+import tataTeleRoutes from './src/routes/tataTele.js';
 
 const app = express();
 
@@ -41,10 +43,11 @@ app.use('/api/fcm', fcmPushRoutes);
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api', testEmailRoutes);
+app.use('/', tataTeleRoutes);
 
 // Start server with proper shutdown handling
 const server = app.listen(SERVER_CONFIG.PORT, () => {
-  console.log('🚀 Google Ads Webhook Server Started');
+  console.log('🚀 RushClick CRM Backend Server Started');
   console.log('=====================================');
   console.log(`Port: ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
@@ -53,8 +56,12 @@ const server = app.listen(SERVER_CONFIG.PORT, () => {
   console.log(`Test URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
   console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/notification/process`);
   console.log(`Email API URL: http://localhost:${SERVER_CONFIG.PORT}/api/email/status`);
+  console.log(`Google Ads Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
+  console.log(`Tata Tele Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/tata-tele`);
+  console.log(`Test Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
+  console.log(`Notification Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhooks/notifications`);
   console.log('=====================================');
-  console.log('✅ Server is ready to receive Google Ads webhooks!');
+  console.log('✅ Server is ready to receive webhooks!');
   
   // Start keep-alive service for Render free tier
   if (process.env.NODE_ENV === 'production') {

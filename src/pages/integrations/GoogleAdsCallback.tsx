@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { API_BASE_URL } from '../../api';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { googleAdsAPI } from '../../lib/google-ads-api';
@@ -106,7 +107,7 @@ export default function GoogleAdsCallback() {
       // Call backend to fetch Google Ads accounts
       const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-7iwd.onrender.com';
       try {
-        const backendResponse = await fetch(`${backendUrl}/api/google-ads/fetch-accounts`, {
+        const backendResponse = await fetch(`${API_BASE_URL}/api/google-ads/fetch-accounts`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

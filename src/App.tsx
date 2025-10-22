@@ -29,6 +29,9 @@ import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
 import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
+import TataTeleConfig from './pages/integrations/TataTeleConfig'
+import CallManagementPage from './pages/calls/CallManagement'
+import CallDetails from './pages/calls/CallDetails'
 
 export default function App() {
   return (
@@ -48,7 +51,8 @@ export default function App() {
               >
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/leads" element={<Leads />} />
-                <Route path="/leads/:id" element={<LeadProfile />} />
+                <Route path="/leads/agent/:agentId" element={<Leads />} />
+                <Route path="/leads/profile/:id" element={<LeadProfile />} />
                 <Route path="/lead_whatsapp/:phoneNumber" element={<LeadWhatsapp />} />
                 
                 <Route path="/organizations" element={<Organizations />} />
@@ -98,6 +102,21 @@ export default function App() {
                 <Route path="/integrations/x-ads/callback" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <XAdsCallback />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/tata-tele" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <TataTeleConfig />
+                  </RoleGuard>
+                } />
+                <Route path="/calls" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <CallManagementPage />
+                  </RoleGuard>
+                } />
+                <Route path="/calls/:callId" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <CallDetails />
                   </RoleGuard>
                 } />
                 <Route path="/user-management/managers" element={

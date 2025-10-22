@@ -9,6 +9,7 @@ import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
 import { sendUserApprovalNotification } from '../../utils/notifications'
 import LeadConversionActivities from '../../components/LeadConversionActivities'
+import MissedCallNotifications from '../../components/MissedCallNotifications'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
@@ -292,11 +293,14 @@ export default function Dashboard() {
               </div>
             </div>
           )}
-
-          {/* Lead Conversion Activities - Only for Agent role */}
-          {user?.role === 'agent' && (
+            {/* Missed Call Notifications */}
             <div className="h-full">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+              <MissedCallNotifications />
+            </div>
+          )
+          {user?.role === 'agent' && (
+            <div className="mb-8">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                     <i className="fas fa-chart-line text-primary mr-2"></i>
@@ -313,6 +317,7 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+        
       )}
 
       {/* Recent System Activity - Only for Administrators */}
@@ -620,7 +625,7 @@ function TeamMembersList({ members }: { members: Array<{ id: string; name: strin
 function RecentLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string }>, navigate?: (path: string) => void }) {
   const handleLeadClick = (leadId: string) => {
     if (navigate) {
-      navigate(`/leads/${leadId}`)
+      navigate(`/leads/profile/${leadId}`)
     }
   }
 
@@ -684,7 +689,94 @@ function RecentLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_
   )
 }
 
-function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any, managerTeamMembers?: any[], managerConversionRate?: number, pipelineAnalyticsData?: PipelineAnalyticsData[]) {
+function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string; assigned_user?: { id: string; name: string; email: string } | null }>, navigate?: (path: string) => void }) {
+  const handleLeadClick = (leadId: string) => {
+    if (navigate) {
+      navigate(`/leads/profile/${leadId}`)
+    }
+  }
+
+  return (
+    <div className="overflow-hidden rounded-lg border border-neutral-200">
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-neutral-200">
+          <thead className="bg-neutral-50">
+            <tr>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Company</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Assigned Agent</th>
+              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
+            </tr>
+          </thead>
+          <tbody className="bg-background-secondary divide-y divide-neutral-100">
+            {leads.map((lead, index) => (
+              <tr 
+                key={lead.id} 
+                className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
+                onClick={() => handleLeadClick(lead.id)}
+              >
+                <td className="px-6 py-4 whitespace-nowrap">
+                  <div className="flex items-center">
+                    <div className="w-8 h-8 bg-neutral-400 rounded-full flex items-center justify-center mr-3">
+                      <span className="text-white text-xs font-bold">
+                        {(lead.full_name || 'N/A').split(' ').map(n => n[0]).join('').toUpperCase()}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-neutral-800">{lead.full_name || 'N/A'}</div>
+                      {lead.email && (
+                        <div className="text-xs text-neutral-500">{lead.email}</div>
+                      )}
+                    </div>
+                  </div>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600 font-medium">
+                  {lead.company || 'N/A'}
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap">
+                  <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${
+                    lead.status === 'Qualified' ? 'bg-success-light text-success-dark' :
+                    lead.status === 'Contacted' ? 'bg-info-light text-info' :
+                    lead.status === 'Unqualified' ? 'bg-error-light text-error-dark' :
+                    lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800' :
+                    'bg-neutral-100 text-neutral-800'
+                  }`}>
+                    {lead.status || 'Not Contacted'}
+                  </span>
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600">
+                  {lead.assigned_user ? (
+                    <div className="flex items-center">
+                      <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center mr-2">
+                        <span className="text-white text-xs font-bold">
+                          {lead.assigned_user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                        </span>
+                      </div>
+                      <div>
+                        <div className="text-sm font-medium text-neutral-800">{lead.assigned_user.name}</div>
+                        <div className="text-xs text-neutral-500">{lead.assigned_user.email}</div>
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-neutral-400 text-sm">Unassigned</span>
+                  )}
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                  {new Date(lead.created_at).toLocaleDateString()}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any, managerTeamMembers?: any[], 
+managerConversionRate?: number, 
+pipelineAnalyticsData?: PipelineAnalyticsData[]) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -908,6 +1000,26 @@ function getRoleSpecificSections(
               </div>
             </div>
           </div>
+          )
+          
+          {/* Recent Leads for Manager */}
+          {recentLeads.length > 0 && (
+            <div className="mb-8">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+                <div className="mb-6">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+                    </svg>
+                    Team Leads
+                  </h2>
+                </div>
+                <div className="p-6">
+                  <TeamLeadsList leads={recentLeads} navigate={navigate} />
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )
     

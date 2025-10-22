@@ -2,6 +2,8 @@
 export const API_CONFIG = {
   GOOGLE_ADS: {
     DEVELOPER_TOKEN: process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN || 'VNxsPrTUdQsgW_Wv3T07kw',
+    CLIENT_ID: process.env.GOOGLE_ADS_CLIENT_ID || process.env.VITE_GOOGLE_ADS_CLIENT_ID || '',
+    CLIENT_SECRET: process.env.GOOGLE_ADS_CLIENT_SECRET || process.env.VITE_GOOGLE_ADS_CLIENT_SECRET || '',
     API_VERSION: 'v21',
     BASE_URL: 'https://googleads.googleapis.com/v21'
   },
