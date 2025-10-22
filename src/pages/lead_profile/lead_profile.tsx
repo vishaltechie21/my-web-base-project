@@ -6,6 +6,27 @@ import Swal from 'sweetalert2'
 import ClickToCall from '../../components/ClickToCall'
 import CallHistory from '../../components/CallHistory'
 
+// Custom Tooltip Component
+const Tooltip = ({ children, content, className = "" }: { children: React.ReactNode, content: string, className?: string }) => {
+    const [isVisible, setIsVisible] = useState(false)
+
+    return (
+        <div 
+            className={`relative inline-block select-none ${className}`}
+            onMouseEnter={() => setIsVisible(true)}
+            onMouseLeave={() => setIsVisible(false)}
+        >
+            {children}
+            {isVisible && content && (
+                <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-50 whitespace-nowrap max-w-xs">
+                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-neutral-800"></div>
+                    {content}
+                </div>
+            )}
+        </div>
+    )
+}
+
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
 export default function LeadProfile() {
@@ -331,9 +352,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Full Name</h3>
                                                 <i className="fas fa-user text-primary"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                {lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
-                                            </p>
+                                            <Tooltip 
+                                                content={lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -344,7 +370,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Title</h3>
                                                 <i className="fas fa-briefcase text-info"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.title}</p>
+                                            <Tooltip 
+                                                content={lead.title}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.title}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -355,7 +388,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Email</h3>
                                                 <i className="fas fa-envelope text-success"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.email}</p>
+                                            <Tooltip 
+                                                content={lead.email}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.email}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -366,7 +406,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Secondary Email</h3>
                                                 <i className="fas fa-envelope-open text-warning"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.secondary_email}</p>
+                                            <Tooltip 
+                                                content={lead.secondary_email}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.secondary_email}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -377,7 +424,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
                                                 <i className="fas fa-phone text-primary"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900 mb-3">{lead.phone}</p>
+                                            <Tooltip 
+                                                content={lead.phone}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 mb-3 truncate select-none">
+                                                    {lead.phone}
+                                                </p>
+                                            </Tooltip>
                                             <ClickToCall
                                                 leadId={lead.id}
                                                 phoneNumber={lead.phone}
@@ -394,7 +448,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                 <i className="fas fa-mobile-alt text-info"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900 mb-3">{lead.mobile}</p>
+                                            <Tooltip 
+                                                content={lead.mobile}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 mb-3 truncate select-none">
+                                                    {lead.mobile}
+                                                </p>
+                                            </Tooltip>
                                             <ClickToCall
                                                 leadId={lead.id}
                                                 phoneNumber={lead.mobile}
@@ -428,7 +489,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Fax</h3>
                                                 <i className="fas fa-fax text-warning"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.fax}</p>
+                                            <Tooltip 
+                                                content={lead.fax}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.fax}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
                                 </div>
@@ -460,7 +528,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Company</h3>
                                                 <i className="fas fa-building text-primary"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.company}</p>
+                                            <Tooltip 
+                                                content={lead.company}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.company}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -471,7 +546,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Industry</h3>
                                                 <i className="fas fa-industry text-info"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.industry}</p>
+                                            <Tooltip 
+                                                content={lead.industry}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.industry}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -482,11 +564,16 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Website</h3>
                                                 <i className="fas fa-globe text-success"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                <a href={lead.website} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                                    {lead.website}
-                                                </a>
-                                            </p>
+                                            <Tooltip 
+                                                content={lead.website}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    <a href={lead.website} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                                        {lead.website}
+                                                    </a>
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -497,11 +584,16 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
                                                 <i className="fas fa-link text-warning"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                <a href={lead.web_page} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                                    {lead.web_page}
-                                                </a>
-                                            </p>
+                                            <Tooltip 
+                                                content={lead.web_page}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    <a href={lead.web_page} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                                        {lead.web_page}
+                                                    </a>
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
                                 </div>
@@ -536,7 +628,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Street Address</h3>
                                                 <i className="fas fa-map-marker-alt text-primary"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.street}</p>
+                                            <Tooltip 
+                                                content={lead.street}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.street}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -547,7 +646,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">City</h3>
                                                 <i className="fas fa-city text-info"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.city}</p>
+                                            <Tooltip 
+                                                content={lead.city}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.city}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -558,7 +664,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">State</h3>
                                                 <i className="fas fa-map text-success"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.state}</p>
+                                            <Tooltip 
+                                                content={lead.state}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.state}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -569,7 +682,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Postal Code</h3>
                                                 <i className="fas fa-mail-bulk text-warning"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.postal_code}</p>
+                                            <Tooltip 
+                                                content={lead.postal_code}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.postal_code}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -580,7 +700,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Country</h3>
                                                 <i className="fas fa-flag text-primary"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.country}</p>
+                                            <Tooltip 
+                                                content={lead.country}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.country}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
                                 </div>
@@ -622,11 +749,16 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Twitter</h3>
                                                 <i className="fab fa-twitter text-primary"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                <a href={`https://twitter.com/${lead.twitter}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                                    @{lead.twitter}
-                                                </a>
-                                            </p>
+                                            <Tooltip 
+                                                content={`@${lead.twitter}`}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    <a href={`https://twitter.com/${lead.twitter}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                                        @{lead.twitter}
+                                                    </a>
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -637,7 +769,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Skype ID</h3>
                                                 <i className="fab fa-skype text-info"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.skype_id}</p>
+                                            <Tooltip 
+                                                content={lead.skype_id}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.skype_id}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -743,7 +882,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Lead Source</h3>
                                                 <i className="fas fa-source text-primary"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.lead_source}</p>
+                                            <Tooltip 
+                                                content={lead.lead_source}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.lead_source}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
@@ -772,7 +918,14 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Currency</h3>
                                                 <i className="fas fa-dollar-sign text-success"></i>
                                             </div>
-                                            <p className="text-lg font-semibold text-neutral-900">{lead.currency}</p>
+                                            <Tooltip 
+                                                content={lead.currency}
+                                                className="w-full"
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 truncate select-none">
+                                                    {lead.currency}
+                                                </p>
+                                            </Tooltip>
                                         </div>
                                     )}
 
