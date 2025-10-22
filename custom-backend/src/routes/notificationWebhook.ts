@@ -108,6 +108,8 @@ router.post('/process', async (req, res) => {
         console.log('📧 Notification ID:', notification.id);
         console.log('📧 User ID:', notification.user_id);
         console.log('📧 Channels:', notification.channels);
+        console.log('📧 Notification Type:', notification.type);
+        console.log('📧 Notification Title:', notification.title);
         
         // Get user's email from database
         console.log('📧 Fetching user data from database...');

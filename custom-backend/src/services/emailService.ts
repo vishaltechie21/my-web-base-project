@@ -18,11 +18,11 @@ export class EmailService {
     
     this.smtpConfig = {
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port: parseInt(process.env.SMTP_PORT || '465'),
-      secure: process.env.SMTP_SECURE === 'true',
+      port: parseInt(process.env.SMTP_PORT || '587'),
+      secure: false, // Gmail SMTP with port 587 uses STARTTLS (not SSL)
       auth: {
         user: process.env.SMTP_USER || 'priya.rushclickmedia@gmail.com',
-        pass: process.env.SMTP_PASS || 'oqrpjaxkfxjumpzj'
+        pass: process.env.SMTP_PASS || 'pyqgsmswmfgnlumk'
       },
       // Enhanced settings for Render hosting
       connectionTimeout: 30000,  // 30 seconds
@@ -69,6 +69,7 @@ export class EmailService {
     console.log('📧 SMTP Secure:', this.smtpConfig.secure);
     console.log('📧 From Email:', this.fromEmail);
     console.log('📧 From Name:', this.fromName);
+    console.log('📧 Email Provider:', this.emailProvider);
 
     if (!this.smtpConfig.auth.user || !this.smtpConfig.auth.pass) {
       console.warn('⚠️ SMTP credentials not configured. Set SMTP_USER and SMTP_PASS environment variables.');

@@ -4,6 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, OrganizationPermission } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import { sendUserCreationNotification, sendUserApprovalNotification } from '../../utils/notifications'
 import Swal from 'sweetalert2'
 
 export default function Organizations() {
@@ -157,7 +158,7 @@ export default function Organizations() {
       // Hash the password using a simple hash function
       const hashedPassword = await hashPassword(userData.password)
 
-      const { error } = await supabase
+      const { data: insertedUser, error } = await supabase
         .from('users')
         .insert({
           name: userData.name,
@@ -168,8 +169,44 @@ export default function Organizations() {
           status: 'active',
           password_hash: hashedPassword
         })
+        .select()
+        .single()
 
       if (error) throw error
+
+      // Send notification for user creation
+      if (insertedUser && me) {
+        try {
+          // Get manager and organization details for notification
+          const { data: managerData } = await supabase
+            .from('users')
+            .select('name')
+            .eq('id', managerId)
+            .single()
+
+          const { data: orgData } = await supabase
+            .from('users')
+            .select('name')
+            .eq('id', organizationId)
+            .single()
+
+          await sendUserCreationNotification({
+            userId: insertedUser.id,
+            userName: userData.name,
+            userEmail: userData.email,
+            userRole: 'agent',
+            organizationId: organizationId,
+            organizationName: orgData?.name,
+            createdByUserId: me.id,
+            createdByUserName: me.name,
+            parentId: managerId,
+            parentName: managerData?.name
+          })
+        } catch (notificationError) {
+          console.error('❌ Notification failed but user creation succeeded:', notificationError)
+          // Don't throw - user creation was successful
+        }
+      }
 
       // Success message
       await Swal.fire({
@@ -414,6 +451,27 @@ export default function Organizations() {
         .eq('id', organizationId)
 
       if (error) throw error
+
+      // Send notification for status change
+      if (organization && me) {
+        try {
+          await sendUserApprovalNotification({
+            userId: organizationId,
+            userName: organization.name,
+            userEmail: organization.email,
+            userRole: 'organization',
+            organizationId: organizationId,
+            organizationName: organization.name,
+            approvedByUserId: me.id,
+            approvedByUserName: me.name,
+            previousStatus: currentStatus,
+            newStatus: newStatus
+          })
+        } catch (notificationError) {
+          console.error('❌ Notification failed but status change succeeded:', notificationError)
+          // Don't throw - status change was successful
+        }
+      }
 
       // Update local state
       setOrganizations(prev =>

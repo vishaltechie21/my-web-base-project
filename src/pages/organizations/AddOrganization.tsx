@@ -4,6 +4,7 @@ import { hashPassword, generateTempPassword } from '../../utils/hash'
 import type { Database } from '../../../supabase/types/database.types'
 import type { OrganizationPermission } from '../../types/user'
 import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import { sendUserCreationNotification } from '../../utils/notifications'
 
 type OrganizationForm = {
   name: string

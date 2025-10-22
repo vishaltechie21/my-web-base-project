@@ -7,6 +7,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
+import { sendUserApprovalNotification } from '../../utils/notifications'
 import LeadConversionActivities from '../../components/LeadConversionActivities'
 
 export default function Dashboard() {
@@ -1657,15 +1658,41 @@ function IndividualAgentSections({ user }: { user: CrmUserProfile | null }) {
     if (!user || user.role !== 'manager') return
     
     const isBlocked = currentStatus === 'active'
+    const newStatus = isBlocked ? 'blocked' : 'active'
+    
     try {
       const managerService = new ManagerService(user)
       const success = await managerService.toggleAgentStatus(agentId, isBlocked)
       
       if (success) {
+        // Get agent details for notification
+        const agent = agents.find(a => a.id === agentId)
+        
+        // Send notification for status change
+        if (agent && user) {
+          try {
+            await sendUserApprovalNotification({
+              userId: agentId,
+              userName: agent.name,
+              userEmail: agent.email,
+              userRole: 'agent',
+              organizationId: user.organization_id || user.id,
+              organizationName: user.name,
+              approvedByUserId: user.id,
+              approvedByUserName: user.name,
+              previousStatus: currentStatus,
+              newStatus: newStatus
+            })
+          } catch (notificationError) {
+            console.error('❌ Notification failed but status change succeeded:', notificationError)
+            // Don't throw - status change was successful
+          }
+        }
+        
         setAgents(prev => 
           prev.map(agent => 
             agent.id === agentId 
-              ? { ...agent, status: isBlocked ? 'blocked' : 'active' }
+              ? { ...agent, status: newStatus }
               : agent
           )
         )
