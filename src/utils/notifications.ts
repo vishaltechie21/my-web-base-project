@@ -427,7 +427,7 @@ export async function notifyOrganizationWelcome(welcomeData: OrganizationWelcome
       user_id: welcomeData.organizationId,
       title: 'Welcome to RushClick CRM',
       body: `Welcome ${welcomeData.organizationName}! Your organization account has been created successfully.`,
-      type: 'organization_welcome',
+      type: 'user_created',
       priority: 'normal',
       channels: ['in_app', 'email'],
       organization_id: welcomeData.organizationId,

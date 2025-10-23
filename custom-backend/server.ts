@@ -1,10 +1,10 @@
 import dotenv from "dotenv";
 // Load environment variables from root directory
 dotenv.config({ path: '../.env' }); 
-console.log('🔧 Environment Variables Check:');
-console.log('SMTP_USER:', process.env.SMTP_USER);
-console.log('SMTP_PASS:', process.env.SMTP_PASS ? 'SET' : 'NOT SET');
-console.log('EMAIL_FROM:', process.env.EMAIL_FROM);
+// console.log('🔧 Environment Variables Check:');
+// console.log('SMTP_USER:', process.env.SMTP_USER);
+// console.log('SMTP_PASS:', process.env.SMTP_PASS ? 'SET' : 'NOT SET');
+// console.log('EMAIL_FROM:', process.env.EMAIL_FROM);
 
 import express from 'express';
 import cors from 'cors';

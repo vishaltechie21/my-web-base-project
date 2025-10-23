@@ -105,7 +105,7 @@ export default function GoogleAdsCallback() {
       console.log('Tokens stored successfully - calling backend to fetch account details...');
       
       // Call backend to fetch Google Ads accounts
-      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://rushclick-crm-7iwd.onrender.com';
+     
       try {
         const backendResponse = await fetch(`${API_BASE_URL}/api/google-ads/fetch-accounts`, {
           method: 'POST',
