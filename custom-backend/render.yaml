@@ -28,13 +28,4 @@ services:
         value: RushClick CRM
       - key: EMAIL_SERVICE_PROVIDER
         value: smtp
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: 465
-      - key: SMTP_SECURE
-        value: true
-      - key: SMTP_USER
-        value: priya.rushclickmedia@gmail.com
-      - key: SMTP_PASS
-        value: oqrpjaxkfxjumpzj
+     

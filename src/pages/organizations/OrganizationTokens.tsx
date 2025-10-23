@@ -82,7 +82,7 @@ export default function OrganizationTokens() {
             <p><strong>Organization:</strong> ${organizationName}</p>
             <p><strong>Token:</strong> <code class="bg-neutral-100 px-2 py-1 rounded">${newToken}</code></p>
             <p><strong>Integration URL:</strong></p>
-          <code class="bg-primary-100 px-2 py-1 rounded block mt-2">https://your-crm-backend.com/webhook/google-ads/${newToken}</code>
+        <code class="bg-primary-100 px-2 py-1 rounded block mt-2">https://your-crm-backend.com/webhook/google-ads/${newToken}</code>
           </div>
         `,
         icon: 'success',
