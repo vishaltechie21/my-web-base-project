@@ -400,9 +400,9 @@ export class TataTeleController {
 
   static async testConnection(req: Request, res: Response): Promise<void> {
     try {
-      const { organizationToken, apiKey, apiSecret, accountId } = req.body;
+      const { organizationToken, apiKey, apiSecret, accountId, phoneNumber } = req.body;
 
-      if (!organizationToken || !apiKey || !apiSecret || !accountId) {
+      if (!organizationToken || !apiKey || !apiSecret || !accountId || !phoneNumber) {
         res.status(400).json({
           success: false,
           message: 'Missing required parameters'
@@ -415,7 +415,8 @@ export class TataTeleController {
         organizationToken,
         apiKey,
         apiSecret,
-        accountId
+        accountId,
+        phoneNumber
       });
 
       res.status(result.success ? 200 : 400).json(result);

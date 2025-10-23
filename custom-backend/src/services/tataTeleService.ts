@@ -486,6 +486,7 @@ export class TataTeleService {
     apiKey: string;
     apiSecret: string;
     accountId: string;
+    phoneNumber: string;
   }): Promise<{ success: boolean; message: string }> {
     try {
       console.log('🔍 Testing Tata Tele connection...');
@@ -503,7 +504,7 @@ export class TataTeleService {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          customer_number: '919876543210', // Test number
+          customer_number: params.phoneNumber, // Test number
           api_key: params.apiKey,
           async: 1
         })

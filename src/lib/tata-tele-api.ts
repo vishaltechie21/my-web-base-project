@@ -210,6 +210,7 @@ class TataTeleAPI {
     apiKey: string;
     apiSecret: string;
     accountId: string;
+    phoneNumber: string;
   }): Promise<{ success: boolean; message: string }> {
     try {
       const response = await this.fetchWithAuth('/api/tata-tele/test-connection', {
