@@ -489,6 +489,12 @@ export class TataTeleService {
   }): Promise<{ success: boolean; message: string }> {
     try {
       console.log('🔍 Testing Tata Tele connection...');
+      console.log('📋 Test parameters:', {
+        organizationToken: params.organizationToken,
+        apiKey: params.apiKey?.substring(0, 20) + '...',
+        apiSecret: params.apiSecret ? '***' : 'missing',
+        accountId: params.accountId
+      });
 
       // Test the API credentials by making a simple API call
       const response = await fetch('https://api-smartflo.tatateleservices.com/v1/click_to_call_support', {
@@ -504,24 +510,29 @@ export class TataTeleService {
       });
 
       if (response.ok) {
-        console.log('✅ Tata Tele connection test successful');
+        const data = await response.json();
+        console.log('✅ Tata Tele connection test successful:', data);
         return {
           success: true,
           message: 'Tata Tele API credentials are valid'
         };
       } else {
-        const errorData = await response.json();
-        console.log('❌ Tata Tele connection test failed:', errorData);
+        const errorData = await response.json().catch(() => ({ message: 'Unknown error' }));
+        console.log('❌ Tata Tele connection test failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: errorData
+        });
         return {
           success: false,
-          message: `API test failed: ${errorData.message || 'Invalid credentials'}`
+          message: `API test failed: ${errorData.message || response.statusText || 'Invalid credentials'}`
         };
       }
     } catch (error) {
       console.error('❌ Tata Tele connection test error:', error);
       return {
         success: false,
-        message: 'Failed to connect to Tata Tele API'
+        message: `Failed to connect to Tata Tele API: ${error instanceof Error ? error.message : 'Unknown error'}`
       };
     }
   }
