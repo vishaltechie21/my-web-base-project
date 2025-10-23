@@ -46,7 +46,7 @@ export class KeepAliveService {
    */
   private static async pingServer(): Promise<void> {
     try {
-      const response = await axios.get(`${this.RENDER_URL}/api/google-ads/health`, {
+      const response = await axios.get(`${this.RENDER_URL}/health`, {
         timeout: 10000 // 10 second timeout
       });
       

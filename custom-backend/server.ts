@@ -23,6 +23,16 @@ app.use(cors());
 app.use(express.json());
 
 
+// General health check endpoint
+app.get('/health', (req, res) => {
+  res.json({ 
+    status: 'healthy',
+    service: 'RushClick CRM Backend',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime()
+  });
+});
+
 // server test 
 app.get("/",(req,res)=>{
   res.send("Server runninng!")

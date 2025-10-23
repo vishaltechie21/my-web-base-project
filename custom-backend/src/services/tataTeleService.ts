@@ -504,7 +504,7 @@ export class TataTeleService {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          customer_number: params.phoneNumber, // Test number
+          customer_number: params.phoneNumber,
           api_key: params.apiKey,
           async: 1
         })
