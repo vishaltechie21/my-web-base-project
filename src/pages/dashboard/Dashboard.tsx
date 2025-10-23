@@ -750,13 +750,8 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             onClick={() => navigate('/organizations')}
           />
           <StatCard 
-            title="Total Managers" 
-            value={metrics.revenue.total.toLocaleString()} 
-            icon="fas fa-user-tie"
-          />
-          <StatCard 
-            title="Total Agents" 
-            value={metrics.activities.total.toLocaleString()} 
+            title="Total Users" 
+            value={(metrics.revenue.total + metrics.activities.total).toLocaleString()} 
             icon="fas fa-users"
           />
           <StatCard 
