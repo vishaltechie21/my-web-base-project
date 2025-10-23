@@ -26,8 +26,10 @@ export class KeepAliveService {
       }
     }, this.KEEP_ALIVE_INTERVAL);
 
-    // Initial ping
-    this.pingServer();
+    // Initial ping with delay to ensure service is ready
+    setTimeout(() => {
+      this.pingServer();
+    }, 5000);
   }
 
   /**
@@ -54,6 +56,8 @@ export class KeepAliveService {
     } catch (error: any) {
       if (error.code === 'ECONNREFUSED' || error.code === 'ETIMEDOUT') {
         console.log('⏳ Server might be starting up, will retry next interval');
+      } else if (error.response?.status === 502) {
+        console.log('⏳ Service starting up (502), will retry next interval');
       } else {
         console.error('❌ Keep-alive ping error:', error.message);
       }
