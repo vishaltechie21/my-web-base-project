@@ -800,7 +800,7 @@ export class FacebookLeadAdsWebhook {
             console.error('❌ Error fetching organizations:', orgError);
             // Set to null if we can't find a valid organization
             finalOrganizationId = null;
-          } else if (organizations && organizations.length > 0) {
+          } else if (organizations && organizations.length > 0 && organizations[0]) {
             finalOrganizationId = organizations[0].id;
             console.log('✅ Using organization ID from database:', finalOrganizationId);
           } else {
@@ -868,50 +868,6 @@ export class FacebookLeadAdsWebhook {
     console.log(`   Company: ${fields.company_name || fields.company || 'none'}`);
     console.log(`   Form: ${formName}`);
     console.log(`   Organization ID: ${finalOrganizationId}`);
-    
-    return {
-      // Required fields for your leads table
-      id: `fb_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      first_name: firstName,
-      last_name: lastName,
-      full_name: fields.full_name || `${firstName} ${lastName}`.trim(),
-      email: fields.email || null,
-      phone: fields.phone_number || fields.phone || null,
-      mobile: fields.phone_number || fields.phone || null, // Also populate mobile field
-      company: fields.company_name || fields.company || null,
-      title: fields.job_title || fields.title || null,
-      city: fields.city || null,
-      country: fields.country || null,
-      postal_code: fields.zip_code || fields.postal_code || null,
-      state: fields.state || null,
-      
-      // Lead management fields
-      lead_source: 'Meta Webhook',
-      status: 'Not Contacted', // Default status
-      priority: 'Normal', // Default priority
-      
-        // Ad platform fields (using your existing ad_* columns)
-        ad_platform: 'meta_ads',
-      ad_campaign_id: leadData.ad_id || null,
-      ad_lead_id: leadData.id, // Store Facebook lead ID
-      ad_network: 'Facebook',
-      ad_device: null,
-      ad_click_id: leadData.id, // Use Facebook lead ID as click ID
-      
-      // Additional fields
-      created_at: new Date(leadData.created_time).toISOString(),
-      updated_at: new Date().toISOString(),
-      organization_id: finalOrganizationId, // Now properly determined
-      assigned_to: null,
-      
-      // Optional fields that might be populated
-      message: fields.message || fields.comments || null,
-      industry: formName, // Store form name in industry field as requested
-      project_interested: fields.project_interested || null,
-      
-      // Store raw Facebook data in a field if you have one, or skip if not available
-      // raw_data: leadData // Only if you have a JSON field for raw data
-    };
   }
 
   /**
