@@ -9,6 +9,7 @@ import AdvancedFilterPanel from '../../components/filters/AdvancedFilterPanel'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
+import { RoundRobinService } from '../../services/roundRobinService'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -31,6 +32,10 @@ export default function Leads() {
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
   const [assignableUsers, setAssignableUsers] = useState<{id: string, name: string, email: string, role: string}[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
+  
+  // Bulk selection state
+  const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set())
+  const [isBulkAssigning, setIsBulkAssigning] = useState(false)
   
   // Agent-specific state
   const [viewMode, setViewMode] = useState<'all' | 'agent'>('all')
@@ -470,6 +475,120 @@ export default function Leads() {
     }
   }
 
+
+  const handleBulkRoundRobinAssignment = async () => {
+    if (selectedLeads.size === 0) {
+      await Swal.fire({
+        title: 'No Leads Selected',
+        text: 'Please select leads to assign',
+        icon: 'warning',
+        confirmButtonText: 'OK'
+      });
+      return;
+    }
+
+    if (!profile?.organization_id) {
+      await Swal.fire({
+        title: 'Error',
+        text: 'Organization ID not found',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      });
+      return;
+    }
+
+    const confirmed = await Swal.fire({
+      title: 'Bulk Round Robin Assignment',
+      text: `Assign ${selectedLeads.size} leads using Round Robin?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, Assign All',
+      cancelButtonText: 'Cancel'
+    });
+
+    if (!confirmed.isConfirmed) return;
+
+    setIsBulkAssigning(true);
+
+    try {
+      const leadIds = Array.from(selectedLeads);
+      const result = await RoundRobinService.assignLeadsBulkRoundRobin(leadIds, profile.organization_id);
+
+      if (result.success) {
+        await Swal.fire({
+          title: 'Bulk Assignment Complete!',
+          html: `
+            <div class="text-left">
+              <p><strong>Total Leads:</strong> ${result.summary.total}</p>
+              <p><strong>Successfully Assigned:</strong> ${result.summary.successful}</p>
+              <p><strong>Failed:</strong> ${result.summary.failed}</p>
+            </div>
+          `,
+          icon: 'success',
+          confirmButtonText: 'OK'
+        });
+
+        // Clear selection and refresh leads
+        setSelectedLeads(new Set());
+        setRows(prevRows => 
+          prevRows.map(lead => {
+            const assignment = result.results.find(r => r.leadId === lead.id);
+            if (assignment && assignment.success) {
+              return {
+                ...lead,
+                assigned_to: assignment.assignedTo || null,
+                assigned_user: { name: assignment.assignedToName || '', email: '' }
+              };
+            }
+            return lead;
+          })
+        );
+      } else {
+        await Swal.fire({
+          title: 'Bulk Assignment Failed',
+          text: 'Failed to assign leads',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        });
+      }
+    } catch (error) {
+      console.error('Bulk Round Robin assignment error:', error);
+      await Swal.fire({
+        title: 'Error',
+        text: 'Failed to assign leads',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      });
+    } finally {
+      setIsBulkAssigning(false);
+    }
+  };
+
+  const handleSelectLead = (leadId: string) => {
+    setSelectedLeads(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(leadId)) {
+        newSet.delete(leadId);
+      } else {
+        newSet.add(leadId);
+      }
+      return newSet;
+    });
+  };
+
+  const handleSelectAllLeads = () => {
+    const unassignedLeads = rows.filter(lead => !lead.assigned_to);
+    const unassignedIds = unassignedLeads.map(lead => lead.id);
+    
+    if (selectedLeads.size === unassignedIds.length) {
+      // Deselect all
+      setSelectedLeads(new Set());
+    } else {
+      // Select all unassigned
+      setSelectedLeads(new Set(unassignedIds));
+    }
+  };
+
   const getStatusColor = (status: string | null) => {
     switch (status) {
       case 'Qualified':
@@ -647,6 +766,35 @@ export default function Leads() {
                   <p className="text-xs font-medium text-neutral-600">Pending</p>
                   <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Bulk Action Bar */}
+        {selectedLeads.size > 0 && (
+          <div className="bg-primary-light border border-primary-light rounded-lg p-4 mb-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-4">
+                <span className="text-primary-dark font-semibold">
+                  {selectedLeads.size} lead{selectedLeads.size !== 1 ? 's' : ''} selected
+                </span>
+                <button
+                  onClick={() => setSelectedLeads(new Set())}
+                  className="text-primary-dark hover:text-primary text-sm underline"
+                >
+                  Clear Selection
+                </button>
+              </div>
+              <div className="flex items-center space-x-3">
+                <button
+                  onClick={handleBulkRoundRobinAssignment}
+                  disabled={isBulkAssigning}
+                  className="bg-info text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-info-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <i className="fas fa-random mr-2"></i>
+                  {isBulkAssigning ? 'Assigning...' : 'Bulk Round Robin'}
+                </button>
               </div>
             </div>
           </div>
@@ -912,6 +1060,14 @@ export default function Leads() {
               <thead className="bg-neutral-50">
                 <tr>
                   <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                    <input
+                      type="checkbox"
+                      checked={selectedLeads.size > 0 && selectedLeads.size === rows.filter(lead => !lead.assigned_to).length}
+                      onChange={handleSelectAllLeads}
+                      className="rounded border-neutral-300 text-primary focus:ring-primary"
+                    />
+                  </th>
+                  <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-user mr-2"></i>
                     Name
                   </th>
@@ -961,6 +1117,19 @@ export default function Leads() {
                     className="hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
                     onClick={() => handleRowClick(row.id)}
                   >
+                    <td className="px-3 py-4 whitespace-nowrap">
+                      {!row.assigned_to && (
+                        <input
+                          type="checkbox"
+                          checked={selectedLeads.has(row.id)}
+                          onChange={(e) => {
+                            e.stopPropagation();
+                            handleSelectLead(row.id);
+                          }}
+                          className="rounded border-neutral-300 text-primary focus:ring-primary"
+                        />
+                      )}
+                    </td>
                     <td className="px-3 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
