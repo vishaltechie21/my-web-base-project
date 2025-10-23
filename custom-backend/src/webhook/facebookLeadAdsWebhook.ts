@@ -774,12 +774,48 @@ export class FacebookLeadAdsWebhook {
       console.log('⚠️ Cannot fetch form name - missing form_id or page_token in config');
     }
     
-    // Organization ID is required for Meta Webhook configuration
-    if (!organizationId) {
+    // Handle webhook-fallback case by getting a valid organization ID from environment or database
+    let finalOrganizationId: string | null = organizationId;
+    
+    if (organizationId === 'webhook-fallback') {
+      console.log('🔄 webhook-fallback detected, finding a valid organization ID...');
+      
+      // First try to use environment variable
+      const envOrgId = process.env.FACEBOOK_LEADS_TEST_ORG_ID;
+      if (envOrgId) {
+        finalOrganizationId = envOrgId;
+        console.log('✅ Using organization ID from environment variable:', finalOrganizationId);
+      } else {
+        console.log('⚠️ FACEBOOK_LEADS_TEST_ORG_ID not found in environment, checking database...');
+        
+        try {
+          // Get the first available organization from the database
+          const { data: organizations, error: orgError } = await supabase
+            .from('users')
+            .select('id')
+            .eq('role', 'organization')
+            .limit(1);
+          
+          if (orgError) {
+            console.error('❌ Error fetching organizations:', orgError);
+            // Set to null if we can't find a valid organization
+            finalOrganizationId = null;
+          } else if (organizations && organizations.length > 0) {
+            finalOrganizationId = organizations[0].id;
+            console.log('✅ Using organization ID from database:', finalOrganizationId);
+          } else {
+            console.log('⚠️ No organizations found in database, setting organization_id to null');
+            finalOrganizationId = null;
+          }
+        } catch (error) {
+          console.error('❌ Error in webhook-fallback organization lookup:', error);
+          finalOrganizationId = null;
+        }
+      }
+    } else if (!organizationId) {
       throw new Error('Organization ID is required for Meta Webhook lead processing. Please ensure the webhook is called with a valid organization context.');
     }
     
-    const finalOrganizationId = organizationId;
     console.log('🎯 Processing Facebook lead for organization:', finalOrganizationId);
     
     return {
