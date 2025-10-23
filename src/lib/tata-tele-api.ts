@@ -95,11 +95,38 @@ class TataTeleAPI {
    * Initiates an outbound call
    */
   async initiateCall(request: InitiateCallRequest): Promise<InitiateCallResponse> {
-    const response = await this.fetchWithAuth('/api/tata-tele/initiate-call', {
-      method: 'POST',
-      body: JSON.stringify(request),
-    });
-    return response.json();
+    try {
+      console.log('📞 [TataTeleAPI] initiateCall called with:', {
+        organizationToken: request.organizationToken ? '***' : 'missing',
+        phoneNumber: request.phoneNumber ? '***' : 'missing',
+        agentId: request.agentId ? '***' : 'missing',
+        leadId: request.leadId || 'none',
+        campaignId: request.campaignId || 'none',
+        campaignName: request.campaignName || 'none'
+      });
+
+      const response = await this.fetchWithAuth('/api/tata-tele/initiate-call', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      });
+
+      console.log('📥 [TataTeleAPI] Received response:', {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+      });
+
+      const data = await response.json();
+      console.log('📄 [TataTeleAPI] Response data:', data);
+      return data;
+    } catch (error) {
+      console.error('💥 [TataTeleAPI] Initiate call error:', error);
+      return {
+        success: false,
+        callId: '',
+        message: 'Failed to initiate call'
+      };
+    }
   }
 
   /**
