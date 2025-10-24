@@ -5,6 +5,7 @@ import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, OrganizationPermission } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { sendUserCreationNotification, sendUserApprovalNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
+import { hashPassword } from '../../utils/hash'
 import Swal from 'sweetalert2'
 
 export default function Organizations() {
@@ -24,82 +25,86 @@ export default function Organizations() {
   const [selectedOrganization, setSelectedOrganization] = useState<string | null>(null)
   const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
 
-  useEffect(() => {
+  // Fetch organizations data
+  const fetchOrganizations = async () => {
     if (!me || me.role !== 'administrator') return
-      ; (async () => {
-        setFetching(true)
-        setError(null)
-        try {
-          const { data: sa, error: e1 } = await supabase
-            .from('users')
-            .select('*')
-            .eq('role', 'organization')
-            .eq('parent_id', me.id)
-            .order('created_at', { ascending: false })
-          if (e1) throw e1
-          const list = (sa as unknown as CrmUserProfile[]) ?? []
-          setOrganizations(list)
+    
+    setFetching(true)
+    setError(null)
+    try {
+      const { data: sa, error: e1 } = await supabase
+        .from('users')
+        .select('*')
+        .eq('role', 'organization')
+        .eq('parent_id', me.id)
+        .order('created_at', { ascending: false })
+      if (e1) throw e1
+      const list = (sa as unknown as CrmUserProfile[]) ?? []
+      setOrganizations(list)
 
-          const byOrg: Record<string, CrmUserProfile[]> = {}
-          if (list.length) {
-            const orgIds = list.map((o) => o.id)
-            const { data: subs, error: e2 } = await supabase
-              .from('users')
-              .select('*')
-              .eq('role', 'manager')
-              .in('organization_id', orgIds)
-            if (e2) throw e2
-            const rows = (subs as unknown as CrmUserProfile[]) ?? []
-            for (const o of list) byOrg[o.id] = []
-            for (const r of rows) {
-              const key = r.organization_id ?? ''
-              if (!byOrg[key]) byOrg[key] = []
-              byOrg[key].push(r)
-            }
-          }
-          setSubsByOrg(byOrg)
-
-          const allSubIds = Object.values(byOrg).flat().map((s) => s.id)
-          if (allSubIds.length) {
-            const { data: usersRows, error: e3 } = await supabase
-              .from('users')
-              .select('id,parent_id,role')
-              .eq('role', 'agent')
-              .in('parent_id', allSubIds)
-            if (e3) throw e3
-            const counts: Record<string, number> = {}
-            for (const r of (usersRows as unknown as Array<{ parent_id: string | null }>) ?? []) {
-              const k = r.parent_id ?? ''
-              counts[k] = (counts[k] ?? 0) + 1
-            }
-            setUserCountBySub(counts)
-          } else {
-            setUserCountBySub({})
-          }
-
-          // Fetch leads count for each organization
-          if (list.length) {
-            const orgIds = list.map((o) => o.id)
-            const { data: leadsRows, error: e4 } = await supabase
-              .from('leads')
-              .select('organization_id')
-              .in('organization_id', orgIds)
-            if (e4) throw e4
-            const leadsCounts: Record<string, number> = {}
-            for (const r of (leadsRows as unknown as Array<{ organization_id: string | null }>) ?? []) {
-              const k = r.organization_id ?? ''
-              leadsCounts[k] = (leadsCounts[k] ?? 0) + 1
-            }
-            setLeadsCountByOrg(leadsCounts)
-          } else {
-            setLeadsCountByOrg({})
-          }
-        } catch (e) {
-          setError(e instanceof Error ? e.message : 'Failed to load organizations')
-        } finally {
-          setFetching(false)
+      const byOrg: Record<string, CrmUserProfile[]> = {}
+      if (list.length) {
+        const orgIds = list.map((o) => o.id)
+        const { data: subs, error: e2 } = await supabase
+          .from('users')
+          .select('*')
+          .eq('role', 'manager')
+          .in('organization_id', orgIds)
+        if (e2) throw e2
+        const rows = (subs as unknown as CrmUserProfile[]) ?? []
+        for (const o of list) byOrg[o.id] = []
+        for (const r of rows) {
+          const key = r.organization_id ?? ''
+          if (!byOrg[key]) byOrg[key] = []
+          byOrg[key].push(r)
         }
-      })()
+      }
+      setSubsByOrg(byOrg)
+
+      const allSubIds = Object.values(byOrg).flat().map((s) => s.id)
+      if (allSubIds.length) {
+        const { data: usersRows, error: e3 } = await supabase
+          .from('users')
+          .select('id,parent_id,role')
+          .eq('role', 'agent')
+          .in('parent_id', allSubIds)
+        if (e3) throw e3
+        const counts: Record<string, number> = {}
+        for (const r of (usersRows as unknown as Array<{ parent_id: string | null }>) ?? []) {
+          const k = r.parent_id ?? ''
+          counts[k] = (counts[k] ?? 0) + 1
+        }
+        setUserCountBySub(counts)
+      } else {
+        setUserCountBySub({})
+      }
+
+      // Fetch leads count for each organization
+      if (list.length) {
+        const orgIds = list.map((o) => o.id)
+        const { data: leadsRows, error: e4 } = await supabase
+          .from('leads')
+          .select('organization_id')
+          .in('organization_id', orgIds)
+        if (e4) throw e4
+        const leadsCounts: Record<string, number> = {}
+        for (const r of (leadsRows as unknown as Array<{ organization_id: string | null }>) ?? []) {
+          const k = r.organization_id ?? ''
+          leadsCounts[k] = (leadsCounts[k] ?? 0) + 1
+        }
+        setLeadsCountByOrg(leadsCounts)
+      } else {
+        setLeadsCountByOrg({})
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load organizations')
+    } finally {
+      setFetching(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchOrganizations()
   }, [me])
 
   // Create Manager
@@ -143,14 +148,6 @@ export default function Organizations() {
     }
   }
 
-  // Simple password hashing function
-  const hashPassword = async (password: string): Promise<string> => {
-    const encoder = new TextEncoder()
-    const data = encoder.encode(password)
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-    const hashArray = Array.from(new Uint8Array(hashBuffer))
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
-  }
 
   // Create Organization
   const handleCreateOrganization = async (orgData: { name: string; email: string; password: string }) => {
