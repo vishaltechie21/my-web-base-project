@@ -83,7 +83,7 @@ export default function OrganizationTokens() {
             <p><strong>Organization:</strong> ${organizationName}</p>
             <p><strong>Token:</strong> <code class="bg-neutral-100 px-2 py-1 rounded">${newToken}</code></p>
             <p><strong>Integration URL:</strong></p>
-            <code class="bg-primary-100 px-2 py-1 rounded block mt-2">https://your-crm-backend.com/webhook/google-ads/${newToken}</code>
+            <code class="bg-primary-100 px-2 py-1 rounded block mt-2">${API_BASE_URL}/webhook/google-ads/${newToken}</code>
           </div>
         `,
         icon: 'success',
@@ -92,7 +92,7 @@ export default function OrganizationTokens() {
         cancelButtonText: 'Close'
       }).then((result) => {
         if (result.isConfirmed) {
-          navigator.clipboard.writeText(`https://your-crm-backend.com/webhook/google-ads/${newToken}`);
+          navigator.clipboard.writeText(`${API_BASE_URL}/webhook/google-ads/${newToken}`);
           Swal.fire('Copied!', 'Integration URL copied to clipboard', 'success');
         }
       });
@@ -237,7 +237,7 @@ Example Integration:
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
                       {org.organization_token ? (
                         <code className="bg-neutral-100 px-2 py-1 rounded text-xs">
-                          /api/webhooks/leads/{org.organization_token}
+                          webhook/google-ads/{org.organization_token}
                         </code>
                       ) : (
                         <span className="text-neutral-400">Generate token first</span>
