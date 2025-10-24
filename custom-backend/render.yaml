@@ -21,7 +21,7 @@ services:
       - key: SMTP_USER
         value: priya.rushclickmedia@gmail.com
       - key: SMTP_PASS
-        value: oqrpjaxkfxjumpzj
+        value: pyqgsmswmfgnlumk
       - key: EMAIL_FROM
         value: priya.rushclickmedia@gmail.com
       - key: EMAIL_FROM_NAME
