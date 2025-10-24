@@ -434,7 +434,11 @@ export class TataTeleService {
         call_start_time: payload.start_stamp ? new Date(payload.start_stamp).toISOString() : null,
         call_end_time: payload.end_stamp ? new Date(payload.end_stamp).toISOString() : null,
         recording_url: payload.recording_url,
-        call_outcome: null
+        call_outcome: null,
+        // Store Tata Tele agent information
+        tata_agent_id: payload.answered_agent || payload.missed_agent,
+        tata_agent_name: payload.answered_agent_name,
+        tata_agent_number: payload.answered_agent_number
       };
 
       if (existingCall) {
