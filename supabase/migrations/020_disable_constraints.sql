@@ -1,4 +1,4 @@
--- Temporarily disable the constraint to allow organization creation
+-- Update validation function to use correct role names (organization, manager, agent)
 -- This allows organization to be created with self-referencing organization_id
 
 -- Drop the trigger temporarily
@@ -42,19 +42,23 @@ BEGIN
       RAISE EXCEPTION 'manager parent must be organization';
     END IF;
     IF NEW.organization_id IS NULL OR NEW.organization_id <> NEW.parent_id THEN
-      RAISE EXCEPTION 'manager organization_id must equal organization id (parent_id)';
+      RAISE EXCEPTION 'manager organization_id must equal parent_id';
     END IF;
   ELSIF NEW.role = 'agent' THEN
-    -- Agent: parent must be manager; organization_id must equal parent.organization_id
+    -- Agent: parent must be manager; organization_id must equal grandparent_id
     IF NEW.parent_id IS NULL THEN
       RAISE EXCEPTION 'agent requires parent_id (manager)';
     END IF;
-    SELECT role, organization_id INTO parent_role, parent_org FROM public.users WHERE id = NEW.parent_id;
+    SELECT role INTO parent_role FROM public.users WHERE id = NEW.parent_id;
     IF parent_role IS NULL OR parent_role <> 'manager' THEN
       RAISE EXCEPTION 'agent parent must be manager';
     END IF;
-    IF NEW.organization_id IS NULL OR NEW.organization_id <> parent_org THEN
-      RAISE EXCEPTION 'agent organization_id must equal manager.organization_id';
+    -- Get the organization_id from the manager's parent (organization)
+    SELECT organization_id INTO NEW.organization_id 
+    FROM public.users 
+    WHERE id = NEW.parent_id;
+    IF NEW.organization_id IS NULL THEN
+      RAISE EXCEPTION 'agent organization_id could not be determined from hierarchy';
     END IF;
   END IF;
 

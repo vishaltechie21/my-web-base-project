@@ -173,6 +173,9 @@ export type Database = {
           organization_id: string
           recording_url: string | null
           smartflo_call_id: string
+          tata_agent_id: string | null
+          tata_agent_name: string | null
+          tata_agent_number: string | null
         }
         Insert: {
           agent_id?: string | null
@@ -191,6 +194,9 @@ export type Database = {
           organization_id: string
           recording_url?: string | null
           smartflo_call_id: string
+          tata_agent_id?: string | null
+          tata_agent_name?: string | null
+          tata_agent_number?: string | null
         }
         Update: {
           agent_id?: string | null
@@ -209,6 +215,9 @@ export type Database = {
           organization_id?: string
           recording_url?: string | null
           smartflo_call_id?: string
+          tata_agent_id?: string | null
+          tata_agent_name?: string | null
+          tata_agent_number?: string | null
         }
         Relationships: [
           {
