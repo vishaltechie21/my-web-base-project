@@ -4,7 +4,6 @@ import { GoogleAdsWebhookPayload, WebhookResponse, ProcessedLead, WebhookError }
 import { GoogleAdsLead } from '../types/googleAds.js';
 import { LeadValidator, LeadTransformer } from '../utils/leadUtils.js';
 import { notifyNewLeadToOrganization } from '../services/notificationService.js';
-import { RoundRobinService } from '../services/roundRobinService.js';
 
 export class GoogleAdsWebhook {
   
@@ -125,20 +124,6 @@ export class GoogleAdsWebhook {
             leadPhone: data.phone,
             leadCompany: data.company
           });
-
-          // Apply Round Robin assignment
-          try {
-            const assignmentResult = await RoundRobinService.assignLeadRoundRobin(data.id, organization.id);
-            
-            if (assignmentResult.success) {
-              console.log(`🎯 Lead automatically assigned to: ${assignmentResult.assignedToName}`);
-            } else {
-              console.log(`⚠️ Auto-assignment failed: ${assignmentResult.message}`);
-            }
-          } catch (assignmentError) {
-            console.error('❌ Auto-assignment error:', assignmentError);
-            // Don't fail the webhook if assignment fails
-          }
 
           processedLeads.push({
             id: data.id,

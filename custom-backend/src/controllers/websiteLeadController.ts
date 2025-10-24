@@ -2,7 +2,6 @@ import { Request, Response } from "express";
 import { supabase } from "../config/database.js";
 import { notifyNewLeadToOrganization } from "../services/notificationService.js";
 import { LeadValidator } from "../utils/leadUtils.js";
-import { RoundRobinService } from "../services/roundRobinService.js";
 
 export class WebsiteLeadController {
 
@@ -206,20 +205,6 @@ export class WebsiteLeadController {
           leadPhone: data.phone,
           leadCompany: data.company
         });
-
-        // Apply Round Robin assignment
-        try {
-          const assignmentResult = await RoundRobinService.assignLeadRoundRobin(data.id, organization.id);
-          
-          if (assignmentResult.success) {
-            console.log(`🎯 Lead automatically assigned to: ${assignmentResult.assignedToName}`);
-          } else {
-            console.log(`⚠️ Auto-assignment failed: ${assignmentResult.message}`);
-          }
-        } catch (assignmentError) {
-          console.error('❌ Auto-assignment error:', assignmentError);
-          // Don't fail the lead creation if assignment fails
-        }
       }
 
       res.json(data);

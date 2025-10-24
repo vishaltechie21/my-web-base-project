@@ -9,7 +9,6 @@ import AdvancedFilterPanel from '../../components/filters/AdvancedFilterPanel'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
-import { RoundRobinService } from '../../services/roundRobinService'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -476,93 +475,6 @@ export default function Leads() {
   }
 
 
-  const handleBulkRoundRobinAssignment = async () => {
-    if (selectedLeads.size === 0) {
-      await Swal.fire({
-        title: 'No Leads Selected',
-        text: 'Please select leads to assign',
-        icon: 'warning',
-        confirmButtonText: 'OK'
-      });
-      return;
-    }
-
-    if (!profile?.organization_id) {
-      await Swal.fire({
-        title: 'Error',
-        text: 'Organization ID not found',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      });
-      return;
-    }
-
-    const confirmed = await Swal.fire({
-      title: 'Bulk Round Robin Assignment',
-      text: `Assign ${selectedLeads.size} leads using Round Robin?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Yes, Assign All',
-      cancelButtonText: 'Cancel'
-    });
-
-    if (!confirmed.isConfirmed) return;
-
-    setIsBulkAssigning(true);
-
-    try {
-      const leadIds = Array.from(selectedLeads);
-      const result = await RoundRobinService.assignLeadsBulkRoundRobin(leadIds, profile.organization_id);
-
-      if (result.success) {
-        await Swal.fire({
-          title: 'Bulk Assignment Complete!',
-          html: `
-            <div class="text-left">
-              <p><strong>Total Leads:</strong> ${result.summary.total}</p>
-              <p><strong>Successfully Assigned:</strong> ${result.summary.successful}</p>
-              <p><strong>Failed:</strong> ${result.summary.failed}</p>
-            </div>
-          `,
-          icon: 'success',
-          confirmButtonText: 'OK'
-        });
-
-        // Clear selection and refresh leads
-        setSelectedLeads(new Set());
-        setRows(prevRows => 
-          prevRows.map(lead => {
-            const assignment = result.results.find(r => r.leadId === lead.id);
-            if (assignment && assignment.success) {
-              return {
-                ...lead,
-                assigned_to: assignment.assignedTo || null,
-                assigned_user: { name: assignment.assignedToName || '', email: '' }
-              };
-            }
-            return lead;
-          })
-        );
-      } else {
-        await Swal.fire({
-          title: 'Bulk Assignment Failed',
-          text: 'Failed to assign leads',
-          icon: 'error',
-          confirmButtonText: 'OK'
-        });
-      }
-    } catch (error) {
-      console.error('Bulk Round Robin assignment error:', error);
-      await Swal.fire({
-        title: 'Error',
-        text: 'Failed to assign leads',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      });
-    } finally {
-      setIsBulkAssigning(false);
-    }
-  };
 
   const handleSelectLead = (leadId: string) => {
     setSelectedLeads(prev => {
@@ -787,14 +699,6 @@ export default function Leads() {
                 </button>
               </div>
               <div className="flex items-center space-x-3">
-                <button
-                  onClick={handleBulkRoundRobinAssignment}
-                  disabled={isBulkAssigning}
-                  className="bg-info text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-info-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <i className="fas fa-random mr-2"></i>
-                  {isBulkAssigning ? 'Assigning...' : 'Bulk Round Robin'}
-                </button>
               </div>
             </div>
           </div>
