@@ -192,6 +192,11 @@ const LeadForm: React.FC = () => {
       newErrors.lastName = 'Last name is required';
     }
     
+    // Require Lead Source to be selected
+    if (!form.leadSource.trim()) {
+      newErrors.leadSource = 'Lead Source is required';
+    }
+    
     // Require at least one of email or phone
     if (!form.email.trim() && !form.phone.trim()) {
       newErrors.email = 'Provide email or phone';
@@ -457,7 +462,7 @@ const LeadForm: React.FC = () => {
         <h3 className="text-md font-semibold text-neutral-900 mb-4">Contact Information</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div>
-            <label className="block text-sm font-medium text-neutral-700">Email</label>
+            <label className="block text-sm font-medium text-neutral-700">Email<span className="text-error"> *</span></label>
             <input
               type="email"
               value={form.email}
@@ -468,7 +473,7 @@ const LeadForm: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700">Phone</label>
+            <label className="block text-sm font-medium text-neutral-700">Phone<span className="text-error"> *</span></label>
             <input
               type="tel"
               value={form.phone}
@@ -609,7 +614,7 @@ const LeadForm: React.FC = () => {
         <h3 className="text-md font-semibold text-neutral-900 mb-4">Business Information</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
           <div>
-            <label className="block text-sm font-medium text-neutral-700">Lead Source</label>
+            <label className="block text-sm font-medium text-neutral-700">Lead Source *</label>
             <select
               value={form.leadSource}
               onChange={(e) => updateField('leadSource', e.target.value)}
@@ -619,6 +624,9 @@ const LeadForm: React.FC = () => {
                 <option key={opt} value={opt}>{opt}</option>
               ))}
             </select>
+            {errors.leadSource && (
+              <p className="mt-1 text-sm text-error">{errors.leadSource}</p>
+            )}
           </div>
 
           <div>

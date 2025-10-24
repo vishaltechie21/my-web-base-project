@@ -11,4 +11,21 @@ services:
       - key: PORT
         value: 10000
       - key: RENDER_URL
-        value: https://rushclick-crm.onrender.com
+        value: https://rushclick-crm-7iwd.onrender.com
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_SECURE
+        value: false
+      - key: SMTP_USER
+        value: priya.rushclickmedia@gmail.com
+      - key: SMTP_PASS
+        value: oqrpjaxkfxjumpzj
+      - key: EMAIL_FROM
+        value: priya.rushclickmedia@gmail.com
+      - key: EMAIL_FROM_NAME
+        value: RushClick CRM
+      - key: EMAIL_SERVICE_PROVIDER
+        value: smtp
+     

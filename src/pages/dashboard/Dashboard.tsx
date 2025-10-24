@@ -4,8 +4,10 @@ import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData } from '../../services/dashboardService'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
+import { ManagerService } from '../../services/managerService'
+import { sendUserApprovalNotification } from '../../utils/notifications'
 import LeadConversionActivities from '../../components/LeadConversionActivities'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 
@@ -32,6 +34,31 @@ export default function Dashboard() {
     endYear: new Date().getFullYear(),
     endMonth: new Date().getMonth()
   })
+
+  // State for manager-specific data
+  const [managerTeamMembers, setManagerTeamMembers] = useState<any[]>([])
+  const [managerConversionRate, setManagerConversionRate] = useState<number>(0)
+
+  // Load manager-specific data
+  const loadManagerData = useCallback(async () => {
+    if (!user || user.role !== 'manager') return
+    
+    try {
+      console.log('Loading manager data for user:', user.id, user.role)
+      const managerService = new ManagerService(user)
+      const [teamMembers, performanceMetrics] = await Promise.all([
+        managerService.getTeamMembers(),
+        managerService.getTeamPerformanceMetrics()
+      ])
+      
+      console.log('Manager team members loaded:', teamMembers)
+      console.log('Performance metrics loaded:', performanceMetrics)
+      setManagerTeamMembers(teamMembers)
+      setManagerConversionRate(performanceMetrics?.conversionRate || 0)
+    } catch (error) {
+      console.error('Failed to load manager data:', error)
+    }
+  }, [user])
 
   // Load analytics data with custom date range
   const loadAnalyticsData = async () => {
@@ -74,6 +101,13 @@ export default function Dashboard() {
       setPipelineLoading(false)
     }
   }
+
+  // Load manager data when user changes
+  useEffect(() => {
+    if (user?.role === 'manager') {
+      loadManagerData()
+    }
+  }, [user, loadManagerData])
 
   // Update analytics data when date range changes
   useEffect(() => {
@@ -181,9 +215,11 @@ export default function Dashboard() {
           ? 'sm:grid-cols-2 lg:grid-cols-4' 
           : user?.role === 'agent'
           ? 'sm:grid-cols-2 lg:grid-cols-2'
+          : user?.role === 'manager'
+          ? 'sm:grid-cols-2 lg:grid-cols-4'
           : 'sm:grid-cols-2 xl:grid-cols-4'
       }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData)}
       </div>
 
       {/* Main Content Grid */}
@@ -231,12 +267,12 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-            {/* Pipeline Overview */}
-            <div className="lg:col-span-2 h-full">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-                <div className="mb-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+          {/* Pipeline Overview - Only for Organization and Agent roles */}
+          {(user?.role === 'organization' || user?.role === 'agent') && (
+            <div className="h-full">
+              <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col">
+                <div className="mb-3">
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                       <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -256,13 +292,12 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
-
+          )}
             {/* Missed Call Notifications */}
             <div className="h-full">
               <MissedCallNotifications />
             </div>
-          </div>
-
+          )
           {user?.role === 'agent' && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -281,7 +316,8 @@ export default function Dashboard() {
               </div>
             </div>
           )}
-        </>
+        </div>
+        
       )}
 
       {/* Recent System Activity - Only for Administrators */}
@@ -304,7 +340,7 @@ export default function Dashboard() {
       )}
 
       {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate)}
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData)}
     </div>
   )
 }
@@ -359,7 +395,7 @@ function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
   if (loading) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[350px] flex items-center justify-center">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
             <p className="text-neutral-600 font-medium">Loading pipeline data...</p>
@@ -373,7 +409,7 @@ function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
   if (!data || data.length === 0) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[350px] flex items-center justify-center">
           <div className="text-center">
             <svg className="w-12 h-12 text-neutral-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -403,11 +439,11 @@ function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
           }
         `}
       </style>
-      <div className="flex-1 min-h-[300px]">
+      <div className="flex-1 min-h-[350px]">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={data}
-            margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+            margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
             <XAxis 
@@ -433,14 +469,14 @@ function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
             />
             <Legend 
               wrapperStyle={{ 
-                paddingTop: '20px',
-                paddingLeft: '20px',
-                paddingRight: '20px',
-                paddingBottom: '20px'
+                paddingTop: '10px',
+                paddingLeft: '5px',
+                paddingRight: '5px',
+                paddingBottom: '10px'
               }}
               iconType="circle"
               verticalAlign="bottom"
-              height={56}
+              height={60}
             />
             
             {/* Render different lines based on user role */}
@@ -616,7 +652,7 @@ function RecentLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_
                   <div className="flex items-center">
                     <div className="w-8 h-8 bg-neutral-400 rounded-full flex items-center justify-center mr-3">
                       <span className="text-white text-xs font-bold">
-                        {(lead.full_name || 'N/A').split(' ').map(n => n[0]).join('').toUpperCase()}
+                        {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
                       </span>
                     </div>
                     <div>
@@ -738,7 +774,9 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
   )
 }
 
-function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any) {
+function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any, managerTeamMembers?: any[], 
+managerConversionRate?: number, 
+pipelineAnalyticsData?: PipelineAnalyticsData[]) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -810,14 +848,25 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-handshake"
           />
           <StatCard 
-            title="Team Revenue" 
-            value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
-            icon="fas fa-dollar-sign"
+            title="Total Agents" 
+            value={(() => {
+              // Use pipeline analytics data instead of manager service
+              if (pipelineAnalyticsData && pipelineAnalyticsData.length > 0) {
+                // Get the latest data point (most recent month)
+                const latestData = pipelineAnalyticsData[pipelineAnalyticsData.length - 1];
+                const agentCount = latestData?.agents || 0;
+                console.log('Total Agents from pipeline data:', agentCount, 'data:', latestData);
+                return agentCount.toString();
+              }
+              console.log('No pipeline data available, using fallback');
+              return '0';
+            })()} 
+            icon="fas fa-user-tie"
           />
           <StatCard 
-            title="Team Activities" 
-            value={metrics.activities.total.toLocaleString()} 
-            icon="fas fa-bolt"
+            title="Conversion Rate" 
+            value={`${(managerConversionRate || 0).toFixed(1)}%`} 
+            icon="fas fa-percentage"
           />
         </>
       )
@@ -848,7 +897,14 @@ function getRoleSpecificSections(
   recentTasks?: any, 
   pipelineStages?: any, 
   metrics?: any, 
-  navigate?: (path: string) => void
+  navigate?: (path: string) => void,
+  user?: CrmUserProfile | null,
+  pipelineDateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number },
+  setPipelineDateRange?: (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => void,
+  pipelineLoading?: boolean,
+  pipelineAnalyticsData?: PipelineAnalyticsData[],
+  managerTeamMembers?: any[],
+  loadManagerData?: () => void
 ) {
   switch (userRole) {
     case 'administrator':
@@ -900,24 +956,51 @@ function getRoleSpecificSections(
     case 'manager':
       return (
         <>
-          {/* Team Members for Manager */}
-          {teamMembers && teamMembers.length > 0 && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          {/* Manager-specific sections grid */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+            {/* Pipeline Overview */}
+            {pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
+              <div className="h-full">
+                <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col">
+                  <div className="mb-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                        <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                        Pipeline Overview
+                      </h2>
+                      <PipelineAnalyticsControls 
+                        dateRange={pipelineDateRange}
+                        onDateRangeChange={setPipelineDateRange}
+                        loading={pipelineLoading}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex-1">
+                    <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} dateRange={pipelineDateRange} userRole={user?.role} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* View Leads Assigned by Organization */}
+            <div className="h-full">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                    My Team
+                    <i className="fas fa-eye text-primary mr-2"></i>
+                    Assigned leads to agents
                   </h2>
+                  <p className="text-sm text-neutral-600 mt-1">View leads assigned to your team</p>
                 </div>
-                <div className="p-6">
-                  <TeamMembersList members={teamMembers} />
+                <div className="flex-1">
+                  <AssignedLeadsSection user={user!} />
                 </div>
               </div>
             </div>
-          )}
+          </div>
+          )
           
           {/* Recent Leads for Manager */}
           {recentLeads.length > 0 && (
@@ -953,7 +1036,7 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
   if (loading) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[350px] flex items-center justify-center">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
             <p className="text-neutral-600 font-medium">Loading analytics data...</p>
@@ -967,7 +1050,7 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
   if (!data || data.length === 0) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
+        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[350px] flex items-center justify-center">
           <div className="text-center">
             <svg className="w-12 h-12 text-neutral-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -992,12 +1075,12 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
           }
         `}
       </style>
-      <div className="flex-1 min-h-[300px] overflow-x-auto">
+      <div className="flex-1 min-h-[350px] overflow-x-auto">
         <div className="min-w-[600px] h-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
               data={data}
-              margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+              margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
               <XAxis 
@@ -1023,13 +1106,14 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
               />
               <Legend 
                 wrapperStyle={{ 
-                  paddingTop: '20px',
-                  paddingLeft: '20px',
-                  paddingRight: '20px'
+                  paddingTop: '10px',
+                  paddingLeft: '5px',
+                  paddingRight: '5px',
+                  paddingBottom: '10px'
                 }}
                 iconType="circle"
                 verticalAlign="bottom"
-                height={36}
+                height={60}
               />
               <Line 
                 type="monotone" 
@@ -1323,6 +1407,594 @@ function RecentSystemActivity({ data }: { data?: Array<{ id: string; message: st
             <p className="text-sm font-medium text-neutral-800">{activity.message}</p>
             <p className="text-xs text-neutral-500">{activity.timestamp}</p>
           </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Manager Dashboard Components
+
+// Assigned Leads Section Component
+function AssignedLeadsSection({ user }: { user: CrmUserProfile | null }) {
+  const [assignedLeads, setAssignedLeads] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const fetchAssignedLeads = async () => {
+      if (!user || user.role !== 'manager') return
+      
+      setLoading(true)
+      try {
+        const managerService = new ManagerService(user)
+        const leads = await managerService.getAssignedLeads()
+        setAssignedLeads(leads)
+      } catch (error) {
+        console.error('Error fetching assigned leads:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchAssignedLeads()
+  }, [user])
+
+  if (loading) {
+    return (
+      <div className="text-center py-8">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+        <p className="text-neutral-600">Loading assigned leads...</p>
+      </div>
+    )
+  }
+  
+  if (assignedLeads.length === 0) {
+    return (
+      <div className="text-center py-8">
+        <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i className="fas fa-eye text-neutral-400 text-lg"></i>
+        </div>
+        <p className="text-neutral-600 font-medium">No assigned leads</p>
+        <p className="text-neutral-400 text-sm mt-1">Leads will appear here when assigned by Organization</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      {assignedLeads.slice(0, 5).map((lead) => (
+        <div 
+          key={lead.id} 
+          className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg cursor-pointer hover:bg-primary-50 transition-colors duration-200"
+          onClick={() => navigate(`/leads/${lead.id}`)}
+        >
+          <div className="flex items-center space-x-3">
+            <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+              <span className="text-white text-xs font-bold">
+                {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
+              </span>
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-neutral-800">{lead.full_name || 'N/A'}</div>
+              <div className="text-xs text-neutral-500">{lead.company || 'No Company'}</div>
+              {lead.assigned_user && (
+                <div className="text-xs text-primary">Assigned to: {lead.assigned_user.name}</div>
+              )}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className={`text-xs px-2 py-1 rounded-full ${
+              lead.status === 'Qualified' ? 'bg-success-light text-success-dark' :
+              lead.status === 'Contacted' ? 'bg-info-light text-info' :
+              lead.status === 'Unqualified' ? 'bg-error-light text-error-dark' :
+              'bg-neutral-100 text-neutral-800'
+            }`}>
+              {lead.status || 'Not Contacted'}
+            </div>
+          </div>
+        </div>
+      ))}
+      {assignedLeads.length > 5 && (
+        <div className="text-center pt-2">
+          <button 
+            onClick={() => navigate('/leads')}
+            className="text-sm text-primary hover:text-primary-dark font-medium"
+          >
+            View all {assignedLeads.length} assigned leads
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// User Management Section Component
+function UserManagementSection({ user }: { user: CrmUserProfile | null }) {
+  const [showCreateForm, setShowCreateForm] = useState(false)
+  const [formData, setFormData] = useState({ name: '', email: '' })
+  const [loading, setLoading] = useState(false)
+  const navigate = useNavigate()
+
+  const handleCreateAgent = async () => {
+    if (!user || user.role !== 'manager') return
+    
+    setLoading(true)
+    try {
+      const managerService = new ManagerService(user)
+      const success = await managerService.createAgent({
+        name: formData.name,
+        email: formData.email,
+        role: 'agent',
+        parentId: user.id,
+        organizationId: user.organization_id || user.id
+      })
+
+      if (success) {
+        alert('Agent request submitted successfully! Administrator approval required.')
+        setFormData({ name: '', email: '' })
+        setShowCreateForm(false)
+      } else {
+        alert('Failed to create agent request. Please try again.')
+      }
+    } catch (error) {
+      console.error('Error creating agent:', error)
+      alert('Error creating agent request. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (showCreateForm) {
+    return (
+      <div className="space-y-4">
+        <div className="text-center py-2">
+          <h3 className="text-md font-semibold text-neutral-800 mb-2">Create New Agent</h3>
+        </div>
+        
+        <div className="space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-1">Agent Name</label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
+              placeholder="Enter agent name"
+            />
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-1">Email Address</label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
+              placeholder="Enter email address"
+            />
+          </div>
+        </div>
+        
+        <div className="flex space-x-2">
+          <button
+            onClick={handleCreateAgent}
+            disabled={loading || !formData.name || !formData.email}
+            className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {loading ? 'Creating...' : 'Create Agent'}
+          </button>
+          <button
+            onClick={() => setShowCreateForm(false)}
+            className="px-4 py-2 bg-neutral-200 text-neutral-700 rounded-lg hover:bg-neutral-300"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="text-center py-4">
+        <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i className="fas fa-user-plus text-primary text-lg"></i>
+        </div>
+        <p className="text-neutral-600 font-medium mb-2">Manage Team Members</p>
+        <p className="text-neutral-400 text-sm mb-4">Create and manage agents in your team</p>
+      </div>
+      
+      <div className="space-y-3">
+        <button 
+          onClick={() => setShowCreateForm(true)}
+          className="w-full p-3 bg-primary-50 hover:bg-primary-100 border border-primary-200 rounded-lg transition-colors duration-200 text-left"
+        >
+          <div className="flex items-center space-x-3">
+            <i className="fas fa-plus text-primary"></i>
+            <div>
+              <div className="font-semibold text-neutral-800">Create New Agent</div>
+              <div className="text-sm text-neutral-600">Add a new team member</div>
+            </div>
+          </div>
+        </button>
+        
+        <button 
+          onClick={() => navigate('/user-management/agents')}
+          className="w-full p-3 bg-success-light hover:bg-success border border-success rounded-lg transition-colors duration-200 text-left"
+        >
+          <div className="flex items-center space-x-3">
+            <i className="fas fa-users text-success"></i>
+            <div>
+              <div className="font-semibold text-neutral-800">Manage Agents</div>
+              <div className="text-sm text-neutral-600">View and edit team members</div>
+            </div>
+          </div>
+        </button>
+      </div>
+      
+      <div className="mt-4 p-3 bg-info-light border border-info rounded-lg">
+        <div className="flex items-start space-x-2">
+          <i className="fas fa-info-circle text-info mt-0.5"></i>
+          <div className="text-sm text-info-dark">
+            <p className="font-medium">Administrator Approval Required</p>
+            <p className="text-xs mt-1">New agents require administrator approval before activation</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Team Performance Section Component
+function TeamPerformanceSection({ user }: { user: CrmUserProfile | null }) {
+  const [performanceMetrics, setPerformanceMetrics] = useState<any>(null)
+  const [teamMembers, setTeamMembers] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchPerformanceData = async () => {
+      if (!user || user.role !== 'manager') return
+      
+      setLoading(true)
+      try {
+        const managerService = new ManagerService(user)
+        const [metrics, members] = await Promise.all([
+          managerService.getTeamPerformanceMetrics(),
+          managerService.getTeamMembers()
+        ])
+        setPerformanceMetrics(metrics)
+        setTeamMembers(members)
+      } catch (error) {
+        console.error('Error fetching performance data:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchPerformanceData()
+  }, [user])
+
+  if (loading) {
+    return (
+      <div className="text-center py-8">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+        <p className="text-neutral-600">Loading performance data...</p>
+      </div>
+    )
+  }
+
+  if (!teamMembers || teamMembers.length === 0) {
+    return (
+      <div className="text-center py-8">
+        <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i className="fas fa-chart-line text-neutral-400 text-lg"></i>
+        </div>
+        <p className="text-neutral-600 font-medium">No team data</p>
+        <p className="text-neutral-400 text-sm mt-1">Performance metrics will appear when you have team members</p>
+      </div>
+    )
+  }
+
+  const performanceData = [
+    { label: 'Total Leads', value: performanceMetrics?.totalLeads || 0, icon: 'fas fa-users', color: 'text-primary' },
+    { label: 'Qualified Leads', value: performanceMetrics?.qualifiedLeads || 0, icon: 'fas fa-handshake', color: 'text-success' },
+    { label: 'Conversion Rate', value: `${performanceMetrics?.conversionRate?.toFixed(1) || 0}%`, icon: 'fas fa-percentage', color: 'text-info' },
+    { label: 'Team Size', value: teamMembers.length, icon: 'fas fa-user-tie', color: 'text-warning' }
+  ]
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        {performanceData.map((item, index) => (
+          <div key={index} className="p-3 bg-neutral-50 rounded-lg text-center">
+            <div className={`text-lg mb-1 ${item.color}`}>
+              <i className={item.icon}></i>
+            </div>
+            <div className="text-lg font-bold text-neutral-800">{item.value}</div>
+            <div className="text-xs text-neutral-600">{item.label}</div>
+          </div>
+        ))}
+      </div>
+      
+      <div className="mt-4 p-3 bg-success-light border border-success rounded-lg">
+        <div className="flex items-center space-x-2">
+          <i className="fas fa-trophy text-success"></i>
+          <div className="text-sm text-success-dark">
+            <p className="font-medium">Top Performer</p>
+            <p className="text-xs mt-1">{performanceMetrics?.topPerformer || 'N/A'}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-2 p-3 bg-info-light border border-info rounded-lg">
+        <div className="flex items-center space-x-2">
+          <i className="fas fa-clock text-info"></i>
+          <div className="text-sm text-info-dark">
+            <p className="font-medium">Avg Response Time</p>
+            <p className="text-xs mt-1">{performanceMetrics?.averageResponseTime || 0} hours</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Individual Agent Sections Component for Manager Dashboard
+function IndividualAgentSections({ user }: { user: CrmUserProfile | null }) {
+  const [agents, setAgents] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [editingAgent, setEditingAgent] = useState<string | null>(null)
+  const [editForm, setEditForm] = useState({ name: '', email: '' })
+
+  useEffect(() => {
+    const fetchAgents = async () => {
+      if (!user || user.role !== 'manager') return
+      
+      setLoading(true)
+      try {
+        const managerService = new ManagerService(user)
+        const agentsData = await managerService.getTeamMembers()
+        setAgents(agentsData)
+      } catch (error) {
+        console.error('Error fetching agents:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchAgents()
+  }, [user])
+
+  const handleToggleStatus = async (agentId: string, currentStatus: string) => {
+    if (!user || user.role !== 'manager') return
+    
+    const isBlocked = currentStatus === 'active'
+    const newStatus = isBlocked ? 'blocked' : 'active'
+    
+    try {
+      const managerService = new ManagerService(user)
+      const success = await managerService.toggleAgentStatus(agentId, isBlocked)
+      
+      if (success) {
+        // Get agent details for notification
+        const agent = agents.find(a => a.id === agentId)
+        
+        // Send notification for status change
+        if (agent && user) {
+          try {
+            await sendUserApprovalNotification({
+              userId: agentId,
+              userName: agent.name,
+              userEmail: agent.email,
+              userRole: 'agent',
+              organizationId: user.organization_id || user.id,
+              organizationName: user.name,
+              approvedByUserId: user.id,
+              approvedByUserName: user.name,
+              previousStatus: currentStatus,
+              newStatus: newStatus
+            })
+          } catch (notificationError) {
+            console.error('❌ Notification failed but status change succeeded:', notificationError)
+            // Don't throw - status change was successful
+          }
+        }
+        
+        setAgents(prev => 
+          prev.map(agent => 
+            agent.id === agentId 
+              ? { ...agent, status: newStatus }
+              : agent
+          )
+        )
+        alert(`Agent ${isBlocked ? 'blocked' : 'unblocked'} successfully!`)
+      } else {
+        alert('Failed to update agent status. Please try again.')
+      }
+    } catch (error) {
+      console.error('Error updating agent status:', error)
+      alert('Error updating agent status. Please try again.')
+    }
+  }
+
+  const handleEditAgent = (agent: any) => {
+    setEditingAgent(agent.id)
+    setEditForm({ name: agent.name, email: agent.email })
+  }
+
+  const handleSaveEdit = async (agentId: string) => {
+    if (!user || user.role !== 'manager') return
+    
+    try {
+      const managerService = new ManagerService(user)
+      const success = await managerService.updateAgentDetails(agentId, editForm)
+      
+      if (success) {
+        setAgents(prev => 
+          prev.map(agent => 
+            agent.id === agentId 
+              ? { ...agent, name: editForm.name, email: editForm.email }
+              : agent
+          )
+        )
+        setEditingAgent(null)
+        alert('Agent details updated successfully!')
+      } else {
+        alert('Failed to update agent details. Please try again.')
+      }
+    } catch (error) {
+      console.error('Error updating agent details:', error)
+      alert('Error updating agent details. Please try again.')
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="text-center py-8">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+        <p className="text-neutral-600">Loading team members...</p>
+      </div>
+    )
+  }
+
+  if (agents.length === 0) {
+    return (
+      <div className="text-center py-8">
+        <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i className="fas fa-users text-neutral-400 text-lg"></i>
+        </div>
+        <p className="text-neutral-600 font-medium">No team members</p>
+        <p className="text-neutral-400 text-sm mt-1">Agents will appear here when added to your team</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {agents.map((agent) => (
+        <div key={agent.id} className="bg-neutral-50 rounded-lg p-6 border border-neutral-200">
+          {/* Agent Header */}
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center space-x-4">
+              <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
+                <span className="text-white font-bold text-lg">
+                  {agent.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
+                </span>
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-neutral-800">{agent.name}</h3>
+                <p className="text-sm text-neutral-600">{agent.email}</p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className={`px-3 py-1 rounded-full text-xs font-medium ${
+                agent.status === 'active' ? 'bg-success-light text-success-dark' :
+                agent.status === 'blocked' ? 'bg-error-light text-error-dark' :
+                agent.status === 'pending' ? 'bg-warning-light text-warning-dark' :
+                'bg-neutral-100 text-neutral-800'
+              }`}>
+                {agent.status || 'Unknown'}
+              </div>
+              <button
+                onClick={() => handleEditAgent(agent)}
+                className="p-2 text-neutral-600 hover:text-primary hover:bg-primary-50 rounded-lg transition-colors duration-200"
+                title="Edit Agent"
+              >
+                <i className="fas fa-edit"></i>
+              </button>
+            </div>
+          </div>
+
+          {/* Agent Performance Metrics */}
+          <div className="grid grid-cols-2 gap-4 mb-4 sm:grid-cols-4">
+            <div className="text-center p-3 bg-white rounded-lg border">
+              <div className="text-2xl font-bold text-primary">{agent.performance?.totalLeads || 0}</div>
+              <div className="text-xs text-neutral-600">Total Leads</div>
+            </div>
+            <div className="text-center p-3 bg-white rounded-lg border">
+              <div className="text-2xl font-bold text-success">{agent.performance?.qualifiedLeads || 0}</div>
+              <div className="text-xs text-neutral-600">Qualified</div>
+            </div>
+            <div className="text-center p-3 bg-white rounded-lg border">
+              <div className="text-2xl font-bold text-info">{agent.performance?.conversionRate?.toFixed(1) || 0}%</div>
+              <div className="text-xs text-neutral-600">Conversion</div>
+            </div>
+            <div className="text-center p-3 bg-white rounded-lg border">
+              <div className="text-2xl font-bold text-warning">{agent.performance?.recentActivity || 0}</div>
+              <div className="text-xs text-neutral-600">Recent Activity</div>
+            </div>
+          </div>
+
+          {/* Agent Actions */}
+          <div className="flex items-center justify-between pt-4 border-t border-neutral-200">
+            <div className="text-sm text-neutral-500">
+              Avg Response Time: {agent.performance?.averageResponseTime || 0} hours
+            </div>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={() => handleToggleStatus(agent.id, agent.status)}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${
+                  agent.status === 'active'
+                    ? 'bg-error text-white hover:bg-error-dark'
+                    : 'bg-success text-white hover:bg-success-dark'
+                }`}
+              >
+                {agent.status === 'active' ? (
+                  <>
+                    <i className="fas fa-ban mr-2"></i>
+                    Block Agent
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-check mr-2"></i>
+                    Unblock Agent
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Edit Form Modal */}
+          {editingAgent === agent.id && (
+            <div className="mt-4 p-4 bg-white rounded-lg border border-neutral-200">
+              <h4 className="text-md font-semibold text-neutral-800 mb-3">Edit Agent Details</h4>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">Agent Name</label>
+                  <input
+                    type="text"
+                    value={editForm.name}
+                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={() => handleSaveEdit(agent.id)}
+                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200"
+                  >
+                    Save Changes
+                  </button>
+                  <button
+                    onClick={() => setEditingAgent(null)}
+                    className="px-4 py-2 bg-neutral-200 text-neutral-700 rounded-lg hover:bg-neutral-300 transition-colors duration-200"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       ))}
     </div>
