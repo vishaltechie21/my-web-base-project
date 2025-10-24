@@ -966,8 +966,12 @@ export default function Leads() {
                         <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
                           <i className="fas fa-user text-primary"></i>
                         </div>
-                        <div>
-                          <div className="text-sm font-semibold text-neutral-900">
+                        <div className="min-w-0 flex-1">
+                          <div 
+                            className="text-sm font-semibold text-neutral-900 truncate cursor-help" 
+                            title={row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
+                            style={{ maxWidth: '200px' }}
+                          >
                             {row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
                           </div>
                         </div>
@@ -976,12 +980,20 @@ export default function Leads() {
                     <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.email ?? '-'}</td>
                     <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
                     <td className="px-3 py-4 whitespace-nowrap">
-                      <span className="bg-primary-100 text-primary-dark px-2 py-1 rounded-full text-xs font-semibold">
+                      <span 
+                        className="bg-primary-100 text-primary-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block" 
+                        title={row.organization?.name || 'Unassigned'}
+                        style={{ maxWidth: '120px' }}
+                      >
                         {row.organization?.name || 'Unassigned'}
                       </span>
                     </td>
                     <td className="px-3 py-4 whitespace-nowrap">
-                      <span className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold">
+                      <span 
+                        className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block" 
+                        title={row.lead_source ?? '-'}
+                        style={{ maxWidth: '120px' }}
+                      >
                         {row.lead_source ?? '-'}
                       </span>
                     </td>

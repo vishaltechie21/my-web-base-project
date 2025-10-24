@@ -1,6 +1,10 @@
 import dotenv from "dotenv";
 // Load environment variables from root directory
 dotenv.config({ path: '../.env' }); 
+// console.log('🔧 Environment Variables Check:');
+// console.log('SMTP_USER:', process.env.SMTP_USER);
+// console.log('SMTP_PASS:', process.env.SMTP_PASS ? 'SET' : 'NOT SET');
+// console.log('EMAIL_FROM:', process.env.EMAIL_FROM);
 
 import express from 'express';
 import cors from 'cors';
@@ -14,6 +18,7 @@ import websiteLeadRoutes from './src/routes/websiteLead.js';
 import whatsappRoutes from './src/routes/whatsapp.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
+import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
 
 const app = express();
@@ -49,6 +54,7 @@ app.use('/api/website-lead', websiteLeadRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/webhook/notification', notificationWebhookRoutes);
+app.use('/api/email', emailRoutes);
 app.use('/', tataTeleRoutes);
 
 // Start server with proper shutdown handling
@@ -58,6 +64,10 @@ const server = app.listen(SERVER_CONFIG.PORT, () => {
   console.log(`Port: ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Debug Config: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/debug/google-ads-config`);
+  console.log(`Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
+  console.log(`Test URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);
+  console.log(`Notification Webhook URL: http://localhost:${SERVER_CONFIG.PORT}/webhook/notification/process`);
+  console.log(`Email API URL: http://localhost:${SERVER_CONFIG.PORT}/api/email/status`);
   console.log(`Google Ads Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/google-ads`);
   console.log(`Tata Tele Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/tata-tele`);
   console.log(`Test Webhook: http://localhost:${SERVER_CONFIG.PORT}/webhook/test`);

@@ -5,7 +5,10 @@ import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
-import { sendLeadAssignmentNotifications } from '../../utils/notifications'
+import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
+import { hashPassword } from '../../utils/hash'
+
+
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -169,16 +172,16 @@ export default function MyOrganization() {
       const hashedPassword = await hashPassword(managerData.password)
 
       const { error } = await supabase
-        .from('users')
-        .insert({
-          name: managerData.name,
-          email: managerData.email,
-          role: 'manager',
-          parent_id: organization.id,
-          organization_id: organization.id,
-          status: 'active',
-          password_hash: hashedPassword
-        })
+      .from('users')
+      .insert({
+        name: managerData.name,
+        email: managerData.email,
+        role: 'manager',
+        parent_id: organization.id,
+        organization_id: organization.id,  // This should match parent_id
+        status: 'active',
+        password_hash: hashedPassword
+      })
 
       if (error) throw error
 
@@ -332,7 +335,7 @@ export default function MyOrganization() {
       // Hash the password using a simple hash function
       const hashedPassword = await hashPassword(agentData.password)
 
-      const { error } = await supabase
+      const { data: insertedAgent, error } = await supabase
         .from('users')
         .insert({
           name: agentData.name,
@@ -343,8 +346,31 @@ export default function MyOrganization() {
           status: 'active',
           password_hash: hashedPassword
         })
+        .select()
+        .single()
 
       if (error) throw error
+
+      // Send notification for agent creation
+      if (insertedAgent && profile && organization) {
+        try {
+          await sendUserCreationNotification({
+            userId: insertedAgent.id,
+            userName: agentData.name,
+            userEmail: agentData.email,
+            userRole: 'agent',
+            organizationId: organization.id,
+            organizationName: organization.name,
+            createdByUserId: profile.id,
+            createdByUserName: profile.name,
+            parentId: selectedManagerForAgent.id,
+            parentName: selectedManagerForAgent.name
+          })
+        } catch (notificationError) {
+          console.error('❌ Notification failed but agent creation succeeded:', notificationError)
+          // Don't throw - agent creation was successful
+        }
+      }
 
       // Refresh agents list if we're currently viewing agents
       if (showAgents && selectedManager) {

@@ -4,9 +4,10 @@ import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
-import { sendLeadAssignmentNotifications } from '../../utils/notifications'
+import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
 type Lead = Database['public']['Tables']['leads']['Row']
+import { hashPassword } from '../../utils/hash'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -156,7 +157,7 @@ export default function OrganizationDetails() {
       // Hash the password using a simple hash function
       const hashedPassword = await hashPassword(managerData.password)
 
-      const { error } = await supabase
+      const { data: insertedManager, error } = await supabase
         .from('users')
         .insert({
           name: managerData.name,
@@ -167,8 +168,31 @@ export default function OrganizationDetails() {
           status: 'active',
           password_hash: hashedPassword
         })
+        .select()
+        .single()
 
       if (error) throw error
+
+      // Send notification for manager creation
+      if (insertedManager && profile) {
+        try {
+          await sendUserCreationNotification({
+            userId: insertedManager.id,
+            userName: managerData.name,
+            userEmail: managerData.email,
+            userRole: 'manager',
+            organizationId: organization.id,
+            organizationName: organization.name,
+            createdByUserId: profile.id,
+            createdByUserName: profile.name,
+            parentId: organization.id,
+            parentName: organization.name
+          })
+        } catch (notificationError) {
+          console.error('❌ Notification failed but manager creation succeeded:', notificationError)
+          // Don't throw - manager creation was successful
+        }
+      }
 
       // Refresh managers list
       await fetchOrganizationDetails()
