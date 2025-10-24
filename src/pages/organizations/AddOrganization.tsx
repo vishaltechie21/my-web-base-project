@@ -4,6 +4,7 @@ import { hashPassword, generateTempPassword } from '../../utils/hash'
 import type { Database } from '../../../supabase/types/database.types'
 import type { OrganizationPermission } from '../../types/user'
 import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import { sendUserCreationNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
 
 type OrganizationForm = {
   name: string
@@ -11,7 +12,6 @@ type OrganizationForm = {
   password: string
   permissions: OrganizationPermission[]
 }
-
 
 type ManagerPlan = {
   id: string
@@ -63,8 +63,6 @@ export default function AddOrganization() {
   }, [])
   const totalUsers = managers.reduce((acc, s) => acc + s.usersCount, 0)
 
-
-
   function addManagerRow(): void {
     setManagers((prev) => [
       ...prev,
@@ -106,36 +104,16 @@ export default function AddOrganization() {
       // Get actor ID from custom session
       const savedSession = localStorage.getItem('user_session')
       let actorId = null
+      let actorName = null
       if (savedSession) {
         try {
           const session = JSON.parse(savedSession)
           actorId = session.user_id
-          
-          // Validate that the user is an administrator
-          if (!actorId) {
-            throw new Error('No user ID found in session')
-          }
-          
-          if (session.role !== 'administrator') {
-            throw new Error(`Only administrators can create organizations. Current role: ${session.role}`)
-          }
-          
-          console.log('✅ Creating organization as administrator:', session.email)
-          
+          actorName = session.name
         } catch (e) {
           console.error('Error parsing session:', e)
-          throw new Error('Invalid session. Please log in as an administrator.')
         }
-      } else {
-        throw new Error('No user session found. Please log in as an administrator.')
       }
-      // Debug logging
-      console.log('🔍 Creating organization with:')
-      console.log('- organizationId:', organizationId)
-      console.log('- actorId (parent_id):', actorId)
-      console.log('- organization.name:', organization.name)
-      console.log('- organization.email:', organization.email)
-      
       const { error: saErr } = await supabase
         .from('users')
         .insert({
@@ -148,15 +126,26 @@ export default function AddOrganization() {
           status: 'active',
           permissions: organization.permissions,
         })
-      if (saErr) {
-        console.error('❌ Database error creating organization:', saErr)
-        throw new Error(`Failed to create organization: ${saErr.message}`)
-      }
+      if (saErr) throw new Error(saErr.message)
       // update organization with password hash
       {
         const orgPlain = organization.password || generateTempPassword()
         const orgHash = await hashPassword(orgPlain)
         await supabase.from('users').update({ password_hash: orgHash }).eq('id', organizationId)
+      }
+
+      // Send welcome email to the new organization
+      try {
+        await sendOrganizationWelcomeNotification({
+          organizationId: organizationId,
+          organizationName: organization.name,
+          organizationEmail: organization.email,
+          createdByUserId: actorId || '',
+          createdByUserName: actorName || 'Administrator'
+        })
+      } catch (notificationError) {
+        console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
+        // Don't throw - organization creation was successful
       }
 
       // 2) Create managers
@@ -174,10 +163,7 @@ export default function AddOrganization() {
             organization_id: organizationId,
             status: 'active',
           })
-        if (subErr) {
-          console.error('❌ Database error creating manager:', subErr)
-          throw new Error(`Failed to create manager "${s.name}": ${subErr.message}`)
-        }
+        if (subErr) throw new Error(subErr.message ?? 'Failed to create manager')
         // update manager with password hash
         {
           const subPlain = s.password || generateTempPassword()
@@ -495,17 +481,14 @@ export default function AddOrganization() {
                   <p className="text-neutral-500">Create Managers and plan your team hierarchy</p>
                 </div>
               </div>
-              <div className="flex space-x-3">
-                <button
-                  onClick={addManagerRow}
-                  className="px-4 py-2 bg-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-colors duration-200 shadow-lg cursor-pointer"
-                >
-                  <i className="fas fa-plus mr-2"></i>
-                  Add Manager
-                </button>
-              </div>
+              <button
+                onClick={addManagerRow}
+                className="px-4 py-2 bg-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-colors duration-200 shadow-lg cursor-pointer"
+              >
+                <i className="fas fa-plus mr-2"></i>
+                Add Manager
+              </button>
             </div>
-
 
             <div className="space-y-6">
               {managers.length === 0 && (
@@ -726,7 +709,6 @@ export default function AddOrganization() {
               </div>
             </div>
 
-
             <div className="flex justify-between">
               <button
                 onClick={() => setStep(3)}
@@ -756,7 +738,6 @@ export default function AddOrganization() {
           </div>
         )}
       </div>
-
     </div>
   )
 

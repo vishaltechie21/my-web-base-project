@@ -105,6 +105,7 @@ export default function GoogleAdsCallback() {
       console.log('Tokens stored successfully - calling backend to fetch account details...');
       
       // Call backend to fetch Google Ads accounts
+     
       try {
         const backendResponse = await fetch(`${API_BASE_URL}/api/google-ads/fetch-accounts`, {
           method: 'POST',

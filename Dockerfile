@@ -46,11 +46,17 @@ COPY package.json package-lock.json* ./
 # Install including devDependencies (tsc, vite) for build
 RUN npm ci --no-audit --no-fund --include=dev || npm ci --no-audit --no-fund
 
+# Install backend dependencies
+COPY custom-backend/package.json custom-backend/package-lock.json* ./custom-backend/
+RUN cd custom-backend && npm ci --no-audit --no-fund
+
 # Copy source
 COPY . .
 
 # Build
 RUN npm run build
+# Build backend
+RUN cd custom-backend && npm run build
 
 # -------- Runtime stage --------
 FROM nginx:1.27-alpine AS runner
