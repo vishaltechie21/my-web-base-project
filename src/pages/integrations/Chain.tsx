@@ -1,141 +1,170 @@
 import { useState, useEffect } from 'react'
 import { useProfile } from '../../hooks/useProfile'
+import { supabase } from '../../../supabase/lib/supabase'
 
-interface ChainConfig {
+interface LeadChainData {
   id: string
-  name: string
-  description: string
-  status: 'active' | 'inactive' | 'draft'
-  steps: ChainStep[]
-  created_at: string
-  updated_at: string
+  createdOn: string
+  chainName: string
+  source: string
+  destination: string
+  noOfLeads: number
+  createdBy: string
+  activeStatus: 'active' | 'inactive'
+  recentLeadDate: string
 }
 
-interface ChainStep {
+interface LeadData {
   id: string
-  step_name: string
-  step_type: 'trigger' | 'action' | 'condition'
-  order: number
-  config: any
+  lead_source: string | null
+  ad_platform: string | null
+  organization_id: string | null
+  created_at: string
+  organization?: {
+    name: string
+  } | null
 }
 
 export default function Chain() {
   const { data: user, loading: profileLoading } = useProfile()
-  const [chains, setChains] = useState<ChainConfig[]>([])
+  const [leadChains, setLeadChains] = useState<LeadChainData[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [showActiveOnly, setShowActiveOnly] = useState(false)
 
   useEffect(() => {
     if (user?.id) {
-      loadChains()
+      loadLeadChains()
     }
   }, [user?.id])
 
-  const loadChains = async () => {
+  const loadLeadChains = async () => {
     try {
       setLoading(true)
       setError(null)
 
-      // Mock data for demonstration
-      const mockChains: ChainConfig[] = [
-        {
-          id: '1',
-          name: 'Lead Qualification Chain',
-          description: 'Automatically qualify leads based on source and behavior',
-          status: 'active',
-          steps: [
-            { id: '1', step_name: 'New Lead Trigger', step_type: 'trigger', order: 1, config: { source: 'website' } },
-            { id: '2', step_name: 'Check Lead Source', step_type: 'condition', order: 2, config: { field: 'source', operator: 'equals', value: 'google_ads' } },
-            { id: '3', step_name: 'Assign to Manager', step_type: 'action', order: 3, config: { action: 'assign', role: 'manager' } }
-          ],
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        },
-        {
-          id: '2',
-          name: 'Follow-up Automation',
-          description: 'Send automated follow-up emails based on lead status',
-          status: 'active',
-          steps: [
-            { id: '4', step_name: 'Lead Status Change', step_type: 'trigger', order: 1, config: { field: 'status', value: 'contacted' } },
-            { id: '5', step_name: 'Send Email', step_type: 'action', order: 2, config: { template: 'follow_up', delay: '24h' } }
-          ],
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        },
-        {
-          id: '3',
-          name: 'High-Value Lead Alert',
-          description: 'Notify managers when high-value leads are created',
-          status: 'draft',
-          steps: [
-            { id: '6', step_name: 'New Lead Trigger', step_type: 'trigger', order: 1, config: { source: 'any' } },
-            { id: '7', step_name: 'Check Lead Value', step_type: 'condition', order: 2, config: { field: 'estimated_value', operator: 'greater_than', value: 10000 } },
-            { id: '8', step_name: 'Send Notification', step_type: 'action', order: 3, config: { notification: 'high_value_lead' } }
-          ],
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }
-      ]
+      // Fetch real leads data from database
+      const { data: leadsData, error: leadsError } = await supabase
+        .from('leads')
+        .select(`
+          id,
+          lead_source,
+          ad_platform,
+          organization_id,
+          created_at,
+          organization:users!leads_organization_id_fkey(name)
+        `)
+        .order('created_at', { ascending: false })
 
-      setChains(mockChains)
+      if (leadsError) {
+        throw leadsError
+      }
+
+      if (!leadsData || leadsData.length === 0) {
+        setLeadChains([])
+        return
+      }
+
+      // Group leads by source/platform to create chain data
+      const chainMap = new Map<string, {
+        leads: any[]
+        organizationName: string
+        organizationId: string
+      }>()
+
+      leadsData.forEach((lead: any) => {
+        const source = lead.ad_platform || lead.lead_source || 'Direct Website'
+        const orgName = lead.organization?.name || 'Unknown Organization'
+        const orgId = lead.organization_id || 'unknown'
+
+        if (!chainMap.has(source)) {
+          chainMap.set(source, {
+            leads: [],
+            organizationName: orgName,
+            organizationId: orgId
+          })
+        }
+
+        chainMap.get(source)!.leads.push(lead)
+      })
+
+      // Transform grouped data into LeadChainData format
+      const chainData: LeadChainData[] = Array.from(chainMap.entries()).map(([source, data], index) => {
+        const sortedLeads = data.leads.sort((a, b) => 
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
+        
+        const oldestLead = sortedLeads[sortedLeads.length - 1]
+        const newestLead = sortedLeads[0]
+
+        return {
+          id: `chain-${index + 1}`,
+          createdOn: oldestLead.created_at.split('T')[0],
+          chainName: `${source} Lead Form`,
+          source: getSourceDisplayName(source),
+          destination: 'CRM Lead Pipeline',
+          noOfLeads: data.leads.length,
+          createdBy: data.organizationName,
+          activeStatus: 'active' as const,
+          recentLeadDate: newestLead.created_at.split('T')[0]
+        }
+      })
+
+      // Sort by number of leads (descending)
+      chainData.sort((a, b) => b.noOfLeads - a.noOfLeads)
+
+      setLeadChains(chainData)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load chains')
+      setError(err instanceof Error ? err.message : 'Failed to load lead chains')
     } finally {
       setLoading(false)
     }
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'active':
-        return 'text-success bg-success-light'
-      case 'inactive':
-        return 'text-error bg-error-light'
-      case 'draft':
-        return 'text-warning bg-warning-light'
-      default:
-        return 'text-neutral-500 bg-neutral-100'
+  const getSourceDisplayName = (source: string): string => {
+    const sourceMap: Record<string, string> = {
+      'google_ads': 'Google Ads',
+      'meta_ads': 'Meta (Facebook, Instagram)',
+      'linkedin_ads': 'LinkedIn Ads',
+      'twitter_ads': 'Twitter/X Ads',  
+      'website': 'Direct Website Traffic',
+      'email': 'Email Marketing',
+      'organic': 'Organic Search'
+    }
+
+    return sourceMap[source.toLowerCase()] || source
+  }
+
+  const getStatusColor = (status: 'active' | 'inactive') => {
+    return status === 'active' 
+      ? 'text-success bg-success-light' 
+      : 'text-error bg-error-light'
+  }
+
+  const getStatusIcon = (status: 'active' | 'inactive') => {
+    return status === 'active' 
+      ? 'fas fa-check-circle' 
+      : 'fas fa-times-circle'
+  }
+
+  const getSourceIcon = (source: string) => {
+    if (source.toLowerCase().includes('meta') || source.toLowerCase().includes('facebook') || source.toLowerCase().includes('instagram')) {
+      return 'fas fa-facebook'
+    } else if (source.toLowerCase().includes('google')) {
+      return 'fas fa-google'
+    } else if (source.toLowerCase().includes('linkedin')) {
+      return 'fas fa-linkedin'
+    } else if (source.toLowerCase().includes('twitter') || source.toLowerCase().includes('x')) {
+      return 'fas fa-twitter'
     }
   }
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'active':
-        return 'fas fa-play-circle'
-      case 'inactive':
-        return 'fas fa-pause-circle'
-      case 'draft':
-        return 'fas fa-edit'
-      default:
-        return 'fas fa-question-circle'
-    }
-  }
+  const filteredChains = showActiveOnly 
+    ? leadChains.filter(chain => chain.activeStatus === 'active')
+    : leadChains
 
-  const getStepIcon = (stepType: string) => {
-    switch (stepType) {
-      case 'trigger':
-        return 'fas fa-bolt'
-      case 'action':
-        return 'fas fa-cog'
-      case 'condition':
-        return 'fas fa-question-circle'
-      default:
-        return 'fas fa-circle'
-    }
-  }
-
-  const getStepColor = (stepType: string) => {
-    switch (stepType) {
-      case 'trigger':
-        return 'text-primary'
-      case 'action':
-        return 'text-success'
-      case 'condition':
-        return 'text-warning'
-      default:
-        return 'text-neutral-500'
-    }
+  const toggleActiveFilter = () => {
+    setShowActiveOnly(!showActiveOnly)
   }
 
   if (profileLoading || loading) {
@@ -152,7 +181,7 @@ export default function Chain() {
         <div className="flex items-center">
           <i className="fas fa-exclamation-triangle text-error text-xl mr-3"></i>
           <div>
-            <h3 className="text-lg font-semibold text-error-dark mb-1">Error Loading Chains</h3>
+            <h3 className="text-lg font-semibold text-error-dark mb-1">Error Loading Lead Chains</h3>
             <p className="text-error">{error}</p>
           </div>
         </div>
@@ -161,100 +190,139 @@ export default function Chain() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="w-full px-2 sm:px-4 lg:px-6 py-4">
       {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center mb-4">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-link text-white text-xl"></i>
+      <div className="mb-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-link text-white text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-neutral-800 mb-1">Lead Chain Data</h1>
+              <p className="text-neutral-600 text-sm">
+                Track and manage your lead generation chains
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Automation Chains</h1>
-            <p className="text-neutral-600 text-lg">
-              Create and manage automated workflows for your business processes
+          
+          {/* Active/Inactive Toggle */}
+          <button
+            onClick={toggleActiveFilter}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors duration-200 ${
+              showActiveOnly 
+                ? 'bg-success text-white hover:bg-success' 
+                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+            }`}
+          >
+            <i className={`fas ${showActiveOnly ? 'fa-check-circle' : 'fa-filter'} mr-2`}></i>
+            {showActiveOnly ? 'Show All' : 'Active Only'}
+          </button>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-lg shadow-lg border overflow-hidden w-full">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-neutral-50">
+              <tr>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                  Created On
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                  Chain Name
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                  Source
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                  Destination
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                  No. of Leads
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                  Created By
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                  Recent Lead Date
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-200">
+              {filteredChains.map((chain) => (
+                <tr key={chain.id} className="hover:bg-neutral-50 transition-colors duration-150">
+                  <td className="px-3 py-3 text-sm text-neutral-700">
+                    <div className="flex items-center">
+                      <i className="fas fa-calendar text-neutral-400 mr-2"></i>
+                      {new Date(chain.createdOn).toLocaleDateString()}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-sm text-neutral-800 font-medium">
+                    {chain.chainName}
+                  </td>
+                  <td className="px-3 py-3 text-sm text-neutral-700">
+                    <div className="flex items-center">
+                      <i className={`${getSourceIcon(chain.source)} text-primary mr-2`}></i>
+                      {chain.source}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-sm text-neutral-700">
+                    <div className="flex items-center">
+                      <i className="fas fa-arrow-right text-neutral-400 mr-2"></i>
+                      {chain.destination}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-sm text-neutral-700">
+                    <div className="flex items-center">
+                      <i className="fas fa-users text-info mr-2"></i>
+                      <span className="font-semibold text-primary">{chain.noOfLeads}</span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-sm text-neutral-700">
+                    <div className="flex items-center">
+                      <i className="fas fa-building text-neutral-400 mr-2"></i>
+                      {chain.createdBy}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-sm">
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(chain.activeStatus)}`}>
+                      <i className={`${getStatusIcon(chain.activeStatus)} mr-1`}></i>
+                      {chain.activeStatus.charAt(0).toUpperCase() + chain.activeStatus.slice(1)}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3 text-sm text-neutral-700">
+                    <div className="flex items-center">
+                      <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                      {new Date(chain.recentLeadDate).toLocaleDateString()}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Empty State */}
+        {filteredChains.length === 0 && (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <i className="fas fa-search text-neutral-400 text-2xl"></i>
+            </div>
+            <h3 className="text-lg font-semibold text-neutral-700 mb-2">No Lead Chains Found</h3>
+            <p className="text-neutral-500">
+              {showActiveOnly 
+                ? 'No active lead chains available.' 
+                : 'No lead chains have been created yet.'}
             </p>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Chain Cards */}
-      <div className="space-y-6">
-        {chains.map((chain) => (
-          <div key={chain.id} className="bg-white rounded-lg shadow-lg border p-6 hover:shadow-xl transition-shadow duration-200">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex-1">
-                <div className="flex items-center mb-2">
-                  <h3 className="text-xl font-semibold text-neutral-800 mr-3">{chain.name}</h3>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(chain.status)}`}>
-                    <i className={`${getStatusIcon(chain.status)} mr-1`}></i>
-                    {chain.status.charAt(0).toUpperCase() + chain.status.slice(1)}
-                  </span>
-                </div>
-                <p className="text-neutral-600 mb-4">{chain.description}</p>
-                
-                {/* Chain Steps */}
-                <div className="space-y-2">
-                  <h4 className="text-sm font-semibold text-neutral-700 mb-2">Workflow Steps:</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {chain.steps.map((step, index) => (
-                      <div key={step.id} className="flex items-center bg-neutral-50 rounded-lg px-3 py-2 text-sm">
-                        <i className={`${getStepIcon(step.step_type)} ${getStepColor(step.step_type)} mr-2`}></i>
-                        <span className="text-neutral-700">{step.step_name}</span>
-                        {index < chain.steps.length - 1 && (
-                          <i className="fas fa-arrow-right text-neutral-400 ml-2"></i>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-4 border-t border-neutral-200">
-              <div className="flex items-center text-sm text-neutral-500">
-                <i className="fas fa-calendar mr-2"></i>
-                <span>Created: {new Date(chain.created_at).toLocaleDateString()}</span>
-                <span className="mx-2">•</span>
-                <i className="fas fa-sync mr-2"></i>
-                <span>Updated: {new Date(chain.updated_at).toLocaleDateString()}</span>
-              </div>
-              
-              <div className="flex space-x-2">
-                <button className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-dark transition-colors duration-200">
-                  <i className="fas fa-edit mr-2"></i>
-                  Edit
-                </button>
-                <button className="bg-neutral-100 text-neutral-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-neutral-200 transition-colors duration-200">
-                  <i className="fas fa-copy mr-2"></i>
-                  Duplicate
-                </button>
-                <button className="bg-neutral-100 text-neutral-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-neutral-200 transition-colors duration-200">
-                  <i className="fas fa-chart-line mr-2"></i>
-                  Analytics
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Add New Chain */}
-      <div className="mt-8">
-        <div className="bg-white rounded-lg shadow-lg border p-6">
-          <div className="text-center">
-            <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <i className="fas fa-plus text-primary text-2xl"></i>
-            </div>
-            <h3 className="text-xl font-semibold text-neutral-800 mb-2">Create New Automation Chain</h3>
-            <p className="text-neutral-600 mb-6">Build custom workflows to automate your business processes</p>
-            <button className="bg-primary text-white px-6 py-3 rounded-lg font-medium hover:bg-primary-dark transition-colors duration-200">
-              <i className="fas fa-plus mr-2"></i>
-              Create Chain
-            </button>
-          </div>
-        </div>
-      </div>
     </div>
   )
 }
-

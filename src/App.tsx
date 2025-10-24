@@ -24,7 +24,6 @@ import Managers from './pages/user-management/Managers'
 import Agents from './pages/user-management/Users'
 import MyTeam from './pages/manager/MyTeam'
 import Integrations from './pages/integrations/Integrations'
-import Integration from './pages/integrations/Integration'
 import Chain from './pages/integrations/Chain'
 import ProfileSettings from './pages/profile/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
@@ -84,11 +83,6 @@ export default function App() {
                 <Route path="/integrations" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <Integrations />
-                  </RoleGuard>
-                } />
-                <Route path="/integrations/integration" element={
-                  <RoleGuard allowedRoles={['organization']}>
-                    <Integration />
                   </RoleGuard>
                 } />
                 <Route path="/integrations/chain" element={
