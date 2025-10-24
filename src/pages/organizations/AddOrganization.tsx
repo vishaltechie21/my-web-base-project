@@ -4,6 +4,7 @@ import { hashPassword, generateTempPassword } from '../../utils/hash'
 import type { Database } from '../../../supabase/types/database.types'
 import type { OrganizationPermission } from '../../types/user'
 import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import { sendUserCreationNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
 
 type OrganizationForm = {
   name: string
@@ -103,10 +104,12 @@ export default function AddOrganization() {
       // Get actor ID from custom session
       const savedSession = localStorage.getItem('user_session')
       let actorId = null
+      let actorName = null
       if (savedSession) {
         try {
           const session = JSON.parse(savedSession)
           actorId = session.user_id
+          actorName = session.name
         } catch (e) {
           console.error('Error parsing session:', e)
         }
@@ -129,6 +132,20 @@ export default function AddOrganization() {
         const orgPlain = organization.password || generateTempPassword()
         const orgHash = await hashPassword(orgPlain)
         await supabase.from('users').update({ password_hash: orgHash }).eq('id', organizationId)
+      }
+
+      // Send welcome email to the new organization
+      try {
+        await sendOrganizationWelcomeNotification({
+          organizationId: organizationId,
+          organizationName: organization.name,
+          organizationEmail: organization.email,
+          createdByUserId: actorId || '',
+          createdByUserName: actorName || 'Administrator'
+        })
+      } catch (notificationError) {
+        console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
+        // Don't throw - organization creation was successful
       }
 
       // 2) Create managers

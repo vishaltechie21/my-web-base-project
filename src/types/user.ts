@@ -21,6 +21,8 @@ export interface CrmUserProfile {
   organization_token: string | null
   organization_token_inherited?: string | null
   status: 'active' | 'inactive' | 'suspended'
+  phone?: string | null
+  is_available_for_calls?: boolean
   created_at: string
   updated_at: string
 }

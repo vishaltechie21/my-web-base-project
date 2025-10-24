@@ -170,7 +170,17 @@ export class TataTeleService {
    */
   static async initiateOutboundCall(request: CallInitiationRequest): Promise<CallInitiationResponse> {
     try {
+      console.log('🚀 [TataTeleService] initiateOutboundCall called with:', {
+        organizationToken: request.organizationToken,
+        phoneNumber: request.phoneNumber,
+        agentId: request.agentId,
+        leadId: request.leadId,
+        campaignId: request.campaignId,
+        campaignName: request.campaignName
+      });
+
       // Get organization by token
+      console.log('🔍 [TataTeleService] Looking up organization by token:', request.organizationToken);
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
@@ -179,6 +189,7 @@ export class TataTeleService {
         .single();
 
       if (orgError || !organization) {
+        console.error('❌ [TataTeleService] Organization not found:', orgError);
         return {
           success: false,
           callId: '',
@@ -187,9 +198,13 @@ export class TataTeleService {
         };
       }
 
+      console.log('✅ [TataTeleService] Found organization:', organization);
+
       // Get Tata Tele configuration
+      console.log('🔍 [TataTeleService] Fetching Tata Tele config for organization:', organization.id);
       const config = await this.getOrganizationConfig(organization.id);
       if (!config) {
+        console.error('❌ [TataTeleService] Tata Tele configuration not found');
         return {
           success: false,
           callId: '',
@@ -198,7 +213,15 @@ export class TataTeleService {
         };
       }
 
+      console.log('✅ [TataTeleService] Found Tata Tele config:', {
+        smartflo_api_key: config.smartflo_api_key?.substring(0, 20) + '...',
+        smartflo_account_id: config.smartflo_account_id,
+        smartflo_phone_number: config.smartflo_phone_number,
+        is_active: config.is_active
+      });
+
       // Get agent details
+      console.log('🔍 [TataTeleService] Fetching agent details:', request.agentId);
       const { data: agentData, error: agentError } = await supabase
         .from('users')
         .select('id, name, phone, is_available_for_calls, current_call_id')
@@ -206,6 +229,7 @@ export class TataTeleService {
         .single();
 
       if (agentError || !agentData) {
+        console.error('❌ [TataTeleService] Agent not found:', agentError);
         return {
           success: false,
           callId: '',
@@ -214,7 +238,19 @@ export class TataTeleService {
         };
       }
 
+      console.log('✅ [TataTeleService] Found agent:', {
+        id: agentData.id,
+        name: agentData.name,
+        phone: agentData.phone,
+        is_available_for_calls: agentData.is_available_for_calls,
+        current_call_id: agentData.current_call_id
+      });
+
       if (!agentData.is_available_for_calls || agentData.current_call_id) {
+        console.error('❌ [TataTeleService] Agent not available:', {
+          is_available_for_calls: agentData.is_available_for_calls,
+          current_call_id: agentData.current_call_id
+        });
         return {
           success: false,
           callId: '',
@@ -225,6 +261,7 @@ export class TataTeleService {
 
       // Generate unique call ID
       const callId = `tt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      console.log('🆔 [TataTeleService] Generated call ID:', callId);
 
       // Prepare Tata Tele API request
       const tataTeleRequest = {
@@ -239,8 +276,30 @@ export class TataTeleService {
         campaign_name: request.campaignName || ''
       };
 
+      console.log('📡 [TataTeleService] Prepared Tata Tele request:', {
+        api_key: config.smartflo_api_key?.substring(0, 20) + '...',
+        api_secret: config.smartflo_api_secret ? '***' : 'missing',
+        account_id: config.smartflo_account_id,
+        from_number: config.smartflo_phone_number,
+        to_number: request.phoneNumber,
+        agent_number: agentData.phone,
+        call_id: callId,
+        campaign_id: request.campaignId || '',
+        campaign_name: request.campaignName || ''
+      });
+
       // Make API call to Tata Tele Click to Call
-      const response = await fetch('https://cloudphone.tatateleservices.com/api/v1/click-to-call', {
+      const tataTeleUrl = 'https://cloudphone.tatateleservices.com/api/v1/click-to-call';
+      console.log('🌐 [TataTeleService] Making request to Tata Tele API:', {
+        url: tataTeleUrl,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${config.smartflo_api_key?.substring(0, 20)}...`
+        }
+      });
+
+      const response = await fetch(tataTeleUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -249,8 +308,15 @@ export class TataTeleService {
         body: JSON.stringify(tataTeleRequest)
       });
 
+      console.log('📥 [TataTeleService] Received response from Tata Tele:', {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+      });
+
       if (!response.ok) {
         const errorData = await response.json();
+        console.error('❌ [TataTeleService] Tata Tele API error:', errorData);
         return {
           success: false,
           callId: '',
@@ -260,8 +326,10 @@ export class TataTeleService {
       }
 
       const responseData = await response.json();
+      console.log('✅ [TataTeleService] Tata Tele API success response:', responseData);
 
       // Update agent's current call
+      console.log('👤 [TataTeleService] Updating agent current call:', agentData.id);
       await supabase
         .from('users')
         .update({ 
@@ -271,7 +339,8 @@ export class TataTeleService {
         .eq('id', request.agentId);
 
       // Create call log entry
-      await supabase
+      console.log('📝 [TataTeleService] Creating call log entry');
+      const { data: callLog, error: callLogError } = await supabase
         .from('call_logs')
         .insert({
           organization_id: organization.id,
@@ -284,15 +353,24 @@ export class TataTeleService {
           call_status: 'initiated',
           call_start_time: new Date().toISOString(),
           call_duration: 0
-        });
+        })
+        .select()
+        .single();
 
+      if (callLogError) {
+        console.error('❌ [TataTeleService] Failed to create call log:', callLogError);
+      } else {
+        console.log('✅ [TataTeleService] Created call log:', callLog);
+      }
+
+      console.log('🎉 [TataTeleService] Call initiated successfully!');
       return {
         success: true,
         callId: callId,
         message: 'Call initiated successfully'
       };
     } catch (error) {
-      console.error('Error in initiateOutboundCall:', error);
+      console.error('💥 [TataTeleService] Error in initiateOutboundCall:', error);
       return {
         success: false,
         callId: '',
@@ -486,9 +564,16 @@ export class TataTeleService {
     apiKey: string;
     apiSecret: string;
     accountId: string;
+    phoneNumber: string;
   }): Promise<{ success: boolean; message: string }> {
     try {
       console.log('🔍 Testing Tata Tele connection...');
+      console.log('📋 Test parameters:', {
+        organizationToken: params.organizationToken,
+        apiKey: params.apiKey?.substring(0, 20) + '...',
+        apiSecret: params.apiSecret ? '***' : 'missing',
+        accountId: params.accountId
+      });
 
       // Test the API credentials by making a simple API call
       const response = await fetch('https://api-smartflo.tatateleservices.com/v1/click_to_call_support', {
@@ -497,31 +582,36 @@ export class TataTeleService {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          customer_number: '919876543210', // Test number
+          customer_number: params.phoneNumber,
           api_key: params.apiKey,
           async: 1
         })
       });
 
       if (response.ok) {
-        console.log('✅ Tata Tele connection test successful');
+        const data = await response.json();
+        console.log('✅ Tata Tele connection test successful:', data);
         return {
           success: true,
           message: 'Tata Tele API credentials are valid'
         };
       } else {
-        const errorData = await response.json();
-        console.log('❌ Tata Tele connection test failed:', errorData);
+        const errorData = await response.json().catch(() => ({ message: 'Unknown error' }));
+        console.log('❌ Tata Tele connection test failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: errorData
+        });
         return {
           success: false,
-          message: `API test failed: ${errorData.message || 'Invalid credentials'}`
+          message: `API test failed: ${errorData.message || response.statusText || 'Invalid credentials'}`
         };
       }
     } catch (error) {
       console.error('❌ Tata Tele connection test error:', error);
       return {
         success: false,
-        message: 'Failed to connect to Tata Tele API'
+        message: `Failed to connect to Tata Tele API: ${error instanceof Error ? error.message : 'Unknown error'}`
       };
     }
   }

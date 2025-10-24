@@ -47,6 +47,40 @@ export interface AdPlatformSyncData {
   leadCount: number
 }
 
+export interface UserCreationData {
+  userId: string
+  userName: string
+  userEmail: string
+  userRole: string
+  organizationId: string
+  organizationName?: string
+  createdByUserId: string
+  createdByUserName: string
+  parentId?: string
+  parentName?: string
+}
+
+export interface UserApprovalData {
+  userId: string
+  userName: string
+  userEmail: string
+  userRole: string
+  organizationId: string
+  organizationName?: string
+  approvedByUserId: string
+  approvedByUserName: string
+  previousStatus: string
+  newStatus: string
+}
+
+export interface OrganizationWelcomeData {
+  organizationId: string
+  organizationName: string
+  organizationEmail: string
+  createdByUserId: string
+  createdByUserName: string
+}
+
 // ============================================================================
 // LEAD ASSIGNMENT NOTIFICATIONS
 // ============================================================================
@@ -62,7 +96,7 @@ export async function notifyLeadAssignment(assignmentData: LeadAssignmentData): 
       body: `You have been assigned a new lead: ${assignmentData.leadName}`,
       type: 'lead_assigned',
       priority: 'normal',
-      channels: ['in_app', 'push'],
+      channels: ['in_app', 'push', 'email'],
       lead_id: assignmentData.leadId,
       organization_id: assignmentData.organizationId,
       action_type: 'lead_assigned',
@@ -96,7 +130,7 @@ export async function notifyOrganizationLeadAssignment(assignmentData: LeadAssig
       body: `Lead "${assignmentData.leadName}" has been assigned to ${assignmentData.assignedToUserName} (${assignmentData.assignedToUserRole})`,
       type: 'lead_assigned',
       priority: 'normal',
-      channels: ['in_app'],
+      channels: ['in_app', 'email'],
       lead_id: assignmentData.leadId,
       organization_id: assignmentData.organizationId,
       action_type: 'lead_assigned',
@@ -147,7 +181,7 @@ export async function notifyNewLeadToOrganization(leadData: NewLeadData): Promis
       body: `You have received a new lead: ${leadData.leadName} from ${leadData.leadSource}`,
       type: 'lead_created',
       priority: 'normal',
-      channels: ['in_app', 'push'],
+      channels: ['in_app', 'push', 'email'],
       lead_id: leadData.leadId,
       organization_id: leadData.organizationId,
       action_type: 'lead_created',
@@ -183,7 +217,7 @@ export async function notifyBulkLeadImport(importData: BulkImportData): Promise<
       body: `Successfully imported ${importData.leadCount} leads into your CRM`,
       type: 'lead_created',
       priority: 'normal',
-      channels: ['in_app', 'push'],
+      channels: ['in_app', 'push', 'email'],
       organization_id: importData.organizationId,
       action_type: 'bulk_import',
       metadata: {
@@ -212,7 +246,7 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncData): Pr
       body: `Successfully synced ${syncData.leadCount} leads from ${syncData.platform}`,
       type: 'integration_sync',
       priority: 'normal',
-      channels: ['in_app', 'push'],
+      channels: ['in_app', 'push', 'email'],
       organization_id: syncData.organizationId,
       action_type: 'ad_platform_sync',
       metadata: {
@@ -228,6 +262,113 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncData): Pr
   } catch (error) {
     console.error('❌ Failed to send ad platform sync notification:', error)
     // Don't throw error to avoid breaking the sync flow
+  }
+}
+
+// ============================================================================
+// USER MANAGEMENT NOTIFICATIONS
+// ============================================================================
+
+/**
+ * Send notification to organization when a new user is created
+ */
+export async function notifyUserCreation(userData: UserCreationData): Promise<void> {
+  try {
+    const notificationRequest: CreateNotificationRequest = {
+      user_id: userData.organizationId,
+      title: 'New User Created',
+      body: `A new ${userData.userRole} "${userData.userName}" has been created in your organization`,
+      type: 'user_created',
+      priority: 'normal',
+      channels: ['in_app', 'push', 'email'],
+      organization_id: userData.organizationId,
+      action_type: 'user_created',
+      metadata: {
+        user_name: userData.userName,
+        user_email: userData.userEmail,
+        user_role: userData.userRole,
+        user_id: userData.userId,
+        created_by: userData.createdByUserName,
+        created_by_id: userData.createdByUserId,
+        parent_name: userData.parentName,
+        parent_id: userData.parentId,
+        organization_name: userData.organizationName,
+        creation_timestamp: new Date().toISOString()
+      }
+    }
+
+    await NotificationService.createNotification(notificationRequest)
+    console.log(`✅ User creation notification sent to organization: ${userData.organizationName || userData.organizationId}`)
+  } catch (error) {
+    console.error('❌ Failed to send user creation notification:', error)
+    // Don't throw error to avoid breaking the user creation flow
+  }
+}
+
+/**
+ * Send notification to organization when a user is approved/activated
+ */
+export async function notifyUserApproval(approvalData: UserApprovalData): Promise<void> {
+  try {
+    const notificationRequest: CreateNotificationRequest = {
+      user_id: approvalData.organizationId,
+      title: 'User Approved',
+      body: `${approvalData.userRole} "${approvalData.userName}" has been approved and can now access the system`,
+      type: 'user_approved',
+      priority: 'normal',
+      channels: ['in_app', 'push', 'email'],
+      organization_id: approvalData.organizationId,
+      action_type: 'user_approved',
+      metadata: {
+        user_name: approvalData.userName,
+        user_email: approvalData.userEmail,
+        user_role: approvalData.userRole,
+        user_id: approvalData.userId,
+        approved_by: approvalData.approvedByUserName,
+        approved_by_id: approvalData.approvedByUserId,
+        previous_status: approvalData.previousStatus,
+        new_status: approvalData.newStatus,
+        organization_name: approvalData.organizationName,
+        approval_timestamp: new Date().toISOString()
+      }
+    }
+
+    await NotificationService.createNotification(notificationRequest)
+    console.log(`✅ User approval notification sent to organization: ${approvalData.organizationName || approvalData.organizationId}`)
+  } catch (error) {
+    console.error('❌ Failed to send user approval notification:', error)
+    // Don't throw error to avoid breaking the user approval flow
+  }
+}
+
+/**
+ * Send notification to the user themselves when they are created
+ */
+export async function notifyNewUserWelcome(userData: UserCreationData): Promise<void> {
+  try {
+    const notificationRequest: CreateNotificationRequest = {
+      user_id: userData.userId,
+      title: 'Welcome to RushClick CRM',
+      body: `Welcome ${userData.userName}! Your ${userData.userRole} account has been created successfully.`,
+      type: 'user_created',
+      priority: 'normal',
+      channels: ['in_app', 'email'], // No push notification for new users
+      organization_id: userData.organizationId,
+      action_type: 'user_welcome',
+      metadata: {
+        user_name: userData.userName,
+        user_role: userData.userRole,
+        organization_name: userData.organizationName,
+        parent_name: userData.parentName,
+        welcome_timestamp: new Date().toISOString()
+      }
+    }
+
+    await NotificationService.createNotification(notificationRequest)
+    console.log(`✅ Welcome notification sent to new user: ${userData.userName}`)
+  } catch (error) {
+    console.error('❌ Failed to send welcome notification:', error)
+    // Don't throw error to avoid breaking the user creation flow
   }
 }
 
@@ -254,4 +395,63 @@ export async function sendBulkImportNotification(importData: BulkImportData): Pr
  */
 export async function sendAdPlatformSyncNotification(syncData: AdPlatformSyncData): Promise<void> {
   await notifyAdPlatformLeadSync(syncData)
+}
+
+/**
+ * Send notification for user creation (convenience function)
+ */
+export async function sendUserCreationNotification(userData: UserCreationData): Promise<void> {
+  await Promise.all([
+    notifyUserCreation(userData),
+    notifyNewUserWelcome(userData)
+  ])
+}
+
+/**
+ * Send notification for user approval (convenience function)
+ */
+export async function sendUserApprovalNotification(approvalData: UserApprovalData): Promise<void> {
+  await notifyUserApproval(approvalData)
+}
+
+// ============================================================================
+// ORGANIZATION WELCOME NOTIFICATIONS
+// ============================================================================
+
+/**
+ * Send welcome notification to new organization
+ */
+export async function notifyOrganizationWelcome(welcomeData: OrganizationWelcomeData): Promise<void> {
+  try {
+    const notificationRequest: CreateNotificationRequest = {
+      user_id: welcomeData.organizationId,
+      title: 'Welcome to RushClick CRM',
+      body: `Welcome ${welcomeData.organizationName}! Your organization account has been created successfully.`,
+      type: 'user_created',
+      priority: 'normal',
+      channels: ['in_app', 'email'],
+      organization_id: welcomeData.organizationId,
+      action_type: 'organization_welcome',
+      metadata: {
+        organization_name: welcomeData.organizationName,
+        organization_email: welcomeData.organizationEmail,
+        created_by: welcomeData.createdByUserName,
+        created_by_id: welcomeData.createdByUserId,
+        welcome_timestamp: new Date().toISOString()
+      }
+    }
+
+    await NotificationService.createNotification(notificationRequest)
+    console.log(`✅ Organization welcome notification sent to: ${welcomeData.organizationName}`)
+  } catch (error) {
+    console.error('❌ Failed to send organization welcome notification:', error)
+    // Don't throw error to avoid breaking the organization creation flow
+  }
+}
+
+/**
+ * Send welcome notification for organization creation (convenience function)
+ */
+export async function sendOrganizationWelcomeNotification(welcomeData: OrganizationWelcomeData): Promise<void> {
+  await notifyOrganizationWelcome(welcomeData)
 }
