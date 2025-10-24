@@ -1,0 +1,618 @@
+// Tata Tele Smartflo Service
+// This service handles API calls and webhook processing for Tata Tele Smartflo integration
+
+import { supabase } from '../config/database.js';
+import { 
+  TataTeleConfig, 
+  TataTeleCall, 
+  TataTeleWebhookPayload, 
+  CallInitiationRequest, 
+  CallInitiationResponse,
+  CallLog,
+  AgentAvailability,
+  CallRoutingRequest,
+  CallRoutingResponse
+} from '../types/tataTele.js';
+
+export class TataTeleService {
+  
+  /**
+   * Get Tata Tele configuration for an organization
+   */
+  static async getOrganizationConfig(organizationId: string): Promise<TataTeleConfig | null> {
+    try {
+      const { data, error } = await supabase
+        .from('organization_tata_tele_config')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .eq('is_active', true)
+        .single();
+
+      if (error) {
+        console.error('Error fetching Tata Tele config:', error);
+        return null;
+      }
+
+      return data;
+    } catch (error) {
+      console.error('Error in getOrganizationConfig:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Get available agents for call routing
+   */
+  static async getAvailableAgents(organizationId: string): Promise<AgentAvailability[]> {
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('id, name, phone, is_available_for_calls, last_seen, current_call_id')
+        .eq('organization_id', organizationId)
+        .eq('role', 'agent')
+        .eq('is_available_for_calls', true)
+        .is('current_call_id', null)
+        .order('last_seen', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching available agents:', error);
+        return [];
+      }
+
+      return data?.map(agent => ({
+        agent_id: agent.id,
+        agent_name: agent.name,
+        agent_phone: agent.phone,
+        is_available: agent.is_available_for_calls,
+        last_seen: agent.last_seen,
+        current_call_id: agent.current_call_id
+      })) || [];
+    } catch (error) {
+      console.error('Error in getAvailableAgents:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Assign call to an available agent
+   */
+  static async assignCallToAgent(organizationId: string, callId: string): Promise<CallRoutingResponse> {
+    try {
+      const availableAgents = await this.getAvailableAgents(organizationId);
+      
+      if (availableAgents.length === 0) {
+        return {
+          success: false,
+          agentId: null,
+          agentName: null,
+          agentNumber: null,
+          message: 'No available agents found',
+          error: 'NO_AVAILABLE_AGENTS'
+        };
+      }
+
+      // Get the most recently active agent
+      const selectedAgent = availableAgents[0];
+      
+      if (!selectedAgent) {
+        return {
+          success: false,
+          agentId: null,
+          agentName: null,
+          agentNumber: null,
+          message: 'No available agents found',
+          error: 'NO_AVAILABLE_AGENTS'
+        };
+      }
+      
+      // Update agent's current call
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({ 
+          current_call_id: callId,
+          last_seen: new Date().toISOString()
+        })
+        .eq('id', selectedAgent.agent_id);
+
+      if (updateError) {
+        console.error('Error updating agent call assignment:', updateError);
+        return {
+          success: false,
+          agentId: null,
+          agentName: null,
+          agentNumber: null,
+          message: 'Failed to assign call to agent',
+          error: 'AGENT_UPDATE_FAILED'
+        };
+      }
+
+      // Get agent details
+      const { data: agentData, error: agentError } = await supabase
+        .from('users')
+        .select('name, phone')
+        .eq('id', selectedAgent.agent_id)
+        .single();
+
+      if (agentError) {
+        console.error('Error fetching agent details:', agentError);
+        return {
+          success: false,
+          agentId: null,
+          agentName: null,
+          agentNumber: null,
+          message: 'Failed to get agent details',
+          error: 'AGENT_DETAILS_FAILED'
+        };
+      }
+
+      return {
+        success: true,
+        agentId: selectedAgent.agent_id,
+        agentName: agentData.name,
+        agentNumber: agentData.phone,
+        message: 'Call assigned successfully'
+      };
+    } catch (error) {
+      console.error('Error in assignCallToAgent:', error);
+      return {
+        success: false,
+        agentId: null,
+        agentName: null,
+        agentNumber: null,
+        message: 'Internal server error',
+        error: 'INTERNAL_ERROR'
+      };
+    }
+  }
+
+  /**
+   * Initiate outbound call using Tata Tele Click to Call API
+   */
+  static async initiateOutboundCall(request: CallInitiationRequest): Promise<CallInitiationResponse> {
+    try {
+      console.log('🚀 [TataTeleService] initiateOutboundCall called with:', {
+        organizationToken: request.organizationToken,
+        phoneNumber: request.phoneNumber,
+        agentId: request.agentId,
+        leadId: request.leadId,
+        campaignId: request.campaignId,
+        campaignName: request.campaignName
+      });
+
+      // Get organization by token
+      console.log('🔍 [TataTeleService] Looking up organization by token:', request.organizationToken);
+      const { data: organization, error: orgError } = await supabase
+        .from('users')
+        .select('id, name, role')
+        .eq('organization_token', request.organizationToken)
+        .eq('role', 'organization')
+        .single();
+
+      if (orgError || !organization) {
+        console.error('❌ [TataTeleService] Organization not found:', orgError);
+        return {
+          success: false,
+          callId: '',
+          message: 'Organization not found',
+          error: 'ORGANIZATION_NOT_FOUND'
+        };
+      }
+
+      console.log('✅ [TataTeleService] Found organization:', organization);
+
+      // Get Tata Tele configuration
+      console.log('🔍 [TataTeleService] Fetching Tata Tele config for organization:', organization.id);
+      const config = await this.getOrganizationConfig(organization.id);
+      if (!config) {
+        console.error('❌ [TataTeleService] Tata Tele configuration not found');
+        return {
+          success: false,
+          callId: '',
+          message: 'Tata Tele configuration not found',
+          error: 'CONFIG_NOT_FOUND'
+        };
+      }
+
+      console.log('✅ [TataTeleService] Found Tata Tele config:', {
+        smartflo_api_key: config.smartflo_api_key?.substring(0, 20) + '...',
+        smartflo_account_id: config.smartflo_account_id,
+        smartflo_phone_number: config.smartflo_phone_number,
+        is_active: config.is_active
+      });
+
+      // Get agent details
+      console.log('🔍 [TataTeleService] Fetching agent details:', request.agentId);
+      const { data: agentData, error: agentError } = await supabase
+        .from('users')
+        .select('id, name, phone, is_available_for_calls, current_call_id')
+        .eq('id', request.agentId)
+        .single();
+
+      if (agentError || !agentData) {
+        console.error('❌ [TataTeleService] Agent not found:', agentError);
+        return {
+          success: false,
+          callId: '',
+          message: 'Agent not found',
+          error: 'AGENT_NOT_FOUND'
+        };
+      }
+
+      console.log('✅ [TataTeleService] Found agent:', {
+        id: agentData.id,
+        name: agentData.name,
+        phone: agentData.phone,
+        is_available_for_calls: agentData.is_available_for_calls,
+        current_call_id: agentData.current_call_id
+      });
+
+      if (!agentData.is_available_for_calls || agentData.current_call_id) {
+        console.error('❌ [TataTeleService] Agent not available:', {
+          is_available_for_calls: agentData.is_available_for_calls,
+          current_call_id: agentData.current_call_id
+        });
+        return {
+          success: false,
+          callId: '',
+          message: 'Agent is not available for calls',
+          error: 'AGENT_NOT_AVAILABLE'
+        };
+      }
+
+      // Generate unique call ID
+      const callId = `tt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      console.log('🆔 [TataTeleService] Generated call ID:', callId);
+
+      // Prepare Tata Tele API request
+      const tataTeleRequest = {
+        api_key: config.smartflo_api_key,
+        api_secret: config.smartflo_api_secret,
+        account_id: config.smartflo_account_id,
+        from_number: config.smartflo_phone_number,
+        to_number: request.phoneNumber,
+        agent_number: agentData.phone,
+        call_id: callId,
+        campaign_id: request.campaignId || '',
+        campaign_name: request.campaignName || ''
+      };
+
+      console.log('📡 [TataTeleService] Prepared Tata Tele request:', {
+        api_key: config.smartflo_api_key?.substring(0, 20) + '...',
+        api_secret: config.smartflo_api_secret ? '***' : 'missing',
+        account_id: config.smartflo_account_id,
+        from_number: config.smartflo_phone_number,
+        to_number: request.phoneNumber,
+        agent_number: agentData.phone,
+        call_id: callId,
+        campaign_id: request.campaignId || '',
+        campaign_name: request.campaignName || ''
+      });
+
+      // Make API call to Tata Tele Click to Call
+      const tataTeleUrl = 'https://cloudphone.tatateleservices.com/api/v1/click-to-call';
+      console.log('🌐 [TataTeleService] Making request to Tata Tele API:', {
+        url: tataTeleUrl,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${config.smartflo_api_key?.substring(0, 20)}...`
+        }
+      });
+
+      const response = await fetch(tataTeleUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${config.smartflo_api_key}`
+        },
+        body: JSON.stringify(tataTeleRequest)
+      });
+
+      console.log('📥 [TataTeleService] Received response from Tata Tele:', {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error('❌ [TataTeleService] Tata Tele API error:', errorData);
+        return {
+          success: false,
+          callId: '',
+          message: `Tata Tele API error: ${errorData.message || 'Unknown error'}`,
+          error: 'TATA_TELE_API_ERROR'
+        };
+      }
+
+      const responseData = await response.json();
+      console.log('✅ [TataTeleService] Tata Tele API success response:', responseData);
+
+      // Update agent's current call
+      console.log('👤 [TataTeleService] Updating agent current call:', agentData.id);
+      await supabase
+        .from('users')
+        .update({ 
+          current_call_id: callId,
+          last_seen: new Date().toISOString()
+        })
+        .eq('id', request.agentId);
+
+      // Create call log entry
+      console.log('📝 [TataTeleService] Creating call log entry');
+      const { data: callLog, error: callLogError } = await supabase
+        .from('call_logs')
+        .insert({
+          organization_id: organization.id,
+          lead_id: request.leadId || null,
+          agent_id: request.agentId,
+          smartflo_call_id: callId,
+          call_type: 'outbound',
+          caller_number: config.smartflo_phone_number,
+          called_number: request.phoneNumber,
+          call_status: 'initiated',
+          call_start_time: new Date().toISOString(),
+          call_duration: 0
+        })
+        .select()
+        .single();
+
+      if (callLogError) {
+        console.error('❌ [TataTeleService] Failed to create call log:', callLogError);
+      } else {
+        console.log('✅ [TataTeleService] Created call log:', callLog);
+      }
+
+      console.log('🎉 [TataTeleService] Call initiated successfully!');
+      return {
+        success: true,
+        callId: callId,
+        message: 'Call initiated successfully'
+      };
+    } catch (error) {
+      console.error('💥 [TataTeleService] Error in initiateOutboundCall:', error);
+      return {
+        success: false,
+        callId: '',
+        message: 'Internal server error',
+        error: 'INTERNAL_ERROR'
+      };
+    }
+  }
+
+  /**
+   * Process incoming webhook from Tata Tele
+   */
+  static async processWebhook(payload: TataTeleWebhookPayload, organizationId: string): Promise<void> {
+    try {
+      console.log('📞 Processing Tata Tele webhook for organization:', organizationId);
+      console.log('📊 Call data:', JSON.stringify(payload, null, 2));
+
+      // Determine call type
+      const callType = payload.direction === 'inbound' ? 'inbound' : 'outbound';
+      
+      // Determine call status
+      let callStatus: CallLog['call_status'] = 'initiated';
+      if (payload.call_status === 'answered') {
+        callStatus = 'answered';
+      } else if (payload.call_status === 'completed') {
+        callStatus = 'completed';
+      } else if (payload.hangup_cause === 'NO_ANSWER') {
+        callStatus = 'no_answer';
+      } else if (payload.hangup_cause === 'BUSY') {
+        callStatus = 'busy';
+      } else if (payload.hangup_cause === 'CALL_REJECTED') {
+        callStatus = 'failed';
+      } else if (payload.call_status === 'missed' || payload.hangup_cause === 'MISSED') {
+        callStatus = 'missed';
+      }
+
+      // Find existing call log or create new one
+      const { data: existingCall, error: findError } = await supabase
+        .from('call_logs')
+        .select('*')
+        .eq('smartflo_call_id', payload.uuid)
+        .eq('organization_id', organizationId)
+        .single();
+
+      if (findError && findError.code !== 'PGRST116') {
+        console.error('Error finding existing call log:', findError);
+        return;
+      }
+
+      // Use duration from Tata Tele webhook (prefer duration over billsec)
+      const callDuration = payload.duration || payload.billsec || 0;
+
+      const callLogData = {
+        organization_id: organizationId,
+        smartflo_call_id: payload.uuid,
+        call_type: callType,
+        caller_number: callType === 'inbound' ? payload.caller_id_number : payload.call_to_number,
+        called_number: callType === 'inbound' ? payload.call_to_number : payload.caller_id_number,
+        call_status: callStatus,
+        call_duration: callDuration,
+        call_start_time: payload.start_stamp ? new Date(payload.start_stamp).toISOString() : null,
+        call_end_time: payload.end_stamp ? new Date(payload.end_stamp).toISOString() : null,
+        recording_url: payload.recording_url,
+        call_outcome: null
+      };
+
+      if (existingCall) {
+        // Update existing call log
+        const { error: updateError } = await supabase
+          .from('call_logs')
+          .update(callLogData)
+          .eq('id', existingCall.id);
+
+        if (updateError) {
+          console.error('Error updating call log:', updateError);
+        } else {
+          console.log('✅ Updated call log:', existingCall.id);
+        }
+      } else {
+        // Create new call log
+        const { data: newCall, error: insertError } = await supabase
+          .from('call_logs')
+          .insert(callLogData)
+          .select()
+          .single();
+
+        if (insertError) {
+          console.error('Error creating call log:', insertError);
+        } else {
+          console.log('✅ Created new call log:', newCall.id);
+        }
+      }
+
+      // Handle agent assignment for inbound calls
+      if (callType === 'inbound' && payload.answered_agent) {
+        // Update agent's current call
+        await supabase
+          .from('users')
+          .update({ 
+            current_call_id: payload.uuid,
+            last_seen: new Date().toISOString()
+          })
+          .eq('phone', payload.answered_agent_number);
+
+        // Update call log with agent info
+        await supabase
+          .from('call_logs')
+          .update({ agent_id: payload.answered_agent })
+          .eq('smartflo_call_id', payload.uuid);
+      }
+
+      // Handle missed calls
+      if (callStatus === 'no_answer' || callStatus === 'missed') {
+        console.log('🚨 Missed call detected:', payload.uuid);
+        // TODO: Send notification to organization about missed call
+      }
+
+      // Handle call completion
+      if (callStatus === 'completed') {
+        // Free up agent
+        await supabase
+          .from('users')
+          .update({ current_call_id: null })
+          .eq('current_call_id', payload.uuid);
+      }
+
+    } catch (error) {
+      console.error('Error in processWebhook:', error);
+    }
+  }
+
+  /**
+   * Get call logs for an organization
+   */
+  static async getCallLogs(organizationId: string, limit: number = 50): Promise<CallLog[]> {
+    try {
+      const { data, error } = await supabase
+        .from('call_logs')
+        .select(`
+          *,
+          leads!left(id, full_name, phone, email),
+          users!call_logs_agent_id_fkey(id, name, phone)
+        `)
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+
+      if (error) {
+        console.error('Error fetching call logs:', error);
+        return [];
+      }
+
+      return data || [];
+    } catch (error) {
+      console.error('Error in getCallLogs:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Update call outcome
+   */
+  static async updateCallOutcome(
+    callId: string, 
+    outcome: CallLog['call_outcome'], 
+    notes?: string
+  ): Promise<boolean> {
+    try {
+      const { error } = await supabase
+        .from('call_logs')
+        .update({ 
+          call_outcome: outcome,
+          notes: notes || null
+        })
+        .eq('id', callId);
+
+      if (error) {
+        console.error('Error updating call outcome:', error);
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.error('Error in updateCallOutcome:', error);
+      return false;
+    }
+  }
+
+  static async testConnection(params: {
+    organizationToken: string;
+    apiKey: string;
+    apiSecret: string;
+    accountId: string;
+    phoneNumber: string;
+  }): Promise<{ success: boolean; message: string }> {
+    try {
+      console.log('🔍 Testing Tata Tele connection...');
+      console.log('📋 Test parameters:', {
+        organizationToken: params.organizationToken,
+        apiKey: params.apiKey?.substring(0, 20) + '...',
+        apiSecret: params.apiSecret ? '***' : 'missing',
+        accountId: params.accountId
+      });
+
+      // Test the API credentials by making a simple API call
+      const response = await fetch('https://api-smartflo.tatateleservices.com/v1/click_to_call_support', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          customer_number: params.phoneNumber,
+          api_key: params.apiKey,
+          async: 1
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log('✅ Tata Tele connection test successful:', data);
+        return {
+          success: true,
+          message: 'Tata Tele API credentials are valid'
+        };
+      } else {
+        const errorData = await response.json().catch(() => ({ message: 'Unknown error' }));
+        console.log('❌ Tata Tele connection test failed:', {
+          status: response.status,
+          statusText: response.statusText,
+          error: errorData
+        });
+        return {
+          success: false,
+          message: `API test failed: ${errorData.message || response.statusText || 'Invalid credentials'}`
+        };
+      }
+    } catch (error) {
+      console.error('❌ Tata Tele connection test error:', error);
+      return {
+        success: false,
+        message: `Failed to connect to Tata Tele API: ${error instanceof Error ? error.message : 'Unknown error'}`
+      };
+    }
+  }
+}
