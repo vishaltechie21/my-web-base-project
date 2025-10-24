@@ -5,7 +5,10 @@ import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
-import { sendLeadAssignmentNotifications } from '../../utils/notifications'
+import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
+import { hashPassword } from '../../utils/hash'
+
+
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -169,16 +172,16 @@ export default function MyOrganization() {
       const hashedPassword = await hashPassword(managerData.password)
 
       const { error } = await supabase
-        .from('users')
-        .insert({
-          name: managerData.name,
-          email: managerData.email,
-          role: 'manager',
-          parent_id: organization.id,
-          organization_id: organization.id,
-          status: 'active',
-          password_hash: hashedPassword
-        })
+      .from('users')
+      .insert({
+        name: managerData.name,
+        email: managerData.email,
+        role: 'manager',
+        parent_id: organization.id,
+        organization_id: organization.id,  // This should match parent_id
+        status: 'active',
+        password_hash: hashedPassword
+      })
 
       if (error) throw error
 
@@ -332,7 +335,7 @@ export default function MyOrganization() {
       // Hash the password using a simple hash function
       const hashedPassword = await hashPassword(agentData.password)
 
-      const { error } = await supabase
+      const { data: insertedAgent, error } = await supabase
         .from('users')
         .insert({
           name: agentData.name,
@@ -343,8 +346,31 @@ export default function MyOrganization() {
           status: 'active',
           password_hash: hashedPassword
         })
+        .select()
+        .single()
 
       if (error) throw error
+
+      // Send notification for agent creation
+      if (insertedAgent && profile && organization) {
+        try {
+          await sendUserCreationNotification({
+            userId: insertedAgent.id,
+            userName: agentData.name,
+            userEmail: agentData.email,
+            userRole: 'agent',
+            organizationId: organization.id,
+            organizationName: organization.name,
+            createdByUserId: profile.id,
+            createdByUserName: profile.name,
+            parentId: selectedManagerForAgent.id,
+            parentName: selectedManagerForAgent.name
+          })
+        } catch (notificationError) {
+          console.error('❌ Notification failed but agent creation succeeded:', notificationError)
+          // Don't throw - agent creation was successful
+        }
+      }
 
       // Refresh agents list if we're currently viewing agents
       if (showAgents && selectedManager) {
@@ -556,17 +582,29 @@ export default function MyOrganization() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean }) => {
     if (!selectedAgentForEdit) return
 
     try {
+      const updateData: any = {
+        name: agentData.name,
+        email: agentData.email,
+        status: agentData.status
+      };
+
+      // Add phone number if provided
+      if (agentData.phone !== undefined) {
+        updateData.phone = agentData.phone;
+      }
+
+      // Add call availability if provided
+      if (agentData.is_available_for_calls !== undefined) {
+        updateData.is_available_for_calls = agentData.is_available_for_calls;
+      }
+
       const { error } = await supabase
         .from('users')
-        .update({
-          name: agentData.name,
-          email: agentData.email,
-          status: agentData.status
-        })
+        .update(updateData)
         .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error
@@ -1102,12 +1140,14 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string }) => void
+  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean }) => void
 }) {
   const [formData, setFormData] = useState({
     name: agent.name,
     email: agent.email,
-    status: agent.status
+    status: agent.status,
+    phone: agent.phone || '',
+    is_available_for_calls: agent.is_available_for_calls || false
   })
   const [loading, setLoading] = useState(false)
 
@@ -1194,6 +1234,41 @@ function EditAgentModal({
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
             </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              <i className="fas fa-phone text-primary mr-2"></i>
+              Phone Number
+            </label>
+            <input
+              type="tel"
+              value={formData.phone}
+              onChange={(e) => handleInputChange("phone", e.target.value)}
+              placeholder="+917965082456"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+            />
+            <p className="text-xs text-neutral-500 mt-1">
+              Agent's phone number for receiving calls
+            </p>
+          </div>
+
+          <div>
+            <label className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                checked={formData.is_available_for_calls}
+                onChange={(e) => setFormData(prev => ({ ...prev, is_available_for_calls: e.target.checked }))}
+                className="rounded border-neutral-300 text-success focus:ring-success"
+              />
+              <span className="text-sm font-medium text-neutral-600">
+                <i className="fas fa-phone-alt text-primary mr-2"></i>
+                Available for Calls
+              </span>
+            </label>
+            <p className="text-xs text-neutral-500 mt-1">
+              Enable this agent to receive outbound calls
+            </p>
           </div>
 
           {/* Footer */}

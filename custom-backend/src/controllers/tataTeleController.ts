@@ -74,23 +74,30 @@ export class TataTeleController {
         campaignName
       } = req.body;
 
-      console.log('📞 Initiating outbound call:', {
-        organizationToken,
-        leadId,
-        phoneNumber,
-        agentId,
-        campaignId,
-        campaignName
+      console.log('📞 [TataTeleController] Initiating outbound call:', {
+        organizationToken: organizationToken ? '***' : 'missing',
+        leadId: leadId || 'none',
+        phoneNumber: phoneNumber ? '***' : 'missing',
+        agentId: agentId ? '***' : 'missing',
+        campaignId: campaignId || 'none',
+        campaignName: campaignName || 'none'
       });
 
       // Validate required fields
       if (!organizationToken || !phoneNumber || !agentId) {
+        console.error('❌ [TataTeleController] Missing required fields:', {
+          organizationToken: !!organizationToken,
+          phoneNumber: !!phoneNumber,
+          agentId: !!agentId
+        });
         res.status(400).json({ 
           error: 'Missing required fields',
           message: 'organizationToken, phoneNumber, and agentId are required'
         });
         return;
       }
+
+      console.log('✅ [TataTeleController] All required fields present, calling service...');
 
       const request: CallInitiationRequest = {
         organizationToken,
@@ -103,11 +110,18 @@ export class TataTeleController {
 
       const result: CallInitiationResponse = await TataTeleService.initiateOutboundCall(request);
 
+      console.log('📤 [TataTeleController] Service returned result:', {
+        success: result.success,
+        callId: result.callId,
+        message: result.message,
+        error: result.error
+      });
+
       if (result.success) {
-        console.log('✅ Call initiated successfully:', result.callId);
+        console.log('✅ [TataTeleController] Call initiated successfully:', result.callId);
         res.status(200).json(result);
       } else {
-        console.error('❌ Call initiation failed:', result.message);
+        console.error('❌ [TataTeleController] Call initiation failed:', result.message);
         res.status(400).json(result);
       }
 
@@ -400,9 +414,10 @@ export class TataTeleController {
 
   static async testConnection(req: Request, res: Response): Promise<void> {
     try {
-      const { organizationToken, apiKey, apiSecret, accountId } = req.body;
+      console.log('🔍 Received test connection request body:', JSON.stringify(req.body, null, 2));
+      const { organizationToken, apiKey, apiSecret, accountId, phoneNumber } = req.body;
 
-      if (!organizationToken || !apiKey || !apiSecret || !accountId) {
+      if (!organizationToken || !apiKey || !apiSecret || !accountId || !phoneNumber) {
         res.status(400).json({
           success: false,
           message: 'Missing required parameters'
@@ -415,7 +430,8 @@ export class TataTeleController {
         organizationToken,
         apiKey,
         apiSecret,
-        accountId
+        accountId,
+        phoneNumber
       });
 
       res.status(result.success ? 200 : 400).json(result);
