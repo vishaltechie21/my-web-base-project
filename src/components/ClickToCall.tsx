@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
+import { createCallTimelineEvent } from '../utils/timelineUtils';
 
 interface ClickToCallProps {
   leadId: string;
@@ -46,6 +47,16 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, className =
 
       if (result.success) {
         setSuccess(`Call initiated successfully! Call ID: ${result.callId}`);
+        
+        // Create timeline event for the call
+        await createCallTimelineEvent(
+          leadId,
+          phoneNumber,
+          'outbound',
+          'initiated', // outcome
+          0 // duration (will be updated when call ends)
+        );
+        
         // Clear success message after 5 seconds
         setTimeout(() => setSuccess(null), 5000);
       } else {

@@ -5,6 +5,8 @@ import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import ClickToCall from '../../components/ClickToCall'
 import CallHistory from '../../components/CallHistory'
+import TimelineView from '../../components/TimelineView'
+import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../utils/timelineUtils'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -16,6 +18,7 @@ export default function LeadProfile() {
     const [error, setError] = useState<string | null>(null)
     const [isEditing, setIsEditing] = useState(false)
     const [formData, setFormData] = useState<Partial<LeadRow>>({})
+    const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
 
     useEffect(() => {
         if (!id) {
@@ -252,8 +255,39 @@ export default function LeadProfile() {
                 </div>
             </div>
 
-            {/* Profile Content */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Tab Navigation */}
+            <div className="mb-6">
+                <div className="border-b border-gray-200">
+                    <nav className="-mb-px flex space-x-8">
+                        <button
+                            onClick={() => setActiveTab('overview')}
+                            className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                                activeTab === 'overview'
+                                    ? 'border-primary text-primary'
+                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                            }`}
+                        >
+                            <i className="fas fa-user mr-2"></i>
+                            Overview
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('timeline')}
+                            className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                                activeTab === 'timeline'
+                                    ? 'border-primary text-primary'
+                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                            }`}
+                        >
+                            <i className="fas fa-history mr-2"></i>
+                            Timeline
+                        </button>
+                    </nav>
+                </div>
+            </div>
+
+            {/* Tab Content */}
+            {activeTab === 'overview' ? (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Main Information */}
                 <div className="lg:col-span-2 space-y-6">
                     {/* Personal Information - Show if there's personal data OR if editing */}
@@ -862,23 +896,6 @@ export default function LeadProfile() {
                         </div>
                     )}
 
-                    {/* Timeline */}
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-clock mr-3 text-primary"></i>
-                            Timeline
-                        </h2>
-                        <div className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Created</label>
-                                <p className="text-neutral-900 flex items-center">
-                                    <i className="fas fa-calendar-plus mr-2 text-primary"></i>
-                                    {formatDate(lead.created_at)}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
                     {/* Actions */}
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
@@ -910,9 +927,16 @@ export default function LeadProfile() {
                                         Edit Lead
                                     </button>
                                     <button
-                                        onClick={() => {
+                                        onClick={async () => {
                                             const phoneNumber = lead.phone || lead.mobile;
                                             if (phoneNumber) {
+                                                // Create timeline event for WhatsApp action
+                                                await createWhatsAppTimelineEvent(
+                                                    lead.id,
+                                                    phoneNumber,
+                                                    'message_sent'
+                                                );
+                                                
                                                 navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
                                             } else {
                                                 alert('No phone number available for this lead');
@@ -923,8 +947,15 @@ export default function LeadProfile() {
                                         Whatsapp
                                     </button>
                                     <button
-                                        onClick={() => {
+                                        onClick={async () => {
                                             if (lead.email) {
+                                                // Create timeline event for Email action
+                                                await createEmailTimelineEvent(
+                                                    lead.id,
+                                                    lead.email,
+                                                    'email_sent'
+                                                );
+                                                
                                                 window.open(`mailto:${lead.email}`, '_blank');
                                             } else {
                                                 alert('No email address available for this lead');
@@ -951,6 +982,10 @@ export default function LeadProfile() {
                     )}
                 </div>
             </div>
+            ) : (
+                /* Timeline Tab */
+                <TimelineView leadId={lead.id} />
+            )}
         </div>
     )
 }
