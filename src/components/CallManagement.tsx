@@ -6,6 +6,7 @@ import { useAuth } from './layout/auth-context';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog, TataTeleAgent } from '../lib/tata-tele-api';
 import CallOutcomeUpdate from './CallOutcomeUpdate';
+import { formatCallTime } from '../utils/timeFormat';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -68,7 +69,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     callsByAgent: {}
   });
   const [showFilters, setShowFilters] = useState(false);
-  const [dataSource, setDataSource] = useState<'database' | 'api'>('database');
+  const [callLimit, setCallLimit] = useState(50); 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCallsCount, setTotalCallsCount] = useState(0);
 
   // Get organization token - inherit from organization if user doesn't have one
   const orgToken = organizationToken || user?.organization_token || user?.organization_token_inherited;
@@ -105,30 +108,27 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }
   }, [orgToken, profileLoading, authLoading, isAuthenticated, navigate]);
 
+  // Reload data whenever filters change
+  useEffect(() => {
+    if (orgToken && isAuthenticated) {
+      loadCallData();
+    }
+  }, [filters, callLimit, currentPage, orgToken, isAuthenticated]);
+
   const loadCallData = async () => {
     try {
       console.log('🚀 Starting to load call data with token:', orgToken);
-      console.log('📊 Data source:', dataSource);
       console.log('🔍 Filters applied:', filters);
+      console.log('📊 Call limit:', callLimit);
       
       setLoading(true);
       setError(null);
 
-      if (dataSource === 'database') {
-        // Load from database with filters
-        await loadCallDataFromDatabase();
-      } else {
-        // Load from API
-        const [logsData, agentsData] = await Promise.all([
-          tataTeleAPI.getCallLogs(orgToken!),
-          tataTeleAPI.getAvailableAgents(orgToken!)
-        ]);
-        setCallLogs(logsData);
-        setAvailableAgents(agentsData);
-      }
-
-      // Calculate stats
-      calculateStats();
+      // Load paginated call data and statistics separately
+      await Promise.all([
+        loadCallDataFromDatabase(),
+        loadStatisticsData()
+      ]);
       
     } catch (err) {
       console.error('❌ Error loading call data:', err);
@@ -149,7 +149,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           *,
           leads!left(id, full_name, phone, email),
           users!call_logs_agent_id_fkey(id, name, phone)
-        `)
+        `, { count: 'exact' })
         .eq('organization_id', user?.organization_id || user?.id);
 
       // Apply date range filter
@@ -185,9 +185,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         query = query.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
       }
 
-      query = query.order('created_at', { ascending: false }).limit(100);
+      query = query.order('created_at', { ascending: false }).limit(callLimit).range(
+        (currentPage - 1) * callLimit,
+        currentPage * callLimit - 1
+      );
 
-      const { data, error } = await query;
+      const { data, error, count } = await query;
 
       if (error) {
         console.error('❌ Database error:', error);
@@ -195,7 +198,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       }
 
       console.log('✅ Database call data loaded:', data?.length || 0, 'calls');
+      console.log('📊 Total calls count:', count);
       setCallLogs(data || []);
+      setTotalCallsCount(count || 0);
 
       // Load available agents
       const { data: agentsData, error: agentsError } = await supabase
@@ -227,43 +232,98 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }
   };
 
-  const calculateStats = () => {
-    const totalCalls = callLogs.length;
-    const completedCalls = callLogs.filter(call => call.call_status === 'completed').length;
-    const missedCalls = callLogs.filter(call => call.call_status === 'missed').length;
-    const availableAgentsCount = availableAgents?.length || 0;
-    
-    // Calculate average duration
-    const completedCallsWithDuration = callLogs.filter(call => 
-      call.call_status === 'completed' && call.call_duration > 0
-    );
-    const avgDuration = completedCallsWithDuration.length > 0 
-      ? completedCallsWithDuration.reduce((sum, call) => sum + call.call_duration, 0) / completedCallsWithDuration.length
-      : 0;
+  const loadStatisticsData = async () => {
+    try {
+      console.log('📊 Loading statistics data (all calls)...');
+      
+      // Build query for statistics - get ALL calls without pagination
+      let statsQuery = supabase
+        .from('call_logs')
+        .select(`
+          call_status,
+          call_duration,
+          created_at,
+          users!call_logs_agent_id_fkey(name)
+        `)
+        .eq('organization_id', user?.organization_id || user?.id);
 
-    // Calculate calls by day
-    const callsByDay: { [key: string]: number } = {};
-    callLogs.forEach(call => {
-      const date = new Date(call.created_at).toISOString().split('T')[0];
-      callsByDay[date] = (callsByDay[date] || 0) + 1;
-    });
+      // Apply same filters as paginated query
+      if (filters.dateRange.start) {
+        statsQuery = statsQuery.gte('created_at', filters.dateRange.start);
+      }
+      if (filters.dateRange.end) {
+        statsQuery = statsQuery.lte('created_at', filters.dateRange.end + 'T23:59:59');
+      }
+      if (filters.callType !== 'all') {
+        statsQuery = statsQuery.eq('call_type', filters.callType);
+      }
+      if (filters.callStatus !== 'all') {
+        statsQuery = statsQuery.eq('call_status', filters.callStatus);
+      }
+      if (filters.agentId) {
+        statsQuery = statsQuery.eq('agent_id', filters.agentId);
+      }
+      if (filters.leadId) {
+        statsQuery = statsQuery.eq('lead_id', filters.leadId);
+      }
+      if (filters.searchTerm) {
+        statsQuery = statsQuery.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
+      }
 
-    // Calculate calls by agent
-    const callsByAgent: { [key: string]: number } = {};
-    callLogs.forEach(call => {
-      const agentName = call.users?.name || 'Unknown';
-      callsByAgent[agentName] = (callsByAgent[agentName] || 0) + 1;
-    });
+      const { data: allCalls, error } = await statsQuery;
 
-    setStats({
-      totalCalls,
-      completedCalls,
-      missedCalls,
-      availableAgents: availableAgentsCount,
-      avgDuration: Math.round(avgDuration),
-      callsByDay,
-      callsByAgent
-    });
+      if (error) {
+        console.error('❌ Statistics query error:', error);
+        return;
+      }
+
+      console.log('📊 Statistics data loaded:', allCalls?.length || 0, 'total calls');
+
+      // Calculate statistics from ALL calls
+      const totalCalls = allCalls?.length || 0;
+      const completedCalls = allCalls?.filter(call => 
+        call.call_status === 'completed' || call.call_status === 'answered'
+      ).length || 0;
+      const missedCalls = allCalls?.filter(call => call.call_status === 'missed').length || 0;
+      
+      // Calculate average duration from ALL completed calls
+      const completedCallsWithDuration = allCalls?.filter(call => 
+        (call.call_status === 'completed' || call.call_status === 'answered') && call.call_duration > 0
+      ) || [];
+      const avgDuration = completedCallsWithDuration.length > 0 
+        ? completedCallsWithDuration.reduce((sum, call) => sum + call.call_duration, 0) / completedCallsWithDuration.length
+        : 0;
+
+      // Calculate calls by day
+      const callsByDay: { [key: string]: number } = {};
+      allCalls?.forEach(call => {
+        const date = new Date(call.created_at).toISOString().split('T')[0];
+        callsByDay[date] = (callsByDay[date] || 0) + 1;
+      });
+
+      // Calculate calls by agent
+      const callsByAgent: { [key: string]: number } = {};
+      allCalls?.forEach(call => {
+        const agentName = (call.users as any)?.name || 'Unknown';
+        callsByAgent[agentName] = (callsByAgent[agentName] || 0) + 1;
+      });
+
+      const newStats = {
+        totalCalls,
+        completedCalls,
+        missedCalls,
+        availableAgents: availableAgents?.length || 0,
+        avgDuration: Math.round(avgDuration),
+        callsByDay,
+        callsByAgent
+      };
+
+      console.log('📈 Statistics calculated from ALL calls:', newStats);
+      setStats(newStats);
+
+    } catch (error) {
+      console.error('❌ Error loading statistics:', error);
+    }
   };
 
   const handleFilterChange = (key: keyof CallFilters, value: any) => {
@@ -271,6 +331,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       ...prev,
       [key]: value
     }));
+    setCurrentPage(1);
   };
 
   const resetFilters = () => {
@@ -285,30 +346,19 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       leadId: '',
       searchTerm: ''
     });
+    setCurrentPage(1); 
   };
 
-  const formatCallTime = (timestamp: string) => {
-    const date = new Date(timestamp);
-    return {
-      date: date.toLocaleDateString(),
-      time: date.toLocaleTimeString(),
-      relative: getRelativeTime(date)
-    };
-  };
+  // Pagination functions
+  const goToFirstPage = () => setCurrentPage(1);
+  const goToPreviousPage = () => setCurrentPage(prev => Math.max(1, prev - 1));
+  const goToNextPage = () => setCurrentPage(prev => Math.min(totalPages, prev + 1));
+  const goToLastPage = () => setCurrentPage(totalPages);
 
-  const getRelativeTime = (date: Date) => {
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
-  };
+  // Calculate pagination info
+  const totalPages = Math.ceil(totalCallsCount / callLimit);
+  const startIndex = (currentPage - 1) * callLimit + 1;
+  const endIndex = Math.min(currentPage * callLimit, totalCallsCount);
 
   const formatDuration = (seconds: number) => {
     if (seconds === 0) return '0s';
@@ -407,13 +457,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 Filters
               </button>
               <button
-                onClick={() => setDataSource(dataSource === 'database' ? 'api' : 'database')}
-                className="px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning/90 transition-colors"
-              >
-                <i className="fas fa-database mr-2"></i>
-                {dataSource === 'database' ? 'API Data' : 'DB Data'}
-              </button>
-              <button
                 onClick={handleMakeCallClick}
                 disabled={initiatingCall || availableAgents.length === 0}
                 className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -433,27 +476,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           </div>
 
-          {/* Data Source Info */}
-          <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
-            <h3 className="font-semibold text-info mb-2">
-              <i className="fas fa-info-circle mr-2"></i>
-              Data Source Investigation
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-              <div>
-                <strong>Current Source:</strong> {dataSource === 'database' ? 'Database (call_logs table)' : 'Tata Tele API'}
-              </div>
-              <div>
-                <strong>Organization Token:</strong> {orgToken ? `${orgToken.substring(0, 10)}...` : 'Not found'}
-              </div>
-              <div>
-                <strong>User Role:</strong> {user?.role || 'Unknown'}
-              </div>
-            </div>
-            <div className="mt-2 text-sm text-neutral-600">
-              <strong>Trigger Conditions:</strong> Loads when user is authenticated, has organization token, and component mounts
-            </div>
-          </div>
         </div>
 
         {/* Advanced Filters */}
@@ -632,10 +654,32 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           <div className="lg:col-span-2">
             <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
               <div className="px-6 py-4 border-b border-neutral-200">
-                <h2 className="text-lg font-semibold text-neutral-900">Recent Calls</h2>
-                <p className="text-sm text-neutral-500 mt-1">
-                  Showing {callLogs.length} calls from {dataSource === 'database' ? 'database' : 'API'}
-                </p>
+                <div className="flex justify-between items-center">
+                  <div>
+                    <h2 className="text-lg font-semibold text-neutral-900">Recent Calls</h2>
+                    <p className="text-sm text-neutral-500 mt-1">
+                      View {startIndex}-{endIndex} of total {totalCallsCount} calls
+                    </p>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <label className="text-sm font-medium text-neutral-700">Show:</label>
+                    <select
+                      value={callLimit}
+                      onChange={(e) => {
+                        setCallLimit(Number(e.target.value));
+                        setCurrentPage(1); // Reset to first page when limit changes
+                      }}
+                      className="px-3 py-1 border border-neutral-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                      <option value={10}>10 calls</option>
+                      <option value={20}>20 calls</option>
+                      <option value={50}>50 calls</option>
+                      <option value={100}>100 calls</option>
+                      <option value={500}>500 calls</option>
+                      <option value={1000}>1000 calls</option>
+                    </select>
+                  </div>
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-neutral-200">
@@ -643,6 +687,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                         Call Details
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                        Date
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                         Time
@@ -667,7 +714,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   <tbody className="bg-white divide-y divide-neutral-200">
                     {callLogs.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-6 py-12 text-center text-neutral-500">
+                        <td colSpan={8} className="px-6 py-12 text-center text-neutral-500">
                           <i className="fas fa-phone-slash text-4xl mb-4 block"></i>
                           No calls found
                         </td>
@@ -676,7 +723,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       callLogs.map((call) => {
                         const callTime = formatCallTime(call.created_at);
                         return (
-                          <tr key={call.id} className="hover:bg-neutral-50">
+                          <tr 
+                            key={call.id} 
+                            className="hover:bg-neutral-50 cursor-pointer"
+                            onClick={() => handleCallDetails(call)}
+                          >
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="flex items-center">
                                 <i className="fas fa-phone text-primary mr-3"></i>
@@ -691,8 +742,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="text-sm text-neutral-900">{callTime.date}</div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
                               <div className="text-sm text-neutral-900">{callTime.time}</div>
-                              <div className="text-sm text-neutral-500">{callTime.date}</div>
                               <div className="text-xs text-neutral-400">{callTime.relative}</div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
@@ -727,22 +780,16 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               )}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                              <div className="flex space-x-2">
-                                <button
-                                  onClick={() => handleCallDetails(call)}
-                                  className="text-primary hover:text-primary/80"
-                                >
-                                  <i className="fas fa-eye mr-1"></i>
-                                  Details
-                                </button>
-                                <button
-                                  onClick={() => handleUpdateOutcome(call)}
-                                  className="text-warning hover:text-warning/80"
-                                >
-                                  <i className="fas fa-edit mr-1"></i>
-                                  Update
-                                </button>
-                              </div>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation(); 
+                                  handleUpdateOutcome(call);
+                                }}
+                                className="text-warning hover:text-warning/80"
+                              >
+                                <i className="fas fa-edit mr-1"></i>
+                                Update
+                              </button>
                             </td>
                           </tr>
                         );
@@ -751,6 +798,57 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </tbody>
                 </table>
               </div>
+              
+              {/* Pagination Controls */}
+              {totalPages > 1 && (
+                <div className="px-6 py-4 border-t border-neutral-200 bg-neutral-50">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={goToFirstPage}
+                        disabled={currentPage === 1}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <i className="fas fa-angle-double-left mr-1"></i>
+                        First
+                      </button>
+                      <button
+                        onClick={goToPreviousPage}
+                        disabled={currentPage === 1}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <i className="fas fa-angle-left mr-1"></i>
+                        Previous
+                      </button>
+                    </div>
+                    
+                    <div className="flex items-center space-x-2">
+                      <span className="text-sm text-neutral-600">
+                        Page {currentPage} of {totalPages}
+                      </span>
+                    </div>
+                    
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={goToNextPage}
+                        disabled={currentPage === totalPages}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Next
+                        <i className="fas fa-angle-right ml-1"></i>
+                      </button>
+                      <button
+                        onClick={goToLastPage}
+                        disabled={currentPage === totalPages}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Last
+                        <i className="fas fa-angle-double-right ml-1"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

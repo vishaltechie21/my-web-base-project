@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
+import { formatDateTime } from '../utils/timeFormat';
 
 interface CallHistoryProps {
   leadId: string;
@@ -111,7 +112,7 @@ export default function CallHistory({ leadId, className = '' }: CallHistoryProps
                       {call.call_type} Call
                     </div>
                     <div className="text-xs text-neutral-500">
-                      {call.call_start_time ? new Date(call.call_start_time).toLocaleString() : 'Unknown time'}
+                      {call.call_start_time ? formatDateTime(call.call_start_time) : 'Unknown time'}
                     </div>
                   </div>
                 </div>

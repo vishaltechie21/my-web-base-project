@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import CallOutcomeUpdate from './CallOutcomeUpdate';
+import { formatDateTime } from '../utils/timeFormat';
 
 interface CallDetailsProps {
   call: TataTeleCallLog;
@@ -94,14 +95,14 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-1">Start Time</label>
                       <p className="text-sm text-neutral-900">
-                        {call.call_start_time ? new Date(call.call_start_time).toLocaleString() : 'N/A'}
+                        {call.call_start_time ? formatDateTime(call.call_start_time) : 'N/A'}
                       </p>
                     </div>
                     
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-1">End Time</label>
                       <p className="text-sm text-neutral-900">
-                        {call.call_end_time ? new Date(call.call_end_time).toLocaleString() : 'N/A'}
+                        {call.call_end_time ? formatDateTime(call.call_end_time) : 'N/A'}
                       </p>
                     </div>
                   </div>
