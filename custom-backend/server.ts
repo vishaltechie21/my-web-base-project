@@ -23,6 +23,16 @@ app.use(cors());
 app.use(express.json());
 
 
+// General health check endpoint
+app.get('/health', (req, res) => {
+  res.json({ 
+    status: 'healthy',
+    service: 'RushClick CRM Backend',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime()
+  });
+});
+
 // server test 
 app.get("/",(req,res)=>{
   res.send("Server runninng!")
@@ -55,9 +65,12 @@ const server = app.listen(SERVER_CONFIG.PORT, () => {
   console.log('=====================================');
   console.log('✅ Server is ready to receive webhooks!');
   
-  // Start keep-alive service for Render free tier
+  // Start keep-alive service for Render free tier (with delay to avoid 502 errors)
   if (process.env.NODE_ENV === 'production') {
-    KeepAliveService.start();
+    // Wait 30 seconds before starting keep-alive to ensure service is fully ready
+    setTimeout(() => {
+      KeepAliveService.start();
+    }, 30000);
   }
 });
 
