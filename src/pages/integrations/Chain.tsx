@@ -30,7 +30,7 @@ export default function Chain() {
   const [leadChains, setLeadChains] = useState<LeadChainData[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [showActiveOnly, setShowActiveOnly] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
   useEffect(() => {
     if (user?.id) {
@@ -159,13 +159,19 @@ export default function Chain() {
     }
   }
 
-  const filteredChains = showActiveOnly 
-    ? leadChains.filter(chain => chain.activeStatus === 'active')
-    : leadChains
-
-  const toggleActiveFilter = () => {
-    setShowActiveOnly(!showActiveOnly)
+  // Search functionality
+  const handleSearch = (query: string) => {
+    setSearchQuery(query)
   }
+
+  const filteredChainsBySearch = leadChains.filter(chain => 
+    chain.chainName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    chain.source.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    chain.createdBy.toLowerCase().includes(searchQuery.toLowerCase())
+  )
+
+  const filteredChains = searchQuery ? filteredChainsBySearch : leadChains
+
 
   if (profileLoading || loading) {
     return (
@@ -205,19 +211,35 @@ export default function Chain() {
               </p>
             </div>
           </div>
-          
-          {/* Active/Inactive Toggle */}
-          <button
-            onClick={toggleActiveFilter}
-            className={`px-4 py-2 rounded-lg font-medium transition-colors duration-200 ${
-              showActiveOnly 
-                ? 'bg-success text-white hover:bg-success' 
-                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-            }`}
-          >
-            <i className={`fas ${showActiveOnly ? 'fa-check-circle' : 'fa-filter'} mr-2`}></i>
-            {showActiveOnly ? 'Show All' : 'Active Only'}
-          </button>
+        </div>
+      </div>
+
+      {/* Search Chains Section */}
+      <div className="mb-6">
+        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+          {/* Search Input */}
+          <div className="flex-1 max-w-md">
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i className="fas fa-search text-neutral-400"></i>
+              </div>
+              <input
+                type="text"
+                placeholder="Search chains by name, source, or creator..."
+                value={searchQuery}
+                onChange={(e) => handleSearch(e.target.value)}
+                className="block w-full pl-10 pr-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                >
+                  <i className="fas fa-times"></i>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -315,9 +337,7 @@ export default function Chain() {
             </div>
             <h3 className="text-lg font-semibold text-neutral-700 mb-2">No Lead Chains Found</h3>
             <p className="text-neutral-500">
-              {showActiveOnly 
-                ? 'No active lead chains available.' 
-                : 'No lead chains have been created yet.'}
+              No lead chains have been created yet.
             </p>
           </div>
         )}
