@@ -135,7 +135,8 @@ export default function TataTeleConfig() {
         organizationToken: user.organization_token,
         apiKey: formData.smartflo_api_key,
         apiSecret: formData.smartflo_api_secret,
-        accountId: formData.smartflo_account_id
+        accountId: formData.smartflo_account_id,
+        phoneNumber: formData.smartflo_phone_number
       });
 
       if (result.success) {
