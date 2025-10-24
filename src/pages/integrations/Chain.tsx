@@ -102,7 +102,7 @@ export default function Chain() {
           createdOn: oldestLead.created_at.split('T')[0],
           chainName: `${source} Lead Form`,
           source: getSourceDisplayName(source),
-          destination: 'CRM Lead Pipeline',
+          destination: `org-${truncateOrgId(data.organizationId)}`,
           noOfLeads: data.leads.length,
           createdBy: data.organizationName,
           activeStatus: 'active' as const,
@@ -157,6 +157,13 @@ export default function Chain() {
     } else if (source.toLowerCase().includes('twitter') || source.toLowerCase().includes('x')) {
       return 'fas fa-twitter'
     }
+  }
+
+  const truncateOrgId = (orgId: string, maxLength: number = 8) => {
+    if (orgId.length <= maxLength) {
+      return orgId
+    }
+    return orgId.substring(0, maxLength) + '...'
   }
 
   // Search functionality
@@ -295,8 +302,8 @@ export default function Chain() {
                   </td>
                   <td className="px-3 py-3 text-sm text-neutral-700">
                     <div className="flex items-center">
-                      <i className="fas fa-arrow-right text-neutral-400 mr-2"></i>
-                      {chain.destination}
+                      <i className="fas fa-hashtag text-primary mr-2"></i>
+                      <span className="font-mono text-sm text-neutral-800">{chain.destination}</span>
                     </div>
                   </td>
                   <td className="px-3 py-3 text-sm text-neutral-700">
