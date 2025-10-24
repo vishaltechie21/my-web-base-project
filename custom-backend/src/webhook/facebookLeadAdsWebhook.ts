@@ -408,7 +408,7 @@ export class FacebookLeadAdsWebhook {
       }
 
       // Transform Facebook lead data to match your existing leads table structure with organization
-      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config);
+      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
       
       // Check if lead already exists using ad_lead_id field
       const { data: existingLead } = await supabase
@@ -540,7 +540,7 @@ export class FacebookLeadAdsWebhook {
           console.log(`✅ Configuration ${i + 1} succeeded! Processing lead...`);
           
           // Transform and save the lead
-          const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config);
+          const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
           
           // Check if lead already exists
           const { data: existingLead } = await supabase
@@ -628,7 +628,7 @@ export class FacebookLeadAdsWebhook {
       }
 
       // Transform Facebook lead data to match your existing leads table structure
-      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config);
+      const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
       
       // Check if lead already exists using ad_lead_id field
       const { data: existingLead } = await supabase
@@ -721,7 +721,7 @@ export class FacebookLeadAdsWebhook {
   /**
    * Transform Facebook lead data to match your existing leads table structure
    */
-  private static async transformFacebookLeadToCRMFormat(leadData: FacebookLeadData, organizationId: string, config?: { app_id: string; app_secret: string; page_id: string; page_token: string }): Promise<Record<string, unknown>> {
+  private static async transformFacebookLeadToCRMFormat(leadData: FacebookLeadData, organizationId: string, config?: { app_id: string; app_secret: string; page_id: string; page_token: string }, formId?: string): Promise<Record<string, unknown>> {
     console.log(`🔄 Transforming Facebook lead ${leadData.id} for organization ${organizationId}`);
     console.log(`   Using config: Page ID ${config?.page_id || 'none'}, App ID ${config?.app_id?.substring(0, 10) || 'none'}...`);
     
@@ -747,10 +747,12 @@ export class FacebookLeadAdsWebhook {
     // Get form name from Facebook API and store in industry field
     // Uses dynamic configuration from meta_webhook_config table
     let formName = 'Unknown Form';
-    if (leadData.form_id && config?.page_token) {
+    const formIdToUse = formId || leadData.form_id;
+    
+    if (formIdToUse && config?.page_token) {
       try {
-        console.log(`🔍 Fetching form name for form ID: ${leadData.form_id}`);
-        const formResponse = await fetch(`https://graph.facebook.com/v18.0/${leadData.form_id}?fields=name&access_token=${config.page_token}`);
+        console.log(`🔍 Fetching form name for form ID: ${formIdToUse}`);
+        const formResponse = await fetch(`https://graph.facebook.com/v18.0/${formIdToUse}?fields=name&access_token=${config.page_token}`);
         
         if (!formResponse.ok) {
           console.error('❌ HTTP error fetching form name:', formResponse.status, formResponse.statusText);
@@ -921,7 +923,7 @@ export class FacebookLeadAdsWebhook {
             }
 
             // Transform Facebook lead data to match your existing leads table structure using config
-            const transformedLead = await this.transformFacebookLeadToCRMFormat(lead, organizationId, config);
+            const transformedLead = await this.transformFacebookLeadToCRMFormat(lead, organizationId, config, formId);
             
             // Insert lead into your existing leads table
             const { data: insertedLead, error } = await supabase
@@ -1070,7 +1072,7 @@ export class FacebookLeadAdsWebhook {
             }
 
             // Transform and insert lead using the configuration
-            const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config);
+            const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
             
             const { error } = await supabase
               .from('leads')
@@ -1147,7 +1149,7 @@ export class FacebookLeadAdsWebhook {
     console.log('🎯 Testing for organization:', organization_id);
     
     try {
-      const transformedLead = await this.transformFacebookLeadToCRMFormat(testLeadData, organization_id);
+      const transformedLead = await this.transformFacebookLeadToCRMFormat(testLeadData, organization_id, undefined, undefined);
       
       const { data, error } = await supabase
         .from('leads')
