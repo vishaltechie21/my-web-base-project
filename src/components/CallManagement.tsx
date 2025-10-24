@@ -308,11 +308,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         callsByAgent[agentName] = (callsByAgent[agentName] || 0) + 1;
       });
 
+      // Get available agents count separately
+      const { data: agentsData, error: agentsError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('organization_id', user?.organization_id || user?.id)
+        .eq('role', 'agent')
+        .eq('is_available_for_calls', true);
+
+      const availableAgentsCount = agentsError ? 0 : (agentsData?.length || 0);
+
       const newStats = {
         totalCalls,
         completedCalls,
         missedCalls,
-        availableAgents: availableAgents?.length || 0,
+        availableAgents: availableAgentsCount,
         avgDuration: Math.round(avgDuration),
         callsByDay,
         callsByAgent
@@ -733,10 +743,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                 <i className="fas fa-phone text-primary mr-3"></i>
                                 <div>
                                   <div className="text-sm font-medium text-neutral-900">
-                                    {call.call_type === 'inbound' ? call.caller_number : call.called_number}
+                                    {call.caller_number}
                                   </div>
-                                  <div className="text-sm text-neutral-500">
-                                    {call.leads?.full_name || 'Unknown Lead'}
+                                  <div className="text-xs text-neutral-500">
+                                    → {call.called_number}
                                   </div>
                                 </div>
                               </div>
@@ -770,7 +780,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               {formatDuration(call.call_duration)}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                              {call.users?.name || 'Unknown'}
+                              {call.tata_agent_name || call.users?.name || 'Unknown'}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               {call.recording_url ? (

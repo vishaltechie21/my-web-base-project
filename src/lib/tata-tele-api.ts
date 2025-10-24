@@ -20,6 +20,11 @@ export interface TataTeleCallLog {
   call_outcome: 'interested' | 'not_interested' | 'callback_requested' | 'wrong_number' | 'no_response' | 'other' | null;
   notes: string | null;
   created_at: string;
+  // Tata Tele agent fields
+  tata_agent_id: string | null;
+  tata_agent_name: string | null;
+  tata_agent_number: string | null;
+  // Related data
   leads?: {
     id: string;
     full_name: string;
