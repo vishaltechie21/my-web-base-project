@@ -469,8 +469,8 @@ export class FacebookLeadAdsWebhook {
         console.log(`🔄 Database insert retry ${retryCount}/${maxRetries} for lead ${leadgenId}: ${error.message}`);
         
         if (retryCount < maxRetries) {
-          const delay = 2000 * retryCount; // 2s, 4s, 6s
-          await new Promise(resolve => setTimeout(resolve, delay));
+          // Retry immediately without delay
+          await Promise.resolve();
         }
       }
 
@@ -500,14 +500,12 @@ export class FacebookLeadAdsWebhook {
     } catch (error) {
       console.error(`❌ Error fetching/processing Facebook lead ${leadgenId} for organization ${organizationId}:`, error);
       
-      // Retry logic with exponential backoff
+      // Retry logic without delay
       if (retryCount < 3) {
-        const delay = 5000 * Math.pow(2, retryCount); // 5s, 10s, 20s
-        console.log(`🔄 Retrying lead processing in ${delay/1000}s (attempt ${retryCount + 1}/3)...`);
+        console.log(`🔄 Retrying lead processing immediately (attempt ${retryCount + 1}/3)...`);
         
-        setTimeout(() => {
-          this.fetchAndProcessLeadForOrganization(leadgenId, organizationId, retryCount + 1);
-        }, delay);
+        // Retry immediately without delay
+        this.fetchAndProcessLeadForOrganization(leadgenId, organizationId, retryCount + 1);
       } else {
         console.error(`❌ Failed to process lead ${leadgenId} after 3 attempts - giving up`);
         
@@ -689,8 +687,8 @@ export class FacebookLeadAdsWebhook {
         console.log(`🔄 Database insert retry ${retryCount}/${maxRetries} for lead ${leadgenId}: ${error.message}`);
         
         if (retryCount < maxRetries) {
-          const delay = 2000 * retryCount; // 2s, 4s, 6s
-          await new Promise(resolve => setTimeout(resolve, delay));
+          // Retry immediately without delay
+          await Promise.resolve();
         }
       }
 
@@ -720,14 +718,12 @@ export class FacebookLeadAdsWebhook {
     } catch (error) {
       console.error(`❌ Error fetching/processing Facebook lead ${leadgenId}:`, error);
       
-      // Retry logic with exponential backoff
+      // Retry logic without delay
       if (retryCount < 3) {
-        const delay = 5000 * Math.pow(2, retryCount); // 5s, 10s, 20s
-        console.log(`🔄 Retrying lead processing in ${delay/1000}s (attempt ${retryCount + 1}/3)...`);
+        console.log(`🔄 Retrying lead processing immediately (attempt ${retryCount + 1}/3)...`);
         
-        setTimeout(() => {
-          this.fetchAndProcessLead(leadgenId, organizationId, retryCount + 1);
-        }, delay);
+        // Retry immediately without delay
+        this.fetchAndProcessLead(leadgenId, organizationId, retryCount + 1);
       } else {
         console.error(`❌ Failed to process lead ${leadgenId} after 3 attempts - giving up`);
         
