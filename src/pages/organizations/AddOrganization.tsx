@@ -5,6 +5,7 @@ import type { Database } from '../../../supabase/types/database.types'
 import type { OrganizationPermission } from '../../types/user'
 import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { sendUserCreationNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
+import { DefaultRulesService } from '../../services/defaultRulesService'
 
 type OrganizationForm = {
   name: string
@@ -145,6 +146,15 @@ export default function AddOrganization() {
         })
       } catch (notificationError) {
         console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
+        // Don't throw - organization creation was successful
+      }
+
+      // Initialize default assignment rules for the new organization
+      try {
+        await DefaultRulesService.initializeDefaultRulesForOrganization(organizationId)
+        console.log(`✅ Default rules initialized for organization: ${organization.name}`)
+      } catch (rulesError) {
+        console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
         // Don't throw - organization creation was successful
       }
 

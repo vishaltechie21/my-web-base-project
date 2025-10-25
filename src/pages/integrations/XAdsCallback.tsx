@@ -60,6 +60,10 @@ export default function XAdsCallback() {
       // In production, you might want to show a selection UI
       const account = accounts[0];
 
+      // Get selected rule ID from localStorage
+      const selectedRuleId = localStorage.getItem('pending_rule_id');
+      console.log('Selected rule ID:', selectedRuleId);
+
       console.log('Storing account in database...');
       // Store account in database
       const { error: dbError } = await supabase
@@ -72,6 +76,7 @@ export default function XAdsCallback() {
           refresh_token: tokens.refresh_token || tokens.access_token,
           access_token: tokens.access_token,
           token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+          rule_id: selectedRuleId, // Add rule assignment
           platform_data: {
             currency: account.currency,
             timezone: account.timezone,
@@ -87,6 +92,10 @@ export default function XAdsCallback() {
 
       console.log('Account linked successfully');
       setStatus('success');
+      
+      // Clean up localStorage
+      localStorage.removeItem('pending_rule_id');
+      localStorage.removeItem('pending_platform');
       
       // Redirect to integrations page after 2 seconds
       setTimeout(() => {

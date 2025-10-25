@@ -15,6 +15,7 @@ import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
 import MyOrganization from './pages/organizations/MyOrganization'
+import LeadManagement from './pages/lead-management/LeadManagement'
 
 import './App.css'
 import CreateLead from './pages/leads/CreateLead'
@@ -62,6 +63,11 @@ export default function App() {
                 <Route path="/my-organization" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <MyOrganization />
+                  </RoleGuard>
+                } />
+                <Route path="/lead-management" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <LeadManagement />
                   </RoleGuard>
                 } />
                 <Route path="/leads/new" element={

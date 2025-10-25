@@ -6,6 +6,7 @@ import type { CrmUserProfile, OrganizationPermission } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { sendUserCreationNotification, sendUserApprovalNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { hashPassword } from '../../utils/hash'
+import { DefaultRulesService } from '../../services/defaultRulesService'
 import Swal from 'sweetalert2'
 
 export default function Organizations() {
@@ -188,6 +189,15 @@ export default function Organizations() {
           console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
           // Don't throw - organization creation was successful
         }
+      }
+
+      // Initialize default assignment rules for the new organization
+      try {
+        await DefaultRulesService.initializeDefaultRulesForOrganization(organizationId)
+        console.log(`✅ Default rules initialized for organization: ${orgData.name}`)
+      } catch (rulesError) {
+        console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
+        // Don't throw - organization creation was successful
       }
 
       // Success message

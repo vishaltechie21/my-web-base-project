@@ -65,6 +65,10 @@ export default function MetaAdsCallback() {
       // In production, you might want to show a selection UI
       const account = accounts[0];
 
+      // Get selected rule ID from localStorage
+      const selectedRuleId = localStorage.getItem('pending_rule_id');
+      console.log('Selected rule ID:', selectedRuleId);
+
       console.log('Storing account in database...');
       // Store account in database
       const { error: dbError } = await supabase
@@ -77,6 +81,7 @@ export default function MetaAdsCallback() {
           refresh_token: longLivedTokens.access_token, // Meta uses long-lived tokens
           access_token: longLivedTokens.access_token,
           token_expires_at: new Date(Date.now() + longLivedTokens.expires_in * 1000).toISOString(),
+          rule_id: selectedRuleId, // Add rule assignment
           platform_data: {
             business_id: account.businessId,
             currency: account.currency,
@@ -92,6 +97,10 @@ export default function MetaAdsCallback() {
 
       console.log('Account linked successfully');
       setStatus('success');
+      
+      // Clean up localStorage
+      localStorage.removeItem('pending_rule_id');
+      localStorage.removeItem('pending_platform');
       
       // Redirect to integrations page after 2 seconds
       setTimeout(() => {

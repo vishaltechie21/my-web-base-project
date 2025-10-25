@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { supabase } from "../config/database.js";
 import { notifyNewLeadToOrganization } from "../services/notificationService.js";
 import { LeadValidator } from "../utils/leadUtils.js";
+import { AssignmentService } from "../services/assignmentService.js";
 
 export class WebsiteLeadController {
 

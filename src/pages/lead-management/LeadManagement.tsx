@@ -1,0 +1,409 @@
+import React, { useEffect, useState } from 'react';
+import { useProfile } from '../../hooks/useProfile';
+import { RuleManagementService } from '../../services/ruleManagementService';
+import { DefaultRulesService } from '../../services/defaultRulesService';
+import CreateEditRuleModal from '../../components/lead-management/CreateEditRuleModal';
+import type { AssignmentRule } from '../../types/assignment';
+import Swal from 'sweetalert2';
+
+export default function LeadManagement() {
+  const { data: profile } = useProfile();
+  const [rules, setRules] = useState<AssignmentRule[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingRule, setEditingRule] = useState<AssignmentRule | null>(null);
+
+  useEffect(() => {
+    if (profile?.role === 'organization') {
+      fetchRules();
+    }
+  }, [profile]);
+
+  const fetchRules = async () => {
+    if (!profile?.organization_id) return;
+    
+    try {
+      setLoading(true);
+      setError(null);
+
+      // Ensure default rules exist
+      await DefaultRulesService.ensureDefaultRules(profile.organization_id);
+
+      // Fetch all rules
+      const rulesData = await RuleManagementService.getOrganizationRules(profile.organization_id);
+      setRules(rulesData);
+    } catch (err) {
+      console.error('Error fetching rules:', err);
+      setError(err instanceof Error ? err.message : 'Failed to fetch assignment rules');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateRule = () => {
+    setEditingRule(null);
+    setShowCreateModal(true);
+  };
+
+  const handleEditRule = (rule: AssignmentRule) => {
+    setEditingRule(rule);
+    setShowCreateModal(true);
+  };
+
+  const handleDeleteRule = async (rule: AssignmentRule) => {
+    if (rule.is_default) {
+      await Swal.fire({
+        title: 'Cannot Delete',
+        text: 'Default rules cannot be deleted. You can only edit them.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      });
+      return;
+    }
+
+    const result = await Swal.fire({
+      title: 'Delete Rule?',
+      text: `Are you sure you want to delete "${rule.rule_name}"? This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, delete it!',
+      cancelButtonText: 'Cancel'
+    });
+
+    if (result.isConfirmed) {
+      try {
+        await RuleManagementService.deleteCustomRule(rule.id);
+        await fetchRules();
+        
+        await Swal.fire({
+          title: 'Deleted!',
+          text: `Rule "${rule.rule_name}" has been deleted.`,
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false
+        });
+      } catch (err) {
+        await Swal.fire({
+          title: 'Error!',
+          text: err instanceof Error ? err.message : 'Failed to delete rule',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        });
+      }
+    }
+  };
+
+  const handleModalClose = () => {
+    setShowCreateModal(false);
+    setEditingRule(null);
+    fetchRules(); // Refresh rules after modal closes
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-100 rounded-full mb-4">
+            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+          </div>
+          <p className="text-lg font-medium text-neutral-900">Loading Assignment Rules...</p>
+          <p className="text-sm text-neutral-600 mt-2">Please wait while we fetch your rules</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="mb-6 rounded-xl border border-error-light bg-error-light p-4 shadow-sm">
+          <div className="flex items-center">
+            <div className="flex-shrink-0">
+              <i className="fas fa-exclamation-triangle text-error"></i>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-sm font-medium text-error-dark">Error</h3>
+              <p className="mt-1 text-sm text-error">{error}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-6 sm:mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
+          <div className="flex items-center space-x-3 sm:space-x-4">
+            <div className="flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-primary shadow-lg">
+              <i className="fas fa-sitemap text-lg sm:text-2xl text-white"></i>
+            </div>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">Lead Management</h1>
+              <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage assignment rules for automatic lead distribution</p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2 sm:space-x-3">
+            <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-neutral-200">
+              <div className="text-xs sm:text-sm font-medium text-neutral-900">{rules.length} Rules</div>
+              <div className="text-xs text-neutral-500">Total Active</div>
+            </div>
+            <button
+              onClick={handleCreateRule}
+              className="inline-flex items-center px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
+            >
+              <i className="fas fa-plus mr-2"></i>
+              Create Rule
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
+          <div className="flex items-center">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-success-light">
+              <i className="fas fa-check-circle text-lg sm:text-xl text-success"></i>
+            </div>
+            <div className="ml-3 sm:ml-4">
+              <div className="text-xs sm:text-sm font-medium text-neutral-600">Active Rules</div>
+              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
+                {rules.filter(rule => rule.is_active).length}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
+          <div className="flex items-center">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
+              <i className="fas fa-users text-lg sm:text-xl text-primary"></i>
+            </div>
+            <div className="ml-3 sm:ml-4">
+              <div className="text-xs sm:text-sm font-medium text-neutral-600">Total Agents</div>
+              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
+                {rules.reduce((acc, rule) => acc + rule.assignment_rule_agents.length, 0)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
+          <div className="flex items-center">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-warning-light">
+              <i className="fas fa-cog text-lg sm:text-xl text-warning"></i>
+            </div>
+            <div className="ml-3 sm:ml-4">
+              <div className="text-xs sm:text-sm font-medium text-neutral-600">Default Rules</div>
+              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
+                {rules.filter(rule => rule.is_default).length}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
+          <div className="flex items-center">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
+              <i className="fas fa-plus-circle text-lg sm:text-xl text-primary"></i>
+            </div>
+            <div className="ml-3 sm:ml-4">
+              <div className="text-xs sm:text-sm font-medium text-neutral-600">Custom Rules</div>
+              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
+                {rules.filter(rule => !rule.is_default).length}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Rules Grid */}
+      {rules.length === 0 ? (
+        <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
+          <div className="inline-flex items-center justify-center w-20 h-20 bg-neutral-100 rounded-full mb-6">
+            <i className="fas fa-sitemap text-neutral-400 text-3xl"></i>
+          </div>
+          <h3 className="text-xl font-semibold text-neutral-900 mb-2">No Assignment Rules Yet</h3>
+          <p className="text-neutral-600 mb-6 max-w-md mx-auto">
+            Create your first assignment rule to automatically distribute leads to your team members.
+          </p>
+          <button
+            onClick={handleCreateRule}
+            className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
+          >
+            <i className="fas fa-plus mr-2"></i>
+            Create First Rule
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-3">
+          {rules.map((rule) => (
+            <RuleCard
+              key={rule.id}
+              rule={rule}
+              onEdit={() => handleEditRule(rule)}
+              onDelete={() => handleDeleteRule(rule)}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Create/Edit Rule Modal */}
+      {showCreateModal && (
+        <CreateEditRuleModal
+          rule={editingRule}
+          onClose={handleModalClose}
+        />
+      )}
+    </div>
+  );
+}
+
+// Rule Card Component
+function RuleCard({ 
+  rule, 
+  onEdit, 
+  onDelete 
+}: { 
+  rule: AssignmentRule; 
+  onEdit: () => void; 
+  onDelete: () => void; 
+}) {
+  return (
+    <div className="bg-white rounded-lg border border-neutral-200 hover:shadow-lg transition-shadow duration-200">
+      {/* Header */}
+      <div className="p-6 border-b border-neutral-100">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+              rule.is_default ? 'bg-warning-light' : 'bg-primary-100'
+            }`}>
+              <i className={`fas ${rule.is_default ? 'fa-cog text-warning' : 'fa-sitemap text-primary'}`}></i>
+            </div>
+            <div>
+              <h3 className="font-semibold text-neutral-900">{rule.rule_name}</h3>
+              <p className="text-sm text-neutral-500">{rule.description}</p>
+            </div>
+          </div>
+          <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide shadow-sm border ${
+            rule.is_default
+              ? 'bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 border-amber-200'
+              : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-blue-600 shadow-lg'
+          }`}>
+            {rule.is_default ? 'Default' : 'Custom'}
+          </span>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="p-6">
+        {/* Agents */}
+        <div className="mb-6">
+          <h4 className="text-sm font-medium text-neutral-700 mb-3">Agents ({rule.assignment_rule_agents.length})</h4>
+          
+          {/* Group agents by manager */}
+          <div className="space-y-3">
+            {(() => {
+              // Group agents by their manager
+              const agentGroups = new Map<string, { managerName: string; agents: any[] }>();
+              
+              rule.assignment_rule_agents.forEach(agent => {
+                // For now, we'll show all agents as individual since we don't have manager info in the current data structure
+                // This will be enhanced when we have proper manager-agent relationships
+                const groupKey = 'individual';
+                if (!agentGroups.has(groupKey)) {
+                  agentGroups.set(groupKey, { managerName: 'Individual Agents', agents: [] });
+                }
+                agentGroups.get(groupKey)!.agents.push(agent);
+              });
+
+              return Array.from(agentGroups.entries()).map(([key, group]) => (
+                <div key={key} className="bg-neutral-50 rounded-lg p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center space-x-2">
+                      <i className="fas fa-users text-primary text-xs"></i>
+                      <span className="text-xs font-medium text-neutral-700">
+                        {group.managerName} ({group.agents.length})
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {group.agents.slice(0, 4).map((agent) => (
+                      <span key={agent.id} className="px-2 py-1 bg-white text-neutral-700 text-xs rounded border">
+                        {agent.users.name}
+                      </span>
+                    ))}
+                    {group.agents.length > 4 && (
+                      <span className="px-2 py-1 bg-neutral-100 text-neutral-600 text-xs rounded">
+                        +{group.agents.length - 4} more
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ));
+            })()}
+          </div>
+        </div>
+
+        {/* Assignment Algorithm */}
+        <div className="mb-6">
+          <h4 className="text-sm font-medium text-neutral-700 mb-2">Assignment Algorithm</h4>
+          <div className="flex items-center space-x-2">
+            <span className={`px-2 py-1 rounded text-xs font-medium ${
+              rule.assignment_method === 'round_robin' 
+                ? 'bg-success-light text-success' 
+                : rule.assignment_method === 'load_based'
+                ? 'bg-info-light text-info'
+                : 'bg-warning-light text-warning'
+            }`}>
+              <i className={`fas ${
+                rule.assignment_method === 'round_robin' 
+                  ? 'fa-sync-alt' 
+                  : rule.assignment_method === 'load_based'
+                  ? 'fa-balance-scale'
+                  : 'fa-chart-line'
+              } mr-1`}></i>
+              {rule.assignment_method === 'round_robin' 
+                ? 'Round Robin' 
+                : rule.assignment_method === 'load_based'
+                ? 'Load-Based'
+                : 'Performance-Based'
+              }
+            </span>
+            {rule.assignment_method !== 'round_robin' && (
+              <span className="px-2 py-1 bg-neutral-100 text-neutral-600 text-xs rounded">
+                Coming Soon
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex space-x-2">
+          <button
+            onClick={onEdit}
+            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+          >
+            <i className="fas fa-edit mr-1"></i>
+            Edit
+          </button>
+          {!rule.is_default && (
+            <button
+              onClick={onDelete}
+              className="flex-1 px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
+            >
+              <i className="fas fa-trash mr-1"></i>
+              Delete
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
