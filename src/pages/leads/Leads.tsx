@@ -568,7 +568,7 @@ export default function Leads() {
   }
 
   return (
-    <div className="w-full max-w-full overflow-hidden">
+    <div className="w-full max-w-full">
       {/* Permission Check */}
       {profileLoading ? (
         <div className="flex items-center justify-center min-h-[400px]">
@@ -1014,8 +1014,9 @@ export default function Leads() {
             )}
           </div>
         ) : (
-          <div className="w-full overflow-x-auto">
-            <table className="min-w-max w-full divide-y divide-neutral-200">
+          <div className="w-full">
+            <div className="overflow-x-auto border border-neutral-200 rounded-lg shadow-sm relative">
+              <table className="min-w-[1600px] w-full divide-y divide-neutral-200">
               <thead className="bg-neutral-50">
                 <tr>
                   <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
@@ -1058,7 +1059,7 @@ export default function Leads() {
                     <i className="fas fa-calendar mr-2"></i>
                     Created
                   </th>
-                  <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                  <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] bg-neutral-100">
                     {profile?.role === 'organization' ? (
                       <>
                         <i className="fas fa-cog mr-2"></i>
@@ -1150,7 +1151,7 @@ export default function Leads() {
                         {new Date(row.created_at).toLocaleDateString()}
                       </div>
                     </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center">
+                    <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px] bg-neutral-50">
                       <div className="flex items-center justify-center space-x-3">
                         {/* Only organizations, managers, and administrators can assign leads */}
                         {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
@@ -1204,6 +1205,7 @@ export default function Leads() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </div>
