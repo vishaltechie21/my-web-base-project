@@ -6,6 +6,7 @@ import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
 import AdvancedFilterPanel from '../../components/filters/AdvancedFilterPanel'
+import LeadSourceStats from '../../components/LeadSourceStats'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
@@ -26,6 +27,7 @@ export default function Leads() {
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [organizationFilter, setOrganizationFilter] = useState('all')
+  const [leadSourceFilter, setLeadSourceFilter] = useState('all')
   const [organizations, setOrganizations] = useState<{id: string, name: string}[]>([])
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
@@ -280,7 +282,28 @@ export default function Leads() {
       
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
       
-      const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization
+      const matchesLeadSource = leadSourceFilter === 'all' || 
+        (leadSourceFilter === 'Website' && row.ad_platform === 'website') ||
+        (leadSourceFilter === 'Google' && (
+          row.lead_source?.toLowerCase().includes('google') || 
+          row.lead_source?.toLowerCase().includes('ads')
+        )) ||
+        (leadSourceFilter === 'Meta' && (
+          row.lead_source?.toLowerCase().includes('facebook') || 
+          row.lead_source?.toLowerCase().includes('meta')
+        )) ||
+        (leadSourceFilter === 'Chat' && (
+          row.lead_source?.toLowerCase().includes('chat') || 
+          row.lead_source?.toLowerCase().includes('live chat')
+        )) ||
+        (leadSourceFilter === 'Import Lead' && (
+          row.lead_source?.toLowerCase().includes('import') || 
+          row.lead_source?.toLowerCase().includes('upload') ||
+          row.lead_source?.toLowerCase().includes('excel') ||
+          row.lead_source?.toLowerCase().includes('csv')
+        ))
+      
+      const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
 
       // Apply advanced filters if any are active
       if (advancedFilters.conditions.length > 0) {
@@ -292,7 +315,7 @@ export default function Leads() {
     })
     
     return result
-  }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, advancedFilters])
+  }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters])
 
   // Pagination calculations
   const totalItems = filteredRows.length
@@ -304,10 +327,23 @@ export default function Leads() {
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [debouncedSearchTerm, statusFilter, organizationFilter, advancedFilters])
+  }, [debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters])
 
   const handleRowClick = (leadId: string) => {
     navigate(`/leads/profile/${leadId}`)
+  }
+
+  const handleCardClick = (source: string) => {
+    // Toggle filter: if clicking the same source, clear it; otherwise set it
+    if (leadSourceFilter === source) {
+      setLeadSourceFilter('all')
+    } else {
+      setLeadSourceFilter(source)
+    }
+  }
+
+  const handleClearLeadSourceFilter = () => {
+    setLeadSourceFilter('all')
   }
 
   const handleAssignLead = (lead: LeadRow) => {
@@ -731,14 +767,33 @@ export default function Leads() {
           />
         )}
 
+        {/* Lead Source Statistics */}
+        <div className="mb-8">
+          <LeadSourceStats 
+            organizationId={profile?.organization_id || undefined} 
+            userRole={profile?.role} 
+            onCardClick={handleCardClick}
+            activeFilter={leadSourceFilter === 'all' ? undefined : leadSourceFilter}
+          />
+        </div>
+
         {/* Results Summary */}
-        {filteredRows.length !== rows.length && (
+        {(filteredRows.length !== rows.length || leadSourceFilter !== 'all') && (
           <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-center">
                 <i className="fas fa-info-circle text-info mr-2"></i>
                 <span className="text-info font-medium">
-                  Showing {filteredRows.length} of {rows.length} leads
+                  {leadSourceFilter !== 'all' ? (
+                    <>
+                      Showing {filteredRows.length} leads from <span className="font-semibold">{leadSourceFilter}</span> source
+                      {filteredRows.length !== rows.length && (
+                        <> (filtered from {rows.length} total leads)</>
+                      )}
+                    </>
+                  ) : (
+                    <>Showing {filteredRows.length} of {rows.length} leads</>
+                  )}
                 </span>
               </div>
               <div className="flex items-center space-x-2">

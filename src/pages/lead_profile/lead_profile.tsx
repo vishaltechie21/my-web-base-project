@@ -5,6 +5,8 @@ import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import ClickToCall from '../../components/ClickToCall'
 import CallHistory from '../../components/CallHistory'
+import LeadSourceStats from '../../components/LeadSourceStats'
+import { useProfile } from '../../hooks/useProfile'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ children, content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -39,6 +41,7 @@ type LeadRow = Database['public']['Tables']['leads']['Row']
 export default function LeadProfile() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
+    const { data: profile } = useProfile()
     const [lead, setLead] = useState<LeadRow | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -1130,6 +1133,11 @@ export default function LeadProfile() {
                         </div>
                     )}
                 </div>
+            </div>
+
+            {/* Lead Source Statistics */}
+            <div className="mt-8">
+                <LeadSourceStats organizationId={lead?.organization_id || undefined} userRole={profile?.role} onCardClick={() => {}} />
             </div>
         </div>
     )
