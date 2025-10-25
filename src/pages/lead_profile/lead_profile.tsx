@@ -5,6 +5,8 @@ import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import ClickToCall from '../../components/ClickToCall'
 import CallHistory from '../../components/CallHistory'
+import LeadSourceStats from '../../components/LeadSourceStats'
+import { useProfile } from '../../hooks/useProfile'
 import TimelineView from '../../components/TimelineView'
 import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../utils/timelineUtils'
 
@@ -41,6 +43,7 @@ type LeadRow = Database['public']['Tables']['leads']['Row']
 export default function LeadProfile() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
+    const { data: profile } = useProfile()
     const [lead, setLead] = useState<LeadRow | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
