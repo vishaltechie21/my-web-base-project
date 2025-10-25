@@ -476,10 +476,18 @@ export default function ImportLeads() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 p-6">
+    <div className="bg-neutral-50">
       {/* Header */}
       <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-theme-primary">Import Leads</h1>
+        <div className="flex items-center">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-upload text-white text-xl"></i>
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Import Leads</h1>
+            <p className="text-neutral-600 text-lg">Import leads from Excel, CSV, or VCF files</p>
+          </div>
+        </div>
         <a 
           href="#" 
           className="flex items-center gap-2 text-theme-secondary hover:text-theme-primary transition-colors"
@@ -490,26 +498,26 @@ export default function ImportLeads() {
       </div>
 
       {/* Main Content - Centered */}
-      <div className="flex items-center justify-center min-h-[calc(100vh-12rem)] px-6">
+      <div className="flex items-center justify-center">
         <div className="w-full max-w-4xl">
           {/* From File Card */}
-          <div className="bg-theme-secondary border border-neutral-200 rounded-lg p-8 shadow-lg">
+          <div className="bg-theme-secondary border border-neutral-200 rounded-lg p-6 shadow-lg">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-8 h-8 border-2 border-success rounded flex items-center justify-center">
-              <i className="fa-solid fa-file-lines text-success text-sm"></i>
+            <div className="w-10 h-10 bg-success/10 rounded-lg flex items-center justify-center">
+              <i className="fa-solid fa-file-lines text-success text-lg"></i>
             </div>
-            <h2 className="text-xl font-semibold text-theme-primary">From File</h2>
+            <h2 className="text-2xl font-semibold text-neutral-800">From File</h2>
           </div>
 
           {/* Drag and Drop Area */}
           <div 
-            className="border-2 border-dashed border-neutral-300 rounded-lg p-8 text-center mb-4 hover:border-neutral-400 transition-colors cursor-pointer"
+            className="border-2 border-dashed border-neutral-300 rounded-lg p-6 text-center mb-4 hover:border-neutral-400 transition-colors cursor-pointer"
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onClick={() => document.getElementById('file-input')?.click()}
           >
-            <p className="text-theme-secondary mb-4">Drag and drop your file here.</p>
-            <div className="text-neutral-400 text-sm mb-4">- or -</div>
+            <p className="text-neutral-700 text-lg mb-4 font-medium">Drag and drop your file here</p>
+            <div className="text-neutral-500 text-base mb-4">- or -</div>
             <button className="bg-primary text-white px-6 py-2 rounded-md hover:bg-primary-dark transition-colors">
               Browse
             </button>
@@ -522,13 +530,16 @@ export default function ImportLeads() {
             />
           </div>
 
-          {/* Selected File Display */
-          }
+          {/* Selected File Display */}
           {selectedFile && (
-            <div className="mb-4 p-3 bg-theme rounded-md">
-              <p className="text-sm text-theme-secondary">
-                Selected: <span className="font-medium">{selectedFile.name}</span>
-              </p>
+            <div className="mb-6 p-4 bg-success/10 border border-success/20 rounded-lg">
+              <div className="flex items-center gap-3">
+                <i className="fa-solid fa-file-check text-success text-lg"></i>
+                <div>
+                  <p className="text-sm font-medium text-success">File Selected</p>
+                  <p className="text-sm text-neutral-600">{selectedFile.name}</p>
+                </div>
+              </div>
             </div>
           )}
 
@@ -538,40 +549,48 @@ export default function ImportLeads() {
 
           {/* Sample File Downloads */}
           <div className="mb-6">
-            <p className="text-theme-secondary mb-2">Download sample file</p>
-            <div className="flex gap-4">
-              <button 
-                onClick={handleDownloadSample}
-                className="text-primary hover:text-primary-dark transition-colors cursor-pointer"
-              >
-                XLSX
-              </button>
-            </div>
+            <h3 className="text-lg font-medium text-neutral-800 mb-2">Sample File</h3>
+            <p className="text-sm text-neutral-600 mb-3">Download a sample file to see the correct format</p>
+            <button 
+              onClick={handleDownloadSample}
+              className="inline-flex items-center gap-2 text-primary hover:text-primary-dark transition-colors font-medium"
+            >
+              <i className="fa-solid fa-file-excel"></i>
+              Download XLSX Sample
+            </button>
           </div>
 
           {/* Import Instructions */}
-          <p className="text-sm text-theme-secondary mb-6">
-            You can import up to 5000 records through an .xls, .xlsx, .vcf or .csv file. 
-            To import more than 5000 records at a time, use a .csv file.
-          </p>
+          <div className="mb-6 p-4 bg-info/10 border border-info/20 rounded-lg">
+            <div className="flex items-start gap-3">
+              <i className="fa-solid fa-info-circle text-info text-lg mt-0.5"></i>
+              <div>
+                <h4 className="text-sm font-medium text-info mb-1">Import Guidelines</h4>
+                <p className="text-sm text-neutral-600">
+                  You can import up to 5000 records through an .xls, .xlsx, .vcf or .csv file. 
+                  To import more than 5000 records at a time, use a .csv file.
+                </p>
+              </div>
+            </div>
+          </div>
 
           {/* Action Buttons */}
-          <div className="flex justify-end gap-4 pt-4 border-t border-neutral-200">
+          <div className="flex justify-end gap-4 pt-6 border-t border-neutral-200">
             <button 
-              className="px-6 py-2 border border-neutral-300 text-theme-secondary rounded-md hover:bg-theme transition-colors"
+              className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors font-medium"
               onClick={() => navigate('/leads')}
             >
               Cancel
             </button>
             <button 
-              className="px-6 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700 transition-colors disabled:opacity-50"
+              className="px-6 py-3 bg-neutral-600 text-white rounded-lg hover:bg-neutral-700 transition-colors disabled:opacity-50 font-medium"
               onClick={async () => { await parseSelectedFile() }}
               disabled={!selectedFile}
             >
               Preview
             </button>
             <button 
-              className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+              className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 font-medium shadow-sm hover:shadow-md"
               onClick={handleImport}
               disabled={!selectedFile || isImporting}
             >

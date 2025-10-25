@@ -70,6 +70,7 @@ const CreateLead: React.FC = () => {
                   : 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
               }`}
               disabled={!isOrganizationRole}
+              title={!isOrganizationRole ? "You don't have the authority to import leads. Only Organization can import leads." : "Import leads from files"}
             >
               <i className="fa-solid fa-file-arrow-up"></i>
               Import Leads
