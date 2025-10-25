@@ -158,6 +158,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           )}
           <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
             <NavItem to="/my-organization" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="My Organisation" onClick={onNavigate} collapsed={collapsed} />
+            <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Lead Management" onClick={onNavigate} collapsed={collapsed} />
           </div>
         </div>
       )}

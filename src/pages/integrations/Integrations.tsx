@@ -9,6 +9,8 @@ import { xAdsAPI } from '../../lib/x-ads-api';
 import { SiGoogleads } from 'react-icons/si';
 import { sendAdPlatformSyncNotification } from '../../utils/notifications';
 import { useNavigate } from 'react-router-dom';
+import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
+import { AssignmentService } from '../../services/assignmentService';
 
 interface AdAccount {
   id: string;
@@ -42,6 +44,12 @@ export default function Integrations() {
   const [error, setError] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
   const [linkingPlatform, setLinkingPlatform] = useState<string | null>(null);
+  const [showRuleModal, setShowRuleModal] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState<{
+    name: string;
+    icon: string;
+    handler: () => void;
+  } | null>(null);
 
   // Load ad accounts, sync logs, and meta webhook configs
   useEffect(() => {
@@ -140,97 +148,150 @@ export default function Integrations() {
 
   // google ads integration 
 
-  const handleLinkGoogleAds = async () => {
-    setIsLinking(true);
-    setLinkingPlatform('google_ads');
-    setError(null);
+  const handleLinkGoogleAds = () => {
+    setSelectedPlatform({
+      name: 'Google Ads',
+      icon: 'fab fa-google',
+      handler: async () => {
+        setIsLinking(true);
+        setLinkingPlatform('google_ads');
+        setError(null);
 
-    try {
-      // Check if Google Ads API is properly configured
-      if (!import.meta.env.VITE_GOOGLE_ADS_CLIENT_ID) {
-        throw new Error('Google Ads API is not configured. Please contact your administrator.');
+        try {
+          // Check if Google Ads API is properly configured
+          if (!import.meta.env.VITE_GOOGLE_ADS_CLIENT_ID) {
+            throw new Error('Google Ads API is not configured. Please contact your administrator.');
+          }
+
+          // Generate OAuth2 URL and redirect
+          const authUrl = googleAdsAPI.generateAuthUrl();
+          window.location.href = authUrl;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to initiate Google Ads connection');
+          setIsLinking(false);
+          setLinkingPlatform(null);
+        }
       }
-
-      // Generate OAuth2 URL and redirect
-      const authUrl = googleAdsAPI.generateAuthUrl();
-      window.location.href = authUrl;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to initiate Google Ads connection');
-      setIsLinking(false);
-      setLinkingPlatform(null);
-    }
+    });
+    setShowRuleModal(true);
   };
 
 
 
   // meta ads integration 
-  const handleLinkMetaAds = async () => {
-    setIsLinking(true);
-    setLinkingPlatform('meta_ads');
-    setError(null);
+  const handleLinkMetaAds = () => {
+    setSelectedPlatform({
+      name: 'Meta Ads',
+      icon: 'fab fa-meta',
+      handler: async () => {
+        setIsLinking(true);
+        setLinkingPlatform('meta_ads');
+        setError(null);
 
-    try {
-      // Check if Meta Ads API is properly configured
-      if (!import.meta.env.VITE_META_ADS_CLIENT_ID) {
-        throw new Error('Meta Ads API is not configured. Please contact your administrator.');
+        try {
+          // Check if Meta Ads API is properly configured
+          if (!import.meta.env.VITE_META_ADS_CLIENT_ID) {
+            throw new Error('Meta Ads API is not configured. Please contact your administrator.');
+          }
+
+          // Generate OAuth2 URL and redirect
+          const authUrl = metaAdsAPI.generateAuthUrl();
+          window.location.href = authUrl;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to initiate Meta Ads connection');
+          setIsLinking(false);
+          setLinkingPlatform(null);
+        }
       }
-
-      // Generate OAuth2 URL and redirect
-      const authUrl = metaAdsAPI.generateAuthUrl();
-      window.location.href = authUrl;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to initiate Meta Ads connection');
-      setIsLinking(false);
-      setLinkingPlatform(null);
-    }
+    });
+    setShowRuleModal(true);
   };
 
   // linkedin ads integration 
-  const handleLinkLinkedInAds = async () => {
-    setIsLinking(true);
-    setLinkingPlatform('linkedin_ads');
-    setError(null);
+  const handleLinkLinkedInAds = () => {
+    setSelectedPlatform({
+      name: 'LinkedIn Ads',
+      icon: 'fab fa-linkedin',
+      handler: async () => {
+        setIsLinking(true);
+        setLinkingPlatform('linkedin_ads');
+        setError(null);
 
-    try {
-      // Check if LinkedIn Ads API is properly configured
-      if (!import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID) {
-        throw new Error('LinkedIn Ads API is not configured. Please contact your administrator.');
+        try {
+          // Check if LinkedIn Ads API is properly configured
+          if (!import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID) {
+            throw new Error('LinkedIn Ads API is not configured. Please contact your administrator.');
+          }
+
+          // Generate OAuth2 URL and redirect
+          const authUrl = linkedinAdsAPI.generateAuthUrl();
+          window.location.href = authUrl;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to initiate LinkedIn Ads connection');
+          setIsLinking(false);
+          setLinkingPlatform(null);
+        }
       }
-
-      // Generate OAuth2 URL and redirect
-      const authUrl = linkedinAdsAPI.generateAuthUrl();
-      window.location.href = authUrl;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to initiate LinkedIn Ads connection');
-      setIsLinking(false);
-      setLinkingPlatform(null);
-    }
+    });
+    setShowRuleModal(true);
   };
 
   // X ads integration 
-  const handleLinkXAds = async () => {
-    setIsLinking(true);
-    setLinkingPlatform('x_ads');
-    setError(null);
+  const handleLinkXAds = () => {
+    setSelectedPlatform({
+      name: 'X Ads',
+      icon: 'fab fa-x-twitter',
+      handler: async () => {
+        setIsLinking(true);
+        setLinkingPlatform('x_ads');
+        setError(null);
 
-    try {
-      if (!import.meta.env.VITE_X_ADS_CLIENT_ID) {
-        throw new Error('X Ads API is not configured. Please contact your administrator.');
+        try {
+          if (!import.meta.env.VITE_X_ADS_CLIENT_ID) {
+            throw new Error('X Ads API is not configured. Please contact your administrator.');
+          }
+
+          // Generate OAuth2 URL and redirect
+          const authUrl = await xAdsAPI.generateAuthUrl(); // await is required
+          window.location.href = authUrl;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to initiate X Ads connection');
+          setIsLinking(false);
+          setLinkingPlatform(null);
+        }
       }
-
-      // Generate OAuth2 URL and redirect
-      const authUrl = await xAdsAPI.generateAuthUrl(); // await is required
-      window.location.href = authUrl;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to initiate X Ads connection');
-      setIsLinking(false);
-      setLinkingPlatform(null);
-    }
+    });
+    setShowRuleModal(true);
   };
 
   // Tata Tele integration
   const handleTataTeleConfig = () => {
     navigate('/integrations/tata-tele');
+  };
+
+  // Handle rule selection from modal
+  const handleRuleSelected = async (ruleId: string) => {
+    if (selectedPlatform) {
+      // Store the selected rule ID for later use in OAuth callback
+      // Empty string means skip rules
+      if (ruleId) {
+        localStorage.setItem('pending_rule_id', ruleId);
+        localStorage.setItem('pending_platform', selectedPlatform.name.toLowerCase().replace(' ', '_'));
+      } else {
+        // Clear any existing rule selection
+        localStorage.removeItem('pending_rule_id');
+        localStorage.removeItem('pending_platform');
+      }
+      
+      // Execute the platform-specific handler
+      await selectedPlatform.handler();
+    }
+  };
+
+  // Close rule modal
+  const handleCloseRuleModal = () => {
+    setShowRuleModal(false);
+    setSelectedPlatform(null);
   };
 
   // Meta Webhook integration
@@ -403,8 +464,30 @@ export default function Integrations() {
             ad_click_id: 'gclid' in lead ? lead.gclid || lead.leadId : lead.leadId, // Google uses gclid, Meta uses leadId
             created_at: lead.createdTime,
             organization_id: organizationId,
-            assigned_to: null,
+            assigned_to: null, // Will be updated below with assignment logic
           };
+
+          // Get rule_id from ad account for assignment
+          const { data: adAccount } = await supabase
+            .from('ad_accounts')
+            .select('rule_id')
+            .eq('id', accountId)
+            .single();
+
+          // Assign lead using rules
+          const assignedAgentId = await AssignmentService.assignLeadToRule(
+            leadData,
+            organizationId,
+            adAccount?.rule_id
+          );
+
+          // Update lead data with assignment
+          if (assignedAgentId) {
+            (leadData as any).assigned_to = assignedAgentId;
+            console.log(`🎯 Lead ${index + 1} assigned to agent: ${assignedAgentId}`);
+          } else {
+            console.log(`⚠️ Lead ${index + 1} not assigned - no available agents or rules`);
+          }
 
           console.log('💾 Lead data to be saved:', JSON.stringify(leadData, null, 2));
 
@@ -1152,6 +1235,17 @@ export default function Integrations() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Rule Selection Modal */}
+      {showRuleModal && selectedPlatform && (
+        <RuleSelectionModal
+          isOpen={showRuleModal}
+          onClose={handleCloseRuleModal}
+          onRuleSelected={handleRuleSelected}
+          platformName={selectedPlatform.name}
+          platformIcon={selectedPlatform.icon}
+        />
       )}
     </div>
   );

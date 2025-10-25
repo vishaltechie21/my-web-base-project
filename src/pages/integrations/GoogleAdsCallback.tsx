@@ -59,6 +59,10 @@ export default function GoogleAdsCallback() {
         .eq('account_id', 'pending')
         .single();
 
+      // Get selected rule ID from localStorage (null if skipped)
+      const selectedRuleId = localStorage.getItem('pending_rule_id');
+      console.log('Selected rule ID:', selectedRuleId || 'No rule selected (skipped)');
+
       let dbError;
       if (existingAccount) {
         console.log('Updating existing pending account...');
@@ -69,6 +73,7 @@ export default function GoogleAdsCallback() {
             refresh_token: tokens.refresh_token,
             access_token: tokens.access_token,
             token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+            rule_id: selectedRuleId, // Add rule assignment
             platform_data: {
               status: 'pending_account_fetch',
               tokens_exchanged: true
@@ -89,6 +94,7 @@ export default function GoogleAdsCallback() {
             refresh_token: tokens.refresh_token,
             access_token: tokens.access_token,
             token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+            rule_id: selectedRuleId, // Add rule assignment
             platform_data: {
               status: 'pending_account_fetch',
               tokens_exchanged: true
@@ -132,6 +138,10 @@ export default function GoogleAdsCallback() {
         throw new Error(`Failed to fetch account details: ${backendError instanceof Error ? backendError.message : 'Unknown error'}`);
       }
       
+      // Clean up localStorage
+      localStorage.removeItem('pending_rule_id');
+      localStorage.removeItem('pending_platform');
+
       // Redirect to integrations page after 2 seconds
       setTimeout(() => {
         navigate('/integrations');

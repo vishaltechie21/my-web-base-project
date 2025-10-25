@@ -4,6 +4,7 @@ import { GoogleAdsWebhookPayload, WebhookResponse, ProcessedLead, WebhookError }
 import { GoogleAdsLead } from '../types/googleAds.js';
 import { LeadValidator, LeadTransformer } from '../utils/leadUtils.js';
 import { notifyNewLeadToOrganization } from '../services/notificationService.js';
+import { AssignmentService } from '../services/assignmentService.js';
 
 export class GoogleAdsWebhook {
   
@@ -97,6 +98,37 @@ export class GoogleAdsWebhook {
           
           // Set organization_id from token
           transformedLead.organization_id = organization.id;
+          
+          // Find the ad account and get its rule_id
+          let ruleId = null;
+          if (lead.campaignId) {
+            const { data: adAccount } = await supabase
+              .from('ad_accounts')
+              .select('rule_id')
+              .eq('user_id', organization.id)
+              .eq('platform', 'google_ads')
+              .eq('account_id', lead.campaignId)
+              .single();
+            
+            if (adAccount?.rule_id) {
+              ruleId = adAccount.rule_id;
+            }
+          }
+          
+          // Assign lead to agent using assignment rules
+          const assignedAgentId = await AssignmentService.assignLeadToRule(
+            transformedLead,
+            organization.id,
+            ruleId
+          );
+          
+          // Set assigned agent
+          if (assignedAgentId) {
+            transformedLead.assigned_to = assignedAgentId;
+            console.log('🎯 Lead assigned to agent:', assignedAgentId);
+          } else {
+            console.log('⚠️ No agent assigned - no available agents or rules');
+          }
           
           // Insert into database
           const { data, error } = await supabase

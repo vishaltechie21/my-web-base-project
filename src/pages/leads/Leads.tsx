@@ -32,6 +32,10 @@ export default function Leads() {
   const [assignableUsers, setAssignableUsers] = useState<{id: string, name: string, email: string, role: string}[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
   
+  // Bulk selection state
+  const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set())
+  const [isBulkAssigning, setIsBulkAssigning] = useState(false)
+  
   // Agent-specific state
   const [viewMode, setViewMode] = useState<'all' | 'agent'>('all')
   const [selectedAgent, setSelectedAgent] = useState<{id: string, name: string, email: string, role: string} | null>(null)
@@ -470,6 +474,33 @@ export default function Leads() {
     }
   }
 
+
+
+  const handleSelectLead = (leadId: string) => {
+    setSelectedLeads(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(leadId)) {
+        newSet.delete(leadId);
+      } else {
+        newSet.add(leadId);
+      }
+      return newSet;
+    });
+  };
+
+  const handleSelectAllLeads = () => {
+    const unassignedLeads = rows.filter(lead => !lead.assigned_to);
+    const unassignedIds = unassignedLeads.map(lead => lead.id);
+    
+    if (selectedLeads.size === unassignedIds.length) {
+      // Deselect all
+      setSelectedLeads(new Set());
+    } else {
+      // Select all unassigned
+      setSelectedLeads(new Set(unassignedIds));
+    }
+  };
+
   const getStatusColor = (status: string | null) => {
     switch (status) {
       case 'Qualified':
@@ -647,6 +678,27 @@ export default function Leads() {
                   <p className="text-xs font-medium text-neutral-600">Pending</p>
                   <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Bulk Action Bar */}
+        {selectedLeads.size > 0 && (
+          <div className="bg-primary-light border border-primary-light rounded-lg p-4 mb-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-4">
+                <span className="text-primary-dark font-semibold">
+                  {selectedLeads.size} lead{selectedLeads.size !== 1 ? 's' : ''} selected
+                </span>
+                <button
+                  onClick={() => setSelectedLeads(new Set())}
+                  className="text-primary-dark hover:text-primary text-sm underline"
+                >
+                  Clear Selection
+                </button>
+              </div>
+              <div className="flex items-center space-x-3">
               </div>
             </div>
           </div>
@@ -912,6 +964,14 @@ export default function Leads() {
               <thead className="bg-neutral-50">
                 <tr>
                   <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                    <input
+                      type="checkbox"
+                      checked={selectedLeads.size > 0 && selectedLeads.size === rows.filter(lead => !lead.assigned_to).length}
+                      onChange={handleSelectAllLeads}
+                      className="rounded border-neutral-300 text-primary focus:ring-primary"
+                    />
+                  </th>
+                  <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-user mr-2"></i>
                     Name
                   </th>
@@ -961,6 +1021,19 @@ export default function Leads() {
                     className="hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
                     onClick={() => handleRowClick(row.id)}
                   >
+                    <td className="px-3 py-4 whitespace-nowrap">
+                      {!row.assigned_to && (
+                        <input
+                          type="checkbox"
+                          checked={selectedLeads.has(row.id)}
+                          onChange={(e) => {
+                            e.stopPropagation();
+                            handleSelectLead(row.id);
+                          }}
+                          className="rounded border-neutral-300 text-primary focus:ring-primary"
+                        />
+                      )}
+                    </td>
                     <td className="px-3 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
