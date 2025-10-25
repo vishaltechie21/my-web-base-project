@@ -38,7 +38,7 @@ export default function MetaWebhookConfig() {
       const { data, error } = await supabase
         .from('meta_webhook_config')
         .select('*')
-        .eq('organization_id', user?.id)
+        .eq('organization_id', user?.organization_id || user?.id)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -53,25 +53,32 @@ export default function MetaWebhookConfig() {
 
   // Save configuration
   const handleSave = async () => {
+    // Validate required fields
+    if (!formData.app_id || !formData.app_secret || !formData.page_id || !formData.page_token) {
+      setError('Please fill in all required fields');
+      return;
+    }
+
+    // Validate user has organization_id
+    const organizationId = user?.organization_id || user?.id;
+    if (!organizationId) {
+      setError('User organization ID is missing. Please contact support.');
+      return;
+    }
+
+    const configData = {
+      organization_id: organizationId,
+      app_id: formData.app_id,
+      app_secret: formData.app_secret,
+      page_id: formData.page_id,
+      page_token: formData.page_token,
+      updated_at: new Date().toISOString()
+    };
+
     try {
       setSaving(true);
       setError(null);
       setSuccess(null);
-
-      // Validate required fields
-      if (!formData.app_id || !formData.app_secret || !formData.page_id || !formData.page_token) {
-        setError('Please fill in all required fields');
-        return;
-      }
-
-      const configData = {
-        organization_id: user?.id, // Current user's organization ID
-        app_id: formData.app_id,
-        app_secret: formData.app_secret,
-        page_id: formData.page_id,
-        page_token: formData.page_token,
-        updated_at: new Date().toISOString()
-      };
 
       if (editingConfig) {
         // Update existing config
@@ -99,7 +106,13 @@ export default function MetaWebhookConfig() {
       await loadConfigs();
     } catch (err) {
       console.error('Error saving Meta webhook config:', err);
-      setError('Failed to save Meta webhook configuration');
+      console.error('User data:', { 
+        userId: user?.id, 
+        organizationId: user?.organization_id, 
+        role: user?.role 
+      });
+      console.error('Config data:', configData);
+      setError(`Failed to save Meta webhook configuration: ${err instanceof Error ? err.message : 'Unknown error'}`);
     } finally {
       setSaving(false);
     }
@@ -205,7 +218,7 @@ export default function MetaWebhookConfig() {
             <div>
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">Meta Webhook Configuration</h1>
               <p className="text-neutral-600 text-lg">
-                Manage Meta Ads integration accounts for your organization
+                Manage multiple Meta Ads integration accounts for your organization
               </p>
             </div>
           </div>

@@ -100,7 +100,7 @@ export default function Integrations() {
 
       // Administrators can see all configs, others only see their own
       if (user?.role !== 'administrator') {
-        query = query.eq('organization_id', user?.id);
+        query = query.eq('organization_id', user?.organization_id || user?.id);
       }
 
       const { data, error } = await query;
