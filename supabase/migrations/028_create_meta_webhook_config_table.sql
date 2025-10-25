@@ -10,13 +10,6 @@ CREATE TABLE meta_webhook_config (
   app_secret text NOT NULL,
   page_id text NOT NULL,
   page_token text NOT NULL,
-  business_manager_id text,
-  leadgen_form_id text,
-  account_name text DEFAULT 'Meta Ads Account',
-  description text,
-  webhook_url text,
-  verify_token text,
-  is_active boolean DEFAULT true,
   created_at timestamptz DEFAULT NOW(),
   updated_at timestamptz DEFAULT NOW(),
   UNIQUE(organization_id) -- One config per organization
