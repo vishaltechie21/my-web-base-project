@@ -217,7 +217,7 @@ export default function Dashboard() {
           ? 'sm:grid-cols-2 lg:grid-cols-2'
           : user?.role === 'manager'
           ? 'sm:grid-cols-2 lg:grid-cols-4'
-          : 'sm:grid-cols-2 xl:grid-cols-4'
+          : 'sm:grid-cols-2 lg:grid-cols-3'
       }`}>
         {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData)}
       </div>
@@ -814,11 +814,6 @@ pipelineAnalyticsData?: PipelineAnalyticsData[]) {
             title="Deals" 
             value={metrics.deals.total.toLocaleString()} 
             icon="fas fa-handshake"
-          />
-          <StatCard 
-            title="Revenue" 
-            value={`$${(metrics.revenue.total / 1000).toFixed(1)}k`} 
-            icon="fas fa-dollar-sign"
           />
           <StatCard 
             title="Activities" 
