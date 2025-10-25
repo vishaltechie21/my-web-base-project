@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 
@@ -32,7 +32,7 @@ export default function MetaWebhookConfig() {
   });
 
   // Load existing configs
-  const loadConfigs = async () => {
+  const loadConfigs = useCallback(async () => {
     try {
       setLoading(true);
       const { data, error } = await supabase
@@ -49,7 +49,7 @@ export default function MetaWebhookConfig() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.organization_id, user?.id]);
 
   // Save configuration
   const handleSave = async () => {
@@ -190,7 +190,7 @@ export default function MetaWebhookConfig() {
     if (user?.id) {
       loadConfigs();
     }
-  }, [user?.id]);
+  }, [user?.id, loadConfigs]);
 
   if (profileLoading || loading) {
     return (
@@ -246,7 +246,7 @@ export default function MetaWebhookConfig() {
             <div className="ml-auto pl-3">
               <button
                 onClick={() => setError(null)}
-                className="text-red-400 hover:text-red-600 cursor-pointer"
+                className="text-error hover:text-error-dark cursor-pointer"
               >
                 <i className="fas fa-times"></i>
               </button>
@@ -269,7 +269,7 @@ export default function MetaWebhookConfig() {
             <div className="ml-auto pl-3">
               <button
                 onClick={() => setSuccess(null)}
-                className="text-green-400 hover:text-green-600 cursor-pointer"
+                className="text-success hover:text-success-dark cursor-pointer"
               >
                 <i className="fas fa-times"></i>
               </button>
@@ -324,7 +324,7 @@ export default function MetaWebhookConfig() {
                   </button>
                   <button
                     onClick={() => handleDeleteConfig(config.id!)}
-                    className="bg-red-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors duration-200"
+                    className="bg-error text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-error-dark transition-colors duration-200"
                     title="Delete Configuration"
                   >
                     <i className="fas fa-trash"></i>
