@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
+import { formatDateTime } from '../utils/timeFormat';
 
 interface MissedCallNotification {
   id: string;
@@ -44,7 +45,7 @@ export default function MissedCallNotifications() {
         .in('call_status', ['missed', 'no_answer'])
         .gte('call_start_time', yesterday.toISOString())
         .order('call_start_time', { ascending: false })
-        .limit(10);
+        .limit(5);
 
       if (error) {
         console.error('Error loading missed calls:', error);
@@ -63,10 +64,6 @@ export default function MissedCallNotifications() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const formatTime = (timeString: string) => {
-    return new Date(timeString).toLocaleString();
   };
 
   if (loading) {
@@ -112,7 +109,7 @@ export default function MissedCallNotifications() {
                     {call.lead_name || call.caller_number}
                   </div>
                   <div className="text-xs text-error">
-                    {formatTime(call.call_time)}
+                    {formatDateTime(call.call_time)}
                   </div>
                 </div>
               </div>

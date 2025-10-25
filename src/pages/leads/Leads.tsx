@@ -948,15 +948,15 @@ export default function Leads() {
                 : 'Get started by importing leads from your advertising platforms.'
               }
             </p>
-            {!searchTerm && statusFilter === 'all' && profile?.role !== 'administrator' && (
-  <button 
-    onClick={() => navigate('/leads/import')}
-    className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
-  >
-    <i className="fas fa-file-import mr-2"></i>
-    Import Leads
-  </button>
-)}
+            {!searchTerm && statusFilter === 'all' && profile?.role === 'organization' && (
+              <button 
+                onClick={() => navigate('/leads/import')}
+                className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
+              >
+                <i className="fas fa-file-import mr-2"></i>
+                Import Leads
+              </button>
+            )}
           </div>
         ) : (
           <div className="w-full">
