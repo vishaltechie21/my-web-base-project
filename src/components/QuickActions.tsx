@@ -36,20 +36,6 @@ export default function QuickActions({ leadId, onActionClick, className = '' }: 
       color: 'bg-success text-white hover:bg-success-dark'
     },
     {
-      type: 'meeting' as TimelineEventType,
-      subtype: 'meeting_scheduled' as TimelineEventSubtype,
-      icon: 'fas fa-calendar-alt',
-      label: 'Meeting',
-      color: 'bg-warning text-white hover:bg-warning-dark'
-    },
-    {
-      type: 'status_change' as TimelineEventType,
-      subtype: 'status_updated' as TimelineEventSubtype,
-      icon: 'fas fa-exchange-alt',
-      label: 'Status',
-      color: 'bg-error text-white hover:bg-error-dark'
-    },
-    {
       type: 'task' as TimelineEventType,
       subtype: 'task_created' as TimelineEventSubtype,
       icon: 'fas fa-tasks',
@@ -58,8 +44,8 @@ export default function QuickActions({ leadId, onActionClick, className = '' }: 
     }
   ]
 
-  const primaryActions = quickActions.slice(0, 4)
-  const secondaryActions = quickActions.slice(4)
+  const primaryActions = quickActions
+  const secondaryActions: any[] = []
 
   return (
     <div className={`bg-white rounded-lg border border-gray-200 p-4 ${className}`}>
