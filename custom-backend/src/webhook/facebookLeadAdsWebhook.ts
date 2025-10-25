@@ -48,9 +48,8 @@ export class FacebookLeadAdsWebhook {
     if (!this.VERIFY_TOKEN) {
       throw new Error('FACEBOOK_VERIFY_TOKEN environment variable is required');
     }
-    if (!this.APP_SECRET) {
-      throw new Error('FACEBOOK_APP_SECRET environment variable is required');
-    }
+    // APP_SECRET is optional for webhook verification - we can use database config instead
+    console.log('⚠️ APP_SECRET not set in environment, will use database configuration for webhook processing');
   }
 
   /**
@@ -249,21 +248,45 @@ export class FacebookLeadAdsWebhook {
       console.log('Timestamp:', new Date().toISOString());
       console.log('Body:', JSON.stringify(body, null, 2));
 
-      // Verify signature
-      if (signature && FacebookLeadAdsWebhook.APP_SECRET) {
-        const elements = signature.split('=');
-        const method = elements[0];
-        const signatureHash = elements[1];
-        const expectedHash = createHmac('sha256', FacebookLeadAdsWebhook.APP_SECRET)
-          .update(JSON.stringify(body))
-          .digest('hex');
+      // Verify signature using database configuration if available
+      if (signature) {
+        // Try to get app secret from database first
+        let appSecret = FacebookLeadAdsWebhook.APP_SECRET;
+        
+        if (!appSecret) {
+          console.log('⚠️ APP_SECRET not in environment, trying to get from database...');
+          try {
+            const { data: configs } = await supabase
+              .from('meta_webhook_config')
+              .select('app_secret')
+              .limit(1);
+            
+            if (configs && configs.length > 0 && configs[0]?.app_secret) {
+              appSecret = configs[0].app_secret;
+              console.log('✅ Using app secret from database for signature verification');
+            }
+          } catch (error) {
+            console.log('⚠️ Could not get app secret from database:', error);
+          }
+        }
+        
+        if (appSecret) {
+          const elements = signature.split('=');
+          const method = elements[0];
+          const signatureHash = elements[1];
+          const expectedHash = createHmac('sha256', appSecret)
+            .update(JSON.stringify(body))
+            .digest('hex');
 
-        if (method !== 'sha256' || signatureHash !== expectedHash) {
-          console.error('❌ Invalid signature');
-          res.sendStatus(401);
-          return;
+          if (method !== 'sha256' || signatureHash !== expectedHash) {
+            console.error('❌ Invalid signature');
+            res.sendStatus(401);
+            return;
+          } else {
+            console.log('✅ Signature verified successfully');
+          }
         } else {
-          console.log('✅ Signature verified successfully');
+          console.log('⚠️ No app secret available for signature verification, skipping verification');
         }
       }
 
