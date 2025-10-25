@@ -17,7 +17,6 @@ CREATE TABLE meta_webhook_config (
 
 -- Add indexes for performance
 CREATE INDEX idx_meta_webhook_config_org_id ON meta_webhook_config(organization_id);
-CREATE INDEX idx_meta_webhook_config_active ON meta_webhook_config(is_active);
 CREATE INDEX idx_meta_webhook_config_page_id ON meta_webhook_config(page_id);
 
 -- Add helpful comments
