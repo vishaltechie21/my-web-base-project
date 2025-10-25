@@ -1014,8 +1014,8 @@ export default function Leads() {
             )}
           </div>
         ) : (
-          <div className="w-full">
-            <table className="w-full divide-y divide-neutral-200">
+          <div className="w-full overflow-x-auto">
+            <table className="min-w-max w-full divide-y divide-neutral-200">
               <thead className="bg-neutral-50">
                 <tr>
                   <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
@@ -1045,6 +1045,10 @@ export default function Leads() {
                   <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-source mr-2"></i>
                     Source
+                  </th>
+                  <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                    <i className="fas fa-tag mr-2"></i>
+                    Subsources
                   </th>
                   <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-info-circle mr-2"></i>
@@ -1123,6 +1127,15 @@ export default function Leads() {
                         style={{ maxWidth: '120px' }}
                       >
                         {row.lead_source ?? '-'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-4 whitespace-nowrap">
+                      <span 
+                        className="bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block" 
+                        title={row.subsource ?? '-'}
+                        style={{ maxWidth: '120px' }}
+                      >
+                        {row.subsource ?? '-'}
                       </span>
                     </td>
                     <td className="px-3 py-4 whitespace-nowrap">
