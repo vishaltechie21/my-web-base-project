@@ -69,7 +69,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     callsByAgent: {}
   });
   const [showFilters, setShowFilters] = useState(false);
-  const [callLimit, setCallLimit] = useState(50); 
+  const [callLimit, setCallLimit] = useState(5); 
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
 
@@ -681,12 +681,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       }}
                       className="px-3 py-1 border border-neutral-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                     >
+                      <option value={5}>5 calls</option>
                       <option value={10}>10 calls</option>
                       <option value={20}>20 calls</option>
                       <option value={50}>50 calls</option>
                       <option value={100}>100 calls</option>
-                      <option value={500}>500 calls</option>
-                      <option value={1000}>1000 calls</option>
                     </select>
                   </div>
                 </div>
