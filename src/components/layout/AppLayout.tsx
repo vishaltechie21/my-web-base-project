@@ -92,7 +92,11 @@ export default function AppLayout() {
           onMouseLeave={handleSidebarMouseLeave}
         >
           <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
-            <div className="flex items-center gap-1">
+            <div 
+              className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+              onClick={() => window.location.reload()}
+              title="Click to reload page"
+            >
               <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
               {isSidebarExpanded && <span className="text-primary font-bold">RushClick CRM</span>}
             </div>
