@@ -18,8 +18,8 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Only show for administrators
-  if (userRole !== 'administrator') {
+  // Only show for administrators and organizations
+  if (userRole !== 'administrator' && userRole !== 'organization') {
     return null
   }
 

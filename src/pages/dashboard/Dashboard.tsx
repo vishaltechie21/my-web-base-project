@@ -10,6 +10,7 @@ import { ManagerService } from '../../services/managerService'
 import { sendUserApprovalNotification } from '../../utils/notifications'
 import LeadConversionActivities from '../../components/LeadConversionActivities'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
+import LeadSourceStats from '../../components/LeadSourceStats'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
@@ -336,6 +337,16 @@ export default function Dashboard() {
               <RecentSystemActivity data={systemActivity} />
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Lead Source Statistics - Only for Organization role */}
+      {user?.role === 'organization' && (
+        <div className="mb-8">
+          <LeadSourceStats 
+            organizationId={user?.organization_id || undefined} 
+            userRole={user?.role} 
+          />
         </div>
       )}
 
