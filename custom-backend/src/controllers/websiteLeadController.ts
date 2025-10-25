@@ -208,9 +208,9 @@ export class WebsiteLeadController {
       }
 
       res.json(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("💥 createWebsiteLeadByToken unexpected error:", err);
-      res.status(500).json({ error: err?.message || "Internal server error" });
+      res.status(500).json({ error: err instanceof Error ? err.message : "Internal server error" });
     }
   }
 
@@ -382,9 +382,9 @@ export class WebsiteLeadController {
       }
 
       res.json(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("💥 createWebsiteLead unexpected error:", err);
-      res.status(500).json({ error: err?.message || "Internal server error" });
+      res.status(500).json({ error: err instanceof Error ? err.message : "Internal server error" });
     }
   }
 }

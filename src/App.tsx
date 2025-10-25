@@ -31,6 +31,7 @@ import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
 import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
 import TataTeleConfig from './pages/integrations/TataTeleConfig'
+import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 
@@ -113,6 +114,11 @@ export default function App() {
                 <Route path="/integrations/tata-tele" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <TataTeleConfig />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/meta-webhook-config" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <MetaWebhookConfig />
                   </RoleGuard>
                 } />
                 <Route path="/calls" element={

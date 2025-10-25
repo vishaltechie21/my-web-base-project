@@ -125,8 +125,7 @@ async exchangeCodeForTokens(code: string): Promise<{
     throw new Error('Missing PKCE verifier. Please restart the authorization flow.');
   }
 
-  const backendUrl =
-    API_BASE_URL;
+  const backendUrl = API_BASE_URL;
 
   const response = await fetch(`${backendUrl}/api/x-ads/oauth2/token`, {
     method: 'POST',

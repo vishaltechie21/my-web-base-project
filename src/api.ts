@@ -8,4 +8,3 @@
 const API_BASE_URL = 'https://rushclick-crm.onrender.com';
 
 export { API_BASE_URL };
-

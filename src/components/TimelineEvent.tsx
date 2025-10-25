@@ -1,0 +1,450 @@
+import React, { useState } from 'react'
+import type { TimelineEvent as TimelineEventType, TimelineNote } from '../types/timeline'
+import { timelineService } from '../services/timelineService'
+
+interface TimelineEventProps {
+  event: TimelineEventType
+  className?: string
+  onNoteAdded?: (eventId: string, note: any) => void
+  showAbsoluteTime?: boolean
+}
+
+export default function TimelineEvent({ event, className = '', onNoteAdded, showAbsoluteTime = false }: TimelineEventProps) {
+  const [showAddNote, setShowAddNote] = useState(false)
+  const [newNote, setNewNote] = useState('')
+  const [isAddingNote, setIsAddingNote] = useState(false)
+  const getEventIcon = (eventType: string, eventSubtype?: string) => {
+    switch (eventType) {
+      case 'call':
+        return eventSubtype === 'inbound_call' ? 'fas fa-phone' : 'fas fa-phone'
+      case 'email':
+        return eventSubtype === 'email_sent' ? 'fas fa-envelope' : 'fas fa-envelope-open'
+      case 'meeting':
+        return 'fas fa-calendar-alt'
+      case 'status_change':
+        return 'fas fa-exchange-alt'
+      case 'task':
+        return 'fas fa-tasks'
+      case 'document':
+        return 'fas fa-file-alt'
+      case 'assignment':
+        return 'fas fa-user-plus'
+      default:
+        return 'fas fa-circle'
+    }
+  }
+
+  const getEventColor = (eventType: string) => {
+    switch (eventType) {
+      case 'call':
+        return 'text-primary'
+      case 'email':
+        return 'text-success'
+      case 'meeting':
+        return 'text-warning'
+      case 'status_change':
+        return 'text-error'
+      case 'task':
+        return 'text-primary'
+      case 'document':
+        return 'text-gray-500'
+      case 'assignment':
+        return 'text-warning'
+      default:
+        return 'text-gray-500'
+    }
+  }
+
+  const getEventBgColor = (eventType: string) => {
+    switch (eventType) {
+      case 'call':
+        return 'bg-primary-light'
+      case 'email':
+        return 'bg-success-light'
+      case 'meeting':
+        return 'bg-warning-light'
+      case 'status_change':
+        return 'bg-error-light'
+      case 'task':
+        return 'bg-primary-light'
+      case 'document':
+        return 'bg-gray-100'
+      case 'assignment':
+        return 'bg-warning-light'
+      default:
+        return 'bg-gray-100'
+    }
+  }
+
+  const getOutcomeColor = (outcome?: string) => {
+    switch (outcome) {
+      case 'interested':
+        return 'text-success'
+      case 'not_interested':
+        return 'text-error'
+      case 'callback_requested':
+        return 'text-primary'
+      case 'completed':
+        return 'text-success'
+      case 'no_response':
+        return 'text-gray-500'
+      case 'wrong_number':
+        return 'text-error'
+      case 'busy':
+        return 'text-warning'
+      case 'missed':
+        return 'text-warning'
+      default:
+        return 'text-gray-500'
+    }
+  }
+
+  const formatDuration = (seconds?: number) => {
+    if (!seconds) return ''
+    const minutes = Math.floor(seconds / 60)
+    const remainingSeconds = seconds % 60
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
+  }
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString)
+    const now = new Date()
+    const diffInMs = now.getTime() - date.getTime()
+    const diffInMinutes = Math.floor(diffInMs / (1000 * 60))
+    const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60))
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24))
+    
+    // Less than 1 minute
+    if (diffInMinutes < 1) {
+      return 'Just now'
+    }
+    // Less than 1 hour
+    else if (diffInMinutes < 60) {
+      return `${diffInMinutes}m ago`
+    }
+    // Less than 24 hours
+    else if (diffInHours < 24) {
+      return `${diffInHours}h ago`
+    }
+    // Yesterday
+    else if (diffInDays === 1) {
+      return 'Yesterday'
+    }
+    // Less than 7 days
+    else if (diffInDays < 7) {
+      return `${diffInDays}d ago`
+    }
+    // More than a week - show full date
+    else {
+      return date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    }
+  }
+
+  const formatDetailedTime = (dateString: string) => {
+    const date = new Date(dateString)
+    return date.toLocaleString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    })
+  }
+
+  const formatTimeWithAMPM = (dateString: string) => {
+    const date = new Date(dateString)
+    return date.toLocaleString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    })
+  }
+
+  const handleAddNote = async () => {
+    if (!newNote.trim()) return
+    
+    setIsAddingNote(true)
+    try {
+      // Use the database function to add the note (gets created_by from auth context)
+      const noteId = await timelineService.addTimelineNote({
+        event_id: event.id,
+        content: newNote.trim(),
+        is_private: false
+      })
+      
+      if (!noteId) {
+        console.error('Error adding note: No note ID returned')
+        alert('Failed to add note')
+        return
+      }
+      
+      // Note was created successfully, dispatch custom event for immediate update
+      window.dispatchEvent(new CustomEvent('timelineNoteAdded', {
+        detail: { 
+          eventId: event.id, 
+          noteId: noteId, 
+          leadId: event.lead_id 
+        }
+      }))
+      
+      // Notify parent component about the new note
+      if (onNoteAdded) {
+        onNoteAdded(event.id, { id: noteId, content: newNote.trim() })
+      }
+      
+      // Clear form and close
+      setNewNote('')
+      setShowAddNote(false)
+      
+      console.log('Note added successfully with ID:', noteId)
+    } catch (error) {
+      console.error('Error adding note:', error)
+      alert('Failed to add note. Please try again.')
+    } finally {
+      setIsAddingNote(false)
+    }
+  }
+
+  const formatNoteDate = (dateString: string) => {
+    const date = new Date(dateString)
+    const now = new Date()
+    const diffInMs = now.getTime() - date.getTime()
+    const diffInMinutes = Math.floor(diffInMs / (1000 * 60))
+    const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60))
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24))
+    
+    // Less than 1 minute
+    if (diffInMinutes < 1) {
+      return 'Just now'
+    }
+    // Less than 1 hour
+    else if (diffInMinutes < 60) {
+      return `${diffInMinutes}m ago`
+    }
+    // Less than 24 hours
+    else if (diffInHours < 24) {
+      return `${diffInHours}h ago`
+    }
+    // Yesterday
+    else if (diffInDays === 1) {
+      return 'Yesterday'
+    }
+    // Less than 7 days
+    else if (diffInDays < 7) {
+      return `${diffInDays}d ago`
+    }
+    // More than a week - show full date
+    else {
+      return date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
+      })
+    }
+  }
+
+  return (
+    <div className={`relative ${className}`}>
+      {/* Timeline Line */}
+      <div className="absolute left-6 top-12 w-0.5 h-full bg-gray-200"></div>
+      
+      {/* Event Content */}
+      <div className="flex items-start space-x-4 pb-6">
+        {/* Timeline Icon */}
+        <div className={`flex-shrink-0 w-12 h-12 rounded-full ${getEventBgColor(event.event_type)} flex items-center justify-center relative z-10`}>
+          <i className={`${getEventIcon(event.event_type, event.event_subtype)} ${getEventColor(event.event_type)} text-lg`}></i>
+        </div>
+
+        {/* Event Details */}
+        <div className="flex-1 min-w-0 bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+          {/* Header */}
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="text-sm font-semibold text-gray-900">{event.title}</h4>
+            <div className="flex items-center space-x-3">
+              {/* Creation Time Display */}
+              <div className="flex items-center space-x-1 bg-gray-50 px-2 py-1 rounded-md">
+                <i className="fas fa-clock text-gray-400 text-xs"></i>
+                <span className="text-xs text-gray-500">Created:</span>
+                <span className="text-xs text-gray-700 font-medium">
+                  {showAbsoluteTime ? formatDetailedTime(event.event_date) : `${formatDate(event.event_date)} (${formatTimeWithAMPM(event.event_date)})`}
+                </span>
+                {!showAbsoluteTime && (
+                  <span 
+                    className="text-xs text-gray-400 cursor-help ml-1" 
+                    title={`Full timestamp: ${formatDetailedTime(event.event_date)}`}
+                  >
+                    <i className="fas fa-info-circle"></i>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Agent Information */}
+          {event.agent && (
+            <div className="flex items-center mb-2">
+              <i className="fas fa-user text-gray-400 text-xs mr-2"></i>
+              <span className="text-xs text-gray-600">
+                by <span className="font-medium text-gray-800">{event.agent.name}</span>
+              </span>
+            </div>
+          )}
+
+          {/* Description */}
+          {event.description && (
+            <p className="text-sm text-gray-700 mb-3 leading-relaxed">{event.description}</p>
+          )}
+
+          {/* Notes Section */}
+          <div className="mb-3">
+            {/* Existing Notes */}
+            {event.notes && event.notes.length > 0 && (
+              <div className="space-y-2 mb-3">
+                {event.notes.map((note) => (
+                  <div key={note.id} className="bg-gray-50 rounded-lg p-3 border-l-4 border-gray-300">
+                    <div className="flex items-start justify-between mb-1">
+                      <div className="flex items-center text-xs text-gray-500">
+                        <i className="fas fa-sticky-note mr-1"></i>
+                        <span>Note by {note.author?.name || 'Unknown'}</span>
+                      </div>
+                      <span 
+                        className="text-xs text-gray-500 font-medium" 
+                        title={formatDetailedTime(note.created_at)}
+                      >
+                        {showAbsoluteTime ? formatDetailedTime(note.created_at) : formatNoteDate(note.created_at)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-700 leading-relaxed">{note.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Add Note Button */}
+            <div className="flex items-center">
+              <button
+                onClick={() => setShowAddNote(!showAddNote)}
+                className="text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-50 px-2 py-1 rounded-md transition-colors flex items-center"
+              >
+                <i className="fas fa-plus mr-1"></i>
+                Add Note
+                <i className="fas fa-chevron-down ml-1 text-xs"></i>
+              </button>
+            </div>
+
+            {/* Add Note Form */}
+            {showAddNote && (
+              <div className="mt-3 p-3 bg-gray-50 rounded-lg border">
+                <textarea
+                  value={newNote}
+                  onChange={(e) => setNewNote(e.target.value)}
+                  placeholder="Add a note about this event..."
+                  className="w-full p-2 border border-gray-300 rounded-md text-sm resize-none focus:ring-2 focus:ring-primary focus:border-primary"
+                  rows={3}
+                />
+                <div className="flex items-center justify-end space-x-2 mt-2">
+                  <button
+                    onClick={() => {
+                      setShowAddNote(false)
+                      setNewNote('')
+                    }}
+                    className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleAddNote}
+                    disabled={!newNote.trim() || isAddingNote}
+                    className="px-3 py-1 text-sm bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                  >
+                    {isAddingNote ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin mr-1"></i>
+                        Adding...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-save mr-1"></i>
+                        Add Note
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Metadata Row */}
+          <div className="flex items-center space-x-4 text-xs text-gray-500">
+            {/* Duration for calls/meetings */}
+            {event.duration && (event.event_type === 'call' || event.event_type === 'meeting') && (
+              <div className="flex items-center">
+                <i className="fas fa-clock mr-1"></i>
+                <span>{formatDuration(event.duration)}</span>
+              </div>
+            )}
+
+            {/* Outcome */}
+            {event.outcome && (
+              <div className={`flex items-center ${getOutcomeColor(event.outcome)}`}>
+                <i className="fas fa-flag mr-1"></i>
+                <span className="font-medium">{event.outcome.replace('_', ' ')}</span>
+              </div>
+            )}
+
+            {/* Priority */}
+            {event.priority && event.priority !== 'normal' && (
+              <div className={`flex items-center ${
+                event.priority === 'high' ? 'text-error' :
+                event.priority === 'urgent' ? 'text-error' :
+                event.priority === 'low' ? 'text-gray-500' : 'text-gray-500'
+              }`}>
+                <i className="fas fa-exclamation-circle mr-1"></i>
+                <span className="font-medium">{event.priority}</span>
+              </div>
+            )}
+
+            {/* Private indicator */}
+            {event.is_private && (
+              <div className="flex items-center text-gray-500">
+                <i className="fas fa-lock mr-1"></i>
+                <span>Private</span>
+              </div>
+            )}
+
+            {/* Attachments */}
+            {event.attachments && event.attachments.length > 0 && (
+              <div className="flex items-center text-gray-500">
+                <i className="fas fa-paperclip mr-1"></i>
+                <span>{event.attachments.length} attachment{event.attachments.length > 1 ? 's' : ''}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Recording URL */}
+          {event.recording_url && (
+            <div className="mt-3 pt-3 border-t border-gray-100">
+              <a 
+                href={event.recording_url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="inline-flex items-center text-sm text-primary hover:text-primary-dark"
+              >
+                <i className="fas fa-play mr-2"></i>
+                Listen to recording
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

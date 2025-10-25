@@ -19,13 +19,18 @@ export type Database = {
           access_token: string | null
           account_id: string
           account_name: string
+          app_id: string | null
+          app_secret: string | null
           created_at: string
           id: string
           is_active: boolean | null
           last_sync_at: string | null
+          page_id: string | null
+          page_token: string | null
           platform: string
           platform_data: Json | null
-          refresh_token: string
+          refresh_token: string | null
+          rule_id: string | null
           token_expires_at: string | null
           updated_at: string
           user_id: string
@@ -34,13 +39,18 @@ export type Database = {
           access_token?: string | null
           account_id: string
           account_name: string
+          app_id?: string | null
+          app_secret?: string | null
           created_at?: string
           id?: string
           is_active?: boolean | null
           last_sync_at?: string | null
+          page_id?: string | null
+          page_token?: string | null
           platform: string
           platform_data?: Json | null
-          refresh_token: string
+          refresh_token?: string | null
+          rule_id?: string | null
           token_expires_at?: string | null
           updated_at?: string
           user_id: string
@@ -49,18 +59,30 @@ export type Database = {
           access_token?: string | null
           account_id?: string
           account_name?: string
+          app_id?: string | null
+          app_secret?: string | null
           created_at?: string
           id?: string
           is_active?: boolean | null
           last_sync_at?: string | null
+          page_id?: string | null
+          page_token?: string | null
           platform?: string
           platform_data?: Json | null
-          refresh_token?: string
+          refresh_token?: string | null
+          rule_id?: string | null
           token_expires_at?: string | null
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "ad_accounts_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "assignment_rules"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "ad_accounts_user_id_fkey"
             columns: ["user_id"]
@@ -119,6 +141,92 @@ export type Database = {
             columns: ["ad_account_id"]
             isOneToOne: false
             referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assignment_rule_agents: {
+        Row: {
+          agent_id: string
+          assignment_order: number | null
+          created_at: string
+          id: string
+          is_active: boolean | null
+          rule_id: string
+        }
+        Insert: {
+          agent_id: string
+          assignment_order?: number | null
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          rule_id: string
+        }
+        Update: {
+          agent_id?: string
+          assignment_order?: number | null
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          rule_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_rule_agents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_rule_agents_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "assignment_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assignment_rules: {
+        Row: {
+          assignment_method: string
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean | null
+          is_default: boolean | null
+          organization_id: string
+          rule_name: string
+          updated_at: string
+        }
+        Insert: {
+          assignment_method?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          is_default?: boolean | null
+          organization_id: string
+          rule_name: string
+          updated_at?: string
+        }
+        Update: {
+          assignment_method?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          is_default?: boolean | null
+          organization_id?: string
+          rule_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_rules_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
@@ -391,65 +499,128 @@ export type Database = {
           },
         ]
       }
+      meta_webhook_config: {
+        Row: {
+          app_id: string | null
+          app_secret: string | null
+          created_at: string | null
+          id: string
+          organization_id: string | null
+          page_id: string
+          page_token: string
+          updated_at: string | null
+        }
+        Insert: {
+          app_id?: string | null
+          app_secret?: string | null
+          created_at?: string | null
+          id?: string
+          organization_id?: string | null
+          page_id: string
+          page_token: string
+          updated_at?: string | null
+        }
+        Update: {
+          app_id?: string | null
+          app_secret?: string | null
+          created_at?: string | null
+          id?: string
+          organization_id?: string | null
+          page_id?: string
+          page_token?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_webhook_config_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification: {
         Row: {
           action_type: string | null
           body: string
           channels: string[] | null
-          created_at: string | null
-          delivery_status: string | null
-          id: string
+          created_at: string
+          delivery_status: Database["public"]["Enums"]["crm_notification_delivery_status"]
+          id: number
           lead_id: string | null
           metadata: Json | null
           organization_id: string | null
-          priority: string | null
-          read: boolean | null
+          priority: Database["public"]["Enums"]["crm_notification_priority"]
+          read: boolean
           read_at: string | null
           send_at: string | null
           sent_at: string | null
           title: string
-          type: string | null
+          type: Database["public"]["Enums"]["crm_notification_type"]
           user_id: string
         }
         Insert: {
           action_type?: string | null
           body: string
           channels?: string[] | null
-          created_at?: string | null
-          delivery_status?: string | null
-          id?: string
+          created_at?: string
+          delivery_status?: Database["public"]["Enums"]["crm_notification_delivery_status"]
+          id?: number
           lead_id?: string | null
           metadata?: Json | null
           organization_id?: string | null
-          priority?: string | null
-          read?: boolean | null
+          priority?: Database["public"]["Enums"]["crm_notification_priority"]
+          read?: boolean
           read_at?: string | null
           send_at?: string | null
           sent_at?: string | null
           title: string
-          type?: string | null
+          type: Database["public"]["Enums"]["crm_notification_type"]
           user_id: string
         }
         Update: {
           action_type?: string | null
           body?: string
           channels?: string[] | null
-          created_at?: string | null
-          delivery_status?: string | null
-          id?: string
+          created_at?: string
+          delivery_status?: Database["public"]["Enums"]["crm_notification_delivery_status"]
+          id?: number
           lead_id?: string | null
           metadata?: Json | null
           organization_id?: string | null
-          priority?: string | null
-          read?: boolean | null
+          priority?: Database["public"]["Enums"]["crm_notification_priority"]
+          read?: boolean
           read_at?: string | null
           send_at?: string | null
           sent_at?: string | null
           title?: string
-          type?: string | null
+          type?: Database["public"]["Enums"]["crm_notification_type"]
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "notification_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       organization_tata_tele_config: {
         Row: {
@@ -491,6 +662,130 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: true
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      timeline_events: {
+        Row: {
+          agent_id: string
+          created_at: string | null
+          description: string | null
+          duration: number | null
+          event_date: string | null
+          event_subtype: string
+          event_type: string
+          id: string
+          is_private: boolean | null
+          lead_id: string
+          metadata: Json | null
+          organization_id: string
+          outcome: string | null
+          priority: string | null
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string | null
+          description?: string | null
+          duration?: number | null
+          event_date?: string | null
+          event_subtype: string
+          event_type: string
+          id?: string
+          is_private?: boolean | null
+          lead_id: string
+          metadata?: Json | null
+          organization_id: string
+          outcome?: string | null
+          priority?: string | null
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string | null
+          description?: string | null
+          duration?: number | null
+          event_date?: string | null
+          event_subtype?: string
+          event_type?: string
+          id?: string
+          is_private?: boolean | null
+          lead_id?: string
+          metadata?: Json | null
+          organization_id?: string
+          outcome?: string | null
+          priority?: string | null
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timeline_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timeline_events_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timeline_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      timeline_notes: {
+        Row: {
+          content: string
+          created_at: string | null
+          created_by: string
+          event_id: string
+          id: string
+          is_private: boolean | null
+          updated_at: string | null
+        }
+        Insert: {
+          content: string
+          created_at?: string | null
+          created_by: string
+          event_id: string
+          id?: string
+          is_private?: boolean | null
+          updated_at?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string | null
+          created_by?: string
+          event_id?: string
+          id?: string
+          is_private?: boolean | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timeline_notes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timeline_notes_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "timeline_events"
             referencedColumns: ["id"]
           },
         ]
@@ -617,23 +912,8 @@ export type Database = {
         | "integration_sync"
         | "task_reminder"
         | "message"
-      crm_role:
-        | "administrator"
-        | "super_admin"
-        | "sub_admin"
-        | "user"
-        | "organization"
-        | "manager"
-        | "agent"
+      crm_role: "administrator" | "organization" | "manager" | "agent"
       crm_user_status: "active" | "inactive" | "suspended"
-      lead_status:
-        | "Not Contacted"
-        | "Attempted to Contact"
-        | "Contacted"
-        | "Qualified"
-        | "Unqualified"
-        | "Junk Lead"
-        | "Lost Lead"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -781,25 +1061,8 @@ export const Constants = {
         "task_reminder",
         "message",
       ],
-      crm_role: [
-        "administrator",
-        "super_admin",
-        "sub_admin",
-        "user",
-        "organization",
-        "manager",
-        "agent",
-      ],
+      crm_role: ["administrator", "organization", "manager", "agent"],
       crm_user_status: ["active", "inactive", "suspended"],
-      lead_status: [
-        "Not Contacted",
-        "Attempted to Contact",
-        "Contacted",
-        "Qualified",
-        "Unqualified",
-        "Junk Lead",
-        "Lost Lead",
-      ],
     },
   },
 } as const
