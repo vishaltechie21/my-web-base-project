@@ -181,7 +181,7 @@ export default function ImportLeads() {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [selectedCrm, setSelectedCrm] = useState('')
+  // const [selectedCrm, setSelectedCrm] = useState('')
   const [previewData, setPreviewData] = useState<ExcelRow[] | null>(null)
   const [isImporting, setIsImporting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -205,9 +205,9 @@ export default function ImportLeads() {
     event.preventDefault()
   }
 
-  const handleCrmChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    setSelectedCrm(event.target.value)
-  }
+  // const handleCrmChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+  //   setSelectedCrm(event.target.value)
+  // }
 
   const showSuccessPopup = (importedCount: number) => {
     Swal.fire({
@@ -476,7 +476,7 @@ export default function ImportLeads() {
   }
 
   return (
-    <div className="min-h-screen bg-theme p-6">
+    <div className="min-h-screen bg-neutral-50 p-6">
       {/* Header */}
       <div className="mb-8 flex items-center justify-between">
         <h1 className="text-3xl font-bold text-theme-primary">Import Leads</h1>
@@ -489,10 +489,11 @@ export default function ImportLeads() {
         </a>
       </div>
 
-      {/* Main Content */}
-      <div className="flex flex-col lg:flex-row gap-8 max-w-6xl mx-auto">
-        {/* From File Card */}
-        <div className="flex-1 bg-theme-secondary border border-neutral-200 rounded-lg p-8">
+      {/* Main Content - Centered */}
+      <div className="flex items-center justify-center min-h-[calc(100vh-12rem)] px-6">
+        <div className="w-full max-w-4xl">
+          {/* From File Card */}
+          <div className="bg-theme-secondary border border-neutral-200 rounded-lg p-8 shadow-lg">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-8 h-8 border-2 border-success rounded flex items-center justify-center">
               <i className="fa-solid fa-file-lines text-success text-sm"></i>
@@ -549,78 +550,35 @@ export default function ImportLeads() {
           </div>
 
           {/* Import Instructions */}
-          <p className="text-sm text-theme-secondary">
+          <p className="text-sm text-theme-secondary mb-6">
             You can import up to 5000 records through an .xls, .xlsx, .vcf or .csv file. 
             To import more than 5000 records at a time, use a .csv file.
           </p>
-        </div>
 
-        {/* Divider */}
-        <div className="flex items-center justify-center lg:flex-col">
-          <div className="w-px h-32 bg-neutral-300 lg:w-32 lg:h-px"></div>
-          <div className="mx-4 lg:my-4">
-            <span className="text-neutral-400 font-medium">or</span>
-          </div>
-          <div className="w-px h-32 bg-neutral-300 lg:w-32 lg:h-px"></div>
-        </div>
-
-        {/* From other CRMs Card */}
-        <div className="flex-1 bg-theme-secondary border border-neutral-200 rounded-lg p-8">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-8 h-8 border-2 border-success rounded flex items-center justify-center">
-              <i className="fa-solid fa-users text-success text-sm"></i>
-            </div>
-            <h2 className="text-xl font-semibold text-theme-primary">From other CRMs</h2>
-          </div>
-
-          {/* CRM Selection */}
-          <div className="mb-6">
-            <label className="block text-primary font-medium mb-3">
-              Which CRM are you coming from?
-            </label>
-            <select
-              value={selectedCrm}
-              onChange={handleCrmChange}
-              className="w-full p-3 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+          {/* Action Buttons */}
+          <div className="flex justify-end gap-4 pt-4 border-t border-neutral-200">
+            <button 
+              className="px-6 py-2 border border-neutral-300 text-theme-secondary rounded-md hover:bg-theme transition-colors"
+              onClick={() => navigate('/leads')}
             >
-              <option value="">Select a CRM</option>
-              <option value="salesforce">Salesforce</option>
-              <option value="hubspot">HubSpot</option>
-              <option value="pipedrive">Pipedrive</option>
-              <option value="zoho">Zoho CRM</option>
-              <option value="microsoft-dynamics">Microsoft Dynamics</option>
-              <option value="other">Other</option>
-            </select>
+              Cancel
+            </button>
+            <button 
+              className="px-6 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700 transition-colors disabled:opacity-50"
+              onClick={async () => { await parseSelectedFile() }}
+              disabled={!selectedFile}
+            >
+              Preview
+            </button>
+            <button 
+              className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+              onClick={handleImport}
+              disabled={!selectedFile || isImporting}
+            >
+              {isImporting ? 'Importing...' : 'Import'}
+            </button>
           </div>
-
-          {/* Description */}
-          <p className="text-sm text-theme-secondary">
-            Choose a CRM from which you would like to import. Importing data from other CRMs is made easy. 
-            It is just a click away.
-          </p>
         </div>
-      </div>
-
-      {/* Footer */}
-      <div className="flex justify-end gap-4 mt-8 max-w-6xl mx-auto">
-        <button className="px-6 py-2 border border-neutral-300 text-theme-secondary rounded-md hover:bg-theme transition-colors">
-          Cancel
-        </button>
-        <div className="flex items-center gap-4">
-          <button 
-            className="px-6 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700 transition-colors"
-            onClick={async () => { await parseSelectedFile() }}
-            disabled={!selectedFile}
-          >
-            Preview
-          </button>
-          <button 
-            className="px-6 py-2 bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50 cursor-pointer"
-            onClick={handleImport}
-            disabled={!selectedFile || isImporting}
-          >
-            {isImporting ? 'Importing...' : 'Import'}
-          </button>
         </div>
       </div>
     </div>
