@@ -825,7 +825,7 @@ export default function Integrations() {
           </div>
 
           {/* LinkedIn Ads */}
-          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
+          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group" title="We're expanding our services - LinkedIn Ads integration coming soon!">
             <div className="flex items-center mb-6">
               <div className={`w-16 h-16 ${getPlatformColor('linkedin_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
                 <i className={`${getPlatformIcon('linkedin_ads')} text-white text-2xl`}></i>
@@ -852,10 +852,11 @@ export default function Integrations() {
             </div>
 
             <button
-              onClick={handleLinkLinkedInAds}
-              disabled={isLinking && linkingPlatform === 'linkedin_ads'}
-              className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
+              // onClick={handleLinkLinkedInAds}
+              disabled={true} // Temporarily disabled - LinkedIn Ads integration coming soon
+              className="w-full bg-neutral-300 text-neutral-500 py-3 px-4 rounded-xl font-semibold text-sm cursor-not-allowed flex items-center justify-center"
             >
+              {/* Original button content - commented out for future use
               {isLinking && linkingPlatform === 'linkedin_ads' ? (
                 <>
                   <i className="fas fa-spinner fa-spin mr-2"></i>
@@ -867,11 +868,14 @@ export default function Integrations() {
                   Connect LinkedIn Ads
                 </>
               )}
+              */}
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
             </button>
           </div>
 
           {/* X Ads */}
-          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
+          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group" title="We're expanding our services - X Ads integration coming soon!">
             <div className="flex items-center mb-6">
               <div className={`w-16 h-16 ${getPlatformColor('x_ads')} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
                 <i className={`${getPlatformIcon('x_ads')} text-white text-2xl`}></i>
@@ -898,10 +902,11 @@ export default function Integrations() {
             </div>
 
             <button
-              onClick={handleLinkXAds}
-              disabled={isLinking && linkingPlatform === 'x_ads'}
-              className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors duration-200 cursor-pointer"
+              // onClick={handleLinkXAds}
+              disabled={true} // Temporarily disabled - X Ads integration coming soon
+              className="w-full bg-neutral-300 text-neutral-500 py-3 px-4 rounded-xl font-semibold text-sm cursor-not-allowed flex items-center justify-center"
             >
+              {/* Original button content - commented out for future use
               {isLinking && linkingPlatform === 'x_ads' ? (
                 <>
                   <i className="fas fa-spinner fa-spin mr-2"></i>
@@ -913,6 +918,9 @@ export default function Integrations() {
                   Connect X Ads
                 </>
               )}
+              */}
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
             </button>
           </div>
 

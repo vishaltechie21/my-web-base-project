@@ -422,7 +422,292 @@ npm run build
 1. **Docker Compose** (Recommended - includes custom backend)
 2. **Vercel** (React app only)
 3. **Render** (Custom backend)
-4. **AWS with Docker**
+4. **AWS with Docker** (Production deployment)
+
+## 🚀 Production Deployment Guide
+
+### AWS EC2 Deployment with Custom Domain
+
+This guide covers deploying RushClick CRM to AWS EC2 with your own domain and SSL certificate.
+
+#### Prerequisites
+- AWS EC2 instance (Ubuntu/Amazon Linux)
+- Domain name (e.g., rushclickmedia.com)
+- Domain registrar access (Namecheap, GoDaddy, etc.)
+- Docker and Docker Compose installed on EC2
+
+#### Step 1: Domain DNS Configuration
+
+**In your domain registrar (Namecheap, GoDaddy, etc.):**
+
+1. **Get your EC2 public IP:**
+   ```bash
+   curl -s http://checkip.amazonaws.com
+   ```
+
+2. **Add DNS A records:**
+   ```
+   Type: A Record
+   Host: @
+   Value: YOUR_EC2_IP_ADDRESS
+   TTL: Automatic
+
+   Type: A Record
+   Host: www
+   Value: YOUR_EC2_IP_ADDRESS
+   TTL: Automatic
+
+   Type: A Record
+   Host: api
+   Value: YOUR_EC2_IP_ADDRESS
+   TTL: Automatic
+   ```
+
+3. **Wait for DNS propagation** (5-60 minutes)
+   - Check at: https://www.whatsmydns.net/
+
+#### Step 2: AWS Security Group Configuration
+
+**Ensure your EC2 Security Group allows:**
+- **Port 22** (SSH) - for server access
+- **Port 80** (HTTP) - for Let's Encrypt verification
+- **Port 443** (HTTPS) - for secure traffic
+
+#### Step 3: Environment Configuration
+
+**Create `.env` file on your EC2 instance:**
+```env
+# =============================================================================
+# APPLICATION CONFIGURATION
+# =============================================================================
+
+# Application URLs
+VITE_APP_URL=https://rushclickmedia.com
+CORS_ORIGIN=https://rushclickmedia.com
+
+# =============================================================================
+# SUPABASE CONFIGURATION (REQUIRED)
+# =============================================================================
+
+# Supabase Project URLs
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+
+# Supabase API Keys
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
+VITE_SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key_here
+
+# =============================================================================
+# GOOGLE ADS API CONFIGURATION
+# =============================================================================
+
+# Google Ads API
+VITE_GOOGLE_ADS_CLIENT_ID=your_google_ads_client_id
+VITE_GOOGLE_ADS_CLIENT_SECRET=your_google_ads_client_secret
+VITE_GOOGLE_ADS_DEVELOPER_TOKEN=your_google_ads_developer_token
+
+# Backend environment variables (for custom-backend)
+VITE_GOOGLE_ADS_CLIENT_ID=your_google_ads_client_id
+VITE_GOOGLE_ADS_CLIENT_SECRET=your_google_ads_client_secret
+VITE_GOOGLE_ADS_DEVELOPER_TOKEN=your_google_ads_developer_token
+
+# =============================================================================
+# META ADS API CONFIGURATION
+# =============================================================================
+
+VITE_META_ADS_CLIENT_ID=your_meta_ads_client_id
+VITE_META_ADS_CLIENT_SECRET=your_meta_ads_client_secret
+
+# Backend environment variables (for custom-backend)
+VITE_META_ADS_CLIENT_ID=your_meta_ads_client_id
+VITE_META_ADS_CLIENT_SECRET=your_meta_ads_client_secret
+
+# =============================================================================
+# LINKEDIN ADS API CONFIGURATION
+# =============================================================================
+
+VITE_LINKEDIN_ADS_CLIENT_ID=your_linkedin_ads_client_id
+VITE_LINKEDIN_ADS_CLIENT_SECRET=your_linkedin_ads_client_secret
+
+# Backend environment variables (for custom-backend)
+VITE_LINKEDIN_ADS_CLIENT_ID=your_linkedin_ads_client_id
+VITE_LINKEDIN_ADS_CLIENT_SECRET=your_linkedin_ads_client_secret
+
+# =============================================================================
+# X (TWITTER) ADS API CONFIGURATION
+# =============================================================================
+
+VITE_X_ADS_CLIENT_ID=your_x_ads_client_id
+VITE_X_ADS_CLIENT_SECRET=your_x_ads_client_secret
+
+# Backend environment variables (for custom-backend)
+VITE_X_ADS_CLIENT_ID=your_x_ads_client_id
+VITE_X_ADS_CLIENT_SECRET=your_x_ads_client_secret
+
+# =============================================================================
+# FIREBASE CONFIGURATION
+# =============================================================================
+
+VITE_FIREBASE_API_KEY=your_firebase_api_key
+VITE_FIREBASE_AUTH_DOMAIN=your_firebase_auth_domain
+VITE_FIREBASE_PROJECT_ID=your_firebase_project_id
+VITE_FIREBASE_STORAGE_BUCKET=your_firebase_storage_bucket
+VITE_FIREBASE_MESSAGING_SENDER_ID=your_firebase_messaging_sender_id
+VITE_FIREBASE_APP_ID=your_firebase_app_id
+
+# =============================================================================
+# BACKEND SERVER CONFIGURATION
+# =============================================================================
+
+# Server port (default: 3001)
+PORT=3001
+
+# Node environment
+NODE_ENV=production
+```
+
+#### Step 4: Deploy Application
+
+**On your EC2 instance:**
+```bash
+# Clone repository
+git clone https://github.com/yourusername/RushClick_CRM.git
+cd RushClick_CRM
+
+# Create environment file
+cp .env.example .env
+# Edit .env with your actual values
+
+# Deploy with Docker Compose
+docker compose up --build -d
+
+# Check if containers are running
+docker compose ps
+```
+
+#### Step 5: SSL Certificate Setup (FREE with Let's Encrypt)
+
+**Install Certbot:**
+```bash
+sudo apt update
+sudo apt install certbot python3-certbot-nginx
+```
+
+**Get SSL certificate (ONE COMMAND!):**
+```bash
+sudo certbot --nginx -d rushclickmedia.com -d www.rushclickmedia.com -d api.rushclickmedia.com
+```
+
+**What Certbot does automatically:**
+- ✅ Generates free SSL certificates
+- ✅ Configures nginx for HTTPS
+- ✅ Sets up automatic renewal
+- ✅ Redirects HTTP to HTTPS
+
+#### Step 6: Verify Deployment
+
+**Your application will be live at:**
+- **Frontend**: `https://rushclickmedia.com`
+- **API**: `https://api.rushclickmedia.com`
+- **Webhooks**: `https://api.rushclickmedia.com/webhook/`
+
+**Test endpoints:**
+```bash
+# Test frontend
+curl -I https://rushclickmedia.com
+
+# Test API
+curl -I https://api.rushclickmedia.com
+
+# Test SSL certificate
+openssl s_client -connect rushclickmedia.com:443 -servername rushclickmedia.com
+```
+
+#### Step 7: Maintenance Commands
+
+**Update application:**
+```bash
+git pull origin main
+docker compose down
+docker compose up --build -d
+```
+
+**Check SSL certificate status:**
+```bash
+sudo certbot certificates
+```
+
+**Renew SSL certificate manually:**
+```bash
+sudo certbot renew
+```
+
+**View application logs:**
+```bash
+docker compose logs -f web
+docker compose logs -f webhook
+```
+
+#### Architecture Overview
+
+```
+Internet → rushclickmedia.com (Frontend)
+         → api.rushclickmedia.com (Backend API)
+         → www.rushclickmedia.com (Frontend redirect)
+```
+
+**Services:**
+- **Nginx**: Reverse proxy and static file serving
+- **Web Container**: React frontend (port 80/443)
+- **Webhook Container**: Node.js backend API (port 3001)
+
+#### Troubleshooting
+
+**Common issues:**
+
+1. **DNS not propagating:**
+   - Wait 24-48 hours maximum
+   - Check DNS propagation: https://www.whatsmydns.net/
+
+2. **SSL certificate fails:**
+   - Ensure ports 80/443 are open
+   - Check DNS points to correct IP
+   - Verify domain ownership
+
+3. **Port conflicts:**
+   ```bash
+   # Check what's using port 3001
+   sudo lsof -i :3001
+   
+   # Stop conflicting services
+   sudo docker compose down
+   ```
+
+4. **Disk space issues:**
+   ```bash
+   # Check disk usage
+   df -h
+   
+   # Clean Docker cache
+   sudo docker system prune -a --volumes -f
+   ```
+
+#### Security Best Practices
+
+- ✅ **Free SSL certificates** with automatic renewal
+- ✅ **HTTPS redirect** for all traffic
+- ✅ **Security headers** configured in nginx
+- ✅ **Environment variables** for sensitive data
+- ✅ **Docker containers** for isolation
+- ✅ **Regular updates** via git pull
+
+#### Cost Breakdown
+
+- **EC2 Instance**: $5-20/month (depending on size)
+- **Domain**: $10-15/year
+- **SSL Certificate**: $0 (Let's Encrypt)
+- **Total**: ~$10-25/month
+
+**Ready for production!** 🚀
 
 
 **Ready to start building?** 🚀
