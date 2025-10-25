@@ -7,30 +7,10 @@ export type Json =
   | Json[]
 
 export type Database = {
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "13.0.5"
   }
   public: {
     Tables: {
@@ -50,6 +30,7 @@ export type Database = {
           platform: string
           platform_data: Json | null
           refresh_token: string | null
+          rule_id: string | null
           token_expires_at: string | null
           updated_at: string
           user_id: string
@@ -69,6 +50,7 @@ export type Database = {
           platform: string
           platform_data?: Json | null
           refresh_token?: string | null
+          rule_id?: string | null
           token_expires_at?: string | null
           updated_at?: string
           user_id: string
@@ -88,11 +70,19 @@ export type Database = {
           platform?: string
           platform_data?: Json | null
           refresh_token?: string | null
+          rule_id?: string | null
           token_expires_at?: string | null
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "ad_accounts_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "assignment_rules"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "ad_accounts_user_id_fkey"
             columns: ["user_id"]
@@ -151,6 +141,89 @@ export type Database = {
             columns: ["ad_account_id"]
             isOneToOne: false
             referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assignment_rule_agents: {
+        Row: {
+          agent_id: string
+          assignment_order: number | null
+          created_at: string
+          id: string
+          is_active: boolean | null
+          rule_id: string
+        }
+        Insert: {
+          agent_id: string
+          assignment_order?: number | null
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          rule_id: string
+        }
+        Update: {
+          agent_id?: string
+          assignment_order?: number | null
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          rule_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_rule_agents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_rule_agents_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "assignment_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assignment_rules: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean | null
+          is_default: boolean | null
+          organization_id: string
+          rule_name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          is_default?: boolean | null
+          organization_id: string
+          rule_name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          is_default?: boolean | null
+          organization_id?: string
+          rule_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_rules_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
@@ -423,6 +496,47 @@ export type Database = {
           },
         ]
       }
+      meta_webhook_config: {
+        Row: {
+          app_id: string | null
+          app_secret: string | null
+          created_at: string | null
+          id: string
+          organization_id: string | null
+          page_id: string
+          page_token: string
+          updated_at: string | null
+        }
+        Insert: {
+          app_id?: string | null
+          app_secret?: string | null
+          created_at?: string | null
+          id?: string
+          organization_id?: string | null
+          page_id: string
+          page_token: string
+          updated_at?: string | null
+        }
+        Update: {
+          app_id?: string | null
+          app_secret?: string | null
+          created_at?: string | null
+          id?: string
+          organization_id?: string | null
+          page_id?: string
+          page_token?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_webhook_config_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification: {
         Row: {
           action_type: string | null
@@ -549,6 +663,130 @@ export type Database = {
           },
         ]
       }
+      timeline_events: {
+        Row: {
+          agent_id: string
+          created_at: string | null
+          description: string | null
+          duration: number | null
+          event_date: string | null
+          event_subtype: string
+          event_type: string
+          id: string
+          is_private: boolean | null
+          lead_id: string
+          metadata: Json | null
+          organization_id: string
+          outcome: string | null
+          priority: string | null
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string | null
+          description?: string | null
+          duration?: number | null
+          event_date?: string | null
+          event_subtype: string
+          event_type: string
+          id?: string
+          is_private?: boolean | null
+          lead_id: string
+          metadata?: Json | null
+          organization_id: string
+          outcome?: string | null
+          priority?: string | null
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string | null
+          description?: string | null
+          duration?: number | null
+          event_date?: string | null
+          event_subtype?: string
+          event_type?: string
+          id?: string
+          is_private?: boolean | null
+          lead_id?: string
+          metadata?: Json | null
+          organization_id?: string
+          outcome?: string | null
+          priority?: string | null
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timeline_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timeline_events_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timeline_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      timeline_notes: {
+        Row: {
+          content: string
+          created_at: string | null
+          created_by: string
+          event_id: string
+          id: string
+          is_private: boolean | null
+          updated_at: string | null
+        }
+        Insert: {
+          content: string
+          created_at?: string | null
+          created_by: string
+          event_id: string
+          id?: string
+          is_private?: boolean | null
+          updated_at?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string | null
+          created_by?: string
+          event_id?: string
+          id?: string
+          is_private?: boolean | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timeline_notes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timeline_notes_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "timeline_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           created_at: string
@@ -644,6 +882,48 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_timeline_note: {
+        Args: { p_content: string; p_event_id: string; p_is_private?: boolean }
+        Returns: string
+      }
+      create_timeline_event: {
+        Args: {
+          p_description?: string
+          p_duration?: number
+          p_event_subtype: string
+          p_event_type: string
+          p_is_private?: boolean
+          p_lead_id: string
+          p_metadata?: Json
+          p_outcome?: string
+          p_priority?: string
+          p_title: string
+        }
+        Returns: string
+      }
+      get_lead_timeline_events: {
+        Args: { lead_uuid: string }
+        Returns: {
+          agent_email: string
+          agent_id: string
+          agent_name: string
+          created_at: string
+          description: string
+          duration: number
+          event_date: string
+          event_id: string
+          event_subtype: string
+          event_type: string
+          is_private: boolean
+          metadata: Json
+          notes: Json
+          organization_id: string
+          outcome: string
+          priority: string
+          title: string
+          updated_at: string
+        }[]
+      }
       get_user_fcm_tokens: {
         Args: { p_user_id: string }
         Returns: {
@@ -798,9 +1078,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       crm_lead_priority: ["Normal", "High", "Urgent"],
@@ -828,4 +1105,3 @@ export const Constants = {
     },
   },
 } as const
-

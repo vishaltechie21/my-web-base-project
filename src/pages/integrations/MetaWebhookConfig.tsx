@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 
@@ -32,13 +32,13 @@ export default function MetaWebhookConfig() {
   });
 
   // Load existing configs
-  const loadConfigs = async () => {
+  const loadConfigs = useCallback(async () => {
     try {
       setLoading(true);
       const { data, error } = await supabase
         .from('meta_webhook_config')
         .select('*')
-        .eq('organization_id', user?.id)
+        .eq('organization_id', user?.organization_id || user?.id)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -49,29 +49,36 @@ export default function MetaWebhookConfig() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.organization_id, user?.id]);
 
   // Save configuration
   const handleSave = async () => {
+    // Validate required fields
+    if (!formData.app_id || !formData.app_secret || !formData.page_id || !formData.page_token) {
+      setError('Please fill in all required fields');
+      return;
+    }
+
+    // Validate user has organization_id
+    const organizationId = user?.organization_id || user?.id;
+    if (!organizationId) {
+      setError('User organization ID is missing. Please contact support.');
+      return;
+    }
+
+    const configData = {
+      organization_id: organizationId,
+      app_id: formData.app_id,
+      app_secret: formData.app_secret,
+      page_id: formData.page_id,
+      page_token: formData.page_token,
+      updated_at: new Date().toISOString()
+    };
+
     try {
       setSaving(true);
       setError(null);
       setSuccess(null);
-
-      // Validate required fields
-      if (!formData.app_id || !formData.app_secret || !formData.page_id || !formData.page_token) {
-        setError('Please fill in all required fields');
-        return;
-      }
-
-      const configData = {
-        organization_id: user?.id, // Current user's organization ID
-        app_id: formData.app_id,
-        app_secret: formData.app_secret,
-        page_id: formData.page_id,
-        page_token: formData.page_token,
-        updated_at: new Date().toISOString()
-      };
 
       if (editingConfig) {
         // Update existing config
@@ -99,7 +106,13 @@ export default function MetaWebhookConfig() {
       await loadConfigs();
     } catch (err) {
       console.error('Error saving Meta webhook config:', err);
-      setError('Failed to save Meta webhook configuration');
+      console.error('User data:', { 
+        userId: user?.id, 
+        organizationId: user?.organization_id, 
+        role: user?.role 
+      });
+      console.error('Config data:', configData);
+      setError(`Failed to save Meta webhook configuration: ${err instanceof Error ? err.message : 'Unknown error'}`);
     } finally {
       setSaving(false);
     }
@@ -177,7 +190,7 @@ export default function MetaWebhookConfig() {
     if (user?.id) {
       loadConfigs();
     }
-  }, [user?.id]);
+  }, [user?.id, loadConfigs]);
 
   if (profileLoading || loading) {
     return (
@@ -205,7 +218,7 @@ export default function MetaWebhookConfig() {
             <div>
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">Meta Webhook Configuration</h1>
               <p className="text-neutral-600 text-lg">
-                Manage Meta Ads integration accounts for your organization
+                Manage multiple Meta Ads integration accounts for your organization
               </p>
             </div>
           </div>
@@ -233,7 +246,7 @@ export default function MetaWebhookConfig() {
             <div className="ml-auto pl-3">
               <button
                 onClick={() => setError(null)}
-                className="text-red-400 hover:text-red-600 cursor-pointer"
+                className="text-error hover:text-error-dark cursor-pointer"
               >
                 <i className="fas fa-times"></i>
               </button>
@@ -256,7 +269,7 @@ export default function MetaWebhookConfig() {
             <div className="ml-auto pl-3">
               <button
                 onClick={() => setSuccess(null)}
-                className="text-green-400 hover:text-green-600 cursor-pointer"
+                className="text-success hover:text-success-dark cursor-pointer"
               >
                 <i className="fas fa-times"></i>
               </button>
@@ -311,7 +324,7 @@ export default function MetaWebhookConfig() {
                   </button>
                   <button
                     onClick={() => handleDeleteConfig(config.id!)}
-                    className="bg-red-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors duration-200"
+                    className="bg-error text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-error-dark transition-colors duration-200"
                     title="Delete Configuration"
                   >
                     <i className="fas fa-trash"></i>

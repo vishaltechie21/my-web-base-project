@@ -428,7 +428,7 @@ export class MetaAdsCampaignWebhook {
             const adset = data.data?.find((a: any) => a.id === adsetId);
             
             if (adset) {
-              console.log(`✅ Found adset ${adsetId} in account ${account.account_name}`);
+              console.log(`✅ Found adset ${adsetId} in account ${account.account_name} for organization ${organizationId}`);
               
               // Auto-fetch leads from the form with organization context
               await this.autoFetchLeadsForCampaignForOrganization(
@@ -440,7 +440,7 @@ export class MetaAdsCampaignWebhook {
             }
           }
         } catch (error) {
-          console.error(`❌ Error checking account ${account.account_name}:`, error);
+          console.error(`❌ Error checking account ${account.account_name} for organization ${organizationId}:`, error);
         }
       }
 
