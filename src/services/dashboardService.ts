@@ -317,7 +317,7 @@ export class DashboardService {
    */
   private async getManagerMetrics(): Promise<DashboardMetrics> {
     // Get team members under this manager
-    const { error: teamError } = await supabase
+    const { data: teamMembers, error: teamError } = await supabase
       .from('users')
       .select('id')
       .eq('parent_id', this.user?.id)

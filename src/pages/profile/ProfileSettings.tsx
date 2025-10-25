@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { supabase } from '../../../supabase/lib/supabase'
 import { hashPassword, verifyPassword } from '../../utils/hash'
+import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
+  const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'preferences'>('profile')
   
