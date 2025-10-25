@@ -131,8 +131,8 @@ export default function AppLayout() {
         )}
 
         {/* Main Content */}
-        <main className="flex-1 flex flex-col min-h-0">
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm relative z-50">
+        <main className="flex-1 flex flex-col min-h-0 ">
+          <div className="custum flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm relative z-50">
             <div className="flex items-center gap-3">
               <button 
                 aria-label="Open sidebar" 

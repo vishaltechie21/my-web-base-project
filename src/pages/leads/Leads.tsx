@@ -1135,7 +1135,7 @@ export default function Leads() {
                     <i className="fas fa-calendar mr-2"></i>
                     Created
                   </th>
-                  <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] bg-neutral-100">
+                  <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
                     {profile?.role === 'organization' ? (
                       <>
                         <i className="fas fa-cog mr-2"></i>
@@ -1227,7 +1227,7 @@ export default function Leads() {
                         {new Date(row.created_at).toLocaleDateString()}
                       </div>
                     </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px] bg-neutral-50">
+                    <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                       <div className="flex items-center justify-center space-x-3">
                         {/* Only organizations, managers, and administrators can assign leads */}
                         {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
