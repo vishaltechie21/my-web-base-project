@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { supabase } from '../../../supabase/lib/supabase'
 
@@ -26,6 +27,7 @@ interface LeadData {
 }
 
 export default function Chain() {
+  const navigate = useNavigate()
   const { data: user, loading: profileLoading } = useProfile()
   const [leadChains, setLeadChains] = useState<LeadChainData[]>([])
   const [loading, setLoading] = useState(true)
@@ -217,6 +219,17 @@ export default function Chain() {
                 Track and manage your lead generation chains
               </p>
             </div>
+          </div>
+          
+          {/* Create New Lead Button */}
+          <div className="flex items-center">
+            <button
+              onClick={() => navigate('/leads/new')}
+              className="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg font-medium transition-colors duration-200 flex items-center gap-2 shadow-sm hover:shadow-md"
+            >
+              <i className="fas fa-plus"></i>
+              Create New Lead
+            </button>
           </div>
         </div>
       </div>
