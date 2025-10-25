@@ -1,7 +1,8 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import axios from 'axios'
-import { API_BASE_URL } from '../../api';
+import { API_BASE_URL } from '../../api'
+import { createWhatsAppTimelineEvent } from '../../utils/timelineUtils';
 
 export default function LeadWhatsapp() {
     const { phoneNumber } = useParams<{ phoneNumber: string }>()
@@ -126,6 +127,14 @@ export default function LeadWhatsapp() {
                 })
 
                 if (response.data.success) {
+                    // Create timeline event for WhatsApp message
+                    await createWhatsAppTimelineEvent(
+                        'lead-123', // TODO: Get actual lead ID from context
+                        phoneNumber || '',
+                        'message_sent',
+                        editableTemplate
+                    );
+                    
                     alert('Message sent successfully!')
                     setEditableTemplate('') // Clear the template
                     setSelectedTemplate('') // Reset selection
@@ -157,6 +166,14 @@ export default function LeadWhatsapp() {
                 })
 
                 if (response.data.success) {
+                    // Create timeline event for WhatsApp message
+                    await createWhatsAppTimelineEvent(
+                        'lead-123', // TODO: Get actual lead ID from context
+                        phoneNumber || '',
+                        'message_sent',
+                        sessionMessage
+                    );
+                    
                     alert('Message sent successfully!')
                     setSessionMessage('') // Clear the input
                 } else {

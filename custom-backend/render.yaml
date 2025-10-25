@@ -28,4 +28,3 @@ services:
         value: RushClick CRM
       - key: EMAIL_SERVICE_PROVIDER
         value: smtp
-     
