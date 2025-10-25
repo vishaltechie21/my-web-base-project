@@ -54,23 +54,29 @@ export default function FilterValueInput({
       )
     } else if (['is before', 'is after'].includes(operator)) {
       return (
-        <input
-          type="date"
-          value={inputValue}
-          onChange={(e) => handleInputChange(e.target.value)}
-          className="text-sm border border-neutral-300 rounded-md px-3 py-1 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent min-w-[140px]"
-        />
+        <div className="relative">
+          <i className="fas fa-calendar-alt absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 text-sm"></i>
+          <input
+            type="date"
+            value={inputValue}
+            onChange={(e) => handleInputChange(e.target.value)}
+            className="text-sm border border-neutral-300 rounded-md pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 min-w-[160px]"
+          />
+        </div>
       )
     } else if (['is today', 'is yesterday', 'is this week', 'is last week', 'is this month', 'is last month', 'is this year', 'is last year'].includes(operator)) {
       return null // No input needed for these operators
     } else {
       return (
-        <input
-          type="date"
-          value={inputValue}
-          onChange={(e) => handleInputChange(e.target.value)}
-          className="text-sm border border-neutral-300 rounded-md px-3 py-1 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent min-w-[140px]"
-        />
+        <div className="relative">
+          <i className="fas fa-calendar-alt absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 text-sm"></i>
+          <input
+            type="date"
+            value={inputValue}
+            onChange={(e) => handleInputChange(e.target.value)}
+            className="text-sm border border-neutral-300 rounded-md pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 min-w-[160px]"
+          />
+        </div>
       )
     }
   }
@@ -107,13 +113,16 @@ export default function FilterValueInput({
       )
     } else {
       return (
-        <input
-          type="number"
-          value={inputValue}
-          onChange={(e) => handleInputChange(e.target.value)}
-          placeholder="Enter number"
-          className="text-sm border border-neutral-300 rounded-md px-3 py-1 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent min-w-[120px]"
-        />
+        <div className="relative">
+          <i className="fas fa-hashtag absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 text-sm"></i>
+          <input
+            type="number"
+            value={inputValue}
+            onChange={(e) => handleInputChange(e.target.value)}
+            placeholder="Enter number"
+            className="text-sm border border-neutral-300 rounded-md pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 min-w-[140px]"
+          />
+        </div>
       )
     }
   }
@@ -132,18 +141,22 @@ export default function FilterValueInput({
       )
     } else {
       return (
-        <select
-          value={inputValue}
-          onChange={(e) => handleInputChange(e.target.value)}
-          className="text-sm border border-neutral-300 rounded-md px-3 py-1 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent min-w-[140px]"
-        >
-          <option value="">Select {field.label.toLowerCase()}...</option>
-          {field.options?.map(option => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <i className="fas fa-list absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 text-sm"></i>
+          <select
+            value={inputValue}
+            onChange={(e) => handleInputChange(e.target.value)}
+            className="text-sm border border-neutral-300 rounded-md pl-9 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 min-w-[160px] appearance-none bg-white"
+          >
+            <option value="">Select {field.label.toLowerCase()}...</option>
+            {field.options?.map(option => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          <i className="fas fa-chevron-down absolute right-3 top-1/2 transform -translate-y-1/2 text-neutral-400 text-sm pointer-events-none"></i>
+        </div>
       )
     }
   }
@@ -179,12 +192,24 @@ export default function FilterValueInput({
 
   // Text inputs (default)
   return (
-    <input
-      type="text"
-      value={inputValue}
-      onChange={(e) => handleInputChange(e.target.value)}
-      placeholder={`Enter ${field.label.toLowerCase()}`}
-      className="text-sm border border-neutral-300 rounded-md px-3 py-1 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent min-w-[140px]"
-    />
+    <div className="relative">
+      <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 text-sm"></i>
+      <input
+        type="text"
+        value={inputValue}
+        onChange={(e) => handleInputChange(e.target.value)}
+        placeholder={`Search ${field.label.toLowerCase()}...`}
+        className="text-sm border border-neutral-300 rounded-md pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 min-w-[160px]"
+      />
+      {inputValue && (
+        <button
+          onClick={() => handleInputChange('')}
+          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors duration-200"
+          title="Clear search"
+        >
+          <i className="fas fa-times text-sm"></i>
+        </button>
+      )}
+    </div>
   )
 }

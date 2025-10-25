@@ -255,6 +255,9 @@ export default function Leads() {
       logic: 'AND'
     }
     setAdvancedFilters(emptyFilterGroup)
+    setLeadSourceFilter('all') // Clear lead source filter
+    setSearchTerm('') // Clear search term
+    setStatusFilter('all') // Clear status filter
     FilterUtils.clearSavedFilters()
     setCurrentPage(1)
   }
@@ -306,6 +309,20 @@ export default function Leads() {
           row.lead_source?.toLowerCase().includes('upload') ||
           row.lead_source?.toLowerCase().includes('excel') ||
           row.lead_source?.toLowerCase().includes('csv')
+        )) ||
+        (leadSourceFilter === 'Other' && (
+          // Other includes all leads that don't match the above categories
+          row.ad_platform !== 'website' &&
+          !row.lead_source?.toLowerCase().includes('google') &&
+          !row.lead_source?.toLowerCase().includes('ads') &&
+          !row.lead_source?.toLowerCase().includes('facebook') &&
+          !row.lead_source?.toLowerCase().includes('meta') &&
+          !row.lead_source?.toLowerCase().includes('chat') &&
+          !row.lead_source?.toLowerCase().includes('live chat') &&
+          !row.lead_source?.toLowerCase().includes('import') &&
+          !row.lead_source?.toLowerCase().includes('upload') &&
+          !row.lead_source?.toLowerCase().includes('excel') &&
+          !row.lead_source?.toLowerCase().includes('csv')
         ))
       
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
@@ -839,7 +856,8 @@ export default function Leads() {
                 </select>
               </div>
             )}
-            <div className="flex items-center">
+            {/* Advanced Filters Button - Commented Out */}
+            {/* <div className="flex items-center">
               <button
                 onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
                 className={`px-4 py-2 rounded-lg font-medium transition-colors duration-200 ${
@@ -856,12 +874,12 @@ export default function Leads() {
                   </span>
                 )}
               </button>
-            </div>
+            </div> */}
           </div>
         </div>
 
-        {/* Advanced Filters Panel */}
-        {showAdvancedFilters && (
+        {/* Advanced Filters Panel - Commented Out */}
+        {/* {showAdvancedFilters && (
           <AdvancedFilterPanel
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
@@ -872,7 +890,7 @@ export default function Leads() {
             activeFilters={advancedFilters}
             isLoading={isApplyingFilters}
           />
-        )}
+        )} */}
 
         {/* Lead Source Statistics */}
         <div className="mb-8">
@@ -906,14 +924,14 @@ export default function Leads() {
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => handleExportFilteredResults('csv')}
-                  className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200"
+                  className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
                 >
                   <i className="fas fa-download mr-1"></i>
                   Export Results
                 </button>
                 <button
                   onClick={handleClearAdvancedFilters}
-                  className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200"
+                  className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200 cursor-pointer"
                 >
                   <i className="fas fa-times mr-1"></i>
                   Clear Filters
