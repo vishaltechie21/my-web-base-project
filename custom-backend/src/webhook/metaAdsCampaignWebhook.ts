@@ -343,43 +343,50 @@ export class MetaAdsCampaignWebhook {
   }
 
   /**
-   * Process leadgen form directly using meta_webhook_config
+   * Process leadgen form directly
    */
   private static async processLeadgenForm(adsetId: string, leadgenFormId: string): Promise<void> {
     try {
       console.log(`🔍 Processing leadgen form ${leadgenFormId} from adset ${adsetId}`);
       
-      // Get Meta webhook configurations from the new table
-      const { data: metaConfigs } = await supabase
-        .from('meta_webhook_config')
+      // Get all Meta Ads accounts to find the one with this adset
+      const { data: adAccounts } = await supabase
+        .from('ad_accounts')
         .select('*')
-        .not('app_id', 'is', null)
-        .not('app_secret', 'is', null)
-        .not('page_token', 'is', null);
+        .eq('platform', 'meta_ads')
+        .eq('is_active', true);
 
-      if (!metaConfigs || metaConfigs.length === 0) {
-        console.log('⚠️ No Meta webhook configurations found');
+      if (!adAccounts || adAccounts.length === 0) {
+        console.log('⚠️ No active Meta Ads accounts found');
         return;
       }
 
-      console.log(`📊 Found ${metaConfigs.length} Meta webhook configurations`);
-
-      // Process each configuration
-      for (const config of metaConfigs) {
+      // Check each account for the adset
+      for (const account of adAccounts) {
         try {
-          console.log(`🔧 Processing config for organization: ${config.organization_id}`);
-          
-          // Use the page token to fetch leads from the leadgen form
-          await this.fetchLeadsFromForm(
-            leadgenFormId,
-            config.page_token,
-            config.organization_id,
-            config.app_id,
-            config.page_id
+          // Get adsets for this account
+          const response = await fetch(
+            `https://graph.facebook.com/v18.0/${account.account_id}/adsets?fields=id,name,leadgen_form_id&access_token=${account.access_token}`
           );
           
+          if (response.ok) {
+            const data = await response.json();
+            const adset = data.data?.find((a: any) => a.id === adsetId);
+            
+            if (adset) {
+              console.log(`✅ Found adset ${adsetId} in account ${account.account_name}`);
+              
+              // Auto-fetch leads from the form
+              await this.autoFetchLeadsForCampaign(
+                '', // No specific campaign ID
+                leadgenFormId,
+                account.user_id
+              );
+              break;
+            }
+          }
         } catch (error) {
-          console.error(`❌ Error processing config for organization ${config.organization_id}:`, error);
+          console.error(`❌ Error checking account ${account.account_name}:`, error);
         }
       }
 
@@ -389,170 +396,54 @@ export class MetaAdsCampaignWebhook {
   }
 
   /**
-   * Fetch leads from Meta leadgen form and save to leads table
-   * Uses the existing Facebook webhook logic for consistency
-   */
-  private static async fetchLeadsFromForm(
-    leadgenFormId: string,
-    pageToken: string,
-    organizationId: string,
-    appId: string,
-    pageId: string
-  ): Promise<void> {
-    try {
-      console.log(`📥 Fetching leads from form ${leadgenFormId} for organization ${organizationId}`);
-      
-      // Use the existing Facebook webhook method to fetch all leads from the form
-      await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId, 'meta-campaign-webhook');
-      
-      console.log(`✅ Successfully processed leads from form ${leadgenFormId}`);
-      
-    } catch (error) {
-      console.error(`❌ Error fetching leads from form ${leadgenFormId}:`, error);
-    }
-  }
-
-  /**
-   * Process and save individual lead to database
-   */
-  private static async processAndSaveLead(
-    lead: any,
-    organizationId: string,
-    appId: string,
-    pageId: string,
-    leadgenFormId: string
-  ): Promise<void> {
-    try {
-      // Extract lead data from Meta response
-      const leadData = lead.field_data || [];
-      
-      // Transform Meta lead data to our leads table format
-      const transformedLead = {
-        organization_id: organizationId,
-        full_name: this.extractFieldValue(leadData, 'full_name') || 
-                  `${this.extractFieldValue(leadData, 'first_name') || ''} ${this.extractFieldValue(leadData, 'last_name') || ''}`.trim(),
-        first_name: this.extractFieldValue(leadData, 'first_name'),
-        last_name: this.extractFieldValue(leadData, 'last_name'),
-        email: this.extractFieldValue(leadData, 'email'),
-        phone: this.extractFieldValue(leadData, 'phone_number'),
-        company: this.extractFieldValue(leadData, 'company_name'),
-        lead_source: 'Meta Lead Ads',
-        source_details: JSON.stringify({
-          meta_lead_id: lead.id,
-          app_id: appId,
-          page_id: pageId,
-          leadgen_form_id: leadgenFormId,
-          created_time: lead.created_time,
-          ad_id: lead.ad_id,
-          adset_id: lead.adset_id,
-          campaign_id: lead.campaign_id
-        }),
-        status: 'new',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      
-      // Check if lead already exists (by email or phone)
-      let existingLead = null;
-      if (transformedLead.email) {
-        const { data: emailLead } = await supabase
-          .from('leads')
-          .select('id')
-          .eq('email', transformedLead.email)
-          .eq('organization_id', organizationId)
-          .single();
-        existingLead = emailLead;
-      }
-      
-      if (!existingLead && transformedLead.phone) {
-        const { data: phoneLead } = await supabase
-          .from('leads')
-          .select('id')
-          .eq('phone', transformedLead.phone)
-          .eq('organization_id', organizationId)
-          .single();
-        existingLead = phoneLead;
-      }
-      
-      if (existingLead) {
-        console.log(`ℹ️ Lead already exists: ${existingLead.id}`);
-        return;
-      }
-      
-      // Insert new lead
-      const { data: insertedLead, error } = await supabase
-        .from('leads')
-        .insert(transformedLead)
-        .select()
-        .single();
-      
-      if (error) {
-        throw new Error(`Database error: ${error.message}`);
-      }
-      
-      console.log(`✅ Meta lead saved to CRM: ${insertedLead.id} - ${transformedLead.full_name}`);
-      
-      // Send notification for new lead
-      const notificationData: any = {
-        leadId: insertedLead.id,
-        leadName: transformedLead.full_name || 'Unknown Lead',
-        leadSource: 'Meta Lead Ads',
-        organizationId: organizationId,
-        organizationName: 'Meta Lead Organization'
-      };
-      
-      if (transformedLead.email) notificationData.leadEmail = transformedLead.email;
-      if (transformedLead.phone) notificationData.leadPhone = transformedLead.phone;
-      if (transformedLead.company) notificationData.leadCompany = transformedLead.company;
-      
-      await notifyNewLeadToOrganization(notificationData);
-      
-    } catch (error) {
-      console.error(`❌ Error processing lead:`, error);
-    }
-  }
-
-  /**
-   * Extract field value from Meta lead data
-   */
-  private static extractFieldValue(fieldData: any[], fieldName: string): string | null {
-    const field = fieldData.find(f => f.name === fieldName);
-    return field ? field.values[0] : null;
-  }
-
-  /**
    * Process leadgen form with organization context
    */
   private static async processLeadgenFormForOrganization(adsetId: string, leadgenFormId: string, organizationId: string): Promise<void> {
     try {
       console.log(`🔍 Processing leadgen form ${leadgenFormId} from adset ${adsetId} for organization ${organizationId}`);
       
-      // Get Meta webhook configuration for this organization
-      const { data: metaConfig } = await supabase
-        .from('meta_webhook_config')
+      // Get Meta Ads accounts for this organization
+      const { data: adAccounts } = await supabase
+        .from('ad_accounts')
         .select('*')
-        .eq('organization_id', organizationId)
-        .not('app_id', 'is', null)
-        .not('app_secret', 'is', null)
-        .not('page_token', 'is', null)
-        .single();
+        .eq('platform', 'meta_ads')
+        .eq('is_active', true)
+        .eq('user_id', organizationId);
 
-      if (!metaConfig) {
-        console.log(`⚠️ No Meta webhook configuration found for organization ${organizationId}`);
+      if (!adAccounts || adAccounts.length === 0) {
+        console.log(`⚠️ No active Meta Ads accounts found for organization ${organizationId}`);
         return;
       }
 
-      console.log(`🔧 Found Meta config for organization ${organizationId}`);
-      
-      // Use the page token to fetch leads from the leadgen form
-      await this.fetchLeadsFromForm(
-        leadgenFormId,
-        metaConfig.page_token,
-        organizationId,
-        metaConfig.app_id,
-        metaConfig.page_id
-      );
-      
+      // Check each account for the adset
+      for (const account of adAccounts) {
+        try {
+          // Get adsets for this account
+          const response = await fetch(
+            `https://graph.facebook.com/v18.0/${account.account_id}/adsets?fields=id,name,leadgen_form_id&access_token=${account.access_token}`
+          );
+          
+          if (response.ok) {
+            const data = await response.json();
+            const adset = data.data?.find((a: any) => a.id === adsetId);
+            
+            if (adset) {
+              console.log(`✅ Found adset ${adsetId} in account ${account.account_name} for organization ${organizationId}`);
+              
+              // Auto-fetch leads from the form with organization context
+              await this.autoFetchLeadsForCampaignForOrganization(
+                '', // No specific campaign ID
+                leadgenFormId,
+                organizationId
+              );
+              break;
+            }
+          }
+        } catch (error) {
+          console.error(`❌ Error checking account ${account.account_name} for organization ${organizationId}:`, error);
+        }
+      }
+
     } catch (error) {
       console.error(`❌ Error processing leadgen form ${leadgenFormId} for organization ${organizationId}:`, error);
     }
@@ -636,104 +527,6 @@ export class MetaAdsCampaignWebhook {
       
     } catch (error) {
       console.error(`❌ Error auto-fetching leads for campaign ${campaignId} for organization ${organizationId}:`, error);
-    }
-  }
-
-  /**
-   * Manually fetch leads from all Meta webhook configurations
-   * This can be called via API endpoint for testing
-   */
-  static async fetchAllLeadsFromConfigs(req: Request, res: Response): Promise<void> {
-    try {
-      console.log('🚀 Manual lead fetch from all Meta webhook configurations');
-      
-      // Get all Meta webhook configurations
-      const { data: metaConfigs } = await supabase
-        .from('meta_webhook_config')
-        .select('*')
-        .not('app_id', 'is', null)
-        .not('app_secret', 'is', null)
-        .not('page_token', 'is', null);
-
-      if (!metaConfigs || metaConfigs.length === 0) {
-        res.status(404).json({
-          success: false,
-          message: 'No Meta webhook configurations found'
-        });
-        return;
-      }
-
-      console.log(`📊 Found ${metaConfigs.length} Meta webhook configurations`);
-
-      const results = [];
-      
-      // Process each configuration
-      for (const config of metaConfigs) {
-        try {
-          console.log(`🔧 Processing config for organization: ${config.organization_id}`);
-          
-          // Get leadgen forms for this page
-          const formsResponse = await fetch(
-            `https://graph.facebook.com/v18.0/${config.page_id}/leadgen_forms?access_token=${config.page_token}&limit=10`
-          );
-          
-          if (!formsResponse.ok) {
-            console.error(`❌ Failed to fetch forms for page ${config.page_id}: ${formsResponse.statusText}`);
-            continue;
-          }
-          
-          const formsData = await formsResponse.json();
-          const forms = formsData.data || [];
-          
-          console.log(`📋 Found ${forms.length} leadgen forms for page ${config.page_id}`);
-          
-          // Fetch leads from each form using existing Facebook webhook logic
-          for (const form of forms) {
-            try {
-              // Use the existing Facebook webhook method
-              await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(form.id, 'manual-meta-fetch');
-              
-              results.push({
-                organization_id: config.organization_id,
-                form_id: form.id,
-                form_name: form.name,
-                status: 'success'
-              });
-              
-            } catch (error) {
-              console.error(`❌ Error fetching leads from form ${form.id}:`, error);
-              results.push({
-                organization_id: config.organization_id,
-                form_id: form.id,
-                form_name: form.name,
-                status: 'error',
-                error: error instanceof Error ? error.message : 'Unknown error'
-              });
-            }
-          }
-          
-        } catch (error) {
-          console.error(`❌ Error processing config for organization ${config.organization_id}:`, error);
-          results.push({
-            organization_id: config.organization_id,
-            status: 'error',
-            error: error instanceof Error ? error.message : 'Unknown error'
-          });
-        }
-      }
-      
-      res.json({
-        success: true,
-        message: `Processed ${metaConfigs.length} Meta webhook configurations`,
-        results: results
-      });
-      
-    } catch (error) {
-      console.error('❌ Error in manual lead fetch:', error);
-      res.status(500).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
     }
   }
 

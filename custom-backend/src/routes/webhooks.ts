@@ -25,7 +25,6 @@ router.get('/facebook-leadgen/all-forms', FacebookLeadAdsWebhook.getAllFormIds);
 router.get('/meta-ads/campaigns', MetaAdsCampaignWebhook.verifyWebhook.bind(MetaAdsCampaignWebhook));
 router.post('/meta-ads/campaigns/test', MetaAdsCampaignWebhook.testWebhook.bind(MetaAdsCampaignWebhook));
 router.post('/meta-ads/campaigns/check-tokens', MetaAdsCampaignWebhook.checkTokenExpiration.bind(MetaAdsCampaignWebhook));
-router.post('/meta-ads/campaigns/fetch-leads', MetaAdsCampaignWebhook.fetchAllLeadsFromConfigs.bind(MetaAdsCampaignWebhook));
 router.post('/meta-ads/campaigns', MetaAdsCampaignWebhook.handleWebhook.bind(MetaAdsCampaignWebhook));
 router.post('/meta-ads/campaigns/:organizationToken', MetaAdsCampaignWebhook.handleWebhookByOrganization.bind(MetaAdsCampaignWebhook));
 
