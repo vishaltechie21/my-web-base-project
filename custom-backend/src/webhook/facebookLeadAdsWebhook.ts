@@ -99,7 +99,7 @@ export class FacebookLeadAdsWebhook {
    */
   private static async getMetaWebhookConfig(organizationId: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string } | null> {
     try {
-      const configs = await this.getMetaWebhookConfigs(organizationId);
+      const configs = await FacebookLeadAdsWebhook.getMetaWebhookConfigs(organizationId);
       return configs.length > 0 ? configs[0]! : null;
     } catch (error) {
       console.error('❌ Error in getMetaWebhookConfig:', error);
@@ -114,7 +114,7 @@ export class FacebookLeadAdsWebhook {
   private static async getMetaWebhookConfigWithFallback(organizationId?: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string }> {
     // Try to get config from database first (preferred method)
     if (organizationId) {
-      const config = await this.getMetaWebhookConfig(organizationId);
+      const config = await FacebookLeadAdsWebhook.getMetaWebhookConfig(organizationId);
       if (config) {
         console.log('✅ Using Meta webhook config from database for organization:', organizationId);
         return config;
@@ -151,7 +151,7 @@ export class FacebookLeadAdsWebhook {
     
     // Try to get configs from database first (preferred method)
     if (organizationId) {
-      const configs = await this.getMetaWebhookConfigs(organizationId);
+      const configs = await FacebookLeadAdsWebhook.getMetaWebhookConfigs(organizationId);
       if (configs.length > 0) {
         console.log(`✅ Using ${configs.length} Meta webhook config(s) from database for organization:`, organizationId);
         return configs;
@@ -216,7 +216,7 @@ export class FacebookLeadAdsWebhook {
    */
   static async verifyWebhook(req: Request, res: Response): Promise<void> {
     try {
-      this.validateEnvironmentVariables();
+      FacebookLeadAdsWebhook.validateEnvironmentVariables();
       
       const mode = req.query['hub.mode'] as string;
       const token = req.query['hub.verify_token'] as string;
@@ -281,7 +281,7 @@ export class FacebookLeadAdsWebhook {
               // Process the lead asynchronously
               // Note: For webhook processing, we'll use environment variables as fallback
               // In production, webhooks should be configured per organization
-              this.fetchAndProcessLead(leadgenId, 'webhook-fallback').catch(err => {
+              FacebookLeadAdsWebhook.fetchAndProcessLead(leadgenId, 'webhook-fallback').catch(err => {
                 console.error(`❌ Error processing lead ${leadgenId}:`, err);
               });
             }
@@ -361,7 +361,7 @@ export class FacebookLeadAdsWebhook {
               console.log(`🎯 NEW FACEBOOK LEAD DETECTED FOR ${organization.name}: ${leadgenId}`);
               
               // Process the lead asynchronously with all configurations for this organization
-              this.fetchAndProcessLeadForAllConfigs(leadgenId, organization.id).catch(err => {
+              FacebookLeadAdsWebhook.fetchAndProcessLeadForAllConfigs(leadgenId, organization.id).catch(err => {
                 console.error(`❌ Error processing lead ${leadgenId} for organization ${organization.name}:`, err);
               });
             }
@@ -389,7 +389,7 @@ export class FacebookLeadAdsWebhook {
     console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId} for organization: ${organizationId}`);
     
     // Get Meta webhook configuration for this organization
-    const config = await this.getMetaWebhookConfigWithFallback(organizationId);
+    const config = await FacebookLeadAdsWebhook.getMetaWebhookConfigWithFallback(organizationId);
     
     if (!config.page_token) {
       console.error('❌ PAGE_TOKEN not available, cannot fetch lead details');
