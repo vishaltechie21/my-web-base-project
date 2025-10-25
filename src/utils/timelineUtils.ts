@@ -1,5 +1,5 @@
 import { supabase } from '../../supabase/lib/supabase'
-import { TimelineService } from '../services/timelineService'
+import { timelineService } from '../services/timelineService'
 import type { CreateTimelineEventData, TimelineEventType, TimelineEventSubtype } from '../types/timeline'
 
 export interface AutoTimelineEventData {
@@ -52,10 +52,10 @@ export async function createAutoTimelineEvent(data: AutoTimelineEventData): Prom
     }
 
     // Create timeline event data
-    const timelineEventData: CreateTimelineEventData = {
+    const timelineEventData: any = {
       lead_id: data.leadId,
       event_type: data.eventType,
-      event_subtype: data.eventSubtype,
+      event_subtype: data.eventSubtype || 'outbound_call',
       title: data.title,
       description: data.description,
       metadata: data.metadata || {},
@@ -68,19 +68,19 @@ export async function createAutoTimelineEvent(data: AutoTimelineEventData): Prom
     }
 
     // Create timeline event in database
-    const response = await TimelineService.createTimelineEvent(timelineEventData)
+    const eventId = await timelineService.createTimelineEvent(timelineEventData)
     
-    if (response.error) {
-      console.error('Error creating timeline event:', response.error)
+    if (!eventId) {
+      console.error('Error creating timeline event: No event ID returned')
       return
     }
     
     // Dispatch custom event to notify timeline components to refresh
     window.dispatchEvent(new CustomEvent('timelineEventCreated', {
-      detail: { leadId: data.leadId, event: response.data }
+      detail: { leadId: data.leadId, eventId }
     }))
     
-    console.log('Timeline event created successfully:', response.data)
+    console.log('Timeline event created successfully:', eventId)
   } catch (error) {
     console.error('Error creating timeline event:', error)
   }
@@ -140,20 +140,20 @@ export async function createWhatsAppTimelineEvent(
 export async function clearTimelineEvents(leadId: string): Promise<boolean> {
   try {
     // Get all events for the lead
-    const response = await TimelineService.getTimelineEvents(leadId)
+    const events = await timelineService.getLeadTimelineEvents(leadId)
     
-    if (response.error) {
-      console.error('Error fetching timeline events for deletion:', response.error)
-      return false
+    if (!events || events.length === 0) {
+      console.log('No timeline events found for lead:', leadId)
+      return true
     }
     
     // Delete each event (this will cascade delete notes)
-    const deletePromises = response.data?.map(event => 
-      TimelineService.deleteTimelineEvent(event.id)
+    const deletePromises = events.map((event: any) => 
+      timelineService.deleteTimelineEvent(event.id)
     ) || []
     
     const results = await Promise.all(deletePromises)
-    const successCount = results.filter(result => result.data).length
+    const successCount = results.length
     
     console.log(`Cleared ${successCount} timeline events for lead: ${leadId}`)
     return successCount > 0

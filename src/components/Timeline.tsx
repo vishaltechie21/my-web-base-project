@@ -187,7 +187,7 @@ export function Timeline({ leadId }: TimelineProps) {
                 </div>
                 <div className="text-right text-sm text-gray-500">
                   <div>{event.agent_name}</div>
-                  <div>{new Date(event.event_date).toLocaleDateString()}</div>
+                  <div>{event.event_date ? new Date(event.event_date).toLocaleDateString() : 'No date'}</div>
                 </div>
               </div>
               
@@ -218,7 +218,7 @@ export function Timeline({ leadId }: TimelineProps) {
                       <div key={note.id} className="bg-gray-50 p-3 rounded">
                         <p className="text-sm text-gray-700">{note.content}</p>
                         <div className="text-xs text-gray-500 mt-1">
-                          {note.author.name} • {new Date(note.created_at).toLocaleString()}
+                          {note.author.name} • {note.created_at ? new Date(note.created_at).toLocaleString() : 'No date'}
                         </div>
                       </div>
                     ))}

@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase/supabase';
+import { supabase } from '../../supabase/lib/supabase';
 import type { Database } from '../../supabase/types/database.types';
 
 type TimelineEvent = Database['public']['Tables']['timeline_events']['Row'];
@@ -69,7 +69,7 @@ class TimelineService {
       }
 
       // Get all notes for these events
-      const eventIds = events.map(event => event.id);
+      const eventIds = events.map((event: any) => event.id);
       const { data: notes, error: notesError } = await supabase
         .from('timeline_notes')
         .select(`
@@ -88,13 +88,13 @@ class TimelineService {
       }
 
       // Combine events with their notes
-      const eventsWithNotes: TimelineEventWithNotes[] = events.map(event => ({
+      const eventsWithNotes: TimelineEventWithNotes[] = events.map((event: any) => ({
         ...event,
         agent_name: event.agent?.name || 'Unknown',
         agent_email: event.agent?.email || 'Unknown',
         notes: (notes || [])
-          .filter(note => note.event_id === event.id)
-          .map(note => ({
+          .filter((note: any) => note.event_id === event.id)
+          .map((note: any) => ({
             ...note,
             author: {
               id: note.author?.id || 'Unknown',
@@ -144,7 +144,7 @@ class TimelineService {
         event_subtype: eventData.event_subtype,
         title: eventData.title,
         description: eventData.description || null,
-        metadata: eventData.metadata || {},
+        metadata: eventData.metadata as any || {},
         outcome: eventData.outcome || null,
         priority: eventData.priority || 'normal',
         is_private: eventData.is_private || false,

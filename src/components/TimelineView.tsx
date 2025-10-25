@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react'
-import TimelineEvent from './TimelineEvent'
+import TimelineEventComponent from './TimelineEvent'
 import QuickActions from './QuickActions'
 import AddTimelineEvent from './AddTimelineEvent'
-import type { TimelineEvent as TimelineEventType, CreateTimelineEventData, TimelineFilter, TimelineEventSubtype, TimelineEventType as EventType } from '../types/timeline'
+import type { TimelineEvent, CreateTimelineEventData, TimelineFilter, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome } from '../types/timeline'
 import { useProfile } from '../hooks/useProfile'
 import { useTimeline } from '../hooks/useTimeline'
 import { clearTimelineEvents } from '../utils/timelineUtils'
@@ -16,7 +16,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
   const { data: profile } = useProfile()
   const [showFilters, setShowFilters] = useState(false)
   const [showAddEvent, setShowAddEvent] = useState(false)
-  const [selectedEventType, setSelectedEventType] = useState<EventType>('call')
+  const [selectedEventType, setSelectedEventType] = useState<TimelineEventType>('call')
   const [selectedEventSubtype, setSelectedEventSubtype] = useState<TimelineEventSubtype | undefined>('outbound_call')
   const [showAbsoluteTime, setShowAbsoluteTime] = useState(true) // Changed to true by default
   
@@ -36,16 +36,11 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     error,
     createEvent,
     addNote,
-    refreshEvents,
-    isRefreshing
-  } = useTimeline({ 
-    leadId, 
-    filter,
-    enableRealtime: true 
-  })
+    refreshEvents
+  } = useTimeline(leadId)
 
   // Handle action clicks from QuickActions
-  const handleActionClick = (eventType: EventType, subtype?: TimelineEventSubtype) => {
+  const handleActionClick = (eventType: TimelineEventType, subtype?: TimelineEventSubtype) => {
     setSelectedEventType(eventType)
     setSelectedEventSubtype(subtype)
     setShowAddEvent(true)
@@ -53,7 +48,18 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
 
   // Handle saving new timeline event
   const handleSaveEvent = async (eventData: CreateTimelineEventData) => {
-    const success = await createEvent(eventData)
+    const success = await createEvent({
+      lead_id: leadId,
+      event_type: eventData.event_type,
+      event_subtype: eventData.event_subtype || 'outbound_call',
+      title: eventData.title,
+      description: eventData.description,
+      metadata: eventData.metadata,
+      outcome: eventData.outcome as any,
+      priority: eventData.priority,
+      is_private: eventData.is_private,
+      duration: eventData.duration
+    })
     if (success) {
       setShowAddEvent(false)
     }
@@ -78,7 +84,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
   // Apply filters to events
   const filteredEvents = events.filter(event => {
     if (filter.event_types && filter.event_types.length > 0) {
-      if (!filter.event_types.includes(event.event_type)) return false
+      if (filter.event_types && !filter.event_types.includes(event.event_type as any)) return false
     }
     
     if (filter.outcome && event.outcome !== filter.outcome) return false
@@ -88,7 +94,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     if (filter.agent_id && event.agent_id !== filter.agent_id) return false
     
     if (filter.date_range) {
-      const eventDate = new Date(event.event_date)
+      const eventDate = event.event_date ? new Date(event.event_date) : new Date()
       if (filter.date_range.start && eventDate < new Date(filter.date_range.start)) return false
       if (filter.date_range.end && eventDate > new Date(filter.date_range.end)) return false
     }
@@ -155,7 +161,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
               {filteredEvents.length} events
             </span>
             
-            {isRefreshing && (
+            {loading && (
               <div className="flex items-center text-sm text-primary">
                 <i className="fas fa-sync-alt fa-spin mr-2"></i>
                 Updating...
@@ -400,9 +406,30 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
         ) : (
           <div className="space-y-4">
             {filteredEvents.map((event) => (
-              <TimelineEvent
+              <TimelineEventComponent
                 key={event.id}
-                event={event}
+                event={{
+                  ...event,
+                  event_type: event.event_type as TimelineEventType,
+                  event_subtype: event.event_subtype as TimelineEventSubtype,
+                  description: event.description || undefined,
+                  metadata: (event.metadata && typeof event.metadata === 'object' && !Array.isArray(event.metadata)) 
+                    ? event.metadata as Record<string, unknown> 
+                    : null,
+                  event_date: event.event_date || new Date().toISOString(),
+                  created_at: event.created_at || new Date().toISOString(),
+                  duration: event.duration || undefined,
+                  outcome: event.outcome as TimelineEventOutcome | undefined,
+                  priority: (event.priority as 'low' | 'normal' | 'high' | 'urgent') || 'normal',
+                  is_private: event.is_private || false,
+                  notes: event.notes?.map(note => ({
+                    ...note,
+                    created_at: note.created_at || new Date().toISOString(),
+                    updated_at: note.updated_at || undefined,
+                    is_private: note.is_private || false
+                  })),
+                  visible_to_roles: ['agent', 'manager', 'organization', 'administrator']
+                }}
                 showAbsoluteTime={showAbsoluteTime}
                 onNoteAdded={handleNoteAdded}
               />

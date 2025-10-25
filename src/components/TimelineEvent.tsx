@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import type { TimelineEvent as TimelineEventType, TimelineNote } from '../types/timeline'
-import { TimelineService } from '../services/timelineService'
+import { timelineService } from '../services/timelineService'
 
 interface TimelineEventProps {
   event: TimelineEventType
@@ -174,15 +174,15 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, show
     setIsAddingNote(true)
     try {
       // Use the database function to add the note (gets created_by from auth context)
-      const response = await TimelineService.addTimelineNoteWithFunction(
-        event.id,
-        newNote.trim(),
-        false
-      )
+      const noteId = await timelineService.addTimelineNote({
+        event_id: event.id,
+        content: newNote.trim(),
+        is_private: false
+      })
       
-      if (response.error) {
-        console.error('Error adding note:', response.error)
-        alert('Failed to add note: ' + response.error)
+      if (!noteId) {
+        console.error('Error adding note: No note ID returned')
+        alert('Failed to add note')
         return
       }
       
@@ -190,21 +190,21 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, show
       window.dispatchEvent(new CustomEvent('timelineNoteAdded', {
         detail: { 
           eventId: event.id, 
-          noteId: response.data, 
+          noteId: noteId, 
           leadId: event.lead_id 
         }
       }))
       
       // Notify parent component about the new note
       if (onNoteAdded) {
-        onNoteAdded(event.id, { id: response.data, content: newNote.trim() })
+        onNoteAdded(event.id, { id: noteId, content: newNote.trim() })
       }
       
       // Clear form and close
       setNewNote('')
       setShowAddNote(false)
       
-      console.log('Note added successfully with ID:', response.data)
+      console.log('Note added successfully with ID:', noteId)
     } catch (error) {
       console.error('Error adding note:', error)
       alert('Failed to add note. Please try again.')

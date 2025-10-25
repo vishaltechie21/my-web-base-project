@@ -41,7 +41,7 @@ export interface TimelineEvent {
   event_subtype?: TimelineEventSubtype
   title: string
   description?: string
-  metadata: Record<string, any>
+  metadata: Record<string, any> | null
   event_date: string
   created_at: string
   

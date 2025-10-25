@@ -190,10 +190,10 @@ class MetaAdsAPI {
       campaignName: campaign.name,
       status: campaign.status,
       objective: campaign.objective,
-      budgetAmount: campaign.daily_budget ? campaign.daily_budget / 100 : campaign.lifetime_budget ? campaign.lifetime_budget / 100 : 0,
-      budgetType: campaign.daily_budget ? 'DAILY' : 'LIFETIME',
-      startTime: campaign.start_time || '',
-      stopTime: campaign.stop_time || ''
+      budgetAmount: (campaign as any).daily_budget ? (campaign as any).daily_budget / 100 : (campaign as any).lifetime_budget ? (campaign as any).lifetime_budget / 100 : 0,
+      budgetType: (campaign as any).daily_budget ? 'DAILY' : 'LIFETIME',
+      startTime: (campaign as any).start_time || '',
+      stopTime: (campaign as any).stop_time || ''
     })) || [];
   }
 
