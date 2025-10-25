@@ -2,9 +2,14 @@
 
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useProfile } from '../../hooks/useProfile'
 
 const CreateLead: React.FC = () => {
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
+  
+  // Check if user has organization role
+  const isOrganizationRole = profile?.role === 'organization'
 
   return (
     <div className="bg-neutral-50">
@@ -58,8 +63,14 @@ const CreateLead: React.FC = () => {
               Create Form
             </button>
             <button
-              onClick={() => navigate('/leads/import')}
-              className="inline-flex items-center justify-center gap-2 border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-800 font-medium px-6 py-2 rounded-lg shadow-sm text-sm"
+              onClick={() => isOrganizationRole && navigate('/leads/import')}
+              className={`inline-flex items-center justify-center gap-2 border border-neutral-200 font-medium px-6 py-2 rounded-lg shadow-sm text-sm transition-colors ${
+                isOrganizationRole 
+                  ? 'bg-white hover:bg-neutral-50 text-neutral-800 cursor-pointer' 
+                  : 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
+              }`}
+              disabled={!isOrganizationRole}
+              title={!isOrganizationRole ? "You don't have the authority to import leads. Only Organization can import leads." : "Import leads from files"}
             >
               <i className="fa-solid fa-file-arrow-up"></i>
               Import Leads
