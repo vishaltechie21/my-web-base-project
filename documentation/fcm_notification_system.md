@@ -130,7 +130,7 @@ messaging.onBackgroundMessage((payload) => {
 ### Webhook Configuration
 ```typescript
 // Frontend webhook URL
-const WEBHOOK_URL = 'https://rushclick-crm.onrender.com/webhook/notification/process';
+const WEBHOOK_URL = 'https://rushclick-crm-doh0.onrender.com/webhook/notification/process';
 
 // Backend webhook endpoint
 POST /webhook/notification/process
@@ -325,7 +325,7 @@ FIREBASE_CLIENT_EMAIL="firebase-adminsdk-xxxxx@rushclick-f5035.iam.gserviceaccou
 ### 2. **Webhook URL Configuration**
 ```typescript
 // Update webhook URL for production
-const WEBHOOK_URL = 'https://rushclick-crm.onrender.com/webhook/notification/process';
+const WEBHOOK_URL = 'https://rushclick-crm-doh0.onrender.com/webhook/notification/process';
 ```
 
 ### 3. **Service Worker Deployment**
