@@ -35,8 +35,8 @@ export class XAdsController {
         return;
       }
       res.json(data);
-    } catch (e: any) {
-      res.status(500).json({ error: e?.message || 'Unknown error' });
+    } catch (e: unknown) {
+      res.status(500).json({ error: e instanceof Error ? e.message : 'Unknown error' });
     }
   }
 

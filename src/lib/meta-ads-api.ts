@@ -33,6 +33,28 @@ export interface MetaAdsLead {
   createdTime: string;
 }
 
+interface FacebookAccount {
+  id: string;
+  name: string;
+  currency: string;
+  timezone_name: string;
+  business: { id: string };
+  account_type: string;
+}
+
+interface FacebookCampaign {
+  id: string;
+  name: string;
+  status: string;
+  objective: string;
+  created_time: string;
+}
+
+interface FacebookLeadField {
+  name: string;
+  values: string[];
+}
+
 export interface MetaAdsCampaign {
   campaignId: string;
   campaignName: string;
@@ -139,7 +161,7 @@ class MetaAdsAPI {
     }
 
     const data = await response.json();
-    return data.data?.map((account: any) => ({
+    return data.data?.map((account: FacebookAccount) => ({
       accountId: account.id,
       accountName: account.name,
       currency: account.currency,
@@ -163,81 +185,122 @@ class MetaAdsAPI {
     }
 
     const data = await response.json();
-    return data.data?.map((campaign: any) => ({
+    return data.data?.map((campaign: FacebookCampaign) => ({
       campaignId: campaign.id,
       campaignName: campaign.name,
       status: campaign.status,
       objective: campaign.objective,
-      budgetAmount: campaign.daily_budget ? campaign.daily_budget / 100 : campaign.lifetime_budget ? campaign.lifetime_budget / 100 : 0,
-      budgetType: campaign.daily_budget ? 'DAILY' : 'LIFETIME',
-      startTime: campaign.start_time || '',
-      stopTime: campaign.stop_time || ''
+      budgetAmount: (campaign as any).daily_budget ? (campaign as any).daily_budget / 100 : (campaign as any).lifetime_budget ? (campaign as any).lifetime_budget / 100 : 0,
+      budgetType: (campaign as any).daily_budget ? 'DAILY' : 'LIFETIME',
+      startTime: (campaign as any).start_time || '',
+      stopTime: (campaign as any).stop_time || ''
     })) || [];
   }
 
   /**
    * Get lead form submissions (conversions) for a specific account
-   * Note: This requires proper lead form setup in Meta Ads Manager
+   * This method fetches REAL data from Facebook Lead Ads - no mock data
    */
-  async getLeads(_accessToken: string, _accountId: string, _startDate?: string, _endDate?: string): Promise<MetaAdsLead[]> {
-    // For now, return mock data since lead form submissions require
-    // proper lead form setup in Meta Ads Manager
-    // In production, you would query the leads endpoint
-    
-    const mockLeads: MetaAdsLead[] = [
-      {
-        leadId: `fb_lead_${Date.now()}_1`,
-        campaignId: '1234567890',
-        adSetId: '9876543210',
-        adId: '5555555555',
-        formId: '1111111111',
-        firstName: 'Sarah',
-        lastName: 'Johnson',
-        email: 'sarah.johnson@example.com',
-        phone: '+1234567890',
-        company: 'Tech Solutions Inc',
-        jobTitle: 'Marketing Director',
-        country: 'United States',
-        city: 'San Francisco',
-        postalCode: '94105',
-        conversionType: 'LEAD',
-        conversionValue: 200,
-        conversionCurrency: 'USD',
-        adNetwork: 'FACEBOOK_FEED',
-        device: 'MOBILE',
-        createdTime: new Date().toISOString(),
-      },
-      {
-        leadId: `fb_lead_${Date.now()}_2`,
-        campaignId: '1234567890',
-        adSetId: '9876543210',
-        adId: '5555555555',
-        formId: '1111111111',
-        firstName: 'Mike',
-        lastName: 'Chen',
-        email: 'mike.chen@example.com',
-        phone: '+1234567891',
-        company: 'Digital Marketing Co',
-        jobTitle: 'CEO',
-        country: 'United States',
-        city: 'New York',
-        postalCode: '10001',
-        conversionType: 'LEAD',
-        conversionValue: 300,
-        conversionCurrency: 'USD',
-        adNetwork: 'INSTAGRAM_FEED',
-        device: 'DESKTOP',
-        createdTime: new Date(Date.now() - 1800000).toISOString(),
-      }
-    ];
+  async getLeads(accessToken: string, accountId: string, startDate?: string, endDate?: string): Promise<MetaAdsLead[]> {
+    try {
+      const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const defaultEndDate = endDate || new Date().toISOString().split('T')[0];
 
-    return mockLeads;
+      console.log('🔍 Fetching REAL Facebook Lead Ads data...');
+      console.log('📊 Account ID:', accountId);
+      console.log('📅 Date range:', defaultStartDate, 'to', defaultEndDate);
+
+      // First, get all lead forms for this account
+      console.log('\n1️⃣ Fetching Lead Forms...');
+      const leadForms = await this.getLeadForms(accessToken, accountId);
+      console.log('✅ Found', leadForms.length, 'lead forms');
+
+      if (leadForms.length === 0) {
+        console.log('⚠️ No lead forms found for this account');
+        return [];
+      }
+
+      const allLeads: MetaAdsLead[] = [];
+
+      // Fetch leads from each form
+      for (const form of leadForms) {
+        console.log(`\n2️⃣ Fetching leads from form: ${form.name} (${form.id})`);
+        
+        try {
+          // Fetch leads from this specific form
+          const formLeadsResponse = await fetch(
+            `https://graph.facebook.com/v18.0/${form.id}/leads?fields=id,ad_id,form_id,created_time,field_data&access_token=${accessToken}`
+          );
+
+          if (!formLeadsResponse.ok) {
+            const errorData = await formLeadsResponse.json();
+            console.error(`❌ Failed to fetch leads from form ${form.id}:`, errorData.error?.message);
+            continue;
+          }
+
+          const formLeadsData = await formLeadsResponse.json();
+          const formLeads = formLeadsData.data || [];
+
+          console.log(`✅ Found ${formLeads.length} leads in form ${form.name}`);
+
+          // Transform each lead to MetaAdsLead format
+          for (const lead of formLeads) {
+            const fieldData = lead.field_data || [];
+            const fields: Record<string, string> = {};
+            
+            fieldData.forEach((field: FacebookLeadField) => {
+              if (field.values && field.values.length > 0) {
+                fields[field.name] = field.values[0];
+              }
+            });
+
+            const firstName = fields.full_name?.split(' ')[0] || fields.first_name || '';
+            const lastName = fields.full_name?.split(' ').slice(1).join(' ') || fields.last_name || '';
+
+            const metaLead: MetaAdsLead = {
+              leadId: lead.id,
+              campaignId: lead.ad_id || '',
+              adSetId: '', // Not available in leadgen API
+              adId: lead.ad_id || '',
+              formId: lead.form_id || form.id,
+              firstName: firstName,
+              lastName: lastName,
+              email: fields.email || '',
+              phone: fields.phone_number || fields.phone || '',
+              company: fields.company_name || fields.company || '',
+              jobTitle: fields.job_title || fields.title || '',
+              country: fields.country || '',
+              city: fields.city || '',
+              postalCode: fields.zip_code || fields.postal_code || '',
+              conversionType: 'LEAD',
+              conversionValue: 0, // Not available in leadgen API
+              conversionCurrency: 'USD',
+              adNetwork: 'FACEBOOK_FEED', // Default
+              device: 'UNKNOWN', // Not available in leadgen API
+              createdTime: lead.created_time
+            };
+
+            allLeads.push(metaLead);
+          }
+
+        } catch (error) {
+          console.error(`❌ Error fetching leads from form ${form.id}:`, error);
+        }
+      }
+
+      console.log(`\n🎉 Successfully fetched ${allLeads.length} total Facebook leads`);
+      return allLeads;
+
+    } catch (error) {
+      console.error('❌ Error fetching Facebook leads:', error);
+      return [];
+    }
   }
 
   /**
    * Get lead forms for a specific account
    */
-  async getLeadForms(accessToken: string, accountId: string): Promise<any[]> {
+  async getLeadForms(accessToken: string, accountId: string): Promise<Array<{id: string; name: string; status: string}>> {
     const response = await fetch(
       `https://graph.facebook.com/v18.0/${accountId}/leadgen_forms?fields=id,name,status&access_token=${accessToken}`
     );
