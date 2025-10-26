@@ -296,7 +296,9 @@ export default function Leads() {
         row.email?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
         row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
       
-      const matchesStatus = statusFilter === 'all' || row.status === statusFilter
+      const matchesStatus = statusFilter === 'all' || 
+        (statusFilter === 'Pending' && !row.assigned_to) ||
+        (statusFilter !== 'Pending' && row.status === statusFilter)
       
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
       
@@ -746,58 +748,116 @@ export default function Leads() {
 
         {/* Stats Cards - Show for all roles except administrators */}
         {profile?.role !== 'administrator' && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <div className="bg-white p-4 rounded-lg shadow-lg border">
+          <div className={`grid gap-4 mb-6 ${
+            profile?.role === 'agent' 
+              ? 'grid-cols-1 sm:grid-cols-3' 
+              : 'grid-cols-2 lg:grid-cols-4'
+          }`}>
+            <div 
+              className={`bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer ${
+                profile?.role === 'agent' ? 'p-6' : 'p-4'
+              }`}
+              onClick={() => setStatusFilter('all')}
+            >
               <div className="flex items-center">
-                <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
-                  <i className="fas fa-users text-primary text-lg"></i>
+                <div className={`bg-primary/10 rounded-lg flex items-center justify-center mr-3 ${
+                  profile?.role === 'agent' ? 'w-14 h-14' : 'w-10 h-10'
+                }`}>
+                  <i className={`fas fa-users text-primary ${
+                    profile?.role === 'agent' ? 'text-2xl' : 'text-lg'
+                  }`}></i>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-neutral-600">
+                  <p className={`font-medium text-neutral-600 ${
+                    profile?.role === 'agent' ? 'text-sm' : 'text-xs'
+                  }`}>
                     {profile?.role === 'organization' ? 'Total Leads' : 
                      profile?.role === 'manager' ? 'Agent Leads' : 
                      'My Leads'}
                   </p>
-                  <p className="text-xl font-bold text-neutral-900">{rows.length}</p>
+                  <p className={`font-bold text-neutral-900 ${
+                    profile?.role === 'agent' ? 'text-3xl' : 'text-xl'
+                  }`}>{rows.length}</p>
                 </div>
               </div>
             </div>
             
-            <div className="bg-white p-4 rounded-lg shadow-lg border">
+            <div 
+              className={`bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer ${
+                profile?.role === 'agent' ? 'p-6' : 'p-4'
+              }`}
+              onClick={() => setStatusFilter('Qualified')}
+            >
               <div className="flex items-center">
-                <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
-                  <i className="fas fa-check-circle text-success text-lg"></i>
+                <div className={`bg-success-light rounded-lg flex items-center justify-center mr-3 ${
+                  profile?.role === 'agent' ? 'w-14 h-14' : 'w-10 h-10'
+                }`}>
+                  <i className={`fas fa-check-circle text-success ${
+                    profile?.role === 'agent' ? 'text-2xl' : 'text-lg'
+                  }`}></i>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-neutral-600">Qualified</p>
-                  <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Qualified').length}</p>
+                  <p className={`font-medium text-neutral-600 ${
+                    profile?.role === 'agent' ? 'text-sm' : 'text-xs'
+                  }`}>Qualified</p>
+                  <p className={`font-bold text-neutral-900 ${
+                    profile?.role === 'agent' ? 'text-3xl' : 'text-xl'
+                  }`}>{rows.filter(r => r.status === 'Qualified').length}</p>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white p-4 rounded-lg shadow-lg border">
+            <div 
+              className={`bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer ${
+                profile?.role === 'agent' ? 'p-6' : 'p-4'
+              }`}
+              onClick={() => setStatusFilter('Contacted')}
+            >
               <div className="flex items-center">
-                <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center mr-3">
-                  <i className="fas fa-phone text-primary text-lg"></i>
+                <div className={`bg-primary-100 rounded-lg flex items-center justify-center mr-3 ${
+                  profile?.role === 'agent' ? 'w-14 h-14' : 'w-10 h-10'
+                }`}>
+                  <i className={`fas fa-phone text-primary ${
+                    profile?.role === 'agent' ? 'text-2xl' : 'text-lg'
+                  }`}></i>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-neutral-600">Contacted</p>
-                  <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Contacted').length}</p>
+                  <p className={`font-medium text-neutral-600 ${
+                    profile?.role === 'agent' ? 'text-sm' : 'text-xs'
+                  }`}>Contacted</p>
+                  <p className={`font-bold text-neutral-900 ${
+                    profile?.role === 'agent' ? 'text-3xl' : 'text-xl'
+                  }`}>{rows.filter(r => r.status === 'Contacted').length}</p>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white p-4 rounded-lg shadow-lg border">
-              <div className="flex items-center">
-                <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3">
-                  <i className="fas fa-clock text-warning text-lg"></i>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-neutral-600">Pending</p>
-                  <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
+            {profile?.role !== 'agent' && (
+              <div 
+                className={`bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer ${
+                  profile?.role === 'agent' ? 'p-6' : 'p-4'
+                }`}
+                onClick={() => setStatusFilter('Pending')}
+              >
+                <div className="flex items-center">
+                  <div className={`bg-warning-light rounded-lg flex items-center justify-center mr-3 ${
+                    profile?.role === 'agent' ? 'w-14 h-14' : 'w-10 h-10'
+                  }`}>
+                    <i className={`fas fa-clock text-warning ${
+                      profile?.role === 'agent' ? 'text-2xl' : 'text-lg'
+                    }`}></i>
+                  </div>
+                  <div>
+                    <p className={`font-medium text-neutral-600 ${
+                      profile?.role === 'agent' ? 'text-sm' : 'text-xs'
+                    }`}>Pending</p>
+                    <p className={`font-bold text-neutral-900 ${
+                      profile?.role === 'agent' ? 'text-3xl' : 'text-xl'
+                    }`}>{rows.filter(r => !r.assigned_to).length}</p>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -846,6 +906,7 @@ export default function Leads() {
                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
               >
                 <option value="all">All Statuses</option>
+                <option value="Pending">Unassigned</option>
                 <option value="Qualified">Qualified</option>
                 <option value="Contacted">Contacted</option>
                 <option value="Attempted to Contact">Attempted to Contact</option>
@@ -1143,10 +1204,12 @@ export default function Leads() {
                     <i className="fas fa-phone mr-2"></i>
                     Phone
                   </th>
-                  <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-building mr-2"></i>
-                    Organization
-                  </th>
+                  {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+                    <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-building mr-2"></i>
+                      Organization
+                    </th>
+                  )}
                   <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-source mr-2"></i>
                     Source
@@ -1216,15 +1279,17 @@ export default function Leads() {
                     </td>
                     <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.email ?? '-'}</td>
                     <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
-                    <td className="px-3 py-4 whitespace-nowrap">
-                      <span 
-                        className="bg-primary-100 text-primary-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block" 
-                        title={row.organization?.name || 'Unassigned'}
-                        style={{ maxWidth: '120px' }}
-                      >
-                        {row.organization?.name || 'Unassigned'}
-                      </span>
-                    </td>
+                    {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+                      <td className="px-3 py-4 whitespace-nowrap">
+                        <span 
+                          className="bg-primary-100 text-primary-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block" 
+                          title={row.organization?.name || 'Unassigned'}
+                          style={{ maxWidth: '120px' }}
+                        >
+                          {row.organization?.name || 'Unassigned'}
+                        </span>
+                      </td>
+                    )}
                     <td className="px-3 py-4 whitespace-nowrap">
                       <span 
                         className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block" 
