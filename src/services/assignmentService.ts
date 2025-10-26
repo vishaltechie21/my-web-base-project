@@ -28,7 +28,7 @@ export class AssignmentService {
     }
   }
 
-  // Round Robin Assignment
+  // Round Robin Assignment - FIXED VERSION
   private static async assignRoundRobin(agents: any[], ruleId?: string): Promise<string | null> {
     try {
       if (!ruleId) {
@@ -37,27 +37,50 @@ export class AssignmentService {
         return agents[randomIndex].agent_id;
       }
       
-      // Get last assignment order for this rule
-      const { data: lastAssignment, error: orderError } = await supabase
+      // Sort agents by their current assignment_order to maintain consistent order
+      const sortedAgents = [...agents].sort((a, b) => (a.assignment_order || 0) - (b.assignment_order || 0));
+      
+      // Get the agent with the highest assignment_order (last assigned)
+      const { data: lastAssignedAgent, error: orderError } = await supabase
         .from('assignment_rule_agents')
-        .select('assignment_order')
+        .select('agent_id, assignment_order')
         .eq('rule_id', ruleId)
         .order('assignment_order', { ascending: false })
         .limit(1);
 
       if (orderError) {
-        console.error('Error getting last assignment order:', orderError);
+        console.error('Error getting last assigned agent:', orderError);
         return null;
       }
 
-      const nextOrder = (lastAssignment?.[0]?.assignment_order || 0) + 1;
-      const agentIndex = (nextOrder - 1) % agents.length;
-      const selectedAgent = agents[agentIndex];
+      let nextAgentIndex = 0; // Default to first agent
+      
+      if (lastAssignedAgent?.[0]) {
+        // Find the index of the last assigned agent in our sorted list
+        const lastAgentIndex = sortedAgents.findIndex(agent => 
+          agent.agent_id === lastAssignedAgent[0].agent_id
+        );
+        
+        if (lastAgentIndex !== -1) {
+          // Move to next agent in sequence
+          nextAgentIndex = (lastAgentIndex + 1) % sortedAgents.length;
+        }
+      }
 
-      // Update assignment order for next time
+      const selectedAgent = sortedAgents[nextAgentIndex];
+      
+      if (!selectedAgent) {
+        console.error('No agent found at calculated index');
+        return null;
+      }
+
+      // Update assignment_order for the selected agent to mark it as last assigned
+      // We use a timestamp-based approach to avoid race conditions
+      const newOrder = Date.now();
+      
       const { error: updateError } = await supabase
         .from('assignment_rule_agents')
-        .update({ assignment_order: nextOrder })
+        .update({ assignment_order: newOrder })
         .eq('rule_id', ruleId)
         .eq('agent_id', selectedAgent.agent_id);
 
@@ -66,7 +89,7 @@ export class AssignmentService {
         return null;
       }
 
-      console.log(`🔄 Round Robin: Assigned to ${selectedAgent.name} (Order: ${nextOrder})`);
+      console.log(`🔄 Round Robin: Assigned to ${selectedAgent.name} (Order: ${newOrder})`);
       return selectedAgent.agent_id;
     } catch (error) {
       console.error('Error in assignRoundRobin:', error);
