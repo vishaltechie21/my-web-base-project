@@ -167,7 +167,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Apply call status filter
       if (filters.callStatus !== 'all') {
-        query = query.eq('call_status', filters.callStatus);
+        if (filters.callStatus === 'completed') {
+          // Include both 'completed' and 'answered' status for completed filter
+          query = query.in('call_status', ['completed', 'answered']);
+        } else {
+          query = query.eq('call_status', filters.callStatus);
+        }
       }
 
       // Apply agent filter
@@ -258,7 +263,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         statsQuery = statsQuery.eq('call_type', filters.callType);
       }
       if (filters.callStatus !== 'all') {
-        statsQuery = statsQuery.eq('call_status', filters.callStatus);
+        if (filters.callStatus === 'completed') {
+          // Include both 'completed' and 'answered' status for completed filter
+          statsQuery = statsQuery.in('call_status', ['completed', 'answered']);
+        } else {
+          statsQuery = statsQuery.eq('call_status', filters.callStatus);
+        }
       }
       if (filters.agentId) {
         statsQuery = statsQuery.eq('agent_id', filters.agentId);
@@ -590,7 +600,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
-          <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6">
+          <div 
+            className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 cursor-pointer hover:shadow-md hover:border-primary transition-all duration-200"
+            onClick={() => {
+              // Show all calls - reset status filter
+              handleFilterChange('callStatus', 'all');
+            }}
+          >
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <i className="fas fa-phone text-primary text-2xl"></i>
@@ -602,7 +618,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6">
+          <div 
+            className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 cursor-pointer hover:shadow-md hover:border-success transition-all duration-200"
+            onClick={() => {
+              // Scroll to available agents section
+              document.getElementById('available-agents-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          >
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <i className="fas fa-users text-success text-2xl"></i>
@@ -614,7 +636,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6">
+          <div 
+            className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 cursor-pointer hover:shadow-md hover:border-primary transition-all duration-200"
+            onClick={() => {
+              // Filter to show only completed calls
+              handleFilterChange('callStatus', 'completed');
+            }}
+          >
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <i className="fas fa-check-circle text-primary text-2xl"></i>
@@ -626,7 +654,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6">
+          <div 
+            className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 cursor-pointer hover:shadow-md hover:border-error transition-all duration-200"
+            onClick={() => {
+              // Filter to show only missed calls
+              handleFilterChange('callStatus', 'missed');
+            }}
+          >
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <i className="fas fa-times-circle text-error text-2xl"></i>
@@ -862,7 +896,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           </div>
 
           {/* Available Agents */}
-          <div className="lg:col-span-1">
+          <div className="lg:col-span-1" id="available-agents-section">
             <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
               <div className="px-6 py-4 border-b border-neutral-200">
                 <h2 className="text-lg font-semibold text-neutral-900">Available Agents</h2>
