@@ -1,5 +1,3 @@
-// src/pages/Lead/LeadForm.tsx
-
 import React, { useMemo, useState } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -21,7 +19,6 @@ type LeadFormState = {
   fax: string;
   phone: string;
   activityTime: string;
-  currency: string;
   dateOfBirth: string;
   email: string;
   priority: string;
@@ -58,7 +55,6 @@ const defaultState: LeadFormState = {
   fax: '',
   phone: '',
   activityTime: '',
-  currency: 'USD',
   dateOfBirth: '',
   email: '',
   priority: 'Normal',
@@ -88,31 +84,18 @@ const LeadForm: React.FC = () => {
 
   const leadSourceOptions = useMemo(
     () => [
-      '',
-      'Advertisement',
+      'Manual Entry',
       'Cold Call',
       'Employee Referral',
       'External Referral',
-      'Online Store',
       'Partner',
-      'Public Relations',
-      'Sales Email Alias',
-      'Seminar Partner',
-      'Internal Seminar',
-      'Trade Show',
-      'Web Download',
       'Web Research',
-      'Chat',
-      'Facebook',
-      'Twitter',
-      'Website',
     ],
     []
   );
 
   const leadStatusOptions = useMemo(
     () => [
-      '',
       'Not Contacted',
       'Attempted to Contact',
       'Contacted',
@@ -261,7 +244,6 @@ const LeadForm: React.FC = () => {
       fax: form.fax || null,
       phone: form.phone || null,
       activity_time: form.activityTime || null,
-      currency: form.currency || 'USD',
       date_of_birth: form.dateOfBirth || null,
       email: form.email || null,
       priority: (form.priority as Database['public']['Enums']['crm_lead_priority']) || 'Normal',
@@ -324,48 +306,23 @@ const LeadForm: React.FC = () => {
 
   return (
     <div className="bg-neutral-50">
-      {/* Header Section */}
-      <div className="border-b bg-white/80 backdrop-blur">
-        <div className="mx-auto max-w-7xl px-4 py-4 flex items-center">
-          <div className="flex items-center gap-3">
-            <span className="h-8 w-8 rounded bg-primary inline-flex items-center justify-center text-white">
-              <i className="fa-solid fa-user-plus"></i>
-            </span>
-            <h1 className="text-xl font-semibold text-neutral-900">Create Lead</h1>
+      <div className="mx-auto w-full max-w-7xl">
+        {/* Header */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-user-plus text-white text-xl"></i>
+              </div>
+              <div>
+                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Create Lead</h1>
+                <p className="text-neutral-600 text-lg">Add a new lead to your CRM system</p>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-6">
-        {/* User Status Indicator */}
-        {profileLoading ? (
-          <div className="mb-4 p-3 bg-primary-100 border border-primary-100 rounded-lg">
-            <p className="text-primary-dark text-sm">Loading user profile...</p>
-          </div>
-        ) : !me ? (
-          <div className="mb-4 p-3 bg-error-light border border-error-light rounded-lg">
-            <p className="text-error-dark text-sm">
-              <i className="fas fa-exclamation-triangle mr-2"></i>
-              Please log in to create leads
-            </p>
-          </div>
-        ) : me.role !== 'administrator' && !me.organization_id ? (
-          <div className="mb-4 p-3 bg-warning-light border border-warning-light rounded-lg">
-            <p className="text-warning-dark text-sm">
-              <i className="fas fa-exclamation-triangle mr-2"></i>
-              Your account is not associated with an organization
-            </p>
-          </div>
-        ) : (
-          <div className="mb-4 p-3 bg-success-light border border-success-light rounded-lg">
-            <p className="text-success-dark text-sm">
-              <i className="fas fa-check-circle mr-2"></i>
-              Logged in as {me.name} ({me.role})
-              {me.role === 'administrator' && ' - System Administrator'}
-            </p>
-          </div>
-        )}
-
+      <div>
         <form
           id="lead-form"
           onSubmit={handleSubmit}
@@ -373,14 +330,15 @@ const LeadForm: React.FC = () => {
           aria-labelledby="form-title"
           noValidate
         >
-          <div className="px-6 py-4 border-b border-neutral-200 bg-gradient-to-r from-neutral-50 to-white">
+          <div className="px-8 py-5 border-b border-neutral-200 bg-neutral-50">
             <h2 id="form-title" className="text-lg font-bold text-neutral-900 flex items-center">
-              <i className="fas fa-info-circle text-primary mr-2"></i>
+              <i className="fas fa-address-card text-primary mr-3"></i>
               Lead Information
             </h2>
+            <p className="text-sm text-neutral-600 mt-1 ml-8">Basic details about the lead</p>
           </div>
 
-          <div className="px-6 py-6">
+          <div className="px-8 py-6">
 
             {/* Basic Information Section */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
@@ -701,19 +659,6 @@ const LeadForm: React.FC = () => {
                   ))}
                 </select>
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700">Currency</label>
-                <select
-                  value={form.currency}
-                  onChange={(e) => updateField('currency', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                >
-                  {currencyOptions.map((opt) => (
-                    <option key={opt} value={opt}>{opt}</option>
-                  ))}
-                </select>
-              </div>
             </div>
 
             {/* Additional Information Section */}
@@ -791,6 +736,7 @@ const LeadForm: React.FC = () => {
             </div>
           </div>
         </form>
+      </div>
       </div>
     </div>
   );
