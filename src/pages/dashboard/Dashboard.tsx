@@ -340,15 +340,15 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Lead Source Statistics - Only for Organization role */}
-      {user?.role === 'organization' && (
+      {/* Lead Source Statistics - Only for Organization role - Commented Out */}
+      {/* {user?.role === 'organization' && (
         <div className="mb-8">
           <LeadSourceStats 
             organizationId={user?.organization_id || undefined} 
             userRole={user?.role} 
           />
         </div>
-      )}
+      )} */}
 
       {/* Role-specific sections */}
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData)}
@@ -825,6 +825,7 @@ pipelineAnalyticsData?: PipelineAnalyticsData[]) {
             title="Deals" 
             value={metrics.deals.total.toLocaleString()} 
             icon="fas fa-handshake"
+            onClick={() => navigate('/leads?status=Qualified')}
           />
           <StatCard 
             title="Activities" 

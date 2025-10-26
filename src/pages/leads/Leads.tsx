@@ -71,6 +71,16 @@ export default function Leads() {
     }
   }, [searchParams, profile?.role])
 
+  // Handle URL parameters for status filter
+  useEffect(() => {
+    const statusParam = searchParams.get('status')
+    if (statusParam && statusParam !== 'all') {
+      setStatusFilter(statusParam)
+    } else if (statusParam === 'all') {
+      setStatusFilter('all') // Explicitly set to 'all' to show all leads
+    }
+  }, [searchParams])
+
   useEffect(() => {
     let isMounted = true
     ;(async () => {
