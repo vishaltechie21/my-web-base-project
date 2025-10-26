@@ -72,6 +72,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [callLimit, setCallLimit] = useState(5); 
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
+  const [showAvailableAgents, setShowAvailableAgents] = useState(false);
 
   // Get organization token - inherit from organization if user doesn't have one
   const orgToken = organizationToken || user?.organization_token || user?.organization_token_inherited;
@@ -621,8 +622,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           <div 
             className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 cursor-pointer hover:shadow-md hover:border-success transition-all duration-200"
             onClick={() => {
-              // Scroll to available agents section
-              document.getElementById('available-agents-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              // Toggle showing available agents
+              setShowAvailableAgents(!showAvailableAgents);
             }}
           >
             <div className="flex items-center">
