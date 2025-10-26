@@ -217,9 +217,11 @@ export default function Dashboard() {
           ? 'sm:grid-cols-2 lg:grid-cols-2'
           : user?.role === 'manager'
           ? 'sm:grid-cols-1 lg:grid-cols-3'
+          : user?.role === 'organization'
+          ? 'sm:grid-cols-2 lg:grid-cols-4'
           : 'sm:grid-cols-1 lg:grid-cols-2'
       }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers)}
       </div>
 
       {/* Main Content Grid */}
@@ -768,7 +770,8 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
 
 function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any, managerTeamMembers?: any[], 
 managerConversionRate?: number, 
-pipelineAnalyticsData?: PipelineAnalyticsData[]) {
+pipelineAnalyticsData?: PipelineAnalyticsData[],
+teamMembers?: any[]) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -803,10 +806,21 @@ pipelineAnalyticsData?: PipelineAnalyticsData[]) {
             onClick={() => navigate('/leads')}
           />
           <StatCard 
+            title="Users" 
+            value={teamMembers?.length.toLocaleString() || '0'} 
+            icon="fas fa-user-tie"
+            onClick={() => navigate('/user-management/agents')}
+          />
+          <StatCard 
             title="Deals" 
             value={metrics.deals.total.toLocaleString()} 
             icon="fas fa-handshake"
             onClick={() => navigate('/leads?status=Qualified')}
+          />
+          <StatCard 
+            title="Activities" 
+            value={metrics.activities.total.toLocaleString()} 
+            icon="fas fa-bolt"
           />
         </>
       )
