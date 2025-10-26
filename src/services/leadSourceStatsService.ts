@@ -71,7 +71,44 @@ export class LeadSourceStatsService {
   }
 
   /**
-   * Get categorized lead sources (grouping similar sources) - Only 5 specific categories
+   * Debug function to show which leads fall into each category
+   */
+  static debugLeadCategorization(organizationId?: string): void {
+    console.log('🔍 DEBUG: Lead Source Categorization Analysis')
+    console.log('==========================================')
+    
+    // This would need to be called from the component to show actual data
+    console.log('📊 Categories and their matching criteria:')
+    console.log('• Website: ad_platform === "website"')
+    console.log('• Google: lead_source contains "google" or "ads"')
+    console.log('• Meta: lead_source contains "facebook" or "meta"')
+    console.log('• Chat: lead_source contains "chat" or "live chat"')
+    console.log('• Import Lead: lead_source contains "import", "upload", "excel", or "csv"')
+    console.log('• Other: All sources that don\'t match the above categories')
+    console.log('')
+    console.log('📝 Common lead sources that fall into "Other":')
+    console.log('• Advertisement')
+    console.log('• Cold Call')
+    console.log('• Employee Referral')
+    console.log('• External Referral')
+    console.log('• Online Store')
+    console.log('• Partner')
+    console.log('• Public Relations')
+    console.log('• Sales Email Alias')
+    console.log('• Seminar Partner')
+    console.log('• Internal Seminar')
+    console.log('• Trade Show')
+    console.log('• Web Download')
+    console.log('• Web Research')
+    console.log('• Twitter')
+    console.log('• LinkedIn Ads')
+    console.log('• X Ads')
+    console.log('• Excel Import')
+    console.log('• Any custom lead sources not matching the patterns above')
+  }
+
+  /**
+   * Get categorized lead sources (grouping similar sources) - 6 categories including "Other"
    * Website category comes from ad_platform, others from lead_source
    */
   static categorizeLeadSources(stats: LeadSourceStats[]): LeadSourceStats[] {
@@ -85,7 +122,7 @@ export class LeadSourceStatsService {
       if (source === 'website') {
         category = 'Website'
       } else {
-        // Categorize other sources into the remaining 4 categories
+        // Categorize other sources into the remaining 5 categories
         if (source.includes('facebook') || source.includes('meta')) {
           category = 'Meta'
         } else if (source.includes('google') || source.includes('ads')) {
@@ -95,26 +132,27 @@ export class LeadSourceStatsService {
         } else if (source.includes('import') || source.includes('upload') || 
                    source.includes('excel') || source.includes('csv')) {
           category = 'Import Lead'
+        } else {
+          // All other sources go into "Other" category
+          category = 'Other'
         }
       }
 
-      // Only process if it matches one of our 5 categories
-      if (category) {
-        if (categorized[category]) {
-          categorized[category].count += stat.count
-          categorized[category].percentage += stat.percentage
-        } else {
-          categorized[category] = {
-            source: category,
-            count: stat.count,
-            percentage: stat.percentage
-          }
+      // Process all sources (including "Other")
+      if (categorized[category]) {
+        categorized[category].count += stat.count
+        categorized[category].percentage += stat.percentage
+      } else {
+        categorized[category] = {
+          source: category,
+          count: stat.count,
+          percentage: stat.percentage
         }
       }
     })
 
-    // Ensure all 5 categories are present, even with 0 counts
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Chat', 'Import Lead']
+    // Ensure all 6 categories are present, even with 0 counts
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'Other']
     const result: LeadSourceStats[] = []
 
     requiredCategories.forEach(category => {
