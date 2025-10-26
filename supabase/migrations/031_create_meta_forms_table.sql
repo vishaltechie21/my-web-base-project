@@ -7,12 +7,10 @@ CREATE TABLE meta_forms (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid REFERENCES users(id) ON DELETE CASCADE,
   meta_config_id uuid REFERENCES meta_webhook_config(id) ON DELETE CASCADE,
-  form_id text NOT NULL,
+  form_id text NOT NULL,-- leadgen_id
   form_name text NOT NULL,
   platform text NOT NULL DEFAULT 'facebook', -- 'facebook' or 'instagram'
   status text NOT NULL DEFAULT 'active', -- 'active', 'inactive', 'paused'
-  webhook_url text,
-  settings jsonb DEFAULT '{}',
   created_at timestamptz DEFAULT NOW(),
   updated_at timestamptz DEFAULT NOW(),
   UNIQUE(organization_id, form_id) -- One form per organization

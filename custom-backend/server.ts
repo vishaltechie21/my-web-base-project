@@ -127,7 +127,13 @@ app.post('/api/meta/set-organization', async (req, res) => {
   try {
     const { organization_id } = req.body;
     
+    console.log('\n' + '='.repeat(80));
+    console.log('📋 SETTING META ORGANIZATION');
+    console.log('='.repeat(80));
+    console.log('Organization ID:', organization_id);
+    
     if (!organization_id) {
+      console.log('❌ No organization_id provided');
       return res.status(400).json({
         success: false,
         message: 'organization_id is required'
@@ -138,6 +144,9 @@ app.post('/api/meta/set-organization', async (req, res) => {
     await facebookLeads.setOrganization(organization_id);
     await facebookScheduler.setOrganization(organization_id);
 
+    console.log('✅ Meta configuration completed');
+    console.log('='.repeat(80) + '\n');
+
     return res.json({
       success: true,
       message: `Meta configuration loaded for organization ${organization_id}`,
@@ -145,6 +154,7 @@ app.post('/api/meta/set-organization', async (req, res) => {
       schedulerStatus: facebookScheduler.getStatus()
     });
   } catch (error) {
+    console.error('❌ Error setting organization:', error);
     return res.status(500).json({
       success: false,
       message: 'Error setting organization',
@@ -155,7 +165,13 @@ app.post('/api/meta/set-organization', async (req, res) => {
 
 // Meta Leads Control Routes
 app.get('/api/leads/start', (req, res) => {
+  console.log('\n' + '='.repeat(80));
+  console.log('🚀 STARTING META LEADS FETCHING');
+  console.log('='.repeat(80));
+  
   if (facebookLeads.isRunning) {
+    console.log('⚠️  Leads fetching is already running!');
+    console.log('='.repeat(80) + '\n');
     res.json({
       success: false,
       message: 'Leads fetching is already running!',
@@ -165,6 +181,9 @@ app.get('/api/leads/start', (req, res) => {
   }
   
   facebookLeads.startCountdown();
+  console.log('✅ Countdown started (5 seconds)');
+  console.log('='.repeat(80) + '\n');
+  
   res.json({
     success: true,
     message: 'Leads fetching countdown started (5 seconds)',
@@ -189,14 +208,24 @@ app.get('/api/leads/status', (req, res) => {
 });
 
 app.get('/api/leads/fetch-now', async (req, res) => {
+  console.log('\n' + '='.repeat(80));
+  console.log('⚡ FETCHING LEADS IMMEDIATELY (NO COUNTDOWN)');
+  console.log('='.repeat(80));
+  
   try {
     const results = await facebookLeads.fetchAllLeads();
+    console.log('✅ Leads fetching completed');
+    console.log('='.repeat(80) + '\n');
+    
     res.json({
       success: true,
       message: 'Leads fetched immediately',
       results: results
     });
   } catch (error) {
+    console.error('❌ Error fetching leads:', error);
+    console.log('='.repeat(80) + '\n');
+    
     res.status(500).json({
       success: false,
       message: 'Error fetching leads',
@@ -252,6 +281,8 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log('=====================================');
   console.log('✅ Server is ready to receive webhooks!');
   console.log('🔌 Socket.IO enabled for real-time updates');
+  console.log(`🔌 Socket.IO listening on: http://localhost:${SERVER_CONFIG.PORT}`);
+  console.log(`🔌 Socket.IO CORS enabled for all origins`);
   
   // Start keep-alive service for Render free tier (with delay to avoid 502 errors)
   if (process.env.NODE_ENV === 'production') {
@@ -273,12 +304,83 @@ facebookScheduler.setLeadsService(facebookLeads);
 facebookScheduler.setSocketIO(io);
 facebookLeads.setSocketIO(io);
 
+// Auto-load configuration from database
+(async () => {
+  console.log('\n📋 Auto-loading Meta configuration from database...');
+  
+  try {
+    const { MetaConfigService } = await import('./src/services/metaConfigService.js');
+    const configs = await MetaConfigService.getAllConfigs();
+    
+    if (configs.length === 0) {
+      console.log('⚠️  No Meta webhook configurations found in database');
+      console.log('💡 Add configuration in meta_webhook_config table to enable Meta forms');
+    } else {
+      console.log(`✅ Found ${configs.length} Meta webhook configuration(s)`);
+      
+      // Use the first configuration (you can enhance this to support multiple orgs)
+      const config = configs[0];
+      if (config) {
+        console.log(`📋 Auto-loading configuration for organization: ${config.organization_id}`);
+        
+        try {
+          await facebookLeads.setOrganization(config.organization_id);
+          await facebookScheduler.setOrganization(config.organization_id);
+          
+          const status = facebookLeads.getStatus();
+          console.log('✅ Meta configuration auto-loaded successfully!');
+          console.log(`📊 Active forms: ${status.forms.length}`);
+          console.log(`📋 Using Page ID: ${status.pageId}`);
+          
+          if (status.forms.length > 0) {
+            console.log('📋 Active Forms:');
+            status.forms.forEach((form: any, index: number) => {
+              console.log(`   ${index + 1}. ${form.name} (${form.platform}) - ID: ${form.id}`);
+            });
+          }
+        } catch (error) {
+          console.error('❌ Failed to auto-load Meta configuration:', error);
+        }
+      }
+    }
+  } catch (error) {
+    console.error('❌ Error loading Meta configurations from database:', error);
+  }
+  
+  console.log('');
+})();
+
 // Socket.IO connection handling
 io.on('connection', (socket: any) => {
-  console.log(`🔌 Client connected: ${socket.id}`);
-  console.log(`📊 Total connected clients: ${io.engine.clientsCount}`);
-  console.log(`🌐 Client IP: ${socket.handshake.address}`);
-  console.log(`🕐 Connection time: ${new Date().toLocaleString()}`);
+  console.log(`\n${'='.repeat(80)}`);
+  console.log(`🔌 NEW CLIENT CONNECTED`);
+  console.log(`${'='.repeat(80)}`);
+  console.log(`Client ID: ${socket.id}`);
+  console.log(`Total connected clients: ${io.engine.clientsCount}`);
+  console.log(`Client IP: ${socket.handshake.address}`);
+  console.log(`Connection time: ${new Date().toLocaleString()}`);
+  
+  // Get and display Meta service status
+  const leadsStatus = facebookLeads.getStatus();
+  console.log(`\n📊 META SERVICE STATUS:`);
+  console.log(`   Organization ID: ${leadsStatus.organizationId || 'Not set'}`);
+  console.log(`   Has Config: ${leadsStatus.hasConfig ? 'Yes' : 'No'}`);
+  console.log(`   Page ID: ${leadsStatus.pageId || 'Not configured'}`);
+  console.log(`   Forms Loaded: ${leadsStatus.forms.length}`);
+  console.log(`   Form IDs: ${leadsStatus.formIds.length > 0 ? leadsStatus.formIds.join(', ') : 'None'}`);
+  
+  if (leadsStatus.forms.length > 0) {
+    console.log(`\n📋 ACTIVE META FORMS:`);
+    leadsStatus.forms.forEach((form: any, index: number) => {
+      console.log(`   ${index + 1}. ${form.name} (${form.platform})`);
+      console.log(`      Form ID: ${form.id}`);
+    });
+  } else {
+    console.log(`\n⚠️  NO FORMS CONFIGURED`);
+    console.log(`💡 Call POST /api/meta/set-organization to load forms`);
+  }
+  
+  console.log(`${'='.repeat(80)}\n`);
   
   // Send initial connection confirmation
   socket.emit('connected', {

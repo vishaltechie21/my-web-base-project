@@ -1,13 +1,14 @@
 import axios from 'axios';
+import { supabase } from '../config/database.js';
 import { MetaConfigService, MetaWebhookConfig } from './metaConfigService.js';
 
 export class FacebookLeadsService {
-  private baseUrl: string = 'https://graph.facebook.com/v19.0';
+  private baseUrl: string = 'https://graph.facebook.com/v24.0';
   private currentConfig: MetaWebhookConfig | null = null;
   private organizationId: string | null = null;
   
   // Form IDs and names - will be loaded dynamically from meta_forms table
-  private forms: Array<{ id: string; name: string; platform: string }> = [];
+  private forms: Array<{ id: string; name: string }> = [];
   
   // Keep formIds array for backward compatibility
   private formIds: string[] = this.forms.map(form => form.id);
@@ -25,9 +26,16 @@ export class FacebookLeadsService {
 
   // Set organization ID and load configuration
   async setOrganization(organizationId: string): Promise<void> {
+    console.log('\n📋 Loading Meta configuration and forms for organization:', organizationId);
     this.organizationId = organizationId;
     await this.loadConfiguration();
     await this.loadForms();
+    console.log(`✅ Meta service initialized with ${this.forms.length} active forms`);
+    console.log('📊 Active Forms List:');
+    this.forms.forEach((form, index) => {
+      console.log(`   ${index + 1}. ${form.name} - ID: ${form.id}`);
+    });
+    console.log('');
   }
 
   // Load Meta configuration from database
@@ -50,29 +58,53 @@ export class FacebookLeadsService {
 
   // Load forms from database
   private async loadForms(): Promise<void> {
-    if (!this.organizationId) {
-      throw new Error('Organization ID is required');
+    if (!this.organizationId || !this.currentConfig) {
+      throw new Error('Organization ID and Config are required');
     }
 
     try {
-      const { MetaFormsService } = await import('./metaFormsService.js');
-      const formsData = await MetaFormsService.getFormsByOrganization(this.organizationId);
+      console.log(`\n📡 Loading ACTIVE forms from database...`);
       
-      this.forms = formsData.map(form => ({
-        id: form.form_id,
-        name: form.form_name,
-        platform: form.platform
-      }));
-      
-      this.formIds = this.forms.map(form => form.id);
-      
-      console.log(`✅ Loaded ${this.forms.length} forms for organization ${this.organizationId}`);
-      this.forms.forEach((form, index) => {
-        console.log(`   ${index + 1}. ${form.name} (${form.platform}) - ID: ${form.id}`);
-      });
-    } catch (error) {
-      console.error('❌ Failed to load forms:', error);
-      throw error;
+      // Fetch active forms from database for this organization
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select('form_id, form_name')
+        .eq('organization_id', this.organizationId)
+        .eq('status', 'active');
+
+      if (error) {
+        console.error('❌ Error loading forms from database:', error);
+        this.forms = [];
+        this.formIds = [];
+        return;
+      }
+
+      if (data && data.length > 0) {
+        console.log(`\n📋 Found ${data.length} ACTIVE forms in database`);
+        
+        // Map database forms to our form structure
+        // Platform comes from config, not from forms
+        this.forms = data.map((form: any) => ({
+          id: form.form_id,  // This is the leadgen ID
+          name: form.form_name
+        }));
+        
+        this.formIds = this.forms.map(form => form.id);
+        
+        console.log(`\n✅ Successfully loaded ${this.forms.length} ACTIVE forms (leadgen IDs):`);
+        console.log(`📊 Active Forms (Leadgen IDs):`);
+        this.forms.forEach((form, index) => {
+          console.log(`   ${index + 1}. ${form.name} (Leadgen ID: ${form.id})`);
+        });
+      } else {
+        console.log(`\n⚠️  No active forms found in database`);
+        this.forms = [];
+        this.formIds = [];
+      }
+    } catch (error: any) {
+      console.error('❌ Failed to load forms from database:', error);
+      this.forms = [];
+      this.formIds = [];
     }
   }
 
@@ -180,18 +212,117 @@ export class FacebookLeadsService {
     });
   }
 
-  // Fetch leads from a specific form
+  // Get form details from in-memory forms and config
+  private async getFormDetails(formId: string): Promise<{ platform: string; form_name: string } | null> {
+    try {
+      // Find the form from loaded forms
+      const form = this.forms.find(f => f.id === formId);
+      
+      if (!form) {
+        console.error(`❌ Form not found for ${formId}`);
+        return null;
+      }
+
+      // Get platform from config (not from form)
+      const configPlatform = this.currentConfig?.platform || 'facebook';
+
+      return {
+        platform: configPlatform,
+        form_name: form.name
+      };
+    } catch (error) {
+      console.error('❌ Error in getFormDetails:', error);
+      return null;
+    }
+  }
+
+  // Map field_data to leads table columns
+  private mapFieldDataToLeadData(fieldData: any[]): any {
+    const mappedData: any = {
+      full_name: '',
+      email: '',
+      phone: '',
+      city: ''
+    };
+
+    if (!fieldData) return mappedData;
+
+    fieldData.forEach((field: any) => {
+      const value = field.values && field.values.length > 0 ? field.values[0] : '';
+      
+      switch (field.name) {
+        case 'full_name':
+          mappedData.full_name = value;
+          break;
+        case 'email':
+          mappedData.email = value;
+          break;
+        case 'phone_number':
+        case 'phone':
+          mappedData.phone = value;
+          break;
+        case 'city':
+          mappedData.city = value;
+          break;
+        default:
+          // Store other fields in a generic way or skip
+          break;
+      }
+    });
+
+    return mappedData;
+  }
+
+  // Save lead to database
+  private async saveLeadToDatabase(leadData: any, platform: string, formName: string): Promise<boolean> {
+    try {
+      // Generate a unique lead ID
+      const leadId = `meta_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+
+      const { data, error } = await supabase
+        .from('leads')
+        .insert({
+          id: leadId,
+          full_name: leadData.full_name || '',
+          email: leadData.email || '',
+          phone: leadData.phone || '',
+          city: leadData.city || '',
+          lead_source: 'meta', // Source: meta (always)
+          subsource: platform, // Sub-source: facebook or instagram (from meta_forms table)
+          form_name: formName, // Form name: "Skyline Form", "AH Form"
+          organization_id: this.organizationId,
+          status: 'Not Contacted',
+          created_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error('❌ Error saving lead:', error);
+        return false;
+      }
+
+      console.log(`✅ Lead saved: ${data.id} - ${data.full_name}`);
+      return true;
+    } catch (error) {
+      console.error('❌ Error in saveLeadToDatabase:', error);
+      return false;
+    }
+  }
+
+  // Fetch leads from a specific form using the leadgen ID
+  // formId = leadgen ID (from active forms)
   async fetchLeadsFromForm(formId: string): Promise<any> {
     try {
+      // Use leadgen ID to fetch leads: /{leadgen_id}/leads
       const url = `${this.baseUrl}/${formId}/leads`;
       const params = {
         fields: 'created_time,field_data',
         access_token: this.getPageAccessToken()
       };
 
-      console.log(`\n📡 Fetching leads from Form ID: ${formId}`);
+      console.log(`\n📡 Fetching leads using Leadgen ID: ${formId}`);
       console.log('🔗 URL:', url);
-      console.log('📋 Fields:', params.fields);
 
       // Emit form fetching started event
       this.emitUpdate('form-fetching-started', {
@@ -200,51 +331,69 @@ export class FacebookLeadsService {
         message: `Started fetching leads from ${this.getFormName(formId)}`
       });
 
+      // Fetch leads from Meta API
       const response = await axios.get(url, { params });
       
       console.log('✅ SUCCESS - Leads fetched!');
       console.log('📊 Status Code:', response.status);
-      console.log('📄 Response Data:');
-      console.log(JSON.stringify(response.data, null, 2));
       
-      // Display leads summary
+      let savedCount = 0;
+      let totalLeads = 0;
+
       if (response.data.data && response.data.data.length > 0) {
-        console.log(`\n📋 LEADS SUMMARY for ${this.getFormName(formId)}:`);
-        console.log(`   Form ID: ${formId}`);
-        console.log(`   Total Leads: ${response.data.data.length}`);
+        totalLeads = response.data.data.length;
+        console.log(`\n📋 Found ${totalLeads} leads from ${this.getFormName(formId)}`);
         
-        response.data.data.forEach((lead: any, index: number) => {
-          console.log(`\n   Lead #${index + 1}:`);
-          console.log(`   📅 Created: ${lead.created_time}`);
-          console.log(`   📝 Field Data:`);
+        // Get form details from meta_forms table
+        const formDetails = await this.getFormDetails(formId);
+        
+        if (!formDetails) {
+          console.error(`❌ Form details not found for ${formId}`);
+          return {
+            success: false,
+            formId: formId,
+            message: 'Form details not found in meta_forms table'
+          };
+        }
+
+        console.log(`📝 Platform: ${formDetails.platform}, Form Name: ${formDetails.form_name}`);
+
+        // Process each lead
+        for (const lead of response.data.data) {
+          console.log(`\n📅 Processing lead created at: ${lead.created_time}`);
           
-          if (lead.field_data && lead.field_data.length > 0) {
-            lead.field_data.forEach((field: any) => {
-              console.log(`      - ${field.name}: ${field.values ? field.values.join(', ') : 'N/A'}`);
-            });
-          } else {
-            console.log(`      No field data available`);
+          // Map field_data to leads table structure
+          const leadData = this.mapFieldDataToLeadData(lead.field_data);
+          
+          // Save lead to database
+          const saved = await this.saveLeadToDatabase(leadData, formDetails.platform, formDetails.form_name);
+          
+          if (saved) {
+            savedCount++;
           }
-        });
-      } else {
-        console.log(`\n⚠️  No leads found for ${this.getFormName(formId)}`);
+        }
       }
+
+      console.log(`\n✅ Summary for ${this.getFormName(formId)}:`);
+      console.log(`   Total fetched: ${totalLeads}`);
+      console.log(`   Successfully saved: ${savedCount}`);
       
       // Emit form fetching completed event
       this.emitUpdate('form-fetching-completed', {
         formId: formId,
         formName: this.getFormName(formId),
         success: true,
-        leadCount: response.data.data ? response.data.data.length : 0,
-        leads: response.data.data || [],
-        message: `Successfully fetched ${response.data.data ? response.data.data.length : 0} leads from ${this.getFormName(formId)}`
+        leadCount: totalLeads,
+        savedCount: savedCount,
+        message: `Successfully fetched and saved ${savedCount} leads from ${this.getFormName(formId)}`
       });
       
       return {
         success: true,
         formId: formId,
-        data: response.data,
-        status: response.status
+        totalLeads,
+        savedCount,
+        leads: response.data.data || []
       };
     } catch (error: any) {
       console.error(`\n❌ ERROR fetching leads from Form ${formId}:`);
@@ -276,6 +425,36 @@ export class FacebookLeadsService {
       console.log('\n' + '='.repeat(80));
       console.log('🎯 FETCHING LEADS FROM ALL FORMS');
       console.log('='.repeat(80));
+      
+      // Check if organization is configured
+      if (!this.organizationId) {
+        console.log('⚠️  NO ORGANIZATION CONFIGURED');
+        console.log('❌ Cannot fetch leads - organization not set');
+        console.log('💡 Call POST /api/meta/set-organization with organization_id to configure');
+        console.log('='.repeat(80) + '\n');
+        return [];
+      }
+      
+      // Check if forms are loaded
+      if (this.forms.length === 0) {
+        console.log('⚠️  NO FORMS LOADED');
+        console.log('❌ Cannot fetch leads - no Meta forms configured');
+        console.log('💡 Add Meta forms to the database for organization:', this.organizationId);
+        console.log('💡 Forms should be in meta_forms table with this organization_id');
+        console.log('📋 Current forms array:', JSON.stringify(this.forms, null, 2));
+        console.log('='.repeat(80) + '\n');
+        return [];
+      }
+      
+      console.log('✅ Configuration OK');
+      console.log('📊 Organization ID:', this.organizationId);
+      console.log('📋 Active Forms Count:', this.forms.length);
+      console.log('📋 Form IDs:', this.formIds);
+      console.log('📋 Forms Details:');
+      this.forms.forEach((form, index) => {
+        console.log(`   ${index + 1}. ${form.name} (${form.platform}) - ID: ${form.id}`);
+      });
+      console.log('');
       
       // Emit fetching all leads started event
       this.emitUpdate('fetching-all-leads-started', {

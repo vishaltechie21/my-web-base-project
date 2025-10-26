@@ -4,7 +4,7 @@ import * as cron from 'node-cron';
 import { MetaConfigService, MetaWebhookConfig } from './metaConfigService.js';
 
 export class FacebookScheduledService {
-  private baseUrl: string = 'https://graph.facebook.com/v19.0';
+  private baseUrl: string = 'https://graph.facebook.com/v24.0';
   private currentConfig: MetaWebhookConfig | null = null;
   private organizationId: string | null = null;
   private isRunning: boolean = false;
