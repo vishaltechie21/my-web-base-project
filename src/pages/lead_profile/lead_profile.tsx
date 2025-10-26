@@ -50,6 +50,7 @@ export default function LeadProfile() {
     const [isEditing, setIsEditing] = useState(false)
     const [formData, setFormData] = useState<Partial<LeadRow>>({})
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
+    const [showCallModal, setShowCallModal] = useState(false)
 
     useEffect(() => {
         if (!id) {
@@ -287,7 +288,7 @@ export default function LeadProfile() {
             </div>
 
             {/* Tab Navigation */}
-            <div className="mb-6">
+            <div className="mb-4">
                 <div className="border-b border-gray-200">
                     <nav className="-mb-px flex space-x-8">
                         <button
@@ -313,6 +314,91 @@ export default function LeadProfile() {
                             Timeline
                         </button>
                     </nav>
+                </div>
+            </div>
+
+            {/* Action Toolbar */}
+            <div className="mb-6">
+                <div className="bg-white rounded-lg shadow-sm border border-neutral-200 px-4 py-3">
+                    <div className="flex items-center gap-2 overflow-x-auto">
+                        {isEditing ? (
+                            <>
+                                <button
+                                    onClick={handleEditLead}
+                                    className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                    <i className="fas fa-save"></i>
+                                    Save Changes
+                                </button>
+                                <button
+                                    onClick={handleCancelEdit}
+                                    className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
+                                    <i className="fas fa-times"></i>
+                                    Cancel
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <button
+                                    onClick={() => {
+                                        const phoneNumber = lead.phone || lead.mobile;
+                                        if (phoneNumber) {
+                                            setShowCallModal(true);
+                                        } else {
+                                            alert('No phone number available for this lead');
+                                        }
+                                    }}
+                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                    <i className="fas fa-phone"></i>
+                                    Call
+                                </button>
+                                <button
+                                    onClick={async () => {
+                                        const phoneNumber = lead.phone || lead.mobile;
+                                        if (phoneNumber) {
+                                            // Create timeline event for WhatsApp action
+                                            await createWhatsAppTimelineEvent(
+                                                lead.id,
+                                                phoneNumber,
+                                                'message_sent'
+                                            );
+                                            
+                                            navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
+                                        } else {
+                                            alert('No phone number available for this lead');
+                                        }
+                                    }}
+                                    className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                    <i className="fab fa-whatsapp"></i>
+                                    WhatsApp
+                                </button>
+                                <button
+                                    onClick={async () => {
+                                        if (lead.email) {
+                                            // Create timeline event for Email action
+                                            await createEmailTimelineEvent(
+                                                lead.id,
+                                                lead.email,
+                                                'email_sent'
+                                            );
+                                            
+                                            window.open(`mailto:${lead.email}`, '_blank');
+                                        } else {
+                                            alert('No email address available for this lead');
+                                        }
+                                    }}
+                                    className="whitespace-nowrap px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                    <i className="fas fa-envelope"></i>
+                                    Send Email
+                                </button>
+                                <button
+                                    onClick={handleEditLead}
+                                    className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
+                                    <i className="fas fa-edit"></i>
+                                    Edit
+                                </button>
+                            </>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -467,7 +553,7 @@ export default function LeadProfile() {
 
                                     {/* Phone Card */}
                                     {lead.phone && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 group hover:shadow-lg transition-all duration-200">
                                             <div className="flex items-center justify-between mb-2">
                                                 <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
                                                 <i className="fas fa-phone text-primary"></i>
@@ -481,18 +567,20 @@ export default function LeadProfile() {
                                                     {lead.phone}
                                                 </p>
                                             </Tooltip>
-                                            <ClickToCall
-                                                leadId={lead.id}
-                                                phoneNumber={lead.phone}
-                                                leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                className="mb-2"
-                                            />
+                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                                <ClickToCall
+                                                    leadId={lead.id}
+                                                    phoneNumber={lead.phone}
+                                                    leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                    className="mb-2"
+                                                />
+                                            </div>
                                         </div>
                                     )}
 
                                     {/* Mobile Card */}
                                     {lead.mobile && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 group hover:shadow-lg transition-all duration-200">
                                             <div className="flex items-center justify-between mb-2">
                                                 <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                 <i className="fas fa-mobile-alt text-info"></i>
@@ -506,12 +594,14 @@ export default function LeadProfile() {
                                                     {lead.mobile}
                                                 </p>
                                             </Tooltip>
-                                            <ClickToCall
-                                                leadId={lead.id}
-                                                phoneNumber={lead.mobile}
-                                                leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                className="mb-2"
-                                            />
+                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                                <ClickToCall
+                                                    leadId={lead.id}
+                                                    phoneNumber={lead.mobile}
+                                                    leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                    className="mb-2"
+                                                />
+                                            </div>
                                         </div>
                                     )}
 
@@ -1079,79 +1169,6 @@ export default function LeadProfile() {
                         </div>
                     )}
 
-                    {/* Actions */}
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-cogs mr-3 text-primary"></i>
-                            Actions
-                        </h2>
-                        <div className="space-y-3">
-                            {isEditing ? (
-                                <>
-                                    <button
-                                        onClick={handleEditLead}
-                                        className="w-full bg-success text-white px-4 py-2 rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center justify-center cursor-pointer">
-                                        <i className="fas fa-save mr-2"></i>
-                                        Save Changes
-                                    </button>
-                                    <button
-                                        onClick={handleCancelEdit}
-                                        className="w-full bg-secondary text-white px-4 py-2 rounded-lg hover:bg-secondary-dark transition-colors duration-200 flex items-center justify-center">
-                                        <i className="fas fa-times mr-2"></i>
-                                        Cancel
-                                    </button>
-                                </>
-                            ) : (
-                                <>
-                                    <button
-                                        onClick={handleEditLead}
-                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center cursor-pointer">
-                                        <i className="fas fa-edit mr-2"></i>
-                                        Edit Lead
-                                    </button>
-                                    <button
-                                        onClick={async () => {
-                                            const phoneNumber = lead.phone || lead.mobile;
-                                            if (phoneNumber) {
-                                                // Create timeline event for WhatsApp action
-                                                await createWhatsAppTimelineEvent(
-                                                    lead.id,
-                                                    phoneNumber,
-                                                    'message_sent'
-                                                );
-                                                
-                                                navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
-                                            } else {
-                                                alert('No phone number available for this lead');
-                                            }
-                                        }}
-                                        className="w-full bg-success text-white px-4 py-2 rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center justify-center">
-                                        <i className="fab fa-whatsapp mr-2"></i>
-                                        Whatsapp
-                                    </button>
-                                    <button
-                                        onClick={async () => {
-                                            if (lead.email) {
-                                                // Create timeline event for Email action
-                                                await createEmailTimelineEvent(
-                                                    lead.id,
-                                                    lead.email,
-                                                    'email_sent'
-                                                );
-                                                
-                                                window.open(`mailto:${lead.email}`, '_blank');
-                                            } else {
-                                                alert('No email address available for this lead');
-                                            }
-                                        }}
-                                        className="w-full bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center justify-center">
-                                        <i className="fas fa-envelope mr-2"></i>
-                                        Send Email
-                                    </button>
-                                </>
-                            )}
-                        </div>
-                    </div>
 
                     {/* Call History - Show if there are phone numbers */}
                     {(lead.phone || lead.mobile) && (
@@ -1168,6 +1185,113 @@ export default function LeadProfile() {
             ) : (
                 /* Timeline Tab */
                 <TimelineView leadId={lead.id} />
+            )}
+
+            {/* Call Modal */}
+            {showCallModal && lead && (
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
+                        <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
+                            <div className="flex items-center">
+                                <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
+                                    <i className="fas fa-phone text-white"></i>
+                                </div>
+                                <h2 className="text-xl font-semibold text-neutral-900">Make a Call</h2>
+                            </div>
+                            <button
+                                onClick={() => setShowCallModal(false)}
+                                className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg"
+                            >
+                                <i className="fas fa-times text-xl"></i>
+                            </button>
+                        </div>
+
+                        <div className="p-6">
+                            <div className="mb-6">
+                                <h3 className="text-lg font-semibold text-neutral-800 mb-2">
+                                    Call {lead.full_name || lead.first_name || 'Lead'}
+                                </h3>
+                                <p className="text-neutral-600 text-sm mb-4">
+                                    Phone: {lead.phone || lead.mobile || 'Not available'}
+                                </p>
+                            </div>
+
+                            <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCallModal(false)}
+                                    className="px-6 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 border border-neutral-300 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        if (lead.phone || lead.mobile) {
+                                            if (!profile?.organization_token) {
+                                                alert('Organization token not found');
+                                                return;
+                                            }
+                                            
+                                            try {
+                                                // Import the tataTeleAPI
+                                                const { tataTeleAPI } = await import('../../lib/tata-tele-api');
+                                                const { createCallTimelineEvent } = await import('../../utils/timelineUtils');
+                                                
+                                                // Get available agents
+                                                const availableAgents = await tataTeleAPI.getAvailableAgents(profile.organization_token);
+                                                
+                                                if (availableAgents.length === 0) {
+                                                    alert('No available agents to make the call');
+                                                    return;
+                                                }
+                                                
+                                                const agent = availableAgents[0];
+                                                
+                                                const result = await tataTeleAPI.initiateCall({
+                                                    organizationToken: profile.organization_token,
+                                                    leadId: lead.id,
+                                                    phoneNumber: lead.phone || lead.mobile || '',
+                                                    agentId: agent.agent_id
+                                                });
+                                                
+                                                if (result.success) {
+                                                    await Swal.fire({
+                                                        title: 'Call Initiated',
+                                                        text: `Call initiated successfully! Call ID: ${result.callId}`,
+                                                        icon: 'success',
+                                                        timer: 2000,
+                                                        showConfirmButton: false
+                                                    });
+                                                    
+                                                    // Create timeline event for the call
+                                                    await createCallTimelineEvent(
+                                                        lead.id,
+                                                        lead.phone || lead.mobile || '',
+                                                        'outbound',
+                                                        'initiated',
+                                                        0
+                                                    );
+                                                    
+                                                    setShowCallModal(false);
+                                                } else {
+                                                    alert(result.message || 'Failed to initiate call');
+                                                }
+                                            } catch (error) {
+                                                console.error('Error initiating call:', error);
+                                                alert('Failed to initiate call');
+                                            }
+                                        }
+                                    }}
+                                    className="px-6 py-2 text-sm font-medium text-white bg-success border border-transparent rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success transition-colors duration-200 flex items-center"
+                                >
+                                    <i className="fas fa-phone mr-2"></i>
+                                    Call Now
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     )
