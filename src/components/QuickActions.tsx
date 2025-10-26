@@ -12,11 +12,6 @@ export default function QuickActions({ leadId, onActionClick, className = '' }: 
   const [isExpanded, setIsExpanded] = useState(false)
   const { data: profile } = useProfile()
   
-  // Only show quick actions to agents
-  if (profile?.role !== 'agent') {
-    return null
-  }
-  
   // Check if user can reassign leads (not agents)
   const canReassignLead = profile?.role !== 'agent'
 
@@ -48,75 +43,80 @@ export default function QuickActions({ leadId, onActionClick, className = '' }: 
   const secondaryActions: any[] = []
 
   return (
-    <div className={`bg-white rounded-lg border border-gray-200 p-4 ${className}`}>
-      <div className="flex items-center justify-between mb-4">
+    <div className={`bg-white rounded-lg ${className}`}>
+      {/* Quick Actions Header */}
+      <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
         <h3 className="text-lg font-semibold text-gray-900 flex items-center">
           <i className="fas fa-bolt text-primary mr-2"></i>
           Quick Actions
         </h3>
-        {secondaryActions.length > 0 && (
+      </div>
+
+      {/* Actions Row */}
+      <div className="px-6 py-4 flex items-center gap-3 overflow-x-auto">
+        {/* Primary Actions - Colored Buttons */}
+        <button
+          onClick={() => onActionClick('call', 'outbound_call')}
+          className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium whitespace-nowrap"
+        >
+          <i className="fas fa-phone"></i>
+          Call
+        </button>
+
+        <button
+          onClick={() => onActionClick('email', 'email_sent')}
+          className="flex items-center gap-2 px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 font-medium whitespace-nowrap"
+        >
+          <i className="fas fa-envelope"></i>
+          Send Email
+        </button>
+
+        <button
+          onClick={() => onActionClick('task', 'task_created')}
+          className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium whitespace-nowrap"
+        >
+          <i className="fas fa-tasks"></i>
+          Task
+        </button>
+
+        {/* Divider */}
+        <div className="h-8 w-px bg-gray-300"></div>
+
+        {/* Secondary Actions - White/Light Buttons */}
+        {canReassignLead && (
           <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            className="text-sm text-gray-500 hover:text-gray-700 flex items-center px-3 py-1 rounded-md hover:bg-gray-100 transition-colors"
+            onClick={() => onActionClick('assignment', 'lead_reassigned')}
+            className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors duration-200 font-medium whitespace-nowrap"
           >
-            {isExpanded ? 'Show Less' : 'Show More'}
-            <i className={`fas fa-chevron-${isExpanded ? 'up' : 'down'} ml-1 text-xs`}></i>
+            <i className="fas fa-user-plus"></i>
+            Convert
           </button>
         )}
-      </div>
 
-      {/* Primary Actions */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {primaryActions.map((action) => (
-          <button
-            key={`${action.type}-${action.subtype}`}
-            onClick={() => onActionClick(action.type, action.subtype)}
-            className={`flex flex-col items-center justify-center p-4 rounded-lg transition-colors duration-200 ${action.color}`}
-          >
-            <i className={`${action.icon} text-xl mb-2`}></i>
-            <span className="text-sm font-medium">{action.label}</span>
-          </button>
-        ))}
-      </div>
+        <button
+          onClick={() => onActionClick('document', 'document_uploaded')}
+          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors duration-200 font-medium whitespace-nowrap"
+        >
+          <i className="fas fa-file-alt"></i>
+          Upload Document
+        </button>
 
-      {/* Secondary Actions (Expandable) */}
-      {isExpanded && secondaryActions.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-gray-100">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {secondaryActions.map((action) => (
-              <button
-                key={`${action.type}-${action.subtype}`}
-                onClick={() => onActionClick(action.type, action.subtype)}
-                className={`flex flex-col items-center justify-center p-4 rounded-lg transition-colors duration-200 ${action.color}`}
-              >
-                <i className={`${action.icon} text-xl mb-2`}></i>
-                <span className="text-sm font-medium">{action.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+        <button
+          onClick={() => onActionClick('document', 'document_uploaded')}
+          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors duration-200 font-medium whitespace-nowrap"
+        >
+          <i className="fab fa-whatsapp"></i>
+          WhatsApp Message
+          <i className="fas fa-chevron-down text-xs"></i>
+        </button>
 
-      {/* Additional Actions */}
-      <div className="mt-4 pt-4 border-t border-gray-100">
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => onActionClick('document', 'document_uploaded')}
-            className="flex items-center px-3 py-2 text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-50 rounded-md transition-colors"
-          >
-            <i className="fas fa-file-alt mr-2"></i>
-            Upload Document
-          </button>
-          {canReassignLead && (
-            <button
-              onClick={() => onActionClick('assignment', 'lead_reassigned')}
-              className="flex items-center px-3 py-2 text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-50 rounded-md transition-colors"
-            >
-              <i className="fas fa-user-plus mr-2"></i>
-              Reassign Lead
-            </button>
-          )}
-        </div>
+        {/* More Options */}
+        <button
+          className="flex items-center justify-center w-10 h-10 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors duration-200"
+          title="More options"
+        >
+          <i className="fas fa-ellipsis-h"></i>
+        </button>
       </div>
     </div>
   )
