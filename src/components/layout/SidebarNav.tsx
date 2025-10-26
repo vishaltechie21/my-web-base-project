@@ -73,29 +73,21 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {profile?.role === 'organization' && (
               <NavItem to="/leads/import" icon={<i className="fa-solid fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
             )}
+            {/* Calls - Only shown to organizations, managers, and agents */}
+            {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent') && (
+              <NavItem to="/calls" icon={<i className="fa-solid fa-phone" aria-hidden></i>} label="Calls" onClick={onNavigate} collapsed={collapsed} />
+            )}
             {/* Ad Platforms - Only shown to organizations */}
             {profile?.role === 'organization' && (
               <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Integrations" onClick={onNavigate} collapsed={collapsed} />
             )}
             {/* Lead Management - Only shown to organizations */}
             {profile?.role === 'organization' && (
-              <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Source Management" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Lead Rules" onClick={onNavigate} collapsed={collapsed} />
             )}
           </div>
         )}
       </div>
-
-      {/* Calls Section - Only shown to organizations, managers, and agents */}
-      {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent') && (
-        <div>
-          {!collapsed && (
-            <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Communication</div>
-          )}
-          <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
-            <NavItem to="/calls" icon={<i className="fa-solid fa-phone" aria-hidden></i>} label="Call Management" onClick={onNavigate} collapsed={collapsed} />
-          </div>
-        </div>
-      )}
 
       {/* Collapsible Organizations Section - Only shown to administrators */}
       {showOrgSection && (
