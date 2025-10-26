@@ -8,7 +8,6 @@ import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
 import { sendUserApprovalNotification } from '../../utils/notifications'
-import LeadConversionActivities from '../../components/LeadConversionActivities'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import LeadSourceStats from '../../components/LeadSourceStats'
 
@@ -299,24 +298,6 @@ export default function Dashboard() {
               <MissedCallNotifications />
             </div>
           )
-          {user?.role === 'agent' && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <i className="fas fa-chart-line text-primary mr-2"></i>
-                    Lead Conversion Activities
-                  </h2>
-                </div>
-                <div className="flex-1">
-                  <LeadConversionActivities 
-                    activities={leadActivities || []} 
-                    navigate={navigate} 
-                  />
-                </div>
-              </div>
-            </div>
-          )}
         </div>
         
       )}
@@ -873,11 +854,13 @@ pipelineAnalyticsData?: PipelineAnalyticsData[]) {
             title="My Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="fas fa-users"
+            onClick={() => navigate('/leads')}
           />
           <StatCard 
             title="Qualified Leads" 
             value={(recentLeads?.filter((lead: any) => lead.status === 'Qualified').length || 0).toLocaleString()} 
             icon="fas fa-handshake"
+            onClick={() => navigate('/leads?status=Qualified')}
           />
         </>
       )
