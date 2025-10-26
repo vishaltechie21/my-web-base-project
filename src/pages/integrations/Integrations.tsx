@@ -135,7 +135,7 @@ export default function Integrations() {
 
       // Reload configurations to update the UI
       await loadMetaWebhookConfigs();
-      
+
       // Show success message
       setError(null);
       // You could add a success state here if needed
@@ -282,7 +282,7 @@ export default function Integrations() {
         localStorage.removeItem('pending_rule_id');
         localStorage.removeItem('pending_platform');
       }
-      
+
       // Execute the platform-specific handler
       await selectedPlatform.handler();
     }
