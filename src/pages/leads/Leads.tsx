@@ -805,7 +805,7 @@ export default function Leads() {
                       <i className="fas fa-clock text-warning text-lg"></i>
                     </div>
                     <div>
-                      <p className="text-xs font-medium text-neutral-600">Pending</p>
+                      <p className="text-xs font-medium text-neutral-600">Not Contacted</p>
                       <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
                     </div>
                   </div>
@@ -1131,14 +1131,6 @@ export default function Leads() {
                     <table className="min-w-[1200px] w-full divide-y divide-neutral-200">
                       <thead className="bg-neutral-50">
                         <tr>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            <input
-                              type="checkbox"
-                              checked={selectedLeads.size > 0 && selectedLeads.size === rows.filter(lead => !lead.assigned_to).length}
-                              onChange={handleSelectAllLeads}
-                              className="rounded border-neutral-300 text-primary focus:ring-primary"
-                            />
-                          </th>
                           <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
                             <i className="fas fa-user mr-2"></i>
                             Name
@@ -1193,19 +1185,6 @@ export default function Leads() {
                             className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
                             onClick={() => handleRowClick(row.id)}
                           >
-                            <td className="px-3 py-4 whitespace-nowrap">
-                              {!row.assigned_to && (
-                                <input
-                                  type="checkbox"
-                                  checked={selectedLeads.has(row.id)}
-                                  onChange={(e) => {
-                                    e.stopPropagation();
-                                    handleSelectLead(row.id);
-                                  }}
-                                  className="rounded border-neutral-300 text-primary focus:ring-primary"
-                                />
-                              )}
-                            </td>
                             <td className="px-3 py-4 whitespace-nowrap">
                               <div className="flex items-center">
                                 <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">

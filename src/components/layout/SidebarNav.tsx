@@ -75,11 +75,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             )}
             {/* Ad Platforms - Only shown to organizations */}
             {profile?.role === 'organization' && (
-              <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Integrations" onClick={onNavigate} collapsed={collapsed} />
             )}
             {/* Lead Management - Only shown to organizations */}
             {profile?.role === 'organization' && (
-              <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Lead Management" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Source Management" onClick={onNavigate} collapsed={collapsed} />
             )}
           </div>
         )}
