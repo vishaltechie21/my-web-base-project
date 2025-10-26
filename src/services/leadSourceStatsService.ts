@@ -108,7 +108,7 @@ export class LeadSourceStatsService {
   }
 
   /**
-   * Get categorized lead sources (grouping similar sources) - 6 categories including "Other"
+   * Get categorized lead sources (grouping similar sources) - 5 categories
    * Website category comes from ad_platform, others from lead_source
    */
   static categorizeLeadSources(stats: LeadSourceStats[]): LeadSourceStats[] {
@@ -122,7 +122,7 @@ export class LeadSourceStatsService {
       if (source === 'website') {
         category = 'Website'
       } else {
-        // Categorize other sources into the remaining 5 categories
+        // Categorize other sources into 4 main categories
         if (source.includes('facebook') || source.includes('meta')) {
           category = 'Meta'
         } else if (source.includes('google') || source.includes('ads')) {
@@ -133,12 +133,12 @@ export class LeadSourceStatsService {
                    source.includes('excel') || source.includes('csv')) {
           category = 'Import Lead'
         } else {
-          // All other sources go into "Other" category
-          category = 'Other'
+          // Skip sources that don't match any category
+          return
         }
       }
 
-      // Process all sources (including "Other")
+      // Process all sources (excluding "Other")
       if (categorized[category]) {
         categorized[category].count += stat.count
         categorized[category].percentage += stat.percentage
@@ -151,8 +151,8 @@ export class LeadSourceStatsService {
       }
     })
 
-    // Ensure all 6 categories are present, even with 0 counts
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'Other']
+    // Ensure all 5 categories are present, even with 0 counts (excluding "Other")
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Chat', 'Import Lead']
     const result: LeadSourceStats[] = []
 
     requiredCategories.forEach(category => {
