@@ -694,9 +694,57 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Available Agents Section - Show when toggled */}
+        {showAvailableAgents && (
+          <div className="mb-8">
+            <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
+              <div className="px-6 py-4 border-b border-neutral-200 flex justify-between items-center">
+                <h2 className="text-lg font-semibold text-neutral-900">
+                  <i className="fas fa-users mr-2"></i>
+                  Available Agents ({availableAgents.length})
+                </h2>
+                <button
+                  onClick={() => setShowAvailableAgents(false)}
+                  className="text-neutral-500 hover:text-neutral-700"
+                >
+                  <i className="fas fa-times"></i>
+                </button>
+              </div>
+              <div className="p-6">
+                {availableAgents.length === 0 ? (
+                  <div className="text-center text-neutral-500 py-8">
+                    <i className="fas fa-users text-4xl mb-4 block"></i>
+                    No available agents
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {availableAgents.map((agent) => (
+                      <div key={agent.agent_id} className="flex items-center justify-between p-4 bg-neutral-50 rounded-lg hover:bg-neutral-100 transition-colors">
+                        <div className="flex items-center">
+                          <div className="flex-shrink-0">
+                            <i className="fas fa-user text-success mr-3"></i>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-neutral-900">{agent.agent_name}</p>
+                            <p className="text-xs text-neutral-500">{agent.agent_phone}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center">
+                          <div className="w-2 h-2 bg-success rounded-full mr-2"></div>
+                          <span className="text-xs text-success">Available</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-8">
           {/* Recent Calls Table */}
-          <div className="lg:col-span-2">
+          <div>
             <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
               <div className="px-6 py-4 border-b border-neutral-200">
                 <div className="flex justify-between items-center">
@@ -893,43 +941,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </div>
                 </div>
               )}
-            </div>
-          </div>
-
-          {/* Available Agents */}
-          <div className="lg:col-span-1" id="available-agents-section">
-            <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
-              <div className="px-6 py-4 border-b border-neutral-200">
-                <h2 className="text-lg font-semibold text-neutral-900">Available Agents</h2>
-              </div>
-              <div className="p-6">
-                {availableAgents.length === 0 ? (
-                  <div className="text-center text-neutral-500 py-8">
-                    <i className="fas fa-users text-4xl mb-4 block"></i>
-                    No available agents
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {availableAgents.map((agent) => (
-                      <div key={agent.agent_id} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg">
-                        <div className="flex items-center">
-                          <div className="flex-shrink-0">
-                            <i className="fas fa-user text-success mr-3"></i>
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-neutral-900">{agent.agent_name}</p>
-                            <p className="text-xs text-neutral-500">{agent.agent_phone}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center">
-                          <div className="w-2 h-2 bg-success rounded-full mr-2"></div>
-                          <span className="text-xs text-success">Available</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         </div>
