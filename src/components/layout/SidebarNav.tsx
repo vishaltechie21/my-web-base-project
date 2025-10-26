@@ -132,7 +132,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
               onClick={() => setAdPlatformsOpen((v) => !v)}
               aria-expanded={adPlatformsOpen}
-              title="Lead-chain"
+              title="Integrations"
             >
               <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
                 <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-plug"></i></span>
@@ -147,7 +147,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {!collapsed && adPlatformsOpen && (
               <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
                 <NavItem to="/integrations" icon={<i className="fa-solid fa-cog" aria-hidden></i>} label="Integration" onClick={onNavigate} collapsed={collapsed} />
-                <NavItem to="/integrations/chain" icon={<i className="fa-solid fa-link" aria-hidden></i>} label="Chain" onClick={onNavigate} collapsed={collapsed} />
               </div>
             )}
           </div>
