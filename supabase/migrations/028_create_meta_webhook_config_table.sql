@@ -26,10 +26,6 @@ COMMENT ON COLUMN meta_webhook_config.app_id IS 'Meta App ID for API access';
 COMMENT ON COLUMN meta_webhook_config.app_secret IS 'Meta App Secret for API access';
 COMMENT ON COLUMN meta_webhook_config.page_id IS 'Facebook Page ID';
 COMMENT ON COLUMN meta_webhook_config.page_token IS 'Facebook Page Access Token';
-COMMENT ON COLUMN meta_webhook_config.business_manager_id IS 'Business Manager ID (optional)';
-COMMENT ON COLUMN meta_webhook_config.leadgen_form_id IS 'Leadgen Form ID (optional)';
-COMMENT ON COLUMN meta_webhook_config.webhook_url IS 'Webhook URL for lead notifications';
-COMMENT ON COLUMN meta_webhook_config.verify_token IS 'Webhook verification token';
 
 -- Add trigger to update updated_at timestamp
 CREATE OR REPLACE FUNCTION update_meta_webhook_config_updated_at()

@@ -501,8 +501,8 @@ export type Database = {
       }
       meta_webhook_config: {
         Row: {
-          app_id: string | null
-          app_secret: string | null
+          app_id: string
+          app_secret: string
           created_at: string | null
           id: string
           organization_id: string | null
@@ -511,8 +511,8 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
-          app_id?: string | null
-          app_secret?: string | null
+          app_id: string
+          app_secret: string
           created_at?: string | null
           id?: string
           organization_id?: string | null
@@ -521,8 +521,8 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
-          app_id?: string | null
-          app_secret?: string | null
+          app_id?: string
+          app_secret?: string
           created_at?: string | null
           id?: string
           organization_id?: string | null
@@ -912,7 +912,14 @@ export type Database = {
         | "integration_sync"
         | "task_reminder"
         | "message"
-      crm_role: "administrator" | "organization" | "manager" | "agent"
+      crm_role:
+        | "administrator"
+        | "super_admin"
+        | "sub_admin"
+        | "user"
+        | "organization"
+        | "manager"
+        | "agent"
       crm_user_status: "active" | "inactive" | "suspended"
     }
     CompositeTypes: {
@@ -1061,7 +1068,15 @@ export const Constants = {
         "task_reminder",
         "message",
       ],
-      crm_role: ["administrator", "organization", "manager", "agent"],
+      crm_role: [
+        "administrator",
+        "super_admin",
+        "sub_admin",
+        "user",
+        "organization",
+        "manager",
+        "agent",
+      ],
       crm_user_status: ["active", "inactive", "suspended"],
     },
   },

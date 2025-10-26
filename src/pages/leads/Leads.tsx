@@ -45,6 +45,7 @@ export default function Leads() {
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
+  const [isPaginating, setIsPaginating] = useState(false)
 
   // Advanced filtering state
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
@@ -333,6 +334,60 @@ export default function Leads() {
     setCurrentPage(1)
   }, [debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters])
 
+  // Smooth pagination handler
+  const handlePageChange = (newPage: number) => {
+    if (newPage === currentPage) return
+    
+    setIsPaginating(true)
+    
+    // Add a small delay to show loading state and prevent abrupt changes
+    setTimeout(() => {
+      setCurrentPage(newPage)
+      setIsPaginating(false)
+    }, 150)
+  }
+
+  // Handle scroll shadow indicators
+  useEffect(() => {
+    const scrollContainer = document.querySelector('.overflow-x-auto')
+    const leftShadow = document.getElementById('left-shadow')
+    const rightShadow = document.getElementById('right-shadow')
+
+    if (!scrollContainer || !leftShadow || !rightShadow) return
+
+    const updateShadows = () => {
+      const { scrollLeft, scrollWidth, clientWidth } = scrollContainer
+      
+      // Show/hide left shadow
+      if (scrollLeft > 0) {
+        leftShadow.style.display = 'block'
+      } else {
+        leftShadow.style.display = 'none'
+      }
+      
+      // Show/hide right shadow
+      if (scrollLeft < scrollWidth - clientWidth) {
+        rightShadow.style.display = 'block'
+      } else {
+        rightShadow.style.display = 'none'
+      }
+    }
+
+    // Initial check
+    updateShadows()
+
+    // Add scroll listener
+    scrollContainer.addEventListener('scroll', updateShadows)
+    
+    // Add resize listener
+    window.addEventListener('resize', updateShadows)
+
+    return () => {
+      scrollContainer.removeEventListener('scroll', updateShadows)
+      window.removeEventListener('resize', updateShadows)
+    }
+  }, [paginatedRows.length]) // Re-run when table content changes
+
   const handleRowClick = (leadId: string) => {
     navigate(`/leads/profile/${leadId}`)
   }
@@ -568,7 +623,7 @@ export default function Leads() {
   }
 
   return (
-    <div className="w-full max-w-full overflow-hidden">
+    <div className="leads-page-container">
       {/* Permission Check */}
       {profileLoading ? (
         <div className="flex items-center justify-center min-h-[400px]">
@@ -608,7 +663,7 @@ export default function Leads() {
           </div>
         </div>
       ) : (
-        <>
+        <div className="h-full overflow-auto content-container p-4">
           {/* Header */}
           <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
@@ -880,9 +935,10 @@ export default function Leads() {
                 value={itemsPerPage}
                 onChange={(e) => {
                   setItemsPerPage(Number(e.target.value))
-                  setCurrentPage(1)
+                  handlePageChange(1)
                 }}
-                className="px-3 py-2 border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm"
+                disabled={isPaginating}
+                className="px-3 py-2 border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <option value={10}>10</option>
                 <option value={25}>20</option>
@@ -898,10 +954,10 @@ export default function Leads() {
             <div className="flex items-center gap-2">
               {/* First Page Button */}
               <button
-                onClick={() => setCurrentPage(1)}
-                disabled={currentPage === 1}
+                onClick={() => handlePageChange(1)}
+                disabled={currentPage === 1 || isPaginating}
                 className={`p-2 rounded-md border transition-all duration-200 ${
-                  currentPage === 1
+                  currentPage === 1 || isPaginating
                     ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
                     : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
                 }`}
@@ -912,10 +968,10 @@ export default function Leads() {
 
               {/* Previous Button */}
               <button
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
+                onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
+                disabled={currentPage === 1 || isPaginating}
                 className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${
-                  currentPage === 1
+                  currentPage === 1 || isPaginating
                     ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
                     : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
                 }`}
@@ -933,19 +989,20 @@ export default function Leads() {
                   value={currentPage}
                   onChange={(e) => {
                     const page = Math.max(1, Math.min(totalPages, Number(e.target.value)))
-                    setCurrentPage(page)
+                    handlePageChange(page)
                   }}
-                  className="w-14 px-3 py-2 text-center border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm"
+                  disabled={isPaginating}
+                  className="w-14 px-3 py-2 text-center border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 />
                 <span className="text-sm text-neutral-600 font-medium">of {totalPages}</span>
               </div>
 
               {/* Next Button */}
               <button
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
+                onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
+                disabled={currentPage === totalPages || isPaginating}
                 className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${
-                  currentPage === totalPages
+                  currentPage === totalPages || isPaginating
                     ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
                     : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
                 }`}
@@ -956,10 +1013,10 @@ export default function Leads() {
 
               {/* Last Page Button */}
               <button
-                onClick={() => setCurrentPage(totalPages)}
-                disabled={currentPage === totalPages}
+                onClick={() => handlePageChange(totalPages)}
+                disabled={currentPage === totalPages || isPaginating}
                 className={`p-2 rounded-md border transition-all duration-200 ${
-                  currentPage === totalPages
+                  currentPage === totalPages || isPaginating
                     ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
                     : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
                 }`}
@@ -972,8 +1029,20 @@ export default function Leads() {
         </div>
       )}
 
-      {/* Table */}
-      <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
+      {/* Table Container with Loading Overlay */}
+      <div className="relative">
+        {/* Loading Overlay */}
+        {isPaginating && (
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center rounded-lg">
+            <div className="flex items-center gap-3 text-primary">
+              <div className="animate-spin rounded-full h-6 w-6 border-2 border-primary border-t-transparent"></div>
+              <span className="text-sm font-medium">Loading...</span>
+            </div>
+          </div>
+        )}
+        
+        {/* Table */}
+        <div className="bg-white rounded-lg shadow-lg border overflow-hidden table-wrapper">
         {loading ? (
           <div className="p-12 text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
@@ -1014,8 +1083,16 @@ export default function Leads() {
             )}
           </div>
         ) : (
-          <div className="w-full overflow-x-auto">
-            <table className="min-w-max w-full divide-y divide-neutral-200">
+          <div className="table-container">
+            <div className="overflow-x-auto border border-neutral-200 rounded-lg shadow-sm relative scrollbar-thin scrollbar-thumb-neutral-300 scrollbar-track-neutral-100 hover:scrollbar-thumb-neutral-400" style={{width: '100%', maxWidth: '100vw'}}>
+              {/* Scroll shadow indicators */}
+              <div className="absolute left-0 top-0 bottom-0 w-4 bg-gradient-to-r from-white to-transparent pointer-events-none z-10" 
+                   style={{display: 'none'}} 
+                   id="left-shadow"></div>
+              <div className="absolute right-0 top-0 bottom-0 w-4 bg-gradient-to-l from-white to-transparent pointer-events-none z-10" 
+                   style={{display: 'none'}} 
+                   id="right-shadow"></div>
+              <table className="min-w-[1200px] w-full divide-y divide-neutral-200">
               <thead className="bg-neutral-50">
                 <tr>
                   <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
@@ -1026,11 +1103,11 @@ export default function Leads() {
                       className="rounded border-neutral-300 text-primary focus:ring-primary"
                     />
                   </th>
-                  <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                  <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
                     <i className="fas fa-user mr-2"></i>
                     Name
                   </th>
-                  <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                  <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
                     <i className="fas fa-envelope mr-2"></i>
                     Email
                   </th>
@@ -1058,7 +1135,7 @@ export default function Leads() {
                     <i className="fas fa-calendar mr-2"></i>
                     Created
                   </th>
-                  <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                  <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] bg-neutral-100">
                     {profile?.role === 'organization' ? (
                       <>
                         <i className="fas fa-cog mr-2"></i>
@@ -1077,7 +1154,7 @@ export default function Leads() {
                 {paginatedRows.map((row) => (
                   <tr 
                     key={row.id} 
-                    className="hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
+                    className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
                     onClick={() => handleRowClick(row.id)}
                   >
                     <td className="px-3 py-4 whitespace-nowrap">
@@ -1150,7 +1227,7 @@ export default function Leads() {
                         {new Date(row.created_at).toLocaleDateString()}
                       </div>
                     </td>
-                    <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center">
+                    <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px] bg-neutral-50">
                       <div className="flex items-center justify-center space-x-3">
                         {/* Only organizations, managers, and administrators can assign leads */}
                         {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
@@ -1204,8 +1281,10 @@ export default function Leads() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Assign Lead Modal */}
@@ -1223,7 +1302,7 @@ export default function Leads() {
           onAssign={handleAssignLeadToUser}
         />
       )}
-        </>
+        </div>
       )}
     </div>
   )
