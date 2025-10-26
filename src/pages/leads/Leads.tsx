@@ -321,9 +321,10 @@ export default function Leads() {
           row.lead_source?.toLowerCase().includes('facebook') ||
           row.lead_source?.toLowerCase().includes('meta')
         )) ||
-        (leadSourceFilter === 'Chat' && (
-          row.lead_source?.toLowerCase().includes('chat') ||
-          row.lead_source?.toLowerCase().includes('live chat')
+        (leadSourceFilter === 'Manual' && (
+          row.lead_source?.toLowerCase() === 'manual' ||
+          row.lead_source?.toLowerCase() === 'cold call' ||
+          row.lead_source?.toLowerCase() === 'external referral'
         )) ||
         (leadSourceFilter === 'Import Lead' && (
           row.lead_source?.toLowerCase().includes('import') ||
@@ -338,8 +339,9 @@ export default function Leads() {
           !row.lead_source?.toLowerCase().includes('ads') &&
           !row.lead_source?.toLowerCase().includes('facebook') &&
           !row.lead_source?.toLowerCase().includes('meta') &&
-          !row.lead_source?.toLowerCase().includes('chat') &&
-          !row.lead_source?.toLowerCase().includes('live chat') &&
+          row.lead_source?.toLowerCase() !== 'manual' &&
+          row.lead_source?.toLowerCase() !== 'cold call' &&
+          row.lead_source?.toLowerCase() !== 'external referral' &&
           !row.lead_source?.toLowerCase().includes('import') &&
           !row.lead_source?.toLowerCase().includes('upload') &&
           !row.lead_source?.toLowerCase().includes('excel') &&
