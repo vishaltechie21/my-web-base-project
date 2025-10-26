@@ -5,7 +5,6 @@ import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import ClickToCall from '../../components/ClickToCall'
 import CallHistory from '../../components/CallHistory'
-import LeadSourceStats from '../../components/LeadSourceStats'
 import { useProfile } from '../../hooks/useProfile'
 import TimelineView from '../../components/TimelineView'
 import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../utils/timelineUtils'
@@ -707,17 +706,19 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Website</h3>
                                                 <i className="fas fa-globe text-success"></i>
                                             </div>
-                                            <Tooltip 
-                                                content={lead.website}
-                                                className="w-full"
-                                                maxLength={30}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    <a href={lead.website} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                            <div className="w-full overflow-hidden">
+                                                <p className="text-lg font-semibold truncate">
+                                                    <a 
+                                                        href={lead.website.startsWith('http://') || lead.website.startsWith('https://') ? lead.website : `https://${lead.website}`} 
+                                                        target="_blank" 
+                                                        rel="noopener noreferrer" 
+                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
+                                                        title={lead.website}
+                                                    >
                                                         {lead.website}
                                                     </a>
                                                 </p>
-                                            </Tooltip>
+                                            </div>
                                         </div>
                                     )}
 
@@ -728,17 +729,19 @@ export default function LeadProfile() {
                                                 <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
                                                 <i className="fas fa-link text-warning"></i>
                                             </div>
-                                            <Tooltip 
-                                                content={lead.web_page}
-                                                className="w-full"
-                                                maxLength={30}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    <a href={lead.web_page} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                            <div className="w-full overflow-hidden">
+                                                <p className="text-lg font-semibold truncate">
+                                                    <a 
+                                                        href={lead.web_page.startsWith('http://') || lead.web_page.startsWith('https://') ? lead.web_page : `https://${lead.web_page}`} 
+                                                        target="_blank" 
+                                                        rel="noopener noreferrer" 
+                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
+                                                        title={lead.web_page}
+                                                    >
                                                         {lead.web_page}
                                                     </a>
                                                 </p>
-                                            </Tooltip>
+                                            </div>
                                         </div>
                                     )}
                                 </div>
