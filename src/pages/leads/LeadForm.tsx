@@ -66,7 +66,7 @@ const defaultState: LeadFormState = {
   webPage: '',
   emailOptOut: false,
   salutation: '',
-  leadSource: '',
+  leadSource: 'Manual',
   status: 'Not Contacted',
   industry: '',
   skypeId: '',
@@ -88,24 +88,9 @@ const LeadForm: React.FC = () => {
 
   const leadSourceOptions = useMemo(
     () => [
-      '',
-      'Advertisement',
+      'Manual',
       'Cold Call',
-      'Employee Referral',
       'External Referral',
-      'Online Store',
-      'Partner',
-      'Public Relations',
-      'Sales Email Alias',
-      'Seminar Partner',
-      'Internal Seminar',
-      'Trade Show',
-      'Web Download',
-      'Web Research',
-      'Chat',
-      'Facebook',
-      'Twitter',
-      'Website',
     ],
     []
   );
@@ -163,10 +148,6 @@ const LeadForm: React.FC = () => {
     []
   );
 
-  const currencyOptions = useMemo(
-    () => ['USD', 'EUR', 'GBP', 'AUD', 'INR', 'CAD', 'JPY', 'CNY'],
-    []
-  );
 
   /**
    * Updates a specific form field value
@@ -668,18 +649,6 @@ const LeadForm: React.FC = () => {
             </select>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-700">Currency</label>
-            <select
-              value={form.currency}
-              onChange={(e) => updateField('currency', e.target.value)}
-              className="mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error"
-            >
-              {currencyOptions.map((opt) => (
-                <option key={opt} value={opt}>{opt}</option>
-              ))}
-            </select>
-          </div>
         </div>
 
         {/* Additional Information Section */}

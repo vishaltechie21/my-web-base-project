@@ -60,6 +60,17 @@ export default function Leads() {
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
+  /**
+   * Truncates text to exactly 10 characters with ellipsis
+   * @param text - The text to truncate
+   * @param maxLength - Maximum length before truncation (default: 10)
+   * @returns Truncated text with ellipsis or original text if shorter
+   */
+  const truncateText = (text: string, maxLength: number = 10): string => {
+    if (!text || text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + '...';
+  };
+
   // Check if user has permission to view leads
   const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent'
 
@@ -1192,16 +1203,19 @@ export default function Leads() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div
-                                    className="text-sm font-semibold text-neutral-900 truncate cursor-help"
+                                    className="text-sm font-semibold text-neutral-900 cursor-help"
                                     title={row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
-                                    style={{ maxWidth: '200px' }}
                                   >
-                                    {row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
+                                    {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
                                   </div>
                                 </div>
                               </div>
                             </td>
-                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.email ?? '-'}</td>
+                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
+                              <span className="cursor-help" title={row.email ?? '-'}>
+                                {row.email ? truncateText(row.email) : '-'}
+                              </span>
+                            </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
                             <td className="px-3 py-4 whitespace-nowrap">
                               <span

@@ -995,7 +995,6 @@ export default function LeadProfile() {
                                         </select>
                                     </div>
 
-                                    {renderEditableField('Currency', lead.currency, 'currency')}
 
                                     {/* Status - Special handling for dropdown */}
                                     <div>
@@ -1067,24 +1066,7 @@ export default function LeadProfile() {
                                         </div>
                                     )}
 
-                                    {/* Currency Card */}
-                                    {lead.currency && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center justify-between mb-2">
-                                                <h3 className="text-sm font-medium text-neutral-600">Currency</h3>
-                                                <i className="fas fa-dollar-sign text-success"></i>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.currency}
-                                                className="w-full"
-                                                maxLength={10}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.currency}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                   
 
                                     {/* Status Card */}
                                     {lead.status && (
