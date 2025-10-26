@@ -17,6 +17,7 @@ export default function OrganizationDetails() {
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
   const [agents, setAgents] = useState<CrmUserProfile[]>([])
+  const [allOrganizationAgents, setAllOrganizationAgents] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
@@ -32,6 +33,18 @@ export default function OrganizationDetails() {
   const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
   const [leads, setLeads] = useState<Lead[]>([])
   const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
+  const [showReassignManagerModal, setShowReassignManagerModal] = useState(false)
+  const [managerToDelete, setManagerToDelete] = useState<CrmUserProfile | null>(null)
+  const [agentsToReassign, setAgentsToReassign] = useState<CrmUserProfile[]>([])
+  const [selectedManagerForReassign, setSelectedManagerForReassign] = useState<string>('')
+  const [showReassignAgentLeadsModal, setShowReassignAgentLeadsModal] = useState(false)
+  const [agentToDelete, setAgentToDelete] = useState<CrmUserProfile | null>(null)
+  const [agentLeadsToReassign, setAgentLeadsToReassign] = useState<any[]>([])
+  const [selectedManagerForLeadReassign, setSelectedManagerForLeadReassign] = useState<string>('')
+  const [assignmentMethod, setAssignmentMethod] = useState<'random' | 'round_robin'>('round_robin')
+  const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
+  const [selectedAgentsForReassign, setSelectedAgentsForReassign] = useState<string[]>([])
+  const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
 
   useEffect(() => {
     if (id) {
@@ -77,9 +90,11 @@ export default function OrganizationDetails() {
           .eq('role', 'agent')
 
         if (agentError) throw agentError
-        setAgents(agentData || [])
+        // Don't set agents here - agents should only be set when viewing a specific manager
+        setAllOrganizationAgents(agentData || [])
       } else {
         setAgents([])
+        setAllOrganizationAgents([])
       }
 
     } catch (err) {
@@ -372,6 +387,9 @@ export default function OrganizationDetails() {
         await handleViewAgents(selectedManager)
       }
 
+      // Refresh all organization agents to update counts
+      await fetchOrganizationDetails()
+
       // Success message
       await Swal.fire({
         title: 'Success!',
@@ -395,129 +413,373 @@ export default function OrganizationDetails() {
 
   // Delete Manager
   const handleDeleteManager = async (manager: CrmUserProfile) => {
-    const result = await Swal.fire({
-      title: 'Are you sure?',
-      text: `Do you want to delete ${manager.name}? This will also delete all agents under this manager. This action cannot be undone.`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: 'var(--color-error)',
-      cancelButtonColor: 'var(--color-primary)',
-      confirmButtonText: 'Yes, delete it!',
-      cancelButtonText: 'Cancel'
-    })
+    try {
+      // Check if this manager has agents
+      const { data: agentsData, error: agentsError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('parent_id', manager.id)
+        .eq('role', 'agent')
 
-    if (result.isConfirmed) {
-      try {
-        // Show loading
-        Swal.fire({
-          title: 'Deleting...',
-          text: 'Please wait while we delete the manager and all associated data.',
-          allowOutsideClick: false,
-          didOpen: () => {
-            Swal.showLoading()
-          }
-        })
-
-        // 1. First, delete all agents under this manager
-        const { error: usersError } = await supabase
-          .from('users')
-          .delete()
-          .eq('parent_id', manager.id)
-
-        if (usersError) {
-          console.error('Error deleting agents:', usersError)
-          throw new Error(`Failed to delete agents: ${usersError.message}`)
-        }
-
-        // 2. Then delete the manager
-        const { error: managerError } = await supabase
-          .from('users')
-          .delete()
-          .eq('id', manager.id)
-
-        if (managerError) {
-          console.error('Error deleting manager:', managerError)
-          throw new Error(`Failed to delete manager: ${managerError.message}`)
-        }
-
-        // Success message
-        await Swal.fire({
-          title: 'Success!',
-          text: `Manager "${manager.name}" and all associated data have been deleted.`,
-          icon: 'success',
-          confirmButtonText: 'OK'
-        })
-
-        // Refresh the organization details
-        await fetchOrganizationDetails()
-      } catch (err) {
-        console.error('Error deleting manager:', err)
-        await Swal.fire({
-          title: 'Error!',
-          text: err instanceof Error ? err.message : 'Failed to delete manager',
-          icon: 'error',
-          confirmButtonText: 'OK'
-        })
+      if (agentsError) {
+        throw new Error(`Failed to check for agents: ${agentsError.message}`)
       }
+
+      const hasAgents = agentsData && agentsData.length > 0
+
+      // If manager has agents, show reassignment modal
+      if (hasAgents) {
+        setManagerToDelete(manager)
+        setAgentsToReassign(agentsData)
+        setShowReassignManagerModal(true)
+        return
+      }
+
+      // If no agents, proceed with deletion
+      const result = await Swal.fire({
+        title: 'Are you sure?',
+        text: `Do you want to delete ${manager.name}? This action cannot be undone.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--color-error)',
+        cancelButtonColor: 'var(--color-primary)',
+        confirmButtonText: 'Yes, delete it!',
+        cancelButtonText: 'Cancel'
+      })
+
+      if (result.isConfirmed) {
+        await executeDeleteManager(manager)
+      }
+    } catch (err) {
+      console.error('Error deleting manager:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to delete manager',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Execute manager deletion after reassignment
+  const executeDeleteManager = async (manager: CrmUserProfile) => {
+    try {
+      // Show loading
+      Swal.fire({
+        title: 'Deleting...',
+        text: 'Please wait while we delete the manager.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
+      // Delete the manager
+      const { error: managerError } = await supabase
+        .from('users')
+        .delete()
+        .eq('id', manager.id)
+
+      if (managerError) {
+        console.error('Error deleting manager:', managerError)
+        throw new Error(`Failed to delete manager: ${managerError.message}`)
+      }
+
+      // Success message
+      await Swal.fire({
+        title: 'Success!',
+        text: `Manager "${manager.name}" has been deleted successfully.`,
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      // Refresh the organization details
+      await fetchOrganizationDetails()
+    } catch (err) {
+      console.error('Error deleting manager:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to delete manager',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Reassign agents to another manager
+  const handleReassignAgents = async () => {
+    if (!managerToDelete || !selectedManagerForReassign) return
+
+    try {
+      // Show loading
+      Swal.fire({
+        title: 'Reassigning...',
+        text: 'Please wait while we reassign agents.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
+      // Get organization_id from the new manager
+      const { data: newManagerData, error: managerError } = await supabase
+        .from('users')
+        .select('organization_id')
+        .eq('id', selectedManagerForReassign)
+        .single()
+
+      if (managerError || !newManagerData) {
+        throw new Error('Failed to fetch new manager details')
+      }
+
+      // Update all agents' parent_id to the new manager
+      const agentIds = agentsToReassign.map(agent => agent.id)
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({ parent_id: selectedManagerForReassign })
+        .in('id', agentIds)
+
+      if (updateError) {
+        console.error('Error reassigning agents:', updateError)
+        throw new Error(`Failed to reassign agents: ${updateError.message}`)
+      }
+
+      // Now delete the old manager
+      await executeDeleteManager(managerToDelete)
+
+      // Close modal and reset state
+      setShowReassignManagerModal(false)
+      setManagerToDelete(null)
+      setAgentsToReassign([])
+      setSelectedManagerForReassign('')
+    } catch (err) {
+      console.error('Error reassigning agents:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to reassign agents',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     }
   }
 
   // Delete Agent
   const handleDeleteAgent = async (agent: CrmUserProfile) => {
-    const result = await Swal.fire({
-      title: 'Are you sure?',
-      text: `Do you want to delete ${agent.name}? This action cannot be undone.`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: 'var(--color-error)',
-      cancelButtonColor: 'var(--color-primary)',
-      confirmButtonText: 'Yes, delete it!',
-      cancelButtonText: 'Cancel'
-    })
+    try {
+      // Check if this agent has leads
+      const { data: leadsData, error: leadsError } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('assigned_to', agent.id)
 
-    if (result.isConfirmed) {
-      try {
-        // Show loading
-        Swal.fire({
-          title: 'Deleting...',
-          text: 'Please wait while we delete the user.',
-          allowOutsideClick: false,
-          didOpen: () => {
-            Swal.showLoading()
-          }
-        })
-
-        // Delete the agent
-        const { error } = await supabase
-          .from('users')
-          .delete()
-          .eq('id', agent.id)
-
-        if (error) {
-          console.error('Error deleting user:', error)
-          throw new Error(`Failed to delete agent: ${error.message}`)
-        }
-
-        await Swal.fire({
-          title: 'Success!',
-          text: `Agent "${agent.name}" has been deleted successfully.`,
-          icon: 'success',
-          confirmButtonText: 'OK'
-        })
-
-        // Refresh users list if we're currently viewing users
-        if (showAgents && selectedManager) {
-          await handleViewAgents(selectedManager)
-        }
-      } catch (err) {
-        console.error('Error deleting agent:', err)
-        await Swal.fire({
-          title: 'Error!',
-          text: err instanceof Error ? err.message : 'Failed to delete agent',
-          icon: 'error',
-          confirmButtonText: 'OK'
-        })
+      if (leadsError) {
+        throw new Error(`Failed to check for leads: ${leadsError.message}`)
       }
+
+      const hasLeads = leadsData && leadsData.length > 0
+
+      // If agent has leads, show reassignment modal
+      if (hasLeads) {
+        setAgentToDelete(agent)
+        setAgentLeadsToReassign(leadsData)
+        setShowReassignAgentLeadsModal(true)
+        return
+      }
+
+      // If no leads, proceed with deletion
+      const result = await Swal.fire({
+        title: 'Are you sure?',
+        text: `Do you want to delete ${agent.name}? This action cannot be undone.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--color-error)',
+        cancelButtonColor: 'var(--color-primary)',
+        confirmButtonText: 'Yes, delete it!',
+        cancelButtonText: 'Cancel'
+      })
+
+      if (result.isConfirmed) {
+        await executeDeleteAgent(agent)
+      }
+    } catch (err) {
+      console.error('Error deleting agent:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to delete agent',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Execute agent deletion after reassignment
+  const executeDeleteAgent = async (agent: CrmUserProfile) => {
+    try {
+      // Show loading
+      Swal.fire({
+        title: 'Deleting...',
+        text: 'Please wait while we delete the agent.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
+      // Delete the agent
+      const { error } = await supabase
+        .from('users')
+        .delete()
+        .eq('id', agent.id)
+
+      if (error) {
+        console.error('Error deleting agent:', error)
+        throw new Error(`Failed to delete agent: ${error.message}`)
+      }
+
+      await Swal.fire({
+        title: 'Success!',
+        text: `Agent "${agent.name}" has been deleted successfully.`,
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      // Refresh users list if we're currently viewing users
+      if (showAgents && selectedManager) {
+        await handleViewAgents(selectedManager)
+      }
+
+      // Refresh all organization agents to update counts
+      await fetchOrganizationDetails()
+    } catch (err) {
+      console.error('Error deleting agent:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to delete agent',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  // Load agents for selected manager
+  useEffect(() => {
+    const loadManagerAgents = async () => {
+      if (!selectedManagerForLeadReassign) {
+        setAvailableAgentsForReassign([])
+        return
+      }
+
+      try {
+        const { data: agentsData, error } = await supabase
+          .from('users')
+          .select('*')
+          .eq('parent_id', selectedManagerForLeadReassign)
+          .eq('role', 'agent')
+          .eq('status', 'active')
+
+        if (error) throw error
+        setAvailableAgentsForReassign(agentsData || [])
+      } catch (err) {
+        console.error('Error loading manager agents:', err)
+        setAvailableAgentsForReassign([])
+      }
+    }
+
+    loadManagerAgents()
+  }, [selectedManagerForLeadReassign])
+
+  // Reassign agent leads to other agents
+  const handleReassignAgentLeads = async () => {
+    if (!agentToDelete || !selectedManagerForLeadReassign) return
+
+    try {
+      // Show loading
+      Swal.fire({
+        title: 'Reassigning...',
+        text: 'Please wait while we reassign leads to agents.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
+      let agentIds: string[] = []
+
+      // Check if assigning to all agents or specific agents
+      if (assignmentType === 'specific') {
+        if (selectedAgentsForReassign.length === 0) {
+          throw new Error('Please select at least one agent')
+        }
+        agentIds = selectedAgentsForReassign
+      } else {
+        // Get all agents under the selected manager
+        agentIds = availableAgentsForReassign.map(agent => agent.id)
+        
+        if (agentIds.length === 0) {
+          throw new Error('No active agents found under the selected manager')
+        }
+      }
+
+      // Distribute leads to agents based on selected method
+      let assignmentMap: Record<string, string> = {}
+
+      if (assignmentType === 'specific' && selectedAgentsForReassign.length === 1) {
+        // Assign all leads to single specific agent
+        for (const lead of agentLeadsToReassign) {
+          assignmentMap[lead.id] = selectedAgentsForReassign[0]
+        }
+      } else if (assignmentMethod === 'random') {
+        // Random assignment
+        for (const lead of agentLeadsToReassign) {
+          const randomIndex = Math.floor(Math.random() * agentIds.length)
+          assignmentMap[lead.id] = agentIds[randomIndex]
+        }
+      } else {
+        // Round-robin assignment
+        let currentIndex = 0
+        for (const lead of agentLeadsToReassign) {
+          assignmentMap[lead.id] = agentIds[currentIndex]
+          currentIndex = (currentIndex + 1) % agentIds.length
+        }
+      }
+
+      // Update all leads
+      const leadIds = Object.keys(assignmentMap)
+      for (let i = 0; i < leadIds.length; i++) {
+        const leadId = leadIds[i]
+        const agentId = assignmentMap[leadId]
+        
+        const { error: updateError } = await supabase
+          .from('leads')
+          .update({ assigned_to: agentId })
+          .eq('id', leadId)
+
+        if (updateError) {
+          console.error(`Error reassigning lead ${leadId}:`, updateError)
+          throw new Error(`Failed to reassign leads: ${updateError.message}`)
+        }
+      }
+
+      // Now delete the agent
+      await executeDeleteAgent(agentToDelete)
+
+      // Close modal and reset state
+      setShowReassignAgentLeadsModal(false)
+      setAgentToDelete(null)
+      setAgentLeadsToReassign([])
+      setSelectedManagerForLeadReassign('')
+      setAssignmentMethod('round_robin')
+      setAssignmentType('all')
+      setSelectedAgentsForReassign([])
+      setAvailableAgentsForReassign([])
+    } catch (err) {
+      console.error('Error reassigning agent leads:', err)
+      await Swal.fire({
+        title: 'Error!',
+        text: err instanceof Error ? err.message : 'Failed to reassign leads',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     }
   }
 
@@ -784,7 +1046,9 @@ export default function OrganizationDetails() {
                     {/* Stats */}
                     <div className="mb-4">
                       <div className="text-center p-3 bg-neutral-50 rounded-lg border border-neutral-200">
-                        <div className="text-lg font-bold text-neutral-800">1</div>
+                        <div className="text-lg font-bold text-neutral-800">
+                          {allOrganizationAgents.filter(agent => agent.parent_id === manager.id).length}
+                        </div>
                         <div className="text-sm text-neutral-500">Agents</div>
                       </div>
                     </div>
@@ -984,6 +1248,53 @@ export default function OrganizationDetails() {
             setLeads([])
           }}
           onAssignLead={handleAssignLeadToAgent}
+        />
+      )}
+
+      {/* Reassign Manager Agents Modal */}
+      {showReassignManagerModal && managerToDelete && (
+        <ReassignManagerAgentsModal
+          manager={managerToDelete}
+          agents={agentsToReassign}
+          managers={managers.filter(m => m.id !== managerToDelete.id)}
+          selectedManager={selectedManagerForReassign}
+          onSelectManager={setSelectedManagerForReassign}
+          onClose={() => {
+            setShowReassignManagerModal(false)
+            setManagerToDelete(null)
+            setAgentsToReassign([])
+            setSelectedManagerForReassign('')
+          }}
+          onReassign={handleReassignAgents}
+        />
+      )}
+
+      {/* Reassign Agent Leads Modal */}
+      {showReassignAgentLeadsModal && agentToDelete && (
+        <ReassignAgentLeadsModal
+          agent={agentToDelete}
+          leads={agentLeadsToReassign}
+          managers={managers}
+          selectedManager={selectedManagerForLeadReassign}
+          onSelectManager={setSelectedManagerForLeadReassign}
+          assignmentMethod={assignmentMethod}
+          onSelectAssignmentMethod={setAssignmentMethod}
+          assignmentType={assignmentType}
+          onSelectAssignmentType={setAssignmentType}
+          selectedAgents={selectedAgentsForReassign}
+          onSelectAgents={setSelectedAgentsForReassign}
+          availableAgents={availableAgentsForReassign}
+          onClose={() => {
+            setShowReassignAgentLeadsModal(false)
+            setAgentToDelete(null)
+            setAgentLeadsToReassign([])
+            setSelectedManagerForLeadReassign('')
+            setAssignmentMethod('round_robin')
+            setAssignmentType('all')
+            setSelectedAgentsForReassign([])
+            setAvailableAgentsForReassign([])
+          }}
+          onReassign={handleReassignAgentLeads}
         />
       )}
     </div>
@@ -1540,9 +1851,9 @@ function LeadAssignmentModal({
 }) {
   return (
     <div className="fixed inset-0 bg-neutral-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-warning px-6 py-4 text-white">
+        <div className="bg-gradient-warning px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Assign Lead</h2>
@@ -1589,12 +1900,431 @@ function LeadAssignmentModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end">
+        <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end flex-shrink-0">
           <button
             onClick={onClose}
             className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
           >
             Close
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Reassign Manager Agents Modal Component
+function ReassignManagerAgentsModal({
+  manager,
+  agents,
+  managers,
+  selectedManager,
+  onSelectManager,
+  onClose,
+  onReassign
+}: {
+  manager: CrmUserProfile
+  agents: CrmUserProfile[]
+  managers: CrmUserProfile[]
+  selectedManager: string
+  onSelectManager: (value: string) => void
+  onClose: () => void
+  onReassign: () => void
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{ 
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+        {/* Header */}
+        <div className="bg-gradient-warning px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">Reassign Agents</h2>
+              <p className="text-warning-light">Delete {manager.name} and reassign {agents.length} agent{agents.length !== 1 ? 's' : ''}</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-300 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto max-h-[70vh]">
+          <div className="mb-6">
+            <p className="text-neutral-700 mb-4">
+              The manager <span className="font-semibold text-neutral-900">{manager.name}</span> has {agents.length} agent{agents.length !== 1 ? 's' : ''} assigned. 
+              You must reassign these agents to another manager before deleting. Leads assigned to these agents will move with them.
+            </p>
+
+            {/* Agents List */}
+            <div className="mb-6">
+              <h3 className="text-sm font-semibold text-neutral-700 mb-3">
+                <i className="fas fa-users mr-2 text-primary"></i>
+                Agents to Reassign ({agents.length})
+              </h3>
+              <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-4 max-h-48 overflow-y-auto">
+                {agents.map((agent) => (
+                  <div key={agent.id} className="flex items-center justify-between py-2 border-b border-neutral-200 last:border-b-0">
+                    <div className="flex items-center">
+                      <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-3">
+                        <i className="fas fa-user text-primary text-sm"></i>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-neutral-900">{agent.name}</p>
+                        <p className="text-xs text-neutral-500">{agent.email}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Manager Selection */}
+            <div>
+              <h3 className="text-sm font-semibold text-neutral-700 mb-3">
+                <i className="fas fa-user-tie mr-2 text-success"></i>
+                Select New Manager
+              </h3>
+              {managers.length === 0 ? (
+                <div className="bg-warning-light border border-warning rounded-lg p-4">
+                  <div className="flex items-center">
+                    <i className="fas fa-exclamation-triangle text-warning mr-2"></i>
+                    <p className="text-sm text-warning-dark">
+                      No other managers available. You cannot delete this manager while it has agents assigned.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <select
+                  value={selectedManager}
+                  onChange={(e) => onSelectManager(e.target.value)}
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-warning text-neutral-900"
+                >
+                  <option value="">Select a manager...</option>
+                  {managers.map((mgr) => (
+                    <option key={mgr.id} value={mgr.id}>
+                      {mgr.name} ({mgr.email})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-600 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onReassign}
+            disabled={!selectedManager || managers.length === 0}
+            className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <i className="fas fa-user-shield mr-2"></i>
+            Delete & Reassign
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Reassign Agent Leads Modal Component
+function ReassignAgentLeadsModal({
+  agent,
+  leads,
+  managers,
+  selectedManager,
+  onSelectManager,
+  assignmentMethod,
+  onSelectAssignmentMethod,
+  assignmentType,
+  onSelectAssignmentType,
+  selectedAgents,
+  onSelectAgents,
+  availableAgents,
+  onClose,
+  onReassign
+}: {
+  agent: CrmUserProfile
+  leads: any[]
+  managers: CrmUserProfile[]
+  selectedManager: string
+  onSelectManager: (value: string) => void
+  assignmentMethod: 'random' | 'round_robin'
+  onSelectAssignmentMethod: (value: 'random' | 'round_robin') => void
+  assignmentType: 'all' | 'specific'
+  onSelectAssignmentType: (value: 'all' | 'specific') => void
+  selectedAgents: string[]
+  onSelectAgents: (value: string[]) => void
+  availableAgents: CrmUserProfile[]
+  onClose: () => void
+  onReassign: () => void
+}) {
+  const handleAgentToggle = (agentId: string) => {
+    if (selectedAgents.includes(agentId)) {
+      onSelectAgents(selectedAgents.filter(id => id !== agentId))
+    } else {
+      onSelectAgents([...selectedAgents, agentId])
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{ 
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+        {/* Header */}
+        <div className="bg-gradient-warning px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">Reassign Leads</h2>
+              <p className="text-warning-light">Delete {agent.name} and reassign {leads.length} lead{leads.length !== 1 ? 's' : ''} to agents</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-300 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto max-h-[70vh]">
+          <div className="mb-6">
+            <p className="text-neutral-700 mb-4">
+              The agent <span className="font-semibold text-neutral-900">{agent.name}</span> has {leads.length} lead{leads.length !== 1 ? 's' : ''} assigned. 
+              You must reassign these leads to agents under a manager before deleting. Select a manager and choose how to distribute the leads.
+            </p>
+
+            {/* Leads List */}
+            <div className="mb-6">
+              <h3 className="text-sm font-semibold text-neutral-700 mb-3">
+                <i className="fas fa-list mr-2 text-primary"></i>
+                Leads to Reassign ({leads.length})
+              </h3>
+              <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-4 max-h-48 overflow-y-auto">
+                {leads.map((lead) => (
+                  <div key={lead.id} className="flex items-center justify-between py-2 border-b border-neutral-200 last:border-b-0">
+                    <div className="flex items-center">
+                      <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-3">
+                        <i className="fas fa-user text-primary text-sm"></i>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-neutral-900">
+                          {lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead'}
+                        </p>
+                        <p className="text-xs text-neutral-500">{lead.email || lead.phone || '-'}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Manager Selection */}
+            <div className="mb-6">
+              <h3 className="text-sm font-semibold text-neutral-700 mb-3">
+                <i className="fas fa-user-tie mr-2 text-success"></i>
+                Select Manager
+              </h3>
+              {managers.length === 0 ? (
+                <div className="bg-warning-light border border-warning rounded-lg p-4">
+                  <div className="flex items-center">
+                    <i className="fas fa-exclamation-triangle text-warning mr-2"></i>
+                    <p className="text-sm text-warning-dark">
+                      No managers available. You cannot delete this agent while it has leads assigned.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <select
+                  value={selectedManager}
+                  onChange={(e) => onSelectManager(e.target.value)}
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-warning text-neutral-900"
+                >
+                  <option value="">Select a manager...</option>
+                  {managers.map((mgr) => (
+                    <option key={mgr.id} value={mgr.id}>
+                      {mgr.name} ({mgr.email})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {/* Assignment Type Selection */}
+            {selectedManager && availableAgents.length > 0 && (
+              <div className="mb-6">
+                <h3 className="text-sm font-semibold text-neutral-700 mb-3">
+                  <i className="fas fa-layer-group mr-2 text-info"></i>
+                  Select Distribution Method
+                </h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    onClick={() => onSelectAssignmentType('all')}
+                    className={`p-4 border-2 rounded-lg transition-all ${
+                      assignmentType === 'all'
+                        ? 'border-primary bg-primary-50'
+                        : 'border-neutral-300 hover:border-neutral-400'
+                    }`}
+                  >
+                    <div className="flex items-center justify-center mb-2">
+                      <i className={`fas fa-users text-2xl ${
+                        assignmentType === 'all' ? 'text-primary' : 'text-neutral-400'
+                      }`}></i>
+                    </div>
+                    <h4 className="font-semibold text-neutral-900 mb-1">All Agents</h4>
+                    <p className="text-xs text-neutral-600">Distribute to all agents under manager</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectAssignmentType('specific')}
+                    className={`p-4 border-2 rounded-lg transition-all ${
+                      assignmentType === 'specific'
+                        ? 'border-primary bg-primary-50'
+                        : 'border-neutral-300 hover:border-neutral-400'
+                    }`}
+                  >
+                    <div className="flex items-center justify-center mb-2">
+                      <i className={`fas fa-user-check text-2xl ${
+                        assignmentType === 'specific' ? 'text-primary' : 'text-neutral-400'
+                      }`}></i>
+                    </div>
+                    <h4 className="font-semibold text-neutral-900 mb-1">Specific Agents</h4>
+                    <p className="text-xs text-neutral-600">Choose which agents to assign to</p>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Agent Selection for Specific Assignment */}
+            {assignmentType === 'specific' && selectedManager && availableAgents.length > 0 && (
+              <div className="mb-6">
+                <h3 className="text-sm font-semibold text-neutral-700 mb-3">
+                  <i className="fas fa-user-friends mr-2 text-primary"></i>
+                  Select Agents
+                </h3>
+                <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-4 max-h-48 overflow-y-auto">
+                  {availableAgents.map((agt) => (
+                    <label key={agt.id} className="flex items-center py-2 border-b border-neutral-200 last:border-b-0 cursor-pointer hover:bg-neutral-100">
+                      <input
+                        type="checkbox"
+                        checked={selectedAgents.includes(agt.id)}
+                        onChange={() => handleAgentToggle(agt.id)}
+                        className="rounded border-neutral-300 text-primary focus:ring-primary mr-3"
+                      />
+                      <div className="flex items-center">
+                        <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-3">
+                          <i className="fas fa-user text-primary text-sm"></i>
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-neutral-900">{agt.name}</p>
+                          <p className="text-xs text-neutral-500">{agt.email}</p>
+                        </div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Assignment Method Selection (only show if all agents selected) */}
+            {assignmentType === 'all' && selectedManager && availableAgents.length > 0 && (
+              <div>
+                <h3 className="text-sm font-semibold text-neutral-700 mb-3">
+                  <i className="fas fa-random mr-2 text-info"></i>
+                  Assignment Method
+                </h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    onClick={() => onSelectAssignmentMethod('round_robin')}
+                    className={`p-4 border-2 rounded-lg transition-all ${
+                      assignmentMethod === 'round_robin'
+                        ? 'border-primary bg-primary-50'
+                        : 'border-neutral-300 hover:border-neutral-400'
+                    }`}
+                  >
+                    <div className="flex items-center justify-center mb-2">
+                      <i className={`fas fa-sync-alt text-2xl ${
+                        assignmentMethod === 'round_robin' ? 'text-primary' : 'text-neutral-400'
+                      }`}></i>
+                    </div>
+                    <h4 className="font-semibold text-neutral-900 mb-1">Round Robin</h4>
+                    <p className="text-xs text-neutral-600">Distribute leads evenly to all agents</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectAssignmentMethod('random')}
+                    className={`p-4 border-2 rounded-lg transition-all ${
+                      assignmentMethod === 'random'
+                        ? 'border-primary bg-primary-50'
+                        : 'border-neutral-300 hover:border-neutral-400'
+                    }`}
+                  >
+                    <div className="flex items-center justify-center mb-2">
+                      <i className={`fas fa-random text-2xl ${
+                        assignmentMethod === 'random' ? 'text-primary' : 'text-neutral-400'
+                      }`}></i>
+                    </div>
+                    <h4 className="font-semibold text-neutral-900 mb-1">Random</h4>
+                    <p className="text-xs text-neutral-600">Assign leads randomly to agents</p>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-600 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onReassign}
+            disabled={!selectedManager || managers.length === 0 || (assignmentType === 'specific' && selectedAgents.length === 0)}
+            className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <i className="fas fa-user-shield mr-2"></i>
+            Delete & Reassign
           </button>
         </div>
       </div>
