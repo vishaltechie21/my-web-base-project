@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import SidebarNav from './SidebarNav'
 import NotificationCentre from '../NotificationCentre'
@@ -9,6 +9,7 @@ export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
   const [userData, setUserData] = useState<{ name: string; role: string } | null>(null)
+  const navigate = useNavigate()
 
   // Handle sidebar mouse enter/leave for hover functionality
   const handleSidebarMouseEnter = () => {
@@ -94,8 +95,8 @@ export default function AppLayout() {
           <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
             <div 
               className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
-              onClick={() => window.location.reload()}
-              title="Click to reload page"
+              onClick={() => navigate('/dashboard')}
+              title="Go to Dashboard"
             >
               <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
               {isSidebarExpanded && <span className="text-primary font-bold">RushClick CRM</span>}
@@ -113,7 +114,7 @@ export default function AppLayout() {
             ></div>
             <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0">
               <div className="h-16 border-b border-neutral-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200" onClick={() => navigate('/dashboard')}>
                   <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
                   <span className="text-primary font-bold">RushClick CRM</span>
                 </div>
@@ -131,8 +132,8 @@ export default function AppLayout() {
         )}
 
         {/* Main Content */}
-        <main className="flex-1 flex flex-col min-h-0">
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm relative z-50">
+        <main className="flex-1 flex flex-col min-h-0 ">
+          <div className="custum flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm relative z-50">
             <div className="flex items-center gap-3">
               <button 
                 aria-label="Open sidebar" 
