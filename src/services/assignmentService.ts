@@ -96,7 +96,7 @@ export class AssignmentService {
 
       return data?.map(item => ({
         agent_id: item.agent_id,
-        name: item.users.name,
+        name: (item as unknown as { users: { name: string } }).users.name,
         assignment_order: item.assignment_order
       })) || [];
     } catch (error) {
