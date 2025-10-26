@@ -18,8 +18,7 @@ import MyOrganization from './pages/organizations/MyOrganization'
 import LeadManagement from './pages/lead-management/LeadManagement'
 
 import './App.css'
-import CreateLead from './pages/leads/CreateLead'
-import LeadForm from './pages/leads/LeadForm'
+import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
 import Managers from './pages/user-management/Managers'
 import Agents from './pages/user-management/Users'
@@ -71,8 +70,8 @@ export default function App() {
                     <LeadManagement />
                   </RoleGuard>
                 } />
-                <Route path="/leads/new" element={<Navigate to="/leads/create-form" replace />} />
-                <Route path="/leads/create-form" element={
+                <Route path="/leads/new" element={<Navigate to="/leads/create-leads" replace />} />
+                <Route path="/leads/create-leads" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <LeadForm />
                   </RoleGuard>
