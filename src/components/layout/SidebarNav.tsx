@@ -27,7 +27,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [orgOpen, setOrgOpen] = useState(false)
   const [leadsOpen, setLeadsOpen] = useState(false)
   const [managerOrgOpen, setManagerOrgOpen] = useState(false)
-  const [adPlatformsOpen, setAdPlatformsOpen] = useState(false)
   const { data: profile } = useProfile()
   const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'organization'
@@ -55,7 +54,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         >
           <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
             <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
-            {!collapsed && <span className="font-medium">Leads</span>}
+            {!collapsed && <span className="font-medium">Leads Management</span>}
           </span>
           {!collapsed && (
             <span className="text-neutral-500" aria-hidden>
@@ -69,6 +68,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {/* Hide Create Lead for administrators */}
             {profile?.role !== 'administrator' && (
               <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+            )}
+            {/* Ad Platforms - Only shown to organizations */}
+            {profile?.role === 'organization' && (
+              <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
+            )}
+            {/* Lead Management - Only shown to organizations */}
+            {profile?.role === 'organization' && (
+              <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Lead Management" onClick={onNavigate} collapsed={collapsed} />
             )}
           </div>
         )}
@@ -116,39 +123,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
-      {/* Integrations Section - Only shown to organizations */}
-      {profile?.role === 'organization' && (
-        <div>
-          {!collapsed && (
-            <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Integrations</div>
-          )}
-          <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
-            <button
-              type="button"
-              className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
-              onClick={() => setAdPlatformsOpen((v) => !v)}
-              aria-expanded={adPlatformsOpen}
-              title="Integrations"
-            >
-              <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-                <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-plug"></i></span>
-                {!collapsed && <span className="font-medium">Ad Platforms</span>}
-              </span>
-              {!collapsed && (
-                <span className="text-neutral-500" aria-hidden>
-                  <i className={`fa-solid ${adPlatformsOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
-                </span>
-              )}
-            </button>
-            {!collapsed && adPlatformsOpen && (
-              <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-                <NavItem to="/integrations" icon={<i className="fa-solid fa-cog" aria-hidden></i>} label="Integration" onClick={onNavigate} collapsed={collapsed} />
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Organization Management Section - Only shown to organizations */}
       {showTeamSection && (
         <div>
@@ -157,7 +131,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           )}
           <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
             <NavItem to="/my-organization" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="Team Management" onClick={onNavigate} collapsed={collapsed} />
-            <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Lead Management" onClick={onNavigate} collapsed={collapsed} />
           </div>
         </div>
       )}

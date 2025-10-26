@@ -747,7 +747,10 @@ export default function Leads() {
             {/* Stats Cards - Show for all roles except administrators */}
             {profile?.role !== 'administrator' && (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                <div className="bg-white p-4 rounded-lg shadow-lg border">
+                <div 
+                  onClick={() => setStatusFilter('all')}
+                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-primary"
+                >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
                       <i className="fas fa-users text-primary text-lg"></i>
@@ -763,7 +766,10 @@ export default function Leads() {
                   </div>
                 </div>
 
-                <div className="bg-white p-4 rounded-lg shadow-lg border">
+                <div 
+                  onClick={() => setStatusFilter('Qualified')}
+                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-success"
+                >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
                       <i className="fas fa-check-circle text-success text-lg"></i>
@@ -775,7 +781,10 @@ export default function Leads() {
                   </div>
                 </div>
 
-                <div className="bg-white p-4 rounded-lg shadow-lg border">
+                <div 
+                  onClick={() => setStatusFilter('Contacted')}
+                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-primary"
+                >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center mr-3">
                       <i className="fas fa-phone text-primary text-lg"></i>
@@ -787,7 +796,10 @@ export default function Leads() {
                   </div>
                 </div>
 
-                <div className="bg-white p-4 rounded-lg shadow-lg border">
+                <div 
+                  onClick={() => setStatusFilter('Not Contacted')}
+                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-warning"
+                >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3">
                       <i className="fas fa-clock text-warning text-lg"></i>
@@ -1110,10 +1122,10 @@ export default function Leads() {
                 <div className="table-container">
                   <div className="overflow-x-auto border border-neutral-200 rounded-lg shadow-sm relative scrollbar-thin scrollbar-thumb-neutral-300 scrollbar-track-neutral-100 hover:scrollbar-thumb-neutral-400" style={{ width: '100%', maxWidth: '100vw' }}>
                     {/* Scroll shadow indicators */}
-                    <div className="absolute left-0 top-0 bottom-0 w-4 bg-gradient-to-r from-white to-transparent pointer-events-none z-10"
+                    <div className="absolute left-0 top-0 bottom-0 w-4 bg-gradient-to-r from-neutral-50 to-transparent pointer-events-none z-10"
                       style={{ display: 'none' }}
                       id="left-shadow"></div>
-                    <div className="absolute right-0 top-0 bottom-0 w-4 bg-gradient-to-l from-white to-transparent pointer-events-none z-10"
+                    <div className="absolute right-0 top-0 bottom-0 w-4 bg-gradient-to-l from-neutral-50 to-transparent pointer-events-none z-10"
                       style={{ display: 'none' }}
                       id="right-shadow"></div>
                     <table className="min-w-[1200px] w-full divide-y divide-neutral-200">
