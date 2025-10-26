@@ -105,7 +105,7 @@ export default function MyOrganization() {
           .eq('role', 'agent')
 
         if (agentError) throw agentError
-        setAgents(agentData || [])
+        // Don't set agents here - agents should only be set when viewing a specific manager
         setAllOrganizationAgents(agentData || [])
       } else {
         setAgents([])
@@ -171,7 +171,7 @@ export default function MyOrganization() {
   const handleCloseAgents = () => {
     setShowAgents(false)
     setSelectedManager(null)
-    setAgents(allOrganizationAgents)
+    setAgents([]) // Clear agents when closing the view
     setAgentLeadCounts({})
   }
 

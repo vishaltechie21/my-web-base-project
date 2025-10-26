@@ -90,7 +90,7 @@ export default function OrganizationDetails() {
           .eq('role', 'agent')
 
         if (agentError) throw agentError
-        setAgents(agentData || [])
+        // Don't set agents here - agents should only be set when viewing a specific manager
         setAllOrganizationAgents(agentData || [])
       } else {
         setAgents([])
