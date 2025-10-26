@@ -51,7 +51,6 @@ export default function Chain() {
         .select(`
           id,
           lead_source,
-          ad_platform,
           organization_id,
           created_at,
           organization:users!leads_organization_id_fkey(name)
@@ -67,7 +66,7 @@ export default function Chain() {
         return
       }
 
-      // Group leads by source/platform to create chain data
+      // Group leads by source to create chain data
       const chainMap = new Map<string, {
         leads: any[]
         organizationName: string
@@ -75,7 +74,7 @@ export default function Chain() {
       }>()
 
       leadsData.forEach((lead: any) => {
-        const source = lead.ad_platform || lead.lead_source || 'Direct Website'
+        const source = lead.lead_source || 'Direct Website'
         const orgName = lead.organization?.name || 'Unknown Organization'
         const orgId = lead.organization_id || 'unknown'
 
@@ -125,13 +124,18 @@ export default function Chain() {
 
   const getSourceDisplayName = (source: string): string => {
     const sourceMap: Record<string, string> = {
-      'google_ads': 'Google Ads',
-      'meta_ads': 'Meta (Facebook, Instagram)',
-      'linkedin_ads': 'LinkedIn Ads',
-      'twitter_ads': 'Twitter/X Ads',  
-      'website': 'Direct Website Traffic',
-      'email': 'Email Marketing',
-      'organic': 'Organic Search'
+      // 'website': 'Direct Website Traffic',
+      'excel import': 'Excel Import',
+      // 'manual entry': 'Manual Entry',
+      'meta webhook': 'Meta (Facebook, Instagram)',
+      // 'meta': 'Meta (Facebook, Instagram)',
+      // 'facebook': 'Facebook',
+      // 'instagram': 'Instagram',
+      'google': 'Google Ads',
+      'linkedin': 'LinkedIn Ads',
+      'twitter': 'Twitter/X Ads',
+      'chat': 'Chat',
+      // 'import lead': 'Import Lead'
     }
 
     return sourceMap[source.toLowerCase()] || source
@@ -149,16 +153,71 @@ export default function Chain() {
       : 'fas fa-times-circle'
   }
 
-  const getSourceIcon = (source: string) => {
-    if (source.toLowerCase().includes('meta') || source.toLowerCase().includes('facebook') || source.toLowerCase().includes('instagram')) {
-      return 'fas fa-facebook'
-    } else if (source.toLowerCase().includes('google')) {
-      return 'fas fa-google'
-    } else if (source.toLowerCase().includes('linkedin')) {
-      return 'fas fa-linkedin'
-    } else if (source.toLowerCase().includes('twitter') || source.toLowerCase().includes('x')) {
-      return 'fas fa-twitter'
+  const getSourceIcon = (source: string): string => {
+    const sourceLower = source.toLowerCase()
+    
+    // Meta/Facebook/Instagram
+    if (sourceLower.includes('meta') || sourceLower.includes('facebook')) {
+      return 'fab fa-facebook-f'
     }
+    
+    // Google
+    if (sourceLower.includes('google')) {
+      return 'fab fa-google'
+    }
+    
+    // LinkedIn
+    if (sourceLower.includes('linkedin')) {
+      return 'fab fa-linkedin-in'
+    }
+    
+    // Twitter/X
+    if (sourceLower.includes('twitter') || sourceLower.includes('x ads')) {
+      return 'fab fa-twitter'
+    }
+    
+    // Excel Import
+    if (sourceLower.includes('excel import') || sourceLower.includes('excel')) {
+      return 'fas fa-file-excel'
+    }
+  
+    
+    // Chat
+    if (sourceLower.includes('chat')) {
+      return 'fas fa-comments'
+    }
+    
+    // Default icon
+    return 'fas fa-funnel-dollar'
+  }
+
+  const getSourceIconColor = (source: string): string => {
+    const sourceLower = source.toLowerCase()
+    
+    // Brand colors for social media platforms using theme variables
+    if (sourceLower.includes('meta')) {
+      return 'text-primary'
+    }
+
+    
+    if (sourceLower.includes('google')) {
+      return 'text-error'
+    }
+    
+    if (sourceLower.includes('linkedin')) {
+      return 'text-info'
+    }
+    
+    if (sourceLower.includes('twitter') || sourceLower.includes('x')) {
+      return 'text-info'
+    }
+    
+    if (sourceLower.includes('chat')) {
+      return 'text-info'
+    }
+    
+    // Default color
+    return 'text-gray-500'
   }
 
   const truncateOrgId = (orgId: string, maxLength: number = 8) => {
@@ -309,7 +368,7 @@ export default function Chain() {
                   </td>
                   <td className="px-3 py-3 text-sm text-neutral-700">
                     <div className="flex items-center">
-                      <i className={`${getSourceIcon(chain.source)} text-primary mr-2`}></i>
+                      <i className={`${getSourceIcon(chain.source)} mr-2 ${getSourceIconColor(chain.source)}`}></i>
                       {chain.source}
                     </div>
                   </td>
