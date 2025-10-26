@@ -56,7 +56,7 @@ export default function App() {
                 <Route path="/leads/agent/:agentId" element={<Leads />} />
                 <Route path="/leads/profile/:id" element={<LeadProfile />} />
                 <Route path="/lead_whatsapp/:phoneNumber" element={<LeadWhatsapp />} />
-                
+
                 <Route path="/organizations" element={<Organizations />} />
                 <Route path="/organizations/new" element={<AddOrganization />} />
                 <Route path="/organizations/:id" element={<OrganizationDetails />} />
@@ -71,11 +71,7 @@ export default function App() {
                     <LeadManagement />
                   </RoleGuard>
                 } />
-                <Route path="/leads/new" element={
-                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <CreateLead />
-                  </RoleGuard>
-                } />
+                <Route path="/leads/new" element={<Navigate to="/leads/create-form" replace />} />
                 <Route path="/leads/create-form" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <LeadForm />

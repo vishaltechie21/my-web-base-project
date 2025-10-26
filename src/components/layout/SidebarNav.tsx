@@ -67,7 +67,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             <NavItem to="/leads?status=all" icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
             {/* Hide Create Lead for administrators */}
             {profile?.role !== 'administrator' && (
-              <NavItem to="/leads/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/leads/create-form" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+            )}
+            {/* Import Leads - Only shown to organizations */}
+            {profile?.role === 'organization' && (
+              <NavItem to="/leads/import" icon={<i className="fa-solid fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
             )}
             {/* Ad Platforms - Only shown to organizations */}
             {profile?.role === 'organization' && (
