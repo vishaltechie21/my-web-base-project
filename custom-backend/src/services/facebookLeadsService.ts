@@ -272,84 +272,100 @@ export class FacebookLeadsService {
 
   // Fetch leads from all forms
   async fetchAllLeads(): Promise<any[]> {
-    console.log('\n' + '='.repeat(80));
-    console.log('🎯 FETCHING LEADS FROM ALL FORMS');
-    console.log('='.repeat(80));
-    
-    // Emit fetching all leads started event
-    this.emitUpdate('fetching-all-leads-started', {
-      message: 'Started fetching leads from all forms',
-      totalForms: this.formIds.length,
-      forms: this.formIds
-    });
-    
-    const results: any[] = [];
-    
-    for (let i = 0; i < this.formIds.length; i++) {
-      const formId = this.formIds[i];
-      if (!formId) continue;
+    try {
+      console.log('\n' + '='.repeat(80));
+      console.log('🎯 FETCHING LEADS FROM ALL FORMS');
+      console.log('='.repeat(80));
       
-      console.log(`\n📋 Processing Form ${i + 1}/${this.formIds.length}: ${formId}`);
-      
-      // Emit form processing started event
-      this.emitUpdate('form-processing-started', {
-        formId: formId,
-        formName: this.getFormName(formId),
-        currentForm: i + 1,
+      // Emit fetching all leads started event
+      this.emitUpdate('fetching-all-leads-started', {
+        message: 'Started fetching leads from all forms',
         totalForms: this.formIds.length,
-        message: `Processing form ${i + 1}/${this.formIds.length}: ${this.getFormName(formId)}`
+        forms: this.formIds
       });
       
-      const result = await this.fetchLeadsFromForm(formId);
-      results.push(result);
+      const results: any[] = [];
       
-      // Add delay between requests to avoid rate limiting
-      if (i < this.formIds.length - 1) {
-        console.log('\n⏳ Waiting 2 seconds before next request...');
-        await new Promise(resolve => setTimeout(resolve, 2000));
+      for (let i = 0; i < this.formIds.length; i++) {
+        const formId = this.formIds[i];
+        if (!formId) continue;
+        
+        console.log(`\n📋 Processing Form ${i + 1}/${this.formIds.length}: ${formId}`);
+        
+        // Emit form processing started event
+        this.emitUpdate('form-processing-started', {
+          formId: formId,
+          formName: this.getFormName(formId),
+          currentForm: i + 1,
+          totalForms: this.formIds.length,
+          message: `Processing form ${i + 1}/${this.formIds.length}: ${this.getFormName(formId)}`
+        });
+        
+        const result = await this.fetchLeadsFromForm(formId);
+        results.push(result);
+        
+        // Add delay between requests to avoid rate limiting
+        if (i < this.formIds.length - 1) {
+          console.log('\n⏳ Waiting 2 seconds before next request...');
+          await new Promise(resolve => setTimeout(resolve, 2000));
+        }
       }
+      
+      // Display final summary
+      console.log('\n' + '='.repeat(80));
+      console.log('📊 FINAL LEADS SUMMARY');
+      console.log('='.repeat(80));
+      
+      let totalLeads = 0;
+      let successfulForms = 0;
+      
+      results.forEach((result, index) => {
+        if (result.success) {
+          successfulForms++;
+          const leadCount = result.data.data ? result.data.data.length : 0;
+          totalLeads += leadCount;
+          console.log(`✅ ${this.getFormName(result.formId)}: ${leadCount} leads`);
+        } else {
+          console.log(`❌ ${this.getFormName(result.formId)}: Failed to fetch`);
+        }
+      });
+      
+      console.log(`\n📈 SUMMARY:`);
+      console.log(`   Forms processed: ${this.formIds.length}`);
+      console.log(`   Successful forms: ${successfulForms}`);
+      console.log(`   Total leads fetched: ${totalLeads}`);
+      console.log('='.repeat(80));
+      console.log('✅ LEADS FETCHING COMPLETED!\n');
+      
+      // Emit final summary event
+      this.emitUpdate('fetching-all-leads-completed', {
+        message: 'Completed fetching leads from all forms',
+        summary: {
+          totalForms: this.formIds.length,
+          successfulForms: successfulForms,
+          totalLeads: totalLeads,
+          results: results
+        },
+        status: this.getStatus()
+      });
+      
+      return results;
+    } catch (error) {
+      console.error('❌ CRITICAL ERROR in fetchAllLeads:', error);
+      
+      // Emit error event
+      this.emitUpdate('fetching-all-leads-error', {
+        message: 'Error occurred while fetching leads',
+        error: error instanceof Error ? error.message : 'Unknown error',
+        status: this.getStatus()
+      });
+      
+      throw error; // Re-throw to maintain error propagation
+    } finally {
+      // CRITICAL: Always reset isRunning flag, even if error occurs
+      this.isRunning = false;
+      console.log('🔓 Lock released: isRunning set to false');
     }
-    
-    // Display final summary
-    console.log('\n' + '='.repeat(80));
-    console.log('📊 FINAL LEADS SUMMARY');
-    console.log('='.repeat(80));
-    
-    let totalLeads = 0;
-    let successfulForms = 0;
-    
-    results.forEach((result, index) => {
-      if (result.success) {
-        successfulForms++;
-        const leadCount = result.data.data ? result.data.data.length : 0;
-        totalLeads += leadCount;
-        console.log(`✅ ${this.getFormName(result.formId)}: ${leadCount} leads`);
-      } else {
-        console.log(`❌ ${this.getFormName(result.formId)}: Failed to fetch`);
-      }
-    });
-    
-    console.log(`\n📈 SUMMARY:`);
-    console.log(`   Forms processed: ${this.formIds.length}`);
-    console.log(`   Successful forms: ${successfulForms}`);
-    console.log(`   Total leads fetched: ${totalLeads}`);
-    console.log('='.repeat(80));
-    console.log('✅ LEADS FETCHING COMPLETED!\n');
-    
-    // Emit final summary event
-    this.emitUpdate('fetching-all-leads-completed', {
-      message: 'Completed fetching leads from all forms',
-      summary: {
-        totalForms: this.formIds.length,
-        successfulForms: successfulForms,
-        totalLeads: totalLeads,
-        results: results
-      },
-      status: this.getStatus()
-    });
-    
-    this.isRunning = false;
-    return results;
   }
 
   // Get status
