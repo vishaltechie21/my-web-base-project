@@ -17,6 +17,7 @@ export default function OrganizationDetails() {
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
   const [agents, setAgents] = useState<CrmUserProfile[]>([])
+  const [allOrganizationAgents, setAllOrganizationAgents] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
@@ -90,8 +91,10 @@ export default function OrganizationDetails() {
 
         if (agentError) throw agentError
         setAgents(agentData || [])
+        setAllOrganizationAgents(agentData || [])
       } else {
         setAgents([])
+        setAllOrganizationAgents([])
       }
 
     } catch (err) {
@@ -384,6 +387,9 @@ export default function OrganizationDetails() {
         await handleViewAgents(selectedManager)
       }
 
+      // Refresh all organization agents to update counts
+      await fetchOrganizationDetails()
+
       // Success message
       await Swal.fire({
         title: 'Success!',
@@ -641,6 +647,9 @@ export default function OrganizationDetails() {
       if (showAgents && selectedManager) {
         await handleViewAgents(selectedManager)
       }
+
+      // Refresh all organization agents to update counts
+      await fetchOrganizationDetails()
     } catch (err) {
       console.error('Error deleting agent:', err)
       await Swal.fire({
@@ -1037,7 +1046,9 @@ export default function OrganizationDetails() {
                     {/* Stats */}
                     <div className="mb-4">
                       <div className="text-center p-3 bg-neutral-50 rounded-lg border border-neutral-200">
-                        <div className="text-lg font-bold text-neutral-800">1</div>
+                        <div className="text-lg font-bold text-neutral-800">
+                          {allOrganizationAgents.filter(agent => agent.parent_id === manager.id).length}
+                        </div>
                         <div className="text-sm text-neutral-500">Agents</div>
                       </div>
                     </div>

@@ -1044,7 +1044,9 @@ export default function MyOrganization() {
                   {/* Stats */}
                   <div className="mb-4">
                     <div className="text-center p-3 bg-neutral-100 rounded-lg">
-                      <div className="text-lg font-bold text-neutral-800">1</div>
+                      <div className="text-lg font-bold text-neutral-800">
+                        {allOrganizationAgents.filter(agent => agent.parent_id === manager.id).length}
+                      </div>
                       <div className="text-sm text-neutral-500">Agents</div>
                     </div>
                   </div>
