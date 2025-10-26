@@ -8,8 +8,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
 import { sendUserApprovalNotification } from '../../utils/notifications'
-import LeadConversionActivities from '../../components/LeadConversionActivities'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
+import LeadSourceStats from '../../components/LeadSourceStats'
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
@@ -212,14 +212,16 @@ export default function Dashboard() {
       {/* Metrics Cards */}
       <div className={`grid grid-cols-1 gap-6 mb-8 ${
         user?.role === 'administrator' 
-          ? 'sm:grid-cols-2 lg:grid-cols-4' 
+          ? 'sm:grid-cols-2 lg:grid-cols-3' 
           : user?.role === 'agent'
           ? 'sm:grid-cols-2 lg:grid-cols-2'
           : user?.role === 'manager'
+          ? 'sm:grid-cols-1 lg:grid-cols-3'
+          : user?.role === 'organization'
           ? 'sm:grid-cols-2 lg:grid-cols-4'
-          : 'sm:grid-cols-2 lg:grid-cols-3'
+          : 'sm:grid-cols-1 lg:grid-cols-2'
       }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers)}
       </div>
 
       {/* Main Content Grid */}
@@ -298,24 +300,6 @@ export default function Dashboard() {
               <MissedCallNotifications />
             </div>
           )
-          {user?.role === 'agent' && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <i className="fas fa-chart-line text-primary mr-2"></i>
-                    Lead Conversion Activities
-                  </h2>
-                </div>
-                <div className="flex-1">
-                  <LeadConversionActivities 
-                    activities={leadActivities || []} 
-                    navigate={navigate} 
-                  />
-                </div>
-              </div>
-            </div>
-          )}
         </div>
         
       )}
@@ -338,6 +322,16 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      {/* Lead Source Statistics - Only for Organization role - Commented Out */}
+      {/* {user?.role === 'organization' && (
+        <div className="mb-8">
+          <LeadSourceStats 
+            organizationId={user?.organization_id || undefined} 
+            userRole={user?.role} 
+          />
+        </div>
+      )} */}
 
       {/* Role-specific sections */}
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData)}
@@ -776,7 +770,8 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
 
 function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any, managerTeamMembers?: any[], 
 managerConversionRate?: number, 
-pipelineAnalyticsData?: PipelineAnalyticsData[]) {
+pipelineAnalyticsData?: PipelineAnalyticsData[],
+teamMembers?: any[]) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -811,9 +806,16 @@ pipelineAnalyticsData?: PipelineAnalyticsData[]) {
             onClick={() => navigate('/leads')}
           />
           <StatCard 
+            title="Users" 
+            value={teamMembers?.length.toLocaleString() || '0'} 
+            icon="fas fa-user-tie"
+            onClick={() => navigate('/user-management/agents')}
+          />
+          <StatCard 
             title="Deals" 
             value={metrics.deals.total.toLocaleString()} 
             icon="fas fa-handshake"
+            onClick={() => navigate('/leads?status=Qualified')}
           />
           <StatCard 
             title="Activities" 
@@ -836,6 +838,7 @@ pipelineAnalyticsData?: PipelineAnalyticsData[]) {
             title="Team Deals" 
             value={metrics.deals.total.toLocaleString()} 
             icon="fas fa-handshake"
+            onClick={() => navigate('/leads?status=Qualified')}
           />
           <StatCard 
             title="Total Agents" 
@@ -852,11 +855,7 @@ pipelineAnalyticsData?: PipelineAnalyticsData[]) {
               return '0';
             })()} 
             icon="fas fa-user-tie"
-          />
-          <StatCard 
-            title="Conversion Rate" 
-            value={`${(managerConversionRate || 0).toFixed(1)}%`} 
-            icon="fas fa-percentage"
+            onClick={() => navigate('/manager/my-team')}
           />
         </>
       )
@@ -869,11 +868,13 @@ pipelineAnalyticsData?: PipelineAnalyticsData[]) {
             title="My Leads" 
             value={metrics.leads.total.toLocaleString()} 
             icon="fas fa-users"
+            onClick={() => navigate('/leads')}
           />
           <StatCard 
             title="Qualified Leads" 
             value={(recentLeads?.filter((lead: any) => lead.status === 'Qualified').length || 0).toLocaleString()} 
             icon="fas fa-handshake"
+            onClick={() => navigate('/leads?status=Qualified')}
           />
         </>
       )

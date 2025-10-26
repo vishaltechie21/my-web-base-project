@@ -18,8 +18,8 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Only show for administrators
-  if (userRole !== 'administrator') {
+  // Only show for administrators and organizations
+  if (userRole !== 'administrator' && userRole !== 'organization') {
     return null
   }
 
@@ -31,6 +31,11 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         
         const response = await LeadSourceStatsService.getLeadSourceStats(organizationId)
         const categorizedStats = LeadSourceStatsService.categorizeLeadSources(response.stats)
+        
+        // Debug: Show categorization details in console
+        LeadSourceStatsService.debugLeadCategorization(organizationId)
+        console.log('📊 Raw stats before categorization:', response.stats)
+        console.log('📊 Categorized stats:', categorizedStats)
         
         setStats(categorizedStats)
       } catch (err) {
@@ -56,6 +61,8 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         return 'fas fa-globe'
       case 'import lead':
         return 'fas fa-upload'
+      case 'other':
+        return 'fas fa-ellipsis-h'
       default:
         return 'fas fa-chart-bar'
     }
@@ -73,6 +80,8 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         return 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
       case 'import lead':
         return 'bg-gradient-to-r from-orange-500 to-red-500 text-white'
+      case 'other':
+        return 'bg-gradient-to-r from-gray-500 to-gray-600 text-white'
       default:
         return 'bg-gradient-primary text-white'
     }

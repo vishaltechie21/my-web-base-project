@@ -72,6 +72,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [callLimit, setCallLimit] = useState(5); 
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
+  const [showAvailableAgents, setShowAvailableAgents] = useState(false);
 
   // Get organization token - inherit from organization if user doesn't have one
   const orgToken = organizationToken || user?.organization_token || user?.organization_token_inherited;
@@ -167,7 +168,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Apply call status filter
       if (filters.callStatus !== 'all') {
-        query = query.eq('call_status', filters.callStatus);
+        if (filters.callStatus === 'completed') {
+          // Include both 'completed' and 'answered' status for completed filter
+          query = query.in('call_status', ['completed', 'answered']);
+        } else {
+          query = query.eq('call_status', filters.callStatus);
+        }
       }
 
       // Apply agent filter
@@ -258,7 +264,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         statsQuery = statsQuery.eq('call_type', filters.callType);
       }
       if (filters.callStatus !== 'all') {
-        statsQuery = statsQuery.eq('call_status', filters.callStatus);
+        if (filters.callStatus === 'completed') {
+          // Include both 'completed' and 'answered' status for completed filter
+          statsQuery = statsQuery.in('call_status', ['completed', 'answered']);
+        } else {
+          statsQuery = statsQuery.eq('call_status', filters.callStatus);
+        }
       }
       if (filters.agentId) {
         statsQuery = statsQuery.eq('agent_id', filters.agentId);
@@ -590,7 +601,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
-          <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6">
+          <div 
+            className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 cursor-pointer hover:shadow-md hover:border-primary transition-all duration-200"
+            onClick={() => {
+              // Show all calls - reset status filter
+              handleFilterChange('callStatus', 'all');
+            }}
+          >
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <i className="fas fa-phone text-primary text-2xl"></i>
@@ -602,7 +619,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6">
+          <div 
+            className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 cursor-pointer hover:shadow-md hover:border-success transition-all duration-200"
+            onClick={() => {
+              // Toggle showing available agents
+              setShowAvailableAgents(!showAvailableAgents);
+            }}
+          >
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <i className="fas fa-users text-success text-2xl"></i>
@@ -614,7 +637,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6">
+          <div 
+            className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 cursor-pointer hover:shadow-md hover:border-primary transition-all duration-200"
+            onClick={() => {
+              // Filter to show only completed calls
+              handleFilterChange('callStatus', 'completed');
+            }}
+          >
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <i className="fas fa-check-circle text-primary text-2xl"></i>
@@ -626,7 +655,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6">
+          <div 
+            className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 cursor-pointer hover:shadow-md hover:border-error transition-all duration-200"
+            onClick={() => {
+              // Filter to show only missed calls
+              handleFilterChange('callStatus', 'missed');
+            }}
+          >
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <i className="fas fa-times-circle text-error text-2xl"></i>
@@ -659,9 +694,57 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Available Agents Section - Show when toggled */}
+        {showAvailableAgents && (
+          <div className="mb-8">
+            <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
+              <div className="px-6 py-4 border-b border-neutral-200 flex justify-between items-center">
+                <h2 className="text-lg font-semibold text-neutral-900">
+                  <i className="fas fa-users mr-2"></i>
+                  Available Agents ({availableAgents.length})
+                </h2>
+                <button
+                  onClick={() => setShowAvailableAgents(false)}
+                  className="text-neutral-500 hover:text-neutral-700"
+                >
+                  <i className="fas fa-times"></i>
+                </button>
+              </div>
+              <div className="p-6">
+                {availableAgents.length === 0 ? (
+                  <div className="text-center text-neutral-500 py-8">
+                    <i className="fas fa-users text-4xl mb-4 block"></i>
+                    No available agents
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {availableAgents.map((agent) => (
+                      <div key={agent.agent_id} className="flex items-center justify-between p-4 bg-neutral-50 rounded-lg hover:bg-neutral-100 transition-colors">
+                        <div className="flex items-center">
+                          <div className="flex-shrink-0">
+                            <i className="fas fa-user text-success mr-3"></i>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-neutral-900">{agent.agent_name}</p>
+                            <p className="text-xs text-neutral-500">{agent.agent_phone}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center">
+                          <div className="w-2 h-2 bg-success rounded-full mr-2"></div>
+                          <span className="text-xs text-success">Available</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-8">
           {/* Recent Calls Table */}
-          <div className="lg:col-span-2">
+          <div>
             <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
               <div className="px-6 py-4 border-b border-neutral-200">
                 <div className="flex justify-between items-center">
@@ -858,43 +941,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </div>
                 </div>
               )}
-            </div>
-          </div>
-
-          {/* Available Agents */}
-          <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
-              <div className="px-6 py-4 border-b border-neutral-200">
-                <h2 className="text-lg font-semibold text-neutral-900">Available Agents</h2>
-              </div>
-              <div className="p-6">
-                {availableAgents.length === 0 ? (
-                  <div className="text-center text-neutral-500 py-8">
-                    <i className="fas fa-users text-4xl mb-4 block"></i>
-                    No available agents
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {availableAgents.map((agent) => (
-                      <div key={agent.agent_id} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg">
-                        <div className="flex items-center">
-                          <div className="flex-shrink-0">
-                            <i className="fas fa-user text-success mr-3"></i>
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-neutral-900">{agent.agent_name}</p>
-                            <p className="text-xs text-neutral-500">{agent.agent_phone}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center">
-                          <div className="w-2 h-2 bg-success rounded-full mr-2"></div>
-                          <span className="text-xs text-success">Available</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         </div>

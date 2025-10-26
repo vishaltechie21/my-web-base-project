@@ -25,7 +25,6 @@ import Managers from './pages/user-management/Managers'
 import Agents from './pages/user-management/Users'
 import MyTeam from './pages/manager/MyTeam'
 import Integrations from './pages/integrations/Integrations'
-import Chain from './pages/integrations/Chain'
 import ProfileSettings from './pages/profile/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
@@ -57,7 +56,7 @@ export default function App() {
                 <Route path="/leads/agent/:agentId" element={<Leads />} />
                 <Route path="/leads/profile/:id" element={<LeadProfile />} />
                 <Route path="/lead_whatsapp/:phoneNumber" element={<LeadWhatsapp />} />
-                
+
                 <Route path="/organizations" element={<Organizations />} />
                 <Route path="/organizations/new" element={<AddOrganization />} />
                 <Route path="/organizations/:id" element={<OrganizationDetails />} />
@@ -72,11 +71,7 @@ export default function App() {
                     <LeadManagement />
                   </RoleGuard>
                 } />
-                <Route path="/leads/new" element={
-                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <CreateLead />
-                  </RoleGuard>
-                } />
+                <Route path="/leads/new" element={<Navigate to="/leads/create-form" replace />} />
                 <Route path="/leads/create-form" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <LeadForm />
@@ -90,11 +85,6 @@ export default function App() {
                 <Route path="/integrations" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <Integrations />
-                  </RoleGuard>
-                } />
-                <Route path="/integrations/chain" element={
-                  <RoleGuard allowedRoles={['organization']}>
-                    <Chain />
                   </RoleGuard>
                 } />
                 <Route path="/integrations/google-ads/callback" element={

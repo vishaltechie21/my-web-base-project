@@ -146,22 +146,38 @@ export default function AdvancedFilterPanel({
   return (
     <div className="bg-background-secondary rounded-lg border border-neutral-200 shadow-sm mb-6">
       {/* Header */}
-      <div className="p-3 sm:p-4 border-b border-neutral-200">
+      <div className="p-4 border-b border-neutral-200 bg-gradient-to-r from-neutral-50 to-white">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center space-x-3">
-            <i className="fas fa-filter text-primary text-lg"></i>
-            <h3 className="text-base sm:text-lg font-semibold text-neutral-800">Advanced Filters</h3>
+            <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
+              <i className="fas fa-filter text-primary text-lg"></i>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-neutral-800">Advanced Filters</h3>
+              <p className="text-sm text-neutral-500">Search and filter your data with precision</p>
+            </div>
             {filterChips.length > 0 && (
-              <span className="bg-primary text-white text-xs px-2 py-1 rounded-full">
-                {filterChips.length} active
-              </span>
+              <div className="flex items-center space-x-2">
+                <span className="bg-primary text-white text-xs px-3 py-1 rounded-full font-medium animate-in fade-in-0 zoom-in-95 duration-200">
+                  <i className="fas fa-check-circle mr-1"></i>
+                  {filterChips.length} active
+                </span>
+                <span className="text-xs text-neutral-500 bg-neutral-100 px-2 py-1 rounded-full">
+                  <i className="fas fa-search mr-1"></i>
+                  Searching enabled
+                </span>
+              </div>
             )}
           </div>
           <div className="flex items-center space-x-2">
             {availablePresets.length > 0 && (
               <button
                 onClick={() => setShowPresets(!showPresets)}
-                className="text-xs sm:text-sm text-primary hover:text-primary-dark font-medium transition-colors duration-200"
+                className={`px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                  showPresets 
+                    ? 'bg-primary text-white shadow-md' 
+                    : 'text-primary hover:text-primary-dark hover:bg-primary/10'
+                }`}
               >
                 <i className="fas fa-bookmark mr-1"></i>
                 <span className="hidden sm:inline">Presets</span>
@@ -169,7 +185,7 @@ export default function AdvancedFilterPanel({
             )}
             <button
               onClick={handleClearFilters}
-              className="text-xs sm:text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200"
+              className="px-3 py-2 rounded-lg text-sm text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 font-medium transition-all duration-200"
             >
               <i className="fas fa-times mr-1"></i>
               <span className="hidden sm:inline">Clear All</span>
@@ -191,10 +207,16 @@ export default function AdvancedFilterPanel({
 
       {/* Delayed loading indicator - only show if loading takes more than 300ms */}
       {showLoadingIndicator && (
-        <div className="px-4 py-1">
-          <div className="flex items-center justify-center">
-            <div className="w-4 h-4 border-2 border-primary/20 border-t-primary rounded-full animate-spin mr-2"></div>
-            <span className="text-xs text-neutral-500">Loading options...</span>
+        <div className="p-4 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
+          <div className="flex items-center justify-center space-x-3 text-primary">
+            <div className="animate-spin rounded-full h-5 w-5 border-2 border-primary/30 border-t-primary"></div>
+            <div className="text-center">
+              <span className="text-sm font-medium">Loading filter options...</span>
+              <div className="text-xs text-primary/70 mt-1">
+                <i className="fas fa-search mr-1"></i>
+                Preparing search capabilities
+              </div>
+            </div>
           </div>
         </div>
       )}
