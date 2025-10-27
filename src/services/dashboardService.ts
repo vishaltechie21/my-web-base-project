@@ -297,12 +297,17 @@ export class DashboardService {
     const estimatedRevenue = qualifiedLeads * 2500 // $2500 average deal value
     const lastMonthRevenue = lastMonthQualified * 2500
 
-    // Calculate activities (leads with activity_time)
-    const activities = leads.filter(lead => lead.activity_time).length
-    const lastMonthActivities = leads.filter(lead => {
-      const activityTime = lead.activity_time ? new Date(lead.activity_time) : null
-      return activityTime && activityTime >= lastMonthStart && activityTime <= lastMonthEnd
-    }).length
+    // Calculate activities (timeline events)
+    const { data: timelineEvents } = await supabase
+      .from('timeline_events')
+      .select('id, created_at')
+      .eq('organization_id', this.user?.id)
+    
+    const activities = timelineEvents?.length || 0
+    const lastMonthActivities = timelineEvents?.filter(event => {
+      const createdAt = new Date(event.created_at)
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
+    }).length || 0
 
     return {
       leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
@@ -377,11 +382,17 @@ export class DashboardService {
     const estimatedRevenue = qualifiedLeads * 2500
     const lastMonthRevenue = lastMonthQualified * 2500
 
-    const activities = leads.filter(lead => lead.activity_time).length
-    const lastMonthActivities = leads.filter(lead => {
-      const activityTime = lead.activity_time ? new Date(lead.activity_time) : null
-      return activityTime && activityTime >= lastMonthStart && activityTime <= lastMonthEnd
-    }).length
+    // Calculate activities (timeline events for agents under this manager)
+    const { data: timelineEvents } = await supabase
+      .from('timeline_events')
+      .select('id, created_at')
+      .in('agent_id', agentIds)
+    
+    const activities = timelineEvents?.length || 0
+    const lastMonthActivities = timelineEvents?.filter(event => {
+      const createdAt = new Date(event.created_at)
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
+    }).length || 0
 
     return {
       leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
@@ -434,11 +445,17 @@ export class DashboardService {
     const estimatedRevenue = qualifiedLeads * 2500
     const lastMonthRevenue = lastMonthQualified * 2500
 
-    const activities = leads.filter(lead => lead.activity_time).length
-    const lastMonthActivities = leads.filter(lead => {
-      const activityTime = lead.activity_time ? new Date(lead.activity_time) : null
-      return activityTime && activityTime >= lastMonthStart && activityTime <= lastMonthEnd
-    }).length
+    // Calculate activities (timeline events for this agent)
+    const { data: timelineEvents } = await supabase
+      .from('timeline_events')
+      .select('id, created_at')
+      .eq('agent_id', this.user?.id)
+    
+    const activities = timelineEvents?.length || 0
+    const lastMonthActivities = timelineEvents?.filter(event => {
+      const createdAt = new Date(event.created_at)
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
+    }).length || 0
 
     return {
       leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
@@ -595,7 +612,7 @@ export class DashboardService {
         query = query.eq('role', 'organization')
         break
       case 'organization':
-        // Organization sees users in their organization
+        // Organization sees users in their organization (no limit to show all managers and agents)
         query = query.eq('organization_id', this.user.id)
         break
       case 'manager':
@@ -606,7 +623,12 @@ export class DashboardService {
         return undefined
     }
 
-    const { data, error } = await query.limit(10)
+    // Only apply limit for non-organization roles
+    if (this.user?.role !== 'organization') {
+      query = query.limit(10)
+    }
+
+    const { data, error } = await query
 
     if (error) {
       console.error('Error fetching team members:', error)

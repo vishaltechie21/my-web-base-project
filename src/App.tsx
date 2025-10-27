@@ -20,8 +20,6 @@ import LeadManagement from './pages/lead-management/LeadManagement'
 import './App.css'
 import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
-import Managers from './pages/user-management/Managers'
-import Agents from './pages/user-management/Users'
 import MyTeam from './pages/manager/MyTeam'
 import Integrations from './pages/integrations/Integrations'
 import ProfileSettings from './pages/profile/ProfileSettings'
@@ -33,6 +31,7 @@ import TataTeleConfig from './pages/integrations/TataTeleConfig'
 import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
+import Activities from './pages/activities/Activities'
 
 export default function App() {
   return (
@@ -126,14 +125,9 @@ export default function App() {
                     <CallDetails />
                   </RoleGuard>
                 } />
-                <Route path="/user-management/managers" element={
-                  <RoleGuard allowedRoles={['organization']}>
-                    <Managers />
-                  </RoleGuard>
-                } />
-                <Route path="/user-management/agents" element={
-                  <RoleGuard allowedRoles={['organization']}>
-                    <Agents />
+                <Route path="/activities" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
                   </RoleGuard>
                 } />
                 <Route path="/manager/my-team" element={

@@ -5,11 +5,12 @@ import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
-import AdvancedFilterPanel from '../../components/filters/AdvancedFilterPanel'
 import LeadSourceStats from '../../components/LeadSourceStats'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
+import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
+import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -56,6 +57,10 @@ export default function Leads() {
     logic: 'AND'
   })
   const [isApplyingFilters, setIsApplyingFilters] = useState(false)
+
+  // Zoho-style filter state
+  const [showZohoFilters, setShowZohoFilters] = useState(false)
+  const [zohoFilters, setZohoFilters] = useState<any>(null)
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -286,6 +291,17 @@ export default function Leads() {
     }
   }
 
+  // Zoho filter handlers
+  const handleApplyZohoFilters = (filters: any) => {
+    setZohoFilters(filters)
+    setCurrentPage(1) // Reset to first page when filters change
+  }
+
+  const handleClearZohoFilters = () => {
+    setZohoFilters(null)
+    setCurrentPage(1)
+  }
+
   // Enhanced filtering logic that combines basic and advanced filters with performance tracking
   const filteredRows = useMemo(() => {
     const result = rows.filter(row => {
@@ -337,6 +353,66 @@ export default function Leads() {
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
 
+      // Apply Zoho-style filters if active
+      if (zohoFilters && zohoFilters.fieldFilters?.length > 0) {
+        let zohoMatch = true
+
+        // Apply field filters with include/exclude logic
+        zohoFilters.fieldFilters.forEach((filter: any) => {
+          const fieldValue = (row as any)[filter.field]
+          let filterMatch = false
+
+          // Text filters
+          if (filter.type === 'text' && filter.value) {
+            filterMatch = fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase())
+          }
+          
+          // Multi-select filters (e.g., lead source, status)
+          else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+            // Special handling for lead_source field
+            if (filter.field === 'lead_source') {
+              filterMatch = filter.value.some((sourceValue: string) => {
+                if (sourceValue === 'Website') {
+                  return row.ad_platform === 'website'
+                } else if (sourceValue === 'Google') {
+                  return fieldValue?.toLowerCase().includes('google') || fieldValue?.toLowerCase().includes('ads')
+                } else if (sourceValue === 'Meta') {
+                  return fieldValue?.toLowerCase().includes('facebook') || fieldValue?.toLowerCase().includes('meta')
+                } else if (sourceValue === 'Chat') {
+                  return fieldValue?.toLowerCase().includes('chat') || fieldValue?.toLowerCase().includes('live chat')
+                } else if (sourceValue === 'Import Lead') {
+                  return fieldValue?.toLowerCase().includes('import') || fieldValue?.toLowerCase().includes('upload')
+                }
+                return fieldValue === sourceValue
+              })
+            } else {
+              // For other multiselect fields, check if value is in the selected options
+              filterMatch = filter.value.includes(fieldValue)
+            }
+          }
+          
+          // Date filters
+          else if (filter.type === 'date' && filter.value) {
+            const rowDate = new Date(fieldValue).toISOString().split('T')[0]
+            filterMatch = rowDate === filter.value
+          }
+          
+          // Number filters
+          else if (filter.type === 'number' && filter.value) {
+            filterMatch = Number(fieldValue) >= Number(filter.value)
+          }
+
+          // Apply include/exclude logic
+          if (filter.operator === 'exclude') {
+            zohoMatch = zohoMatch && !filterMatch
+          } else {
+            zohoMatch = zohoMatch && filterMatch
+          }
+        })
+
+        if (!zohoMatch) return false
+      }
+
       // Apply advanced filters if any are active
       if (advancedFilters.conditions.length > 0) {
         const advancedFiltersMatch = FilterUtils.applyFilters([row], advancedFilters).length > 0
@@ -347,7 +423,7 @@ export default function Leads() {
     })
 
     return result
-  }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters])
+  }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters, zohoFilters])
 
   // Pagination calculations
   const totalItems = filteredRows.length
@@ -649,8 +725,35 @@ export default function Leads() {
     }
   }
 
+  // Count active Zoho filters
+  const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
+    ? zohoFilters.fieldFilters.filter((f: any) => {
+        if (f.type === 'multiselect') {
+          return Array.isArray(f.value) && f.value.length > 0
+        }
+        return f.value
+      }).length
+    : 0
+
   return (
-    <div>
+    <div className="flex h-screen overflow-hidden">
+      {/* Filter Sidebar */}
+      {showZohoFilters && (
+        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5">
+          <ZohoStyleFilterPanel
+            entityType="leads"
+            userRole={profile?.role || 'agent'}
+            userId={profile?.id || ''}
+            organizationId={profile?.organization_id || undefined}
+            onApplyFilters={handleApplyZohoFilters}
+            onClearFilters={handleClearZohoFilters}
+            activeFilterCount={activeZohoFiltersCount}
+          />
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto">
       {/* Permission Check */}
       {profileLoading ? (
         <div className="flex items-center justify-center min-h-[400px]">
@@ -716,17 +819,49 @@ export default function Leads() {
                 </div>
               </div>
 
-              {/* Back button for agent view - moved to header */}
-              {viewMode === 'agent' && (
+              {/* Action buttons */}
+              <div className="flex items-center gap-3">
+                {/* Filter Toggle Button */}
                 <button
-                  onClick={() => navigate('/my-organization')}
-                  className="inline-flex items-center px-3 py-2 text-sm font-medium text-primary bg-primary-100 rounded-lg hover:bg-primary-200 transition-colors duration-200"
+                  onClick={() => setShowZohoFilters(!showZohoFilters)}
+                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
+                    showZohoFilters
+                      ? 'bg-primary text-white shadow-lg'
+                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                  }`}
                 >
-                  <i className="fas fa-arrow-left mr-2"></i>
-                  Back to Organization
+                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
+                  {showZohoFilters ? 'Hide' : 'Show'} Filters
+                  {activeZohoFiltersCount > 0 && (
+                    <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full font-bold">
+                      {activeZohoFiltersCount}
+                    </span>
+                  )}
                 </button>
-              )}
+
+                {/* Back button for agent view */}
+                {viewMode === 'agent' && (
+                  <button
+                    onClick={() => navigate('/my-organization')}
+                    className="inline-flex items-center px-3 py-2 text-sm font-medium text-primary bg-primary-100 rounded-lg hover:bg-primary-200 transition-colors duration-200"
+                  >
+                    <i className="fas fa-arrow-left mr-2"></i>
+                    Back to Organization
+                  </button>
+                )}
+              </div>
             </div>
+
+            {/* Active Filters Indicator */}
+            <ActiveFiltersIndicator
+              filterCount={activeZohoFiltersCount}
+              onClear={() => {
+                handleClearZohoFilters()
+                handleClearAdvancedFilters()
+              }}
+              onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
+              filtersVisible={showZohoFilters}
+            />
 
             {/* Agent Info Card */}
             {viewMode === 'agent' && selectedAgent && (
@@ -1319,6 +1454,8 @@ export default function Leads() {
           )}
         </div>
       )}
+      </div>
+      {/* End Main Content */}
     </div>
   )
 }
