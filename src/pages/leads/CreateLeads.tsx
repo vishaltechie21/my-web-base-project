@@ -86,9 +86,7 @@ const LeadForm: React.FC = () => {
     () => [
       'Manual Entry',
       'Cold Call',
-      'Employee Referral',
       'External Referral',
-      'Partner',
       'Web Research',
     ],
     []
