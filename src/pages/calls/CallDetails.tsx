@@ -101,7 +101,7 @@ export default function CallDetails() {
     if (seconds === 0) return '0s';
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
-    
+
     if (minutes > 0) {
       return `${minutes}m ${remainingSeconds}s`;
     }
@@ -110,11 +110,11 @@ export default function CallDetails() {
 
   const calculateActualDuration = (startTime: string, endTime: string | null): number => {
     if (!endTime) return 0;
-    
+
     const start = new Date(startTime);
     const end = new Date(endTime);
     const diffInSeconds = Math.floor((end.getTime() - start.getTime()) / 1000);
-    
+
     return Math.max(0, diffInSeconds);
   };
 
@@ -162,10 +162,10 @@ export default function CallDetails() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-4xl">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="animate-pulse">
           <div className="h-8 bg-neutral-200 rounded w-1/4 mb-6"></div>
-          <div className="bg-white p-6 rounded-lg shadow">
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="space-y-4">
               {[1, 2, 3, 4, 5].map((i) => (
                 <div key={i}>
@@ -182,15 +182,15 @@ export default function CallDetails() {
 
   if (error || !callDetails) {
     return (
-      <div className="mx-auto w-full max-w-4xl">
-        <div className="bg-error-light border border-error-light rounded-lg p-6">
-          <div className="flex">
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="bg-error/10 border border-error/20 rounded-lg p-6">
+          <div className="flex items-start">
             <div className="flex-shrink-0">
-              <i className="fas fa-exclamation-triangle text-error"></i>
+              <i className="fas fa-exclamation-triangle text-error text-xl"></i>
             </div>
             <div className="ml-3">
-              <h3 className="text-sm font-medium text-error-dark mb-1">Error</h3>
-              <p className="text-sm text-error">{error || 'Call details not found'}</p>
+              <h3 className="text-sm font-medium text-error mb-1">Error</h3>
+              <p className="text-sm text-neutral-700">{error || 'Call details not found'}</p>
             </div>
           </div>
         </div>
@@ -199,7 +199,7 @@ export default function CallDetails() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl">
+    <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
@@ -224,7 +224,7 @@ export default function CallDetails() {
       </div>
 
       {/* Call Information Card */}
-      <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+      <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-bold text-neutral-800">Call Information</h2>
           <div className={`flex items-center px-3 py-1 rounded-full ${getStatusColor(callDetails.call_status)}`}>
@@ -313,20 +313,20 @@ export default function CallDetails() {
                 {callDetails.recording_url ? (
                   <div className="space-y-3">
                     {/* Embedded Audio Player */}
-                    <audio 
-                      controls 
+                    <audio
+                      controls
                       src={callDetails.recording_url}
                       className="w-full max-w-md"
                       preload="metadata"
                     >
                       Your browser does not support the audio element.
                     </audio>
-                    
+
                     {/* Download Link as Fallback */}
                     <div className="text-sm">
-                      <a 
-                        href={callDetails.recording_url} 
-                        target="_blank" 
+                      <a
+                        href={callDetails.recording_url}
+                        target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary hover:text-primary-dark cursor-pointer inline-flex items-center"
                       >
@@ -346,12 +346,12 @@ export default function CallDetails() {
 
       {/* Lead Information */}
       {callDetails.leads && (
-        <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
             <i className="fas fa-user text-primary mr-2"></i>
             Lead Information
           </h2>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">Full Name</label>
@@ -375,12 +375,12 @@ export default function CallDetails() {
 
       {/* Agent Information */}
       {callDetails.users && (
-        <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
             <i className="fas fa-user-tie text-primary mr-2"></i>
             Agent Information
           </h2>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">Agent Name</label>
@@ -399,12 +399,12 @@ export default function CallDetails() {
       )}
 
       {/* Call Outcome */}
-      <div className="bg-white rounded-lg shadow-lg p-6">
+      <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
         <h2 className="text-2xl font-bold text-neutral-800 mb-6">
           <i className="fas fa-clipboard-check text-primary mr-2"></i>
           Call Outcome
         </h2>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-1">Outcome</label>
