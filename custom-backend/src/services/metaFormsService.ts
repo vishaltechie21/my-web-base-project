@@ -356,34 +356,79 @@ export class MetaFormsService {
 
       let savedCount = 0;
       let updatedCount = 0;
-      const savedForms: any[] = [];
+      const savedForms: MetaForm[] = [];
 
-      // Map Meta API forms to our format without database operations
       for (const metaForm of forms) {
-        if (metaForm.status === 'ACTIVE' || metaForm.status === 'active') {
-          savedForms.push({
-            id: `temp-${metaForm.id}`,
+        try {
+          logger.info({ formId: metaForm.id, formName: metaForm.name }, 'Processing form');
+
+          if (metaForm.status !== 'ACTIVE') {
+            logger.info({ formId: metaForm.id, status: metaForm.status }, 'Form is not active, skipping');
+            continue;
+          }
+
+          // Check if form exists in database
+          const { data: existingForm, error: queryError } = await supabase
+            .from('meta_forms')
+            .select('*')
+            .eq('form_id', metaForm.id)
+            .eq('organization_id', organizationId)
+            .maybeSingle();
+
+          if (queryError && queryError.code !== 'PGRST116') {
+            logger.error({ formId: metaForm.id, error: queryError }, 'Error checking for existing form');
+            // Continue anyway
+          }
+
+          if (existingForm) {
+            if (existingForm.form_name !== metaForm.name || existingForm.status !== 'active') {
+              logger.info({ formId: metaForm.id, formName: metaForm.name }, 'Updating existing form');
+              try {
+                const updatedForm = await this.updateForm(existingForm.id, {
+                  form_name: metaForm.name,
+                  status: 'active',
+                });
+                savedForms.push(updatedForm);
+                updatedCount++;
+              } catch (updateError) {
+                logger.error({ formId: metaForm.id, error: updateError }, 'Error updating form');
+              }
+            } else {
+              logger.info({ formId: metaForm.id, formName: metaForm.name }, 'Form already exists and is up-to-date');
+            }
+            continue;
+          }
+
+          // Create new form in database
+          const formData: MetaFormInsert = {
             organization_id: organizationId,
             meta_config_id: metaConfigId,
             form_id: metaForm.id,
             form_name: metaForm.name,
-            platform: platform,
+            platform,
             status: 'active',
-            webhook_url: null,
-            settings: {},
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-          });
-          savedCount++;
-          logger.info({ formId: metaForm.id, formName: metaForm.name }, 'Added form to in-memory list');
+          };
+
+          try {
+            const newForm = await this.createForm(formData);
+            savedForms.push(newForm);
+            savedCount++;
+            logger.info({ formId: metaForm.id, formName: metaForm.name }, '✅ Saved form to database');
+          } catch (createError) {
+            logger.error({ formId: metaForm.id, error: createError }, '❌ Error saving form to database');
+            // Continue processing other forms
+          }
+        } catch (error: any) {
+          logger.error({ formId: metaForm.id, error: error.message }, 'Error processing form');
+          continue;
         }
       }
 
-      logger.info({ organizationId, fetched: forms.length, saved: savedCount }, 'Summary of form fetch (in-memory)');
+      logger.info({ organizationId, fetched: forms.length, saved: savedCount, updated: updatedCount }, 'Summary of form fetch and save');
       return {
         fetched: forms.length,
         saved: savedCount,
-        updated: 0,
+        updated: updatedCount,
         forms: savedForms,
       };
     } catch (error: any) {

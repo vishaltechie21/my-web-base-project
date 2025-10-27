@@ -46,21 +46,14 @@ export class FacebookLeadsService {
           (this.currentConfig.platform as 'facebook' | 'instagram') || 'facebook'
         );
         
-        if (result.fetched > 0) {
-          console.log(`✅ Fetched ${result.fetched} forms from Meta API`);
-          
-          // Map fetched forms to our in-memory format
-          this.forms = result.forms.map(form => ({
-            id: form.form_id,
-            name: form.form_name
-          }));
-          
-          this.formIds = this.forms.map(form => form.id);
-          
-          console.log(`📊 Loaded ${this.forms.length} forms in memory:`);
-          this.forms.forEach((form, index) => {
-            console.log(`   ${index + 1}. ${form.name} (ID: ${form.id})`);
-          });
+        if (result.saved > 0 || result.updated > 0) {
+          console.log(`✅ Fetched ${result.fetched} forms: ${result.saved} new, ${result.updated} updated`);
+          // Reload forms from database after saving
+          await this.loadForms();
+        } else if (result.fetched > 0) {
+          console.log(`✅ Fetched ${result.fetched} forms (already existed in database)`);
+          // Reload forms from database
+          await this.loadForms();
         } else {
           console.log('⚠️  No active forms found on Meta API');
         }
@@ -114,9 +107,8 @@ export class FacebookLeadsService {
         .eq('status', 'active');
 
       if (error) {
-        // If table doesn't exist or error occurred, just return empty
-        // Forms will be loaded via API fetch in setOrganization
-        console.log('ℹ️  meta_forms table not available, will fetch from Meta API');
+        // If table doesn't exist, just use empty array
+        console.error('❌ Error loading forms from database:', error);
         this.forms = [];
         this.formIds = [];
         return;
