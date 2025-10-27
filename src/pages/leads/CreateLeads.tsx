@@ -180,6 +180,22 @@ const LeadForm: React.FC = () => {
       newErrors.leadSource = 'Lead Source is required';
     }
 
+    // Phone validation: require between 10 and 12 digits
+    if (form.phone.trim()) {
+      const phoneDigits = form.phone.trim().replace(/\D/g, ''); // Remove non-digits
+      if (phoneDigits.length < 10 || phoneDigits.length > 12) {
+        newErrors.phone = 'Phone number must be between 10 and 12 digits';
+      }
+    }
+
+    // Mobile validation: require between 10 and 12 digits
+    if (form.mobile.trim()) {
+      const mobileDigits = form.mobile.trim().replace(/\D/g, ''); // Remove non-digits
+      if (mobileDigits.length < 10 || mobileDigits.length > 12) {
+        newErrors.mobile = 'Mobile number must be between 10 and 12 digits';
+      }
+    }
+
     // Require at least one of email or phone
     if (!form.email.trim() && !form.phone.trim()) {
       newErrors.email = 'Provide email or phone';
@@ -475,8 +491,9 @@ const LeadForm: React.FC = () => {
                   type="tel"
                   value={form.mobile}
                   onChange={(e) => updateField('mobile', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.mobile ? 'border-error focus:ring-error/20' : ''}`}
                 />
+                {errors.mobile && <p className="text-xs text-error mt-1">{errors.mobile}</p>}
               </div>
 
               <div>
