@@ -981,6 +981,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Activities"
             value={metrics.activities.total.toLocaleString()}
             icon="fas fa-bolt"
+            onClick={() => navigate('/activities')}
           />
         </>
       )
