@@ -595,7 +595,7 @@ export class DashboardService {
         query = query.eq('role', 'organization')
         break
       case 'organization':
-        // Organization sees users in their organization
+        // Organization sees users in their organization (no limit to show all managers and agents)
         query = query.eq('organization_id', this.user.id)
         break
       case 'manager':
@@ -606,7 +606,12 @@ export class DashboardService {
         return undefined
     }
 
-    const { data, error } = await query.limit(10)
+    // Only apply limit for non-organization roles
+    if (this.user?.role !== 'organization') {
+      query = query.limit(10)
+    }
+
+    const { data, error } = await query
 
     if (error) {
       console.error('Error fetching team members:', error)
