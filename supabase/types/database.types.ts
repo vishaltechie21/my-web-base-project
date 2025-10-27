@@ -499,6 +499,63 @@ export type Database = {
           },
         ]
       }
+      meta_forms: {
+        Row: {
+          created_at: string | null
+          form_id: string
+          form_name: string
+          id: string
+          meta_config_id: string
+          organization_id: string | null
+          platform: string
+          settings: Json | null
+          status: string
+          updated_at: string | null
+          webhook_url: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          form_id: string
+          form_name: string
+          id?: string
+          meta_config_id: string
+          organization_id?: string | null
+          platform?: string
+          settings?: Json | null
+          status?: string
+          updated_at?: string | null
+          webhook_url?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          form_id?: string
+          form_name?: string
+          id?: string
+          meta_config_id?: string
+          organization_id?: string | null
+          platform?: string
+          settings?: Json | null
+          status?: string
+          updated_at?: string | null
+          webhook_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meta_forms_meta_config_id_fkey"
+            columns: ["meta_config_id"]
+            isOneToOne: false
+            referencedRelation: "meta_webhook_config"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meta_forms_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meta_webhook_config: {
         Row: {
           app_id: string

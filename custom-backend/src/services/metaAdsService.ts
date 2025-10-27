@@ -366,4 +366,103 @@ export class MetaAdsAPI {
       return [];
     }
   }
+
+  /**
+   * Get all active forms in campaigns for a specific account
+   * This method fetches all campaigns, then finds active campaigns with leadgen forms
+   */
+  async getActiveFormsInCampaigns(accessToken: string, accountId: string): Promise<Array<{
+    campaignId: string;
+    campaignName: string;
+    campaignStatus: string;
+    formId: string;
+    formName: string;
+    formStatus: string;
+    adsetId: string;
+    adsetName: string;
+  }>> {
+    try {
+      console.log(`🔍 Backend: Fetching active forms in campaigns for account: ${accountId}`);
+      
+      // Step 1: Get all campaigns
+      const campaigns = await this.getCampaigns(accessToken, accountId);
+      console.log(`📊 Found ${campaigns.length} total campaigns`);
+      
+      // Step 2: Filter for active campaigns
+      const activeCampaigns = campaigns.filter(c => c.status === 'ACTIVE');
+      console.log(`✅ Found ${activeCampaigns.length} active campaigns`);
+      
+      const activeFormsInCampaigns: Array<{
+        campaignId: string;
+        campaignName: string;
+        campaignStatus: string;
+        formId: string;
+        formName: string;
+        formStatus: string;
+        adsetId: string;
+        adsetName: string;
+      }> = [];
+      
+      // Step 3: For each active campaign, get its adsets and find leadgen forms
+      for (const campaign of activeCampaigns) {
+        try {
+          console.log(`🔍 Checking campaign: ${campaign.name} (${campaign.campaignId})`);
+          
+          // Get adsets for this campaign
+          const adSetsResponse = await fetch(
+            `https://graph.facebook.com/v18.0/${campaign.campaignId}/adsets?fields=id,name,leadgen_form_id&access_token=${accessToken}`
+          );
+          
+          if (adSetsResponse.ok) {
+            const adSetsData = await adSetsResponse.json();
+            const adsets = adSetsData.data || [];
+            
+            console.log(`📋 Found ${adsets.length} adsets in campaign ${campaign.name}`);
+            
+            // Check each adset for leadgen forms
+            for (const adset of adsets) {
+              if (adset.leadgen_form_id) {
+                console.log(`🎯 Found leadgen form ${adset.leadgen_form_id} in adset ${adset.name}`);
+                
+                // Get form details
+                try {
+                  const formResponse = await fetch(
+                    `https://graph.facebook.com/v18.0/${adset.leadgen_form_id}?fields=id,name,status&access_token=${accessToken}`
+                  );
+                  
+                  if (formResponse.ok) {
+                    const formData = await formResponse.json();
+                    
+                    activeFormsInCampaigns.push({
+                      campaignId: campaign.campaignId,
+                      campaignName: campaign.name,
+                      campaignStatus: campaign.status,
+                      formId: adset.leadgen_form_id,
+                      formName: formData.name || 'Unknown Form',
+                      formStatus: formData.status || 'Unknown',
+                      adsetId: adset.id,
+                      adsetName: adset.name
+                    });
+                    
+                    console.log(`✅ Added form: ${formData.name} (${adset.leadgen_form_id})`);
+                  }
+                } catch (formError) {
+                  console.error(`❌ Error fetching form details for ${adset.leadgen_form_id}:`, formError);
+                }
+              }
+            }
+          }
+        } catch (campaignError) {
+          console.error(`❌ Error processing campaign ${campaign.campaignId}:`, campaignError);
+        }
+      }
+      
+      console.log(`🎉 Backend: Found ${activeFormsInCampaigns.length} active forms in campaigns`);
+      return activeFormsInCampaigns;
+      
+    } catch (error) {
+      console.error('❌ Backend: Error fetching active forms in campaigns:', error);
+      return [];
+    }
+  }
 }

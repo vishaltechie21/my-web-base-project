@@ -30,7 +30,7 @@ export class GoogleAdsAPI {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${accessToken}`,
-            'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN,
+            'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN || '',
           },
         }
       );
@@ -90,7 +90,7 @@ export class GoogleAdsAPI {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${accessToken}`,
-          'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN,
+          'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN || '',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ query }),
@@ -158,7 +158,7 @@ export class GoogleAdsAPI {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${accessToken}`,
-            'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN,
+            'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN || '',
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -205,7 +205,7 @@ export class GoogleAdsAPI {
               method: 'POST',
               headers: {
                 'Authorization': `Bearer ${accessToken}`,
-                'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN,
+                'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN || '',
                 'Content-Type': 'application/json',
               },
               body: JSON.stringify({
