@@ -1029,7 +1029,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="All Leads"
             value={metrics.leads.total.toLocaleString()}
             icon="fas fa-chart-bar"
-            onClick={() => navigate('/leads')}
+            onClick={() => navigate('/leads?status=all')}
           />
           <StatCard
             title="Deals"
@@ -1039,7 +1039,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           />
           <StatCard
             title="Contacted Leads"
-            value={(recentLeads?.filter((lead: any) => lead.status === 'Contacted' || lead.status === 'Qualified').length || 0).toLocaleString()}
+            value={(recentLeads?.filter((lead: any) => lead.status === 'Contacted').length || 0).toLocaleString()}
             icon="fas fa-phone"
             onClick={() => navigate('/leads?status=Contacted')}
           />
