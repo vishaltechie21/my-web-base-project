@@ -31,6 +31,7 @@ import TataTeleConfig from './pages/integrations/TataTeleConfig'
 import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
+import Activities from './pages/activities/Activities'
 
 export default function App() {
   return (
@@ -122,6 +123,11 @@ export default function App() {
                 <Route path="/calls/:callId" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <CallDetails />
+                  </RoleGuard>
+                } />
+                <Route path="/activities" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
                   </RoleGuard>
                 } />
                 <Route path="/manager/my-team" element={

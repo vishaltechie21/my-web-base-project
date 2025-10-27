@@ -10,6 +10,8 @@ interface MissedCallNotification {
   call_time: string;
   call_id: string;
   lead_name?: string;
+  agent_name?: string;
+  tata_agent_name?: string;
 }
 
 export default function MissedCallNotifications() {
@@ -39,7 +41,9 @@ export default function MissedCallNotifications() {
           caller_number,
           call_start_time,
           smartflo_call_id,
-          leads!left(full_name)
+          tata_agent_name,
+          leads!left(full_name),
+          agent:users!agent_id(name)
         `)
         .eq('organization_id', user?.id)
         .in('call_status', ['missed', 'no_answer'])
@@ -57,7 +61,9 @@ export default function MissedCallNotifications() {
         caller_number: call.caller_number || 'Unknown',
         call_time: call.call_start_time || '',
         call_id: call.smartflo_call_id,
-        lead_name: (call.leads as any)?.full_name
+        lead_name: (call.leads as any)?.full_name,
+        agent_name: (call.agent as any)?.name,
+        tata_agent_name: call.tata_agent_name
       })) || []);
     } catch (err) {
       console.error('Error loading missed calls:', err);
@@ -100,13 +106,21 @@ export default function MissedCallNotifications() {
         <div className="space-y-3">
           {missedCalls.map((call) => (
             <div key={call.id} className="flex items-center justify-between p-3 bg-error-light rounded-lg border border-error-light">
-              <div className="flex items-center">
+              <div className="flex items-center flex-1">
                 <div className="w-10 h-10 bg-error rounded-full flex items-center justify-center mr-3">
                   <i className="fas fa-phone-slash text-white text-sm"></i>
                 </div>
-                <div>
-                  <div className="text-sm font-medium text-error-dark">
-                    {call.lead_name || call.caller_number}
+                <div className="flex-1 mr-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-medium text-error-dark">
+                      {call.lead_name || call.caller_number}
+                    </div>
+                    {(call.agent_name || call.tata_agent_name) && (
+                      <div className="text-xs text-error-dark flex items-center">
+                        <i className="fas fa-user mr-1"></i>
+                        Agent: {call.agent_name || call.tata_agent_name}
+                      </div>
+                    )}
                   </div>
                   <div className="text-xs text-error">
                     {formatDateTime(call.call_time)}
