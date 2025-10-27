@@ -75,12 +75,12 @@ export default function Login() {
           {/* Logo and Header */}
           <div className="mb-10">
             <div className="flex items-center mb-10">
-              <img src="/logo.png" alt="RushClick CRM" className="w-16 h-16 object-contain" />
+              <img src="/logo.png" alt="RushClick CRM" className="w-16 h-16 object-contain mr-2" />
               <span className="text-2xl font-bold text-neutral-900 leading-none"> RushClick CRM</span>
             </div>
             
             <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in</h1>
-            <p className="text-neutral-600 text-lg">to access CRM</p>
+            <p className="text-neutral-600 text-lg">to access RushClick CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
               <div className="w-12 h-1 bg-primary rounded-full"></div>
