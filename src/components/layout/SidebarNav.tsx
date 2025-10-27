@@ -2,12 +2,12 @@ import { NavLink } from 'react-router-dom'
 import { useState } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 
-function NavItem({ to, icon, label, onClick, collapsed }: { to: string; icon: React.ReactNode; label: string; onClick?: () => void; collapsed?: boolean }) {
+function NavItem({ to, icon, label, onClick, collapsed, end }: { to: string; icon: React.ReactNode; label: string; onClick?: () => void; collapsed?: boolean; end?: boolean }) {
   return (
     <NavLink
       to={to}
+      end={end}
       onClick={onClick}
-      end={to === '/organizations'} // Use exact matching for organizations
       className={({ isActive }) =>
         `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 cursor-pointer ${
           isActive 
@@ -61,7 +61,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </button>
         {!collapsed && leadsOpen && (
           <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-            <NavItem to="/leads?status=all" icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
+            {/* Add end prop to View Leads to prevent partial matching */}
+            <NavItem to="/leads?status=all" end icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
             {/* Hide Create Lead for administrators */}
             {profile?.role !== 'administrator' && (
               <NavItem to="/leads/create-leads" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
