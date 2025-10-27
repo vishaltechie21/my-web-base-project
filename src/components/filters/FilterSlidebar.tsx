@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react'
+import { supabase } from '../../../supabase/lib/supabase'
 
 interface FieldFilter {
   id: string
@@ -36,6 +37,9 @@ export default function ZohoStyleFilterPanel({
   activeFilterCount = 0
 }: ZohoStyleFilterPanelProps) {
   const [searchTerm, setSearchTerm] = useState('')
+  const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
+  const [agents, setAgents] = useState<Array<{ id: string, name: string, manager_id: string, manager_name: string }>>([])
+  const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
 
   // Load saved filters on mount
   useEffect(() => {
@@ -50,10 +54,114 @@ export default function ZohoStyleFilterPanel({
     }
   }, [entityType])
 
+  // Fetch organizations for admin users in leads page
+  useEffect(() => {
+    if (userRole === 'administrator' && entityType === 'leads') {
+      const fetchOrganizations = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('users')
+            .select('id, name')
+            .eq('role', 'organization')
+            .order('name')
+          
+          if (!error && data) {
+            setOrganizations(data)
+          }
+        } catch (error) {
+          console.error('Error fetching organizations:', error)
+        }
+      }
+      fetchOrganizations()
+    }
+  }, [userRole, entityType])
+
+  // Fetch agents and managers for organization users in leads page
+  useEffect(() => {
+    if (userRole === 'organization' && entityType === 'leads' && organizationId) {
+      const fetchAgentsAndManagers = async () => {
+        try {
+          // Fetch managers for this organization
+          const { data: managersData, error: managersError } = await supabase
+            .from('users')
+            .select('id, name')
+            .eq('role', 'manager')
+            .eq('organization_id', organizationId)
+            .order('name')
+          
+          if (!managersError && managersData) {
+            setManagers(managersData)
+            
+            // Fetch agents under these managers
+            if (managersData.length > 0) {
+              const managerIds = managersData.map(m => m.id)
+              
+              // Fetch agents with their manager information
+              const { data: agentsData, error: agentsError } = await supabase
+                .from('users')
+                .select('id, name, parent_id')
+                .eq('role', 'agent')
+                .in('parent_id', managerIds)
+                .order('name')
+              
+              if (!agentsError && agentsData) {
+                // Map agents with manager info
+                const agentsWithManager = agentsData.map(agent => {
+                  const manager = managersData.find(m => m.id === agent.parent_id)
+                  return {
+                    id: agent.id,
+                    name: agent.name,
+                    manager_id: agent.parent_id || '',
+                    manager_name: manager?.name || ''
+                  }
+                })
+                setAgents(agentsWithManager)
+              }
+            }
+          }
+        } catch (error) {
+          console.error('Error fetching agents and managers:', error)
+        }
+      }
+      fetchAgentsAndManagers()
+    }
+  }, [userRole, entityType, organizationId])
+
+  // Fetch agents for manager users in leads page
+  useEffect(() => {
+    if (userRole === 'manager' && entityType === 'leads' && userId) {
+      const fetchManagerAgents = async () => {
+        try {
+          // Fetch agents under this manager
+          const { data: agentsData, error: agentsError } = await supabase
+            .from('users')
+            .select('id, name, parent_id')
+            .eq('role', 'agent')
+            .eq('parent_id', userId)
+            .order('name')
+          
+          if (!agentsError && agentsData) {
+            // Map agents for manager
+            const managerAgents = agentsData.map(agent => ({
+              id: agent.id,
+              name: agent.name,
+              manager_id: agent.parent_id || '',
+              manager_name: ''
+            }))
+            setAgents(managerAgents)
+          }
+        } catch (error) {
+          console.error('Error fetching manager agents:', error)
+        }
+      }
+      fetchManagerAgents()
+    }
+  }, [userRole, entityType, userId])
+
   // Field-based filters - relevant to each page
   const getFieldFilters = (): FieldFilter[] => {
     if (entityType === 'leads') {
-      return [
+      const baseFilters: FieldFilter[] = [
         {
           id: 'full_name',
           field: 'full_name',
@@ -129,6 +237,77 @@ export default function ZohoStyleFilterPanel({
           active: false
         }
       ]
+      
+      // Add organization filter for admin users only when organizations are loaded
+      if (userRole === 'administrator' && organizations.length > 0) {
+        const orgFilter: FieldFilter = {
+          id: 'organization_id',
+          field: 'organization_id',
+          label: 'Organization',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: organizations.map(org => org.name),
+          active: false
+        }
+        return [...baseFilters, orgFilter]
+      }
+      
+      // Add Agent and Manager filters for organization users
+      if (userRole === 'organization') {
+        const additionalFilters: FieldFilter[] = []
+        
+        // Add Manager filter if managers are loaded
+        if (managers.length > 0) {
+          const managerFilter: FieldFilter = {
+            id: 'manager_id',
+            field: 'manager_id',
+            label: 'Manager',
+            type: 'multiselect',
+            operator: 'include',
+            value: [],
+            options: managers.map(m => m.name),
+            active: false
+          }
+          additionalFilters.push(managerFilter)
+        }
+        
+        // Add Agent filter if agents are loaded
+        if (agents.length > 0) {
+          const agentFilter: FieldFilter = {
+            id: 'assigned_to',
+            field: 'assigned_to',
+            label: 'Agent',
+            type: 'multiselect',
+            operator: 'include',
+            value: [],
+            options: agents.map(a => a.name),
+            active: false
+          }
+          additionalFilters.push(agentFilter)
+        }
+        
+        if (additionalFilters.length > 0) {
+          return [...baseFilters, ...additionalFilters]
+        }
+      }
+
+      // Add Agent filter for manager users
+      if (userRole === 'manager' && agents.length > 0) {
+        const agentFilter: FieldFilter = {
+          id: 'assigned_to',
+          field: 'assigned_to',
+          label: 'Agent',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.map(a => a.name),
+          active: false
+        }
+        return [...baseFilters, agentFilter]
+      }
+      
+      return baseFilters
     } else if (entityType === 'calls') {
       return [
         {
@@ -185,6 +364,30 @@ export default function ZohoStyleFilterPanel({
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
+  // Update fieldFilters when organizations are loaded for admin
+  useEffect(() => {
+    if (userRole === 'administrator' && entityType === 'leads' && organizations.length > 0) {
+      setFieldFilters(getFieldFilters())
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organizations, userRole, entityType])
+
+  // Update fieldFilters when agents or managers are loaded for organization users
+  useEffect(() => {
+    if (userRole === 'organization' && entityType === 'leads' && (agents.length > 0 || managers.length > 0)) {
+      setFieldFilters(getFieldFilters())
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agents, managers, userRole, entityType])
+
+  // Update fieldFilters when agents are loaded for manager users
+  useEffect(() => {
+    if (userRole === 'manager' && entityType === 'leads' && agents.length > 0) {
+      setFieldFilters(getFieldFilters())
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agents, userRole, entityType])
+
   // Filter search results
   const filteredFieldFilters = fieldFilters.filter(filter =>
     filter.label.toLowerCase().includes(searchTerm.toLowerCase())
@@ -224,8 +427,65 @@ export default function ZohoStyleFilterPanel({
       return f.active && f.value
     })
 
+    // Map organization names to IDs if organization filter is present
+    const filtersWithIds = activeFieldFilters.map(filter => {
+      if (filter.id === 'organization_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+        // Map organization names to IDs
+        const orgIds = filter.value
+          .map(name => {
+            const org = organizations.find(o => o.name === name)
+            return org?.id
+          })
+          .filter(Boolean)
+        
+        return {
+          ...filter,
+          value: orgIds
+        }
+      }
+      
+      // Map manager names to agent IDs for manager filter
+      if (filter.id === 'manager_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+        // Get all agents under the selected managers
+        const selectedManagerIds = filter.value
+          .map(name => {
+            const manager = managers.find(m => m.name === name)
+            return manager?.id
+          })
+          .filter(Boolean) as string[]
+        
+        // Get all agent IDs under these managers
+        const agentIds = agents
+          .filter(agent => selectedManagerIds.includes(agent.manager_id))
+          .map(agent => agent.id)
+        
+        return {
+          ...filter,
+          value: agentIds,
+          field: 'assigned_to' // Change field to assigned_to since we're filtering by agent IDs
+        }
+      }
+      
+      // Map agent names to IDs for agent filter
+      if (filter.id === 'assigned_to' && Array.isArray(filter.value) && filter.value.length > 0) {
+        const agentIds = filter.value
+          .map(name => {
+            const agent = agents.find(a => a.name === name)
+            return agent?.id
+          })
+          .filter(Boolean)
+        
+        return {
+          ...filter,
+          value: agentIds
+        }
+      }
+      
+      return filter
+    })
+
     const filterData = {
-      fieldFilters: activeFieldFilters
+      fieldFilters: filtersWithIds
     }
 
     // Save filters to localStorage

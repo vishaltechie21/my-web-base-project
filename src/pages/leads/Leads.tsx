@@ -398,6 +398,12 @@ export default function Leads() {
                 }
                 return fieldValue === sourceValue
               })
+            } else if (filter.field === 'organization_id') {
+              // Special handling for organization_id filter (supports multiple organization IDs)
+              filterMatch = filter.value.includes(fieldValue)
+            } else if (filter.field === 'assigned_to') {
+              // Special handling for assigned_to filter (supports multiple agent IDs)
+              filterMatch = filter.value.includes(fieldValue)
             } else {
               // For other multiselect fields, check if value is in the selected options
               filterMatch = filter.value.includes(fieldValue)
