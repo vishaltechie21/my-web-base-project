@@ -35,10 +35,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-6 flex flex-col">
       <div>
-        {!collapsed && (
-          <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Main Navigation</div>
-        )}
-        <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
+        <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to="/dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
         </div>
       </div>
@@ -67,11 +64,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             <NavItem to="/leads?status=all" icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
             {/* Hide Create Lead for administrators */}
             {profile?.role !== 'administrator' && (
-              <NavItem to="/leads/create-form" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/leads/create-leads" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
             )}
             {/* Import Leads - Only shown to organizations */}
             {profile?.role === 'organization' && (
               <NavItem to="/leads/import" icon={<i className="fa-solid fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
+            )}
+            {/* Calls - Only shown to organizations, managers, and agents */}
+            {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent') && (
+              <NavItem to="/calls" icon={<i className="fa-solid fa-phone" aria-hidden></i>} label="Calls" onClick={onNavigate} collapsed={collapsed} />
             )}
             {/* Ad Platforms - Only shown to organizations */}
             {profile?.role === 'organization' && (
@@ -79,23 +80,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             )}
             {/* Lead Management - Only shown to organizations */}
             {profile?.role === 'organization' && (
-              <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Source Management" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Lead Rules" onClick={onNavigate} collapsed={collapsed} />
             )}
           </div>
         )}
       </div>
-
-      {/* Calls Section - Only shown to organizations, managers, and agents */}
-      {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent') && (
-        <div>
-          {!collapsed && (
-            <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Communication</div>
-          )}
-          <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
-            <NavItem to="/calls" icon={<i className="fa-solid fa-phone" aria-hidden></i>} label="Call Management" onClick={onNavigate} collapsed={collapsed} />
-          </div>
-        </div>
-      )}
 
       {/* Collapsible Organizations Section - Only shown to administrators */}
       {showOrgSection && (
@@ -130,10 +119,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Organization Management Section - Only shown to organizations */}
       {showTeamSection && (
         <div>
-          {!collapsed && (
-            <div className="px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-3">Organization</div>
-          )}
-          <div className={`mt-2 space-y-2 ${collapsed ? 'items-center' : ''}`}>
+          <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
             <NavItem to="/my-organization" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="Team Management" onClick={onNavigate} collapsed={collapsed} />
           </div>
         </div>

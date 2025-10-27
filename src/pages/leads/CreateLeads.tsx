@@ -1,0 +1,745 @@
+import React, { useMemo, useState } from 'react';
+import { supabase } from '../../../supabase/lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
+import type { Database } from '../../../supabase/types/database.types';
+import { sendNewLeadNotification } from '../../utils/notifications';
+
+type LeadFormState = {
+  id: string;
+  title: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  company: string;
+  street: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  fax: string;
+  phone: string;
+  activityTime: string;
+  dateOfBirth: string;
+  email: string;
+  priority: string;
+  private: boolean;
+  webPage: string;
+  emailOptOut: boolean;
+  salutation: string;
+  leadSource: string;
+  status: string;
+  industry: string;
+  skypeId: string;
+  secondaryEmail: string;
+  twitter: string;
+  mobile: string;
+  website: string;
+};
+
+type FormErrors = Record<string, string>;
+
+type LeadInsert = Database['public']['Tables']['leads']['Insert'];
+
+const defaultState: LeadFormState = {
+  id: '',
+  title: '',
+  firstName: '',
+  lastName: '',
+  fullName: '',
+  company: '',
+  street: '',
+  city: '',
+  state: '',
+  postalCode: '',
+  country: '',
+  fax: '',
+  phone: '',
+  activityTime: '',
+  dateOfBirth: '',
+  email: '',
+  priority: 'Normal',
+  private: false,
+  webPage: '',
+  emailOptOut: false,
+  salutation: '',
+  leadSource: '',
+  status: 'Not Contacted',
+  industry: '',
+  skypeId: '',
+  secondaryEmail: '',
+  twitter: '',
+  mobile: '',
+  website: '',
+};
+
+/**
+ * LeadForm component for creating new leads in the CRM system.
+ * Handles form validation, data submission, and error states.
+ */
+const LeadForm: React.FC = () => {
+  const [form, setForm] = useState<LeadFormState>(defaultState);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { data: me, loading: profileLoading } = useProfile();
+
+  const leadSourceOptions = useMemo(
+    () => [
+      'Manual Entry',
+      'Cold Call',
+      'Employee Referral',
+      'External Referral',
+      'Partner',
+      'Web Research',
+    ],
+    []
+  );
+
+  const leadStatusOptions = useMemo(
+    () => [
+      'Not Contacted',
+      'Attempted to Contact',
+      'Contacted',
+      'Qualified',
+      'Unqualified',
+      'Junk Lead',
+      'Lost Lead',
+    ],
+    []
+  );
+
+  const industryOptions = useMemo(
+    () => [
+      '',
+      'Apparel',
+      'Banking',
+      'Biotechnology',
+      'Consulting',
+      'Education',
+      'Electronics',
+      'Energy',
+      'Engineering',
+      'Entertainment',
+      'Finance',
+      'Food & Beverage',
+      'Government',
+      'Healthcare',
+      'Hospitality',
+      'Insurance',
+      'Legal',
+      'Manufacturing',
+      'Media',
+      'Not For Profit',
+      'Recreation',
+      'Retail',
+      'Shipping',
+      'Technology',
+      'Telecommunications',
+      'Transportation',
+      'Utilities',
+      'Other',
+    ],
+    []
+  );
+
+  const priorityOptions = useMemo(
+    () => ['Normal', 'High', 'Urgent'],
+    []
+  );
+
+  const currencyOptions = useMemo(
+    () => ['USD', 'EUR', 'GBP', 'AUD', 'INR', 'CAD', 'JPY', 'CNY'],
+    []
+  );
+
+  /**
+   * Updates a specific form field value
+   * @param key - The field key to update
+   * @param value - The new value for the field
+   */
+  const updateField = (key: keyof LeadFormState, value: string): void => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  /**
+   * Validates the form data and sets error messages
+   * @returns true if form is valid, false otherwise
+   */
+  const validate = (): boolean => {
+    const newErrors: FormErrors = {};
+
+    if (!form.company.trim()) {
+      newErrors.company = 'Company is required';
+    }
+
+    if (!form.lastName.trim()) {
+      newErrors.lastName = 'Last name is required';
+    }
+
+    // Require Lead Source to be selected
+    if (!form.leadSource.trim()) {
+      newErrors.leadSource = 'Lead Source is required';
+    }
+
+    // Require at least one of email or phone
+    if (!form.email.trim() && !form.phone.trim()) {
+      newErrors.email = 'Provide email or phone';
+      newErrors.phone = 'Provide email or phone';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  /**
+   * Resets the form to default state and clears all errors
+   */
+  const handleFormReset = (): void => {
+    setForm(defaultState);
+    setErrors({});
+  };
+
+  /**
+   * Handles form submission with proper error handling and early returns
+   * @param e - Form submission event
+   */
+  const handleSubmit = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault();
+
+    if (!validate()) {
+      return;
+    }
+
+    // Early return if user context is missing
+    if (!me?.id) {
+      setErrors({
+        company: 'Please log in to create leads. Your session may have expired.'
+      });
+      return;
+    }
+
+    // For administrators, organization_id can be null
+    // For other roles, organization_id is required
+    if (me.role !== 'administrator' && !me.organization_id) {
+      setErrors({
+        company: 'Your account is not associated with an organization. Please contact your administrator.'
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrors({});
+
+    const payload: LeadInsert = {
+      id: form.id || `zcrm_${Date.now()}`,
+      title: form.title || null,
+      first_name: form.firstName || null,
+      last_name: form.lastName,
+      full_name: form.fullName || `${form.firstName} ${form.lastName}`.trim(),
+      company: form.company,
+      street: form.street || null,
+      city: form.city || null,
+      state: form.state || null,
+      postal_code: form.postalCode || null,
+      country: form.country || null,
+      fax: form.fax || null,
+      phone: form.phone || null,
+      activity_time: form.activityTime || null,
+      date_of_birth: form.dateOfBirth || null,
+      email: form.email || null,
+      priority: (form.priority as Database['public']['Enums']['crm_lead_priority']) || 'Normal',
+      private: form.private,
+      web_page: form.webPage || null,
+      email_opt_out: form.emailOptOut,
+      salutation: form.salutation || null,
+      lead_source: form.leadSource || null,
+      status: form.status || 'Not Contacted',
+      industry: form.industry || null,
+      skype_id: form.skypeId || null,
+      secondary_email: form.secondaryEmail || null,
+      twitter: form.twitter || null,
+      mobile: form.mobile || null,
+      website: form.website || null,
+      organization_id: me?.role === 'organization' ? me.id : me?.organization_id || null,
+      assigned_to: null,
+    };
+
+    try {
+      const { data: insertedLead, error } = await supabase.from('leads').insert(payload).select().single();
+
+      if (error) {
+        setErrors({ company: error.message });
+        return;
+      }
+
+      // Send notification for new lead creation
+      if (insertedLead && me) {
+        const organizationId = me.role === 'organization' ? me.id : me.organization_id;
+        if (organizationId) {
+          const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
+
+          await sendNewLeadNotification({
+            leadId: insertedLead.id,
+            leadName: leadName,
+            leadSource: insertedLead.lead_source || 'Manual Entry',
+            organizationId: organizationId,
+            organizationName: me.role === 'organization' ? me.name : undefined,
+            leadEmail: insertedLead.email,
+            leadPhone: insertedLead.phone,
+            leadCompany: insertedLead.company,
+            createdByUserId: me.id,
+            createdByUserName: me.name
+          });
+        }
+      }
+
+      // Success: reset form and clear errors
+      setForm(defaultState);
+      setErrors({});
+    } catch (error) {
+      // Handle unexpected errors
+      const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred';
+      setErrors({ company: errorMessage });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="bg-neutral-50">
+      <div className="mx-auto w-full max-w-7xl">
+        {/* Header */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-user-plus text-white text-xl"></i>
+              </div>
+              <div>
+                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Create Lead</h1>
+                <p className="text-neutral-600 text-lg">Add a new lead to your CRM system</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      <div>
+        <form
+          id="lead-form"
+          onSubmit={handleSubmit}
+          className="bg-white rounded-2xl shadow-lg border border-neutral-200"
+          aria-labelledby="form-title"
+          noValidate
+        >
+          <div className="px-8 py-5 border-b border-neutral-200 bg-neutral-50">
+            <h2 id="form-title" className="text-lg font-bold text-neutral-900 flex items-center">
+              <i className="fas fa-address-card text-primary mr-3"></i>
+              Lead Information
+            </h2>
+            <p className="text-sm text-neutral-600 mt-1 ml-8">Basic details about the lead</p>
+          </div>
+
+          <div className="px-8 py-6">
+
+            {/* Basic Information Section */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+              <div>
+                <label htmlFor="lead-id" className="block text-sm font-medium text-neutral-700">
+                  ID
+                </label>
+                <input
+                  id="lead-id"
+                  type="text"
+                  value={form.id}
+                  onChange={(e) => updateField('id', e.target.value)}
+                  placeholder="Auto-generated if empty"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  aria-describedby="lead-id-help"
+                />
+                <p id="lead-id-help" className="sr-only">
+                  Leave empty to auto-generate a unique ID
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Title</label>
+                <input
+                  type="text"
+                  value={form.title}
+                  onChange={(e) => updateField('title', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="company" className="block text-sm font-medium text-neutral-700">
+                  Company<span className="text-error" aria-label="required"> *</span>
+                </label>
+                <input
+                  id="company"
+                  type="text"
+                  value={form.company}
+                  onChange={(e) => updateField('company', e.target.value)}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.company ? 'border-error focus:ring-error/20' : ''}`}
+                  aria-invalid={!!errors.company}
+                  aria-describedby={errors.company ? 'company-error' : undefined}
+                  required
+                />
+                {errors.company && (
+                  <p id="company-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.company}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-4 gap-2">
+                <div className="col-span-1">
+                  <label className="block text-sm font-medium text-neutral-700">Salutation</label>
+                  <select
+                    value={form.salutation}
+                    onChange={(e) => updateField('salutation', e.target.value)}
+                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  >
+                    <option value=""></option>
+                    <option>Mr.</option>
+                    <option>Ms.</option>
+                    <option>Mrs.</option>
+                    <option>Dr.</option>
+                  </select>
+                </div>
+                <div className="col-span-3">
+                  <label className="block text-sm font-medium text-neutral-700">First Name</label>
+                  <input
+                    type="text"
+                    value={form.firstName}
+                    onChange={(e) => updateField('firstName', e.target.value)}
+                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Last Name<span className="text-error"> *</span></label>
+                <input
+                  type="text"
+                  value={form.lastName}
+                  onChange={(e) => updateField('lastName', e.target.value)}
+                  className={`mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error ${errors.lastName ? 'border-error' : ''}`}
+                />
+                {errors.lastName && <p className="text-xs text-error mt-1">{errors.lastName}</p>}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Full Name</label>
+                <input
+                  type="text"
+                  value={form.fullName}
+                  onChange={(e) => updateField('fullName', e.target.value)}
+                  placeholder="Auto-generated from first + last name"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Contact Information Section */}
+            <div className="my-6 border-t border-neutral-200"></div>
+            <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-phone text-primary mr-2"></i>
+              Contact Information
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Email<span className="text-error"> *</span></label>
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => updateField('email', e.target.value)}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.email ? 'border-error focus:ring-error/20' : ''}`}
+                />
+                {errors.email && <p className="text-xs text-error mt-1">{errors.email}</p>}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Phone<span className="text-error"> *</span></label>
+                <input
+                  type="tel"
+                  value={form.phone}
+                  onChange={(e) => updateField('phone', e.target.value)}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.phone ? 'border-error focus:ring-error/20' : ''}`}
+                />
+                {errors.phone && <p className="text-xs text-error mt-1">{errors.phone}</p>}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Mobile</label>
+                <input
+                  type="tel"
+                  value={form.mobile}
+                  onChange={(e) => updateField('mobile', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Fax</label>
+                <input
+                  type="tel"
+                  value={form.fax}
+                  onChange={(e) => updateField('fax', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Website</label>
+                <input
+                  type="url"
+                  value={form.website}
+                  onChange={(e) => updateField('website', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Web Page</label>
+                <input
+                  type="url"
+                  value={form.webPage}
+                  onChange={(e) => updateField('webPage', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Secondary Email</label>
+                <input
+                  type="email"
+                  value={form.secondaryEmail}
+                  onChange={(e) => updateField('secondaryEmail', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Skype ID</label>
+                <input
+                  type="text"
+                  value={form.skypeId}
+                  onChange={(e) => updateField('skypeId', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Twitter</label>
+                <input
+                  type="text"
+                  value={form.twitter}
+                  onChange={(e) => updateField('twitter', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Address Information Section */}
+            <div className="my-6 border-t border-neutral-200"></div>
+            <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-map-marker-alt text-primary mr-2"></i>
+              Address Information
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+              <div className="md:col-span-2 lg:col-span-3">
+                <label className="block text-sm font-medium text-neutral-700">Street</label>
+                <input
+                  type="text"
+                  value={form.street}
+                  onChange={(e) => updateField('street', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">City</label>
+                <input
+                  type="text"
+                  value={form.city}
+                  onChange={(e) => updateField('city', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">State</label>
+                <input
+                  type="text"
+                  value={form.state}
+                  onChange={(e) => updateField('state', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Postal Code</label>
+                <input
+                  type="text"
+                  value={form.postalCode}
+                  onChange={(e) => updateField('postalCode', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Country</label>
+                <input
+                  type="text"
+                  value={form.country}
+                  onChange={(e) => updateField('country', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Business Information Section */}
+            <div className="my-6 border-t border-neutral-200"></div>
+            <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-briefcase text-primary mr-2"></i>
+              Business Information
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Lead Source *</label>
+                <select
+                  value={form.leadSource}
+                  onChange={(e) => updateField('leadSource', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                >
+                  {leadSourceOptions.map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+                {errors.leadSource && (
+                  <p className="mt-1 text-sm text-error">{errors.leadSource}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Status</label>
+                <select
+                  value={form.status}
+                  onChange={(e) => updateField('status', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                >
+                  {leadStatusOptions.map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Industry</label>
+                <select
+                  value={form.industry}
+                  onChange={(e) => updateField('industry', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                >
+                  {industryOptions.map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Priority</label>
+                <select
+                  value={form.priority}
+                  onChange={(e) => updateField('priority', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                >
+                  {priorityOptions.map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Additional Information Section */}
+            <div className="my-6 border-t border-neutral-200"></div>
+            <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-info-circle text-primary mr-2"></i>
+              Additional Information
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Activity Time</label>
+                <input
+                  type="datetime-local"
+                  value={form.activityTime}
+                  onChange={(e) => updateField('activityTime', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700">Date of Birth</label>
+                <input
+                  type="date"
+                  value={form.dateOfBirth}
+                  onChange={(e) => updateField('dateOfBirth', e.target.value)}
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                />
+              </div>
+
+              <div className="flex items-center space-x-4">
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    id="private"
+                    checked={form.private}
+                    onChange={(e) => setForm(prev => ({ ...prev, private: e.target.checked }))}
+                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded"
+                  />
+                  <label htmlFor="private" className="ml-2 block text-sm text-neutral-900">
+                    Private
+                  </label>
+                </div>
+
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    id="emailOptOut"
+                    checked={form.emailOptOut}
+                    onChange={(e) => setForm(prev => ({ ...prev, emailOptOut: e.target.checked }))}
+                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded"
+                  />
+                  <label htmlFor="emailOptOut" className="ml-2 block text-sm text-neutral-900">
+                    Email Opt Out
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center gap-3">
+              <button
+                type="submit"
+                disabled={isSubmitting || profileLoading}
+                className="bg-error text-white px-4 py-2 rounded hover:bg-error-dark transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSubmitting ? 'Saving...' : 'Save Lead'}
+              </button>
+              <button
+                type="button"
+                onClick={handleFormReset}
+                disabled={isSubmitting}
+                className="px-4 py-2 rounded border bg-white hover:bg-neutral-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+      </div>
+    </div>
+  );
+};
+
+export default LeadForm;

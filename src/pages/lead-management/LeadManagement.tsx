@@ -144,8 +144,8 @@ export default function LeadManagement() {
               <i className="fas fa-sitemap text-lg sm:text-2xl text-white"></i>
             </div>
             <div className="flex-1 min-w-0">
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">Lead Management</h1>
-              <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage assignment rules for automatic lead distribution</p>
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">Lead Rules</h1>
+              <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage lead rules for automatic lead distribution</p>
             </div>
           </div>
           <div className="flex items-center space-x-2 sm:space-x-3">
