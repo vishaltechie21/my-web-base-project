@@ -32,6 +32,9 @@ import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import Activities from './pages/activities/Activities'
+import PrivacyPolicy from './pages/auth/PrivacyPolicy'
+import TermsOfService from './pages/auth/TermsOfService'
+import Support from './pages/auth/Support'
 
 export default function App() {
   return (
@@ -42,6 +45,9 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/support" element={<Support />} />
               <Route
                 element={
                   <ProtectedRoute>

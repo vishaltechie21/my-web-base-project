@@ -130,6 +130,53 @@ styling_guidelines:
     - **FORBIDDEN**: Direct hex colors, RGB/RGBA values, or Tailwind color numbers (e.g., `blue-500`, `red-600`).
     - **PRIORITY**: When writing any new code, first check `src/index.css` for available theme variables before using any color.
 
+  page_layout_consistency:
+    - **MANDATORY**: When creating or editing any page, ensure consistent layout, spacing, and typography across the entire CRM.
+    - **PAGE HEADER STANDARDS** (from Dashboard.tsx):
+      - Main heading (H1): Use `text-4xl font-bold text-neutral-800 mb-2` (exact pattern from Dashboard)
+      - Subheading/description: Use `text-neutral-600 text-lg` (exact pattern from Dashboard)
+      - Page container: Use `mx-auto w-full max-w-7xl` for outer container (exact pattern from Dashboard)
+      - Header section: Use `mb-8` for spacing below header (exact pattern from Dashboard)
+    - **SECTION STANDARDS** (from Dashboard.tsx):
+      - Section heading (H2): Use `text-lg font-semibold text-neutral-900` with icon: `text-lg font-semibold text-neutral-900 flex items-center` (exact pattern from Dashboard)
+      - Section icon: Use `w-5 h-5 mr-2 text-neutral-600` for SVG icons in section headers
+      - Section container: Use `bg-background-secondary p-6 rounded-lg shadow-lg border` for card sections
+      - Section spacing: Use `mb-6` between content within sections
+      - Section main spacing: Use `mb-8` between major page sections
+    - **TYPOGRAPHY CONSISTENCY**:
+      - All page headings (H1) must use: `text-4xl font-bold text-neutral-800 mb-2`
+      - All subheadings must use: `text-neutral-600 text-lg`
+      - All section headings (H2) must use: `text-lg font-semibold text-neutral-900`
+      - Always check existing pages (Dashboard, Leads, etc.) before adding new styling
+    - **SPACING CONSISTENCY** (from Dashboard.tsx):
+      - Major sections: Use `mb-8` for spacing between major page sections
+      - Content sections: Use `mb-6` for spacing within sections
+      - Cards padding: Use `p-6` for card sections
+      - Grid gaps: Use `gap-6` for grid layouts
+    - **RESPONSIVE CONSISTENCY**:
+      - Mobile-first approach: Start with mobile sizes, then add larger breakpoints
+      - Use consistent breakpoints: `sm:`, `md:`, `lg:`, `xl:` as used in Dashboard
+      - Grid patterns: Follow Dashboard patterns like `grid-cols-1 gap-6 lg:grid-cols-3`
+    - **LAYOUT PATTERN** (from Dashboard.tsx):
+      - Outer container: `mx-auto w-full max-w-7xl` (exact from Dashboard)
+      - Header section: Flex layout with icon (12x12) + title block, `mb-8` spacing
+      - Icon container: `w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg`
+      - Content cards: `bg-background-secondary p-6 rounded-lg shadow-lg border`
+    - **BEFORE CREATING/EDITING ANY PAGE**:
+      - Check existing pages for current styling patterns
+      - Match heading sizes, fonts, and weights exactly from Dashboard
+      - Match spacing (margins, padding) exactly from Dashboard
+      - Match card/panel styling exactly from Dashboard
+      - Use semantic search to find similar pages and match their layout
+    - **REFERENCE PAGE**: Use `src/pages/dashboard/Dashboard.tsx` as the standard reference for all page layouts
+    - **FORBIDDEN**:
+      - Creating custom heading sizes without checking Dashboard first
+      - Using different padding/margin values without justification
+      - Mixing layout patterns across pages
+      - Using inline styles for spacing
+      - Deviating from Dashboard typography and spacing patterns
+    - **ENFORCEMENT**: The goal is for users to feel they are navigating the same CRM with a unified visual experience across all pages. Always match Dashboard.tsx patterns exactly.
+
 dev_tools:
   eslint:
     - Fix all errors/warnings; enable React/TS/a11y plugins.
