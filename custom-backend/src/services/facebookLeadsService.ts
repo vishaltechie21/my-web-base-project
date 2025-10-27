@@ -8,16 +8,18 @@ export class FacebookLeadsService {
   private organizationId: string | null = null;
   
   // Form IDs and names - will be loaded dynamically from meta_forms table
-  private forms: Array<{ id: string; name: string }> = [];
+  private forms: Array<{ id: string; name: string; platform?: string }> = [];
   
   // Keep formIds array for backward compatibility
   private formIds: string[] = this.forms.map(form => form.id);
   
   public isRunning: boolean = false;
   private timerInterval: NodeJS.Timeout | null = null;
+  private pollingInterval: NodeJS.Timeout | null = null; // Auto-polling every 2 seconds
   private startTime: Date | null = null;
   private countdown: number = 180; // 3 minutes in seconds
   private io: any = null; // Socket.IO instance
+  public autoPolling: boolean = false; // Enable/disable auto-polling
 
   // Set Socket.IO instance for real-time updates
   setSocketIO(io: any): void {
@@ -30,11 +32,50 @@ export class FacebookLeadsService {
     this.organizationId = organizationId;
     await this.loadConfiguration();
     await this.loadForms();
+    
+    // If no forms exist, try to fetch them from Meta API
+    if (this.forms.length === 0 && this.currentConfig) {
+      console.log('⚠️  No forms found in database. Attempting to fetch from Meta API...');
+      try {
+        const { MetaFormsService } = await import('./metaFormsService.js');
+        const result = await MetaFormsService.fetchAndSaveActiveFormsFromMeta(
+          organizationId,
+          this.currentConfig.id,
+          this.currentConfig.page_id.trim(), // Trim whitespace
+          this.currentConfig.page_token,
+          (this.currentConfig.platform as 'facebook' | 'instagram') || 'facebook'
+        );
+        
+        if (result.fetched > 0) {
+          console.log(`✅ Fetched ${result.fetched} forms from Meta API`);
+          
+          // Map fetched forms to our in-memory format
+          this.forms = result.forms.map(form => ({
+            id: form.form_id,
+            name: form.form_name
+          }));
+          
+          this.formIds = this.forms.map(form => form.id);
+          
+          console.log(`📊 Loaded ${this.forms.length} forms in memory:`);
+          this.forms.forEach((form, index) => {
+            console.log(`   ${index + 1}. ${form.name} (ID: ${form.id})`);
+          });
+        } else {
+          console.log('⚠️  No active forms found on Meta API');
+        }
+      } catch (error) {
+        console.error('❌ Error fetching forms from Meta API:', error);
+      }
+    }
+    
     console.log(`✅ Meta service initialized with ${this.forms.length} active forms`);
-    console.log('📊 Active Forms List:');
-    this.forms.forEach((form, index) => {
-      console.log(`   ${index + 1}. ${form.name} - ID: ${form.id}`);
-    });
+    if (this.forms.length > 0) {
+      console.log('📊 Active Forms List:');
+      this.forms.forEach((form, index) => {
+        console.log(`   ${index + 1}. ${form.name} - ID: ${form.id}`);
+      });
+    }
     console.log('');
   }
 
@@ -73,7 +114,9 @@ export class FacebookLeadsService {
         .eq('status', 'active');
 
       if (error) {
-        console.error('❌ Error loading forms from database:', error);
+        // If table doesn't exist or error occurred, just return empty
+        // Forms will be loaded via API fetch in setOrganization
+        console.log('ℹ️  meta_forms table not available, will fetch from Meta API');
         this.forms = [];
         this.formIds = [];
         return;
@@ -212,6 +255,50 @@ export class FacebookLeadsService {
     });
   }
 
+  // Start auto-polling every 2 seconds
+  startAutoPolling(): void {
+    if (this.autoPolling) {
+      console.log('⚠️ Auto-polling already running');
+      return;
+    }
+
+    this.autoPolling = true;
+    console.log('🔄 Starting auto-polling (every 2 seconds)');
+    
+    // Emit auto-polling started event
+    this.emitUpdate('auto-polling-started', {
+      message: 'Auto-polling started (every 2 seconds)',
+      status: this.getStatus()
+    });
+
+    // Run immediately first
+    this.fetchAllLeads();
+
+    // Then run every 2 seconds
+    this.pollingInterval = setInterval(async () => {
+      if (this.autoPolling) {
+        console.log(`\n[${new Date().toLocaleTimeString()}] 🔄 Auto-polling...`);
+        await this.fetchAllLeads();
+      }
+    }, 2000); // 2 seconds
+  }
+
+  // Stop auto-polling
+  stopAutoPolling(): void {
+    if (this.pollingInterval) {
+      clearInterval(this.pollingInterval);
+      this.pollingInterval = null;
+    }
+    this.autoPolling = false;
+    console.log('🛑 Auto-polling stopped');
+    
+    // Emit auto-polling stopped event
+    this.emitUpdate('auto-polling-stopped', {
+      message: 'Auto-polling stopped',
+      status: this.getStatus()
+    });
+  }
+
   // Get form details from in-memory forms and config
   private async getFormDetails(formId: string): Promise<{ platform: string; form_name: string } | null> {
     try {
@@ -314,14 +401,17 @@ export class FacebookLeadsService {
   // formId = leadgen ID (from active forms)
   async fetchLeadsFromForm(formId: string): Promise<any> {
     try {
-      // Use leadgen ID to fetch leads: /{leadgen_id}/leads
-      const url = `${this.baseUrl}/${formId}/leads`;
+      // Get page ID for the API call
+      const pageId = this.getPageId();
+      
+      // Use page ID to fetch leads: /{page_id}/leads
+      const url = `${this.baseUrl}/${pageId}/leads`;
       const params = {
-        fields: 'created_time,field_data',
+        fields: 'created_time,id,ad_id,form_id,form,field_data,custom_disclaimer_responses,tracking_parameters,platform',
         access_token: this.getPageAccessToken()
       };
 
-      console.log(`\n📡 Fetching leads using Leadgen ID: ${formId}`);
+      console.log(`\n📡 Fetching leads using Page ID: ${pageId} for Form: ${formId}`);
       console.log('🔗 URL:', url);
 
       // Emit form fetching started event
@@ -553,11 +643,19 @@ export class FacebookLeadsService {
     const elapsed = this.startTime ? Math.floor((now.getTime() - this.startTime.getTime()) / 1000) : 0;
     const remaining = this.countdown;
 
+    // Mask page token for security (show first 10 and last 5 characters)
+    const pageToken = this.currentConfig?.page_token;
+    const maskedPageToken = pageToken 
+      ? `${pageToken.substring(0, 10)}...${pageToken.substring(pageToken.length - 5)}` 
+      : null;
+
     return {
       isRunning: this.isRunning,
+      autoPolling: this.autoPolling,
       organizationId: this.organizationId,
       hasConfig: !!this.currentConfig,
       pageId: this.currentConfig?.page_id || null,
+      pageToken: maskedPageToken,
       formIds: this.formIds,
       forms: this.forms,
       hasAccessToken: !!this.currentConfig?.page_token,

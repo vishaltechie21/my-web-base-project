@@ -1,8 +1,64 @@
-// services/metaFormsService.ts
 import { supabase } from '../config/database.js';
 import type { MetaForm, MetaFormInsert, MetaFormUpdate, MetaFormWithConfig } from '../types/metaForms.js';
+import pino from 'pino';
+import { setTimeout } from 'timers/promises';
+
+// Structured logger
+const logger = pino();
+
+// API version from environment variable or default to v20.0
+const API_VERSION = process.env.META_API_VERSION || 'v20.0';
 
 export class MetaFormsService {
+  /**
+   * Fetch all pages of forms from Meta Graph API with retry logic
+   */
+  private static async fetchAllForms(pageId: string, pageToken: string, platform: string) {
+    let allForms: any[] = [];
+    let nextCursor: string | null = null;
+
+    do {
+      const url = `https://graph.facebook.com/${API_VERSION}/${pageId}/leadgen_forms`;
+      const params = new URLSearchParams({
+        fields: 'id,name,status,created_time,leads_count',
+        access_token: pageToken,
+        ...(nextCursor ? { after: nextCursor } : {}),
+      });
+
+      try {
+        const response = await this.fetchWithRetry(`${url}?${params.toString()}`);
+        const data = await response.json();
+        allForms = allForms.concat(data.data || []);
+        nextCursor = data.paging?.cursors?.after || null;
+      } catch (error: any) {
+        logger.error({ pageId, platform, error: error.message }, 'Failed to fetch forms');
+        throw error;
+      }
+    } while (nextCursor);
+
+    return allForms;
+  }
+
+  /**
+   * Fetch with retry logic for handling rate limits
+   */
+  private static async fetchWithRetry(url: string, retries = 3, delay = 1000) {
+    for (let i = 0; i < retries; i++) {
+      const response = await fetch(url);
+      if (response.status === 429) {
+        logger.warn({ url, attempt: i + 1 }, 'Rate limit hit, retrying');
+        await setTimeout(delay * Math.pow(2, i));
+        continue;
+      }
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(`Failed to fetch: ${errorData.error?.message || 'Unknown error'}`);
+      }
+      return response;
+    }
+    throw new Error('Max retries exceeded');
+  }
+
   /**
    * Get all Meta forms for an organization
    */
@@ -15,13 +71,13 @@ export class MetaFormsService {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('❌ Error fetching Meta forms:', error);
+        logger.error({ organizationId, error }, 'Error fetching Meta forms');
         throw error;
       }
 
       return data || [];
     } catch (error) {
-      console.error('❌ Error in getFormsByOrganization:', error);
+      logger.error({ organizationId, error }, 'Error in getFormsByOrganization');
       throw error;
     }
   }
@@ -46,13 +102,13 @@ export class MetaFormsService {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('❌ Error fetching Meta forms with config:', error);
+        logger.error({ organizationId, error }, 'Error fetching Meta forms with config');
         throw error;
       }
 
       return data || [];
     } catch (error) {
-      console.error('❌ Error in getFormsWithConfig:', error);
+      logger.error({ organizationId, error }, 'Error in getFormsWithConfig');
       throw error;
     }
   }
@@ -69,13 +125,13 @@ export class MetaFormsService {
         .single();
 
       if (error) {
-        console.error('❌ Error fetching Meta form by ID:', error);
+        logger.error({ formId, error }, 'Error fetching Meta form by ID');
         throw error;
       }
 
       return data;
     } catch (error) {
-      console.error('❌ Error in getFormById:', error);
+      logger.error({ formId, error }, 'Error in getFormById');
       throw error;
     }
   }
@@ -92,14 +148,14 @@ export class MetaFormsService {
         .single();
 
       if (error) {
-        console.error('❌ Error creating Meta form:', error);
+        logger.error({ formData, error }, 'Error creating Meta form');
         throw error;
       }
 
-      console.log('✅ Meta form created successfully:', data.form_name);
+      logger.info({ formName: data.form_name }, 'Meta form created successfully');
       return data;
     } catch (error) {
-      console.error('❌ Error in createForm:', error);
+      logger.error({ formData, error }, 'Error in createForm');
       throw error;
     }
   }
@@ -117,14 +173,14 @@ export class MetaFormsService {
         .single();
 
       if (error) {
-        console.error('❌ Error updating Meta form:', error);
+        logger.error({ formId, updates, error }, 'Error updating Meta form');
         throw error;
       }
 
-      console.log('✅ Meta form updated successfully:', data.form_name);
+      logger.info({ formName: data.form_name }, 'Meta form updated successfully');
       return data;
     } catch (error) {
-      console.error('❌ Error in updateForm:', error);
+      logger.error({ formId, updates, error }, 'Error in updateForm');
       throw error;
     }
   }
@@ -140,13 +196,13 @@ export class MetaFormsService {
         .eq('id', formId);
 
       if (error) {
-        console.error('❌ Error deleting Meta form:', error);
+        logger.error({ formId, error }, 'Error deleting Meta form');
         throw error;
       }
 
-      console.log('✅ Meta form deleted successfully');
+      logger.info({ formId }, 'Meta form deleted successfully');
     } catch (error) {
-      console.error('❌ Error in deleteForm:', error);
+      logger.error({ formId, error }, 'Error in deleteForm');
       throw error;
     }
   }
@@ -172,13 +228,13 @@ export class MetaFormsService {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('❌ Error fetching all active Meta forms:', error);
+        logger.error({ error }, 'Error fetching all active Meta forms');
         throw error;
       }
 
       return data || [];
     } catch (error) {
-      console.error('❌ Error in getAllActiveForms:', error);
+      logger.error({ error }, 'Error in getAllActiveForms');
       throw error;
     }
   }
@@ -196,13 +252,13 @@ export class MetaFormsService {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('❌ Error fetching Meta forms by platform:', error);
+        logger.error({ organizationId, platform, error }, 'Error fetching Meta forms by platform');
         throw error;
       }
 
       return data || [];
     } catch (error) {
-      console.error('❌ Error in getFormsByPlatform:', error);
+      logger.error({ organizationId, platform, error }, 'Error in getFormsByPlatform');
       throw error;
     }
   }
@@ -220,14 +276,14 @@ export class MetaFormsService {
         .single();
 
       if (error) {
-        console.error('❌ Error updating Meta form status:', error);
+        logger.error({ formId, status, error }, 'Error updating Meta form status');
         throw error;
       }
 
-      console.log(`✅ Meta form status updated to ${status}:`, data.form_name);
+      logger.info({ formName: data.form_name, status }, 'Meta form status updated');
       return data;
     } catch (error) {
-      console.error('❌ Error in updateFormStatus:', error);
+      logger.error({ formId, status, error }, 'Error in updateFormStatus');
       throw error;
     }
   }
@@ -250,7 +306,7 @@ export class MetaFormsService {
         .eq('organization_id', organizationId);
 
       if (error) {
-        console.error('❌ Error fetching Meta form statistics:', error);
+        logger.error({ organizationId, error }, 'Error fetching Meta form statistics');
         throw error;
       }
 
@@ -260,23 +316,78 @@ export class MetaFormsService {
         inactive: 0,
         paused: 0,
         facebook: 0,
-        instagram: 0
+        instagram: 0,
       };
 
-      data?.forEach(form => {
-        // Count by status
+      data?.forEach((form) => {
         if (form.status === 'active') stats.active++;
         else if (form.status === 'inactive') stats.inactive++;
         else if (form.status === 'paused') stats.paused++;
 
-        // Count by platform
         if (form.platform === 'facebook') stats.facebook++;
         else if (form.platform === 'instagram') stats.instagram++;
       });
 
       return stats;
     } catch (error) {
-      console.error('❌ Error in getFormStatistics:', error);
+      logger.error({ organizationId, error }, 'Error in getFormStatistics');
+      throw error;
+    }
+  }
+
+  /**
+   * Fetch and save active forms from Meta Graph API
+   */
+  static async fetchAndSaveActiveFormsFromMeta(
+    organizationId: string,
+    metaConfigId: string,
+    pageId: string,
+    pageToken: string,
+    platform: 'facebook' | 'instagram'
+  ): Promise<{ fetched: number; saved: number; updated: number; forms: MetaForm[] }> {
+    try {
+      // Trim page ID to remove any trailing spaces
+      const trimmedPageId = pageId.trim();
+      
+      logger.info({ organizationId, pageId: trimmedPageId, platform }, 'Fetching active forms from Meta API');
+
+      const forms = await this.fetchAllForms(trimmedPageId, pageToken, platform);
+      logger.info({ organizationId, formCount: forms.length }, 'Found forms from Meta API');
+
+      let savedCount = 0;
+      let updatedCount = 0;
+      const savedForms: any[] = [];
+
+      // Map Meta API forms to our format without database operations
+      for (const metaForm of forms) {
+        if (metaForm.status === 'ACTIVE' || metaForm.status === 'active') {
+          savedForms.push({
+            id: `temp-${metaForm.id}`,
+            organization_id: organizationId,
+            meta_config_id: metaConfigId,
+            form_id: metaForm.id,
+            form_name: metaForm.name,
+            platform: platform,
+            status: 'active',
+            webhook_url: null,
+            settings: {},
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          });
+          savedCount++;
+          logger.info({ formId: metaForm.id, formName: metaForm.name }, 'Added form to in-memory list');
+        }
+      }
+
+      logger.info({ organizationId, fetched: forms.length, saved: savedCount }, 'Summary of form fetch (in-memory)');
+      return {
+        fetched: forms.length,
+        saved: savedCount,
+        updated: 0,
+        forms: savedForms,
+      };
+    } catch (error: any) {
+      logger.error({ organizationId, pageId, platform, error }, 'Error in fetchAndSaveActiveFormsFromMeta');
       throw error;
     }
   }

@@ -140,19 +140,19 @@ app.post('/api/meta/set-organization', async (req, res) => {
       });
     }
 
-    // Set organization for both services
+    // Set organization for leads service only (scheduler disabled)
     await facebookLeads.setOrganization(organization_id);
-    await facebookScheduler.setOrganization(organization_id);
+    // await facebookScheduler.setOrganization(organization_id);  // Scheduler disabled
 
     console.log('✅ Meta configuration completed');
     console.log('='.repeat(80) + '\n');
-
+    
     return res.json({
       success: true,
       message: `Meta configuration loaded for organization ${organization_id}`,
-      leadsStatus: facebookLeads.getStatus(),
-      schedulerStatus: facebookScheduler.getStatus()
-    });
+      leadsStatus: facebookLeads.getStatus()
+      // schedulerStatus: facebookScheduler.getStatus()  // Scheduler disabled
+    } as any);
   } catch (error) {
     console.error('❌ Error setting organization:', error);
     return res.status(500).json({
@@ -234,31 +234,31 @@ app.get('/api/leads/fetch-now', async (req, res) => {
   }
 });
 
-// Meta Scheduler Control Routes
-app.get('/api/scheduler/start', (req, res) => {
-  facebookScheduler.startScheduledCalls();
-  res.json({
-    success: true,
-    message: 'Scheduled Facebook API calls started',
-    status: facebookScheduler.getStatus()
-  });
-});
+// Meta Scheduler Control Routes - DISABLED (using webhook + manual fetch only)
+// app.get('/api/scheduler/start', (req, res) => {
+//   facebookScheduler.startScheduledCalls();
+//   res.json({
+//     success: true,
+//     message: 'Scheduled Facebook API calls started',
+//     status: facebookScheduler.getStatus()
+//   });
+// });
 
-app.get('/api/scheduler/stop', (req, res) => {
-  facebookScheduler.stopScheduledCalls();
-  res.json({
-    success: true,
-    message: 'Scheduled Facebook API calls stopped',
-    status: facebookScheduler.getStatus()
-  });
-});
+// app.get('/api/scheduler/stop', (req, res) => {
+//   facebookScheduler.stopScheduledCalls();
+//   res.json({
+//     success: true,
+//     message: 'Scheduled Facebook API calls stopped',
+//     status: facebookScheduler.getStatus()
+//   });
+// });
 
-app.get('/api/scheduler/status', (req, res) => {
-  res.json({
-    success: true,
-    status: facebookScheduler.getStatus()
-  });
-});
+// app.get('/api/scheduler/status', (req, res) => {
+//   res.json({
+//     success: true,
+//     status: facebookScheduler.getStatus()
+//   });
+// });
 
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
@@ -295,13 +295,14 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
 // Initialize Facebook Services
 const facebookLeads = new FacebookLeadsService();
-const facebookScheduler = new FacebookScheduledService();
+// Scheduler disabled - removed auto-refreshing every minute
+// const facebookScheduler = new FacebookScheduledService();
 
-// Connect services to avoid conflicts
-facebookScheduler.setLeadsService(facebookLeads);
+// Connect services to avoid conflicts (commented out since scheduler is disabled)
+// facebookScheduler.setLeadsService(facebookLeads);
 
 // Pass Socket.IO instance to services for real-time updates
-facebookScheduler.setSocketIO(io);
+// facebookScheduler.setSocketIO(io);  // Disabled scheduler
 facebookLeads.setSocketIO(io);
 
 // Auto-load configuration from database
@@ -325,7 +326,8 @@ facebookLeads.setSocketIO(io);
         
         try {
           await facebookLeads.setOrganization(config.organization_id);
-          await facebookScheduler.setOrganization(config.organization_id);
+          // Scheduler disabled - removed auto-refreshing
+          // await facebookScheduler.setOrganization(config.organization_id);
           
           const status = facebookLeads.getStatus();
           console.log('✅ Meta configuration auto-loaded successfully!');
@@ -351,7 +353,7 @@ facebookLeads.setSocketIO(io);
 })();
 
 // Socket.IO connection handling
-io.on('connection', (socket: any) => {
+io.on('connection', async (socket: any) => {
   console.log(`\n${'='.repeat(80)}`);
   console.log(`🔌 NEW CLIENT CONNECTED`);
   console.log(`${'='.repeat(80)}`);
@@ -360,12 +362,29 @@ io.on('connection', (socket: any) => {
   console.log(`Client IP: ${socket.handshake.address}`);
   console.log(`Connection time: ${new Date().toLocaleString()}`);
   
+  // Try to load Meta configuration from database
+  try {
+    const { MetaConfigService } = await import('./src/services/metaConfigService.js');
+    const configs = await MetaConfigService.getAllConfigs();
+    
+    if (configs && configs.length > 0 && configs[0]) {
+      const config = configs[0]; // Use first config
+      console.log(`\n📋 Loading Meta config from database for organization: ${config.organization_id}`);
+      await facebookLeads.setOrganization(config.organization_id);
+    } else {
+      console.log('\n⚠️  No Meta configurations found in database');
+    }
+  } catch (error) {
+    console.error('❌ Error loading Meta configuration:', error);
+  }
+  
   // Get and display Meta service status
   const leadsStatus = facebookLeads.getStatus();
   console.log(`\n📊 META SERVICE STATUS:`);
   console.log(`   Organization ID: ${leadsStatus.organizationId || 'Not set'}`);
   console.log(`   Has Config: ${leadsStatus.hasConfig ? 'Yes' : 'No'}`);
   console.log(`   Page ID: ${leadsStatus.pageId || 'Not configured'}`);
+  console.log(`   Page Token: ${leadsStatus.pageToken || 'Not configured'}`);
   console.log(`   Forms Loaded: ${leadsStatus.forms.length}`);
   console.log(`   Form IDs: ${leadsStatus.formIds.length > 0 ? leadsStatus.formIds.join(', ') : 'None'}`);
   
@@ -395,16 +414,16 @@ io.on('connection', (socket: any) => {
   
   // Send initial status to newly connected client
   socket.emit('leads-status', facebookLeads.getStatus());
-  socket.emit('scheduler-status', facebookScheduler.getStatus());
   
   // Handle client requests for status updates
   socket.on('get-leads-status', () => {
     socket.emit('leads-status', facebookLeads.getStatus());
   });
   
-  socket.on('get-scheduler-status', () => {
-    socket.emit('scheduler-status', facebookScheduler.getStatus());
-  });
+  // Scheduler disabled
+  // socket.on('get-scheduler-status', () => {
+  //   socket.emit('scheduler-status', facebookScheduler.getStatus());
+  // });
   
   // Handle leads control commands
   socket.on('start-leads', () => {
@@ -430,16 +449,16 @@ io.on('connection', (socket: any) => {
     }
   });
   
-  // Handle scheduler control commands
-  socket.on('start-scheduler', () => {
-    facebookScheduler.startScheduledCalls();
-    socket.emit('scheduler-started', facebookScheduler.getStatus());
-  });
+  // Handle scheduler control commands - DISABLED (using webhook + manual fetch only)
+  // socket.on('start-scheduler', () => {
+  //   facebookScheduler.startScheduledCalls();
+  //   socket.emit('scheduler-started', facebookScheduler.getStatus());
+  // });
   
-  socket.on('stop-scheduler', () => {
-    facebookScheduler.stopScheduledCalls();
-    socket.emit('scheduler-stopped', facebookScheduler.getStatus());
-  });
+  // socket.on('stop-scheduler', () => {
+  //   facebookScheduler.stopScheduledCalls();
+  //   socket.emit('scheduler-stopped', facebookScheduler.getStatus());
+  // });
   
   // Handle organization setup
   socket.on('set-organization', async (data: any) => {
@@ -450,15 +469,15 @@ io.on('connection', (socket: any) => {
         return;
       }
 
-      // Set organization for both services
+      // Set organization for leads service only (scheduler disabled)
       await facebookLeads.setOrganization(organization_id);
-      await facebookScheduler.setOrganization(organization_id);
+      // await facebookScheduler.setOrganization(organization_id);  // Scheduler disabled
 
       socket.emit('organization-set', {
         organization_id,
         message: `Meta configuration loaded for organization ${organization_id}`,
-        leadsStatus: facebookLeads.getStatus(),
-        schedulerStatus: facebookScheduler.getStatus()
+        leadsStatus: facebookLeads.getStatus()
+        // schedulerStatus: facebookScheduler.getStatus()  // Scheduler disabled
       });
     } catch (error) {
       socket.emit('organization-error', { 

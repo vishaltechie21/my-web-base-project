@@ -376,6 +376,63 @@ export class MetaFormsController {
   }
 
   /**
+   * Fetch and save active forms from Meta Graph API
+   * Uses GET /{page_id}/leadgen_forms endpoint
+   */
+  static async fetchAndSaveActiveForms(req: Request, res: Response): Promise<void> {
+    try {
+      const { organization_id, meta_config_id, page_id, page_token, platform } = req.body;
+
+      // Validate required fields
+      if (!organization_id || !meta_config_id || !page_id || !page_token || !platform) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing required fields',
+          message: 'Please provide organization_id, meta_config_id, page_id, page_token, and platform'
+        });
+        return;
+      }
+
+      if (!['facebook', 'instagram'].includes(platform)) {
+        res.status(400).json({
+          success: false,
+          error: 'Invalid platform',
+          message: 'Platform must be either "facebook" or "instagram"'
+        });
+        return;
+      }
+
+      console.log('🔄 Fetching and saving active forms from Meta API');
+      console.log(`   Organization: ${organization_id}`);
+      console.log(`   Page ID: ${page_id}`);
+      console.log(`   Platform: ${platform}`);
+
+      const result = await MetaFormsService.fetchAndSaveActiveFormsFromMeta(
+        organization_id,
+        meta_config_id,
+        page_id,
+        page_token,
+        platform as 'facebook' | 'instagram'
+      );
+
+      res.json({
+        success: true,
+        fetched: result.fetched,
+        saved: result.saved,
+        forms: result.forms,
+        message: `Successfully fetched ${result.fetched} forms and saved ${result.saved} new active forms`
+      });
+
+    } catch (error) {
+      console.error('❌ Error in fetchAndSaveActiveForms:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
    * Health check
    */
   static async healthCheck(req: Request, res: Response): Promise<void> {

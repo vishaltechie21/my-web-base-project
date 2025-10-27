@@ -12,6 +12,7 @@ router.get('/forms/platform', MetaFormsController.getFormsByPlatform);
 router.get('/forms/statistics', MetaFormsController.getFormStatistics);
 router.get('/forms/:formId', MetaFormsController.getFormById);
 router.post('/forms', MetaFormsController.createForm);
+router.post('/forms/fetch-from-meta', MetaFormsController.fetchAndSaveActiveForms);
 router.put('/forms/:formId', MetaFormsController.updateForm);
 router.patch('/forms/:formId/status', MetaFormsController.updateFormStatus);
 router.delete('/forms/:formId', MetaFormsController.deleteForm);
