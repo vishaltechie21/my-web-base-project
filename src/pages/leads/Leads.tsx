@@ -739,7 +739,7 @@ export default function Leads() {
     <div className="flex h-screen overflow-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
-        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5">
+        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5">
           <ZohoStyleFilterPanel
             entityType="leads"
             userRole={profile?.role || 'agent'}
