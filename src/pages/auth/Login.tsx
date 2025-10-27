@@ -1,6 +1,6 @@
 import type { FormEvent, ChangeEvent } from 'react'
 import { useState, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { supabase } from '../../../supabase/lib/supabase'
 
@@ -360,12 +360,12 @@ export default function Login() {
               Advanced security with multi-factor authentication. Protect your business data and never lose access to your CRM system.
             </p>
             
-            <a href="#" className="inline-flex items-center text-primary hover:text-primary-dark font-semibold transition-colors group">
+            <Link to="/support" className="inline-flex items-center text-primary hover:text-primary-dark font-semibold transition-colors group">
               Learn more 
               <svg className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
-            </a>
+            </Link>
           </div>
         </div>
 
@@ -375,11 +375,11 @@ export default function Login() {
             © 2025, RushClick Media Pvt. Ltd. All Rights Reserved.
           </p>
           <div className="flex justify-center space-x-4 text-xs text-neutral-400">
-            <a href="#" className="hover:text-neutral-600 transition-colors">Privacy Policy</a>
+            <Link to="/privacy" className="hover:text-neutral-600 transition-colors">Privacy Policy</Link>
             <span>•</span>
-            <a href="#" className="hover:text-neutral-600 transition-colors">Terms of Service</a>
+            <Link to="/terms" className="hover:text-neutral-600 transition-colors">Terms of Service</Link>
             <span>•</span>
-            <a href="#" className="hover:text-neutral-600 transition-colors">Support</a>
+            <Link to="/support" className="hover:text-neutral-600 transition-colors">Support</Link>
           </div>
         </div>
       </div>

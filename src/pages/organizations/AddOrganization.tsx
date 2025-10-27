@@ -151,7 +151,7 @@ export default function AddOrganization() {
 
       // Initialize default assignment rules for the new organization
       try {
-        await DefaultRulesService.initializeDefaultRulesForOrganization(organizationId)
+        await DefaultRulesService.initializeDefaultRules(organizationId)
         console.log(`✅ Default rules initialized for organization: ${organization.name}`)
       } catch (rulesError) {
         console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
