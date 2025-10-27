@@ -301,24 +301,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Recent System Activity - Only for Administrators */}
-      {user?.role === 'administrator' && (
-        <div className="mb-8">
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Recent System Activity
-              </h2>
-            </div>
-            <div>
-              <RecentSystemActivity data={systemActivity} />
-            </div>
-          </div>
-        </div>
-      )}
+    
 
       {/* Lead Source Statistics - Only for Organization role - Commented Out */}
       {/* {user?.role === 'organization' && (
