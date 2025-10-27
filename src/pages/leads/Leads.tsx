@@ -5,7 +5,6 @@ import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
-import AdvancedFilterPanel from '../../components/filters/AdvancedFilterPanel'
 import LeadSourceStats from '../../components/LeadSourceStats'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
@@ -738,9 +737,9 @@ export default function Leads() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Zoho-Style Filter Sidebar */}
+      {/* Filter Sidebar */}
       {showZohoFilters && (
-        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg">
+        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5">
           <ZohoStyleFilterPanel
             entityType="leads"
             userRole={profile?.role || 'agent'}
