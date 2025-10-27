@@ -20,8 +20,6 @@ import LeadManagement from './pages/lead-management/LeadManagement'
 import './App.css'
 import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
-import Managers from './pages/user-management/Managers'
-import Agents from './pages/user-management/Users'
 import MyTeam from './pages/manager/MyTeam'
 import Integrations from './pages/integrations/Integrations'
 import ProfileSettings from './pages/profile/ProfileSettings'
@@ -124,16 +122,6 @@ export default function App() {
                 <Route path="/calls/:callId" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <CallDetails />
-                  </RoleGuard>
-                } />
-                <Route path="/user-management/managers" element={
-                  <RoleGuard allowedRoles={['organization']}>
-                    <Managers />
-                  </RoleGuard>
-                } />
-                <Route path="/user-management/agents" element={
-                  <RoleGuard allowedRoles={['organization']}>
-                    <Agents />
                   </RoleGuard>
                 } />
                 <Route path="/manager/my-team" element={
