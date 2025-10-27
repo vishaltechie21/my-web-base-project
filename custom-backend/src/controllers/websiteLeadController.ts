@@ -3,6 +3,7 @@ import { supabase } from "../config/database.js";
 import { notifyNewLeadToOrganization } from "../services/notificationService.js";
 import { LeadValidator } from "../utils/leadUtils.js";
 import { AssignmentService } from "../services/assignmentService.js";
+import { normalizeUrl, urlsMatch } from "../utils/urlUtils.js";
 
 export class WebsiteLeadController {
 
@@ -114,6 +115,66 @@ export class WebsiteLeadController {
 
       console.log("✅ No duplicate found, proceeding with lead creation");
 
+      // Fetch website configuration to get rule_id if web_page is provided
+      let websiteRuleId: string | null = null;
+      
+      if (!web_page) {
+        console.log("ℹ️ No web_page provided, skipping website rule assignment");
+      } else {
+        console.log("🔍 Looking for website configuration with web_page:", web_page);
+        
+        try {
+          // Normalize the incoming web_page URL
+          const normalizedReceivedUrl = normalizeUrl(web_page);
+          console.log("   Normalized received URL:", normalizedReceivedUrl);
+          
+          // Get all active websites for this organization
+          const { data: allWebsites, error: websitesError } = await supabase
+            .from('websites')
+            .select('id, website_name, website_url, rule_id')
+            .eq('organization_id', organization.id)
+            .eq('is_active', true);
+
+          if (websitesError) {
+            console.error("❌ Error fetching website configurations:", websitesError);
+          } else if (allWebsites && allWebsites.length > 0) {
+            console.log("📋 Available website configurations:", allWebsites.map(w => w.website_url));
+            
+            // Try to find a match using URL normalization
+            const matchingWebsite = allWebsites.find(website => {
+              const normalizedConfiguredUrl = normalizeUrl(website.website_url);
+              console.log(`   Comparing: "${normalizedReceivedUrl}" with "${normalizedConfiguredUrl}"`);
+              
+              // Check if URLs match using normalization
+              return urlsMatch(website.website_url, web_page);
+            });
+
+            if (matchingWebsite) {
+              console.log("✅ Found URL match:", {
+                received: web_page,
+                configured: matchingWebsite.website_url,
+                website_name: matchingWebsite.website_name
+              });
+              
+              if (matchingWebsite.rule_id) {
+                websiteRuleId = matchingWebsite.rule_id;
+                console.log("📋 Found website configuration with rule_id:", websiteRuleId);
+              } else {
+                console.log("⚠️ Website found but has no rule_id configured");
+              }
+            } else {
+              console.log("❌ No URL match found after checking all websites");
+              console.log("   Received URL:", web_page);
+              console.log("   Available URLs:", allWebsites.map(w => w.website_url));
+            }
+          } else {
+            console.log("⚠️ No website configurations found for this organization");
+          }
+        } catch (err) {
+          console.error("❌ Error looking up website configuration:", err);
+        }
+      }
+
       const { data, error } = await supabase
         .from("leads")
         .insert({
@@ -190,6 +251,48 @@ export class WebsiteLeadController {
         console.error("❌ Supabase insert error:", error);
         res.status(500).json({ error: error.message });
         return;
+      }
+
+      // Assign lead to rule if website configuration was found
+      if (websiteRuleId && data) {
+        console.log("🎯 Attempting to assign lead to rule:", websiteRuleId);
+        try {
+          const assignedUserId = await AssignmentService.assignLeadToRule(
+            data,
+            organization.id,
+            websiteRuleId
+          );
+          
+          if (assignedUserId) {
+            console.log("✅ Assignment service returned user ID:", assignedUserId);
+            
+            // Update the lead with assigned user
+            const { error: updateError } = await supabase
+              .from('leads')
+              .update({ assigned_to: assignedUserId })
+              .eq('id', data.id);
+
+            if (updateError) {
+              console.error("❌ Failed to update lead with assigned user:", updateError);
+            } else {
+              console.log("✅ Successfully updated lead with assigned user:", assignedUserId);
+            }
+          } else {
+            console.log("⚠️ Assignment service returned null - no agent available for rule:", websiteRuleId);
+          }
+        } catch (assignError) {
+          console.error("❌ Error in assignment process:", assignError);
+          console.error("   Lead ID:", data.id);
+          console.error("   Organization ID:", organization.id);
+          console.error("   Rule ID:", websiteRuleId);
+        }
+      } else {
+        if (!websiteRuleId) {
+          console.log("ℹ️ No assignment rule configured for this website");
+        }
+        if (!data) {
+          console.log("⚠️ No lead data available for assignment");
+        }
       }
 
       // Send notification for new lead creation

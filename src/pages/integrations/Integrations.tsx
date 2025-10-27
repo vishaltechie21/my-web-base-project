@@ -10,7 +10,9 @@ import { SiGoogleads } from 'react-icons/si';
 import { sendAdPlatformSyncNotification } from '../../utils/notifications';
 import { useNavigate } from 'react-router-dom';
 import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
+import WebsiteConfigModal from '../../components/integrations/WebsiteConfigModal';
 import { AssignmentService } from '../../services/assignmentService';
+import { WebsiteManagementService, type Website } from '../../services/websiteManagementService';
 
 interface AdAccount {
   id: string;
@@ -40,23 +42,27 @@ export default function Integrations() {
   const [adAccounts, setAdAccounts] = useState<AdAccount[]>([]);
   const [syncLogs, setSyncLogs] = useState<SyncLog[]>([]);
   const [metaWebhookConfigs, setMetaWebhookConfigs] = useState<any[]>([]);
+  const [websites, setWebsites] = useState<Website[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
   const [linkingPlatform, setLinkingPlatform] = useState<string | null>(null);
   const [showRuleModal, setShowRuleModal] = useState(false);
+  const [showWebsiteModal, setShowWebsiteModal] = useState(false);
+  const [selectedWebsite, setSelectedWebsite] = useState<Website | null>(null);
   const [selectedPlatform, setSelectedPlatform] = useState<{
     name: string;
     icon: string;
     handler: () => void;
   } | null>(null);
 
-  // Load ad accounts, sync logs, and meta webhook configs
+  // Load ad accounts, sync logs, meta webhook configs, and websites
   useEffect(() => {
     if (user?.id) {
       loadAdAccounts();
       loadSyncLogs();
       loadMetaWebhookConfigs();
+      loadWebsites();
     }
   }, [user?.id]);
 
@@ -142,6 +148,51 @@ export default function Integrations() {
     } catch (err) {
       console.error('Failed to delete Meta Webhook config:', err);
       setError(err instanceof Error ? err.message : 'Failed to delete Meta Webhook configuration');
+    }
+  };
+
+  // Load websites for the organization
+  const loadWebsites = async () => {
+    if (!user?.organization_token) return;
+    
+    try {
+      const websitesData = await WebsiteManagementService.getWebsites(user.organization_token);
+      setWebsites(websitesData);
+    } catch (err) {
+      console.error('Failed to load websites:', err);
+    }
+  };
+
+  // Handle opening website configuration modal
+  const handleOpenWebsiteConfig = (website: Website | null = null) => {
+    setSelectedWebsite(website);
+    setShowWebsiteModal(true);
+  };
+
+  // Handle closing website configuration modal
+  const handleCloseWebsiteModal = () => {
+    setShowWebsiteModal(false);
+    setSelectedWebsite(null);
+  };
+
+  // Handle website save
+  const handleWebsiteSave = () => {
+    loadWebsites();
+  };
+
+  // Handle deleting website
+  const handleDeleteWebsite = async (website: Website) => {
+    if (!confirm(`Are you sure you want to delete website "${website.website_name}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    if (!user?.organization_token) return;
+
+    try {
+      await WebsiteManagementService.deleteWebsite(user.organization_token, website.id);
+      await loadWebsites();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete website');
     }
   };
 
@@ -1003,6 +1054,42 @@ export default function Integrations() {
               Configure Tata Tele
             </button>
           </div>
+
+          {/* Website */}
+          <div className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300 group">
+            <div className="flex items-center mb-6">
+              <div className="w-16 h-16 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:scale-105 transition-transform duration-300">
+                <i className="fas fa-globe text-white text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-bold text-neutral-800 mb-1">Website</h3>
+                <p className="text-neutral-600 text-sm">Capture leads directly from your website</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Custom form submissions
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                URL-based lead routing
+              </div>
+              <div className="flex items-center text-neutral-600 text-sm">
+                <i className="fas fa-check-circle text-success mr-3"></i>
+                Automatic assignment rules
+              </div>
+            </div>
+
+            <button
+              onClick={() => handleOpenWebsiteConfig()}
+              className="w-full bg-primary text-white py-3 px-4 rounded-xl font-semibold text-sm hover:bg-primary-dark flex items-center justify-center transition-colors duration-200 cursor-pointer"
+            >
+              <i className="fas fa-cog mr-2"></i>
+              Configure Website
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1160,6 +1247,71 @@ export default function Integrations() {
         </div>
       )}
 
+      {/* Connected Websites */}
+      {websites.length > 0 && (
+        <div className="mb-8">
+          <div className="flex items-center mb-6">
+            <h2 className="text-2xl font-bold text-neutral-800 mr-4">Connected Websites</h2>
+            <div className="flex-1 h-px bg-neutral-300"></div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {websites.map((website) => (
+              <div key={website.id} className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300">
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center flex-1 min-w-0">
+                    <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-3 shadow-lg flex-shrink-0">
+                      <i className="fas fa-globe text-white text-lg"></i>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-lg font-bold text-neutral-800 truncate">
+                        {website.website_name}
+                      </h3>
+                      <p className="text-neutral-600 text-sm truncate">{website.website_url}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3 mb-6">
+                  <div className="flex items-center text-neutral-600 text-sm">
+                    <i className="fas fa-link text-primary mr-3"></i>
+                    <span className="font-medium">URL:</span>
+                    <span className="ml-2 font-mono text-xs bg-neutral-100 px-2 py-1 rounded truncate">
+                      {website.website_url.substring(0, 20)}...
+                    </span>
+                  </div>
+                  {website.rule_id && (
+                    <div className="flex items-center text-neutral-600 text-sm">
+                      <i className="fas fa-user-tie text-primary mr-3"></i>
+                      <span className="font-medium">Assignment Rule:</span>
+                      <span className="ml-2 text-xs bg-primary-100 text-primary-800 px-2 py-1 rounded">
+                        Configured
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex space-x-3">
+                  <button
+                    onClick={() => handleOpenWebsiteConfig(website)}
+                    className="flex-1 bg-primary text-white py-2 px-4 rounded-lg text-sm font-semibold hover:bg-primary-dark flex items-center justify-center transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-edit mr-2"></i>
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => handleDeleteWebsite(website)}
+                    className="bg-red-600 text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors duration-200 cursor-pointer"
+                    title="Delete Website"
+                  >
+                    <i className="fas fa-trash"></i>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Recent Sync Activity */}
       {syncLogs.length > 0 && (
         <div>
@@ -1253,6 +1405,17 @@ export default function Integrations() {
           onRuleSelected={handleRuleSelected}
           platformName={selectedPlatform.name}
           platformIcon={selectedPlatform.icon}
+        />
+      )}
+
+      {/* Website Configuration Modal */}
+      {showWebsiteModal && user?.organization_token && (
+        <WebsiteConfigModal
+          isOpen={showWebsiteModal}
+          onClose={handleCloseWebsiteModal}
+          onSave={handleWebsiteSave}
+          organizationToken={user.organization_token}
+          website={selectedWebsite}
         />
       )}
     </div>
