@@ -515,13 +515,13 @@ export default function LeadProfile() {
                             <>
                                 <button
                                     onClick={handleCreateTask}
-                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                                     <i className="fas fa-plus"></i>
                                     Create Task
                                 </button>
                                 <button
                                     onClick={handleOpenTasks}
-                                    className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                    className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                                     <i className="fas fa-folder-open"></i>
                                     Open Tasks
                                     {taskCounts.open > 0 && (
@@ -532,7 +532,7 @@ export default function LeadProfile() {
                                 </button>
                                 <button
                                     onClick={handleClosedTasks}
-                                    className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                    className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                                     <i className="fas fa-check-circle"></i>
                                     Closed Tasks
                                     {taskCounts.closed > 0 && (
