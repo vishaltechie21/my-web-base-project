@@ -478,17 +478,17 @@ export default function LeadProfile() {
             {activeTab === 'overview' ? (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Main Information */}
-                <div className="lg:col-span-2 space-y-6">
+                <div className="lg:col-span-2 space-y-4">
                     {/* Personal Information - Show if there's personal data OR if editing */}
                     {(isEditing || lead.full_name || lead.salutation || lead.first_name || lead.last_name || lead.title || lead.email || lead.secondary_email || lead.phone || lead.mobile || lead.date_of_birth || lead.fax) && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-user mr-3 text-primary"></i>
                                 Personal Information
                             </h2>
                             
                             {isEditing ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {/* Full Name - Special handling for multiple fields */}
                                     <div>
                                         <label className="block text-sm font-medium text-neutral-600 mb-1">Salutation</label>
@@ -550,9 +550,9 @@ export default function LeadProfile() {
                                     {/* Full Name Card */}
                                     {(lead.full_name || lead.salutation || lead.first_name || lead.last_name) && (
                                         <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-user text-primary mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Full Name</h3>
-                                                <i className="fas fa-user text-primary"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
@@ -569,9 +569,9 @@ export default function LeadProfile() {
                                     {/* Title Card */}
                                     {lead.title && (
                                         <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-briefcase text-info mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Title</h3>
-                                                <i className="fas fa-briefcase text-info"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.title}
@@ -588,9 +588,9 @@ export default function LeadProfile() {
                                     {/* Email Card */}
                                     {lead.email && (
                                         <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-envelope text-success mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Email</h3>
-                                                <i className="fas fa-envelope text-success"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.email}
@@ -607,9 +607,9 @@ export default function LeadProfile() {
                                     {/* Secondary Email Card */}
                                     {lead.secondary_email && (
                                         <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-envelope-open text-warning mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Secondary Email</h3>
-                                                <i className="fas fa-envelope-open text-warning"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.secondary_email}
@@ -625,26 +625,25 @@ export default function LeadProfile() {
 
                                     {/* Phone Card */}
                                     {lead.phone && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 group hover:shadow-lg transition-all duration-200">
-                                            <div className="flex items-center justify-between mb-2">
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 group hover:shadow-lg transition-all duration-200 relative">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-phone text-primary mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
-                                                <i className="fas fa-phone text-primary"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.phone}
                                                 className="w-full"
                                                 maxLength={15}
                                             >
-                                                <p className="text-lg font-semibold text-neutral-900 mb-3 select-none">
+                                                <p className="text-lg font-semibold text-neutral-900 select-none">
                                                     {lead.phone}
                                                 </p>
                                             </Tooltip>
-                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
                                                 <ClickToCall
                                                     leadId={lead.id}
                                                     phoneNumber={lead.phone}
                                                     leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                    className="mb-2"
                                                 />
                                             </div>
                                         </div>
@@ -652,26 +651,25 @@ export default function LeadProfile() {
 
                                     {/* Mobile Card */}
                                     {lead.mobile && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 group hover:shadow-lg transition-all duration-200">
-                                            <div className="flex items-center justify-between mb-2">
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 group hover:shadow-lg transition-all duration-200 relative">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-mobile-alt text-info mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
-                                                <i className="fas fa-mobile-alt text-info"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.mobile}
                                                 className="w-full"
                                                 maxLength={15}
                                             >
-                                                <p className="text-lg font-semibold text-neutral-900 mb-3 select-none">
+                                                <p className="text-lg font-semibold text-neutral-900 select-none">
                                                     {lead.mobile}
                                                 </p>
                                             </Tooltip>
-                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
                                                 <ClickToCall
                                                     leadId={lead.id}
                                                     phoneNumber={lead.mobile}
                                                     leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                    className="mb-2"
                                                 />
                                             </div>
                                         </div>
@@ -680,9 +678,9 @@ export default function LeadProfile() {
                                     {/* Date of Birth Card */}
                                     {lead.date_of_birth && (
                                         <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-birthday-cake text-success mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Date of Birth</h3>
-                                                <i className="fas fa-birthday-cake text-success"></i>
                                             </div>
                                             <p className="text-lg font-semibold text-neutral-900">
                                                 {new Date(lead.date_of_birth).toLocaleDateString('en-US', {
@@ -697,9 +695,9 @@ export default function LeadProfile() {
                                     {/* Fax Card */}
                                     {lead.fax && (
                                         <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-fax text-warning mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Fax</h3>
-                                                <i className="fas fa-fax text-warning"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.fax}
@@ -719,14 +717,14 @@ export default function LeadProfile() {
 
                     {/* Company Information - Show if there's company data OR if editing */}
                     {(isEditing || lead.company || lead.industry || lead.website || lead.web_page) && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-building mr-3 text-primary"></i>
                                 Company Information
                             </h2>
                             
                             {isEditing ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {renderEditableField('Company', lead.company, 'company')}
                                     {renderEditableField('Industry', lead.industry, 'industry')}
                                     {renderEditableField('Website', lead.website, 'website', 'text')}
@@ -737,9 +735,9 @@ export default function LeadProfile() {
                                     {/* Company Card */}
                                     {lead.company && (
                                         <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-building text-primary mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Company</h3>
-                                                <i className="fas fa-building text-primary"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.company}
@@ -756,9 +754,9 @@ export default function LeadProfile() {
                                     {/* Industry Card */}
                                     {lead.industry && (
                                         <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-industry text-info mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Industry</h3>
-                                                <i className="fas fa-industry text-info"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.industry}
@@ -775,9 +773,9 @@ export default function LeadProfile() {
                                     {/* Website Card */}
                                     {lead.website && (
                                         <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-globe text-success mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Website</h3>
-                                                <i className="fas fa-globe text-success"></i>
                                             </div>
                                             <div className="w-full overflow-hidden">
                                                 <p className="text-lg font-semibold truncate">
@@ -798,9 +796,9 @@ export default function LeadProfile() {
                                     {/* Web Page Card */}
                                     {lead.web_page && (
                                         <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-link text-warning mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
-                                                <i className="fas fa-link text-warning"></i>
                                             </div>
                                             <div className="w-full overflow-hidden">
                                                 <p className="text-lg font-semibold truncate">
@@ -824,14 +822,14 @@ export default function LeadProfile() {
 
                     {/* Address Information - Show if there's address data OR if editing */}
                     {(isEditing || lead.street || lead.city || lead.state || lead.postal_code || lead.country) && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
                                 Address Information
                             </h2>
                             
                             {isEditing ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="md:col-span-2">
                                         {renderEditableField('Street Address', lead.street, 'street')}
                                     </div>
@@ -845,9 +843,9 @@ export default function LeadProfile() {
                                     {/* Street Address Card */}
                                     {lead.street && (
                                         <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 md:col-span-2 lg:col-span-3">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-map-marker-alt text-primary mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Street Address</h3>
-                                                <i className="fas fa-map-marker-alt text-primary"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.street}
@@ -864,9 +862,9 @@ export default function LeadProfile() {
                                     {/* City Card */}
                                     {lead.city && (
                                         <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-city text-info mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">City</h3>
-                                                <i className="fas fa-city text-info"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.city}
@@ -883,9 +881,9 @@ export default function LeadProfile() {
                                     {/* State Card */}
                                     {lead.state && (
                                         <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-map text-success mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">State</h3>
-                                                <i className="fas fa-map text-success"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.state}
@@ -902,9 +900,9 @@ export default function LeadProfile() {
                                     {/* Postal Code Card */}
                                     {lead.postal_code && (
                                         <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-mail-bulk text-warning mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Postal Code</h3>
-                                                <i className="fas fa-mail-bulk text-warning"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.postal_code}
@@ -921,9 +919,9 @@ export default function LeadProfile() {
                                     {/* Country Card */}
                                     {lead.country && (
                                         <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-flag text-primary mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Country</h3>
-                                                <i className="fas fa-flag text-primary"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.country}
@@ -943,14 +941,14 @@ export default function LeadProfile() {
 
                     {/* Social Media & Communication - Show if there's social media data OR if editing */}
                     {(isEditing || lead.twitter || lead.skype_id || lead.email_opt_out !== null) && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-share-alt mr-3 text-primary"></i>
                                 Social Media & Communication
                             </h2>
                             
                             {isEditing ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {renderEditableField('Twitter', lead.twitter, 'twitter')}
                                     {renderEditableField('Skype ID', lead.skype_id, 'skype_id')}
                                     {/* Email Opt Out - Special handling for boolean */}
@@ -971,9 +969,9 @@ export default function LeadProfile() {
                                     {/* Twitter Card */}
                                     {lead.twitter && (
                                         <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fab fa-twitter text-primary mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Twitter</h3>
-                                                <i className="fab fa-twitter text-primary"></i>
                                             </div>
                                             <Tooltip 
                                                 content={`@${lead.twitter}`}
@@ -992,9 +990,9 @@ export default function LeadProfile() {
                                     {/* Skype ID Card */}
                                     {lead.skype_id && (
                                         <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fab fa-skype text-info mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Skype ID</h3>
-                                                <i className="fab fa-skype text-info"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.skype_id}
@@ -1011,9 +1009,9 @@ export default function LeadProfile() {
                                     {/* Email Opt Out Card */}
                                     {lead.email_opt_out !== null && (
                                         <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className={`fas ${lead.email_opt_out ? 'fa-times' : 'fa-check'} text-success mr-2`}></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Email Subscription</h3>
-                                                <i className={`fas ${lead.email_opt_out ? 'fa-times' : 'fa-check'} text-success`}></i>
                                             </div>
                                             <p className="text-lg font-semibold text-neutral-900">
                                                 <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.email_opt_out ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
@@ -1032,7 +1030,7 @@ export default function LeadProfile() {
                 <div className="space-y-6">
                     {/* Lead Details - Show if there's lead details data OR if editing */}
                     {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.status || lead.private !== null) && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-info-circle mr-3 text-primary"></i>
                                 Lead Details
@@ -1105,9 +1103,9 @@ export default function LeadProfile() {
                                     {/* Lead Source Card */}
                                     {lead.lead_source && (
                                         <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-external-link-alt text-primary mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Lead Source</h3>
-                                                <i className="fas fa-source text-primary"></i>
                                             </div>
                                             <Tooltip 
                                                 content={lead.lead_source}
@@ -1124,9 +1122,9 @@ export default function LeadProfile() {
                                     {/* Priority Card */}
                                     {lead.priority && (
                                         <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-flag text-warning mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Priority</h3>
-                                                <i className="fas fa-flag text-warning"></i>
                                             </div>
                                             <p className="text-lg font-semibold text-neutral-900">
                                                 <span className={`px-3 py-1 rounded-full text-sm font-semibold ${lead.priority === 'High' ? 'bg-error-light text-error-dark' :
@@ -1144,9 +1142,9 @@ export default function LeadProfile() {
                                     {/* Status Card */}
                                     {lead.status && (
                                         <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className={`fas ${getStatusIcon(lead.status)} text-info mr-2`}></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Status</h3>
-                                                <i className={`fas ${getStatusIcon(lead.status)} text-info`}></i>
                                             </div>
                                             <p className="text-lg font-semibold text-neutral-900">
                                                 <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${getStatusColor(lead.status)}`}>
@@ -1159,9 +1157,9 @@ export default function LeadProfile() {
                                     {/* Private Card */}
                                     {lead.private !== null && (
                                         <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center mb-2">
+                                                <i className={`fas ${lead.private ? 'fa-lock' : 'fa-unlock'} text-primary mr-2`}></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Visibility</h3>
-                                                <i className={`fas ${lead.private ? 'fa-lock' : 'fa-unlock'} text-primary`}></i>
                                             </div>
                                             <p className="text-lg font-semibold text-neutral-900">
                                                 <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.private ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
@@ -1177,7 +1175,7 @@ export default function LeadProfile() {
 
                     {/* Site Visit - Only show if there's site visit data */}
                     {(lead.date || lead.time || lead.number_of_visitor) && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-map-marked-alt mr-3 text-primary"></i>
                                 Site Visit
@@ -1186,7 +1184,7 @@ export default function LeadProfile() {
                                 {/* Site Visit Date Card */}
                                 {lead.date && (
                                     <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                        <div className="flex items-center justify-between mb-2">
+                                        <div className="flex items-center mb-2">
                                             <h3 className="text-sm font-medium text-neutral-600">Visit Date</h3>
                                             <i className="fas fa-calendar text-primary"></i>
                                         </div>
@@ -1203,7 +1201,7 @@ export default function LeadProfile() {
                                 {/* Site Visit Time Card */}
                                 {lead.time && (
                                     <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                        <div className="flex items-center justify-between mb-2">
+                                        <div className="flex items-center mb-2">
                                             <h3 className="text-sm font-medium text-neutral-600">Visit Time</h3>
                                             <i className="fas fa-clock text-info"></i>
                                         </div>
@@ -1214,7 +1212,7 @@ export default function LeadProfile() {
                                 {/* Number of Visitors Card */}
                                 {lead.number_of_visitor && (
                                     <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                        <div className="flex items-center justify-between mb-2">
+                                        <div className="flex items-center mb-2">
                                             <h3 className="text-sm font-medium text-neutral-600">Number of Visitors</h3>
                                             <i className="fas fa-users text-success"></i>
                                         </div>
@@ -1230,7 +1228,7 @@ export default function LeadProfile() {
 
                     {/* Call History - Show if there are phone numbers */}
                     {(lead.phone || lead.mobile) && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-history mr-3 text-primary"></i>
                                 Call History
