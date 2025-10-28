@@ -23,136 +23,204 @@ function NavItem({ to, icon, label, onClick, collapsed, end }: { to: string; ico
   )
 }
 
+function SectionHeader({ title, icon, isOpen, onClick, collapsed }: { title: string; icon: React.ReactNode; isOpen: boolean; onClick: () => void; collapsed: boolean }) {
+  return (
+    <button
+      type="button"
+      className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
+      onClick={onClick}
+      aria-expanded={isOpen}
+      title={title}
+    >
+      <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
+        <span className="text-neutral-500 text-lg" aria-hidden>{icon}</span>
+        {!collapsed && <span className="font-medium">{title}</span>}
+      </span>
+      {!collapsed && (
+        <span className="text-neutral-500" aria-hidden>
+          <i className={`fas ${isOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+        </span>
+      )}
+    </button>
+  )
+}
+
 export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
-  const [orgOpen, setOrgOpen] = useState(false)
+  // Section states for expanded navigation
   const [leadsOpen, setLeadsOpen] = useState(false)
+  const [callsOpen, setCallsOpen] = useState(false)
+  const [tasksOpen, setTasksOpen] = useState(false)
+  const [integrationsOpen, setIntegrationsOpen] = useState(false)
+  const [rulesOpen, setRulesOpen] = useState(false)
+  const [teamOpen, setTeamOpen] = useState(false)
+  const [orgOpen, setOrgOpen] = useState(false)
   const [managerOrgOpen, setManagerOrgOpen] = useState(false)
+  
   const { data: profile } = useProfile()
   const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'organization'
   const showManagerOrgSection = profile?.role === 'manager'
+  const isOrgLevel = profile?.role === 'organization'
+  const isManagerLevel = profile?.role === 'manager' || profile?.role === 'organization'
+  const isAgentLevel = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'organization'
   
   return (
-    <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-6 flex flex-col">
+    <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col">
+      {/* Dashboard - Always visible */}
       <div>
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem to="/dashboard" icon={<i className="fa-solid fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
+          <NavItem to="/dashboard" icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
         </div>
       </div>
 
-      {/* Collapsible Leads Section */}
+      {/* Lead Management Section */}
       <div>
-        <button
-          type="button"
-          className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
-          onClick={() => setLeadsOpen((v) => !v)}
-          aria-expanded={leadsOpen}
-          title="Leads"
-        >
-          <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-            <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-users"></i></span>
-            {!collapsed && <span className="font-medium">Leads Management</span>}
-          </span>
-          {!collapsed && (
-            <span className="text-neutral-500" aria-hidden>
-              <i className={`fa-solid ${leadsOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
-            </span>
-          )}
-        </button>
+        <SectionHeader 
+          title="Lead Management" 
+          icon={<i className="fas fa-users"></i>} 
+          isOpen={leadsOpen} 
+          onClick={() => setLeadsOpen(!leadsOpen)} 
+          collapsed={collapsed} 
+        />
         {!collapsed && leadsOpen && (
-          <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-            {/* Add end prop to View Leads to prevent partial matching */}
-            <NavItem to="/leads?status=all" end icon={<i className="fa-solid fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
-            {/* Hide Create Lead for administrators */}
+          <div className="mt-2 space-y-2 pl-6">
+            <NavItem to="/leads?status=all" end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
             {profile?.role !== 'administrator' && (
-              <NavItem to="/leads/create-leads" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/leads/create-leads" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
             )}
-            {/* Import Leads - Only shown to organizations */}
-            {profile?.role === 'organization' && (
-              <NavItem to="/leads/import" icon={<i className="fa-solid fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
-            )}
-            {/* Calls - Only shown to organizations, managers, and agents */}
-            {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent') && (
-              <NavItem to="/calls" icon={<i className="fa-solid fa-phone" aria-hidden></i>} label="Calls" onClick={onNavigate} collapsed={collapsed} />
-            )}
-            {/* Tasks - Only shown to organizations, managers, and agents */}
-            {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent') && (
-              <NavItem to="/activities" icon={<i className="fa-solid fa-bolt" aria-hidden></i>} label="Tasks" onClick={onNavigate} collapsed={collapsed} />
-            )}
-            {/* Ad Platforms - Only shown to organizations */}
-            {profile?.role === 'organization' && (
-              <NavItem to="/integrations" icon={<i className="fa-solid fa-plug" aria-hidden></i>} label="Integrations" onClick={onNavigate} collapsed={collapsed} />
-            )}
-            {/* Lead Management - Only shown to organizations */}
-            {profile?.role === 'organization' && (
-              <NavItem to="/lead-management" icon={<i className="fa-solid fa-sitemap" aria-hidden></i>} label="Lead Rules" onClick={onNavigate} collapsed={collapsed} />
+            {isOrgLevel && (
+              <NavItem to="/leads/import" icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
             )}
           </div>
         )}
       </div>
 
-      {/* Collapsible Organizations Section - Only shown to administrators */}
-      {showOrgSection && (
+      {/* Call Management Section */}
+      {isAgentLevel && (
         <div>
-          <button
-            type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
-            onClick={() => setOrgOpen((v) => !v)}
-            aria-expanded={orgOpen}
-            title="Organizations"
-          >
-            <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-              <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
-              {!collapsed && <span className="font-medium">Organizations</span>}
-            </span>
-            {!collapsed && (
-              <span className="text-neutral-500" aria-hidden>
-                <i className={`fa-solid ${orgOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
-              </span>
-            )}
-          </button>
-          {!collapsed && orgOpen && (
-            <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-              <NavItem to="/organizations" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="Organizations" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/organizations/new" icon={<i className="fa-solid fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/organizations/tokens" icon={<i className="fa-solid fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} />
+          <SectionHeader 
+            title="Call Management" 
+            icon={<i className="fas fa-phone"></i>} 
+            isOpen={callsOpen} 
+            onClick={() => setCallsOpen(!callsOpen)} 
+            collapsed={collapsed} 
+          />
+          {!collapsed && callsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/calls" icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/calls/active" icon={<i className="fas fa-phone-volume" aria-hidden></i>} label="Active Calls" onClick={onNavigate} collapsed={collapsed} />
+              {isManagerLevel && (
+                <NavItem to="/calls/analytics" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Call Analytics" onClick={onNavigate} collapsed={collapsed} />
+              )}
+              {isOrgLevel && (
+                <NavItem to="/calls/settings" icon={<i className="fas fa-cog" aria-hidden></i>} label="Call Settings" onClick={onNavigate} collapsed={collapsed} />
+              )}
             </div>
           )}
         </div>
       )}
 
-      {/* Organization Management Section - Only shown to organizations */}
-      {showTeamSection && (
+      {/* Task Management Section */}
+      {isAgentLevel && (
         <div>
-          <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
-            <NavItem to="/my-organization" icon={<i className="fa-solid fa-building" aria-hidden></i>} label="Team Management" onClick={onNavigate} collapsed={collapsed} />
-          </div>
+          <SectionHeader 
+            title="Task Management" 
+            icon={<i className="fas fa-tasks"></i>} 
+            isOpen={tasksOpen} 
+            onClick={() => setTasksOpen(!tasksOpen)} 
+            collapsed={collapsed} 
+          />
+          {!collapsed && tasksOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="All Tasks" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/activities?filter=my-tasks" icon={<i className="fas fa-user-check" aria-hidden></i>} label="My Tasks" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/activities/calendar" icon={<i className="fas fa-calendar-alt" aria-hidden></i>} label="Task Calendar" onClick={onNavigate} collapsed={collapsed} />
+              {isManagerLevel && (
+                <NavItem to="/activities/reports" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Reports" onClick={onNavigate} collapsed={collapsed} />
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Organization Section - Only shown to managers */}
-      {showManagerOrgSection && (
+      {/* Platform Integrations Section */}
+      {isOrgLevel && (
         <div>
-          <button
-            type="button"
-            className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
-            onClick={() => setManagerOrgOpen((v) => !v)}
-            aria-expanded={managerOrgOpen}
-            title="Organization"
-          >
-            <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-              <span className="text-neutral-500 text-lg" aria-hidden><i className="fa-solid fa-building"></i></span>
-              {!collapsed && <span className="font-medium">Organization</span>}
-            </span>
-            {!collapsed && (
-              <span className="text-neutral-500" aria-hidden>
-                <i className={`fa-solid ${managerOrgOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
-              </span>
-            )}
-          </button>
-          {!collapsed && managerOrgOpen && (
-            <div className={`mt-2 space-y-2 ${collapsed ? '' : 'pl-6'}`}>
-              <NavItem to="/manager/my-team" icon={<i className="fa-solid fa-users" aria-hidden></i>} label="My Team" onClick={onNavigate} collapsed={collapsed} />
+          <SectionHeader 
+            title="Platform Integrations" 
+            icon={<i className="fas fa-plug"></i>} 
+            isOpen={integrationsOpen} 
+            onClick={() => setIntegrationsOpen(!integrationsOpen)} 
+            collapsed={collapsed} 
+          />
+          {!collapsed && integrationsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/integrations/ad-platforms" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/integrations/calling" icon={<i className="fas fa-phone-alt" aria-hidden></i>} label="Calling Platform" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/integrations/website" icon={<i className="fas fa-globe" aria-hidden></i>} label="Website" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/integrations/webhook" icon={<i className="fas fa-code" aria-hidden></i>} label="Webhook" onClick={onNavigate} collapsed={collapsed} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Rules Management Section */}
+      {isOrgLevel && (
+        <div>
+          <SectionHeader 
+            title="Rules Management" 
+            icon={<i className="fas fa-sitemap"></i>} 
+            isOpen={rulesOpen} 
+            onClick={() => setRulesOpen(!rulesOpen)} 
+            collapsed={collapsed} 
+          />
+          {!collapsed && rulesOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/lead-management" icon={<i className="fas fa-route" aria-hidden></i>} label="Assignment Rules" onClick={onNavigate} collapsed={collapsed} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Team Management Section */}
+      {(showTeamSection || showManagerOrgSection) && (
+        <div>
+          <SectionHeader 
+            title="Team Management" 
+            icon={<i className="fas fa-users-cog"></i>} 
+            isOpen={teamOpen} 
+            onClick={() => setTeamOpen(!teamOpen)} 
+            collapsed={collapsed} 
+          />
+          {!collapsed && teamOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              {showTeamSection && (
+                <NavItem to="/my-organization" icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} />
+              )}
+              {showManagerOrgSection && (
+                <NavItem to="/manager/my-team" icon={<i className="fas fa-users" aria-hidden></i>} label="My Team" onClick={onNavigate} collapsed={collapsed} />
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Organizations Section - Only shown to administrators */}
+      {showOrgSection && (
+        <div>
+          <SectionHeader 
+            title="Organizations" 
+            icon={<i className="fas fa-building"></i>} 
+            isOpen={orgOpen} 
+            onClick={() => setOrgOpen(!orgOpen)} 
+            collapsed={collapsed} 
+          />
+          {!collapsed && orgOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/organizations" icon={<i className="fas fa-building" aria-hidden></i>} label="All Organizations" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations/new" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations/tokens" icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations/analytics" icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Organization Analytics" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>

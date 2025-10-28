@@ -21,7 +21,6 @@ import './App.css'
 import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
 import MyTeam from './pages/manager/MyTeam'
-import Integrations from './pages/integrations/Integrations'
 import ProfileSettings from './pages/profile/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
@@ -29,6 +28,10 @@ import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
 import TataTeleConfig from './pages/integrations/TataTeleConfig'
 import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
+import CallingPlatforms from './pages/integrations/CallingPlatforms'
+import AdPlatforms from './pages/integrations/AdPlatforms'
+import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
+import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import Activities from './pages/activities/Activities'
@@ -88,7 +91,7 @@ export default function App() {
                 } />
                 <Route path="/integrations" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <Integrations />
+                    <AdPlatforms />
                   </RoleGuard>
                 } />
                 <Route path="/integrations/google-ads/callback" element={
@@ -119,6 +122,27 @@ export default function App() {
                 <Route path="/integrations/meta-webhook-config" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <MetaWebhookConfig />
+                  </RoleGuard>
+                } />
+                {/* New Integration Subsection Routes */}
+                <Route path="/integrations/ad-platforms" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <AdPlatforms />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/calling" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <CallingPlatforms />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/website" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <WebsiteIntegrations />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/webhook" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <WebhookIntegrations />
                   </RoleGuard>
                 } />
                 <Route path="/calls" element={
