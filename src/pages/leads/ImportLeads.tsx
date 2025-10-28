@@ -476,35 +476,34 @@ export default function ImportLeads() {
   }
 
   return (
-    <div className="bg-neutral-50">
+    <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
-      <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-upload text-white text-xl"></i>
+      <div className="mb-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-upload text-white text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Import Leads</h1>
+              <p className="text-neutral-600 text-lg">Import leads from Excel, CSV, or VCF files</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Import Leads</h1>
-            <p className="text-neutral-600 text-lg">Import leads from Excel, CSV, or VCF files</p>
-          </div>
+          <a 
+            href="#" 
+            className="flex items-center gap-2 text-neutral-600 hover:text-primary transition-colors"
+          >
+            <i className="fas fa-question-circle"></i>
+            Help
+          </a>
         </div>
-        <a 
-          href="#" 
-          className="flex items-center gap-2 text-theme-secondary hover:text-theme-primary transition-colors"
-        >
-          <i className="fa-solid fa-question-circle"></i>
-          Help
-        </a>
       </div>
 
-      {/* Main Content - Centered */}
-      <div className="flex items-center justify-center">
-        <div className="w-full max-w-4xl">
-          {/* From File Card */}
-          <div className="bg-theme-secondary border border-neutral-200 rounded-lg p-6 shadow-lg">
+      {/* Main Content */}
+      <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-lg">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-10 h-10 bg-success/10 rounded-lg flex items-center justify-center">
-              <i className="fa-solid fa-file-lines text-success text-lg"></i>
+              <i className="fas fa-file-lines text-success text-lg"></i>
             </div>
             <h2 className="text-2xl font-semibold text-neutral-800">From File</h2>
           </div>
@@ -534,7 +533,7 @@ export default function ImportLeads() {
           {selectedFile && (
             <div className="mb-6 p-4 bg-success/10 border border-success/20 rounded-lg">
               <div className="flex items-center gap-3">
-                <i className="fa-solid fa-file-check text-success text-lg"></i>
+                <i className="fas fa-file-check text-success text-lg"></i>
                 <div>
                   <p className="text-sm font-medium text-success">File Selected</p>
                   <p className="text-sm text-neutral-600">{selectedFile.name}</p>
@@ -555,7 +554,7 @@ export default function ImportLeads() {
               onClick={handleDownloadSample}
               className="inline-flex items-center gap-2 text-primary hover:text-primary-dark transition-colors font-medium"
             >
-              <i className="fa-solid fa-file-excel"></i>
+              <i className="fas fa-file-excel"></i>
               Download XLSX Sample
             </button>
           </div>
@@ -563,7 +562,7 @@ export default function ImportLeads() {
           {/* Import Instructions */}
           <div className="mb-6 p-4 bg-info/10 border border-info/20 rounded-lg">
             <div className="flex items-start gap-3">
-              <i className="fa-solid fa-info-circle text-info text-lg mt-0.5"></i>
+              <i className="fas fa-info-circle text-info text-lg mt-0.5"></i>
               <div>
                 <h4 className="text-sm font-medium text-info mb-1">Import Guidelines</h4>
                 <p className="text-sm text-neutral-600">
@@ -597,8 +596,6 @@ export default function ImportLeads() {
               {isImporting ? 'Importing...' : 'Import'}
             </button>
           </div>
-        </div>
-        </div>
       </div>
     </div>
   )
