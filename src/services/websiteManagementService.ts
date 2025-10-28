@@ -26,7 +26,7 @@ export interface UpdateWebsiteRequest {
 }
 
 export class WebsiteManagementService {
-  private static readonly BASE_URL = `${API_BASE_URL}/api/website-management`; // For production (Render)  
+  private static readonly BASE_URL = `${API_BASE_URL}/api/website-management`;
 
   /**
    * Get all websites for an organization
