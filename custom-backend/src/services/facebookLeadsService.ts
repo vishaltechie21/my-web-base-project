@@ -20,6 +20,7 @@ export class FacebookLeadsService {
   private countdown: number = 180; // 3 minutes in seconds
   private io: any = null; // Socket.IO instance
   public autoPolling: boolean = false; // Enable/disable auto-polling
+  private pollingIntervalMs: number = 2000; // Default 2 seconds (DEV), should be longer for PROD
 
   // Set Socket.IO instance for real-time updates
   setSocketIO(io: any): void {
@@ -29,6 +30,13 @@ export class FacebookLeadsService {
   // Set organization ID and load configuration
   async setOrganization(organizationId: string): Promise<void> {
     console.log('\n📋 Loading Meta configuration and forms for organization:', organizationId);
+    
+    // Stop any existing polling before switching organizations
+    if (this.autoPolling) {
+      console.log('🛑 Stopping existing auto-polling...');
+      this.stopAutoPolling();
+    }
+    
     this.organizationId = organizationId;
     await this.loadConfiguration();
     await this.loadForms();
@@ -68,6 +76,27 @@ export class FacebookLeadsService {
       this.forms.forEach((form, index) => {
         console.log(`   ${index + 1}. ${form.name} - ID: ${form.id}`);
       });
+      
+      // Check if webhooks are enabled (recommended for production)
+      const useWebhooks = process.env.USE_WEBHOOKS === 'true' || process.env.NODE_ENV === 'production';
+      const isProduction = process.env.NODE_ENV === 'production';
+      
+      if (useWebhooks) {
+        console.log(`⚡ REAL-TIME MODE: Using webhooks for instant lead delivery`);
+        console.log(`📍 Webhook endpoint: POST /webhook/facebook-leadgen`);
+        console.log(`🎯 Leads will be delivered instantly (0.1-2 seconds)`);
+        console.log(`💡 Configure webhook URL in Meta Developer Console`);
+      } else {
+        // Fallback to polling for development/testing
+        const interval = isProduction ? 
+          FacebookLeadsService.getRecommendedIntervals().production_safe : 
+          FacebookLeadsService.getRecommendedIntervals().development;
+        
+        this.setPollingInterval(interval);
+        console.log(`🔄 POLLING MODE: Starting automatic polling (every ${interval/1000} seconds - ${isProduction ? 'PRODUCTION' : 'DEVELOPMENT'} mode)`);
+        console.log(`💡 To enable real-time webhooks, set USE_WEBHOOKS=true in .env`);
+        this.startAutoPolling();
+      }
     }
     console.log('');
   }
@@ -102,7 +131,7 @@ export class FacebookLeadsService {
       // Fetch active forms from database for this organization
       const { data, error } = await supabase
         .from('meta_forms')
-        .select('form_id, form_name')
+        .select('form_id, form_name, platform')
         .eq('organization_id', this.organizationId)
         .eq('status', 'active');
 
@@ -118,10 +147,10 @@ export class FacebookLeadsService {
         console.log(`\n📋 Found ${data.length} ACTIVE forms in database`);
         
         // Map database forms to our form structure
-        // Platform comes from config, not from forms
         this.forms = data.map((form: any) => ({
           id: form.form_id,  // This is the leadgen ID
-          name: form.form_name
+          name: form.form_name,
+          platform: form.platform || 'facebook' // Default to facebook if missing
         }));
         
         this.formIds = this.forms.map(form => form.id);
@@ -148,7 +177,19 @@ export class FacebookLeadsService {
     if (!this.currentConfig) {
       throw new Error('Meta configuration not loaded. Call setOrganization() first.');
     }
-    return this.currentConfig.page_token;
+    
+    const token = this.currentConfig.page_token;
+    if (!token || token.trim().length === 0) {
+      throw new Error('Page access token is empty in meta_webhook_config table');
+    }
+    
+    // Debug log (masked token)
+    const maskedToken = token.length > 20 
+      ? `${token.substring(0, 10)}...${token.substring(token.length - 5)}` 
+      : 'Token too short';
+    console.log(`🔑 Using page access token: ${maskedToken}`);
+    
+    return token.trim();
   }
 
   // Get current page ID
@@ -247,7 +288,31 @@ export class FacebookLeadsService {
     });
   }
 
-  // Start auto-polling every 2 seconds
+  // Set polling interval (in milliseconds)
+  setPollingInterval(intervalMs: number): void {
+    this.pollingIntervalMs = intervalMs;
+    console.log(`⏰ Polling interval set to ${intervalMs}ms (${intervalMs/1000}s)`);
+    
+    // If already running, restart with new interval
+    if (this.autoPolling) {
+      console.log('🔄 Restarting polling with new interval...');
+      this.stopAutoPolling();
+      this.startAutoPolling();
+    }
+  }
+
+  // Get production-ready interval suggestions
+  static getRecommendedIntervals() {
+    return {
+      development: 2000,      // 2 seconds - for testing
+      low_volume: 300000,     // 5 minutes - for low-volume forms
+      medium_volume: 120000,  // 2 minutes - for medium-volume forms  
+      high_volume: 60000,     // 1 minute - for high-volume forms
+      production_safe: 180000 // 3 minutes - safe for production
+    };
+  }
+
+  // Start auto-polling with configurable interval
   startAutoPolling(): void {
     if (this.autoPolling) {
       console.log('⚠️ Auto-polling already running');
@@ -255,24 +320,26 @@ export class FacebookLeadsService {
     }
 
     this.autoPolling = true;
-    console.log('🔄 Starting auto-polling (every 2 seconds)');
+    const intervalSec = this.pollingIntervalMs / 1000;
+    console.log(`🔄 Starting auto-polling (every ${intervalSec} seconds)`);
     
     // Emit auto-polling started event
     this.emitUpdate('auto-polling-started', {
-      message: 'Auto-polling started (every 2 seconds)',
+      message: `Auto-polling started (every ${intervalSec} seconds)`,
+      interval: this.pollingIntervalMs,
       status: this.getStatus()
     });
 
     // Run immediately first
     this.fetchAllLeads();
 
-    // Then run every 2 seconds
+    // Then run at configured interval
     this.pollingInterval = setInterval(async () => {
       if (this.autoPolling) {
-        console.log(`\n[${new Date().toLocaleTimeString()}] 🔄 Auto-polling...`);
+        console.log(`\n[${new Date().toLocaleTimeString()}] 🔄 Auto-polling... (${intervalSec}s interval)`);
         await this.fetchAllLeads();
       }
-    }, 2000); // 2 seconds
+    }, this.pollingIntervalMs);
   }
 
   // Stop auto-polling
@@ -393,18 +460,19 @@ export class FacebookLeadsService {
   // formId = leadgen ID (from active forms)
   async fetchLeadsFromForm(formId: string): Promise<any> {
     try {
-      // Get page ID for the API call
-      const pageId = this.getPageId();
-      
-      // Use page ID to fetch leads: /{page_id}/leads
-      const url = `${this.baseUrl}/${pageId}/leads`;
+      // Use form ID directly to fetch leads: /{form_id}/leads  
+      const url = `${this.baseUrl}/${formId}/leads`;
       const params = {
         fields: 'created_time,id,ad_id,form_id,form,field_data,custom_disclaimer_responses,tracking_parameters,platform',
         access_token: this.getPageAccessToken()
       };
 
-      console.log(`\n📡 Fetching leads using Page ID: ${pageId} for Form: ${formId}`);
+      console.log(`\n📡 Fetching leads directly from Form ID: ${formId}`);
       console.log('🔗 URL:', url);
+      
+      // Validate token before API call
+      const token = this.getPageAccessToken();
+      console.log(`🔑 Token validation: ${token ? 'Present' : 'Missing'} (Length: ${token?.length || 0})`);
 
       // Emit form fetching started event
       this.emitUpdate('form-fetching-started', {
@@ -413,7 +481,8 @@ export class FacebookLeadsService {
         message: `Started fetching leads from ${this.getFormName(formId)}`
       });
 
-      // Fetch leads from Meta API
+      // Fetch leads from Meta API with error handling
+      console.log(`📤 Making API request to Meta Graph API...`);
       const response = await axios.get(url, { params });
       
       console.log('✅ SUCCESS - Leads fetched!');
@@ -583,7 +652,7 @@ export class FacebookLeadsService {
       results.forEach((result, index) => {
         if (result.success) {
           successfulForms++;
-          const leadCount = result.data.data ? result.data.data.length : 0;
+          const leadCount = result.leads ? result.leads.length : (result.totalLeads || 0);
           totalLeads += leadCount;
           console.log(`✅ ${this.getFormName(result.formId)}: ${leadCount} leads`);
         } else {
