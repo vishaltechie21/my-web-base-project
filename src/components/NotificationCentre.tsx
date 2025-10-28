@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
 import type { Notification } from '../types/notification';
@@ -10,6 +11,7 @@ interface NotificationCentreProps {
 
 export function NotificationCentre({ className = '' }: NotificationCentreProps) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -37,21 +39,46 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     }
   };
 
-  const handleMarkAsRead = async (notification: Notification) => {
-    if (notification.read) return;
+  const handleNotificationClick = async (notification: Notification) => {
+    // Mark notification as read if it's unread
+    if (!notification.read) {
+      try {
+        await NotificationService.markAsRead(notification.id);
+        setNotifications(prev => 
+          prev.map(n => 
+            n.id === notification.id 
+              ? { ...n, read: true, read_at: new Date().toISOString() }
+              : n
+          )
+        );
+        setUnreadCount(prev => Math.max(0, prev - 1));
+      } catch (error) {
+        console.error('Failed to mark notification as read:', error);
+      }
+    }
+    
+    // Navigate to lead profile if notification has a lead_id
+    if (notification.lead_id) {
+      setIsOpen(false); // Close notification dropdown
+      navigate(`/leads/profile/${notification.lead_id}`);
+    }
+  };
+
+  const handleMarkAllAsRead = async () => {
+    if (!user?.id || unreadCount === 0) return;
     
     try {
-      await NotificationService.markAsRead(notification.id);
+      await NotificationService.markAllAsRead(user.id);
       setNotifications(prev => 
-        prev.map(n => 
-          n.id === notification.id 
-            ? { ...n, read: true, read_at: new Date().toISOString() }
-            : n
-        )
+        prev.map(n => ({
+          ...n,
+          read: true,
+          read_at: n.read_at || new Date().toISOString()
+        }))
       );
-      setUnreadCount(prev => Math.max(0, prev - 1));
+      setUnreadCount(0);
     } catch (error) {
-      console.error('Failed to mark notification as read:', error);
+      console.error('Failed to mark all notifications as read:', error);
     }
   };
 
@@ -200,10 +227,11 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                   {notifications.map((notification) => (
                     <div
                       key={notification.id}
-                      onClick={() => handleMarkAsRead(notification)}
+                      onClick={() => handleNotificationClick(notification)}
                       className={`p-4 hover:bg-neutral-100 cursor-pointer transition-colors duration-150 ${
                         !notification.read ? 'bg-primary-50/50' : 'bg-white'
-                      }`}
+                      } ${notification.lead_id ? 'hover:bg-primary-50' : ''}`}
+                      title={notification.lead_id ? 'Click to view lead details' : undefined}
                     >
                       <div className="flex items-start gap-3">
                         {/* Priority Icon */}
@@ -256,11 +284,13 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
             {!loading && notifications.length > 0 && (
               <div className="border-t border-neutral-300 p-3 bg-neutral-50">
                 <button
-                  onClick={() => {
-                    // Mark all as read logic could go here
-                    setIsOpen(false);
-                  }}
-                  className="w-full text-center text-sm font-semibold text-primary hover:text-primary-dark transition-colors cursor-pointer"
+                  onClick={handleMarkAllAsRead}
+                  disabled={unreadCount === 0}
+                  className={`w-full text-center text-sm font-semibold transition-colors cursor-pointer ${
+                    unreadCount === 0
+                      ? 'text-neutral-400 cursor-not-allowed'
+                      : 'text-primary hover:text-primary-dark'
+                  }`}
                 >
                   <i className="fa-solid fa-check-double mr-2"></i>
                   Mark all as read
