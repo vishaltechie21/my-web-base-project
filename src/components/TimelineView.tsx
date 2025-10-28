@@ -127,14 +127,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
               <i className="fas fa-history mr-3 text-primary"></i>
               Timeline
             </h2>
-            {(profile?.role === 'manager' || profile?.role === 'administrator') && (
-              <p className="text-sm text-gray-600 mt-1">
-                {profile?.role === 'administrator' 
-                  ? 'Real-time activity history from all organizations and users'
-                  : 'Real-time activity history from all agents'
-                }
-              </p>
-            )}
+           
           </div>
           
           <div className="flex items-center space-x-3">
@@ -149,20 +142,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
               </div>
             )}
             
-            <button
-              onClick={() => setShowAbsoluteTime(!showAbsoluteTime)}
-              className={`flex items-center px-3 py-2 text-sm rounded-md transition-colors ${
-                !showAbsoluteTime 
-                  ? 'bg-primary text-white hover:bg-primary-dark' 
-                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
-              }`}
-              title={showAbsoluteTime ? 'Show relative time (e.g., "2h ago")' : 'Show absolute time (e.g., "Thu, Oct 24, 2025, 10:00 AM")'}
-            >
-              <i className={`fas fa-${showAbsoluteTime ? 'history' : 'clock'} mr-2`}></i>
-              {showAbsoluteTime ? 'Relative Time' : 'Real Time'}
-            </button>
-            
-            {/* REMOVED: Filter button */}
+           
             
           </div>
         </div>
