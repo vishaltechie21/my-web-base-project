@@ -34,6 +34,7 @@ import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
 import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
+import MissedCalls from './pages/calls/MissedCalls'
 import Activities from './pages/activities/Activities'
 import PrivacyPolicy from './pages/auth/PrivacyPolicy'
 import TermsOfService from './pages/auth/TermsOfService'
@@ -153,6 +154,11 @@ export default function App() {
                 <Route path="/calls/:callId" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <CallDetails />
+                  </RoleGuard>
+                } />
+                <Route path="/calls/missed" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <MissedCalls />
                   </RoleGuard>
                 } />
                 <Route path="/activities" element={
