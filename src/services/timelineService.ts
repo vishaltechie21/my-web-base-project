@@ -23,7 +23,7 @@ export interface TimelineNoteWithAuthor extends TimelineNote {
 export interface CreateTimelineEventData {
   lead_id: string;
   event_type: 'call' | 'email' | 'meeting' | 'status_change' | 'task' | 'document' | 'assignment';
-  event_subtype: 'inbound_call' | 'outbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned';
+  event_subtype: 'inbound_call' | 'outbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_updated' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned';
   title: string;
   description?: string;
   metadata?: Record<string, unknown>;
