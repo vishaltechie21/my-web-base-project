@@ -16,6 +16,7 @@ export type TimelineEventSubtype =
   | 'meeting_completed'
   | 'status_updated'
   | 'task_created'
+  | 'task_updated'
   | 'task_completed'
   | 'document_uploaded'
   | 'lead_assigned'
@@ -119,6 +120,44 @@ export interface CreateTimelineNoteData {
   event_id: string
   content: string
   is_private?: boolean
+}
+
+// Task-specific types
+export type TaskType = 'call' | 'meeting' | 'email'
+export type TaskStatus = 'open' | 'closed'
+export type TaskPriority = 'low' | 'normal' | 'high' | 'urgent'
+
+export interface TaskMetadata {
+  task_type: TaskType
+  task_status: TaskStatus
+  task_priority: TaskPriority
+  task_subject: string
+  meeting_date?: string // ISO string for meeting tasks
+  meeting_time?: string // Time in HH:MM format
+  due_date?: string // ISO string
+  assigned_to?: string // User ID
+  completed_at?: string // ISO string when task is closed
+}
+
+export interface CreateTaskData {
+  lead_id: string
+  task_type: TaskType
+  task_subject: string
+  description?: string
+  task_priority: TaskPriority
+  meeting_date?: string
+  meeting_time?: string
+  due_date?: string
+  assigned_to?: string
+  agent_id: string
+  organization_id: string
+}
+
+export interface TaskWithDetails extends TimelineEvent {
+  task_metadata: TaskMetadata
+  creator_name: string
+  creator_role: string
+  lead_name?: string
 }
 
 export interface TimelineFilter {
