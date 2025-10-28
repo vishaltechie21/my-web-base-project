@@ -840,6 +840,18 @@ export default function Leads() {
 
               {/* Action buttons */}
               <div className="flex items-center gap-3">
+                {/* Search Bar */}
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search leads by name, email, or phone..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                  />
+                </div>
+
                 {/* Filter Toggle Button */}
                 <button
                   onClick={() => setShowZohoFilters(!showZohoFilters)}
@@ -1004,71 +1016,6 @@ export default function Leads() {
               </div>
             )}
 
-            {/* Basic Filters */}
-            <div className="bg-white p-4 rounded-lg shadow-lg border mb-6">
-              <div className="flex flex-col sm:flex-row gap-3">
-                <div className="flex-1">
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <i className="fas fa-search text-neutral-400"></i>
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Search leads by name, email, or phone..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                    />
-                  </div>
-                </div>
-                <div className="sm:w-48">
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  >
-                    <option value="all">All Statuses</option>
-                    <option value="Qualified">Qualified</option>
-                    <option value="Contacted">Contacted</option>
-                    <option value="Attempted to Contact">Attempted to Contact</option>
-                    <option value="Not Contacted">Not Contacted</option>
-                  </select>
-                </div>
-                {profile?.role === 'administrator' && (
-                  <div className="sm:w-48">
-                    <select
-                      value={organizationFilter}
-                      onChange={(e) => setOrganizationFilter(e.target.value)}
-                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                    >
-                      <option value="all">All Organizations</option>
-                      {organizations.map(org => (
-                        <option key={org.id} value={org.id}>{org.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                {/* Advanced Filters Button - Commented Out */}
-                {/* <div className="flex items-center">
-              <button
-                onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors duration-200 ${
-                  showAdvancedFilters 
-                    ? 'bg-primary text-white' 
-                    : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                }`}
-              >
-                <i className={`fas fa-filter mr-2 ${showAdvancedFilters ? 'text-white' : 'text-neutral-500'}`}></i>
-                Advanced Filters
-                {advancedFilters.conditions.length > 0 && (
-                  <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full">
-                    {advancedFilters.conditions.length}
-                  </span>
-                )}
-              </button>
-            </div> */}
-              </div>
-            </div>
 
             {/* Advanced Filters Panel - Commented Out */}
             {/* {showAdvancedFilters && (
