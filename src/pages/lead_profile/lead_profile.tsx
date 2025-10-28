@@ -275,18 +275,120 @@ export default function LeadProfile() {
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
                         </button>
-                        <div>
-                            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Lead Profile</h1>
-                            <p className="text-neutral-600 text-lg">
-                                Lead Details & Information
-                            </p>
+                        <div className="flex items-center">
+                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                                <i className="fas fa-user-circle text-white text-xl"></i>
+                            </div>
+                            <div>
+                                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Lead Profile</h1>
+                                <p className="text-neutral-600 text-lg">
+                                    Lead Details & Information
+                                </p>
+                            </div>
                         </div>
                     </div>
-                    <div className="flex items-center space-x-3">
-                        <span className={`inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold border ${getStatusColor(lead.status)}`}>
-                            <i className={`fas ${getStatusIcon(lead.status)} mr-2`}></i>
-                            {lead.status ?? 'Not Contacted'}
-                        </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        
+                        <button
+                            onClick={() => {
+                                const phoneNumber = lead.phone || lead.mobile;
+                                if (phoneNumber) {
+                                    setShowCallModal(true);
+                                } else {
+                                    alert('No phone number available for this lead');
+                                }
+                            }}
+                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                            <i className="fas fa-phone"></i>
+                            Call
+                        </button>
+                        <button
+                            onClick={async () => {
+                                const phoneNumber = lead.phone || lead.mobile;
+                                if (phoneNumber) {
+                                    await createWhatsAppTimelineEvent(
+                                        lead.id,
+                                        phoneNumber,
+                                        'message_sent'
+                                    );
+                                    navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
+                                } else {
+                                    alert('No phone number available for this lead');
+                                }
+                            }}
+                            className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                            <i className="fab fa-whatsapp"></i>
+                            WhatsApp
+                        </button>
+                        <button
+                            onClick={async () => {
+                                if (lead.email) {
+                                    await createEmailTimelineEvent(
+                                        lead.id,
+                                        lead.email,
+                                        'email_sent'
+                                    );
+                                    window.open(`mailto:${lead.email}`, '_blank');
+                                } else {
+                                    alert('No email address available for this lead');
+                                }
+                            }}
+                            className="whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                            <i className="fas fa-envelope"></i>
+                            Send Email
+                        </button>
+                        <div className="relative inline-block">
+                            <select
+                                value={lead.status || 'Not Contacted'}
+                                onChange={async (e) => {
+                                    const newStatus = e.target.value;
+                                    try {
+                                        const { error } = await supabase
+                                            .from('leads')
+                                            .update({ status: newStatus })
+                                            .eq('id', lead.id);
+
+                                        if (error) throw error;
+
+                                        // Update local state
+                                        setLead({ ...lead, status: newStatus });
+
+                                        await Swal.fire({
+                                            title: 'Success!',
+                                            text: 'Lead status updated successfully',
+                                            icon: 'success',
+                                            timer: 2000,
+                                            showConfirmButton: false
+                                        });
+                                    } catch (error) {
+                                        console.error('Error updating status:', error);
+                                        await Swal.fire({
+                                            title: 'Error!',
+                                            text: 'Failed to update status. Please try again.',
+                                            icon: 'error'
+                                        });
+                                    }
+                                }}
+                                className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)}`}
+                                style={{
+                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                    backgroundPosition: 'right 0.5rem center',
+                                    backgroundRepeat: 'no-repeat',
+                                    backgroundSize: '1.2em 1.2em'
+                                }}
+                            >
+                                <option value="Not Contacted">Not Contacted</option>
+                                <option value="Attempted to Contact">Attempted to Contact</option>
+                                <option value="Contacted">Contacted</option>
+                                <option value="Qualified">Qualified</option>
+                                <option value="Unqualified">Unqualified</option>
+                                <option value="Junk Lead">Junk Lead</option>
+                                <option value="Lost Lead">Lost Lead</option>
+                            </select>
+                            <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                                <i className={`fas ${getStatusIcon(lead.status)} text-sm`}></i>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -343,56 +445,22 @@ export default function LeadProfile() {
                         ) : (
                             <>
                                 <button
-                                    onClick={() => {
-                                        const phoneNumber = lead.phone || lead.mobile;
-                                        if (phoneNumber) {
-                                            setShowCallModal(true);
-                                        } else {
-                                            alert('No phone number available for this lead');
-                                        }
-                                    }}
+                                    onClick={() => alert('Create New Task functionality coming soon')}
                                     className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
-                                    <i className="fas fa-phone"></i>
-                                    Call
+                                    <i className="fas fa-plus"></i>
+                                    Create Task
                                 </button>
                                 <button
-                                    onClick={async () => {
-                                        const phoneNumber = lead.phone || lead.mobile;
-                                        if (phoneNumber) {
-                                            // Create timeline event for WhatsApp action
-                                            await createWhatsAppTimelineEvent(
-                                                lead.id,
-                                                phoneNumber,
-                                                'message_sent'
-                                            );
-                                            
-                                            navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
-                                        } else {
-                                            alert('No phone number available for this lead');
-                                        }
-                                    }}
-                                    className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
-                                    <i className="fab fa-whatsapp"></i>
-                                    WhatsApp
+                                    onClick={() => alert('Open Task functionality coming soon')}
+                                    className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                    <i className="fas fa-folder-open"></i>
+                                    Open Task
                                 </button>
                                 <button
-                                    onClick={async () => {
-                                        if (lead.email) {
-                                            // Create timeline event for Email action
-                                            await createEmailTimelineEvent(
-                                                lead.id,
-                                                lead.email,
-                                                'email_sent'
-                                            );
-                                            
-                                            window.open(`mailto:${lead.email}`, '_blank');
-                                        } else {
-                                            alert('No email address available for this lead');
-                                        }
-                                    }}
-                                    className="whitespace-nowrap px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors duration-200 flex items-center gap-2 shadow-sm">
-                                    <i className="fas fa-envelope"></i>
-                                    Send Email
+                                    onClick={() => alert('Close Task functionality coming soon')}
+                                    className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                    <i className="fas fa-check-circle"></i>
+                                    Close Task
                                 </button>
                                 <button
                                     onClick={handleEditLead}
@@ -1000,7 +1068,6 @@ export default function LeadProfile() {
                                         </select>
                                     </div>
 
-                                    {renderEditableField('Currency', lead.currency, 'currency')}
 
                                     {/* Status - Special handling for dropdown */}
                                     <div>
@@ -1072,24 +1139,7 @@ export default function LeadProfile() {
                                         </div>
                                     )}
 
-                                    {/* Currency Card */}
-                                    {lead.currency && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center justify-between mb-2">
-                                                <h3 className="text-sm font-medium text-neutral-600">Currency</h3>
-                                                <i className="fas fa-dollar-sign text-success"></i>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.currency}
-                                                className="w-full"
-                                                maxLength={10}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.currency}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                   
 
                                     {/* Status Card */}
                                     {lead.status && (

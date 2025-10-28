@@ -82,7 +82,7 @@ export class LeadSourceStatsService {
     console.log('• Website: ad_platform === "website"')
     console.log('• Google: lead_source contains "google" or "ads"')
     console.log('• Meta: lead_source contains "facebook" or "meta"')
-    console.log('• Chat: lead_source contains "chat" or "live chat"')
+    console.log('• Manual: lead_source contains "manual"')
     console.log('• Import Lead: lead_source contains "import", "upload", "excel", or "csv"')
     console.log('• Other: All sources that don\'t match the above categories')
     console.log('')
@@ -113,6 +113,7 @@ export class LeadSourceStatsService {
    */
   static categorizeLeadSources(stats: LeadSourceStats[]): LeadSourceStats[] {
     const categorized: Record<string, LeadSourceStats> = {}
+    const manualSources: Record<string, number> = {}
 
     stats.forEach(stat => {
       const source = stat.source.toLowerCase()
@@ -122,13 +123,15 @@ export class LeadSourceStatsService {
       if (source === 'website') {
         category = 'Website'
       } else {
-        // Categorize other sources into 4 main categories
-        if (source.includes('facebook') || source.includes('meta')) {
+        // Check if it should be grouped into Manual category
+        if (source === 'cold call' || source === 'external referral' || source === 'manual') {
+          category = 'Manual'
+          // Track the individual source counts for Manual subcategories
+          manualSources[stat.source] = (manualSources[stat.source] || 0) + stat.count
+        } else if (source.includes('facebook') || source.includes('meta')) {
           category = 'Meta'
         } else if (source.includes('google') || source.includes('ads')) {
           category = 'Google'
-        } else if (source.includes('chat') || source.includes('live chat')) {
-          category = 'Chat'
         } else if (source.includes('import') || source.includes('upload') || 
                    source.includes('excel') || source.includes('csv')) {
           category = 'Import Lead'
@@ -152,7 +155,7 @@ export class LeadSourceStatsService {
     })
 
     // Ensure all 5 categories are present, even with 0 counts (excluding "Other")
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Chat', 'Import Lead']
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead']
     const result: LeadSourceStats[] = []
 
     requiredCategories.forEach(category => {
