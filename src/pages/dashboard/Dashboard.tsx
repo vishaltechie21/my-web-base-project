@@ -213,7 +213,7 @@ export default function Dashboard() {
       <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
         ? 'sm:grid-cols-2 lg:grid-cols-3'
         : user?.role === 'agent'
-          ? 'sm:grid-cols-2 lg:grid-cols-2'
+          ? 'sm:grid-cols-2 lg:grid-cols-4'
           : user?.role === 'manager'
             ? 'sm:grid-cols-1 lg:grid-cols-3'
             : user?.role === 'organization'
@@ -1026,16 +1026,28 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
       return (
         <>
           <StatCard
-            title="My Leads"
+            title="All Leads"
             value={metrics.leads.total.toLocaleString()}
-            icon="fas fa-users"
-            onClick={() => navigate('/leads')}
+            icon="fas fa-chart-bar"
+            onClick={() => navigate('/leads?status=all')}
           />
           <StatCard
-            title="Qualified Leads"
+            title="Deals"
             value={(recentLeads?.filter((lead: any) => lead.status === 'Qualified').length || 0).toLocaleString()}
             icon="fas fa-handshake"
             onClick={() => navigate('/leads?status=Qualified')}
+          />
+          <StatCard
+            title="Contacted Leads"
+            value={(recentLeads?.filter((lead: any) => lead.status === 'Contacted').length || 0).toLocaleString()}
+            icon="fas fa-phone"
+            onClick={() => navigate('/leads?status=Contacted')}
+          />
+          <StatCard
+            title="Uncontacted Leads"
+            value={(recentLeads?.filter((lead: any) => lead.status === 'Not Contacted' || !lead.status).length || 0).toLocaleString()}
+            icon="fas fa-user-clock"
+            onClick={() => navigate('/leads?status=Not Contacted')}
           />
         </>
       )
@@ -1177,7 +1189,28 @@ function getRoleSpecificSections(
 
     case 'agent':
     default:
-      return null
+      return (
+        <>
+          {/* Recent Leads for Agent */}
+          {recentLeads && recentLeads.length > 0 && (
+            <div className="mb-8">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+                <div className="mb-6">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+                    </svg>
+                    My Recent Leads
+                  </h2>
+                </div>
+                <div className="p-6">
+                  <RecentLeadsList leads={recentLeads} navigate={navigate} />
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      )
   }
 }
 
