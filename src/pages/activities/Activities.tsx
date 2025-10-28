@@ -1,161 +1,132 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
-import { formatDateTime } from '../../utils/timeFormat'
-
-interface TimelineEvent {
-  id: string
-  event_type: string
-  event_subtype: string
-  title: string
-  description: string | null
-  outcome: string | null
-  priority: string
-  duration: number | null
-  event_date: string
-  lead_id: string
-  agent_id: string
-  agent_name?: string
-  lead_name?: string
-}
+import { TaskService } from '../../services/taskService'
+import TaskDetailsModal from '../../components/TaskDetailsModal'
+import type { TaskWithDetails, TaskType } from '../../types/timeline'
 
 export default function Activities() {
   const { data: user } = useProfile()
   const navigate = useNavigate()
-  const [activities, setActivities] = useState<TimelineEvent[]>([])
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<string>('all')
+  const [showTaskDetailsModal, setShowTaskDetailsModal] = useState(false)
+  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
 
   useEffect(() => {
     if (user) {
-      loadActivities()
+      loadTasks()
     }
   }, [user, filter])
 
-  const loadActivities = async () => {
+  const loadTasks = async () => {
     if (!user) return
 
     try {
       setLoading(true)
       
-      let query = supabase
-        .from('timeline_events')
-        .select(`
-          *,
-          agent:users!timeline_events_agent_id_fkey(name),
-          lead:leads(full_name)
-        `)
-      
-      // Filter based on user role
-      switch (user.role) {
-        case 'organization':
-          query = query.eq('organization_id', user.id)
-          break
-        case 'manager':
-          // Get team members' activities
-          const { data: teamMembers } = await supabase
-            .from('users')
-            .select('id')
-            .eq('parent_id', user.id)
-            .eq('role', 'agent')
-          
-          const agentIds = teamMembers?.map(agent => agent.id) || []
-          if (agentIds.length > 0) {
-            query = query.in('agent_id', agentIds)
-          } else {
-            setActivities([])
-            setLoading(false)
-            return
-          }
-          break
-        case 'agent':
-          query = query.eq('agent_id', user.id)
-          break
-        default:
-          setActivities([])
-          setLoading(false)
-          return
-      }
+      // Determine task type filter
+      let taskType: TaskType | undefined
+      if (filter === 'calls') taskType = 'call'
+      else if (filter === 'emails') taskType = 'email'
+      else if (filter === 'meetings') taskType = 'meeting'
 
-      // Apply event type filter
-      if (filter !== 'all') {
-        query = query.eq('event_type', filter)
-      }
+      const taskData = await TaskService.getTasksForUser(
+        user.id,
+        user.role,
+        user.organization_id || user.id,
+        undefined, // no status filter - show all tasks
+        taskType
+      )
 
-      query = query.order('event_date', { ascending: false }).limit(100)
-
-      const { data, error } = await query
-
-      if (error) throw error
-
-      setActivities(data?.map(event => ({
-        ...event,
-        agent_name: (event.agent as any)?.name,
-        lead_name: (event.lead as any)?.full_name
-      })) || [])
-    } catch (err) {
-      console.error('Error loading activities:', err)
+      setTasks(taskData)
+    } catch (error) {
+      console.error('Error loading tasks:', error)
     } finally {
       setLoading(false)
     }
   }
 
-  const getEventIcon = (eventType: string) => {
-    switch (eventType) {
+  const handleTaskClick = (task: TaskWithDetails) => {
+    setSelectedTask(task)
+    setShowTaskDetailsModal(true)
+  }
+
+  const handleTaskUpdated = () => {
+    loadTasks()
+    setShowTaskDetailsModal(false)
+  }
+
+  const getTaskTypeIcon = (taskType: string) => {
+    switch (taskType) {
       case 'call':
         return 'fas fa-phone'
+      case 'meeting':
+        return 'fas fa-calendar-alt'
       case 'email':
         return 'fas fa-envelope'
-      case 'meeting':
-        return 'fas fa-calendar'
-      case 'status_change':
-        return 'fas fa-exchange-alt'
-      case 'task':
+      default:
         return 'fas fa-tasks'
-      case 'document':
-        return 'fas fa-file'
-      case 'assignment':
-        return 'fas fa-user-plus'
-      default:
-        return 'fas fa-circle'
     }
   }
 
-  const getEventColor = (eventType: string) => {
-    switch (eventType) {
+  const getTaskTypeColor = (taskType: string) => {
+    switch (taskType) {
       case 'call':
-        return 'bg-primary text-white'
-      case 'email':
-        return 'bg-info text-white'
+        return 'text-blue-600 bg-blue-100 border-l-blue-500'
       case 'meeting':
-        return 'bg-warning text-white'
-      case 'status_change':
-        return 'bg-success text-white'
-      case 'task':
-        return 'bg-error text-white'
-      case 'document':
-        return 'bg-neutral-500 text-white'
-      case 'assignment':
-        return 'bg-primary-dark text-white'
+        return 'text-green-600 bg-green-100 border-l-green-500'
+      case 'email':
+        return 'text-purple-600 bg-purple-100 border-l-purple-500'
       default:
-        return 'bg-neutral-300 text-neutral-700'
+        return 'text-gray-600 bg-gray-100 border-l-gray-500'
     }
   }
 
-  const getPriorityBadge = (priority: string) => {
+  const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'urgent':
-        return 'bg-error text-white'
+        return 'text-red-600 bg-red-100'
       case 'high':
-        return 'bg-warning text-white'
+        return 'text-orange-600 bg-orange-100'
       case 'normal':
-        return 'bg-info text-white'
+        return 'text-blue-600 bg-blue-100'
       case 'low':
-        return 'bg-neutral-300 text-neutral-700'
+        return 'text-gray-600 bg-gray-100'
       default:
-        return 'bg-neutral-300 text-neutral-700'
+        return 'text-gray-600 bg-gray-100'
     }
+  }
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'open':
+        return 'text-yellow-700 bg-yellow-100'
+      case 'closed':
+        return 'text-green-700 bg-green-100'
+      default:
+        return 'text-gray-600 bg-gray-100'
+    }
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+
+  const formatDateTime = (dateString: string) => {
+    return new Date(dateString).toLocaleString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
   }
 
   if (loading) {
@@ -175,153 +146,150 @@ export default function Activities() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center mb-4">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-bolt text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Activities</h1>
-            <p className="text-neutral-600 text-lg">
-              All timeline events and activities
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="mb-6 flex items-center space-x-3">
-        <button
-          onClick={() => setFilter('all')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            filter === 'all'
-              ? 'bg-primary text-white'
-              : 'bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50'
-          }`}
-        >
-          All Activities
-        </button>
-        <button
-          onClick={() => setFilter('call')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            filter === 'call'
-              ? 'bg-primary text-white'
-              : 'bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50'
-          }`}
-        >
-          <i className="fas fa-phone mr-2"></i>
-          Calls
-        </button>
-        <button
-          onClick={() => setFilter('email')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            filter === 'email'
-              ? 'bg-primary text-white'
-              : 'bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50'
-          }`}
-        >
-          <i className="fas fa-envelope mr-2"></i>
-          Emails
-        </button>
-        <button
-          onClick={() => setFilter('meeting')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            filter === 'meeting'
-              ? 'bg-primary text-white'
-              : 'bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50'
-          }`}
-        >
-          <i className="fas fa-calendar mr-2"></i>
-          Meetings
-        </button>
-        <button
-          onClick={() => setFilter('task')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            filter === 'task'
-              ? 'bg-primary text-white'
-              : 'bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50'
-          }`}
-        >
-          <i className="fas fa-tasks mr-2"></i>
-          Tasks
-        </button>
-      </div>
-
-      {/* Activities List */}
-      {activities.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-lg shadow-lg border">
-          <i className="fas fa-bolt text-neutral-300 text-4xl mb-4"></i>
-          <h3 className="text-lg font-medium text-neutral-900 mb-2">No activities found</h3>
-          <p className="text-neutral-500">Activities will appear here once they are logged.</p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {activities.map((activity) => (
-            <div
-              key={activity.id}
-              className="bg-white rounded-lg shadow border p-4 hover:shadow-lg transition-shadow cursor-pointer"
-              onClick={() => navigate(`/leads/profile/${activity.lead_id}`)}
-            >
-              <div className="flex items-start space-x-4">
-                {/* Icon */}
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${getEventColor(activity.event_type)}`}>
-                  <i className={`${getEventIcon(activity.event_type)} text-lg`}></i>
-                </div>
-
-                {/* Content */}
-                <div className="flex-1">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="text-lg font-semibold text-neutral-900">{activity.title}</h3>
-                      <p className="text-sm text-neutral-600 mt-1">
-                        {activity.description || activity.event_subtype.replace(/_/g, ' ')}
-                      </p>
-                    </div>
-                    <span className={`px-2 py-1 text-xs font-medium rounded ${getPriorityBadge(activity.priority)}`}>
-                      {activity.priority}
-                    </span>
-                  </div>
-
-                  {/* Meta Info */}
-                  <div className="flex items-center space-x-4 mt-3 text-sm text-neutral-500">
-                    {activity.lead_name && (
-                      <span className="flex items-center">
-                        <i className="fas fa-user mr-1"></i>
-                        {activity.lead_name}
-                      </span>
-                    )}
-                    {activity.agent_name && (
-                      <span className="flex items-center">
-                        <i className="fas fa-user-tie mr-1"></i>
-                        {activity.agent_name}
-                      </span>
-                    )}
-                    <span className="flex items-center">
-                      <i className="fas fa-clock mr-1"></i>
-                      {formatDateTime(activity.event_date)}
-                    </span>
-                    {activity.duration && (
-                      <span className="flex items-center">
-                        <i className="fas fa-stopwatch mr-1"></i>
-                        {Math.floor(activity.duration / 60)}m {activity.duration % 60}s
-                      </span>
-                    )}
-                    {activity.outcome && (
-                      <span className={`px-2 py-0.5 text-xs font-medium rounded ${
-                        activity.outcome === 'successful' ? 'bg-success-light text-success' : 'bg-error-light text-error'
-                      }`}>
-                        {activity.outcome}
-                      </span>
-                    )}
-                  </div>
-                </div>
+      <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
+        <div className="p-6 border-b border-neutral-200">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
+                <i className="fas fa-tasks text-white text-xl"></i>
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold text-neutral-900">Tasks</h1>
+                <p className="text-neutral-600 mt-1">All task activities and management</p>
               </div>
             </div>
-          ))}
+          </div>
         </div>
+
+        {/* Filter Tabs */}
+        <div className="px-6 py-4 border-b border-neutral-200">
+          <div className="flex gap-2 overflow-x-auto">
+            {[
+              { key: 'all', label: 'All Tasks', icon: 'fas fa-tasks' },
+              { key: 'calls', label: 'Calls', icon: 'fas fa-phone' },
+              { key: 'emails', label: 'Emails', icon: 'fas fa-envelope' },
+              { key: 'meetings', label: 'Meetings', icon: 'fas fa-calendar-alt' }
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setFilter(tab.key)}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
+                  filter === tab.key
+                    ? 'bg-primary text-white'
+                    : 'text-neutral-600 hover:bg-neutral-100'
+                }`}
+              >
+                <i className={tab.icon}></i>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tasks List */}
+        <div className="p-6">
+          {tasks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
+                <i className="fas fa-tasks text-neutral-400 text-2xl"></i>
+              </div>
+              <h3 className="text-lg font-semibold text-neutral-900 mb-2">No tasks found</h3>
+              <p className="text-neutral-600">
+                {filter === 'all' 
+                  ? 'Tasks will appear here once they are created.' 
+                  : `No ${filter} tasks found. Try selecting a different filter.`
+                }
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {tasks.map((task) => (
+                <div
+                  key={task.id}
+                  className={`p-4 border-l-4 bg-neutral-50 rounded-r-lg hover:bg-neutral-100 transition-colors cursor-pointer ${getTaskTypeColor(task.task_metadata.task_type).split(' ').pop()}`}
+                  onClick={() => handleTaskClick(task)}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-start gap-3 flex-1">
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
+                        <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-sm`}></i>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-2">
+                          <h4 className="font-semibold text-neutral-900 truncate">
+                            {task.task_metadata.task_subject}
+                          </h4>
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
+                            {task.task_metadata.task_priority.toUpperCase()}
+                          </span>
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(task.task_metadata.task_status)}`}>
+                            {task.task_metadata.task_status.toUpperCase()}
+                          </span>
+                        </div>
+                        
+                        {task.description && (
+                          <p className="text-sm text-neutral-600 mb-2 line-clamp-2">
+                            {task.description}
+                          </p>
+                        )}
+
+                        {/* Meeting Details */}
+                        {task.task_metadata.task_type === 'meeting' && task.task_metadata.meeting_date && (
+                          <div className="flex items-center gap-2 text-sm text-green-600 mb-2">
+                            <i className="fas fa-calendar text-xs"></i>
+                            <span>
+                              {new Date(task.task_metadata.meeting_date).toLocaleDateString()}
+                              {task.task_metadata.meeting_time && ` at ${task.task_metadata.meeting_time}`}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Due Date */}
+                        {task.task_metadata.due_date && (
+                          <div className="flex items-center gap-2 text-sm text-orange-600 mb-2">
+                            <i className="fas fa-clock text-xs"></i>
+                            <span>Due: {new Date(task.task_metadata.due_date).toLocaleDateString()}</span>
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-4 text-xs text-neutral-500">
+                          {task.lead_name && (
+                            <span className="flex items-center gap-1">
+                              <i className="fas fa-user"></i>
+                              {task.lead_name}
+                            </span>
+                          )}
+                          <span className="flex items-center gap-1">
+                            <i className="fas fa-user-tie"></i>
+                            {task.creator_name} ({task.creator_role.charAt(0).toUpperCase() + task.creator_role.slice(1)})
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <i className="fas fa-clock"></i>
+                            {formatDate(task.created_at)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="ml-4">
+                      <i className="fas fa-chevron-right text-neutral-400"></i>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Task Details Modal */}
+      {showTaskDetailsModal && selectedTask && (
+        <TaskDetailsModal
+          isOpen={showTaskDetailsModal}
+          onClose={() => setShowTaskDetailsModal(false)}
+          onTaskUpdated={handleTaskUpdated}
+          task={selectedTask}
+        />
       )}
     </div>
   )
 }
-

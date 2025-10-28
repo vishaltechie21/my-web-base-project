@@ -8,6 +8,11 @@ import CallHistory from '../../components/CallHistory'
 import { useProfile } from '../../hooks/useProfile'
 import TimelineView from '../../components/TimelineView'
 import { createWhatsAppTimelineEvent, createEmailTimelineEvent, createLeadUpdateTimelineEvent } from '../../utils/timelineUtils'
+import CreateTaskModal from '../../components/CreateTaskModal'
+import TaskListModal from '../../components/TaskListModal'
+import TaskDetailsModal from '../../components/TaskDetailsModal'
+import { TaskService } from '../../services/taskService'
+import type { TaskWithDetails } from '../../types/timeline'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ children, content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -50,6 +55,14 @@ export default function LeadProfile() {
     const [formData, setFormData] = useState<Partial<LeadRow>>({})
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     const [showCallModal, setShowCallModal] = useState(false)
+    
+    // Task-related state
+    const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
+    const [showTaskListModal, setShowTaskListModal] = useState(false)
+    const [showTaskDetailsModal, setShowTaskDetailsModal] = useState(false)
+    const [taskListStatus, setTaskListStatus] = useState<'open' | 'closed'>('open')
+    const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
+    const [taskCounts, setTaskCounts] = useState({ open: 0, closed: 0 })
 
     useEffect(() => {
         if (!id) {
@@ -82,12 +95,68 @@ export default function LeadProfile() {
         fetchLead()
     }, [id])
 
+    // Load task counts when lead is loaded
+    useEffect(() => {
+        if (lead?.id) {
+            loadTaskCounts()
+        }
+    }, [lead?.id])
+
+    const loadTaskCounts = async () => {
+        if (!lead?.id) return
+        
+        try {
+            const counts = await TaskService.getTaskCounts(lead.id)
+            setTaskCounts(counts)
+        } catch (error) {
+            console.error('Error loading task counts:', error)
+        }
+    }
+
     // Initialize form data when lead is loaded
     useEffect(() => {
         if (lead) {
             setFormData(lead)
         }
     }, [lead])
+
+    // Task-related handlers
+    const handleCreateTask = () => {
+        setShowCreateTaskModal(true)
+    }
+
+    const handleOpenTasks = () => {
+        setTaskListStatus('open')
+        setShowTaskListModal(true)
+    }
+
+    const handleClosedTasks = () => {
+        setTaskListStatus('closed')
+        setShowTaskListModal(true)
+    }
+
+    const handleTaskCreated = () => {
+        loadTaskCounts()
+        // Refresh timeline if it's the active tab
+        if (activeTab === 'timeline') {
+            // The TimelineView component will handle its own refresh
+        }
+    }
+
+    const handleTaskUpdated = () => {
+        loadTaskCounts()
+        setShowTaskListModal(false)
+        setShowTaskDetailsModal(false)
+        // Refresh timeline if it's the active tab
+        if (activeTab === 'timeline') {
+            // The TimelineView component will handle its own refresh
+        }
+    }
+
+    const handleTaskClick = (task: TaskWithDetails) => {
+        setSelectedTask(task)
+        setShowTaskDetailsModal(true)
+    }
 
     const getStatusColor = (status: string | null) => {
         switch (status) {
@@ -445,22 +514,32 @@ export default function LeadProfile() {
                         ) : (
                             <>
                                 <button
-                                    onClick={() => alert('Create New Task functionality coming soon')}
+                                    onClick={handleCreateTask}
                                     className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
                                     <i className="fas fa-plus"></i>
                                     Create Task
                                 </button>
                                 <button
-                                    onClick={() => alert('Open Task functionality coming soon')}
+                                    onClick={handleOpenTasks}
                                     className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
                                     <i className="fas fa-folder-open"></i>
-                                    Open Task
+                                    Open Tasks
+                                    {taskCounts.open > 0 && (
+                                        <span className="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                            {taskCounts.open}
+                                        </span>
+                                    )}
                                 </button>
                                 <button
-                                    onClick={() => alert('Close Task functionality coming soon')}
+                                    onClick={handleClosedTasks}
                                     className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
                                     <i className="fas fa-check-circle"></i>
-                                    Close Task
+                                    Closed Tasks
+                                    {taskCounts.closed > 0 && (
+                                        <span className="ml-1 bg-green-500 text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                            {taskCounts.closed}
+                                        </span>
+                                    )}
                                 </button>
                                 <button
                                     onClick={handleEditLead}
@@ -1348,6 +1427,36 @@ export default function LeadProfile() {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {/* Task Modals */}
+            {showCreateTaskModal && lead && (
+                <CreateTaskModal
+                    isOpen={showCreateTaskModal}
+                    onClose={() => setShowCreateTaskModal(false)}
+                    onTaskCreated={handleTaskCreated}
+                    leadId={lead.id}
+                />
+            )}
+
+            {showTaskListModal && lead && (
+                <TaskListModal
+                    isOpen={showTaskListModal}
+                    onClose={() => setShowTaskListModal(false)}
+                    onTaskClick={handleTaskClick}
+                    leadId={lead.id}
+                    status={taskListStatus}
+                    title={taskListStatus === 'open' ? 'Open Tasks' : 'Closed Tasks'}
+                />
+            )}
+
+            {showTaskDetailsModal && selectedTask && (
+                <TaskDetailsModal
+                    isOpen={showTaskDetailsModal}
+                    onClose={() => setShowTaskDetailsModal(false)}
+                    onTaskUpdated={handleTaskUpdated}
+                    task={selectedTask}
+                />
             )}
         </div>
     )

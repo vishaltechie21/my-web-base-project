@@ -60,7 +60,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
       case 'status_change':
         return 'text-error'
       case 'task':
-        return 'text-primary'
+        return 'text-white'
       case 'document':
         return 'text-gray-500'
       case 'assignment':
@@ -81,7 +81,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
       case 'status_change':
         return 'bg-error-light'
       case 'task':
-        return 'bg-primary-light'
+        return 'bg-primary'
       case 'document':
         return 'bg-gray-100'
       case 'assignment':
