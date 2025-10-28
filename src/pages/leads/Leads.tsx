@@ -903,7 +903,11 @@ export default function Leads() {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <div 
                   onClick={() => setStatusFilter('all')}
-                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-primary"
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'all' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
@@ -922,7 +926,11 @@ export default function Leads() {
 
                 <div 
                   onClick={() => setStatusFilter('Qualified')}
-                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-success"
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Qualified' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
@@ -937,7 +945,11 @@ export default function Leads() {
 
                 <div 
                   onClick={() => setStatusFilter('Contacted')}
-                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-primary"
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Contacted' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center mr-3">
@@ -952,7 +964,11 @@ export default function Leads() {
 
                 <div 
                   onClick={() => setStatusFilter('Not Contacted')}
-                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-warning"
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Not Contacted' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3">

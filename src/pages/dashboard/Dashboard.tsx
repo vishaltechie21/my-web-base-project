@@ -1147,7 +1147,7 @@ function getRoleSpecificSections(
               </div>
             </div>
           </div>
-          )
+          
 
           {/* Recent Leads for Manager */}
           {recentLeads.length > 0 && (

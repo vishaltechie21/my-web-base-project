@@ -15,7 +15,7 @@ export class RuleManagementService {
             agent_id,
             is_active,
             assignment_order,
-            users!inner(id, name, email, role, status)
+            users!assignment_rule_agents_agent_id_fkey(id, name, email, role, status)
           )
         `)
         .eq('organization_id', organizationId)
@@ -249,7 +249,7 @@ export class RuleManagementService {
             agent_id,
             is_active,
             assignment_order,
-            users!inner(id, name, email, role, status)
+            users!assignment_rule_agents_agent_id_fkey(id, name, email, role, status)
           )
         `)
         .eq('id', ruleId)
