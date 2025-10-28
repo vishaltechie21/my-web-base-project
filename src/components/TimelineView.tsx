@@ -164,16 +164,6 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
             
             {/* REMOVED: Filter button */}
             
-            {(profile?.role === 'manager' || profile?.role === 'administrator') && (
-              <button
-                onClick={handleClearTimeline}
-                className="flex items-center px-3 py-2 text-sm text-error hover:text-error-dark hover:bg-error-light rounded-md transition-colors"
-                title="Clear all timeline events"
-              >
-                <i className="fas fa-trash mr-2"></i>
-                Clear Timeline
-              </button>
-            )}
           </div>
         </div>
 
