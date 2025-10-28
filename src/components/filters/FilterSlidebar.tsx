@@ -40,6 +40,7 @@ export default function ZohoStyleFilterPanel({
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
   const [agents, setAgents] = useState<Array<{ id: string, name: string, manager_id: string, manager_name: string }>>([])
   const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
+  const [subsources, setSubsources] = useState<string[]>([])
 
   // Load saved filters on mount
   useEffect(() => {
@@ -158,6 +159,40 @@ export default function ZohoStyleFilterPanel({
     }
   }, [userRole, entityType, userId])
 
+  // Fetch subsources for leads page
+  useEffect(() => {
+    if (entityType === 'leads') {
+      const fetchSubsources = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('leads')
+            .select('subsource')
+            .not('subsource', 'is', null)
+            .not('subsource', 'eq', '')
+
+          if (!error && data) {
+            // Extract unique subsources and sort them
+            const uniqueSubsources = Array.from(
+              new Set(data.map(item => item.subsource).filter(Boolean))
+            ).sort()
+            
+            // Always include "Site Visit" as an option
+            const allSubsources = Array.from(new Set([...uniqueSubsources, 'Site Visit'])).sort()
+            setSubsources(allSubsources)
+          } else {
+            // If no data, still include "Site Visit" as an option
+            setSubsources(['Site Visit'])
+          }
+        } catch (error) {
+          console.error('Error fetching subsources:', error)
+          // On error, still include "Site Visit"
+          setSubsources(['Site Visit'])
+        }
+      }
+      fetchSubsources()
+    }
+  }, [entityType])
+
   // Field-based filters - relevant to each page
   const getFieldFilters = (): FieldFilter[] => {
     if (entityType === 'leads') {
@@ -216,6 +251,16 @@ export default function ZohoStyleFilterPanel({
           type: 'text',
           operator: 'include',
           value: '',
+          active: false
+        },
+        {
+          id: 'subsource',
+          field: 'subsource',
+          label: 'Sub Source',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: subsources.length > 0 ? subsources : [],
           active: false
         },
         {
@@ -387,6 +432,14 @@ export default function ZohoStyleFilterPanel({
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, userRole, entityType])
+
+  // Update fieldFilters when subsources are loaded
+  useEffect(() => {
+    if (entityType === 'leads' && subsources.length > 0) {
+      setFieldFilters(getFieldFilters())
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subsources, entityType])
 
   // Filter search results
   const filteredFieldFilters = fieldFilters.filter(filter =>
