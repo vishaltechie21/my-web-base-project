@@ -199,15 +199,9 @@ export default function AdPlatforms() {
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center mb-6">
-          <button
-            onClick={() => navigate(-1)}
-            className="mr-4 p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
-          >
-            <i className="fas fa-arrow-left text-xl"></i>
-          </button>
           <div className="flex items-center">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-ad text-white text-xl"></i>
+              <i className="fas fa-bullhorn text-white text-xl"></i>
             </div>
             <div>
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">Ad Platforms</h1>

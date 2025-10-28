@@ -71,20 +71,16 @@ export default function CallingPlatforms() {
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center mb-6">
-          <button
-            onClick={() => navigate(-1)}
-            className="mr-4 p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
-          >
-            <i className="fas fa-arrow-left text-xl"></i>
-          </button>
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-phone-alt text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Calling Platforms</h1>
-            <p className="text-neutral-600 text-lg">
-              Configure your calling and communication platforms to manage customer interactions
-            </p>
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-phone text-white text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Calling Platforms</h1>
+              <p className="text-neutral-600 text-lg">
+                Integrate and manage your calling platforms for seamless communication
+              </p>
+            </div>
           </div>
         </div>
 
