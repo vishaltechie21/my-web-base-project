@@ -180,16 +180,6 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
               <i className="fas fa-history text-gray-400 text-2xl"></i>
             </div>
             <h3 className="text-lg font-medium text-gray-900 mb-2">No activities yet</h3>
-            <p className="text-gray-600 mb-6">
-              Start by calling, messaging, or emailing this lead to begin tracking real activities.
-            </p>
-            <button
-              onClick={() => setShowAddEvent(true)}
-              className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors font-medium"
-            >
-              <i className="fas fa-plus mr-2"></i>
-              Add First Activity
-            </button>
           </div>
         ) : (
           <div className="space-y-4">
