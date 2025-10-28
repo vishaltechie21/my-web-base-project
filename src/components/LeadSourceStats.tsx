@@ -55,8 +55,8 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         return 'fab fa-facebook'
       case 'google':
         return 'fab fa-google'
-      case 'chat':
-        return 'fas fa-comments'
+      case 'manual':
+        return 'fas fa-hand-pointer'
       case 'website':
         return 'fas fa-globe'
       case 'import lead':
@@ -74,7 +74,7 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         return 'bg-gradient-facebook text-white'
       case 'google':
         return 'bg-gradient-to-r from-blue-500 to-red-500 text-white'
-      case 'chat':
+      case 'manual':
         return 'bg-gradient-to-r from-green-400 to-blue-500 text-white'
       case 'website':
         return 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'

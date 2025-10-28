@@ -65,6 +65,17 @@ export default function Leads() {
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
+  /**
+   * Truncates text to exactly 10 characters with ellipsis
+   * @param text - The text to truncate
+   * @param maxLength - Maximum length before truncation (default: 10)
+   * @returns Truncated text with ellipsis or original text if shorter
+   */
+  const truncateText = (text: string, maxLength: number = 10): string => {
+    if (!text || text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + '...';
+  };
+
   // Check if user has permission to view leads
   const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent'
 
@@ -326,9 +337,10 @@ export default function Leads() {
           row.lead_source?.toLowerCase().includes('facebook') ||
           row.lead_source?.toLowerCase().includes('meta')
         )) ||
-        (leadSourceFilter === 'Chat' && (
-          row.lead_source?.toLowerCase().includes('chat') ||
-          row.lead_source?.toLowerCase().includes('live chat')
+        (leadSourceFilter === 'Manual' && (
+          row.lead_source?.toLowerCase() === 'manual' ||
+          row.lead_source?.toLowerCase() === 'cold call' ||
+          row.lead_source?.toLowerCase() === 'external referral'
         )) ||
         (leadSourceFilter === 'Import Lead' && (
           row.lead_source?.toLowerCase().includes('import') ||
@@ -343,8 +355,9 @@ export default function Leads() {
           !row.lead_source?.toLowerCase().includes('ads') &&
           !row.lead_source?.toLowerCase().includes('facebook') &&
           !row.lead_source?.toLowerCase().includes('meta') &&
-          !row.lead_source?.toLowerCase().includes('chat') &&
-          !row.lead_source?.toLowerCase().includes('live chat') &&
+          row.lead_source?.toLowerCase() !== 'manual' &&
+          row.lead_source?.toLowerCase() !== 'cold call' &&
+          row.lead_source?.toLowerCase() !== 'external referral' &&
           !row.lead_source?.toLowerCase().includes('import') &&
           !row.lead_source?.toLowerCase().includes('upload') &&
           !row.lead_source?.toLowerCase().includes('excel') &&
@@ -385,6 +398,12 @@ export default function Leads() {
                 }
                 return fieldValue === sourceValue
               })
+            } else if (filter.field === 'organization_id') {
+              // Special handling for organization_id filter (supports multiple organization IDs)
+              filterMatch = filter.value.includes(fieldValue)
+            } else if (filter.field === 'assigned_to') {
+              // Special handling for assigned_to filter (supports multiple agent IDs)
+              filterMatch = filter.value.includes(fieldValue)
             } else {
               // For other multiselect fields, check if value is in the selected options
               filterMatch = filter.value.includes(fieldValue)
@@ -1327,16 +1346,19 @@ export default function Leads() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div
-                                    className="text-sm font-semibold text-neutral-900 truncate cursor-help"
+                                    className="text-sm font-semibold text-neutral-900 cursor-help"
                                     title={row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
-                                    style={{ maxWidth: '200px' }}
                                   >
-                                    {row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
+                                    {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
                                   </div>
                                 </div>
                               </div>
                             </td>
-                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.email ?? '-'}</td>
+                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
+                              <span className="cursor-help" title={row.email ?? '-'}>
+                                {row.email ? truncateText(row.email) : '-'}
+                              </span>
+                            </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
                             <td className="px-3 py-4 whitespace-nowrap">
                               <span
