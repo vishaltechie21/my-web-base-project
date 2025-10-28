@@ -490,7 +490,9 @@ export default function ImportLeads() {
             </div>
           </div>
           <a 
-            href="#" 
+            href="/support" 
+            target="_blank"
+            rel="noopener noreferrer"
             className="flex items-center gap-2 text-neutral-600 hover:text-primary transition-colors"
           >
             <i className="fas fa-question-circle"></i>
