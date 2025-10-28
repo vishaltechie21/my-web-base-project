@@ -108,13 +108,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && callsOpen && (
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to="/calls" icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/calls/active" icon={<i className="fas fa-phone-volume" aria-hidden></i>} label="Active Calls" onClick={onNavigate} collapsed={collapsed} />
-              {isManagerLevel && (
-                <NavItem to="/calls/analytics" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Call Analytics" onClick={onNavigate} collapsed={collapsed} />
-              )}
-              {isOrgLevel && (
-                <NavItem to="/calls/settings" icon={<i className="fas fa-cog" aria-hidden></i>} label="Call Settings" onClick={onNavigate} collapsed={collapsed} />
-              )}
+              <NavItem to="/calls/missed" icon={<i className="fas fa-phone-slash" aria-hidden></i>} label="Missed Calls" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>
@@ -133,11 +127,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && tasksOpen && (
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="All Tasks" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/activities?filter=my-tasks" icon={<i className="fas fa-user-check" aria-hidden></i>} label="My Tasks" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/activities/calendar" icon={<i className="fas fa-calendar-alt" aria-hidden></i>} label="Task Calendar" onClick={onNavigate} collapsed={collapsed} />
-              {isManagerLevel && (
-                <NavItem to="/activities/reports" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Reports" onClick={onNavigate} collapsed={collapsed} />
-              )}
             </div>
           )}
         </div>
