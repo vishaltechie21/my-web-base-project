@@ -29,6 +29,7 @@ export default function MyTeam() {
   const [agents, setAgents] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
   const [teamStats, setTeamStats] = useState({
     totalLeads: 0,
     qualifiedLeads: 0,
@@ -55,6 +56,26 @@ export default function MyTeam() {
         if (isMounted) {
           setAgents(agentData as CrmUserProfile[] ?? [])
           setError(null)
+
+          // Fetch lead counts for each agent
+          if (agentData && agentData.length > 0) {
+            const agentIds = agentData.map(agent => agent.id)
+            const { data: leadsData, error: leadsError } = await supabase
+              .from('leads')
+              .select('assigned_to')
+              .in('assigned_to', agentIds)
+
+            if (!leadsError && leadsData) {
+              // Count leads per agent
+              const counts: Record<string, number> = {}
+              leadsData.forEach(lead => {
+                if (lead.assigned_to) {
+                  counts[lead.assigned_to] = (counts[lead.assigned_to] || 0) + 1
+                }
+              })
+              setAgentLeadCounts(counts)
+            }
+          }
         }
       } catch (e) {
         if (isMounted) {
@@ -393,7 +414,7 @@ export default function MyTeam() {
                                 {/* Agent Stats */}
                                 <div className="bg-neutral-100 rounded-lg p-4 mb-4">
                                     <div className="text-center">
-                                        <div className="text-2xl font-bold text-neutral-900">0</div>
+                                        <div className="text-2xl font-bold text-neutral-900">{agentLeadCounts[agent.id] || 0}</div>
                                         <div className="text-sm text-neutral-600">Leads</div>
                                     </div>
                                 </div>

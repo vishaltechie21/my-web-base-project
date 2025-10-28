@@ -265,7 +265,7 @@ export class AssignmentService {
         .select(`
           agent_id,
           assignment_order,
-          users!inner(id, name, role, status)
+          users!assignment_rule_agents_agent_id_fkey(id, name, role, status)
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)
