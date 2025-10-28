@@ -133,21 +133,19 @@ export default function MissedCallNotifications() {
                   <i className="fas fa-phone-slash text-white text-sm"></i>
                 </div>
                 <div className="flex-1 mr-3">
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm font-medium text-error-dark">
-                      {call.lead_name || call.caller_number}
-                    </div>
-                    {(call.agent_name || call.tata_agent_name) && (
-                      <div className="text-xs text-error-dark flex items-center">
-                        <i className="fas fa-user mr-1"></i>
-                        Agent: {call.agent_name || call.tata_agent_name}
-                      </div>
-                    )}
+                  <div className="text-sm font-medium text-error-dark">
+                    {call.lead_name || call.caller_number}
                   </div>
-                  <div className="text-xs text-error">
+                  <div className="text-xs text-error mt-1">
                     {formatDateTime(call.call_time)}
                   </div>
                 </div>
+                {(call.agent_name || call.tata_agent_name) && (
+                  <div className="text-sm text-error-dark flex items-center font-medium mr-3">
+                    <i className="fas fa-user mr-1"></i>
+                    Agent: {call.agent_name || call.tata_agent_name}
+                  </div>
+                )}
               </div>
               <div className="flex items-center space-x-2">
                 <button
