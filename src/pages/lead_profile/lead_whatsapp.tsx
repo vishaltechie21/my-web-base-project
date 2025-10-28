@@ -202,7 +202,7 @@ export default function LeadWhatsapp() {
     }
 
     return (
-        <div className="mx-auto w-full max-w-6xl">
+        <div className="mx-auto w-full max-w-7xl">
             {/* Header */}
             <div className="mb-8">
                 <div className="flex items-center mb-6">
