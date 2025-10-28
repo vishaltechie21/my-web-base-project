@@ -280,7 +280,7 @@ export class RuleManagementService {
         value: 'load_based',
         label: 'Load-Based',
         description: 'Assigns to agent with lowest number of open leads',
-        implemented: false
+        implemented: true
       },
       {
         value: 'performance_based',

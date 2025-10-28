@@ -23,6 +23,7 @@ import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js'
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
+import websiteManagementRoutes from './src/routes/websiteManagement.js';
 
 const app = express();
 
@@ -95,6 +96,7 @@ app.use('/webhooks', notificationRoutes);
 //  routes
 app.use('/api/x-ads', xAdsRoutes);
 app.use('/api/website-lead', websiteLeadRoutes);
+app.use('/api/website-management', websiteManagementRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/api/facebook-leadads', facebookLeadAdsRoutes);
