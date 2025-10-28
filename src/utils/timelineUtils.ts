@@ -52,19 +52,18 @@ export async function createAutoTimelineEvent(data: AutoTimelineEventData): Prom
     }
 
     // Create timeline event data
-    const timelineEventData: any = {
+    const timelineEventData = {
       lead_id: data.leadId,
       event_type: data.eventType,
-      event_subtype: data.eventSubtype || 'outbound_call',
+      event_subtype: (data.eventSubtype || 'outbound_call') as 'outbound_call' | 'inbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned',
       title: data.title,
       description: data.description,
       metadata: data.metadata || {},
       outcome: data.outcome as any,
-      priority: 'normal',
+      priority: 'normal' as const,
       is_private: false,
       duration: data.duration,
-      agent_id: profile.id,
-      organization_id: profile.organization_id
+      event_date: new Date().toISOString()
     }
 
     // Create timeline event in database
@@ -197,4 +196,127 @@ export async function createEmailTimelineEvent(
       subject: subject
     }
   })
+}
+
+/**
+ * Detect which fields changed between old and new lead data
+ */
+function detectChangedFields(
+  oldData: Record<string, unknown>, 
+  newData: Record<string, unknown>
+): { fields: string[], sections: string[] } {
+  const fields: string[] = []
+  const sections = new Set<string>()
+  
+  // Define field to section mapping
+  const fieldToSection: Record<string, string> = {
+    salutation: 'Personal Information',
+    first_name: 'Personal Information',
+    last_name: 'Personal Information',
+    full_name: 'Personal Information',
+    title: 'Personal Information',
+    email: 'Personal Information',
+    secondary_email: 'Personal Information',
+    phone: 'Personal Information',
+    mobile: 'Personal Information',
+    date_of_birth: 'Personal Information',
+    fax: 'Personal Information',
+    company: 'Company Information',
+    industry: 'Company Information',
+    website: 'Company Information',
+    web_page: 'Company Information',
+    street: 'Address Information',
+    city: 'Address Information',
+    state: 'Address Information',
+    postal_code: 'Address Information',
+    country: 'Address Information',
+    twitter: 'Social Media & Communication',
+    skype_id: 'Social Media & Communication',
+    email_opt_out: 'Social Media & Communication',
+    status: 'Lead Details',
+    priority: 'Lead Details',
+    currency: 'Lead Details',
+    private: 'Lead Details'
+  }
+  
+  // Check each field
+  Object.keys(newData).forEach(key => {
+    if (newData[key] !== oldData[key]) {
+      fields.push(key)
+      const section = fieldToSection[key] || 'Other'
+      sections.add(section)
+    }
+  })
+  
+  return {
+    fields: fields,
+    sections: Array.from(sections)
+  }
+}
+
+/**
+ * Create timeline event when a lead is updated
+ */
+export async function createLeadUpdateTimelineEvent(
+  leadId: string,
+  oldData: Record<string, unknown>,
+  newData: Record<string, unknown>
+): Promise<void> {
+  try {
+    const { fields, sections } = detectChangedFields(oldData, newData)
+    
+    if (fields.length === 0) {
+      console.log('No fields changed, skipping timeline event')
+      return
+    }
+    
+    // Get current user from session
+    const savedSession = localStorage.getItem('user_session')
+    if (!savedSession) {
+      console.error('No user session found')
+      return
+    }
+    
+    const parsed = JSON.parse(savedSession)
+    const userId = parsed.user_id
+    
+    // Get user details
+    const { data: profile } = await supabase
+      .from('users')
+      .select('id, name, email, role, organization_id')
+      .eq('id', userId)
+      .single()
+    
+    if (!profile) {
+      console.error('User profile not found')
+      return
+    }
+    
+    // Create descriptive message
+    const sectionsText = sections.length === 1 
+      ? sections[0] 
+      : `${sections.slice(0, -1).join(', ')} and ${sections[sections.length - 1]}`
+    
+    const fieldsText = fields.length <= 5 
+      ? fields.map(f => f.replace(/_/g, ' ')).join(', ')
+      : `${fields.slice(0, 5).map(f => f.replace(/_/g, ' ')).join(', ')} and ${fields.length - 5} more`
+    
+    await createAutoTimelineEvent({
+      leadId,
+      eventType: 'status_change',
+      eventSubtype: 'status_updated',
+      title: 'Lead Updated',
+      description: `Updated ${sectionsText}. Changed fields: ${fieldsText}`,
+      metadata: {
+        updated_by: profile.name,
+        updated_fields: fields,
+        updated_sections: sections,
+        updated_at: new Date().toISOString()
+      }
+    })
+    
+    console.log('Lead update timeline event created')
+  } catch (error) {
+    console.error('Error creating lead update timeline event:', error)
+  }
 }
