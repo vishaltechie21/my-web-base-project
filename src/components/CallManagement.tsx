@@ -29,9 +29,7 @@ interface CallFilters {
 interface CallStats {
   totalCalls: number;
   completedCalls: number;
-  missedCalls: number;
   availableAgents: number;
-  avgDuration: number;
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
 }
@@ -64,9 +62,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [stats, setStats] = useState<CallStats>({
     totalCalls: 0,
     completedCalls: 0,
-    missedCalls: 0,
     availableAgents: 0,
-    avgDuration: 0,
     callsByDay: {},
     callsByAgent: {}
   });
@@ -301,15 +297,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       const completedCalls = allCalls?.filter(call =>
         call.call_status === 'completed' || call.call_status === 'answered'
       ).length || 0;
-      const missedCalls = allCalls?.filter(call => call.call_status === 'missed').length || 0;
-
-      // Calculate average duration from ALL completed calls
-      const completedCallsWithDuration = allCalls?.filter(call =>
-        (call.call_status === 'completed' || call.call_status === 'answered') && call.call_duration > 0
-      ) || [];
-      const avgDuration = completedCallsWithDuration.length > 0
-        ? completedCallsWithDuration.reduce((sum, call) => sum + call.call_duration, 0) / completedCallsWithDuration.length
-        : 0;
 
       // Calculate calls by day
       const callsByDay: { [key: string]: number } = {};
@@ -338,9 +325,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       const newStats = {
         totalCalls,
         completedCalls,
-        missedCalls,
         availableAgents: availableAgentsCount,
-        avgDuration: Math.round(avgDuration),
         callsByDay,
         callsByAgent
       };
@@ -675,7 +660,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       )}
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         <div
           className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
           onClick={() => {
@@ -730,35 +715,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           </div>
         </div>
 
-        <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
-          onClick={() => {
-            // Filter to show only missed calls
-            handleFilterChange('callStatus', 'missed');
-          }}
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-times-circle text-xl text-error"></i>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-neutral-600">Missed</p>
-              <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-clock text-xl text-warning"></i>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-neutral-600">Avg Duration</p>
-              <p className="text-2xl font-bold text-neutral-900">{formatDuration(stats.avgDuration)}</p>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Error Message */}

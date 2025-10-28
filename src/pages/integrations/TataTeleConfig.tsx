@@ -159,10 +159,10 @@ export default function TataTeleConfig() {
 
   if (profileLoading || loading) {
     return (
-      <div className="mx-auto w-full max-w-4xl">
+      <div className="mx-auto w-full max-w-7xl">
         <div className="animate-pulse">
           <div className="h-8 bg-neutral-200 rounded w-1/4 mb-6"></div>
-          <div className="bg-white p-6 rounded-lg shadow">
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="space-y-4">
               {[1, 2, 3, 4].map((i) => (
                 <div key={i}>
@@ -178,18 +178,26 @@ export default function TataTeleConfig() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl">
+    <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center mb-4">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-phone text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tata Tele Configuration</h1>
-            <p className="text-neutral-600 text-lg">
-              Configure your Tata Tele Smartflo integration for call management
-            </p>
+        <div className="flex items-center mb-6">
+          <button
+            onClick={() => window.history.back()}
+            className="mr-4 p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
+          >
+            <i className="fas fa-arrow-left text-xl"></i>
+          </button>
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-phone text-white text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tata Tele Configuration</h1>
+              <p className="text-neutral-600 text-lg">
+                Configure your Tata Tele Smartflo integration for call management
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -241,9 +249,12 @@ export default function TataTeleConfig() {
       )}
 
       {/* Configuration Form */}
-      <div className="bg-white rounded-lg shadow-lg p-6">
+      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="mb-6">
-          <h2 className="text-2xl font-bold text-neutral-800 mb-2">Tata Tele Smartflo Settings</h2>
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-2">
+            <i className="fas fa-phone w-5 h-5 mr-2 text-neutral-600"></i>
+            Tata Tele Smartflo Settings
+          </h2>
           <p className="text-neutral-600">
             Enter your Tata Tele Smartflo credentials to enable call management features.
           </p>
