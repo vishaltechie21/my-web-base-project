@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import TimelineEventComponent from './TimelineEvent'
-import QuickActions from './QuickActions'
 import AddTimelineEvent from './AddTimelineEvent'
-import type { TimelineEvent, CreateTimelineEventData, TimelineFilter, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome } from '../types/timeline'
+import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome } from '../types/timeline'
 import { useProfile } from '../hooks/useProfile'
 import { useTimeline } from '../hooks/useTimeline'
 import { clearTimelineEvents } from '../utils/timelineUtils'
@@ -14,21 +13,11 @@ interface TimelineViewProps {
 
 export default function TimelineView({ leadId, className = '' }: TimelineViewProps) {
   const { data: profile } = useProfile()
-  const [showFilters, setShowFilters] = useState(false)
   const [showAddEvent, setShowAddEvent] = useState(false)
   const [selectedEventType, setSelectedEventType] = useState<TimelineEventType>('call')
   const [selectedEventSubtype, setSelectedEventSubtype] = useState<TimelineEventSubtype | undefined>('outbound_call')
   const [showAbsoluteTime, setShowAbsoluteTime] = useState(true) // Changed to true by default
   
-  // Timeline filter state
-  const [filter, setFilter] = useState<TimelineFilter>({
-    event_types: undefined,
-    outcome: undefined,
-    priority: undefined,
-    date_range: undefined,
-    agent_id: undefined
-  })
-
   // Use the timeline hook for database operations
   const {
     events,
@@ -39,12 +28,22 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     refreshEvents
   } = useTimeline(leadId)
 
-  // Handle action clicks from QuickActions
-  const handleActionClick = (eventType: TimelineEventType, subtype?: TimelineEventSubtype) => {
-    setSelectedEventType(eventType)
-    setSelectedEventSubtype(subtype)
-    setShowAddEvent(true)
-  }
+  // Listen for timeline updates
+  useEffect(() => {
+    const handleTimelineUpdate = (event: CustomEvent) => {
+      // Only refresh if the event is for the current lead
+      if (event.detail.leadId === leadId) {
+        console.log('Timeline event created, refreshing...')
+        refreshEvents()
+      }
+    }
+
+    window.addEventListener('timelineEventCreated', handleTimelineUpdate as EventListener)
+    
+    return () => {
+      window.removeEventListener('timelineEventCreated', handleTimelineUpdate as EventListener)
+    }
+  }, [leadId, refreshEvents])
 
   // Handle saving new timeline event
   const handleSaveEvent = async (eventData: CreateTimelineEventData) => {
@@ -81,26 +80,8 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     }
   }
 
-  // Apply filters to events
-  const filteredEvents = events.filter(event => {
-    if (filter.event_types && filter.event_types.length > 0) {
-      if (filter.event_types && !filter.event_types.includes(event.event_type as any)) return false
-    }
-    
-    if (filter.outcome && event.outcome !== filter.outcome) return false
-    
-    if (filter.priority && event.priority !== filter.priority) return false
-    
-    if (filter.agent_id && event.agent_id !== filter.agent_id) return false
-    
-    if (filter.date_range) {
-      const eventDate = event.event_date ? new Date(event.event_date) : new Date()
-      if (filter.date_range.start && eventDate < new Date(filter.date_range.start)) return false
-      if (filter.date_range.end && eventDate > new Date(filter.date_range.end)) return false
-    }
-    
-    return true
-  })
+  // REMOVED: Apply filters to events - now just use events directly
+  const filteredEvents = events
 
   if (loading) {
     return (
@@ -168,27 +149,20 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
               </div>
             )}
             
-                <button
-                  onClick={() => setShowAbsoluteTime(!showAbsoluteTime)}
-                  className={`flex items-center px-3 py-2 text-sm rounded-md transition-colors ${
-                    !showAbsoluteTime 
-                      ? 'bg-primary text-white hover:bg-primary-dark' 
-                      : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
-                  }`}
-                  title={showAbsoluteTime ? 'Show relative time (e.g., "2h ago")' : 'Show absolute time (e.g., "Thu, Oct 24, 2025, 10:00 AM")'}
-                >
-                  <i className={`fas fa-${showAbsoluteTime ? 'history' : 'clock'} mr-2`}></i>
-                  {showAbsoluteTime ? 'Relative Time' : 'Real Time'}
-                </button>
-            
             <button
-              onClick={() => setShowFilters(!showFilters)}
-              className="flex items-center px-3 py-2 text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-md transition-colors"
+              onClick={() => setShowAbsoluteTime(!showAbsoluteTime)}
+              className={`flex items-center px-3 py-2 text-sm rounded-md transition-colors ${
+                !showAbsoluteTime 
+                  ? 'bg-primary text-white hover:bg-primary-dark' 
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
+              }`}
+              title={showAbsoluteTime ? 'Show relative time (e.g., "2h ago")' : 'Show absolute time (e.g., "Thu, Oct 24, 2025, 10:00 AM")'}
             >
-              <i className="fas fa-filter mr-2"></i>
-              Filter
-              <i className={`fas fa-chevron-${showFilters ? 'up' : 'down'} ml-2 text-xs`}></i>
+              <i className={`fas fa-${showAbsoluteTime ? 'history' : 'clock'} mr-2`}></i>
+              {showAbsoluteTime ? 'Relative Time' : 'Real Time'}
             </button>
+            
+            {/* REMOVED: Filter button */}
             
             {(profile?.role === 'manager' || profile?.role === 'administrator') && (
               <button
@@ -203,186 +177,10 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
           </div>
         </div>
 
-        {/* Filter Panel */}
-        {showFilters && (
-          <div className="mt-6 pt-6 border-t border-gray-200">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Event Type Filter */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Event Type
-                </label>
-                <select
-                  value={filter.event_types?.[0] || ''}
-                  onChange={(e) => setFilter(prev => ({ 
-                    ...prev, 
-                    event_types: e.target.value ? [e.target.value as any] : undefined 
-                  }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                >
-                  <option value="">All Types</option>
-                  <option value="call">Call</option>
-                  <option value="email">Email</option>
-                  <option value="meeting">Meeting</option>
-                  <option value="status_change">Status Change</option>
-                  <option value="task">Task</option>
-                  <option value="document">Document</option>
-                  <option value="assignment">Assignment</option>
-                </select>
-              </div>
-
-              {/* Outcome Filter */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Outcome
-                </label>
-                <select
-                  value={filter.outcome || ''}
-                  onChange={(e) => setFilter(prev => ({ 
-                    ...prev, 
-                    outcome: e.target.value as any || undefined 
-                  }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                >
-                  <option value="">All Outcomes</option>
-                  <option value="successful">Successful</option>
-                  <option value="unsuccessful">Unsuccessful</option>
-                  <option value="no_answer">No Answer</option>
-                  <option value="busy">Busy</option>
-                  <option value="voicemail">Voicemail</option>
-                  <option value="callback_requested">Callback Requested</option>
-                  <option value="not_interested">Not Interested</option>
-                  <option value="interested">Interested</option>
-                  <option value="follow_up_required">Follow Up Required</option>
-                </select>
-              </div>
-
-              {/* Priority Filter */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Priority
-                </label>
-                <select
-                  value={filter.priority || ''}
-                  onChange={(e) => setFilter(prev => ({ 
-                    ...prev, 
-                    priority: e.target.value as any || undefined 
-                  }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                >
-                  <option value="">All Priorities</option>
-                  <option value="low">Low</option>
-                  <option value="normal">Normal</option>
-                  <option value="high">High</option>
-                  <option value="urgent">Urgent</option>
-                </select>
-              </div>
-
-              {/* Date Range Filter */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Date Range
-                </label>
-                <div className="flex space-x-2">
-                  <input
-                    type="date"
-                    value={filter.date_range?.start || ''}
-                    onChange={(e) => setFilter(prev => ({ 
-                      ...prev, 
-                      date_range: { 
-                        ...prev.date_range, 
-                        start: e.target.value 
-                      } 
-                    }))}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                  />
-                  <input
-                    type="date"
-                    value={filter.date_range?.end || ''}
-                    onChange={(e) => setFilter(prev => ({ 
-                      ...prev, 
-                      date_range: { 
-                        ...prev.date_range, 
-                        end: e.target.value 
-                      } 
-                    }))}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Agent Filter for Managers/Administrators */}
-            {(profile?.role === 'manager' || profile?.role === 'administrator') && (
-              <div className="mt-4 pt-4 border-t border-gray-200">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Filter by {profile?.role === 'administrator' ? 'User' : 'Agent'}
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => setFilter(prev => ({ ...prev, agent_id: undefined }))}
-                    className={`px-3 py-1 text-sm rounded-md transition-colors ${
-                      !filter.agent_id 
-                        ? 'bg-primary text-white' 
-                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    }`}
-                  >
-                    All {profile?.role === 'administrator' ? 'Users' : 'Agents'}
-                  </button>
-                  {/* TODO: Load actual agents from database */}
-                  <button
-                    onClick={() => setFilter(prev => ({ ...prev, agent_id: 'agent-123' }))}
-                    className={`px-3 py-1 text-sm rounded-md transition-colors ${
-                      filter.agent_id === 'agent-123' 
-                        ? 'bg-primary text-white' 
-                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    }`}
-                  >
-                    Sarah Wilson (Agent)
-                  </button>
-                  <button
-                    onClick={() => setFilter(prev => ({ ...prev, agent_id: 'agent-456' }))}
-                    className={`px-3 py-1 text-sm rounded-md transition-colors ${
-                      filter.agent_id === 'agent-456' 
-                        ? 'bg-primary text-white' 
-                        : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    }`}
-                  >
-                    Manager Smith
-                  </button>
-                  {profile?.role === 'administrator' && (
-                    <button
-                      onClick={() => setFilter(prev => ({ ...prev, agent_id: 'admin-789' }))}
-                      className={`px-3 py-1 text-sm rounded-md transition-colors ${
-                        filter.agent_id === 'admin-789' 
-                          ? 'bg-primary text-white' 
-                          : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                      }`}
-                    >
-                      Admin Johnson
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Clear Filters */}
-            <div className="mt-4 flex justify-end">
-              <button
-                onClick={() => setFilter({})}
-                className="text-sm text-gray-600 hover:text-gray-800 underline"
-              >
-                Clear All Filters
-              </button>
-            </div>
-          </div>
-        )}
+        {/* REMOVED: Filter Panel */}
       </div>
 
-      {/* Quick Actions - Moved to Top */}
-      <div className="p-6 border-b border-gray-200 bg-gray-50">
-        <QuickActions leadId={leadId} onActionClick={handleActionClick} />
-      </div>
+      {/* REMOVED: Quick Actions - Moved to Top */}
 
       {/* Timeline Content */}
       <div className="p-6">

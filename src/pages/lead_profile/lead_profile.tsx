@@ -7,7 +7,7 @@ import ClickToCall from '../../components/ClickToCall'
 import CallHistory from '../../components/CallHistory'
 import { useProfile } from '../../hooks/useProfile'
 import TimelineView from '../../components/TimelineView'
-import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../utils/timelineUtils'
+import { createWhatsAppTimelineEvent, createEmailTimelineEvent, createLeadUpdateTimelineEvent } from '../../utils/timelineUtils'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ children, content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -148,6 +148,9 @@ export default function LeadProfile() {
         if (!lead) return
 
         try {
+            // Store the old data before updating
+            const oldData = { ...lead }
+            
             const { error } = await supabase
                 .from('leads')
                 .update({
@@ -158,7 +161,6 @@ export default function LeadProfile() {
                     company: formData.company,
                     email: formData.email,
                     phone: formData.phone,
-                    // lead_source: formData.lead_source, // Removed - lead source is read-only
                     status: formData.status,
                     industry: formData.industry,
                     title: formData.title,
@@ -187,6 +189,9 @@ export default function LeadProfile() {
             // Update local state
             setLead({ ...lead, ...formData })
             setIsEditing(false)
+
+            // Create timeline event for the update
+            await createLeadUpdateTimelineEvent(lead.id, oldData, formData)
 
             await Swal.fire({
                 title: 'Success!',
