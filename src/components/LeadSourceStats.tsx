@@ -149,7 +149,6 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
           className="text-sm text-neutral-500 hover:text-primary transition-colors duration-200 flex items-center"
         >
           Total Leads: <span className="font-semibold text-primary ml-1">{stats.reduce((sum, stat) => sum + stat.count, 0)}</span>
-          <i className="fas fa-mouse-pointer ml-2 text-xs"></i>
         </button>
       </div>
       
