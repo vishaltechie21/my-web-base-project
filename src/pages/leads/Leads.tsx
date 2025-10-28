@@ -416,6 +416,24 @@ export default function Leads() {
             filterMatch = rowDate === filter.value
           }
           
+          // Date range filters
+          else if (filter.type === 'daterange' && filter.value && (filter.value.from || filter.value.to)) {
+            const rowDate = new Date(fieldValue)
+            filterMatch = true
+            
+            if (filter.value.from) {
+              const fromDate = new Date(filter.value.from)
+              filterMatch = filterMatch && rowDate >= fromDate
+            }
+            
+            if (filter.value.to) {
+              const toDate = new Date(filter.value.to)
+              // Set to end of day for the "to" date
+              toDate.setHours(23, 59, 59, 999)
+              filterMatch = filterMatch && rowDate <= toDate
+            }
+          }
+          
           // Number filters
           else if (filter.type === 'number' && filter.value) {
             filterMatch = Number(fieldValue) >= Number(filter.value)

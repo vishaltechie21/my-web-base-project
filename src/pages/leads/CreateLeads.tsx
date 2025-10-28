@@ -437,9 +437,16 @@ const LeadForm: React.FC = () => {
                   type="text"
                   value={form.lastName}
                   onChange={(e) => updateField('lastName', e.target.value)}
-                  className={`mt-1 w-full rounded border-neutral-300 shadow-sm focus:border-error focus:ring-error ${errors.lastName ? 'border-error' : ''}`}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.lastName ? 'border-error focus:ring-error/20' : ''}`}
+                  aria-invalid={!!errors.lastName}
+                  aria-describedby={errors.lastName ? 'lastname-error' : undefined}
+                  required
                 />
-                {errors.lastName && <p className="text-xs text-error mt-1">{errors.lastName}</p>}
+                {errors.lastName && (
+                  <p id="lastname-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.lastName}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -625,14 +632,20 @@ const LeadForm: React.FC = () => {
                 <select
                   value={form.leadSource}
                   onChange={(e) => updateField('leadSource', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.leadSource ? 'border-error focus:ring-error/20' : ''}`}
+                  aria-invalid={!!errors.leadSource}
+                  aria-describedby={errors.leadSource ? 'leadsource-error' : undefined}
+                  required
                 >
+                  <option value="">Select Lead Source...</option>
                   {leadSourceOptions.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
                   ))}
                 </select>
                 {errors.leadSource && (
-                  <p className="mt-1 text-sm text-error">{errors.leadSource}</p>
+                  <p id="leadsource-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.leadSource}
+                  </p>
                 )}
               </div>
 

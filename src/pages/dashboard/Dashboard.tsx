@@ -961,9 +961,9 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             onClick={() => navigate('/leads?status=Qualified')}
           />
           <StatCard
-            title="Activities"
+            title="Tasks"
             value={metrics.activities.total.toLocaleString()}
-            icon="fas fa-bolt"
+            icon="fas fa-tasks"
             onClick={() => navigate('/activities')}
           />
         </>

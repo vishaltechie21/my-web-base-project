@@ -10,7 +10,7 @@ interface FieldFilter {
   id: string
   field: string
   label: string
-  type: 'text' | 'select' | 'multiselect' | 'date' | 'number'
+  type: 'text' | 'select' | 'multiselect' | 'date' | 'daterange' | 'number'
   operator: 'include' | 'exclude'
   value: any
   options?: string[]
@@ -273,12 +273,12 @@ export default function ZohoStyleFilterPanel({
           active: false
         },
         {
-          id: 'created_at',
+          id: 'date_range',
           field: 'created_at',
-          label: 'Created Date',
-          type: 'date',
+          label: 'Date',
+          type: 'daterange',
           operator: 'include',
-          value: '',
+          value: { from: '', to: '' },
           active: false
         }
       ]
@@ -477,6 +477,9 @@ export default function ZohoStyleFilterPanel({
       if (f.type === 'multiselect') {
         return f.active && Array.isArray(f.value) && f.value.length > 0
       }
+      if (f.type === 'daterange') {
+        return f.active && f.value && (f.value.from || f.value.to)
+      }
       return f.active && f.value
     })
 
@@ -558,7 +561,7 @@ export default function ZohoStyleFilterPanel({
     setFieldFilters(prev => prev.map(f => ({ 
       ...f, 
       active: false, 
-      value: f.type === 'multiselect' ? [] : '' 
+      value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : '' 
     })))
     setSearchTerm('')
     
@@ -576,6 +579,9 @@ export default function ZohoStyleFilterPanel({
   const activeFiltersCount = fieldFilters.filter(f => {
     if (f.type === 'multiselect') {
       return f.active && Array.isArray(f.value) && f.value.length > 0
+    }
+    if (f.type === 'daterange') {
+      return f.active && f.value && (f.value.from || f.value.to)
     }
     return f.active && f.value
   }).length
@@ -727,6 +733,54 @@ export default function ZohoStyleFilterPanel({
                         }
                         className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
                       />
+                    )}
+
+                    {/* Date Range Input */}
+                    {filter.type === 'daterange' && (
+                      <div className="space-y-3 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
+                        <div className="grid grid-cols-1 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-neutral-600 mb-1">From Date</label>
+                            <input
+                              type="date"
+                              value={filter.value?.from || ''}
+                              onChange={(e) =>
+                                updateFieldFilter(filter.id, { 
+                                  value: { 
+                                    ...filter.value, 
+                                    from: e.target.value 
+                                  } 
+                                })
+                              }
+                              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-neutral-600 mb-1">To Date</label>
+                            <input
+                              type="date"
+                              value={filter.value?.to || ''}
+                              onChange={(e) =>
+                                updateFieldFilter(filter.id, { 
+                                  value: { 
+                                    ...filter.value, 
+                                    to: e.target.value 
+                                  } 
+                                })
+                              }
+                              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                            />
+                          </div>
+                        </div>
+                        {filter.value?.from && filter.value?.to && (
+                          <div className="mt-2 pt-2 border-t border-neutral-200">
+                            <p className="text-xs text-neutral-600">
+                              <i className="fas fa-calendar-alt mr-1 text-primary"></i>
+                              From <span className="font-medium">{new Date(filter.value.from).toLocaleDateString()}</span> to <span className="font-medium">{new Date(filter.value.to).toLocaleDateString()}</span>
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     )}
 
                     {/* Number Input */}
