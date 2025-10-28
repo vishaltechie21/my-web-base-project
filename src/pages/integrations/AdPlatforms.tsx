@@ -1,0 +1,476 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useProfile } from '../../hooks/useProfile';
+import { supabase } from '../../../supabase/lib/supabase';
+import { googleAdsAPI } from '../../lib/google-ads-api';
+import { metaAdsAPI } from '../../lib/meta-ads-api';
+import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
+import { xAdsAPI } from '../../lib/x-ads-api';
+import { SiGoogleads } from 'react-icons/si';
+import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
+import { sendAdPlatformSyncNotification } from '../../utils/notifications';
+
+interface AdAccount {
+  id: string;
+  user_id: string;
+  platform: string;
+  account_id: string;
+  account_name: string;
+  is_active: boolean;
+  last_sync_at: string | null;
+  created_at: string;
+}
+
+export default function AdPlatforms() {
+  const { data: user, loading: profileLoading } = useProfile();
+  const navigate = useNavigate();
+  const [adAccounts, setAdAccounts] = useState<AdAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isLinking, setIsLinking] = useState(false);
+  const [linkingPlatform, setLinkingPlatform] = useState<string | null>(null);
+  const [showRuleModal, setShowRuleModal] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState<{
+    name: string;
+    icon: string;
+    handler: () => void;
+  } | null>(null);
+
+  // Load ad accounts
+  useEffect(() => {
+    if (user?.id) {
+      loadAdAccounts();
+    }
+  }, [user?.id]);
+
+  const loadAdAccounts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('ad_accounts')
+        .select('*')
+        .eq('user_id', user?.id)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setAdAccounts(data || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load ad accounts');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Platform connection handlers
+  const handleLinkGoogleAds = () => {
+    setSelectedPlatform({
+      name: 'Google Ads',
+      icon: 'SiGoogleads',
+      handler: async () => {
+        setIsLinking(true);
+        setLinkingPlatform('google_ads');
+        setError(null);
+
+        try {
+          if (!import.meta.env.VITE_GOOGLE_ADS_CLIENT_ID) {
+            throw new Error('Google Ads API is not configured. Please contact your administrator.');
+          }
+
+          const authUrl = googleAdsAPI.generateAuthUrl();
+          window.location.href = authUrl;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to initiate Google Ads connection');
+          setIsLinking(false);
+          setLinkingPlatform(null);
+        }
+      }
+    });
+    setShowRuleModal(true);
+  };
+
+  const handleLinkMetaAds = () => {
+    setSelectedPlatform({
+      name: 'Meta Ads',
+      icon: 'fab fa-meta',
+      handler: async () => {
+        setIsLinking(true);
+        setLinkingPlatform('meta_ads');
+        setError(null);
+
+        try {
+          if (!import.meta.env.VITE_META_ADS_APP_ID) {
+            throw new Error('Meta Ads API is not configured. Please contact your administrator.');
+          }
+
+          const authUrl = metaAdsAPI.generateAuthUrl();
+          window.location.href = authUrl;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to initiate Meta Ads connection');
+          setIsLinking(false);
+          setLinkingPlatform(null);
+        }
+      }
+    });
+    setShowRuleModal(true);
+  };
+
+  const handleLinkLinkedInAds = () => {
+    setSelectedPlatform({
+      name: 'LinkedIn Ads',
+      icon: 'fab fa-linkedin',
+      handler: async () => {
+        setIsLinking(true);
+        setLinkingPlatform('linkedin_ads');
+        setError(null);
+
+        try {
+          if (!import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID) {
+            throw new Error('LinkedIn Ads API is not configured. Please contact your administrator.');
+          }
+
+          const authUrl = linkedinAdsAPI.generateAuthUrl();
+          window.location.href = authUrl;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to initiate LinkedIn Ads connection');
+          setIsLinking(false);
+          setLinkingPlatform(null);
+        }
+      }
+    });
+    setShowRuleModal(true);
+  };
+
+  const handleLinkXAds = () => {
+    setSelectedPlatform({
+      name: 'X Ads',
+      icon: 'fab fa-x-twitter',
+      handler: async () => {
+        setIsLinking(true);
+        setLinkingPlatform('x_ads');
+        setError(null);
+
+        try {
+          if (!import.meta.env.VITE_X_ADS_CLIENT_ID) {
+            throw new Error('X Ads API is not configured. Please contact your administrator.');
+          }
+
+          const authUrl = await xAdsAPI.generateAuthUrl();
+          window.location.href = authUrl;
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to initiate X Ads connection');
+          setIsLinking(false);
+          setLinkingPlatform(null);
+        }
+      }
+    });
+    setShowRuleModal(true);
+  };
+
+  const handleRuleSelected = async (ruleId: string) => {
+    try {
+      if (selectedPlatform) {
+        await selectedPlatform.handler();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Connection failed');
+    } finally {
+      setShowRuleModal(false);
+      setSelectedPlatform(null);
+    }
+  };
+
+  if (profileLoading || loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="animate-pulse">
+          <div className="h-8 bg-neutral-200 rounded w-1/4 mb-4"></div>
+          <div className="h-4 bg-neutral-200 rounded w-1/2 mb-8"></div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="h-64 bg-neutral-200 rounded-lg"></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header */}
+      <div className="mb-8">
+        <div className="flex items-center mb-6">
+          <button
+            onClick={() => navigate(-1)}
+            className="mr-4 p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
+          >
+            <i className="fas fa-arrow-left text-xl"></i>
+          </button>
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-ad text-white text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Ad Platforms</h1>
+              <p className="text-neutral-600 text-lg">
+                Connect your advertising platforms to automatically import leads into your CRM
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
+            <div className="flex items-center">
+              <i className="fas fa-exclamation-triangle text-error mr-2"></i>
+              <span className="text-error font-medium">Error: {error}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Available Ad Platforms */}
+      <div className="mb-8">
+        <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Available Ad Platforms</h2>
+        
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Google Ads */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <SiGoogleads className="text-white text-2xl" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">Google Ads</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from Google Ads campaigns
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Lead form submissions</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Campaign performance data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Keyword tracking & analytics</span>
+              </div>
+            </div>
+
+            <button
+              onClick={handleLinkGoogleAds}
+              disabled={isLinking && linkingPlatform === 'google_ads'}
+              className="w-full bg-blue-600 text-white px-4 py-3 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
+            >
+              <i className="fas fa-link mr-2"></i>
+              {isLinking && linkingPlatform === 'google_ads' ? 'Connecting...' : 'Connect Google Ads'}
+            </button>
+          </div>
+
+          {/* Meta Ads */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 bg-blue-500 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fab fa-meta text-white text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">Meta Ads</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from Facebook & Instagram ads
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Lead form submissions</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Campaign performance data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Audience insights & targeting</span>
+              </div>
+            </div>
+
+            <button
+              onClick={handleLinkMetaAds}
+              disabled={isLinking && linkingPlatform === 'meta_ads'}
+              className="w-full bg-blue-500 text-white px-4 py-3 rounded-lg hover:bg-blue-600 transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
+            >
+              <i className="fas fa-link mr-2"></i>
+              {isLinking && linkingPlatform === 'meta_ads' ? 'Connecting...' : 'Connect Meta Ads'}
+            </button>
+          </div>
+
+          {/* LinkedIn Ads */}
+          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
+                <i className="fab fa-linkedin text-neutral-500 text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-600 mb-1">LinkedIn Ads</h3>
+                <p className="text-neutral-500 text-sm">
+                  Import leads from LinkedIn advertising
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Lead form submissions</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Campaign performance data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Professional audience insights</span>
+              </div>
+            </div>
+
+            <button
+              disabled
+              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
+            </button>
+          </div>
+
+          {/* X Ads */}
+          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
+                <i className="fab fa-x-twitter text-neutral-500 text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-600 mb-1">X Ads</h3>
+                <p className="text-neutral-500 text-sm">
+                  Import leads from X (Twitter) advertising
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Lead generation cards</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Campaign performance data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Real-time engagement metrics</span>
+              </div>
+            </div>
+
+            <button
+              disabled
+              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Connected Accounts */}
+      {adAccounts.length > 0 && (
+        <div className="mb-8">
+          <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Connected Accounts</h2>
+          
+          <div className="bg-white border border-neutral-200 rounded-lg shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-neutral-200">
+                <thead className="bg-neutral-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                      Platform
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                      Account Name
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                      Last Sync
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-neutral-200">
+                  {adAccounts.map((account) => (
+                    <tr key={account.id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          {account.platform === 'google_ads' ? (
+                            <SiGoogleads className="text-lg mr-2" />
+                          ) : account.platform === 'meta_ads' ? (
+                            <i className="fab fa-meta text-lg mr-2"></i>
+                          ) : (
+                            <i className="fab fa-linkedin text-lg mr-2"></i>
+                          )}
+                          <span className="text-sm font-medium text-neutral-900 capitalize">
+                            {account.platform.replace('_', ' ')}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-neutral-900">{account.account_name}</div>
+                        <div className="text-sm text-neutral-500">{account.account_id}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          account.is_active 
+                            ? 'bg-success/10 text-success' 
+                            : 'bg-neutral-100 text-neutral-800'
+                        }`}>
+                          {account.is_active ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        {account.last_sync_at 
+                          ? new Date(account.last_sync_at).toLocaleDateString()
+                          : 'Never'
+                        }
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rule Selection Modal */}
+      {showRuleModal && selectedPlatform && (
+        <RuleSelectionModal
+          isOpen={showRuleModal}
+          onClose={() => {
+            setShowRuleModal(false);
+            setSelectedPlatform(null);
+          }}
+          onRuleSelected={handleRuleSelected}
+          platformName={selectedPlatform.name}
+          platformIcon={selectedPlatform.icon}
+        />
+      )}
+    </div>
+  );
+}
