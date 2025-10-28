@@ -22,7 +22,7 @@ export interface DashboardMetrics {
     trend: number
     trendDirection: 'up' | 'down' | 'neutral'
   }
-  activities: {
+  activities: { // Note: Now tracks unique tasks specifically, deduplicating task creation/update events
     total: number
     trend: number
     trendDirection: 'up' | 'down' | 'neutral'
@@ -297,12 +297,28 @@ export class DashboardService {
     const estimatedRevenue = qualifiedLeads * 2500 // $2500 average deal value
     const lastMonthRevenue = lastMonthQualified * 2500
 
-    // Calculate activities (leads with activity_time)
-    const activities = leads.filter(lead => lead.activity_time).length
-    const lastMonthActivities = leads.filter(lead => {
-      const activityTime = lead.activity_time ? new Date(lead.activity_time) : null
-      return activityTime && activityTime >= lastMonthStart && activityTime <= lastMonthEnd
-    }).length
+    // Calculate tasks (count unique tasks, not all task events)
+    const { data: taskEvents } = await supabase
+      .from('timeline_events')
+      .select('id, created_at, lead_id, metadata, event_subtype')
+      .eq('organization_id', this.user?.id)
+      .eq('event_type', 'task')
+      .in('event_subtype', ['task_created', 'task_updated'])
+    
+    // Deduplicate tasks by lead_id + task metadata to count unique tasks
+    const uniqueTasks = new Map()
+    taskEvents?.forEach(event => {
+      const taskId = `${event.lead_id}-${event.metadata?.task_subject || event.id}`
+      if (!uniqueTasks.has(taskId) || event.event_subtype === 'task_updated') {
+        uniqueTasks.set(taskId, event)
+      }
+    })
+    
+    const activities = uniqueTasks.size || 0
+    const lastMonthActivities = Array.from(uniqueTasks.values()).filter(event => {
+      const createdAt = new Date(event.created_at)
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
+    }).length || 0
 
     return {
       leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
@@ -377,11 +393,28 @@ export class DashboardService {
     const estimatedRevenue = qualifiedLeads * 2500
     const lastMonthRevenue = lastMonthQualified * 2500
 
-    const activities = leads.filter(lead => lead.activity_time).length
-    const lastMonthActivities = leads.filter(lead => {
-      const activityTime = lead.activity_time ? new Date(lead.activity_time) : null
-      return activityTime && activityTime >= lastMonthStart && activityTime <= lastMonthEnd
-    }).length
+    // Calculate tasks (count unique tasks for agents under this manager)
+    const { data: taskEvents } = await supabase
+      .from('timeline_events')
+      .select('id, created_at, lead_id, metadata, event_subtype')
+      .in('agent_id', agentIds)
+      .eq('event_type', 'task')
+      .in('event_subtype', ['task_created', 'task_updated'])
+    
+    // Deduplicate tasks by lead_id + task metadata to count unique tasks
+    const uniqueTasks = new Map()
+    taskEvents?.forEach(event => {
+      const taskId = `${event.lead_id}-${event.metadata?.task_subject || event.id}`
+      if (!uniqueTasks.has(taskId) || event.event_subtype === 'task_updated') {
+        uniqueTasks.set(taskId, event)
+      }
+    })
+    
+    const activities = uniqueTasks.size || 0
+    const lastMonthActivities = Array.from(uniqueTasks.values()).filter(event => {
+      const createdAt = new Date(event.created_at)
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
+    }).length || 0
 
     return {
       leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
@@ -434,11 +467,28 @@ export class DashboardService {
     const estimatedRevenue = qualifiedLeads * 2500
     const lastMonthRevenue = lastMonthQualified * 2500
 
-    const activities = leads.filter(lead => lead.activity_time).length
-    const lastMonthActivities = leads.filter(lead => {
-      const activityTime = lead.activity_time ? new Date(lead.activity_time) : null
-      return activityTime && activityTime >= lastMonthStart && activityTime <= lastMonthEnd
-    }).length
+    // Calculate tasks (count unique tasks for this agent)
+    const { data: taskEvents } = await supabase
+      .from('timeline_events')
+      .select('id, created_at, lead_id, metadata, event_subtype')
+      .eq('agent_id', this.user?.id)
+      .eq('event_type', 'task')
+      .in('event_subtype', ['task_created', 'task_updated'])
+    
+    // Deduplicate tasks by lead_id + task metadata to count unique tasks
+    const uniqueTasks = new Map()
+    taskEvents?.forEach(event => {
+      const taskId = `${event.lead_id}-${event.metadata?.task_subject || event.id}`
+      if (!uniqueTasks.has(taskId) || event.event_subtype === 'task_updated') {
+        uniqueTasks.set(taskId, event)
+      }
+    })
+    
+    const activities = uniqueTasks.size || 0
+    const lastMonthActivities = Array.from(uniqueTasks.values()).filter(event => {
+      const createdAt = new Date(event.created_at)
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
+    }).length || 0
 
     return {
       leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
@@ -595,7 +645,7 @@ export class DashboardService {
         query = query.eq('role', 'organization')
         break
       case 'organization':
-        // Organization sees users in their organization
+        // Organization sees users in their organization (no limit to show all managers and agents)
         query = query.eq('organization_id', this.user.id)
         break
       case 'manager':
@@ -606,7 +656,12 @@ export class DashboardService {
         return undefined
     }
 
-    const { data, error } = await query.limit(10)
+    // Only apply limit for non-organization roles
+    if (this.user?.role !== 'organization') {
+      query = query.limit(10)
+    }
+
+    const { data, error } = await query
 
     if (error) {
       console.error('Error fetching team members:', error)

@@ -188,7 +188,16 @@ export default function LeadManagement() {
             <div className="ml-3 sm:ml-4">
               <div className="text-xs sm:text-sm font-medium text-neutral-600">Total Agents</div>
               <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {rules.reduce((acc, rule) => acc + rule.assignment_rule_agents.length, 0)}
+                {(() => {
+                  // Collect all unique agent IDs from all rules
+                  const uniqueAgentIds = new Set<string>();
+                  rules.forEach(rule => {
+                    rule.assignment_rule_agents.forEach(agent => {
+                      uniqueAgentIds.add(agent.agent_id);
+                    });
+                  });
+                  return uniqueAgentIds.size;
+                })()}
               </div>
             </div>
           </div>
@@ -305,22 +314,36 @@ function RuleCard({
       <div className="p-6">
         {/* Agents */}
         <div className="mb-6">
-          <h4 className="text-sm font-medium text-neutral-700 mb-3">Agents ({rule.assignment_rule_agents.length})</h4>
+          <h4 className="text-sm font-medium text-neutral-700 mb-3">
+            Agents ({(() => {
+              // Count unique agents within this rule
+              const uniqueAgentIds = new Set<string>();
+              rule.assignment_rule_agents.forEach(agent => {
+                uniqueAgentIds.add(agent.agent_id);
+              });
+              return uniqueAgentIds.size;
+            })()})
+          </h4>
           
           {/* Group agents by manager */}
           <div className="space-y-3">
             {(() => {
               // Group agents by their manager
-              const agentGroups = new Map<string, { managerName: string; agents: any[] }>();
+              const agentGroups = new Map<string, { managerName: string; agents: any[]; uniqueAgentIds: Set<string> }>();
               
               rule.assignment_rule_agents.forEach(agent => {
                 // For now, we'll show all agents as individual since we don't have manager info in the current data structure
                 // This will be enhanced when we have proper manager-agent relationships
                 const groupKey = 'individual';
                 if (!agentGroups.has(groupKey)) {
-                  agentGroups.set(groupKey, { managerName: 'Individual Agents', agents: [] });
+                  agentGroups.set(groupKey, { managerName: 'Individual Agents', agents: [], uniqueAgentIds: new Set<string>() });
                 }
-                agentGroups.get(groupKey)!.agents.push(agent);
+                const group = agentGroups.get(groupKey)!;
+                // Only add agent if not already added (handle duplicates within a rule)
+                if (!group.uniqueAgentIds.has(agent.agent_id)) {
+                  group.uniqueAgentIds.add(agent.agent_id);
+                  group.agents.push(agent);
+                }
               });
 
               return Array.from(agentGroups.entries()).map(([key, group]) => (

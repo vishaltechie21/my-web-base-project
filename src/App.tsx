@@ -21,10 +21,7 @@ import LeadManagement from './pages/lead-management/LeadManagement'
 import './App.css'
 import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
-import Managers from './pages/user-management/Managers'
-import Agents from './pages/user-management/Users'
 import MyTeam from './pages/manager/MyTeam'
-import Integrations from './pages/integrations/Integrations'
 import ProfileSettings from './pages/profile/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
@@ -32,8 +29,17 @@ import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
 import TataTeleConfig from './pages/integrations/TataTeleConfig'
 import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
+import CallingPlatforms from './pages/integrations/CallingPlatforms'
+import AdPlatforms from './pages/integrations/AdPlatforms'
+import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
+import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
+import MissedCalls from './pages/calls/MissedCalls'
+import Activities from './pages/activities/Activities'
+import PrivacyPolicy from './pages/auth/PrivacyPolicy'
+import TermsOfService from './pages/auth/TermsOfService'
+import Support from './pages/auth/Support'
 
 export default function App() {
   return (
@@ -45,6 +51,9 @@ export default function App() {
               <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/support" element={<Support />} />
               <Route
                 element={
                   <ProtectedRoute>
@@ -85,7 +94,7 @@ export default function App() {
                 } />
                 <Route path="/integrations" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <Integrations />
+                    <AdPlatforms />
                   </RoleGuard>
                 } />
                 <Route path="/integrations/google-ads/callback" element={
@@ -118,6 +127,27 @@ export default function App() {
                     <MetaWebhookConfig />
                   </RoleGuard>
                 } />
+                {/* New Integration Subsection Routes */}
+                <Route path="/integrations/ad-platforms" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <AdPlatforms />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/calling" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <CallingPlatforms />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/website" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <WebsiteIntegrations />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/webhook" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <WebhookIntegrations />
+                  </RoleGuard>
+                } />
                 <Route path="/calls" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <CallManagementPage />
@@ -128,14 +158,14 @@ export default function App() {
                     <CallDetails />
                   </RoleGuard>
                 } />
-                <Route path="/user-management/managers" element={
-                  <RoleGuard allowedRoles={['organization']}>
-                    <Managers />
+                <Route path="/calls/missed" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <MissedCalls />
                   </RoleGuard>
                 } />
-                <Route path="/user-management/agents" element={
-                  <RoleGuard allowedRoles={['organization']}>
-                    <Agents />
+                <Route path="/activities" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
                   </RoleGuard>
                 } />
                 <Route path="/manager/my-team" element={

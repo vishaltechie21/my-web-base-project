@@ -10,6 +10,8 @@ interface MissedCallNotification {
   call_time: string;
   call_id: string;
   lead_name?: string;
+  agent_name?: string;
+  tata_agent_name?: string;
 }
 
 export default function MissedCallNotifications() {
@@ -19,10 +21,10 @@ export default function MissedCallNotifications() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user?.organization_token) {
+    if (user?.id) {
       loadMissedCalls();
     }
-  }, [user?.organization_token]);
+  }, [user?.id]);
 
   const loadMissedCalls = async () => {
     try {
@@ -32,20 +34,44 @@ export default function MissedCallNotifications() {
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
       
-      const { data, error } = await supabase
+      // Determine the organization ID based on user role
+      let orgId: string | undefined;
+      if (user?.role === 'organization') {
+        orgId = user.id;
+      } else if (user?.organization_id) {
+        orgId = user.organization_id;
+      }
+
+      // If no organization ID found, show empty state
+      if (!orgId) {
+        setLoading(false);
+        setMissedCalls([]);
+        return;
+      }
+
+      // Build query based on user role
+      let query = supabase
         .from('call_logs')
         .select(`
           id,
           caller_number,
           call_start_time,
           smartflo_call_id,
-          leads!left(full_name)
+          tata_agent_name,
+          leads!left(full_name),
+          agent:users!agent_id(name)
         `)
-        .eq('organization_id', user?.id)
+        .eq('organization_id', orgId)
         .in('call_status', ['missed', 'no_answer'])
         .gte('call_start_time', yesterday.toISOString())
-        .order('call_start_time', { ascending: false })
-        .limit(5);
+        .order('call_start_time', { ascending: false });
+
+      // If agent, only show their missed calls
+      if (user?.role === 'agent') {
+        query = query.eq('agent_id', user.id);
+      }
+
+      const { data, error } = await query.limit(5);
 
       if (error) {
         console.error('Error loading missed calls:', error);
@@ -57,7 +83,9 @@ export default function MissedCallNotifications() {
         caller_number: call.caller_number || 'Unknown',
         call_time: call.call_start_time || '',
         call_id: call.smartflo_call_id,
-        lead_name: (call.leads as any)?.full_name
+        lead_name: (call.leads as any)?.full_name,
+        agent_name: (call.agent as any)?.name,
+        tata_agent_name: call.tata_agent_name
       })) || []);
     } catch (err) {
       console.error('Error loading missed calls:', err);
@@ -100,18 +128,24 @@ export default function MissedCallNotifications() {
         <div className="space-y-3">
           {missedCalls.map((call) => (
             <div key={call.id} className="flex items-center justify-between p-3 bg-error-light rounded-lg border border-error-light">
-              <div className="flex items-center">
+              <div className="flex items-center flex-1">
                 <div className="w-10 h-10 bg-error rounded-full flex items-center justify-center mr-3">
                   <i className="fas fa-phone-slash text-white text-sm"></i>
                 </div>
-                <div>
+                <div className="flex-1 mr-3">
                   <div className="text-sm font-medium text-error-dark">
                     {call.lead_name || call.caller_number}
                   </div>
-                  <div className="text-xs text-error">
+                  <div className="text-xs text-error mt-1">
                     {formatDateTime(call.call_time)}
                   </div>
                 </div>
+                {(call.agent_name || call.tata_agent_name) && (
+                  <div className="text-sm text-error-dark flex items-center font-medium mr-3">
+                    <i className="fas fa-user mr-1"></i>
+                    Agent: {call.agent_name || call.tata_agent_name}
+                  </div>
+                )}
               </div>
               <div className="flex items-center space-x-2">
                 <button

@@ -113,6 +113,21 @@ export class NotificationService {
   }
 
   /**
+   * Mark all notifications as read for a user
+   */
+  static async markAllAsRead(userId: string): Promise<void> {
+    const { error } = await supabase
+      .from('notification')
+      .update({ read: true, read_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .eq('read', false);
+
+    if (error) {
+      throw new Error(`Failed to mark all notifications as read: ${error.message}`);
+    }
+  }
+
+  /**
    * Mark notification as sent
    */
   static async markAsSent(notificationId: number): Promise<void> {

@@ -80,22 +80,18 @@ export default function OrganizationDetails() {
       if (managerError) throw managerError
       setManagers(managerData || [])
 
-      // Fetch all agents for this organization
-      const managerIds = (managerData || []).map(m => m.id)
-      if (managerIds.length > 0) {
-        const { data: agentData, error: agentError } = await supabase
-          .from('users')
-          .select('*')
-          .in('parent_id', managerIds)
-          .eq('role', 'agent')
+      // Fetch all agents for this organization using organization_id instead of parent_id
+      // This ensures we get ALL agents in the organization, regardless of manager assignment
+      const { data: agentData, error: agentError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('organization_id', id)
+        .eq('role', 'agent')
 
-        if (agentError) throw agentError
-        // Don't set agents here - agents should only be set when viewing a specific manager
-        setAllOrganizationAgents(agentData || [])
-      } else {
-        setAgents([])
-        setAllOrganizationAgents([])
-      }
+      if (agentError) throw agentError
+      setAllOrganizationAgents(agentData || [])
+      
+      console.log('Fetched organization agents:', agentData?.length || 0, agentData)
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -916,7 +912,7 @@ export default function OrganizationDetails() {
     )
   }
 
-  const totalAgents = agents.length
+  const totalAgents = allOrganizationAgents.length
   const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',

@@ -1,8 +1,11 @@
 import { supabase } from '../../supabase/lib/supabase';
 
+// Assignment algorithm type
+type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based';
+
 export class AssignmentService {
   
-  // Main assignment method - Round Robin only
+  // Main assignment method - supports multiple algorithms
   static async assignLeadToRule(
     lead: any, 
     organizationId: string, 
@@ -10,6 +13,23 @@ export class AssignmentService {
   ): Promise<string | null> {
     
     try {
+      // Get assignment method from rule if ruleId is provided
+      let assignmentMethod: AssignmentMethod = 'round_robin';
+      
+      if (ruleId) {
+        const { data: ruleData, error: ruleError } = await supabase
+          .from('assignment_rules')
+          .select('assignment_method')
+          .eq('id', ruleId)
+          .single();
+          
+        if (ruleError) {
+          console.error('Error getting rule assignment method:', ruleError);
+        } else if (ruleData?.assignment_method) {
+          assignmentMethod = ruleData.assignment_method as AssignmentMethod;
+        }
+      }
+      
       // Get available agents
       const agents = ruleId 
         ? await this.getRuleAgents(ruleId)
@@ -20,15 +40,25 @@ export class AssignmentService {
         return null;
       }
 
-      // Use Round Robin assignment
-      return await this.assignRoundRobin(agents, ruleId);
+      // Route to appropriate assignment algorithm
+      switch (assignmentMethod) {
+        case 'round_robin':
+          return await this.assignRoundRobin(agents, ruleId);
+        case 'load_based':
+          return await this.assignLoadBased(agents, ruleId);
+        case 'performance_based':
+          return await this.assignPerformanceBased(agents, ruleId);
+        default:
+          console.warn(`Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
+          return await this.assignRoundRobin(agents, ruleId);
+      }
     } catch (error) {
       console.error('Error in assignLeadToRule:', error);
       return null;
     }
   }
 
-  // Round Robin Assignment
+  // Round Robin Assignment - FIXED VERSION
   private static async assignRoundRobin(agents: any[], ruleId?: string): Promise<string | null> {
     try {
       if (!ruleId) {
@@ -37,27 +67,50 @@ export class AssignmentService {
         return agents[randomIndex].agent_id;
       }
       
-      // Get last assignment order for this rule
-      const { data: lastAssignment, error: orderError } = await supabase
+      // Sort agents by their current assignment_order to maintain consistent order
+      const sortedAgents = [...agents].sort((a, b) => (a.assignment_order || 0) - (b.assignment_order || 0));
+      
+      // Get the agent with the highest assignment_order (last assigned)
+      const { data: lastAssignedAgent, error: orderError } = await supabase
         .from('assignment_rule_agents')
-        .select('assignment_order')
+        .select('agent_id, assignment_order')
         .eq('rule_id', ruleId)
         .order('assignment_order', { ascending: false })
         .limit(1);
 
       if (orderError) {
-        console.error('Error getting last assignment order:', orderError);
+        console.error('Error getting last assigned agent:', orderError);
         return null;
       }
 
-      const nextOrder = (lastAssignment?.[0]?.assignment_order || 0) + 1;
-      const agentIndex = (nextOrder - 1) % agents.length;
-      const selectedAgent = agents[agentIndex];
+      let nextAgentIndex = 0; // Default to first agent
+      
+      if (lastAssignedAgent?.[0]) {
+        // Find the index of the last assigned agent in our sorted list
+        const lastAgentIndex = sortedAgents.findIndex(agent => 
+          agent.agent_id === lastAssignedAgent[0].agent_id
+        );
+        
+        if (lastAgentIndex !== -1) {
+          // Move to next agent in sequence
+          nextAgentIndex = (lastAgentIndex + 1) % sortedAgents.length;
+        }
+      }
 
-      // Update assignment order for next time
+      const selectedAgent = sortedAgents[nextAgentIndex];
+      
+      if (!selectedAgent) {
+        console.error('No agent found at calculated index');
+        return null;
+      }
+
+      // Update assignment_order for the selected agent to mark it as last assigned
+      // We use a timestamp-based approach to avoid race conditions
+      const newOrder = Date.now();
+      
       const { error: updateError } = await supabase
         .from('assignment_rule_agents')
-        .update({ assignment_order: nextOrder })
+        .update({ assignment_order: newOrder })
         .eq('rule_id', ruleId)
         .eq('agent_id', selectedAgent.agent_id);
 
@@ -66,11 +119,82 @@ export class AssignmentService {
         return null;
       }
 
-      console.log(`🔄 Round Robin: Assigned to ${selectedAgent.name} (Order: ${nextOrder})`);
+      console.log(`🔄 Round Robin: Assigned to ${selectedAgent.name} (Order: ${newOrder})`);
       return selectedAgent.agent_id;
     } catch (error) {
       console.error('Error in assignRoundRobin:', error);
       return null;
+    }
+  }
+
+  // Load-Based Assignment
+  private static async assignLoadBased(agents: any[], ruleId?: string): Promise<string | null> {
+    try {
+      console.log('⚖️ Load-Based Assignment: Calculating agent loads...');
+      
+      if (!agents || agents.length === 0) {
+        console.log('No agents available for load-based assignment');
+        return null;
+      }
+
+      // Get open leads count for each agent
+      const agentsWithLoads = await Promise.all(
+        agents.map(async (agent) => {
+          const { count, error } = await supabase
+            .from('leads')
+            .select('*', { count: 'exact', head: true })
+            .eq('assigned_to', agent.agent_id)
+            .in('status', ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified']);
+
+          if (error) {
+            console.error(`Error getting lead count for agent ${agent.agent_id}:`, error);
+            return { ...agent, leadCount: 0 };
+          }
+
+          return {
+            ...agent,
+            leadCount: count || 0
+          };
+        })
+      );
+
+      // Sort agents by lead count (ascending - least busy first)
+      agentsWithLoads.sort((a, b) => {
+        if (a.leadCount !== b.leadCount) {
+          return a.leadCount - b.leadCount;
+        }
+        // Tie-breaking: Use agent ID for consistency
+        return a.agent_id.localeCompare(b.agent_id);
+      });
+
+      const leastLoadedAgent = agentsWithLoads[0];
+      
+      if (!leastLoadedAgent) {
+        console.error('No agent found after load calculation');
+        return null;
+      }
+
+      console.log(`⚖️ Load-Based: Assigned to ${leastLoadedAgent.name} (${leastLoadedAgent.leadCount} open leads)`);
+      return leastLoadedAgent.agent_id;
+    } catch (error) {
+      console.error('Error in assignLoadBased:', error);
+      // Fallback to Round Robin on error
+      return await this.assignRoundRobin(agents, ruleId);
+    }
+  }
+
+  // Performance-Based Assignment (PLACEHOLDER)
+  private static async assignPerformanceBased(agents: any[], ruleId?: string): Promise<string | null> {
+    try {
+      console.log('⭐ Performance-Based Assignment: Not yet implemented');
+      console.log('🔧 Fallback to Round Robin');
+      
+      // TODO: Implement performance-based assignment
+      // For now, fall back to Round Robin
+      return await this.assignRoundRobin(agents, ruleId);
+    } catch (error) {
+      console.error('Error in assignPerformanceBased:', error);
+      return await this.assignRoundRobin(agents, ruleId);
     }
   }
 
@@ -82,7 +206,7 @@ export class AssignmentService {
         .select(`
           agent_id,
           assignment_order,
-          users!inner(id, name, role, status)
+          users!assignment_rule_agents_agent_id_fkey(id, name, role, status)
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)

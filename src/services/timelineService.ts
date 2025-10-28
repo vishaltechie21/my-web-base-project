@@ -23,7 +23,7 @@ export interface TimelineNoteWithAuthor extends TimelineNote {
 export interface CreateTimelineEventData {
   lead_id: string;
   event_type: 'call' | 'email' | 'meeting' | 'status_change' | 'task' | 'document' | 'assignment';
-  event_subtype: 'inbound_call' | 'outbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned';
+  event_subtype: 'inbound_call' | 'outbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_updated' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned';
   title: string;
   description?: string;
   metadata?: Record<string, unknown>;
@@ -116,17 +116,30 @@ class TimelineService {
    */
   async createTimelineEvent(eventData: CreateTimelineEventData): Promise<string> {
     try {
-      // Get current user
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) {
+      // Get current user from localStorage session (this app uses custom auth, not Supabase Auth)
+      const savedSession = localStorage.getItem('user_session');
+      if (!savedSession) {
         throw new Error('User not authenticated');
+      }
+
+      let userId: string | null = null;
+      try {
+        const parsed = JSON.parse(savedSession);
+        userId = parsed.user_id;
+      } catch (e) {
+        console.error('Error parsing session:', e);
+        throw new Error('Invalid session');
+      }
+
+      if (!userId) {
+        throw new Error('User ID not found in session');
       }
 
       // Get user's organization_id
       const { data: userProfile, error: userError } = await supabase
         .from('users')
         .select('organization_id')
-        .eq('id', user.id)
+        .eq('id', userId)
         .single();
 
       if (userError || !userProfile) {
@@ -150,7 +163,7 @@ class TimelineService {
         is_private: eventData.is_private || false,
         duration: eventData.duration || null,
         event_date: eventData.event_date || new Date().toISOString(),
-        agent_id: user.id,
+        agent_id: userId,
         organization_id: userProfile.organization_id
       };
 
@@ -176,17 +189,30 @@ class TimelineService {
    */
   async addTimelineNote(noteData: AddTimelineNoteData): Promise<string> {
     try {
-      // Get current user
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) {
+      // Get current user from localStorage session (this app uses custom auth, not Supabase Auth)
+      const savedSession = localStorage.getItem('user_session');
+      if (!savedSession) {
         throw new Error('User not authenticated');
+      }
+
+      let userId: string | null = null;
+      try {
+        const parsed = JSON.parse(savedSession);
+        userId = parsed.user_id;
+      } catch (e) {
+        console.error('Error parsing session:', e);
+        throw new Error('Invalid session');
+      }
+
+      if (!userId) {
+        throw new Error('User ID not found in session');
       }
 
       // Create the timeline note
       const timelineNoteData: TimelineNoteInsert = {
         event_id: noteData.event_id,
         content: noteData.content,
-        created_by: user.id,
+        created_by: userId,
         is_private: noteData.is_private || false
       };
 

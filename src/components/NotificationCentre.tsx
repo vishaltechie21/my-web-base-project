@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
 import type { Notification } from '../types/notification';
@@ -10,6 +11,7 @@ interface NotificationCentreProps {
 
 export function NotificationCentre({ className = '' }: NotificationCentreProps) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -37,21 +39,46 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     }
   };
 
-  const handleMarkAsRead = async (notification: Notification) => {
-    if (notification.read) return;
+  const handleNotificationClick = async (notification: Notification) => {
+    // Mark notification as read if it's unread
+    if (!notification.read) {
+      try {
+        await NotificationService.markAsRead(notification.id);
+        setNotifications(prev => 
+          prev.map(n => 
+            n.id === notification.id 
+              ? { ...n, read: true, read_at: new Date().toISOString() }
+              : n
+          )
+        );
+        setUnreadCount(prev => Math.max(0, prev - 1));
+      } catch (error) {
+        console.error('Failed to mark notification as read:', error);
+      }
+    }
+    
+    // Navigate to lead profile if notification has a lead_id
+    if (notification.lead_id) {
+      setIsOpen(false); // Close notification dropdown
+      navigate(`/leads/profile/${notification.lead_id}`);
+    }
+  };
+
+  const handleMarkAllAsRead = async () => {
+    if (!user?.id || unreadCount === 0) return;
     
     try {
-      await NotificationService.markAsRead(notification.id);
+      await NotificationService.markAllAsRead(user.id);
       setNotifications(prev => 
-        prev.map(n => 
-          n.id === notification.id 
-            ? { ...n, read: true, read_at: new Date().toISOString() }
-            : n
-        )
+        prev.map(n => ({
+          ...n,
+          read: true,
+          read_at: n.read_at || new Date().toISOString()
+        }))
       );
-      setUnreadCount(prev => Math.max(0, prev - 1));
+      setUnreadCount(0);
     } catch (error) {
-      console.error('Failed to mark notification as read:', error);
+      console.error('Failed to mark all notifications as read:', error);
     }
   };
 
@@ -108,96 +135,170 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     }
   };
 
+  const getPriorityBadgeStyle = (priority: Notification['priority']) => {
+    switch (priority) {
+      case 'urgent': return 'bg-error-light text-error border-error';
+      case 'high': return 'bg-warning-light text-warning border-warning';
+      case 'normal': return 'bg-primary-100 text-primary-600 border-primary-300';
+      case 'low': return 'bg-neutral-100 text-neutral-700 border-neutral-300';
+      default: return 'bg-primary-100 text-primary-600 border-primary-300';
+    }
+  };
+
+  const getPriorityIcon = (priority: Notification['priority']) => {
+    switch (priority) {
+      case 'urgent': return 'fa-circle-exclamation';
+      case 'high': return 'fa-triangle-exclamation';
+      case 'normal': return 'fa-circle-info';
+      case 'low': return 'fa-circle';
+      default: return 'fa-circle-info';
+    }
+  };
+
   return (
     <div className={`relative ${className}`}>
-      {/* Notification Bell Icon */}
+      {/* Notification Bell Icon - Enhanced */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary rounded-lg transition-all duration-200 cursor-pointer"
+        className="relative p-2.5 text-neutral-600 hover:text-primary hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-xl transition-all duration-200 cursor-pointer"
         aria-label="Notifications"
       >
-        <i className="fa-solid fa-bell text-lg" aria-hidden></i>
+        <i className="fa-solid fa-bell text-xl" aria-hidden></i>
         
-        {/* Unread Count Badge */}
+        {/* Unread Count Badge - Enhanced */}
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-error text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-semibold shadow-sm">
+          <span className="absolute -top-1 -right-1 bg-error text-white text-xs rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center font-bold shadow-lg">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
-      {/* Notification Dropdown */}
+      {/* Notification Dropdown - Enhanced */}
       {isOpen && (
-        <div className="absolute right-0 top-12 w-80 bg-white rounded-lg shadow-lg border border-neutral-200 z-[9999]">
-          <div className="p-4 border-b border-neutral-200">
-            <div className="flex justify-between items-center">
-              <h3 className="text-lg font-semibold text-neutral-900">Notifications</h3>
-              <button
-                onClick={() => setIsOpen(false)}
-                className="text-neutral-400 hover:text-neutral-600 cursor-pointer"
-              >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                </svg>
-              </button>
+        <>
+          {/* Backdrop */}
+          <div 
+            className="fixed inset-0 z-[9998]" 
+            onClick={() => setIsOpen(false)}
+          />
+          
+          <div className="fixed right-4 top-20 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden">
+            {/* Header - Dashboard style */}
+            <div className="bg-gradient-to-r from-primary to-primary-dark p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center mr-3">
+                    <i className="fa-solid fa-bell text-primary text-lg"></i>
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-primary">Notifications</h3>
+                    <p className="text-xs text-primary/80">
+                      {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up!'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="text-primary/80 hover:text-primary hover:bg-primary/10 p-2 rounded-lg transition-colors cursor-pointer"
+                  aria-label="Close notifications"
+                >
+                  <i className="fa-solid fa-xmark text-xl"></i>
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div className="max-h-96 overflow-y-auto">
-            {loading ? (
-              <div className="p-4 text-center text-neutral-500">
-                Loading notifications...
-              </div>
-            ) : notifications.length === 0 ? (
-              <div className="p-4 text-center text-neutral-500">
-                No notifications yet
-              </div>
-            ) : (
-              <div className="divide-y divide-neutral-200">
-                {notifications.map((notification) => (
-                  <div
-                    key={notification.id}
-                    onClick={() => handleMarkAsRead(notification)}
-                    className={`p-4 hover:bg-neutral-50 cursor-pointer ${
-                      !notification.read ? 'bg-primary-100 border-l-4 border-l-primary' : ''
-                    }`}
-                  >
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-sm font-medium text-neutral-900 truncate">
-                            {notification.title}
-                          </h4>
-                          <span className={`ml-2 text-xs font-medium ${getPriorityColor(notification.priority)}`}>
-                            {notification.priority}
-                          </span>
+            {/* Notification List */}
+            <div className="max-h-[500px] overflow-y-auto">
+              {loading ? (
+                <div className="p-8 text-center">
+                  <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary mx-auto mb-3"></div>
+                  <p className="text-neutral-700 font-semibold">Loading notifications...</p>
+                </div>
+              ) : notifications.length === 0 ? (
+                <div className="p-8 text-center">
+                  <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i className="fa-solid fa-bell-slash text-neutral-500 text-2xl"></i>
+                  </div>
+                  <p className="text-neutral-800 font-bold mb-1">No notifications yet</p>
+                  <p className="text-neutral-600 text-sm">We'll notify you when something happens</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-neutral-200">
+                  {notifications.map((notification) => (
+                    <div
+                      key={notification.id}
+                      onClick={() => handleNotificationClick(notification)}
+                      className={`p-4 hover:bg-neutral-100 cursor-pointer transition-colors duration-150 ${
+                        !notification.read ? 'bg-primary-50/50' : 'bg-white'
+                      } ${notification.lead_id ? 'hover:bg-primary-50' : ''}`}
+                      title={notification.lead_id ? 'Click to view lead details' : undefined}
+                    >
+                      <div className="flex items-start gap-3">
+                        {/* Priority Icon */}
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 border-2 ${getPriorityBadgeStyle(notification.priority)}`}>
+                          <i className={`fa-solid ${getPriorityIcon(notification.priority)} text-base`}></i>
                         </div>
-                        <p className="text-sm text-neutral-600 mt-1 line-clamp-2">
-                          {notification.body}
-                        </p>
-                        <div className="flex items-center justify-between mt-2">
-                          <span className="text-xs text-neutral-400">
-                            {formatTimeAgo(notification.created_at)}
-                          </span>
-                          {notification.channels.includes('push') && (
-                            <span className="text-xs bg-success-light text-success-dark px-2 py-1 rounded">
-                              Push
+                        
+                        {/* Content */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2 mb-1">
+                            <h4 className="text-sm font-bold text-neutral-900 line-clamp-1">
+                              {notification.title}
+                            </h4>
+                            {!notification.read && (
+                              <div className="w-2.5 h-2.5 bg-primary rounded-full flex-shrink-0 mt-1.5"></div>
+                            )}
+                          </div>
+                          
+                          <p className="text-sm text-neutral-700 line-clamp-2 mb-2 leading-relaxed">
+                            {notification.body}
+                          </p>
+                          
+                          {/* Footer */}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs text-neutral-600 font-medium">
+                              <i className="fa-regular fa-clock mr-1 text-neutral-500"></i>
+                              {formatTimeAgo(notification.created_at)}
                             </span>
-                          )}
+                            
+                            {notification.channels.includes('push') && (
+                              <span className="text-xs bg-success-light text-success px-2 py-1 rounded-full font-semibold border border-success">
+                                <i className="fa-solid fa-paper-plane mr-1"></i>
+                                Push
+                              </span>
+                            )}
+                            
+                            <span className={`text-xs px-2 py-1 rounded-full font-semibold border ${getPriorityBadgeStyle(notification.priority)}`}>
+                              {notification.priority}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                      {!notification.read && (
-                        <div className="ml-2 flex-shrink-0">
-                          <div className="w-2 h-2 bg-primary rounded-full"></div>
-                        </div>
-                      )}
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer - if there are notifications */}
+            {!loading && notifications.length > 0 && (
+              <div className="border-t border-neutral-300 p-3 bg-neutral-50">
+                <button
+                  onClick={handleMarkAllAsRead}
+                  disabled={unreadCount === 0}
+                  className={`w-full text-center text-sm font-semibold transition-colors cursor-pointer ${
+                    unreadCount === 0
+                      ? 'text-neutral-400 cursor-not-allowed'
+                      : 'text-primary hover:text-primary-dark'
+                  }`}
+                >
+                  <i className="fa-solid fa-check-double mr-2"></i>
+                  Mark all as read
+                </button>
               </div>
             )}
           </div>
-        </div>
+        </>
       )}
     </div>
   );

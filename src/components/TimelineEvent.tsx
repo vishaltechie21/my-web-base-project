@@ -1,18 +1,33 @@
 import React, { useState } from 'react'
 import type { TimelineEvent as TimelineEventType, TimelineNote } from '../types/timeline'
 import { timelineService } from '../services/timelineService'
+import { useProfile } from '../hooks/useProfile'
 
 interface TimelineEventProps {
   event: TimelineEventType
   className?: string
   onNoteAdded?: (eventId: string, note: any) => void
+  onNoteUpdated?: (noteId: string, updatedNote: any) => void
   showAbsoluteTime?: boolean
 }
 
-export default function TimelineEvent({ event, className = '', onNoteAdded, showAbsoluteTime = false }: TimelineEventProps) {
+export default function TimelineEvent({ event, className = '', onNoteAdded, onNoteUpdated, showAbsoluteTime = false }: TimelineEventProps) {
+  const { data: currentUser } = useProfile()
   const [showAddNote, setShowAddNote] = useState(false)
   const [newNote, setNewNote] = useState('')
   const [isAddingNote, setIsAddingNote] = useState(false)
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
+  const [editNoteContent, setEditNoteContent] = useState('')
+  const [isUpdatingNote, setIsUpdatingNote] = useState(false)
+
+  // Check if current user can edit a note (only the author can edit)
+  const canEditNote = (note: any) => {
+    if (!currentUser) return false
+    
+    // Check if current user is the author of the note
+    return note.author?.id === currentUser.id || note.created_by === currentUser.id
+  }
+
   const getEventIcon = (eventType: string, eventSubtype?: string) => {
     switch (eventType) {
       case 'call':
@@ -45,7 +60,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, show
       case 'status_change':
         return 'text-error'
       case 'task':
-        return 'text-primary'
+        return 'text-white'
       case 'document':
         return 'text-gray-500'
       case 'assignment':
@@ -66,7 +81,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, show
       case 'status_change':
         return 'bg-error-light'
       case 'task':
-        return 'bg-primary-light'
+        return 'bg-primary'
       case 'document':
         return 'bg-gray-100'
       case 'assignment':
@@ -213,6 +228,68 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, show
     }
   }
 
+  const handleEditNote = (note: any) => {
+    // Security check: Only allow the note author to edit
+    if (!canEditNote(note)) {
+      alert('You can only edit your own notes.')
+      return
+    }
+    
+    setEditingNoteId(note.id)
+    setEditNoteContent(note.content)
+  }
+
+  const handleUpdateNote = async (noteId: string) => {
+    if (!editNoteContent.trim()) return
+    
+    // Security check: Only allow the note author to update
+    const noteToUpdate = event.notes?.find(note => note.id === noteId)
+    if (!noteToUpdate || !canEditNote(noteToUpdate)) {
+      alert('You can only edit your own notes.')
+      return
+    }
+    
+    setIsUpdatingNote(true)
+    try {
+      await timelineService.updateTimelineNote(noteId, { 
+        content: editNoteContent.trim(),
+        updated_at: new Date().toISOString()
+      })
+      
+      // Dispatch custom event for immediate update
+      window.dispatchEvent(new CustomEvent('timelineNoteUpdated', {
+        detail: { 
+          noteId: noteId,
+          leadId: event.lead_id 
+        }
+      }))
+      
+      // Clear editing state
+      setEditingNoteId(null)
+      setEditNoteContent('')
+      
+      // Notify parent to refresh
+      if (onNoteUpdated) {
+        onNoteUpdated(noteId, { id: noteId, content: editNoteContent.trim() })
+      } else if (onNoteAdded) {
+        // Fallback to onNoteAdded to trigger refresh
+        onNoteAdded(event.id, { id: noteId, content: editNoteContent.trim() })
+      }
+      
+      console.log('Note updated successfully')
+    } catch (error) {
+      console.error('Error updating note:', error)
+      alert('Failed to update note. Please try again.')
+    } finally {
+      setIsUpdatingNote(false)
+    }
+  }
+
+  const handleCancelEdit = () => {
+    setEditingNoteId(null)
+    setEditNoteContent('')
+  }
+
   const formatNoteDate = (dateString: string) => {
     const date = new Date(dateString)
     const now = new Date()
@@ -315,14 +392,66 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, show
                         <i className="fas fa-sticky-note mr-1"></i>
                         <span>Note by {note.author?.name || 'Unknown'}</span>
                       </div>
-                      <span 
-                        className="text-xs text-gray-500 font-medium" 
-                        title={formatDetailedTime(note.created_at)}
-                      >
-                        {showAbsoluteTime ? formatDetailedTime(note.created_at) : formatNoteDate(note.created_at)}
-                      </span>
+                      <div className="flex items-center space-x-2">
+                        <span 
+                          className="text-xs text-gray-500 font-medium" 
+                          title={formatDetailedTime(note.created_at)}
+                        >
+                          {showAbsoluteTime ? formatDetailedTime(note.created_at) : formatNoteDate(note.created_at)}
+                        </span>
+                        {/* Edit button - only show for note author */}
+                        {canEditNote(note) && (
+                          <button
+                            onClick={() => handleEditNote(note)}
+                            className="text-xs text-gray-400 hover:text-primary transition-colors p-1"
+                            title="Edit note"
+                          >
+                            <i className="fas fa-edit"></i>
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <p className="text-sm text-gray-700 leading-relaxed">{note.content}</p>
+                    
+                    {editingNoteId === note.id ? (
+                      // Edit form
+                      <div className="mt-2">
+                        <textarea
+                          value={editNoteContent}
+                          onChange={(e) => setEditNoteContent(e.target.value)}
+                          className="w-full p-2 border border-gray-300 rounded-md text-sm resize-none focus:ring-2 focus:ring-primary focus:border-primary"
+                          rows={3}
+                        />
+                        <div className="flex items-center justify-end space-x-2 mt-2">
+                          <button
+                            onClick={handleCancelEdit}
+                            className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors"
+                            disabled={isUpdatingNote}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            onClick={() => handleUpdateNote(note.id)}
+                            disabled={!editNoteContent.trim() || isUpdatingNote}
+                            className="px-3 py-1 text-sm bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                          >
+                            {isUpdatingNote ? (
+                              <>
+                                <i className="fas fa-spinner fa-spin mr-1"></i>
+                                Updating...
+                              </>
+                            ) : (
+                              <>
+                                <i className="fas fa-save mr-1"></i>
+                                Update
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      // Display mode
+                      <p className="text-sm text-gray-700 leading-relaxed">{note.content}</p>
+                    )}
                   </div>
                 ))}
               </div>

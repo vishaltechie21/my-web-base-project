@@ -2,7 +2,6 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import nodemailer, { Transporter } from 'nodemailer';
-import sgMail from '@sendgrid/mail';
 import type { EmailMessage, EmailResponse, SMTPConfig } from '../types/email.js';
 export class EmailService {
   private transporter: Transporter | null = null;
@@ -12,17 +11,19 @@ export class EmailService {
   private emailProvider: string;
 
   constructor() {
-    this.fromEmail = process.env.EMAIL_FROM || 'priya.rushclickmedia@gmail.com';
-    this.fromName = process.env.EMAIL_FROM_NAME || 'RushClick CRM';
-    this.emailProvider = process.env.EMAIL_SERVICE_PROVIDER || 'smtp';
+    // SMTP Email Service Configuration
+    // Support both development (VITE_*) and production environment variables
+    this.fromEmail = process.env.VITE_EMAIL_FROM || process.env.EMAIL_FROM || '';
+    this.fromName = process.env.VITE_EMAIL_FROM_NAME || process.env.EMAIL_FROM_NAME || 'RushClick CRM';
+    this.emailProvider = 'smtp';
     
     this.smtpConfig = {
-      host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port: parseInt(process.env.SMTP_PORT || '587'),
+      host: process.env.VITE_SMTP_HOST || process.env.SMTP_HOST || '',
+      port: parseInt(process.env.VITE_SMTP_PORT || process.env.SMTP_PORT || '587'),
       secure: false, // Gmail SMTP with port 587 uses STARTTLS (not SSL)
       auth: {
-        user: process.env.SMTP_USER || 'priya.rushclickmedia@gmail.com',
-        pass: process.env.SMTP_PASS || 'pyqgsmswmfgnlumk'
+        user: process.env.VITE_SMTP_USER || process.env.SMTP_USER || '',
+        pass: process.env.VITE_SMTP_PASS || process.env.SMTP_PASS || ''
       },
       // Enhanced settings for Render hosting
       connectionTimeout: 30000,  // 30 seconds
@@ -35,29 +36,11 @@ export class EmailService {
       rateLimit: 5,               // Max 5 emails per 20 seconds
     };
     
-    // Initialize email service based on provider
-    if (this.emailProvider === 'sendgrid') {
-      this.initializeSendGrid();
-    } else {
-      this.initializeTransporter();
-    }
+    // Initialize SMTP email service
+    this.emailProvider = 'smtp';
+    this.initializeTransporter();
   }
 
-  private initializeSendGrid() {
-    console.log('🔧 SENDGRID EMAIL SERVICE INITIALIZATION STARTED');
-    
-    const apiKey = process.env.SENDGRID_API_KEY;
-    if (!apiKey || apiKey === 'SG.placeholder-replace-with-real-sendgrid-key') {
-      console.error('❌ SendGrid API key not configured');
-      console.error('❌ Set SENDGRID_API_KEY environment variable');
-      return;
-    }
-    
-    sgMail.setApiKey(apiKey);
-    console.log('✅ SendGrid initialized successfully');
-    console.log('📧 From Email:', this.fromEmail);
-    console.log('📧 From Name:', this.fromName);
-  }
 
   private async initializeTransporter() {
     console.log('🔧 EMAIL SERVICE INITIALIZATION STARTED');
@@ -105,7 +88,7 @@ export class EmailService {
       console.error('❌ SMTP verification failed:', error);
       console.error('❌ Error details:', error instanceof Error ? error.message : 'Unknown error');
       console.error('❌ This is likely due to Render blocking outbound SMTP connections');
-      console.error('❌ Consider using SendGrid or another email service provider');
+      console.error('❌ Consider checking SMTP credentials or firewall settings');
       
       // Don't set transporter to null - let it try anyway
       // Some hosting providers block verification but allow actual sending
@@ -124,11 +107,8 @@ export class EmailService {
       console.log('📧 Message to:', message.to);
       console.log('📧 Message subject:', message.subject);
       
-      if (this.emailProvider === 'sendgrid') {
-        return await this.sendEmailViaSendGrid(message);
-      } else {
-        return await this.sendEmailViaSMTP(message);
-      }
+      // Use SMTP for email delivery
+      return await this.sendEmailViaSMTP(message);
     } catch (error: any) {
       console.error('❌ EMAIL SERVICE ERROR:', error);
       console.error('❌ Error message:', error.message);
@@ -139,38 +119,6 @@ export class EmailService {
     }
   }
 
-  private async sendEmailViaSendGrid(message: EmailMessage): Promise<EmailResponse> {
-    console.log('📧 Sending email via SendGrid...');
-    
-    const msg = {
-      to: Array.isArray(message.to) ? message.to : [message.to],
-      from: {
-        email: this.fromEmail,
-        name: this.fromName
-      },
-      subject: message.subject,
-      text: message.text || '',
-      html: message.html || '',
-    };
-
-    console.log('📧 SendGrid message:', {
-      to: msg.to,
-      from: msg.from,
-      subject: msg.subject,
-      hasText: !!msg.text,
-      hasHtml: !!msg.html
-    });
-
-    const response = await sgMail.send(msg);
-    console.log('✅ EMAIL SENT VIA SENDGRID SUCCESSFULLY!');
-    console.log('✅ Response:', response[0].statusCode);
-    
-    return {
-      success: true,
-      messageId: response[0].headers['x-message-id'] || 'unknown',
-      service: 'sendgrid'
-    };
-  }
 
   private async sendEmailViaSMTP(message: EmailMessage): Promise<EmailResponse> {
     console.log('📧 Sending email via SMTP...');
@@ -267,7 +215,8 @@ export class EmailService {
    * Generate email template HTML
    */
   private generateEmailTemplate(templateName: string, data: Record<string, any>): string {
-    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    // Support both production and development frontend URL
+    const baseUrl = process.env.VITE_FRONTEND_URL || process.env.FRONTEND_URL || 'http://localhost:5173';
     
     switch (templateName) {
       case 'lead_assigned':
@@ -720,28 +669,16 @@ export class EmailService {
    * Check if email service is properly configured
    */
   isConfigured(): boolean {
-    if (this.emailProvider === 'sendgrid') {
-      const apiKey = process.env.SENDGRID_API_KEY;
-      const isConfigured = !!(apiKey && apiKey !== 'SG.placeholder-replace-with-real-sendgrid-key');
-      
-      console.log('🔍 SendGrid configuration check:');
-      console.log('🔍 Has API key:', !!apiKey);
-      console.log('🔍 API key is valid:', isConfigured);
-      console.log('🔍 Overall configured:', isConfigured);
-      
-      return isConfigured;
-    } else {
-      // Check if we have credentials and transporter (even if verification failed)
-      const hasCredentials = !!(this.smtpConfig.auth.user && this.smtpConfig.auth.pass);
-      const hasTransporter = !!this.transporter;
-      
-      console.log('🔍 SMTP configuration check:');
-      console.log('🔍 Has credentials:', hasCredentials);
-      console.log('🔍 Has transporter:', hasTransporter);
-      console.log('🔍 Overall configured:', hasCredentials && hasTransporter);
-      
-      return hasCredentials && hasTransporter;
-    }
+    // SMTP configuration check
+    const hasCredentials = !!(this.smtpConfig.auth.user && this.smtpConfig.auth.pass);
+    const hasTransporter = !!this.transporter;
+    
+    console.log('🔍 SMTP configuration check:');
+    console.log('🔍 Has credentials:', hasCredentials);
+    console.log('🔍 Has transporter:', hasTransporter);
+    console.log('🔍 Overall configured:', hasCredentials && hasTransporter);
+    
+    return hasCredentials && hasTransporter;
   }
 
   /**
@@ -750,6 +687,7 @@ export class EmailService {
   getServiceStatus() {
     return {
       serviceType: 'smtp',
+      provider: 'SMTP',
       configured: this.isConfigured(),
       fromEmail: this.fromEmail,
       fromName: this.fromName,

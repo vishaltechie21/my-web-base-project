@@ -91,7 +91,31 @@ export default function AddOrganization() {
 
   function canContinueFromStep3(): boolean {
     if (managers.length === 0) return false
-    return managers.every((s) => s.name.trim().length > 1 && s.email.includes('@') && s.password.length >= 8 && s.usersCount >= 0)
+    
+    // Check all managers have valid details
+    const managersValid = managers.every((s) => 
+      s.name.trim().length > 1 && 
+      s.email.includes('@') && 
+      s.password.length >= 8
+    )
+    if (!managersValid) return false
+    
+    // Check that all planned agents have complete information
+    // For each manager, ensure that if agents are planned (usersCount > 0), all have name and email
+    for (const manager of managers) {
+      const managerAgents = plannedUsers.filter(u => u.managerId === manager.id)
+      
+      // If agents are planned, validate they have complete info
+      if (managerAgents.length > 0) {
+        const allAgentsValid = managerAgents.every(agent => 
+          agent.name.trim().length > 1 && 
+          agent.email.includes('@')
+        )
+        if (!allAgentsValid) return false
+      }
+    }
+    
+    return true
   }
 
   async function handleSubmit(): Promise<void> {
@@ -151,7 +175,7 @@ export default function AddOrganization() {
 
       // Initialize default assignment rules for the new organization
       try {
-        await DefaultRulesService.initializeDefaultRulesForOrganization(organizationId)
+        await DefaultRulesService.initializeDefaultRules(organizationId)
         console.log(`✅ Default rules initialized for organization: ${organization.name}`)
       } catch (rulesError) {
         console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
@@ -181,11 +205,17 @@ export default function AddOrganization() {
           await supabase.from('users').update({ password_hash: subHash }).eq('id', subId)
         }
 
-        // 3) Create users under manager. Prefer explicit planned users; else fallback to usersCount
+        // 3) Create users under manager (only from plannedUsers with complete information)
         let usersCreated = 0
         const explicit = plannedUsers.filter((u) => u.managerId === s.id)
         if (explicit.length > 0) {
           for (const u of explicit) {
+            // Only create agent if name and email are provided
+            if (!u.name.trim() || !u.email.includes('@')) {
+              console.warn('Skipping agent creation: incomplete information for', u.email)
+              continue
+            }
+            
             const { error: userErr } = await supabase.from('users').insert({
               id: crypto.randomUUID(),
               name: u.name,
@@ -204,28 +234,8 @@ export default function AddOrganization() {
             }
             usersCreated++
           }
-        } else {
-          for (let i = 0; i < s.usersCount; i++) {
-            const newUserId = crypto.randomUUID()
-            const { error: userErr } = await supabase.from('users').insert({
-              id: crypto.randomUUID(),
-              name: `${s.name} User ${i + 1}`,
-              email: `${s.email.split('@')[0]}+user${Date.now().toString().slice(-4)}${i + 1}@${s.email.split('@')[1]}`,
-              role: 'agent',
-              parent_id: subId,
-              organization_id: organizationId,
-              status: 'active',
-            })
-            if (userErr) throw new Error(userErr.message)
-            // assign password
-            {
-              const plain = generateTempPassword()
-              const hash = await hashPassword(plain)
-              await supabase.from('users').update({ password_hash: hash }).eq('id', newUserId)
-            }
-            usersCreated++
-          }
         }
+        // Removed auto-creation logic - agents must be explicitly added with complete information
         createdManagers.push({ email: s.email, usersCreated })
       }
       setCreatedSummary({ organizationId, managers: createdManagers })

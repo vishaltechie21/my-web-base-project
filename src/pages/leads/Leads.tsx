@@ -5,11 +5,12 @@ import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
-import AdvancedFilterPanel from '../../components/filters/AdvancedFilterPanel'
 import LeadSourceStats from '../../components/LeadSourceStats'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
+import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
+import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -57,8 +58,23 @@ export default function Leads() {
   })
   const [isApplyingFilters, setIsApplyingFilters] = useState(false)
 
+  // Zoho-style filter state
+  const [showZohoFilters, setShowZohoFilters] = useState(false)
+  const [zohoFilters, setZohoFilters] = useState<any>(null)
+
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
+
+  /**
+   * Truncates text to exactly 10 characters with ellipsis
+   * @param text - The text to truncate
+   * @param maxLength - Maximum length before truncation (default: 10)
+   * @returns Truncated text with ellipsis or original text if shorter
+   */
+  const truncateText = (text: string, maxLength: number = 10): string => {
+    if (!text || text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + '...';
+  };
 
   // Check if user has permission to view leads
   const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent'
@@ -286,6 +302,17 @@ export default function Leads() {
     }
   }
 
+  // Zoho filter handlers
+  const handleApplyZohoFilters = (filters: any) => {
+    setZohoFilters(filters)
+    setCurrentPage(1) // Reset to first page when filters change
+  }
+
+  const handleClearZohoFilters = () => {
+    setZohoFilters(null)
+    setCurrentPage(1)
+  }
+
   // Enhanced filtering logic that combines basic and advanced filters with performance tracking
   const filteredRows = useMemo(() => {
     const result = rows.filter(row => {
@@ -310,9 +337,10 @@ export default function Leads() {
           row.lead_source?.toLowerCase().includes('facebook') ||
           row.lead_source?.toLowerCase().includes('meta')
         )) ||
-        (leadSourceFilter === 'Chat' && (
-          row.lead_source?.toLowerCase().includes('chat') ||
-          row.lead_source?.toLowerCase().includes('live chat')
+        (leadSourceFilter === 'Manual' && (
+          row.lead_source?.toLowerCase() === 'manual' ||
+          row.lead_source?.toLowerCase() === 'cold call' ||
+          row.lead_source?.toLowerCase() === 'external referral'
         )) ||
         (leadSourceFilter === 'Import Lead' && (
           row.lead_source?.toLowerCase().includes('import') ||
@@ -327,8 +355,9 @@ export default function Leads() {
           !row.lead_source?.toLowerCase().includes('ads') &&
           !row.lead_source?.toLowerCase().includes('facebook') &&
           !row.lead_source?.toLowerCase().includes('meta') &&
-          !row.lead_source?.toLowerCase().includes('chat') &&
-          !row.lead_source?.toLowerCase().includes('live chat') &&
+          row.lead_source?.toLowerCase() !== 'manual' &&
+          row.lead_source?.toLowerCase() !== 'cold call' &&
+          row.lead_source?.toLowerCase() !== 'external referral' &&
           !row.lead_source?.toLowerCase().includes('import') &&
           !row.lead_source?.toLowerCase().includes('upload') &&
           !row.lead_source?.toLowerCase().includes('excel') &&
@@ -336,6 +365,90 @@ export default function Leads() {
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
+
+      // Apply Zoho-style filters if active
+      if (zohoFilters && zohoFilters.fieldFilters?.length > 0) {
+        let zohoMatch = true
+
+        // Apply field filters with include/exclude logic
+        zohoFilters.fieldFilters.forEach((filter: any) => {
+          const fieldValue = (row as any)[filter.field]
+          let filterMatch = false
+
+          // Text filters
+          if (filter.type === 'text' && filter.value) {
+            filterMatch = fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase())
+          }
+          
+          // Multi-select filters (e.g., lead source, status)
+          else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+            // Special handling for lead_source field
+            if (filter.field === 'lead_source') {
+              filterMatch = filter.value.some((sourceValue: string) => {
+                if (sourceValue === 'Website') {
+                  return row.ad_platform === 'website'
+                } else if (sourceValue === 'Google') {
+                  return fieldValue?.toLowerCase().includes('google') || fieldValue?.toLowerCase().includes('ads')
+                } else if (sourceValue === 'Meta') {
+                  return fieldValue?.toLowerCase().includes('facebook') || fieldValue?.toLowerCase().includes('meta')
+                } else if (sourceValue === 'Chat') {
+                  return fieldValue?.toLowerCase().includes('chat') || fieldValue?.toLowerCase().includes('live chat')
+                } else if (sourceValue === 'Import Lead') {
+                  return fieldValue?.toLowerCase().includes('import') || fieldValue?.toLowerCase().includes('upload')
+                }
+                return fieldValue === sourceValue
+              })
+            } else if (filter.field === 'organization_id') {
+              // Special handling for organization_id filter (supports multiple organization IDs)
+              filterMatch = filter.value.includes(fieldValue)
+            } else if (filter.field === 'assigned_to') {
+              // Special handling for assigned_to filter (supports multiple agent IDs)
+              filterMatch = filter.value.includes(fieldValue)
+            } else {
+              // For other multiselect fields, check if value is in the selected options
+              filterMatch = filter.value.includes(fieldValue)
+            }
+          }
+          
+          // Date filters
+          else if (filter.type === 'date' && filter.value) {
+            const rowDate = new Date(fieldValue).toISOString().split('T')[0]
+            filterMatch = rowDate === filter.value
+          }
+          
+          // Date range filters
+          else if (filter.type === 'daterange' && filter.value && (filter.value.from || filter.value.to)) {
+            const rowDate = new Date(fieldValue)
+            filterMatch = true
+            
+            if (filter.value.from) {
+              const fromDate = new Date(filter.value.from)
+              filterMatch = filterMatch && rowDate >= fromDate
+            }
+            
+            if (filter.value.to) {
+              const toDate = new Date(filter.value.to)
+              // Set to end of day for the "to" date
+              toDate.setHours(23, 59, 59, 999)
+              filterMatch = filterMatch && rowDate <= toDate
+            }
+          }
+          
+          // Number filters
+          else if (filter.type === 'number' && filter.value) {
+            filterMatch = Number(fieldValue) >= Number(filter.value)
+          }
+
+          // Apply include/exclude logic
+          if (filter.operator === 'exclude') {
+            zohoMatch = zohoMatch && !filterMatch
+          } else {
+            zohoMatch = zohoMatch && filterMatch
+          }
+        })
+
+        if (!zohoMatch) return false
+      }
 
       // Apply advanced filters if any are active
       if (advancedFilters.conditions.length > 0) {
@@ -347,7 +460,7 @@ export default function Leads() {
     })
 
     return result
-  }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters])
+  }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters, zohoFilters])
 
   // Pagination calculations
   const totalItems = filteredRows.length
@@ -649,8 +762,35 @@ export default function Leads() {
     }
   }
 
+  // Count active Zoho filters
+  const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
+    ? zohoFilters.fieldFilters.filter((f: any) => {
+        if (f.type === 'multiselect') {
+          return Array.isArray(f.value) && f.value.length > 0
+        }
+        return f.value
+      }).length
+    : 0
+
   return (
-    <div>
+    <div className="flex h-screen overflow-hidden">
+      {/* Filter Sidebar */}
+      {showZohoFilters && (
+        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5">
+          <ZohoStyleFilterPanel
+            entityType="leads"
+            userRole={profile?.role || 'agent'}
+            userId={profile?.id || ''}
+            organizationId={profile?.organization_id || undefined}
+            onApplyFilters={handleApplyZohoFilters}
+            onClearFilters={handleClearZohoFilters}
+            activeFilterCount={activeZohoFiltersCount}
+          />
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto">
       {/* Permission Check */}
       {profileLoading ? (
         <div className="flex items-center justify-center min-h-[400px]">
@@ -716,17 +856,61 @@ export default function Leads() {
                 </div>
               </div>
 
-              {/* Back button for agent view - moved to header */}
-              {viewMode === 'agent' && (
+              {/* Action buttons */}
+              <div className="flex items-center gap-3">
+                {/* Search Bar */}
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search leads by name, email, or phone..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                  />
+                </div>
+
+                {/* Filter Toggle Button */}
                 <button
-                  onClick={() => navigate('/my-organization')}
-                  className="inline-flex items-center px-3 py-2 text-sm font-medium text-primary bg-primary-100 rounded-lg hover:bg-primary-200 transition-colors duration-200"
+                  onClick={() => setShowZohoFilters(!showZohoFilters)}
+                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
+                    showZohoFilters
+                      ? 'bg-primary text-white shadow-lg'
+                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                  }`}
                 >
-                  <i className="fas fa-arrow-left mr-2"></i>
-                  Back to Organization
+                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
+                  {showZohoFilters ? 'Hide' : 'Show'} Filters
+                  {activeZohoFiltersCount > 0 && (
+                    <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full font-bold">
+                      {activeZohoFiltersCount}
+                    </span>
+                  )}
                 </button>
-              )}
+
+                {/* Back button for agent view */}
+                {viewMode === 'agent' && (
+                  <button
+                    onClick={() => navigate('/my-organization')}
+                    className="inline-flex items-center px-3 py-2 text-sm font-medium text-primary bg-primary-100 rounded-lg hover:bg-primary-200 transition-colors duration-200"
+                  >
+                    <i className="fas fa-arrow-left mr-2"></i>
+                    Back to Organization
+                  </button>
+                )}
+              </div>
             </div>
+
+            {/* Active Filters Indicator */}
+            <ActiveFiltersIndicator
+              filterCount={activeZohoFiltersCount}
+              onClear={() => {
+                handleClearZohoFilters()
+                handleClearAdvancedFilters()
+              }}
+              onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
+              filtersVisible={showZohoFilters}
+            />
 
             {/* Agent Info Card */}
             {viewMode === 'agent' && selectedAgent && (
@@ -749,7 +933,11 @@ export default function Leads() {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <div 
                   onClick={() => setStatusFilter('all')}
-                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-primary"
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'all' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
@@ -768,7 +956,11 @@ export default function Leads() {
 
                 <div 
                   onClick={() => setStatusFilter('Qualified')}
-                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-success"
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Qualified' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
@@ -783,7 +975,11 @@ export default function Leads() {
 
                 <div 
                   onClick={() => setStatusFilter('Contacted')}
-                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-primary"
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Contacted' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center mr-3">
@@ -798,7 +994,11 @@ export default function Leads() {
 
                 <div 
                   onClick={() => setStatusFilter('Not Contacted')}
-                  className="bg-white p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-all duration-200 hover:border-warning"
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Not Contacted' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3">
@@ -834,71 +1034,6 @@ export default function Leads() {
               </div>
             )}
 
-            {/* Basic Filters */}
-            <div className="bg-white p-4 rounded-lg shadow-lg border mb-6">
-              <div className="flex flex-col sm:flex-row gap-3">
-                <div className="flex-1">
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <i className="fas fa-search text-neutral-400"></i>
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Search leads by name, email, or phone..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                    />
-                  </div>
-                </div>
-                <div className="sm:w-48">
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  >
-                    <option value="all">All Statuses</option>
-                    <option value="Qualified">Qualified</option>
-                    <option value="Contacted">Contacted</option>
-                    <option value="Attempted to Contact">Attempted to Contact</option>
-                    <option value="Not Contacted">Not Contacted</option>
-                  </select>
-                </div>
-                {profile?.role === 'administrator' && (
-                  <div className="sm:w-48">
-                    <select
-                      value={organizationFilter}
-                      onChange={(e) => setOrganizationFilter(e.target.value)}
-                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                    >
-                      <option value="all">All Organizations</option>
-                      {organizations.map(org => (
-                        <option key={org.id} value={org.id}>{org.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                {/* Advanced Filters Button - Commented Out */}
-                {/* <div className="flex items-center">
-              <button
-                onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors duration-200 ${
-                  showAdvancedFilters 
-                    ? 'bg-primary text-white' 
-                    : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                }`}
-              >
-                <i className={`fas fa-filter mr-2 ${showAdvancedFilters ? 'text-white' : 'text-neutral-500'}`}></i>
-                Advanced Filters
-                {advancedFilters.conditions.length > 0 && (
-                  <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full">
-                    {advancedFilters.conditions.length}
-                  </span>
-                )}
-              </button>
-            </div> */}
-              </div>
-            </div>
 
             {/* Advanced Filters Panel - Commented Out */}
             {/* {showAdvancedFilters && (
@@ -1192,16 +1327,19 @@ export default function Leads() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div
-                                    className="text-sm font-semibold text-neutral-900 truncate cursor-help"
+                                    className="text-sm font-semibold text-neutral-900 cursor-help"
                                     title={row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
-                                    style={{ maxWidth: '200px' }}
                                   >
-                                    {row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
+                                    {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
                                   </div>
                                 </div>
                               </div>
                             </td>
-                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.email ?? '-'}</td>
+                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
+                              <span className="cursor-help" title={row.email ?? '-'}>
+                                {row.email ? truncateText(row.email) : '-'}
+                              </span>
+                            </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
                             <td className="px-3 py-4 whitespace-nowrap">
                               <span
@@ -1319,6 +1457,8 @@ export default function Leads() {
           )}
         </div>
       )}
+      </div>
+      {/* End Main Content */}
     </div>
   )
 }

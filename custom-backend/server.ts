@@ -28,6 +28,7 @@ import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
 import { FacebookScheduledService } from './src/services/facebookScheduledService.js';
+import websiteManagementRoutes from './src/routes/websiteManagement.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -114,6 +115,7 @@ app.use('/webhooks', notificationRoutes);
 //  routes
 app.use('/api/x-ads', xAdsRoutes);
 app.use('/api/website-lead', websiteLeadRoutes);
+app.use('/api/website-management', websiteManagementRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/api/facebook-leadads', facebookLeadAdsRoutes);

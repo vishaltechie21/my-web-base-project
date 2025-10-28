@@ -7,6 +7,8 @@ import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog, TataTeleAgent } from '../lib/tata-tele-api';
 import CallOutcomeUpdate from './CallOutcomeUpdate';
 import { formatCallTime } from '../utils/timeFormat';
+import ZohoStyleFilterPanel from './filters/FilterSlidebar';
+import ActiveFiltersIndicator from './filters/ActiveFiltersIndicator';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -27,9 +29,7 @@ interface CallFilters {
 interface CallStats {
   totalCalls: number;
   completedCalls: number;
-  missedCalls: number;
   availableAgents: number;
-  avgDuration: number;
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
 }
@@ -62,9 +62,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [stats, setStats] = useState<CallStats>({
     totalCalls: 0,
     completedCalls: 0,
-    missedCalls: 0,
     availableAgents: 0,
-    avgDuration: 0,
     callsByDay: {},
     callsByAgent: {}
   });
@@ -73,6 +71,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
   const [showAvailableAgents, setShowAvailableAgents] = useState(false);
+  
+  // Zoho-style filter state
+  const [showZohoFilters, setShowZohoFilters] = useState(false);
+  const [zohoFilters, setZohoFilters] = useState<any>(null);
 
   // Get organization token - inherit from organization if user doesn't have one
   const orgToken = organizationToken || user?.organization_token || user?.organization_token_inherited;
@@ -295,15 +297,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       const completedCalls = allCalls?.filter(call =>
         call.call_status === 'completed' || call.call_status === 'answered'
       ).length || 0;
-      const missedCalls = allCalls?.filter(call => call.call_status === 'missed').length || 0;
-
-      // Calculate average duration from ALL completed calls
-      const completedCallsWithDuration = allCalls?.filter(call =>
-        (call.call_status === 'completed' || call.call_status === 'answered') && call.call_duration > 0
-      ) || [];
-      const avgDuration = completedCallsWithDuration.length > 0
-        ? completedCallsWithDuration.reduce((sum, call) => sum + call.call_duration, 0) / completedCallsWithDuration.length
-        : 0;
 
       // Calculate calls by day
       const callsByDay: { [key: string]: number } = {};
@@ -332,9 +325,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       const newStats = {
         totalCalls,
         completedCalls,
-        missedCalls,
         availableAgents: availableAgentsCount,
-        avgDuration: Math.round(avgDuration),
         callsByDay,
         callsByAgent
       };
@@ -369,6 +360,27 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     });
     setCurrentPage(1);
   };
+
+  // Zoho filter handlers
+  const handleApplyZohoFilters = (filters: any) => {
+    setZohoFilters(filters);
+    setCurrentPage(1);
+  };
+
+  const handleClearZohoFilters = () => {
+    setZohoFilters(null);
+    setCurrentPage(1);
+  };
+
+  // Count active Zoho filters
+  const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
+    ? zohoFilters.fieldFilters.filter((f: any) => {
+        if (f.type === 'multiselect') {
+          return Array.isArray(f.value) && f.value.length > 0;
+        }
+        return f.value;
+      }).length
+    : 0;
 
   // Pagination functions
   const goToFirstPage = () => setCurrentPage(1);
@@ -460,66 +472,102 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-phone text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Management</h1>
-              <p className="text-neutral-600 text-lg">
-                Manage inbound and outbound calls with Tata Tele integration
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                <input
-                  type="text"
-                  placeholder="Search by phone..."
-                  value={filters.searchTerm}
-                  onChange={(e) => handleFilterChange('searchTerm', e.target.value)}
-                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter') {
-                      loadCallData();
-                    }
-                  }}
-                />
+    <div className="flex h-screen overflow-hidden">
+      {/* Zoho-Style Filter Sidebar */}
+      {showZohoFilters && (
+        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5">
+          <ZohoStyleFilterPanel
+            entityType="calls"
+            userRole={user?.role || 'agent'}
+            userId={user?.id || ''}
+            organizationId={user?.organization_id || undefined}
+            onApplyFilters={handleApplyZohoFilters}
+            onClearFilters={handleClearZohoFilters}
+            activeFilterCount={activeZohoFiltersCount}
+          />
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-7xl">
+          {/* Header */}
+          <div className="mb-8">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className="fas fa-phone text-white text-xl"></i>
+                </div>
+                <div>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Management</h1>
+                  <p className="text-neutral-600 text-lg">
+                    Manage inbound and outbound calls with Tata Tele integration
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <input
+                      type="text"
+                      placeholder="Search by phone..."
+                      value={filters.searchTerm}
+                      onChange={(e) => handleFilterChange('searchTerm', e.target.value)}
+                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter') {
+                          loadCallData();
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+                {/* Filter Toggle Button */}
+                <button
+                  onClick={() => setShowZohoFilters(!showZohoFilters)}
+                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
+                    showZohoFilters
+                      ? 'bg-primary text-white shadow-lg'
+                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                  }`}
+                >
+                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
+                  {showZohoFilters ? 'Hide' : 'Show'} Filters
+                  {activeZohoFiltersCount > 0 && (
+                    <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full font-bold">
+                      {activeZohoFiltersCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  onClick={handleMakeCallClick}
+                  disabled={initiatingCall || availableAgents.length === 0}
+                  className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {initiatingCall ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Initiating...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-phone mr-2"></i>
+                      Make Call
+                    </>
+                  )}
+                </button>
               </div>
             </div>
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info/90 transition-colors"
-            >
-              <i className="fas fa-filter mr-2"></i>
-              Filters
-            </button>
-            <button
-              onClick={handleMakeCallClick}
-              disabled={initiatingCall || availableAgents.length === 0}
-              className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {initiatingCall ? (
-                <>
-                  <i className="fas fa-spinner fa-spin mr-2"></i>
-                  Initiating...
-                </>
-              ) : (
-                <>
-                  <i className="fas fa-phone mr-2"></i>
-                  Make Call
-                </>
-              )}
-            </button>
-          </div>
-        </div>
       </div>
+
+      {/* Active Filters Indicator */}
+      <ActiveFiltersIndicator
+        filterCount={activeZohoFiltersCount}
+        onClear={handleClearZohoFilters}
+        onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
+        filtersVisible={showZohoFilters}
+      />
 
       {/* Advanced Filters */}
       {showFilters && (
@@ -612,7 +660,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       )}
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         <div
           className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
           onClick={() => {
@@ -667,35 +715,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           </div>
         </div>
 
-        <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
-          onClick={() => {
-            // Filter to show only missed calls
-            handleFilterChange('callStatus', 'missed');
-          }}
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-times-circle text-xl text-error"></i>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-neutral-600">Missed</p>
-              <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-clock text-xl text-warning"></i>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-neutral-600">Avg Duration</p>
-              <p className="text-2xl font-bold text-neutral-900">{formatDuration(stats.avgDuration)}</p>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* Error Message */}
@@ -966,6 +985,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           }}
         />
       )}
+        </div>
+      </div>
+      {/* End Main Content */}
     </div>
   );
 }

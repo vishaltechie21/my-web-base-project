@@ -4,36 +4,16 @@ import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
 
-function StatCard({ title, value, icon }: {
-    title: string
-    value: string
-    icon: string
-}) {
-    return (
-        <div className="bg-white p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                    <i className={`${icon} text-xl text-primary`}></i>
-                </div>
-                <div>
-                    <p className="text-sm font-medium text-neutral-600">{title}</p>
-                    <p className="text-2xl font-bold text-neutral-900">{value}</p>
-                </div>
-            </div>
-        </div>
-    )
-}
+
+
 
 export default function MyTeam() {
   const { data: profile } = useProfile()
   const [agents, setAgents] = useState<CrmUserProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [teamStats, setTeamStats] = useState({
-    totalLeads: 0,
-    qualifiedLeads: 0,
-    conversionRate: 0
-  })
+  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
+ 
 
   useEffect(() => {
     let isMounted = true
@@ -55,6 +35,26 @@ export default function MyTeam() {
         if (isMounted) {
           setAgents(agentData as CrmUserProfile[] ?? [])
           setError(null)
+
+          // Fetch lead counts for each agent
+          if (agentData && agentData.length > 0) {
+            const agentIds = agentData.map(agent => agent.id)
+            const { data: leadsData, error: leadsError } = await supabase
+              .from('leads')
+              .select('assigned_to')
+              .in('assigned_to', agentIds)
+
+            if (!leadsError && leadsData) {
+              // Count leads per agent
+              const counts: Record<string, number> = {}
+              leadsData.forEach(lead => {
+                if (lead.assigned_to) {
+                  counts[lead.assigned_to] = (counts[lead.assigned_to] || 0) + 1
+                }
+              })
+              setAgentLeadCounts(counts)
+            }
+          }
         }
       } catch (e) {
         if (isMounted) {
@@ -68,65 +68,8 @@ export default function MyTeam() {
       }
     }
 
-    async function loadTeamStats() {
-      try {
-        if (!profile?.id) return
-
-        // Get all agent IDs under this manager
-        const { data: agentData, error: agentError } = await supabase
-          .from('users')
-          .select('id')
-          .eq('parent_id', profile.id)
-          .eq('role', 'agent')
-
-        if (agentError) throw agentError
-
-        if (!agentData || agentData.length === 0) {
-          if (isMounted) {
-            setTeamStats({ totalLeads: 0, qualifiedLeads: 0, conversionRate: 0 })
-          }
-          return
-        }
-
-        const agentIds = agentData.map(agent => agent.id)
-
-        // Get total leads assigned to these agents
-        const { data: totalLeadsData, error: totalLeadsError } = await supabase
-          .from('leads')
-          .select('id')
-          .in('assigned_to', agentIds)
-
-        if (totalLeadsError) throw totalLeadsError
-
-        // Get qualified leads (status = 'Qualified') assigned to these agents
-        const { data: qualifiedLeadsData, error: qualifiedLeadsError } = await supabase
-          .from('leads')
-          .select('id')
-          .in('assigned_to', agentIds)
-          .eq('status', 'Qualified')
-
-        if (qualifiedLeadsError) throw qualifiedLeadsError
-
-        const totalLeads = totalLeadsData?.length || 0
-        const qualifiedLeads = qualifiedLeadsData?.length || 0
-        const conversionRate = totalLeads > 0 ? Math.round((qualifiedLeads / totalLeads) * 100) : 0
-
-        if (isMounted) {
-          setTeamStats({
-            totalLeads,
-            qualifiedLeads,
-            conversionRate
-          })
-        }
-      } catch (e) {
-        if (isMounted) {
-          console.error('Error loading team stats:', e)
-        }
-      }
-    }
 
     loadAgents()
-    loadTeamStats()
 
     return () => {
       isMounted = false
@@ -269,14 +212,6 @@ export default function MyTeam() {
                         <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
                     </div>
 
-          {/* Metrics Cards Skeleton */}
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-white rounded-lg shadow-lg border">
-                <div className="bg-neutral-200 p-6 h-32"></div>
-              </div>
-            ))}
-          </div>
 
                     {/* Agents Grid Skeleton */}
                     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -340,24 +275,7 @@ export default function MyTeam() {
                 </div>
             </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
-        <StatCard 
-          title="Team Size" 
-          value={agents.length.toString()} 
-          icon="fas fa-users"
-        />
-        <StatCard 
-          title="Active Leads" 
-          value={teamStats.totalLeads.toString()} 
-          icon="fas fa-chart-bar"
-        />
-        <StatCard 
-          title="Conversion Rate" 
-          value={`${teamStats.conversionRate}%`} 
-          icon="fas fa-percentage"
-        />
-      </div>
+   
 
             {/* Agents Grid */}
             {agents.length === 0 ? (
@@ -393,7 +311,7 @@ export default function MyTeam() {
                                 {/* Agent Stats */}
                                 <div className="bg-neutral-100 rounded-lg p-4 mb-4">
                                     <div className="text-center">
-                                        <div className="text-2xl font-bold text-neutral-900">0</div>
+                                        <div className="text-2xl font-bold text-neutral-900">{agentLeadCounts[agent.id] || 0}</div>
                                         <div className="text-sm text-neutral-600">Leads</div>
                                     </div>
                                 </div>
