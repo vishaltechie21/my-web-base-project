@@ -71,6 +71,10 @@ export class GoogleAdsAPI {
   }
 
   static async getAccountDetails(accessToken: string, customerId: string, apiVersion: string = API_CONFIG.GOOGLE_ADS.API_VERSION): Promise<GoogleAdsAccount | null> {
+    if (!API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN) {
+      throw new Error('Google Ads developer token is not configured');
+    }
+
     const query = `
       SELECT 
         customer.id,
@@ -127,6 +131,10 @@ export class GoogleAdsAPI {
 
   static async getLeads(accessToken: string, customerId: string, startDate?: string, endDate?: string): Promise<GoogleAdsLead[]> {
     try {
+      if (!API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN) {
+        throw new Error('Google Ads developer token is not configured');
+      }
+
       const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
       const defaultEndDate = endDate || new Date().toISOString().split('T')[0];
 
