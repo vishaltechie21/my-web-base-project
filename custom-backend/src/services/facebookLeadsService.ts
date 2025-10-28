@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { supabase } from '../config/database.js';
 import { MetaConfigService, MetaWebhookConfig } from './metaConfigService.js';
+import { DuplicateLeadService } from './duplicateLeadService.js';
 
 export class FacebookLeadsService {
   private baseUrl: string = 'https://graph.facebook.com/v24.0';
@@ -419,9 +420,41 @@ export class FacebookLeadsService {
     return mappedData;
   }
 
-  // Save lead to database
+  // Save lead to database with duplicate prevention
   private async saveLeadToDatabase(leadData: any, platform: string, formName: string): Promise<boolean> {
     try {
+      // Prepare lead data for duplicate checking
+      const duplicateCheckData = {
+        email: leadData.email || null,
+        phone: leadData.phone || null,
+        mobile: leadData.phone || null, // Use phone as mobile for checking
+        organization_id: this.organizationId
+      };
+
+      console.log(`🔍 Checking for duplicate leads...`);
+      console.log(`   Email: ${duplicateCheckData.email || 'N/A'}`);
+      console.log(`   Phone: ${duplicateCheckData.phone || 'N/A'}`);
+      console.log(`   Organization: ${this.organizationId}`);
+
+      // Check for duplicates with 'reject' policy (prevent duplicates)
+      const duplicateCheck = await DuplicateLeadService.shouldCreateLead(
+        duplicateCheckData, 
+        'reject' // Change to 'allow' if you want to allow duplicates
+      );
+
+      if (!duplicateCheck.shouldCreate) {
+        console.log(`🚫 DUPLICATE LEAD REJECTED: ${duplicateCheck.reason}`);
+        console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
+        console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
+        console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
+        
+        // Return true to indicate successful processing (even though we rejected it)
+        // This prevents the system from treating it as an error
+        return true;
+      }
+
+      console.log(`✅ No duplicates found - proceeding with lead creation`);
+
       // Generate a unique lead ID
       const leadId = `meta_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 
@@ -448,7 +481,7 @@ export class FacebookLeadsService {
         return false;
       }
 
-      console.log(`✅ Lead saved: ${data.id} - ${data.full_name}`);
+      console.log(`✅ Lead saved: ${data.id} - ${data.full_name} (NEW UNIQUE LEAD)`);
       return true;
     } catch (error) {
       console.error('❌ Error in saveLeadToDatabase:', error);

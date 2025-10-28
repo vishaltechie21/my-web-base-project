@@ -410,6 +410,128 @@ app.post('/api/webhooks/meta/toggle', (req, res) => {
   }
 });
 
+// API: Configure Duplicate Prevention Policy
+app.post('/api/leads/duplicate-policy', (req, res) => {
+  try {
+    const { policy, organizationId } = req.body;
+    
+    const validPolicies = ['reject', 'allow', 'update'];
+    
+    if (!policy || !validPolicies.includes(policy)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid policy',
+        message: 'Policy must be one of: reject, allow, update',
+        valid_policies: validPolicies
+      });
+    }
+    
+    // Note: In a real implementation, you'd save this to database
+    // For now, we'll just return the configuration
+    
+    res.json({
+      success: true,
+      message: `Duplicate prevention policy set to: ${policy}`,
+      policy: policy,
+      organization_id: organizationId || 'all',
+      policy_descriptions: {
+        reject: 'Prevent duplicate leads from being saved (recommended)',
+        allow: 'Allow duplicate leads to be saved',
+        update: 'Update existing lead with new information (not yet implemented)'
+      },
+      current_implementation: 'Currently hardcoded to "reject" in facebookLeadsService.ts'
+    });
+    
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// API: Get Duplicate Prevention Statistics
+app.get('/api/leads/duplicate-stats/:organizationId', async (req, res) => {
+  try {
+    const { organizationId } = req.params;
+    
+    // Import DuplicateLeadService
+    const { DuplicateLeadService } = await import('./src/services/duplicateLeadService.js');
+    
+    const stats = await DuplicateLeadService.getDuplicateStats(organizationId);
+    
+    res.json({
+      success: true,
+      message: 'Duplicate prevention statistics',
+      organization_id: organizationId,
+      statistics: stats,
+      duplicate_prevention: {
+        enabled: true,
+        policy: 'reject',
+        cooldown_period: '90 days',
+        detection_methods: ['email', 'phone', 'mobile']
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ Error getting duplicate stats:', error);
+    res.status(500).json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// API: Test Duplicate Detection
+app.post('/api/leads/test-duplicate', async (req, res) => {
+  try {
+    const { email, phone, organizationId } = req.body;
+    
+    if (!email && !phone) {
+      return res.status(400).json({
+        success: false,
+        error: 'Missing required fields',
+        message: 'Provide at least email or phone for duplicate checking'
+      });
+    }
+    
+    // Import DuplicateLeadService
+    const { DuplicateLeadService } = await import('./src/services/duplicateLeadService.js');
+    
+    const testData = {
+      email: email || null,
+      phone: phone || null,
+      mobile: phone || null,
+      organization_id: organizationId
+    };
+    
+    const duplicateCheck = await DuplicateLeadService.checkForDuplicates(testData);
+    const shouldCreate = await DuplicateLeadService.shouldCreateLead(testData, 'reject');
+    
+    res.json({
+      success: true,
+      message: 'Duplicate detection test completed',
+      test_data: {
+        email: email || null,
+        phone: phone || null,
+        organization_id: organizationId
+      },
+      duplicate_check_result: duplicateCheck,
+      should_create_lead: shouldCreate,
+      conclusion: shouldCreate.shouldCreate ? 
+        '✅ Lead would be CREATED (no duplicates found)' : 
+        '🚫 Lead would be REJECTED (duplicate detected)'
+    });
+    
+  } catch (error) {
+    console.error('❌ Error testing duplicate detection:', error);
+    res.status(500).json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Debug API: Show Meta Config Retrieval Process
 app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
   const { organizationId } = req.params;
