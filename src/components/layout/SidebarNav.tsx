@@ -75,9 +75,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent') && (
               <NavItem to="/calls" icon={<i className="fa-solid fa-phone" aria-hidden></i>} label="Calls" onClick={onNavigate} collapsed={collapsed} />
             )}
-            {/* Activities - Only shown to organizations, managers, and agents */}
+            {/* Tasks - Only shown to organizations, managers, and agents */}
             {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent') && (
-              <NavItem to="/activities" icon={<i className="fa-solid fa-bolt" aria-hidden></i>} label="Activities" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/activities" icon={<i className="fa-solid fa-bolt" aria-hidden></i>} label="Tasks" onClick={onNavigate} collapsed={collapsed} />
             )}
             {/* Ad Platforms - Only shown to organizations */}
             {profile?.role === 'organization' && (

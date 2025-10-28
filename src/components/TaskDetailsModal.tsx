@@ -227,12 +227,6 @@ export default function TaskDetailsModal({
                   Edit
                 </button>
               )}
-              <button
-                onClick={isEditing ? handleCancelEdit : onClose}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <i className="fas fa-times text-xl" />
-              </button>
             </div>
           </div>
 
@@ -413,7 +407,7 @@ export default function TaskDetailsModal({
             ) : (
               <button
                 onClick={onClose}
-                className="w-full px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                className="w-full px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors cursor-pointer"
               >
                 Close
               </button>
