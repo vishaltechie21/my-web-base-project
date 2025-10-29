@@ -433,6 +433,10 @@ export default function Deals() {
                     Stage
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                    <i className="fas fa-dollar-sign mr-2"></i>
+                    Deal Value
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                     <i className="fas fa-user-tie mr-2"></i>
                     Assigned To
                   </th>
@@ -471,6 +475,15 @@ export default function Deals() {
                       <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.deal_stage)}`}>
                         {row.deal_stage || 'Qualified'}
                       </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                      {row.deal_value ? (
+                        <span className="font-semibold text-success">
+                          ${Number(row.deal_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      ) : (
+                        <span className="text-neutral-400">-</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                       {row.assigned_user?.name || '-'}

@@ -1,0 +1,183 @@
+import { useState, useEffect } from 'react'
+import { supabase } from '../../supabase/lib/supabase'
+import Swal from 'sweetalert2'
+
+interface DealClosedWonModalProps {
+  isOpen: boolean
+  onClose: () => void
+  onSuccess: () => void
+  leadId: string
+  currentDealValue?: number | null
+}
+
+export default function DealClosedWonModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  leadId,
+  currentDealValue
+}: DealClosedWonModalProps) {
+  const [amount, setAmount] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(() => {
+    if (isOpen) {
+      // Set current deal value if it exists, otherwise empty
+      setAmount(currentDealValue?.toString() || '')
+    }
+  }, [isOpen, currentDealValue])
+
+  const handleSave = async () => {
+    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+      await Swal.fire({
+        title: 'Invalid Amount!',
+        text: 'Please enter a valid amount greater than 0.',
+        icon: 'warning'
+      })
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      const { error } = await supabase
+        .from('leads')
+        .update({
+          deal_stage: 'Closed Won',
+          deal_value: Number(amount),
+          deal_end_date: new Date().toISOString().split('T')[0]
+        })
+        .eq('id', leadId)
+
+      if (error) throw error
+
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Deal marked as Closed Won with amount saved.',
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      })
+
+      onSuccess()
+      onClose()
+    } catch (error) {
+      console.error('Error updating deal:', error)
+      await Swal.fire({
+        title: 'Error!',
+        text: 'Failed to update deal. Please try again.',
+        icon: 'error'
+      })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleCancel = () => {
+    setAmount('')
+    onClose()
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={handleCancel}
+        aria-hidden="true"
+      />
+
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
+          <h2 className="text-2xl font-semibold text-neutral-800">Verify Details</h2>
+          <button
+            onClick={handleCancel}
+            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded"
+          >
+            <i className="fas fa-times text-xl"></i>
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 space-y-6">
+          {/* Amount Field */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Amount *
+            </label>
+            <div className="relative">
+              <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                <span className="text-neutral-500 font-medium">$</span>
+              </div>
+              <input
+                type="number"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="Enter amount"
+                min="0"
+                step="0.01"
+                className="w-full pl-8 pr-10 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+              />
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                <i className="fas fa-info-circle text-neutral-400"></i>
+              </div>
+            </div>
+            <p className="mt-1 text-xs text-neutral-500">Enter the final deal amount</p>
+          </div>
+
+          {/* Stage Display (Read-only) */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Stage
+            </label>
+            <div className="relative">
+              <div className="absolute left-0 top-0 bottom-0 w-1 bg-success rounded-l-lg"></div>
+              <input
+                type="text"
+                value="Closed Won"
+                readOnly
+                className="w-full pl-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
+          <button
+            onClick={handleCancel}
+            disabled={isSaving}
+            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={isSaving || !amount}
+            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+          >
+            {isSaving ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2"></i>
+                Saving...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-check mr-2"></i>
+                Save
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+

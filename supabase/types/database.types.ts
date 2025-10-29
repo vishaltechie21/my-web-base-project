@@ -378,6 +378,7 @@ export type Database = {
           deal_stage: string | null
           deal_value: number | null
           deal_start_date: string | null
+          deal_end_date: string | null
         }
         Insert: {
           activity_time?: string | null
@@ -437,6 +438,7 @@ export type Database = {
           deal_stage?: string | null
           deal_value?: number | null
           deal_start_date?: string | null
+          deal_end_date?: string | null
         }
         Update: {
           activity_time?: string | null
@@ -496,6 +498,7 @@ export type Database = {
           deal_stage?: string | null
           deal_value?: number | null
           deal_start_date?: string | null
+          deal_end_date?: string | null
         }
         Relationships: [
           {

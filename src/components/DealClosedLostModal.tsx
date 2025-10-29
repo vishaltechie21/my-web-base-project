@@ -1,0 +1,237 @@
+import { useState, useEffect } from 'react'
+import { supabase } from '../../supabase/lib/supabase'
+import Swal from 'sweetalert2'
+
+interface DealClosedLostModalProps {
+  isOpen: boolean
+  onClose: () => void
+  onSuccess: () => void
+  leadId: string
+}
+
+const LOSS_REASONS = [
+  'Competitor won',
+  'Budget constraints',
+  'Not interested',
+  'Timing not right',
+  'Found another solution',
+  'Project cancelled',
+  'Decision maker changed',
+  'Price too high',
+  'Feature requirements not met',
+  'Other'
+]
+
+export default function DealClosedLostModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  leadId
+}: DealClosedLostModalProps) {
+  const [budget, setBudget] = useState('')
+  const [lossReason, setLossReason] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(() => {
+    if (isOpen) {
+      setBudget('')
+      setLossReason('')
+    }
+  }, [isOpen])
+
+  const handleSave = async () => {
+    if (!budget || isNaN(Number(budget)) || Number(budget) <= 0) {
+      await Swal.fire({
+        title: 'Invalid Budget!',
+        text: 'Please enter a valid budget greater than 0.',
+        icon: 'warning'
+      })
+      return
+    }
+
+    if (!lossReason) {
+      await Swal.fire({
+        title: 'Reason Required!',
+        text: 'Please select a reason for losing this deal.',
+        icon: 'warning'
+      })
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      // Update deal stage to Closed Lost
+      // Note: lossReason is stored in frontend only (as requested)
+      // Only budget (deal_value) is sent to backend
+      const { error } = await supabase
+        .from('leads')
+        .update({
+          deal_stage: 'Closed Lost',
+          deal_value: Number(budget),
+          deal_end_date: new Date().toISOString().split('T')[0]
+        })
+        .eq('id', leadId)
+
+      if (error) throw error
+
+      // Store loss reason in localStorage (frontend only)
+      const lossReasonKey = `deal_lost_reason_${leadId}`
+      localStorage.setItem(lossReasonKey, lossReason)
+
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Deal marked as Closed Lost.',
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      })
+
+      onSuccess()
+      onClose()
+    } catch (error) {
+      console.error('Error updating deal:', error)
+      await Swal.fire({
+        title: 'Error!',
+        text: 'Failed to update deal. Please try again.',
+        icon: 'error'
+      })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleCancel = () => {
+    setBudget('')
+    setLossReason('')
+    onClose()
+  }
+
+  if (!isOpen) return null
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={handleCancel}
+        aria-hidden="true"
+      />
+
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
+          <h2 className="text-2xl font-semibold text-neutral-800">Verify Details</h2>
+          <button
+            onClick={handleCancel}
+            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded"
+          >
+            <i className="fas fa-times text-xl"></i>
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 space-y-6">
+          {/* Budget Field */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Budget *
+            </label>
+            <div className="relative">
+              <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                <span className="text-neutral-500 font-medium">$</span>
+              </div>
+              <input
+                type="number"
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+                placeholder="Enter budget"
+                min="0"
+                step="0.01"
+                className="w-full pl-8 pr-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+              />
+            </div>
+            <p className="mt-1 text-xs text-neutral-500">Enter the budget for this deal</p>
+          </div>
+
+          {/* Reason for Loss Dropdown */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Reason for Loss *
+            </label>
+            <div className="relative">
+              <select
+                value={lossReason}
+                onChange={(e) => setLossReason(e.target.value)}
+                className="w-full pl-4 pr-10 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                style={{
+                  backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                  backgroundPosition: 'right 0.5rem center',
+                  backgroundRepeat: 'no-repeat',
+                  backgroundSize: '1.2em 1.2em'
+                }}
+              >
+                <option value="">Select a reason...</option>
+                {LOSS_REASONS.map((reason) => (
+                  <option key={reason} value={reason}>
+                    {reason}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="mt-1 text-xs text-neutral-500">Reason is stored locally only</p>
+          </div>
+
+          {/* Stage Display (Read-only) */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Stage
+            </label>
+            <div className="relative">
+              <div className="absolute left-0 top-0 bottom-0 w-1 bg-error rounded-l-lg"></div>
+              <input
+                type="text"
+                value="Closed Lost"
+                readOnly
+                className="w-full pl-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
+          <button
+            onClick={handleCancel}
+            disabled={isSaving}
+            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={isSaving || !budget || !lossReason}
+            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+          >
+            {isSaving ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2"></i>
+                Saving...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-check mr-2"></i>
+                Save
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+

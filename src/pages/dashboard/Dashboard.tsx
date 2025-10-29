@@ -958,7 +958,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
-            onClick={() => navigate('/leads?status=Qualified')}
+            onClick={() => navigate('/deals')}
           />
           <StatCard
             title="Tasks"
@@ -982,7 +982,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Team Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
-            onClick={() => navigate('/leads?status=Qualified')}
+            onClick={() => navigate('/deals')}
           />
           <StatCard
             title="Total Agents"
@@ -1018,7 +1018,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Deals"
             value={(recentLeads?.filter((lead: any) => lead.status === 'Qualified').length || 0).toLocaleString()}
             icon="fas fa-handshake"
-            onClick={() => navigate('/leads?status=Qualified')}
+            onClick={() => navigate('/deals')}
           />
           <StatCard
             title="Contacted Leads"

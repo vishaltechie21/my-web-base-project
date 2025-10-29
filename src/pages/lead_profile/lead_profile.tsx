@@ -14,6 +14,8 @@ import TaskDetailsModal from '../../components/TaskDetailsModal'
 import { TaskService } from '../../services/taskService'
 import type { TaskWithDetails } from '../../types/timeline'
 import DealConversionModal from '../../components/DealConversionModal'
+import DealClosedWonModal from '../../components/DealClosedWonModal'
+import DealClosedLostModal from '../../components/DealClosedLostModal'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ children, content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -67,6 +69,10 @@ export default function LeadProfile() {
     
     // Deal conversion state
     const [showConvertModal, setShowConvertModal] = useState(false)
+    
+    // Deal closed modals state
+    const [showClosedWonModal, setShowClosedWonModal] = useState(false)
+    const [showClosedLostModal, setShowClosedLostModal] = useState(false)
 
     useEffect(() => {
         if (!id) {
@@ -217,6 +223,37 @@ export default function LeadProfile() {
         setFormData(lead || {})
     }
 
+    const handleStageChange = async (newStage: string) => {
+      if (!lead) return
+
+      try {
+        const { error } = await supabase
+          .from('leads')
+          .update({ deal_stage: newStage })
+          .eq('id', lead.id)
+
+        if (error) throw error
+
+        // Update local state
+        setLead({ ...lead, deal_stage: newStage })
+
+        await Swal.fire({
+          title: 'Success!',
+          text: `Deal stage updated to ${newStage}`,
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false
+        })
+      } catch (error) {
+        console.error('Error updating deal stage:', error)
+        await Swal.fire({
+          title: 'Error!',
+          text: 'Failed to update deal stage. Please try again.',
+          icon: 'error'
+        })
+      }
+    }
+
     const handleSaveLead = async () => {
         if (!lead) return
 
@@ -343,19 +380,21 @@ export default function LeadProfile() {
                 <div className="flex items-center justify-between">
                     <div className="flex items-center">
                         <button
-                            onClick={() => navigate('/leads')}
+                            onClick={() => navigate(lead.is_deal ? '/deals' : '/leads')}
                             className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
                         </button>
                         <div className="flex items-center">
                             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                                <i className="fas fa-user-circle text-white text-xl"></i>
+                                <i className={`fas ${lead.is_deal ? 'fa-handshake' : 'fa-user-circle'} text-white text-xl`}></i>
                             </div>
                             <div>
-                                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Lead Profile</h1>
+                                <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                                    {lead.is_deal ? 'Deal Profile' : 'Lead Profile'}
+                                </h1>
                                 <p className="text-neutral-600 text-lg">
-                                    Lead Details & Information
+                                    {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
                                 </p>
                             </div>
                         </div>
@@ -478,12 +517,32 @@ export default function LeadProfile() {
             {lead.is_deal && (
               <div className="mb-6 bg-white rounded-lg shadow-lg border p-4">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center">
-                    <span className="text-sm font-medium text-neutral-600 mr-2">START</span>
+                  <div className="flex items-center gap-6">
+                    {/* Start Date */}
                     {lead.deal_start_date && (
-                      <span className="text-sm font-semibold text-neutral-900">
-                        {new Date(lead.deal_start_date).toLocaleDateString()}
-                      </span>
+                      <div className="flex items-center">
+                        <span className="text-sm font-medium text-neutral-600 mr-2">START</span>
+                        <span className="text-sm font-semibold text-neutral-900">
+                          {new Date(lead.deal_start_date).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          })}
+                        </span>
+                      </div>
+                    )}
+                    {/* End Date - Only show if deal is closed (won or lost) */}
+                    {(lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost') && lead.deal_end_date && (
+                      <div className="flex items-center">
+                        <span className="text-sm font-medium text-neutral-600 mr-2">END</span>
+                        <span className="text-sm font-semibold text-neutral-900">
+                          {new Date(lead.deal_end_date).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          })}
+                        </span>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -502,32 +561,15 @@ export default function LeadProfile() {
                     return (
                       <div key={stage} className="flex items-center">
                         <button
-                          onClick={async () => {
-                            try {
-                              const { error } = await supabase
-                                .from('leads')
-                                .update({ deal_stage: stage })
-                                .eq('id', lead.id)
-
-                              if (error) throw error
-
-                              // Update local state
-                              setLead({ ...lead, deal_stage: stage })
-
-                              await Swal.fire({
-                                title: 'Success!',
-                                text: `Deal stage updated to ${stage}`,
-                                icon: 'success',
-                                timer: 2000,
-                                showConfirmButton: false
-                              })
-                            } catch (error) {
-                              console.error('Error updating deal stage:', error)
-                              await Swal.fire({
-                                title: 'Error!',
-                                text: 'Failed to update deal stage. Please try again.',
-                                icon: 'error'
-                              })
+                          onClick={() => {
+                            // Show modals for Closed Won and Closed Lost
+                            if (stage === 'Closed Won') {
+                              setShowClosedWonModal(true)
+                            } else if (stage === 'Closed Lost') {
+                              setShowClosedLostModal(true)
+                            } else {
+                              // For other stages, update directly
+                              handleStageChange(stage)
                             }
                           }}
                           className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap ${
@@ -1208,6 +1250,88 @@ export default function LeadProfile() {
 
                 {/* Sidebar */}
                 <div className="space-y-6">
+                    {/* Deal Information - Show if is_deal */}
+                    {lead.is_deal && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-handshake mr-3 text-primary"></i>
+                                Deal Information
+                            </h2>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {/* Deal Stage Card */}
+                                {lead.deal_stage && (
+                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-chart-line text-primary mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Stage</h3>
+                                        </div>
+                                        <p className="text-lg font-semibold text-neutral-900">
+                                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${
+                                                lead.deal_stage === 'Qualified' ? 'bg-success-light text-success-dark border-success' :
+                                                lead.deal_stage === 'Site Visit' ? 'bg-primary-100 text-primary-dark border-primary' :
+                                                lead.deal_stage === 'Quotation' ? 'bg-info-light text-info-dark border-info' :
+                                                lead.deal_stage === 'Negotiation' ? 'bg-warning-light text-warning-dark border-warning' :
+                                                lead.deal_stage === 'Closed Won' ? 'bg-success text-white border-success' :
+                                                lead.deal_stage === 'Closed Lost' ? 'bg-error text-white border-error' :
+                                                'bg-neutral-100 text-neutral-700 border-neutral-200'
+                                            }`}>
+                                                {lead.deal_stage}
+                                            </span>
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Deal Value Card */}
+                                {lead.deal_value && (
+                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-dollar-sign text-success mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Deal Value</h3>
+                                        </div>
+                                        <p className="text-lg font-semibold text-success">
+                                            ${Number(lead.deal_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Deal Start Date Card */}
+                                {lead.deal_start_date && (
+                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-calendar-plus text-info mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Start Date</h3>
+                                        </div>
+                                        <p className="text-lg font-semibold text-neutral-900">
+                                            {new Date(lead.deal_start_date).toLocaleDateString('en-US', {
+                                                month: 'short',
+                                                day: 'numeric',
+                                                year: 'numeric'
+                                            })}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Deal End Date Card - Only show if closed */}
+                                {(lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost') && lead.deal_end_date && (
+                                    <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-calendar-check text-warning mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">End Date</h3>
+                                        </div>
+                                        <p className="text-lg font-semibold text-neutral-900">
+                                            {new Date(lead.deal_end_date).toLocaleDateString('en-US', {
+                                                month: 'short',
+                                                day: 'numeric',
+                                                year: 'numeric'
+                                            })}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     {/* Lead Details - Show if there's lead details data OR if editing */}
                     {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.status || lead.private !== null) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
@@ -1579,6 +1703,49 @@ export default function LeadProfile() {
                     }}
                     lead={lead}
                     currentUserId={profile.id}
+                />
+            )}
+
+            {/* Deal Closed Won Modal */}
+            {showClosedWonModal && lead && (
+                <DealClosedWonModal
+                    isOpen={showClosedWonModal}
+                    onClose={() => setShowClosedWonModal(false)}
+                    onSuccess={async () => {
+                        // Refresh the lead data
+                        const { data } = await supabase
+                            .from('leads')
+                            .select('*')
+                            .eq('id', lead.id)
+                            .single()
+                        
+                        if (data) {
+                            setLead(data)
+                        }
+                    }}
+                    leadId={lead.id}
+                    currentDealValue={lead.deal_value}
+                />
+            )}
+
+            {/* Deal Closed Lost Modal */}
+            {showClosedLostModal && lead && (
+                <DealClosedLostModal
+                    isOpen={showClosedLostModal}
+                    onClose={() => setShowClosedLostModal(false)}
+                    onSuccess={async () => {
+                        // Refresh the lead data
+                        const { data } = await supabase
+                            .from('leads')
+                            .select('*')
+                            .eq('id', lead.id)
+                            .single()
+                        
+                        if (data) {
+                            setLead(data)
+                        }
+                    }}
+                    leadId={lead.id}
                 />
             )}
         </div>
