@@ -141,6 +141,7 @@ export default function Leads() {
             assigned_user:users!leads_assigned_to_fkey(name, email)
           `)
             .eq('assigned_to', agentId)
+            .or('is_deal.is.null,is_deal.eq.false')
             .order('created_at', { ascending: false })
 
           if (!isMounted) return
@@ -164,6 +165,7 @@ export default function Leads() {
             organization:users!leads_organization_id_fkey(name, email),
             assigned_user:users!leads_assigned_to_fkey(name, email)
           `)
+            .or('is_deal.is.null,is_deal.eq.false')
             .order('created_at', { ascending: false })
 
           // Apply role-based filtering for lead visibility
