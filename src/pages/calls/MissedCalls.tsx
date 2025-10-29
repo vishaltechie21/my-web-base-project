@@ -280,18 +280,16 @@ export default function MissedCalls() {
 
                 <button
                   onClick={() => setShowZohoFilters(!showZohoFilters)}
-                  className={`px-4 py-2 border border-neutral-200 rounded-lg hover:bg-neutral-50 flex items-center gap-2 ${showZohoFilters
-                      ? 'bg-primary text-white hover:bg-primary-dark'
-                      : 'bg-white text-neutral-700'
-                    }`}
+                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
+                    showZohoFilters
+                      ? 'bg-primary text-white shadow-lg'
+                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                  }`}
                 >
-                  <i className="fas fa-filter"></i>
-                  {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
+                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
+                  {showZohoFilters ? 'Hide' : 'Show'} Filters
                   {activeZohoFiltersCount > 0 && (
-                    <span className={`ml-1 px-2 py-0.5 text-xs rounded-full ${showZohoFilters
-                        ? 'bg-white text-primary'
-                        : 'bg-primary text-white'
-                      }`}>
+                    <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full font-bold">
                       {activeZohoFiltersCount}
                     </span>
                   )}
@@ -457,39 +455,44 @@ export default function MissedCalls() {
 
                 {/* Pagination Controls */}
                 {totalCallsCount > 0 && (
-                  <div className="px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
-                    <div className="flex items-center justify-center">
+                  <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
+                    <div className="flex items-center justify-between">
+                      {/* Left side: First and Previous buttons */}
                       <div className="flex items-center gap-2">
                         <button
                           onClick={goToFirstPage}
                           disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                         >
                           <i className="fas fa-angle-double-left"></i> First
                         </button>
                         <button
                           onClick={goToPreviousPage}
                           disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                         >
                           <i className="fas fa-angle-left"></i> Previous
                         </button>
+                      </div>
 
-                        <span className="px-4 py-1 text-sm text-neutral-600">
-                          Page {currentPage} of {totalPages}
-                        </span>
+                      {/* Center: Page indicator */}
+                      <span className="px-4 py-1 text-sm text-neutral-900">
+                        Page {currentPage} of {totalPages}
+                      </span>
 
+                      {/* Right side: Next and Last buttons */}
+                      <div className="flex items-center gap-2">
                         <button
                           onClick={goToNextPage}
                           disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                         >
                           Next <i className="fas fa-angle-right"></i>
                         </button>
                         <button
                           onClick={goToLastPage}
                           disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                         >
                           Last <i className="fas fa-angle-double-right"></i>
                         </button>
