@@ -108,6 +108,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         {!collapsed && dealsOpen && (
           <div className="mt-2 space-y-2 pl-6">
             <NavItem to="/deals" icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />
+            <NavItem to="/deals/won" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} />
+            <NavItem to="/deals/lost" icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} />
           </div>
         )}
       </div>
@@ -236,4 +238,3 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     </div>
   )
 }
-

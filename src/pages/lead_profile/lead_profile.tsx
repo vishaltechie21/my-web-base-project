@@ -380,7 +380,7 @@ export default function LeadProfile() {
                 <div className="flex items-center justify-between">
                     <div className="flex items-center">
                         <button
-                            onClick={() => navigate(lead.is_deal ? '/deals' : '/leads')}
+                            onClick={() => navigate(-1)}
                             className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
@@ -457,57 +457,59 @@ export default function LeadProfile() {
                                 Convert to Deal
                             </button>
                         )}
-                        <div className="relative inline-block">
-                            <select
-                                value={lead.status || 'Not Contacted'}
-                                onChange={async (e) => {
-                                    const newStatus = e.target.value;
-                                    try {
-                                        const { error } = await supabase
-                                            .from('leads')
-                                            .update({ status: newStatus })
-                                            .eq('id', lead.id);
+                        {!lead.is_deal && (
+                            <div className="relative inline-block">
+                                <select
+                                    value={lead.status || 'Not Contacted'}
+                                    onChange={async (e) => {
+                                        const newStatus = e.target.value;
+                                        try {
+                                            const { error } = await supabase
+                                                .from('leads')
+                                                .update({ status: newStatus })
+                                                .eq('id', lead.id);
 
-                                        if (error) throw error;
+                                            if (error) throw error;
 
-                                        // Update local state
-                                        setLead({ ...lead, status: newStatus });
+                                            // Update local state
+                                            setLead({ ...lead, status: newStatus });
 
-                                        await Swal.fire({
-                                            title: 'Success!',
-                                            text: 'Lead status updated successfully',
-                                            icon: 'success',
-                                            timer: 2000,
-                                            showConfirmButton: false
-                                        });
-                                    } catch (error) {
-                                        console.error('Error updating status:', error);
-                                        await Swal.fire({
-                                            title: 'Error!',
-                                            text: 'Failed to update status. Please try again.',
-                                            icon: 'error'
-                                        });
-                                    }
-                                }}
-                                className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)}`}
-                                style={{
-                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                    backgroundPosition: 'right 0.5rem center',
-                                    backgroundRepeat: 'no-repeat',
-                                    backgroundSize: '1.2em 1.2em'
-                                }}
-                            >
-                                <option value="Not Contacted">Not Contacted</option>
-                                <option value="Attempted to Contact">Attempted to Contact</option>
-                                <option value="Contacted">Contacted</option>
-                                <option value="Unqualified">Unqualified</option>
-                                <option value="Junk Lead">Junk Lead</option>
-                                <option value="Lost Lead">Lost Lead</option>
-                            </select>
-                            <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
-                                <i className={`fas ${getStatusIcon(lead.status)} text-sm`}></i>
+                                            await Swal.fire({
+                                                title: 'Success!',
+                                                text: 'Lead status updated successfully',
+                                                icon: 'success',
+                                                timer: 2000,
+                                                showConfirmButton: false
+                                            });
+                                        } catch (error) {
+                                            console.error('Error updating status:', error);
+                                            await Swal.fire({
+                                                title: 'Error!',
+                                                text: 'Failed to update status. Please try again.',
+                                                icon: 'error'
+                                            });
+                                        }
+                                    }}
+                                    className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)}`}
+                                    style={{
+                                        backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                        backgroundPosition: 'right 0.5rem center',
+                                        backgroundRepeat: 'no-repeat',
+                                        backgroundSize: '1.2em 1.2em'
+                                    }}
+                                >
+                                    <option value="Not Contacted">Not Contacted</option>
+                                    <option value="Attempted to Contact">Attempted to Contact</option>
+                                    <option value="Contacted">Contacted</option>
+                                    <option value="Unqualified">Unqualified</option>
+                                    <option value="Junk Lead">Junk Lead</option>
+                                    <option value="Lost Lead">Lost Lead</option>
+                                </select>
+                                <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                                    <i className={`fas ${getStatusIcon(lead.status)} text-sm`}></i>
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
                 </div>
             </div>
