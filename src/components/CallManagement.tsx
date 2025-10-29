@@ -761,15 +761,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       View {startIndex}-{endIndex} of total {totalCallsCount} calls
                     </p>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <label className="text-sm font-medium text-neutral-700">Show:</label>
+                  <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                    <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                      <i className="fas fa-list-ul text-primary"></i>
+                      Show:
+                    </label>
                     <select
                       value={callLimit}
                       onChange={(e) => {
                         setCallLimit(Number(e.target.value));
                         setCurrentPage(1); // Reset to first page when limit changes
                       }}
-                      className="px-3 py-1 border border-neutral-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                     >
                       <option value={5}>5 calls</option>
                       <option value={10}>10 calls</option>

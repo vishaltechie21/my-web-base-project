@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { TaskService } from '../../services/taskService'
 import TaskDetailsModal from '../../components/TaskDetailsModal'
+import { useDebounce } from '../../hooks/useDebounce'
 import type { TaskWithDetails, TaskType, TaskStatus, TaskPriority } from '../../types/timeline'
 
 interface TaskFilters {
@@ -23,6 +24,7 @@ export default function Activities() {
   const [showTaskDetailsModal, setShowTaskDetailsModal] = useState(false)
   const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
   const [showFilters, setShowFilters] = useState(false)
+  const [searchInput, setSearchInput] = useState('')
   const [taskFilters, setTaskFilters] = useState<TaskFilters>({
     dateRange: {
       start: '',
@@ -30,6 +32,9 @@ export default function Activities() {
     },
     priority: 'all'
   })
+
+  // Debounce search input
+  const debouncedSearchTerm = useDebounce(searchInput, 300)
 
   // Determine task status based on route
   const isClosedTasksPage = location.pathname === '/activities/closed'
@@ -79,9 +84,22 @@ export default function Activities() {
     setShowTaskDetailsModal(false)
   }
 
-  // Filter tasks based on date range and priority
+  // Filter tasks based on date range, priority, and search
   const filteredTasks = useMemo(() => {
     let result = [...tasks]
+
+    // Filter by search term
+    if (debouncedSearchTerm.trim()) {
+      const searchLower = debouncedSearchTerm.toLowerCase().trim()
+      result = result.filter(task => {
+        const subjectMatch = task.task_metadata.task_subject?.toLowerCase().includes(searchLower)
+        const descriptionMatch = task.description?.toLowerCase().includes(searchLower)
+        const leadNameMatch = task.lead_name?.toLowerCase().includes(searchLower)
+        const creatorNameMatch = task.creator_name?.toLowerCase().includes(searchLower)
+        
+        return subjectMatch || descriptionMatch || leadNameMatch || creatorNameMatch
+      })
+    }
 
     // Filter by priority
     if (taskFilters.priority !== 'all') {
@@ -111,7 +129,7 @@ export default function Activities() {
     }
 
     return result
-  }, [tasks, taskFilters])
+  }, [tasks, taskFilters, debouncedSearchTerm])
 
   const handleFilterChange = (key: keyof TaskFilters, value: any) => {
     setTaskFilters(prev => ({
@@ -368,6 +386,28 @@ export default function Activities() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
+                  {/* Search Bar */}
+                  <div className="relative flex-1 max-w-md">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <i className="fas fa-search text-neutral-400"></i>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Search tasks by subject, description, lead, or creator..."
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      className="block w-full pl-10 pr-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm"
+                    />
+                    {searchInput && (
+                      <button
+                        onClick={() => setSearchInput('')}
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                      >
+                        <i className="fas fa-times"></i>
+                      </button>
+                    )}
+                  </div>
+                  
                   <button
                     onClick={() => setShowFilters(!showFilters)}
                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
@@ -426,8 +466,8 @@ export default function Activities() {
                   <p className="text-neutral-600">
                     {tasks.length === 0
                       ? 'Tasks will appear here once they are created.'
-                      : activeFiltersCount > 0
-                        ? 'No tasks match the selected filters. Try adjusting your filter criteria.'
+                      : debouncedSearchTerm.trim() || activeFiltersCount > 0
+                        ? 'No tasks match your search or filter criteria. Try adjusting your search terms or filters.'
                         : filter === 'all' 
                           ? 'Tasks will appear here once they are created.' 
                           : `No ${filter} tasks found. Try selecting a different filter.`

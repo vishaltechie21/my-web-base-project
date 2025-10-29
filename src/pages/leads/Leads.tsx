@@ -835,6 +835,14 @@ export default function Leads() {
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
+                {viewMode === 'agent' && (
+                  <button
+                    onClick={() => navigate('/my-organization')}
+                    className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-arrow-left text-xl"></i>
+                  </button>
+                )}
                 <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                   <i className="fas fa-users text-white text-xl"></i>
                 </div>
@@ -887,17 +895,6 @@ export default function Leads() {
                     </span>
                   )}
                 </button>
-
-                {/* Back button for agent view */}
-                {viewMode === 'agent' && (
-                  <button
-                    onClick={() => navigate('/my-organization')}
-                    className="inline-flex items-center px-3 py-2 text-sm font-medium text-primary bg-primary-100 rounded-lg hover:bg-primary-200 transition-colors duration-200"
-                  >
-                    <i className="fas fa-arrow-left mr-2"></i>
-                    Back to Organization
-                  </button>
-                )}
               </div>
             </div>
 
