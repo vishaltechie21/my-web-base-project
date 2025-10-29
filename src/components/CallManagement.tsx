@@ -28,7 +28,6 @@ interface CallFilters {
 
 interface CallStats {
   totalCalls: number;
-  completedCalls: number;
   availableAgents: number;
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
@@ -61,7 +60,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   });
   const [stats, setStats] = useState<CallStats>({
     totalCalls: 0,
-    completedCalls: 0,
     availableAgents: 0,
     callsByDay: {},
     callsByAgent: {}
@@ -294,9 +292,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Calculate statistics from ALL calls
       const totalCalls = allCalls?.length || 0;
-      const completedCalls = allCalls?.filter(call =>
-        call.call_status === 'completed' || call.call_status === 'answered'
-      ).length || 0;
 
       // Calculate calls by day
       const callsByDay: { [key: string]: number } = {};
@@ -324,7 +319,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       const newStats = {
         totalCalls,
-        completedCalls,
         availableAgents: availableAgentsCount,
         callsByDay,
         callsByAgent
@@ -660,7 +654,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       )}
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <div
           className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
           onClick={() => {
@@ -693,24 +687,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             <div>
               <p className="text-sm font-medium text-neutral-600">Available Agents</p>
               <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
-            </div>
-          </div>
-        </div>
-
-        <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
-          onClick={() => {
-            // Filter to show only completed calls
-            handleFilterChange('callStatus', 'completed');
-          }}
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-check-circle text-xl text-primary"></i>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-neutral-600">Completed</p>
-              <p className="text-2xl font-bold text-neutral-900">{stats.completedCalls}</p>
             </div>
           </div>
         </div>
