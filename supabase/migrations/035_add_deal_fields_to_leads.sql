@@ -7,6 +7,9 @@ ADD COLUMN IF NOT EXISTS is_deal boolean DEFAULT false,
 ADD COLUMN IF NOT EXISTS deal_stage text CHECK (deal_stage IN ('Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost')),
 ADD COLUMN IF NOT EXISTS deal_value numeric(15, 2),
 ADD COLUMN IF NOT EXISTS deal_start_date date;
+ADD COLUMN IF NOT EXISTS deal_loss_reason text,
+ADD COLUMN IF NOT EXISTS deal_end_date date;
+
 
 -- Create index for is_deal for better query performance
 CREATE INDEX IF NOT EXISTS idx_leads_is_deal ON public.leads(is_deal);
@@ -19,4 +22,5 @@ COMMENT ON COLUMN public.leads.is_deal IS 'Marks whether a lead has been convert
 COMMENT ON COLUMN public.leads.deal_stage IS 'Current stage of the deal: Qualified, Site Visit, Quotation, Negotiation, Closed Won, Closed Lost';
 COMMENT ON COLUMN public.leads.deal_value IS 'Estimated or final value of the deal';
 COMMENT ON COLUMN public.leads.deal_start_date IS 'Date when the lead was converted to a deal';
-
+COMMENT ON COLUMN public.leads.deal_loss_reason IS 'Reason for losing the deal when deal_stage is Closed Lost';
+COMMENT ON COLUMN public.leads.deal_end_date IS 'Date when the deal was closed (won or lost)';
