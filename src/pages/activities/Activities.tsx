@@ -1,8 +1,9 @@
 import { useEffect, useState, useMemo } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { TaskService } from '../../services/taskService'
 import TaskDetailsModal from '../../components/TaskDetailsModal'
+import CreateTaskModal from '../../components/CreateTaskModal'
 import { useDebounce } from '../../hooks/useDebounce'
 import type { TaskWithDetails, TaskType, TaskStatus, TaskPriority } from '../../types/timeline'
 
@@ -18,11 +19,13 @@ export default function Activities() {
   const { data: user } = useProfile()
   const navigate = useNavigate()
   const location = useLocation()
+  const { taskId, taskType } = useParams<{ taskId?: string; taskType?: string }>()
+  const [searchParams] = useSearchParams()
   const [tasks, setTasks] = useState<TaskWithDetails[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<string>('all')
-  const [showTaskDetailsModal, setShowTaskDetailsModal] = useState(false)
   const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
+  const [taskLoading, setTaskLoading] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const [taskFilters, setTaskFilters] = useState<TaskFilters>({
@@ -39,12 +42,52 @@ export default function Activities() {
   // Determine task status based on route
   const isClosedTasksPage = location.pathname === '/activities/closed'
   const taskStatus: TaskStatus = isClosedTasksPage ? 'closed' : 'open'
+  
+  // Check if we're viewing a single task
+  const isTaskDetailPage = !!taskId
+  
+  // Check if we're creating a new task
+  const isCreateTaskPage = location.pathname === '/activities/new' || location.pathname.startsWith('/activities/new/')
+  const leadId = searchParams.get('leadId') || ''
 
   useEffect(() => {
     if (user) {
-      loadTasks()
+      if (taskId) {
+        loadTask(taskId)
+      } else if (!isCreateTaskPage) {
+        loadTasks()
+      }
     }
-  }, [user, filter, taskStatus])
+  }, [user, filter, taskStatus, taskId, isCreateTaskPage])
+  
+  // Load single task for detail view
+  const loadTask = async (id: string) => {
+    if (!user) return
+    
+    try {
+      setTaskLoading(true)
+      const taskData = await TaskService.getTasksForUser(
+        user.id,
+        user.role,
+        user.organization_id || user.id,
+        undefined, // Get both open and closed
+        undefined
+      )
+      
+      const task = taskData.find(t => t.id === id)
+      if (task) {
+        setSelectedTask(task)
+      } else {
+        // Task not found, navigate back
+        navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+      }
+    } catch (error) {
+      console.error('Error loading task:', error)
+      navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+    } finally {
+      setTaskLoading(false)
+    }
+  }
 
   const loadTasks = async () => {
     if (!user) return
@@ -75,13 +118,40 @@ export default function Activities() {
   }
 
   const handleTaskClick = (task: TaskWithDetails) => {
-    setSelectedTask(task)
-    setShowTaskDetailsModal(true)
+    navigate(`/activities/${task.id}`)
   }
 
   const handleTaskUpdated = () => {
-    loadTasks()
-    setShowTaskDetailsModal(false)
+    if (taskId) {
+      // Reload the task
+      loadTask(taskId)
+      // Also reload the list in case we need to navigate back
+      loadTasks()
+    } else {
+      loadTasks()
+    }
+  }
+  
+  const handleBackClick = () => {
+    if (isCreateTaskPage) {
+      // If there's a leadId, go back to lead profile, otherwise go to activities list
+      if (leadId) {
+        navigate(`/leads/${leadId}`)
+      } else {
+        navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+      }
+    } else {
+      navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+    }
+  }
+  
+  const handleTaskCreated = () => {
+    if (leadId) {
+      navigate(`/leads/${leadId}`)
+    } else {
+      navigate('/activities')
+      loadTasks()
+    }
   }
 
   // Filter tasks based on date range, priority, and search
@@ -225,6 +295,68 @@ export default function Activities() {
       hour: '2-digit',
       minute: '2-digit'
     })
+  }
+
+  // Render task creation page if on /activities/new route
+  if (isCreateTaskPage) {
+    if (!leadId) {
+      // If no leadId, show error or redirect
+      return (
+        <div className="mx-auto w-full max-w-7xl p-6">
+          <div className="bg-white rounded-lg shadow-lg border border-neutral-200 p-6">
+            <p className="text-red-600">Lead ID is required to create a task.</p>
+            <button
+              onClick={handleBackClick}
+              className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark"
+            >
+              Go Back
+            </button>
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <CreateTaskModal
+          isOpen={true}
+          onClose={handleBackClick}
+          onTaskCreated={handleTaskCreated}
+          leadId={leadId}
+          asPage={true}
+          initialTaskType={taskType as TaskType | undefined}
+        />
+      </div>
+    )
+  }
+
+  // Render task detail page if taskId exists
+  if (isTaskDetailPage) {
+    if (taskLoading || !selectedTask) {
+      return (
+        <div className="mx-auto w-full max-w-7xl p-6">
+          <div className="animate-pulse">
+            <div className="h-8 bg-neutral-200 rounded w-1/4 mb-6"></div>
+            <div className="space-y-4">
+              <div className="h-24 bg-neutral-200 rounded"></div>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    // Render TaskDetailsModal as page (with modified onClose to navigate)
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <TaskDetailsModal
+          isOpen={true}
+          onClose={handleBackClick}
+          onTaskUpdated={handleTaskUpdated}
+          task={selectedTask}
+          asPage={true}
+        />
+      </div>
+    )
   }
 
   if (loading) {
@@ -556,15 +688,6 @@ export default function Activities() {
         </div>
       </div>
 
-      {/* Task Details Modal */}
-      {showTaskDetailsModal && selectedTask && (
-        <TaskDetailsModal
-          isOpen={showTaskDetailsModal}
-          onClose={() => setShowTaskDetailsModal(false)}
-          onTaskUpdated={handleTaskUpdated}
-          task={selectedTask}
-        />
-      )}
     </div>
   )
 }

@@ -8,9 +8,7 @@ import CallHistory from '../../components/CallHistory'
 import { useProfile } from '../../hooks/useProfile'
 import TimelineView from '../../components/TimelineView'
 import { createWhatsAppTimelineEvent, createEmailTimelineEvent, createLeadUpdateTimelineEvent } from '../../utils/timelineUtils'
-import CreateTaskModal from '../../components/CreateTaskModal'
 import TaskListModal from '../../components/TaskListModal'
-import TaskDetailsModal from '../../components/TaskDetailsModal'
 import { TaskService } from '../../services/taskService'
 import type { TaskWithDetails } from '../../types/timeline'
 import DealConversionModal from '../../components/DealConversionModal'
@@ -60,11 +58,8 @@ export default function LeadProfile() {
     const [showCallModal, setShowCallModal] = useState(false)
     
     // Task-related state
-    const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
     const [showTaskListModal, setShowTaskListModal] = useState(false)
-    const [showTaskDetailsModal, setShowTaskDetailsModal] = useState(false)
     const [taskListStatus, setTaskListStatus] = useState<'open' | 'closed'>('open')
-    const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
     const [taskCounts, setTaskCounts] = useState({ open: 0, closed: 0 })
     
     // Deal conversion state
@@ -132,7 +127,7 @@ export default function LeadProfile() {
 
     // Task-related handlers
     const handleCreateTask = () => {
-        setShowCreateTaskModal(true)
+        navigate(`/activities/new?leadId=${lead?.id}`)
     }
 
     const handleOpenTasks = () => {
@@ -156,7 +151,6 @@ export default function LeadProfile() {
     const handleTaskUpdated = () => {
         loadTaskCounts()
         setShowTaskListModal(false)
-        setShowTaskDetailsModal(false)
         // Refresh timeline if it's the active tab
         if (activeTab === 'timeline') {
             // The TimelineView component will handle its own refresh
@@ -164,8 +158,7 @@ export default function LeadProfile() {
     }
 
     const handleTaskClick = (task: TaskWithDetails) => {
-        setSelectedTask(task)
-        setShowTaskDetailsModal(true)
+        navigate(`/activities/${task.id}`)
     }
 
     const getStatusColor = (status: string | null) => {
@@ -1672,14 +1665,6 @@ export default function LeadProfile() {
             )}
 
             {/* Task Modals */}
-            {showCreateTaskModal && lead && (
-                <CreateTaskModal
-                    isOpen={showCreateTaskModal}
-                    onClose={() => setShowCreateTaskModal(false)}
-                    onTaskCreated={handleTaskCreated}
-                    leadId={lead.id}
-                />
-            )}
 
             {showTaskListModal && lead && (
                 <TaskListModal
@@ -1692,14 +1677,6 @@ export default function LeadProfile() {
                 />
             )}
 
-            {showTaskDetailsModal && selectedTask && (
-                <TaskDetailsModal
-                    isOpen={showTaskDetailsModal}
-                    onClose={() => setShowTaskDetailsModal(false)}
-                    onTaskUpdated={handleTaskUpdated}
-                    task={selectedTask}
-                />
-            )}
 
             {/* Deal Conversion Modal */}
             {showConvertModal && lead && profile && (
