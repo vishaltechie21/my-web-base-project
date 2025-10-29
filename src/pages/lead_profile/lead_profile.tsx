@@ -13,6 +13,7 @@ import TaskListModal from '../../components/TaskListModal'
 import TaskDetailsModal from '../../components/TaskDetailsModal'
 import { TaskService } from '../../services/taskService'
 import type { TaskWithDetails } from '../../types/timeline'
+import DealConversionModal from '../../components/DealConversionModal'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ children, content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -63,6 +64,9 @@ export default function LeadProfile() {
     const [taskListStatus, setTaskListStatus] = useState<'open' | 'closed'>('open')
     const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
     const [taskCounts, setTaskCounts] = useState({ open: 0, closed: 0 })
+    
+    // Deal conversion state
+    const [showConvertModal, setShowConvertModal] = useState(false)
 
     useEffect(() => {
         if (!id) {
@@ -406,6 +410,14 @@ export default function LeadProfile() {
                             <i className="fas fa-envelope"></i>
                             Send Email
                         </button>
+                        {!lead.is_deal && (
+                            <button
+                                onClick={() => setShowConvertModal(true)}
+                                className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                <i className="fas fa-exchange-alt"></i>
+                                Convert to Deal
+                            </button>
+                        )}
                         <div className="relative inline-block">
                             <select
                                 value={lead.status || 'Not Contacted'}
@@ -461,6 +473,95 @@ export default function LeadProfile() {
                     </div>
                 </div>
             </div>
+
+            {/* Deal Stage Navigation Bar - Only show if is_deal */}
+            {lead.is_deal && (
+              <div className="mb-6 bg-white rounded-lg shadow-lg border p-4">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center">
+                    <span className="text-sm font-medium text-neutral-600 mr-2">START</span>
+                    {lead.deal_start_date && (
+                      <span className="text-sm font-semibold text-neutral-900">
+                        {new Date(lead.deal_start_date).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                
+                {/* Stage Navigation */}
+                <div className="flex items-center overflow-x-auto pb-2">
+                  {['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost'].map((stage, index) => {
+                    const isActive = lead.deal_stage === stage
+                    const isCompleted = () => {
+                      const stages = ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost']
+                      const currentIndex = stages.indexOf(lead.deal_stage || 'Qualified')
+                      return stages.indexOf(stage) < currentIndex
+                    }
+                    const completed = isCompleted()
+
+                    return (
+                      <div key={stage} className="flex items-center">
+                        <button
+                          onClick={async () => {
+                            try {
+                              const { error } = await supabase
+                                .from('leads')
+                                .update({ deal_stage: stage })
+                                .eq('id', lead.id)
+
+                              if (error) throw error
+
+                              // Update local state
+                              setLead({ ...lead, deal_stage: stage })
+
+                              await Swal.fire({
+                                title: 'Success!',
+                                text: `Deal stage updated to ${stage}`,
+                                icon: 'success',
+                                timer: 2000,
+                                showConfirmButton: false
+                              })
+                            } catch (error) {
+                              console.error('Error updating deal stage:', error)
+                              await Swal.fire({
+                                title: 'Error!',
+                                text: 'Failed to update deal stage. Please try again.',
+                                icon: 'error'
+                              })
+                            }
+                          }}
+                          className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap ${
+                            isActive
+                              ? 'bg-primary-100 text-primary border-2 border-primary shadow-md'
+                              : completed
+                              ? 'bg-success/10 text-success-dark border border-success'
+                              : 'bg-white text-neutral-700 border border-neutral-200 hover:bg-neutral-50'
+                          }`}
+                        >
+                          {stage === 'Closed Won' && <i className="fas fa-thumbs-up mr-1"></i>}
+                          {stage === 'Closed Lost' && <i className="fas fa-thumbs-down mr-1"></i>}
+                          {stage}
+                          {isActive && <i className="fas fa-chevron-down ml-1 text-xs"></i>}
+                        </button>
+                        {index < 5 && (
+                          <div className={`h-1 w-8 mx-1 rounded ${
+                            completed
+                              ? 'bg-success'
+                              : isActive || (() => {
+                                  const stages = ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost']
+                                  const currentIndex = stages.indexOf(lead.deal_stage || 'Qualified')
+                                  return stages.indexOf(stage) === currentIndex - 1
+                                })()
+                              ? 'bg-primary'
+                              : 'bg-neutral-200'
+                          }`}></div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Tab Navigation */}
             <div className="mb-4">
@@ -1456,6 +1557,28 @@ export default function LeadProfile() {
                     onClose={() => setShowTaskDetailsModal(false)}
                     onTaskUpdated={handleTaskUpdated}
                     task={selectedTask}
+                />
+            )}
+
+            {/* Deal Conversion Modal */}
+            {showConvertModal && lead && profile && (
+                <DealConversionModal
+                    isOpen={showConvertModal}
+                    onClose={() => setShowConvertModal(false)}
+                    onSuccess={async () => {
+                        // Refresh the lead data
+                        const { data } = await supabase
+                            .from('leads')
+                            .select('*')
+                            .eq('id', lead.id)
+                            .single()
+                        
+                        if (data) {
+                            setLead(data)
+                        }
+                    }}
+                    lead={lead}
+                    currentUserId={profile.id}
                 />
             )}
         </div>

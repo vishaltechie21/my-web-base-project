@@ -48,6 +48,7 @@ function SectionHeader({ title, icon, isOpen, onClick, collapsed }: { title: str
 export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   // Section states for expanded navigation
   const [leadsOpen, setLeadsOpen] = useState(false)
+  const [dealsOpen, setDealsOpen] = useState(false)
   const [callsOpen, setCallsOpen] = useState(false)
   const [tasksOpen, setTasksOpen] = useState(false)
   const [integrationsOpen, setIntegrationsOpen] = useState(false)
@@ -91,6 +92,22 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {isOrgLevel && (
               <NavItem to="/leads/import" icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
             )}
+          </div>
+        )}
+      </div>
+
+      {/* Deals Management Section */}
+      <div>
+        <SectionHeader 
+          title="Deals Management" 
+          icon={<i className="fas fa-handshake"></i>} 
+          isOpen={dealsOpen} 
+          onClick={() => setDealsOpen(!dealsOpen)} 
+          collapsed={collapsed} 
+        />
+        {!collapsed && dealsOpen && (
+          <div className="mt-2 space-y-2 pl-6">
+            <NavItem to="/deals" icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />
           </div>
         )}
       </div>
