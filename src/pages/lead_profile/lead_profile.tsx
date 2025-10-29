@@ -558,6 +558,26 @@ export default function LeadProfile() {
                     }
                     const completed = isCompleted()
 
+                    // Get icon for each stage
+                    const getStageIcon = (stageName: string) => {
+                      switch (stageName) {
+                        case 'Qualified':
+                          return 'fa-check-circle'
+                        case 'Site Visit':
+                          return 'fa-map-marked-alt'
+                        case 'Quotation':
+                          return 'fa-file-invoice-dollar'
+                        case 'Negotiation':
+                          return 'fa-handshake'
+                        case 'Closed Won':
+                          return 'fa-thumbs-up'
+                        case 'Closed Lost':
+                          return 'fa-thumbs-down'
+                        default:
+                          return 'fa-circle'
+                      }
+                    }
+
                     return (
                       <div key={stage} className="flex items-center">
                         <button
@@ -572,7 +592,7 @@ export default function LeadProfile() {
                               handleStageChange(stage)
                             }
                           }}
-                          className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap ${
+                          className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${
                             isActive
                               ? 'bg-primary-100 text-primary border-2 border-primary shadow-md'
                               : completed
@@ -580,10 +600,9 @@ export default function LeadProfile() {
                               : 'bg-white text-neutral-700 border border-neutral-200 hover:bg-neutral-50'
                           }`}
                         >
-                          {stage === 'Closed Won' && <i className="fas fa-thumbs-up mr-1"></i>}
-                          {stage === 'Closed Lost' && <i className="fas fa-thumbs-down mr-1"></i>}
+                          <i className={`fas ${getStageIcon(stage)} mr-2`}></i>
                           {stage}
-                          {isActive && <i className="fas fa-chevron-down ml-1 text-xs"></i>}
+                          {isActive && <i className="fas fa-chevron-down ml-2 text-xs"></i>}
                         </button>
                         {index < 5 && (
                           <div className={`h-1 w-8 mx-1 rounded ${

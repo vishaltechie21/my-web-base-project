@@ -30,12 +30,14 @@ export default function DealClosedLostModal({
 }: DealClosedLostModalProps) {
   const [budget, setBudget] = useState('')
   const [lossReason, setLossReason] = useState('')
+  const [customReason, setCustomReason] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     if (isOpen) {
       setBudget('')
       setLossReason('')
+      setCustomReason('')
     }
   }, [isOpen])
 
@@ -58,25 +60,33 @@ export default function DealClosedLostModal({
       return
     }
 
+    // If "Other" is selected, require custom reason text
+    if (lossReason === 'Other' && !customReason.trim()) {
+      await Swal.fire({
+        title: 'Custom Reason Required!',
+        text: 'Please provide details for "Other" reason.',
+        icon: 'warning'
+      })
+      return
+    }
+
     setIsSaving(true)
     try {
-      // Update deal stage to Closed Lost
-      // Note: lossReason is stored in frontend only (as requested)
-      // Only budget (deal_value) is sent to backend
+      // Determine the final reason text
+      const finalReason = lossReason === 'Other' ? customReason.trim() : lossReason
+
+      // Update deal stage to Closed Lost and save loss reason to database
       const { error } = await supabase
         .from('leads')
         .update({
           deal_stage: 'Closed Lost',
           deal_value: Number(budget),
-          deal_end_date: new Date().toISOString().split('T')[0]
+          deal_end_date: new Date().toISOString().split('T')[0],
+          deal_loss_reason: finalReason
         })
         .eq('id', leadId)
 
       if (error) throw error
-
-      // Store loss reason in localStorage (frontend only)
-      const lossReasonKey = `deal_lost_reason_${leadId}`
-      localStorage.setItem(lossReasonKey, lossReason)
 
       await Swal.fire({
         title: 'Success!',
@@ -103,8 +113,11 @@ export default function DealClosedLostModal({
   const handleCancel = () => {
     setBudget('')
     setLossReason('')
+    setCustomReason('')
     onClose()
   }
+
+  const showCustomReason = lossReason === 'Other'
 
   if (!isOpen) return null
 
@@ -166,7 +179,12 @@ export default function DealClosedLostModal({
             <div className="relative">
               <select
                 value={lossReason}
-                onChange={(e) => setLossReason(e.target.value)}
+                onChange={(e) => {
+                  setLossReason(e.target.value)
+                  if (e.target.value !== 'Other') {
+                    setCustomReason('')
+                  }
+                }}
                 className="w-full pl-4 pr-10 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
                 style={{
                   backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
@@ -183,8 +201,25 @@ export default function DealClosedLostModal({
                 ))}
               </select>
             </div>
-            <p className="mt-1 text-xs text-neutral-500">Reason is stored locally only</p>
+            <p className="mt-1 text-xs text-neutral-500">Reason will be saved to the database</p>
           </div>
+
+          {/* Custom Reason Textarea (shown when "Other" is selected) */}
+          {showCustomReason && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Please specify the reason *
+              </label>
+              <textarea
+                value={customReason}
+                onChange={(e) => setCustomReason(e.target.value)}
+                placeholder="Enter the reason for losing this deal..."
+                rows={4}
+                className="w-full pl-4 pr-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none"
+              />
+              <p className="mt-1 text-xs text-neutral-500">Provide details about why this deal was lost</p>
+            </div>
+          )}
 
           {/* Stage Display (Read-only) */}
           <div>
@@ -214,7 +249,7 @@ export default function DealClosedLostModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={isSaving || !budget || !lossReason}
+            disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim())}
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isSaving ? (
