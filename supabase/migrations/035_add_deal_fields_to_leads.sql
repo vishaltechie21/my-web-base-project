@@ -6,7 +6,7 @@ ALTER TABLE public.leads
 ADD COLUMN IF NOT EXISTS is_deal boolean DEFAULT false,
 ADD COLUMN IF NOT EXISTS deal_stage text CHECK (deal_stage IN ('Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost')),
 ADD COLUMN IF NOT EXISTS deal_value numeric(15, 2),
-ADD COLUMN IF NOT EXISTS deal_start_date date;
+ADD COLUMN IF NOT EXISTS deal_start_date date,
 ADD COLUMN IF NOT EXISTS deal_loss_reason text,
 ADD COLUMN IF NOT EXISTS deal_end_date date;
 
