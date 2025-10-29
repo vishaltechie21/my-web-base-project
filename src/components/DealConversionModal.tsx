@@ -69,7 +69,14 @@ export default function DealConversionModal({
       await Swal.fire({
         title: 'Error!',
         text: 'Failed to load users. Please try again.',
-        icon: 'error'
+        icon: 'error',
+        didOpen: () => {
+          // Ensure SweetAlert appears above the modal
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10001'
+          }
+        }
       })
     } finally {
       setLoadingUsers(false)
@@ -81,7 +88,14 @@ export default function DealConversionModal({
       await Swal.fire({
         title: 'Error!',
         text: 'Please enable "Create a new Deal for this Contact" to continue.',
-        icon: 'error'
+        icon: 'error',
+        didOpen: () => {
+          // Ensure SweetAlert appears above the modal
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10001'
+          }
+        }
       })
       return
     }
@@ -90,7 +104,14 @@ export default function DealConversionModal({
       await Swal.fire({
         title: 'Lead Not Assigned!',
         text: 'Please assign this lead to someone before converting to deal.',
-        icon: 'warning'
+        icon: 'warning',
+        didOpen: () => {
+          // Ensure SweetAlert appears above the modal
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10001'
+          }
+        }
       })
       return
     }
@@ -129,22 +150,50 @@ export default function DealConversionModal({
           organization_id: lead.organization_id || ''
         })
 
-      await Swal.fire({
-        title: 'Success!',
-        text: 'Lead successfully converted to deal',
-        icon: 'success',
-        timer: 2000,
-        showConfirmButton: false
-      })
-
-      onSuccess()
+      // Close modal first, then show success message
       onClose()
+      onSuccess()
+
+      // Use setTimeout to ensure modal is fully closed and removed from DOM before showing SweetAlert
+      setTimeout(async () => {
+        await Swal.fire({
+          title: 'Success!',
+          text: 'Lead successfully converted to deal',
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false,
+          didOpen: () => {
+            // Ensure SweetAlert appears above everything
+            const container = document.querySelector('.swal2-container') as HTMLElement
+            if (container) {
+              container.style.zIndex = '10001'
+            }
+            // Also set backdrop z-index higher
+            const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement
+            if (backdrop) {
+              backdrop.style.zIndex = '10000'
+            }
+          }
+        })
+      }, 300)
     } catch (error) {
       console.error('Error converting lead to deal:', error)
       await Swal.fire({
         title: 'Error!',
         text: 'Failed to convert lead to deal. Please try again.',
-        icon: 'error'
+        icon: 'error',
+        didOpen: () => {
+          // Ensure SweetAlert appears above the modal
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10001'
+          }
+          // Also set backdrop z-index higher
+          const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement
+          if (backdrop) {
+            backdrop.style.zIndex = '10000'
+          }
+        }
       })
     } finally {
       setIsConverting(false)
@@ -261,37 +310,52 @@ export default function DealConversionModal({
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Owner of the New Records *
             </label>
-            <div className="relative">
-              <select
-                value={dealOwner}
-                onChange={(e) => {
-                  setDealOwner(e.target.value)
-                  if (e.target.value) {
-                    setHasWarning(false)
-                  }
-                }}
-                disabled={loadingUsers}
-                className={`w-full pl-10 pr-10 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer ${
-                  !dealOwner ? 'border-error' : 'border-neutral-300'
-                }`}
-                style={{
-                  backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                  backgroundPosition: 'right 0.5rem center',
-                  backgroundRepeat: 'no-repeat',
-                  backgroundSize: '1.2em 1.2em'
-                }}
-              >
-                <option value="">Select an owner...</option>
-                {assignableUsers.map((user) => (
-                  <option key={user.id} value={user.id}>
-                    {user.name}
-                  </option>
-                ))}
-              </select>
-              <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
-                <i className="fas fa-user text-neutral-400"></i>
+            {dealOwner && assignableUsers.find(u => u.id === dealOwner) ? (
+              // Show owner name as read-only text when owner is selected
+              <div className="relative">
+                <div className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50">
+                  <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                    <i className="fas fa-user text-neutral-400"></i>
+                  </div>
+                  <span className="text-neutral-900">
+                    {assignableUsers.find(u => u.id === dealOwner)?.name || 'Unknown'}
+                  </span>
+                </div>
               </div>
-            </div>
+            ) : (
+              // Show dropdown when no owner is selected
+              <div className="relative">
+                <select
+                  value={dealOwner}
+                  onChange={(e) => {
+                    setDealOwner(e.target.value)
+                    if (e.target.value) {
+                      setHasWarning(false)
+                    }
+                  }}
+                  disabled={loadingUsers}
+                  className={`w-full pl-10 pr-10 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer ${
+                    !dealOwner ? 'border-error' : 'border-neutral-300'
+                  }`}
+                  style={{
+                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                    backgroundPosition: 'right 0.5rem center',
+                    backgroundRepeat: 'no-repeat',
+                    backgroundSize: '1.2em 1.2em'
+                  }}
+                >
+                  <option value="">Select an owner...</option>
+                  {assignableUsers.map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                  <i className="fas fa-user text-neutral-400"></i>
+                </div>
+              </div>
+            )}
             {!dealOwner && (
               <p className="mt-1 text-xs text-error">Please select an owner for the deal</p>
             )}

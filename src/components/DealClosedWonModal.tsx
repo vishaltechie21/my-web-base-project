@@ -32,7 +32,13 @@ export default function DealClosedWonModal({
       await Swal.fire({
         title: 'Invalid Amount!',
         text: 'Please enter a valid amount greater than 0.',
-        icon: 'warning'
+        icon: 'warning',
+        didOpen: () => {
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10000'
+          }
+        }
       })
       return
     }
@@ -50,22 +56,44 @@ export default function DealClosedWonModal({
 
       if (error) throw error
 
-      await Swal.fire({
-        title: 'Success!',
-        text: 'Deal marked as Closed Won with amount saved.',
-        icon: 'success',
-        timer: 2000,
-        showConfirmButton: false
-      })
-
-      onSuccess()
+      // Close modal first, then show success message
       onClose()
+      onSuccess()
+
+      // Use setTimeout to ensure modal is fully closed and removed from DOM before showing SweetAlert
+      setTimeout(async () => {
+        await Swal.fire({
+          title: 'Success!',
+          text: 'Deal marked as Closed Won with amount saved.',
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false,
+          didOpen: () => {
+            // Ensure SweetAlert appears above everything
+            const container = document.querySelector('.swal2-container') as HTMLElement
+            if (container) {
+              container.style.zIndex = '10001'
+            }
+            // Also set backdrop z-index higher
+            const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement
+            if (backdrop) {
+              backdrop.style.zIndex = '10000'
+            }
+          }
+        })
+      }, 300)
     } catch (error) {
       console.error('Error updating deal:', error)
       await Swal.fire({
         title: 'Error!',
         text: 'Failed to update deal. Please try again.',
-        icon: 'error'
+        icon: 'error',
+        didOpen: () => {
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10000'
+          }
+        }
       })
     } finally {
       setIsSaving(false)

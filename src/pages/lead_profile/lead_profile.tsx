@@ -500,7 +500,6 @@ export default function LeadProfile() {
                                 <option value="Not Contacted">Not Contacted</option>
                                 <option value="Attempted to Contact">Attempted to Contact</option>
                                 <option value="Contacted">Contacted</option>
-                                <option value="Qualified">Qualified</option>
                                 <option value="Unqualified">Unqualified</option>
                                 <option value="Junk Lead">Junk Lead</option>
                                 <option value="Lost Lead">Lost Lead</option>
@@ -1401,7 +1400,6 @@ export default function LeadProfile() {
                                             <option value="Not Contacted">Not Contacted</option>
                                             <option value="Attempted to Contact">Attempted to Contact</option>
                                             <option value="Contacted">Contacted</option>
-                                            <option value="Qualified">Qualified</option>
                                             <option value="Unqualified">Unqualified</option>
                                             <option value="Junk Lead">Junk Lead</option>
                                             <option value="Lost Lead">Lost Lead</option>

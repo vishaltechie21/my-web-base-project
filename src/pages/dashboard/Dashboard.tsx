@@ -1016,7 +1016,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           />
           <StatCard
             title="Deals"
-            value={(recentLeads?.filter((lead: any) => lead.status === 'Qualified').length || 0).toLocaleString()}
+            value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
             onClick={() => navigate('/deals')}
           />
