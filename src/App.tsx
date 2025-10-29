@@ -172,6 +172,11 @@ export default function App() {
                     <Activities />
                   </RoleGuard>
                 } />
+                <Route path="/activities/closed" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
+                  </RoleGuard>
+                } />
                 <Route path="/manager/my-team" element={
                   <RoleGuard allowedRoles={['manager']}>
                     <MyTeam />

@@ -1,24 +1,45 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState, useMemo } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { TaskService } from '../../services/taskService'
 import TaskDetailsModal from '../../components/TaskDetailsModal'
-import type { TaskWithDetails, TaskType } from '../../types/timeline'
+import type { TaskWithDetails, TaskType, TaskStatus, TaskPriority } from '../../types/timeline'
+
+interface TaskFilters {
+  dateRange: {
+    start: string
+    end: string
+  }
+  priority: 'all' | TaskPriority
+}
 
 export default function Activities() {
   const { data: user } = useProfile()
   const navigate = useNavigate()
+  const location = useLocation()
   const [tasks, setTasks] = useState<TaskWithDetails[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<string>('all')
   const [showTaskDetailsModal, setShowTaskDetailsModal] = useState(false)
   const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
+  const [taskFilters, setTaskFilters] = useState<TaskFilters>({
+    dateRange: {
+      start: '',
+      end: ''
+    },
+    priority: 'all'
+  })
+
+  // Determine task status based on route
+  const isClosedTasksPage = location.pathname === '/activities/closed'
+  const taskStatus: TaskStatus = isClosedTasksPage ? 'closed' : 'open'
 
   useEffect(() => {
     if (user) {
       loadTasks()
     }
-  }, [user, filter])
+  }, [user, filter, taskStatus])
 
   const loadTasks = async () => {
     if (!user) return
@@ -36,7 +57,7 @@ export default function Activities() {
         user.id,
         user.role,
         user.organization_id || user.id,
-        undefined, // no status filter - show all tasks
+        taskStatus, // Filter by open or closed based on route
         taskType
       )
 
@@ -57,6 +78,65 @@ export default function Activities() {
     loadTasks()
     setShowTaskDetailsModal(false)
   }
+
+  // Filter tasks based on date range and priority
+  const filteredTasks = useMemo(() => {
+    let result = [...tasks]
+
+    // Filter by priority
+    if (taskFilters.priority !== 'all') {
+      result = result.filter(task => 
+        task.task_metadata.task_priority === taskFilters.priority
+      )
+    }
+
+    // Filter by date range (using created_at)
+    if (taskFilters.dateRange.start) {
+      const startDate = new Date(taskFilters.dateRange.start)
+      startDate.setHours(0, 0, 0, 0)
+      result = result.filter(task => {
+        const taskDate = new Date(task.created_at)
+        taskDate.setHours(0, 0, 0, 0)
+        return taskDate >= startDate
+      })
+    }
+
+    if (taskFilters.dateRange.end) {
+      const endDate = new Date(taskFilters.dateRange.end)
+      endDate.setHours(23, 59, 59, 999)
+      result = result.filter(task => {
+        const taskDate = new Date(task.created_at)
+        return taskDate <= endDate
+      })
+    }
+
+    return result
+  }, [tasks, taskFilters])
+
+  const handleFilterChange = (key: keyof TaskFilters, value: any) => {
+    setTaskFilters(prev => ({
+      ...prev,
+      [key]: value
+    }))
+  }
+
+  const clearFilters = () => {
+    setTaskFilters({
+      dateRange: {
+        start: '',
+        end: ''
+      },
+      priority: 'all'
+    })
+  }
+
+  const activeFiltersCount = useMemo(() => {
+    let count = 0
+    if (taskFilters.dateRange.start) count++
+    if (taskFilters.dateRange.end) count++
+    if (taskFilters.priority !== 'all') count++
+    return count
+  }, [taskFilters])
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
@@ -145,139 +225,294 @@ export default function Activities() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
-        <div className="p-6 border-b border-neutral-200">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
-                <i className="fas fa-tasks text-white text-xl"></i>
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-neutral-900">Tasks</h1>
-                <p className="text-neutral-600 mt-1">All task activities and management</p>
+    <div className="flex h-screen overflow-hidden">
+      {/* Filter Sidebar */}
+      {showFilters && (
+        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg bg-white">
+          <div className="h-full flex flex-col">
+            {/* Header */}
+            <div className="p-4 border-b border-neutral-200">
+              <h2 className="text-lg font-bold text-neutral-800 flex items-center mb-3">
+                <i className="fas fa-filter text-primary mr-2"></i>
+                Filter Tasks
+              </h2>
+
+              {/* Search Box */}
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <i className="fas fa-search text-neutral-400 text-sm"></i>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search filters..."
+                  className="w-full pl-9 pr-4 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                />
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Filter Tabs */}
-        <div className="px-6 py-4 border-b border-neutral-200">
-          <div className="flex gap-2 overflow-x-auto">
-            {[
-              { key: 'all', label: 'All Tasks', icon: 'fas fa-tasks' },
-              { key: 'calls', label: 'Calls', icon: 'fas fa-phone' },
-              { key: 'emails', label: 'Emails', icon: 'fas fa-envelope' },
-              { key: 'meetings', label: 'Meetings', icon: 'fas fa-calendar-alt' }
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setFilter(tab.key)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
-                  filter === tab.key
-                    ? 'bg-primary text-white'
-                    : 'text-neutral-600 hover:bg-neutral-100'
-                }`}
-              >
-                <i className={tab.icon}></i>
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Tasks List */}
-        <div className="p-6">
-          {tasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
-                <i className="fas fa-tasks text-neutral-400 text-2xl"></i>
-              </div>
-              <h3 className="text-lg font-semibold text-neutral-900 mb-2">No tasks found</h3>
-              <p className="text-neutral-600">
-                {filter === 'all' 
-                  ? 'Tasks will appear here once they are created.' 
-                  : `No ${filter} tasks found. Try selecting a different filter.`
-                }
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {tasks.map((task) => (
-                <div
-                  key={task.id}
-                  className={`p-4 border-l-4 bg-neutral-50 rounded-r-lg hover:bg-neutral-100 transition-colors cursor-pointer ${getTaskTypeColor(task.task_metadata.task_type).split(' ').pop()}`}
-                  onClick={() => handleTaskClick(task)}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-start gap-3 flex-1">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
-                        <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-sm`}></i>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-2">
-                          <h4 className="font-semibold text-neutral-900 truncate">
-                            {task.task_metadata.task_subject}
-                          </h4>
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
-                            {task.task_metadata.task_priority.toUpperCase()}
-                          </span>
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(task.task_metadata.task_status)}`}>
-                            {task.task_metadata.task_status.toUpperCase()}
-                          </span>
-                        </div>
-                        
-                        {task.description && (
-                          <p className="text-sm text-neutral-600 mb-2 line-clamp-2">
-                            {task.description}
-                          </p>
-                        )}
-
-                        {/* Meeting Details */}
-                        {task.task_metadata.task_type === 'meeting' && task.task_metadata.meeting_date && (
-                          <div className="flex items-center gap-2 text-sm text-green-600 mb-2">
-                            <i className="fas fa-calendar text-xs"></i>
-                            <span>
-                              {new Date(task.task_metadata.meeting_date).toLocaleDateString()}
-                              {task.task_metadata.meeting_time && ` at ${task.task_metadata.meeting_time}`}
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Due Date */}
-                        {task.task_metadata.due_date && (
-                          <div className="flex items-center gap-2 text-sm text-orange-600 mb-2">
-                            <i className="fas fa-clock text-xs"></i>
-                            <span>Due: {new Date(task.task_metadata.due_date).toLocaleDateString()}</span>
-                          </div>
-                        )}
-
-                        <div className="flex items-center gap-4 text-xs text-neutral-500">
-                          {task.lead_name && (
-                            <span className="flex items-center gap-1">
-                              <i className="fas fa-user"></i>
-                              {task.lead_name}
-                            </span>
-                          )}
-                          <span className="flex items-center gap-1">
-                            <i className="fas fa-user-tie"></i>
-                            {task.creator_name} ({task.creator_role.charAt(0).toUpperCase() + task.creator_role.slice(1)})
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <i className="fas fa-clock"></i>
-                            {formatDate(task.created_at)}
-                          </span>
-                        </div>
-                      </div>
+            {/* Scrollable Filter Content */}
+            <div className="flex-1 overflow-y-auto p-4">
+              {/* Date Range Filter */}
+              <div className="mb-6">
+                <label className="flex items-center mb-3 pb-2 border-b border-neutral-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={taskFilters.dateRange.start !== '' || taskFilters.dateRange.end !== ''}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        // When checked, show inputs with today's date as default
+                        const today = new Date().toISOString().split('T')[0]
+                        handleFilterChange('dateRange', { start: today, end: '' })
+                      } else {
+                        handleFilterChange('dateRange', { start: '', end: '' })
+                      }
+                    }}
+                    className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+                  />
+                  <span className="ml-3 text-sm font-medium text-neutral-700">Date Range</span>
+                </label>
+                {(taskFilters.dateRange.start !== '' || taskFilters.dateRange.end !== '') && (
+                  <div className="mt-3 space-y-2">
+                    <div>
+                      <label className="block text-xs text-neutral-600 mb-1">Start Date</label>
+                      <input
+                        type="date"
+                        value={taskFilters.dateRange.start}
+                        onChange={(e) => handleFilterChange('dateRange', { ...taskFilters.dateRange, start: e.target.value })}
+                        className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
                     </div>
-                    <div className="ml-4">
-                      <i className="fas fa-chevron-right text-neutral-400"></i>
+                    <div>
+                      <label className="block text-xs text-neutral-600 mb-1">End Date</label>
+                      <input
+                        type="date"
+                        value={taskFilters.dateRange.end}
+                        onChange={(e) => handleFilterChange('dateRange', { ...taskFilters.dateRange, end: e.target.value })}
+                        className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
                     </div>
                   </div>
+                )}
+              </div>
+
+              {/* Priority Filter */}
+              <div>
+                <label className="flex items-center mb-3 pb-2 border-b border-neutral-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={taskFilters.priority !== 'all'}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        // When checked, set default to 'normal'
+                        handleFilterChange('priority', 'normal')
+                      } else {
+                        handleFilterChange('priority', 'all')
+                      }
+                    }}
+                    className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+                  />
+                  <span className="ml-3 text-sm font-medium text-neutral-700">Priority</span>
+                </label>
+                {taskFilters.priority !== 'all' && (
+                  <div className="mt-3">
+                    <select
+                      value={taskFilters.priority}
+                      onChange={(e) => handleFilterChange('priority', e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                      <option value="low">Low</option>
+                      <option value="normal">Normal</option>
+                      <option value="high">High</option>
+                      <option value="urgent">Urgent</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Clear Filters Button */}
+              {activeFiltersCount > 0 && (
+                <div className="mt-6 pt-4 border-t border-neutral-200">
+                  <button
+                    onClick={clearFilters}
+                    className="w-full px-4 py-2 text-sm font-medium text-primary border border-primary rounded-lg hover:bg-primary/10 transition-colors"
+                  >
+                    <i className="fas fa-times-circle mr-2"></i>
+                    Clear All Filters
+                  </button>
                 </div>
-              ))}
+              )}
             </div>
-          )}
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-7xl p-6">
+          <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
+            <div className="p-6 border-b border-neutral-200">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
+                    <i className="fas fa-tasks text-white text-xl"></i>
+                  </div>
+                  <div>
+                    <h1 className="text-2xl font-bold text-neutral-900">
+                      {isClosedTasksPage ? 'Closed Tasks' : 'Open Tasks'}
+                    </h1>
+                    <p className="text-neutral-600 mt-1">
+                      {isClosedTasksPage 
+                        ? 'View and manage completed tasks' 
+                        : 'View and manage open task activities'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setShowFilters(!showFilters)}
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
+                      showFilters
+                        ? 'bg-primary text-white shadow-lg'
+                        : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                    }`}
+                  >
+                    <i className={`fas fa-filter mr-2 ${showFilters ? 'text-white' : 'text-primary'}`}></i>
+                    {showFilters ? 'Hide' : 'Show'} Filters
+                    {activeFiltersCount > 0 && (
+                      <span className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${
+                        showFilters ? 'bg-white text-primary' : 'bg-primary text-white'
+                      }`}>
+                        {activeFiltersCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter Tabs */}
+            <div className="px-6 py-4 border-b border-neutral-200">
+              <div className="flex gap-2 overflow-x-auto">
+                {[
+                  { key: 'all', label: 'All Tasks', icon: 'fas fa-tasks' },
+                  { key: 'calls', label: 'Calls', icon: 'fas fa-phone' },
+                  { key: 'emails', label: 'Emails', icon: 'fas fa-envelope' },
+                  { key: 'meetings', label: 'Meetings', icon: 'fas fa-calendar-alt' }
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setFilter(tab.key)}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
+                      filter === tab.key
+                        ? 'bg-primary text-white'
+                        : 'text-neutral-600 hover:bg-neutral-100'
+                    }`}
+                  >
+                    <i className={tab.icon}></i>
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Tasks List */}
+            <div className="p-6">
+              {filteredTasks.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
+                    <i className="fas fa-tasks text-neutral-400 text-2xl"></i>
+                  </div>
+                  <h3 className="text-lg font-semibold text-neutral-900 mb-2">No tasks found</h3>
+                  <p className="text-neutral-600">
+                    {tasks.length === 0
+                      ? 'Tasks will appear here once they are created.'
+                      : activeFiltersCount > 0
+                        ? 'No tasks match the selected filters. Try adjusting your filter criteria.'
+                        : filter === 'all' 
+                          ? 'Tasks will appear here once they are created.' 
+                          : `No ${filter} tasks found. Try selecting a different filter.`
+                    }
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredTasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className={`p-4 border-l-4 bg-neutral-50 rounded-r-lg hover:bg-neutral-100 transition-colors cursor-pointer ${getTaskTypeColor(task.task_metadata.task_type).split(' ').pop()}`}
+                      onClick={() => handleTaskClick(task)}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-start gap-3 flex-1">
+                          <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
+                            <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-sm`}></i>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-2">
+                              <h4 className="font-semibold text-neutral-900 truncate">
+                                {task.task_metadata.task_subject}
+                              </h4>
+                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
+                                {task.task_metadata.task_priority.toUpperCase()}
+                              </span>
+                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(task.task_metadata.task_status)}`}>
+                                {task.task_metadata.task_status.toUpperCase()}
+                              </span>
+                            </div>
+                            
+                            {task.description && (
+                              <p className="text-sm text-neutral-600 mb-2 line-clamp-2">
+                                {task.description}
+                              </p>
+                            )}
+
+                            {/* Meeting Details */}
+                            {task.task_metadata.task_type === 'meeting' && task.task_metadata.meeting_date && (
+                              <div className="flex items-center gap-2 text-sm text-green-600 mb-2">
+                                <i className="fas fa-calendar text-xs"></i>
+                                <span>
+                                  {new Date(task.task_metadata.meeting_date).toLocaleDateString()}
+                                  {task.task_metadata.meeting_time && ` at ${task.task_metadata.meeting_time}`}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Due Date */}
+                            {task.task_metadata.due_date && (
+                              <div className="flex items-center gap-2 text-sm text-orange-600 mb-2">
+                                <i className="fas fa-clock text-xs"></i>
+                                <span>Due: {new Date(task.task_metadata.due_date).toLocaleDateString()}</span>
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-4 text-xs text-neutral-500">
+                              {task.lead_name && (
+                                <span className="flex items-center gap-1">
+                                  <i className="fas fa-user"></i>
+                                  {task.lead_name}
+                                </span>
+                              )}
+                              <span className="flex items-center gap-1">
+                                <i className="fas fa-user-tie"></i>
+                                {task.creator_name} ({task.creator_role.charAt(0).toUpperCase() + task.creator_role.slice(1)})
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <i className="fas fa-clock"></i>
+                                {formatDate(task.created_at)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="ml-4">
+                          <i className="fas fa-chevron-right text-neutral-400"></i>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 

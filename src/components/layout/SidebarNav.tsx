@@ -127,7 +127,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && tasksOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="All Tasks" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/activities/closed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>
