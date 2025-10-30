@@ -949,7 +949,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Company Information - Show if there's company data OR if editing */}
-                    {(isEditing || lead.company || lead.industry || lead.website || lead.web_page) && (
+                    {(isEditing || lead.company || lead.industry) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-building mr-3 text-primary"></i>
@@ -960,8 +960,6 @@ export default function LeadProfile() {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {renderEditableField('Company', lead.company, 'company')}
                                     {renderEditableField('Industry', lead.industry, 'industry')}
-                                    {renderEditableField('Website', lead.website, 'website', 'text')}
-                                    {renderEditableField('Web Page', lead.web_page, 'web_page', 'text')}
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1000,52 +998,6 @@ export default function LeadProfile() {
                                                     {lead.industry}
                                                 </p>
                                             </Tooltip>
-                                        </div>
-                                    )}
-
-                                    {/* Website Card */}
-                                    {lead.website && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-globe text-success mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Website</h3>
-                                            </div>
-                                            <div className="w-full overflow-hidden">
-                                                <p className="text-lg font-semibold truncate">
-                                                    <a 
-                                                        href={lead.website.startsWith('http://') || lead.website.startsWith('https://') ? lead.website : `https://${lead.website}`} 
-                                                        target="_blank" 
-                                                        rel="noopener noreferrer" 
-                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
-                                                        title={lead.website}
-                                                    >
-                                                        {lead.website}
-                                                    </a>
-                                                </p>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Web Page Card */}
-                                    {lead.web_page && (
-                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-link text-warning mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
-                                            </div>
-                                            <div className="w-full overflow-hidden">
-                                                <p className="text-lg font-semibold truncate">
-                                                    <a 
-                                                        href={lead.web_page.startsWith('http://') || lead.web_page.startsWith('https://') ? lead.web_page : `https://${lead.web_page}`} 
-                                                        target="_blank" 
-                                                        rel="noopener noreferrer" 
-                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
-                                                        title={lead.web_page}
-                                                    >
-                                                        {lead.web_page}
-                                                    </a>
-                                                </p>
-                                            </div>
                                         </div>
                                     )}
                                 </div>
@@ -1344,7 +1296,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Lead Details - Show if there's lead details data OR if editing */}
-                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.status || lead.private !== null) && (
+                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.status || lead.private !== null || lead.website || lead.web_page) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-info-circle mr-3 text-primary"></i>
@@ -1410,6 +1362,12 @@ export default function LeadProfile() {
                                             <option value="false">Public</option>
                                             <option value="true">Private</option>
                                         </select>
+                                    </div>
+
+                                    {/* Website / Web Page */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        {renderEditableField('Website', lead.website, 'website', 'text')}
+                                        {renderEditableField('Web Page', lead.web_page, 'web_page', 'text')}
                                     </div>
                                 </div>
                             ) : (
@@ -1482,6 +1440,82 @@ export default function LeadProfile() {
                                             </p>
                                         </div>
                                     )}
+
+                                    {/* Website Card */}
+                                    {lead.website && (
+                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-globe text-success mr-2"></i>
+                                                <h3 className="text-sm font-medium text-neutral-600">Website</h3>
+                                            </div>
+                                            <div className="w-full overflow-hidden">
+                                                <p className="text-lg font-semibold truncate">
+                                                    <a 
+                                                        href={lead.website.startsWith('http://') || lead.website.startsWith('https://') ? lead.website : `https://${lead.website}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
+                                                        title={lead.website}
+                                                    >
+                                                        {lead.website}
+                                                    </a>
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Web Page Card */}
+                                    {lead.web_page && (
+                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-link text-warning mr-2"></i>
+                                                <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
+                                            </div>
+                                            <div className="w-full overflow-hidden">
+                                                <p className="text-lg font-semibold truncate">
+                                                    <a 
+                                                        href={lead.web_page.startsWith('http://') || lead.web_page.startsWith('https://') ? lead.web_page : `https://${lead.web_page}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
+                                                        title={lead.web_page}
+                                                    >
+                                                        {lead.web_page}
+                                                    </a>
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Description - Message field in its own section */}
+                    {(isEditing || lead.message) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-align-left mr-3 text-primary"></i>
+                                Description
+                            </h2>
+                            {isEditing ? (
+                                <div>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Message</label>
+                                    <textarea
+                                        value={(formData.message as string) || lead.message || ''}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
+                                    />
+                                </div>
+                            ) : (
+                                <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                    <div className="flex items-center mb-2">
+                                        <i className="fas fa-comment-dots text-info mr-2"></i>
+                                        <h3 className="text-sm font-medium text-neutral-600">Message</h3>
+                                    </div>
+                                    <p className="text-lg font-semibold text-neutral-900 whitespace-pre-line">
+                                        {lead.message}
+                                    </p>
                                 </div>
                             )}
                         </div>
