@@ -208,6 +208,8 @@ export default function LeadProfile() {
         } else {
             // Enter edit mode
             setIsEditing(true)
+            // Ensure Timeline is disabled while editing
+            setActiveTab('overview')
         }
     }
 
@@ -366,6 +368,16 @@ export default function LeadProfile() {
         )
     }
 
+    // Compute how many view-mode cards are visible in Lead Details to adjust grid columns
+    const leadDetailsVisibleCount = [
+        lead.lead_source,
+        lead.form_name,
+        lead.priority,
+        (lead.private !== null ? 'visible' : ''),
+        lead.website,
+        lead.web_page,
+    ].filter(Boolean).length
+
     return (
         <div className="mx-auto w-full max-w-7xl">
             {/* Header */}
@@ -448,6 +460,16 @@ export default function LeadProfile() {
                                 className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
                                 <i className="fas fa-exchange-alt"></i>
                                 Convert to Deal
+                            </button>
+                        )}
+
+                        {/* Edit button placed after Convert to Deal */}
+                        {!isEditing && (
+                            <button
+                                onClick={handleEditLead}
+                                className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
+                                <i className="fas fa-edit"></i>
+                                Edit
                             </button>
                         )}
                         <div className="relative inline-block">
@@ -632,12 +654,16 @@ export default function LeadProfile() {
                             Overview
                         </button>
                         <button
-                            onClick={() => setActiveTab('timeline')}
+                            onClick={() => { if (!isEditing) setActiveTab('timeline') }}
+                            disabled={isEditing}
                             className={`py-2 px-1 border-b-2 font-medium text-sm ${
                                 activeTab === 'timeline'
                                     ? 'border-primary text-primary'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                                    : isEditing
+                                        ? 'border-transparent text-neutral-400 cursor-not-allowed'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                             }`}
+                            title={isEditing ? 'Timeline is disabled while editing' : 'View timeline'}
                         >
                             <i className="fas fa-history mr-2"></i>
                             Timeline
@@ -695,12 +721,7 @@ export default function LeadProfile() {
                                         </span>
                                     )}
                                 </button>
-                                <button
-                                    onClick={handleEditLead}
-                                    className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
-                                    <i className="fas fa-edit"></i>
-                                    Edit
-                                </button>
+                                {/* Edit moved to top action row */}
                             </>
                         )}
                     </div>
@@ -944,6 +965,29 @@ export default function LeadProfile() {
                                         </div>
                                     )}
                                 </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Message - standalone container directly after Address Information */}
+                    {(isEditing || lead.message) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-comment-dots mr-3 text-primary"></i>
+                                Message
+                            </h2>
+                            {isEditing ? (
+                                <div>
+                                    <textarea
+                                        value={(formData.message as string) || lead.message || ''}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
+                                    />
+                                </div>
+                            ) : (
+                                <p className="text-lg font-semibold text-neutral-900 whitespace-pre-line">
+                                    {lead.message}
+                                </p>
                             )}
                         </div>
                     )}
@@ -1296,7 +1340,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Lead Details - Show if there's lead details data OR if editing */}
-                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.status || lead.private !== null || lead.website || lead.web_page) && (
+                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.private !== null || lead.website || lead.web_page) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-info-circle mr-3 text-primary"></i>
@@ -1319,6 +1363,22 @@ export default function LeadProfile() {
                                         </div>
                                     </div>
 
+                                    {/* Form Name - Read-only field */}
+                                    {lead.form_name && (
+                                        <div>
+                                            <label className="block text-sm font-medium text-neutral-600 mb-1">Form Name</label>
+                                            <div className="flex items-center">
+                                                <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
+                                                    {lead.form_name}
+                                                </span>
+                                                <span className="ml-2 text-xs text-neutral-500 flex items-center">
+                                                    <i className="fas fa-lock mr-1"></i>
+                                                    Read-only
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {/* Priority - Special handling for dropdown */}
                                     <div>
                                         <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
@@ -1334,22 +1394,7 @@ export default function LeadProfile() {
                                     </div>
 
 
-                                    {/* Status - Special handling for dropdown */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
-                                        <select
-                                            value={formData.status || 'Not Contacted'}
-                                            onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                        >
-                                            <option value="Not Contacted">Not Contacted</option>
-                                            <option value="Attempted to Contact">Attempted to Contact</option>
-                                            <option value="Contacted">Contacted</option>
-                                            <option value="Unqualified">Unqualified</option>
-                                            <option value="Junk Lead">Junk Lead</option>
-                                            <option value="Lost Lead">Lost Lead</option>
-                                        </select>
-                                    </div>
+                                    
 
                                     {/* Private - Special handling for boolean */}
                                     <div>
@@ -1371,7 +1416,7 @@ export default function LeadProfile() {
                                     </div>
                                 </div>
                             ) : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className={`grid grid-cols-1 ${leadDetailsVisibleCount > 1 ? 'md:grid-cols-2' : ''} gap-4`}>
                                     {/* Lead Source Card */}
                                     {lead.lead_source && (
                                         <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
@@ -1386,6 +1431,25 @@ export default function LeadProfile() {
                                             >
                                                 <p className="text-lg font-semibold text-neutral-900 select-none">
                                                     {lead.lead_source}
+                                                </p>
+                                            </Tooltip>
+                                        </div>
+                                    )}
+
+                                    {/* Form Name Card */}
+                                    {lead.form_name && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-list-alt text-info mr-2"></i>
+                                                <h3 className="text-sm font-medium text-neutral-600">Form Name</h3>
+                                            </div>
+                                            <Tooltip 
+                                                content={lead.form_name}
+                                                className="w-full"
+                                                maxLength={30}
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 select-none">
+                                                    {lead.form_name}
                                                 </p>
                                             </Tooltip>
                                         </div>
@@ -1411,20 +1475,7 @@ export default function LeadProfile() {
 
                                    
 
-                                    {/* Status Card */}
-                                    {lead.status && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className={`fas ${getStatusIcon(lead.status)} text-info mr-2`}></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Status</h3>
-                                            </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${getStatusColor(lead.status)}`}>
-                                                    {lead.status}
-                                                </span>
-                                            </p>
-                                        </div>
-                                    )}
+                                    
 
                                     {/* Private Card */}
                                     {lead.private !== null && (
@@ -1491,35 +1542,6 @@ export default function LeadProfile() {
                         </div>
                     )}
 
-                    {/* Description - Message field in its own section */}
-                    {(isEditing || lead.message) && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                                <i className="fas fa-align-left mr-3 text-primary"></i>
-                                Description
-                            </h2>
-                            {isEditing ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Message</label>
-                                    <textarea
-                                        value={(formData.message as string) || lead.message || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
-                                    />
-                                </div>
-                            ) : (
-                                <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                    <div className="flex items-center mb-2">
-                                        <i className="fas fa-comment-dots text-info mr-2"></i>
-                                        <h3 className="text-sm font-medium text-neutral-600">Message</h3>
-                                    </div>
-                                    <p className="text-lg font-semibold text-neutral-900 whitespace-pre-line">
-                                        {lead.message}
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                    )}
 
                     {/* Site Visit - Only show if there's site visit data */}
                     {(lead.date || lead.time || lead.number_of_visitor) && (
