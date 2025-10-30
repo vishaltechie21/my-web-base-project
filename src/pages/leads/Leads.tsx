@@ -1361,7 +1361,7 @@ export default function Leads() {
                   </div>
 
                   {/* Pagination Controls */}
-                  {totalPages > 1 && (
+                  {totalItems > 0 && (
                     <div className="px-6 py-4 border-t border-neutral-200 bg-white">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">

@@ -164,6 +164,9 @@ export default function CreateTaskModal({
 
       await TaskService.createTask(taskData)
       onTaskCreated()
+      if (asPage) {
+        navigate(`/leads/profile/${leadId}`)
+      }
       onClose()
     } catch (error) {
       console.error('Error creating task:', error)

@@ -131,11 +131,21 @@ export default function LeadProfile() {
     }
 
     const handleOpenTasks = () => {
+        if (lead?.id) {
+            try { sessionStorage.setItem('activitiesLeadId', lead.id) } catch {}
+            navigate(`/activities?leadId=${lead.id}`)
+            return
+        }
         setTaskListStatus('open')
         setShowTaskListModal(true)
     }
 
     const handleClosedTasks = () => {
+        if (lead?.id) {
+            try { sessionStorage.setItem('activitiesLeadId', lead.id) } catch {}
+            navigate(`/activities/closed?leadId=${lead.id}`)
+            return
+        }
         setTaskListStatus('closed')
         setShowTaskListModal(true)
     }

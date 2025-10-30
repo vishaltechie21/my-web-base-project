@@ -65,6 +65,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const isManagerLevel = profile?.role === 'manager' || profile?.role === 'organization'
   const isAgentLevel = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'organization'
   
+  // Ensure Activities opened from sidebar show all tasks
+  const handleOpenActivities = () => {
+    try { sessionStorage.removeItem('activitiesLeadId') } catch {}
+    onNavigate?.()
+  }
+  const handleOpenClosedActivities = () => {
+    try { sessionStorage.removeItem('activitiesLeadId') } catch {}
+    onNavigate?.()
+  }
+  
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col">
       {/* Dashboard - Always visible */}
@@ -144,8 +154,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && tasksOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/activities/closed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} />
+              <NavItem to="/activities/closed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} />
             </div>
           )}
         </div>

@@ -48,7 +48,28 @@ export default function Activities() {
   
   // Check if we're creating a new task
   const isCreateTaskPage = location.pathname === '/activities/new' || location.pathname.startsWith('/activities/new/')
-  const leadId = searchParams.get('leadId') || ''
+  const searchLeadId = searchParams.get('leadId') || ''
+  const storedLeadId = useMemo(() => {
+    if (searchLeadId) return ''
+    try { return sessionStorage.getItem('activitiesLeadId') || '' } catch { return '' }
+  }, [searchLeadId])
+  const leadId = searchLeadId || storedLeadId
+
+  // Simple header back handler: go to lead profile when leadId is present; otherwise go back in history
+  const handleHeaderBack = () => {
+    if (leadId) {
+      navigate(`/leads/profile/${leadId}`)
+      return
+    }
+    navigate(-1)
+  }
+
+  // Persist leadId when present so sidebar navigation keeps filter
+  useEffect(() => {
+    if (searchLeadId) {
+      try { sessionStorage.setItem('activitiesLeadId', searchLeadId) } catch {}
+    }
+  }, [searchLeadId])
 
   useEffect(() => {
     if (user) {
@@ -58,7 +79,7 @@ export default function Activities() {
         loadTasks()
       }
     }
-  }, [user, filter, taskStatus, taskId, isCreateTaskPage])
+  }, [user, filter, taskStatus, taskId, isCreateTaskPage, leadId])
   
   // Load single task for detail view
   const loadTask = async (id: string) => {
@@ -101,13 +122,16 @@ export default function Activities() {
       else if (filter === 'emails') taskType = 'email'
       else if (filter === 'meetings') taskType = 'meeting'
 
-      const taskData = await TaskService.getTasksForUser(
-        user.id,
-        user.role,
-        user.organization_id || user.id,
-        taskStatus, // Filter by open or closed based on route
-        taskType
-      )
+      // If a leadId is provided in the query, filter tasks for that lead
+      const taskData = leadId
+        ? await TaskService.getTasksForLead(leadId, taskStatus, taskType)
+        : await TaskService.getTasksForUser(
+            user.id,
+            user.role,
+            user.organization_id || user.id,
+            taskStatus, // Filter by open or closed based on route
+            taskType
+          )
 
       setTasks(taskData)
     } catch (error) {
@@ -118,7 +142,11 @@ export default function Activities() {
   }
 
   const handleTaskClick = (task: TaskWithDetails) => {
-    navigate(`/activities/${task.id}`)
+    if (leadId) {
+      navigate(`/activities/${task.id}?leadId=${leadId}`)
+    } else {
+      navigate(`/activities/${task.id}`)
+    }
   }
 
   const handleTaskUpdated = () => {
@@ -136,18 +164,22 @@ export default function Activities() {
     if (isCreateTaskPage) {
       // If there's a leadId, go back to lead profile, otherwise go to activities list
       if (leadId) {
-        navigate(`/leads/${leadId}`)
+        navigate(`/leads/profile/${leadId}`)
       } else {
         navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
       }
     } else {
-      navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+      if (leadId) {
+        navigate((location.pathname.includes('/closed') ? '/activities/closed' : '/activities') + `?leadId=${leadId}`)
+      } else {
+        navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+      }
     }
   }
   
   const handleTaskCreated = () => {
     if (leadId) {
-      navigate(`/leads/${leadId}`)
+      navigate(`/leads/profile/${leadId}`)
     } else {
       navigate('/activities')
       loadTasks()
@@ -354,6 +386,7 @@ export default function Activities() {
           onTaskUpdated={handleTaskUpdated}
           task={selectedTask}
           asPage={true}
+          showBackButton={!!leadId}
         />
       </div>
     )
@@ -503,6 +536,14 @@ export default function Activities() {
             <div className="p-6 border-b border-neutral-200">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
+                  {leadId && (
+                    <button
+                      onClick={handleHeaderBack}
+                      className="mr-1 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
+                    >
+                      <i className="fas fa-arrow-left text-xl"></i>
+                    </button>
+                  )}
                   <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
                     <i className="fas fa-tasks text-white text-xl"></i>
                   </div>

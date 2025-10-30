@@ -29,6 +29,8 @@ interface CallFilters {
 interface CallStats {
   totalCalls: number;
   availableAgents: number;
+  completedCalls: number;
+  missedCalls: number;
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
 }
@@ -61,6 +63,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [stats, setStats] = useState<CallStats>({
     totalCalls: 0,
     availableAgents: 0,
+    completedCalls: 0,
+    missedCalls: 0,
     callsByDay: {},
     callsByAgent: {}
   });
@@ -253,7 +257,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         `)
         .eq('organization_id', user?.organization_id || user?.id);
 
-      // Apply same filters as paginated query
+      // Apply same filters as paginated query EXCEPT callStatus
+      // We want stats to always show total counts regardless of status filter
       if (filters.dateRange.start) {
         statsQuery = statsQuery.gte('created_at', filters.dateRange.start);
       }
@@ -263,14 +268,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       if (filters.callType !== 'all') {
         statsQuery = statsQuery.eq('call_type', filters.callType);
       }
-      if (filters.callStatus !== 'all') {
-        if (filters.callStatus === 'completed') {
-          // Include both 'completed' and 'answered' status for completed filter
-          statsQuery = statsQuery.in('call_status', ['completed', 'answered']);
-        } else {
-          statsQuery = statsQuery.eq('call_status', filters.callStatus);
-        }
-      }
+      // NOTE: We intentionally don't apply callStatus filter to stats
+      // This ensures the cards always show total counts, not filtered counts
       if (filters.agentId) {
         statsQuery = statsQuery.eq('agent_id', filters.agentId);
       }
@@ -292,6 +291,17 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Calculate statistics from ALL calls
       const totalCalls = allCalls?.length || 0;
+
+      // Calculate completed and missed calls
+      let completedCalls = 0;
+      let missedCalls = 0;
+      allCalls?.forEach(call => {
+        if (call.call_status === 'completed' || call.call_status === 'answered') {
+          completedCalls++;
+        } else if (call.call_status === 'missed') {
+          missedCalls++;
+        }
+      });
 
       // Calculate calls by day
       const callsByDay: { [key: string]: number } = {};
@@ -320,6 +330,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       const newStats = {
         totalCalls,
         availableAgents: availableAgentsCount,
+        completedCalls,
+        missedCalls,
         callsByDay,
         callsByAgent
       };
@@ -654,7 +666,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       )}
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <div
           className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
           onClick={() => {
@@ -676,13 +688,49 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         <div
           className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
           onClick={() => {
+            // Navigate to completed calls page
+            navigate('/calls/completed');
+          }}
+        >
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
+              <i className="fas fa-check-circle text-xl text-success"></i>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-neutral-600">Completed Calls</p>
+              <p className="text-2xl font-bold text-neutral-900">{stats.completedCalls}</p>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
+          onClick={() => {
+            // Navigate to missed calls page
+            navigate('/calls/missed');
+          }}
+        >
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
+              <i className="fas fa-phone-slash text-xl text-error"></i>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
+              <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
+          onClick={() => {
             // Toggle showing available agents
             setShowAvailableAgents(!showAvailableAgents);
           }}
         >
           <div className="flex items-center">
-            <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-users text-xl text-success"></i>
+            <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
+              <i className="fas fa-users text-xl text-info"></i>
             </div>
             <div>
               <p className="text-sm font-medium text-neutral-600">Available Agents</p>
