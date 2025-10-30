@@ -176,37 +176,9 @@ export default function CreateTaskModal({
     }
   }
 
-  const handleBack = () => {
-    if (asPage) {
-      if (step === 'type') {
-        // Navigate to lead profile when on type selection screen
-        navigate(`/leads/profile/${leadId}`)
-      } else {
-        // Navigate back to type selection when on form screen
-        navigate(`/activities/new?leadId=${leadId}`)
-        // Reset form data when going back
-        setFormData({
-          task_subject: '',
-          description: '',
-          task_priority: 'normal',
-          meeting_date: '',
-          meeting_time: '',
-          due_date: ''
-        })
-      }
-    } else {
-      setStep('type')
-      setSelectedTaskType(null)
-      // Reset form data when going back
-      setFormData({
-        task_subject: '',
-        description: '',
-        task_priority: 'normal',
-        meeting_date: '',
-        meeting_time: '',
-        due_date: ''
-      })
-    }
+  // New unified back/cancel handler
+  const handleBackOrCancel = () => {
+    navigate(-1)
   }
 
   if (!isOpen) return null
@@ -219,7 +191,7 @@ export default function CreateTaskModal({
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <div className="flex items-center gap-3">
             <button
-              onClick={handleBack}
+              onClick={handleBackOrCancel}
               className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
             >
               <i className="fas fa-arrow-left text-xl"></i>
@@ -372,10 +344,10 @@ export default function CreateTaskModal({
                 <div className="flex gap-3 pt-4">
                   <button
                     type="button"
-                    onClick={onClose}
+                    onClick={handleBackOrCancel}
                     className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                   >
-                    {asPage ? 'Back' : 'Cancel'}
+                    Back
                   </button>
                   <button
                     type="submit"
@@ -408,7 +380,7 @@ export default function CreateTaskModal({
       {/* Background blur overlay */}
       <div 
         className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300" 
-        onClick={onClose}
+        onClick={handleBackOrCancel}
       />
       
       {/* Modal container */}
@@ -419,7 +391,7 @@ export default function CreateTaskModal({
             <div className="flex items-center gap-3">
               {step === 'form' && (
                 <button
-                  onClick={handleBack}
+                  onClick={handleBackOrCancel}
                   className="text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <i className="fas fa-arrow-left text-lg" />
@@ -435,7 +407,7 @@ export default function CreateTaskModal({
               </div>
             </div>
             <button
-              onClick={onClose}
+              onClick={handleBackOrCancel}
               className="text-gray-400 hover:text-gray-600 transition-colors"
             >
               <i className="fas fa-times text-xl" />
@@ -578,7 +550,7 @@ export default function CreateTaskModal({
                 <div className="flex gap-3 pt-4">
                   <button
                     type="button"
-                    onClick={onClose}
+                    onClick={handleBackOrCancel}
                     className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                   >
                     Cancel

@@ -55,12 +55,8 @@ export default function Activities() {
   }, [searchLeadId])
   const leadId = searchLeadId || storedLeadId
 
-  // Simple header back handler: go to lead profile when leadId is present; otherwise go back in history
-  const handleHeaderBack = () => {
-    if (leadId) {
-      navigate(`/leads/profile/${leadId}`)
-      return
-    }
+  // Unified back handler for task detail
+  const handleBack = () => {
     navigate(-1)
   }
 
@@ -382,11 +378,11 @@ export default function Activities() {
       <div className="mx-auto w-full max-w-7xl p-6">
         <TaskDetailsModal
           isOpen={true}
-          onClose={handleBackClick}
+          onClose={handleBack}
           onTaskUpdated={handleTaskUpdated}
           task={selectedTask}
           asPage={true}
-          showBackButton={!!leadId}
+          showBackButton={true}
         />
       </div>
     )
@@ -538,7 +534,7 @@ export default function Activities() {
                 <div className="flex items-center gap-3">
                   {leadId && (
                     <button
-                      onClick={handleHeaderBack}
+                      onClick={handleBackClick}
                       className="mr-1 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
                     >
                       <i className="fas fa-arrow-left text-xl"></i>
