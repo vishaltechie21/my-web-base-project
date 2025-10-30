@@ -48,6 +48,7 @@ function SectionHeader({ title, icon, isOpen, onClick, collapsed }: { title: str
 export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   // Section states for expanded navigation
   const [leadsOpen, setLeadsOpen] = useState(false)
+  const [dealsOpen, setDealsOpen] = useState(false)
   const [callsOpen, setCallsOpen] = useState(false)
   const [tasksOpen, setTasksOpen] = useState(false)
   const [integrationsOpen, setIntegrationsOpen] = useState(false)
@@ -63,6 +64,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const isOrgLevel = profile?.role === 'organization'
   const isManagerLevel = profile?.role === 'manager' || profile?.role === 'organization'
   const isAgentLevel = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'organization'
+  
+  // Ensure Activities opened from sidebar show all tasks
+  const handleOpenActivities = () => {
+    try { sessionStorage.removeItem('activitiesLeadId') } catch {}
+    onNavigate?.()
+  }
+  const handleOpenClosedActivities = () => {
+    try { sessionStorage.removeItem('activitiesLeadId') } catch {}
+    onNavigate?.()
+  }
   
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col">
@@ -91,6 +102,22 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {isOrgLevel && (
               <NavItem to="/leads/import" icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
             )}
+          </div>
+        )}
+      </div>
+
+      {/* Deals Management Section */}
+      <div>
+        <SectionHeader 
+          title="Deals Management" 
+          icon={<i className="fas fa-handshake"></i>} 
+          isOpen={dealsOpen} 
+          onClick={() => setDealsOpen(!dealsOpen)} 
+          collapsed={collapsed} 
+        />
+        {!collapsed && dealsOpen && (
+          <div className="mt-2 space-y-2 pl-6">
+            <NavItem to="/deals" icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />
           </div>
         )}
       </div>
@@ -127,7 +154,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && tasksOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="All Tasks" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} />
+              <NavItem to="/activities/closed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} />
             </div>
           )}
         </div>

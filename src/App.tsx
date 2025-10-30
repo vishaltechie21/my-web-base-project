@@ -10,6 +10,7 @@ import Dashboard from './pages/dashboard/Dashboard'
 import Leads from './pages/leads/Leads'
 import LeadProfile from './pages/lead_profile/lead_profile'
 import LeadWhatsapp from './pages/lead_profile/lead_whatsapp'
+import Deals from './pages/deals/Deals'
 import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
@@ -65,6 +66,7 @@ export default function App() {
                 <Route path="/leads/agent/:agentId" element={<Leads />} />
                 <Route path="/leads/profile/:id" element={<LeadProfile />} />
                 <Route path="/lead_whatsapp/:phoneNumber" element={<LeadWhatsapp />} />
+                <Route path="/deals" element={<Deals />} />
 
                 <Route path="/organizations" element={<Organizations />} />
                 <Route path="/organizations/new" element={<AddOrganization />} />
@@ -168,6 +170,26 @@ export default function App() {
                   </RoleGuard>
                 } />
                 <Route path="/activities" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
+                  </RoleGuard>
+                } />
+                <Route path="/activities/closed" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
+                  </RoleGuard>
+                } />
+                <Route path="/activities/:taskId" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
+                  </RoleGuard>
+                } />
+                <Route path="/activities/new" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
+                  </RoleGuard>
+                } />
+                <Route path="/activities/new/:taskType" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <Activities />
                   </RoleGuard>

@@ -453,15 +453,18 @@ export default function CompletedCalls() {
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>
                     </div>
-                    <div className="flex items-center space-x-2">
-                      <label className="text-sm font-medium text-neutral-700">Show:</label>
+                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                        <i className="fas fa-list-ul text-primary"></i>
+                        Show:
+                      </label>
                       <select
                         value={callLimit}
                         onChange={(e) => {
                           setCallLimit(Number(e.target.value));
                           setCurrentPage(1); // Reset to first page when limit changes
                         }}
-                        className="px-3 py-1 border border-neutral-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                       >
                         <option value={5}>5 calls</option>
                         <option value={10}>10 calls</option>
@@ -497,9 +500,6 @@ export default function CompletedCalls() {
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                             Agent
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                            Status
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                             Actions
@@ -539,12 +539,6 @@ export default function CompletedCalls() {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                               {call.tata_agent_name || 'Unassigned'}
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
-                                <i className="fas fa-check-circle mr-1"></i>
-                                {call.call_status}
-                              </span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                               <button
