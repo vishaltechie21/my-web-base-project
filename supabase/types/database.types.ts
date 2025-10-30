@@ -344,7 +344,6 @@ export type Database = {
           email_opt_out: boolean | null
           fax: string | null
           first_name: string | null
-          form_name: string | null
           full_name: string | null
           id: string
           industry: string | null
@@ -405,7 +404,6 @@ export type Database = {
           email_opt_out?: boolean | null
           fax?: string | null
           first_name?: string | null
-          form_name?: string | null
           full_name?: string | null
           id: string
           industry?: string | null
@@ -466,7 +464,6 @@ export type Database = {
           email_opt_out?: boolean | null
           fax?: string | null
           first_name?: string | null
-          form_name?: string | null
           full_name?: string | null
           id?: string
           industry?: string | null
@@ -526,30 +523,39 @@ export type Database = {
           form_id: string
           form_name: string
           id: string
-          meta_config_id: string | null
+          meta_config_id: string
           organization_id: string | null
+          platform: string
+          settings: Json | null
           status: string
           updated_at: string | null
+          webhook_url: string | null
         }
         Insert: {
           created_at?: string | null
           form_id: string
           form_name: string
           id?: string
-          meta_config_id?: string | null
+          meta_config_id: string
           organization_id?: string | null
+          platform?: string
+          settings?: Json | null
           status?: string
           updated_at?: string | null
+          webhook_url?: string | null
         }
         Update: {
           created_at?: string | null
           form_id?: string
           form_name?: string
           id?: string
-          meta_config_id?: string | null
+          meta_config_id?: string
           organization_id?: string | null
+          platform?: string
+          settings?: Json | null
           status?: string
           updated_at?: string | null
+          webhook_url?: string | null
         }
         Relationships: [
           {
@@ -949,57 +955,6 @@ export type Database = {
           },
         ]
       }
-      websites: {
-        Row: {
-          created_at: string
-          id: string
-          is_active: boolean | null
-          organization_id: string
-          organization_token: string
-          rule_id: string | null
-          updated_at: string
-          website_name: string
-          website_url: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          is_active?: boolean | null
-          organization_id: string
-          organization_token: string
-          rule_id?: string | null
-          updated_at?: string
-          website_name: string
-          website_url: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          is_active?: boolean | null
-          organization_id?: string
-          organization_token?: string
-          rule_id?: string | null
-          updated_at?: string
-          website_name?: string
-          website_url?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "websites_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "websites_rule_id_fkey"
-            columns: ["rule_id"]
-            isOneToOne: false
-            referencedRelation: "assignment_rules"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
     }
     Views: {
       [_ in never]: never
@@ -1041,8 +996,6 @@ export type Database = {
         | "manager"
         | "agent"
       crm_user_status: "active" | "inactive" | "suspended"
-      task_status: "open" | "closed"
-      task_type: "call" | "meeting" | "email"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1200,8 +1153,6 @@ export const Constants = {
         "agent",
       ],
       crm_user_status: ["active", "inactive", "suspended"],
-      task_status: ["open", "closed"],
-      task_type: ["call", "meeting", "email"],
     },
   },
 } as const

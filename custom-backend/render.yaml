@@ -11,7 +11,11 @@ services:
       - key: PORT
         value: 10000
       - key: RENDER_URL
-        value: https://rushclick-crm-7iwd.onrender.com
+        # value: https://rushclick-crm-7iwd.onrender.com  # Old URL (commented for reference)
+        value: https://rushclick-crm-doh0.onrender.com  # Current production URL
+      - key: NOTIFICATION_WEBHOOK_URL
+        # value: http://localhost:3002/webhook/notification/process  # Local development URL (commented for reference)
+        value: https://rushclick-crm-doh0.onrender.com/webhook/notification/process  # Production URL
       - key: SMTP_HOST
         value: smtp.gmail.com
       - key: SMTP_PORT

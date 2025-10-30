@@ -1376,6 +1376,22 @@ export default function LeadProfile() {
                                         </div>
                                     </div>
 
+                                    {/* Form Name - Read-only field */}
+                                    {lead.form_name && (
+                                        <div>
+                                            <label className="block text-sm font-medium text-neutral-600 mb-1">Form Name</label>
+                                            <div className="flex items-center">
+                                                <span className="bg-info/10 text-info px-3 py-1 rounded-full text-sm font-semibold select-none">
+                                                    {lead.form_name}
+                                                </span>
+                                                <span className="ml-2 text-xs text-neutral-500 flex items-center">
+                                                    <i className="fas fa-lock mr-1"></i>
+                                                    Read-only
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {/* Priority - Special handling for dropdown */}
                                     <div>
                                         <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
@@ -1437,6 +1453,25 @@ export default function LeadProfile() {
                                             >
                                                 <p className="text-lg font-semibold text-neutral-900 select-none">
                                                     {lead.lead_source}
+                                                </p>
+                                            </Tooltip>
+                                        </div>
+                                    )}
+
+                                    {/* Form Name Card */}
+                                    {lead.form_name && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-file-signature text-info mr-2"></i>
+                                                <h3 className="text-sm font-medium text-neutral-600">Form Name</h3>
+                                            </div>
+                                            <Tooltip 
+                                                content={lead.form_name}
+                                                className="w-full"
+                                                maxLength={24}
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 select-none">
+                                                    {lead.form_name}
                                                 </p>
                                             </Tooltip>
                                         </div>

@@ -4,6 +4,7 @@ import { PermissionProvider } from './components/layout/PermissionProvider'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { RoleGuard } from './components/layout/RoleGuard'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { SocketProvider } from './components/layout/SocketProvider'
 import AppLayout from './components/layout/AppLayout'
 import Login from './pages/auth/Login'
 import Dashboard from './pages/dashboard/Dashboard'
@@ -46,9 +47,10 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
-        <AuthProvider>
-          <PermissionProvider>
-            <Routes>
+        <SocketProvider>
+          <AuthProvider>
+            <PermissionProvider>
+              <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<Login />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -187,6 +189,7 @@ export default function App() {
             </Routes>
           </PermissionProvider>
         </AuthProvider>
+        </SocketProvider>
       </BrowserRouter>
     </ErrorBoundary>
   )
