@@ -373,6 +373,12 @@ export type Database = {
           twitter: string | null
           web_page: string | null
           website: string | null
+          is_deal: boolean | null
+          deal_stage: string | null
+          deal_value: number | null
+          deal_start_date: string | null
+          deal_end_date: string | null
+          deal_loss_reason: string | null
         }
         Insert: {
           activity_time?: string | null
@@ -427,6 +433,12 @@ export type Database = {
           twitter?: string | null
           web_page?: string | null
           website?: string | null
+          is_deal?: boolean | null
+          deal_stage?: string | null
+          deal_value?: number | null
+          deal_start_date?: string | null
+          deal_end_date?: string | null
+          deal_loss_reason?: string | null
         }
         Update: {
           activity_time?: string | null
@@ -481,6 +493,12 @@ export type Database = {
           twitter?: string | null
           web_page?: string | null
           website?: string | null
+          is_deal?: boolean | null
+          deal_stage?: string | null
+          deal_value?: number | null
+          deal_start_date?: string | null
+          deal_end_date?: string | null
+          deal_loss_reason?: string | null
         }
         Relationships: [
           {
