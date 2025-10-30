@@ -1,0 +1,619 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../../../supabase/lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
+import { useAuth } from '../../components/layout/auth-context';
+import { formatCallTime } from '../../utils/timeFormat';
+import { useDebounce } from '../../hooks/useDebounce';
+import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
+import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator';
+
+interface CallLog {
+  id: string;
+  organization_id: string;
+  lead_id: string | null;
+  agent_id: string | null;
+  smartflo_call_id: string;
+  call_type: 'inbound' | 'outbound';
+  caller_number: string;
+  called_number: string | null;
+  call_status: string;
+  call_duration: number | null;
+  call_start_time: string | null;
+  call_end_time: string | null;
+  call_outcome: string | null;
+  notes: string | null;
+  tata_agent_name: string | null;
+  created_at: string;
+}
+
+interface CallFilters {
+  dateRange: {
+    start: string;
+    end: string;
+  };
+  callType: 'all' | 'inbound' | 'outbound';
+  agentId: string;
+  leadId: string;
+  searchTerm: string;
+}
+
+interface Agent {
+  id: string;
+  name: string;
+  phone: string;
+}
+
+export default function CompletedCalls() {
+  const { data: user, loading: profileLoading } = useProfile();
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const [callLogs, setCallLogs] = useState<CallLog[]>([]);
+  const [availableAgents, setAvailableAgents] = useState<Agent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Filter and pagination state
+  const [filters, setFilters] = useState<CallFilters>({
+    dateRange: {
+      start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days ago
+      end: new Date().toISOString().split('T')[0] // today
+    },
+    callType: 'all',
+    agentId: '',
+    leadId: '',
+    searchTerm: ''
+  });
+  
+  // Separate state for search input to allow instant UI update
+  const [searchInput, setSearchInput] = useState('');
+  
+  // Debounce the search term so it only updates after user stops typing
+  const debouncedSearchTerm = useDebounce(searchInput, 500);
+  
+  // Update the actual filter when debounced value changes
+  useEffect(() => {
+    setFilters(prev => {
+      if (prev.searchTerm === debouncedSearchTerm) return prev;
+      return { ...prev, searchTerm: debouncedSearchTerm };
+    });
+    setCurrentPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearchTerm]);
+  
+  const [callLimit, setCallLimit] = useState(5);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCallsCount, setTotalCallsCount] = useState(0);
+
+  // Zoho-style filter state
+  const [showZohoFilters, setShowZohoFilters] = useState(false);
+  const [zohoFilters, setZohoFilters] = useState<any>(null);
+
+  useEffect(() => {
+    if (authLoading || profileLoading) return;
+
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+
+    if (user?.organization_token) {
+      loadCompletedCalls();
+    } else {
+      setError('Organization token not found');
+      setLoading(false);
+    }
+  }, [user, isAuthenticated, authLoading, profileLoading, navigate]);
+
+  // Load agents when component mounts
+  useEffect(() => {
+    if (user?.organization_id || user?.id) {
+      loadAgents();
+    }
+  }, [user?.organization_id, user?.id]);
+
+  // Reload data whenever filters change
+  useEffect(() => {
+    if (user?.organization_token && isAuthenticated && !loading) {
+      loadCompletedCalls();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, callLimit, currentPage, user?.organization_token, isAuthenticated, zohoFilters]);
+
+  const loadAgents = async () => {
+    try {
+      // Get unique agent IDs from call_logs - ONLY agents who have completed/answered calls
+      // This ensures filter shows only agents relevant to completed calls page
+      const { data: callLogsData, error: callLogsError } = await supabase
+        .from('call_logs')
+        .select('agent_id')
+        .eq('organization_id', user?.organization_id || user?.id)
+        .in('call_status', ['completed', 'answered'])
+        .not('agent_id', 'is', null);
+
+      if (callLogsError) {
+        console.error('Error loading agent IDs from calls:', callLogsError);
+        return;
+      }
+
+      // Extract unique agent IDs
+      const uniqueAgentIds = Array.from(
+        new Set((callLogsData || []).map(call => call.agent_id).filter(Boolean))
+      ) as string[];
+
+      if (uniqueAgentIds.length === 0) {
+        setAvailableAgents([]);
+        return;
+      }
+
+      // Fetch agent details for agents who have calls
+      const { data: agentsData, error: agentsError } = await supabase
+        .from('users')
+        .select('id, name, phone')
+        .in('id', uniqueAgentIds)
+        .eq('role', 'agent')
+        .order('name');
+
+      if (agentsError) {
+        console.error('Error loading agents:', agentsError);
+      } else {
+        setAvailableAgents(agentsData || []);
+      }
+    } catch (err) {
+      console.error('Error loading agents:', err);
+    }
+  };
+
+  const loadCompletedCalls = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      // Build query with filters - filter for completed/answered status
+      let query = supabase
+        .from('call_logs')
+        .select('*', { count: 'exact' })
+        .eq('organization_id', user?.organization_id || user?.id)
+        .in('call_status', ['completed', 'answered']);
+
+      // Apply date range filter
+      if (filters.dateRange.start) {
+        query = query.gte('created_at', filters.dateRange.start);
+      }
+      if (filters.dateRange.end) {
+        query = query.lte('created_at', filters.dateRange.end + 'T23:59:59');
+      }
+
+      // Apply call type filter
+      if (filters.callType !== 'all') {
+        query = query.eq('call_type', filters.callType);
+      }
+
+      // Apply agent filter
+      if (filters.agentId) {
+        query = query.eq('agent_id', filters.agentId);
+      }
+
+      // Apply lead filter
+      if (filters.leadId) {
+        query = query.eq('lead_id', filters.leadId);
+      }
+
+      // Apply search term
+      if (filters.searchTerm) {
+        query = query.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%,tata_agent_name.ilike.%${filters.searchTerm}%`);
+      }
+
+      // Apply Zoho filters
+      if (zohoFilters && zohoFilters.fieldFilters) {
+        zohoFilters.fieldFilters.forEach((filter: any) => {
+          if (!filter.active) return;
+
+          if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+            query = query.in('agent_id', filter.value);
+          } else if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
+            query = query.in('call_type', filter.value);
+          } else if (filter.id === 'caller_number' && filter.value) {
+            query = query.ilike('caller_number', `%${filter.value}%`);
+          } else if (filter.id === 'called_number' && filter.value) {
+            query = query.ilike('called_number', `%${filter.value}%`);
+          } else if (filter.id === 'date_range' && filter.value) {
+            if (filter.value.from) {
+              query = query.gte('created_at', filter.value.from);
+            }
+            if (filter.value.to) {
+              query = query.lte('created_at', filter.value.to + 'T23:59:59');
+            }
+          }
+        });
+      }
+
+      // Apply pagination
+      const from = (currentPage - 1) * callLimit;
+      const to = from + callLimit - 1;
+
+      query = query
+        .order('created_at', { ascending: false })
+        .range(from, to);
+
+      const { data, error, count } = await query;
+
+      if (error) throw error;
+
+      setCallLogs(data || []);
+      setTotalCallsCount(count || 0);
+    } catch (err) {
+      console.error('Error loading completed calls:', err);
+      setError('Failed to load completed calls');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatDuration = (seconds: number | null): string => {
+    if (!seconds || seconds === 0) return '0s';
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return minutes > 0 ? `${minutes}m ${remainingSeconds}s` : `${remainingSeconds}s`;
+  };
+
+  // Filter and pagination handlers
+  const handleFilterChange = (key: keyof CallFilters, value: any) => {
+    setFilters(prev => ({
+      ...prev,
+      [key]: value
+    }));
+    setCurrentPage(1);
+  };
+
+  const resetFilters = () => {
+    setFilters({
+      dateRange: {
+        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        end: new Date().toISOString().split('T')[0]
+      },
+      callType: 'all',
+      agentId: '',
+      leadId: '',
+      searchTerm: ''
+    });
+    setCurrentPage(1);
+  };
+
+  // Zoho filter handlers
+  const handleApplyZohoFilters = (filters: any) => {
+    setZohoFilters(filters);
+    setCurrentPage(1);
+  };
+
+  const handleClearZohoFilters = () => {
+    setZohoFilters(null);
+    setCurrentPage(1);
+  };
+
+  // Count active Zoho filters
+  const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
+    ? zohoFilters.fieldFilters.filter((f: any) => {
+      if (f.type === 'multiselect') {
+        return Array.isArray(f.value) && f.value.length > 0;
+      }
+      return f.value;
+    }).length
+    : 0;
+
+  // Pagination functions
+  const goToFirstPage = () => setCurrentPage(1);
+  const goToPreviousPage = () => setCurrentPage(prev => Math.max(1, prev - 1));
+  const goToNextPage = () => setCurrentPage(prev => Math.min(totalPages, prev + 1));
+  const goToLastPage = () => setCurrentPage(totalPages);
+
+  // Calculate pagination info
+  const totalPages = Math.ceil(totalCallsCount / callLimit);
+  const startIndex = (currentPage - 1) * callLimit + 1;
+  const endIndex = Math.min(currentPage * callLimit, totalCallsCount);
+
+  if (profileLoading || authLoading || loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="animate-pulse">
+          <div className="h-8 bg-neutral-200 rounded w-1/4 mb-4"></div>
+          <div className="h-4 bg-neutral-200 rounded w-1/2 mb-8"></div>
+          <div className="space-y-4">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="h-16 bg-neutral-200 rounded-lg"></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden">
+      {/* Zoho-Style Filter Sidebar */}
+      {showZohoFilters && (
+        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5">
+          <ZohoStyleFilterPanel
+            entityType="calls"
+            userRole={user?.role || 'agent'}
+            userId={user?.id || ''}
+            organizationId={user?.organization_id || user?.id}
+            onApplyFilters={handleApplyZohoFilters}
+            onClearFilters={handleClearZohoFilters}
+            activeFilterCount={activeZohoFiltersCount}
+          />
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-7xl">
+          {/* Header */}
+          <div className="mb-8">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-success rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className="fas fa-check-circle text-white text-xl"></i>
+                </div>
+                <div>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Completed Calls</h1>
+                  <p className="text-neutral-600 text-lg">
+                    View all completed calls
+                  </p>
+                </div>
+              </div>
+
+              {/* Header Actions */}
+              <div className="flex items-center gap-3">
+                <div className="relative flex-1 max-w-md">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <i className="fas fa-search text-neutral-400"></i>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Search by phone..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    className="block w-full pl-10 pr-3 py-2 border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                  />
+                </div>
+
+                <button
+                  onClick={() => setShowZohoFilters(!showZohoFilters)}
+                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
+                    showZohoFilters
+                      ? 'bg-primary text-white shadow-lg'
+                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                  }`}
+                >
+                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
+                  {showZohoFilters ? 'Hide' : 'Show'} Filters
+                  {activeZohoFiltersCount > 0 && (
+                    <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full font-bold">
+                      {activeZohoFiltersCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  onClick={loadCompletedCalls}
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200"
+                >
+                  <i className="fas fa-sync-alt mr-2"></i>
+                  Refresh
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
+                <div className="flex items-center">
+                  <i className="fas fa-exclamation-triangle text-error mr-2"></i>
+                  <span className="text-error font-medium">Error: {error}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+
+          {/* Active Filters Indicator */}
+          {activeZohoFiltersCount > 0 && (
+            <ActiveFiltersIndicator
+              filterCount={activeZohoFiltersCount}
+              onClear={handleClearZohoFilters}
+              onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
+              filtersVisible={showZohoFilters}
+            />
+          )}
+
+          {/* Stats Card */}
+          <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-check-circle text-xl text-success"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Total Completed Calls</p>
+                  <p className="text-2xl font-bold text-neutral-900">{totalCallsCount}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-8">
+            {/* Calls List */}
+            <div>
+              <div className="bg-background-secondary rounded-lg shadow-lg border">
+                <div className="px-6 py-4 border-b border-neutral-200">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls</h2>
+                      <p className="text-sm text-neutral-500 mt-1">
+                        View {startIndex}-{endIndex} of total {totalCallsCount} calls
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <label className="text-sm font-medium text-neutral-700">Show:</label>
+                      <select
+                        value={callLimit}
+                        onChange={(e) => {
+                          setCallLimit(Number(e.target.value));
+                          setCurrentPage(1); // Reset to first page when limit changes
+                        }}
+                        className="px-3 py-1 border border-neutral-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                      >
+                        <option value={5}>5 calls</option>
+                        <option value={10}>10 calls</option>
+                        <option value={25}>25 calls</option>
+                        <option value={50}>50 calls</option>
+                        <option value={100}>100 calls</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {callLogs.length === 0 ? (
+                  <div className="p-8 text-center">
+                    <div className="w-16 h-16 bg-neutral-200 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <i className="fas fa-check-circle text-2xl text-neutral-400"></i>
+                    </div>
+                    <h3 className="text-lg font-medium text-neutral-900 mb-2">No Completed Calls</h3>
+                    <p className="text-neutral-600">You haven't completed any calls yet.</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-neutral-200">
+                      <thead className="bg-neutral-50">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Call Details
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Date & Time
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Duration
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Agent
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Status
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Actions
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-neutral-200">
+                        {callLogs.map((call) => (
+                          <tr key={call.id} className="hover:bg-neutral-50">
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="flex items-center">
+                                <div className="w-10 h-10 bg-success rounded-full flex items-center justify-center mr-3">
+                                  <i className="fas fa-phone text-white text-sm"></i>
+                                </div>
+                                <div>
+                                  <div className="text-sm font-medium text-neutral-900">
+                                    {call.caller_number}
+                                  </div>
+                                  <div className="text-sm text-neutral-500">
+                                    {call.call_type === 'inbound' ? 'Incoming' : 'Outgoing'}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="text-sm text-neutral-900">
+                                {call.call_start_time ? formatCallTime(call.call_start_time).time : 'N/A'}
+                              </div>
+                              <div className="text-sm text-neutral-500">
+                                {call.call_start_time ? new Date(call.call_start_time).toLocaleDateString() : ''}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
+                                {formatDuration(call.call_duration)}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                              {call.tata_agent_name || 'Unassigned'}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
+                                <i className="fas fa-check-circle mr-1"></i>
+                                {call.call_status}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                              <button
+                                onClick={() => navigate(`/calls/${call.id}`)}
+                                className="text-primary hover:text-primary-dark"
+                              >
+                                <i className="fas fa-eye mr-1"></i>
+                                View
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* Pagination Controls */}
+                {totalCallsCount > 0 && (
+                  <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
+                    <div className="flex items-center justify-between">
+                      {/* Left side: First and Previous buttons */}
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={goToFirstPage}
+                          disabled={currentPage === 1}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          <i className="fas fa-angle-double-left"></i> First
+                        </button>
+                        <button
+                          onClick={goToPreviousPage}
+                          disabled={currentPage === 1}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          <i className="fas fa-angle-left"></i> Previous
+                        </button>
+                      </div>
+
+                      {/* Center: Page indicator */}
+                      <span className="px-4 py-1 text-sm text-neutral-900">
+                        Page {currentPage} of {totalPages}
+                      </span>
+
+                      {/* Right side: Next and Last buttons */}
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={goToNextPage}
+                          disabled={currentPage === totalPages}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          Next <i className="fas fa-angle-right"></i>
+                        </button>
+                        <button
+                          onClick={goToLastPage}
+                          disabled={currentPage === totalPages}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          Last <i className="fas fa-angle-double-right"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase';
 import type { Notification, CreateNotificationRequest } from '../types/notification';
+import { API_BASE_URL } from '../../src/api';
 
 export class NotificationService {
   /**
@@ -41,7 +42,7 @@ export class NotificationService {
   private static async triggerPushNotification(notification: Notification): Promise<void> {
     try {
       // Call both webhook endpoints to ensure email notifications work
-      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002';
+      const backendUrl = API_BASE_URL;
       const webhookUrls = [
         `${backendUrl}/webhook/notification/process`,
       ];
