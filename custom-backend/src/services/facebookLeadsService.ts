@@ -29,7 +29,7 @@ export class FacebookLeadsService {
   }
 
   // Set organization ID and load configuration
-  async setOrganization(organizationId: string): Promise<void> {
+  async setOrganization(organizationId: string, options?: { autoStartPolling?: boolean }): Promise<void> {
     console.log('\n📋 Loading Meta configuration and forms for organization:', organizationId);
     
     // Stop any existing polling before switching organizations
@@ -82,21 +82,27 @@ export class FacebookLeadsService {
       const useWebhooks = process.env.USE_WEBHOOKS === 'true' || process.env.NODE_ENV === 'production';
       const isProduction = process.env.NODE_ENV === 'production';
       
+      const shouldAutoStart = options?.autoStartPolling !== undefined ? options.autoStartPolling : true;
+
       if (useWebhooks) {
         console.log(`⚡ REAL-TIME MODE: Using webhooks for instant lead delivery`);
         console.log(`📍 Webhook endpoint: POST /webhook/facebook-leadgen`);
         console.log(`🎯 Leads will be delivered instantly (0.1-2 seconds)`);
         console.log(`💡 Configure webhook URL in Meta Developer Console`);
       } else {
-        // Fallback to polling for development/testing
-        const interval = isProduction ? 
-          FacebookLeadsService.getRecommendedIntervals().production_safe : 
+        // Fallback behavior: only start polling if explicitly allowed
+        const interval = isProduction ?
+          FacebookLeadsService.getRecommendedIntervals().production_safe :
           FacebookLeadsService.getRecommendedIntervals().development;
-        
+
         this.setPollingInterval(interval);
-        console.log(`🔄 POLLING MODE: Starting automatic polling (every ${interval/1000} seconds - ${isProduction ? 'PRODUCTION' : 'DEVELOPMENT'} mode)`);
-        console.log(`💡 To enable real-time webhooks, set USE_WEBHOOKS=true in .env`);
-        this.startAutoPolling();
+        if (shouldAutoStart) {
+          console.log(`🔄 POLLING MODE: Starting automatic polling (every ${interval/1000} seconds - ${isProduction ? 'PRODUCTION' : 'DEVELOPMENT'} mode)`);
+          console.log(`💡 To enable real-time webhooks, set USE_WEBHOOKS=true in .env`);
+          this.startAutoPolling();
+        } else {
+          console.log(`⏸️  Auto-polling disabled by caller (will not start automatically).`);
+        }
       }
     }
     console.log('');
@@ -129,12 +135,12 @@ export class FacebookLeadsService {
     try {
       console.log(`\n📡 Loading ACTIVE forms from database...`);
       
-      // Fetch active forms from database for this organization
+      // Fetch forms from database for this organization (no status/platform dependency)
       const { data, error } = await supabase
         .from('meta_forms')
-        .select('form_id, form_name, platform')
+        .select('form_id, form_name')
         .eq('organization_id', this.organizationId)
-        .eq('status', 'active');
+        ;
 
       if (error) {
         // If table doesn't exist, just use empty array
@@ -147,11 +153,11 @@ export class FacebookLeadsService {
       if (data && data.length > 0) {
         console.log(`\n📋 Found ${data.length} ACTIVE forms in database`);
         
-        // Map database forms to our form structure
+        // Map database forms to our form structure (default platform to facebook)
         this.forms = data.map((form: any) => ({
           id: form.form_id,  // This is the leadgen ID
           name: form.form_name,
-          platform: form.platform || 'facebook' // Default to facebook if missing
+          platform: 'facebook'
         }));
         
         this.formIds = this.forms.map(form => form.id);
@@ -162,7 +168,7 @@ export class FacebookLeadsService {
           console.log(`   ${index + 1}. ${form.name} (Leadgen ID: ${form.id})`);
         });
       } else {
-        console.log(`\n⚠️  No active forms found in database`);
+        console.log(`\n⚠️  No forms found in database`);
         this.forms = [];
         this.formIds = [];
       }

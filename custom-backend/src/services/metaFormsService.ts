@@ -362,10 +362,7 @@ export class MetaFormsService {
         try {
           logger.info({ formId: metaForm.id, formName: metaForm.name }, 'Processing form');
 
-          if (metaForm.status !== 'ACTIVE') {
-            logger.info({ formId: metaForm.id, status: metaForm.status }, 'Form is not active, skipping');
-            continue;
-          }
+          // For now, do not filter by ACTIVE status to support legacy schemas
 
           // Check if form exists in database
           const { data: existingForm, error: queryError } = await supabase
@@ -400,13 +397,12 @@ export class MetaFormsService {
           }
 
           // Create new form in database
-          const formData: MetaFormInsert = {
+          // Insert minimal fields to support schemas without platform/status columns
+          const formData: any = {
             organization_id: organizationId,
             meta_config_id: metaConfigId,
             form_id: metaForm.id,
             form_name: metaForm.name,
-            platform,
-            status: 'active',
           };
 
           try {

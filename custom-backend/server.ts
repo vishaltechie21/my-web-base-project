@@ -143,7 +143,11 @@ app.post('/api/meta/set-organization', async (req, res) => {
     }
 
     // Set organization for leads service only (scheduler disabled)
-    await facebookLeads.setOrganization(organization_id);
+    await facebookLeads.setOrganization(organization_id, { autoStartPolling: false });
+    // After forms load, fetch leads once after 2 seconds
+    setTimeout(() => {
+      facebookLeads.fetchAllLeads().catch((e:any) => console.error('❌ Error in delayed fetchAllLeads:', e));
+    }, 2000);
     // await facebookScheduler.setOrganization(organization_id);  // Scheduler disabled
 
     console.log('✅ Meta configuration completed');
@@ -699,7 +703,10 @@ facebookLeads.setSocketIO(io);
         console.log(`📋 Auto-loading configuration for organization: ${config.organization_id}`);
         
         try {
-          await facebookLeads.setOrganization(config.organization_id);
+          await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
+          setTimeout(() => {
+            facebookLeads.fetchAllLeads().catch((e:any) => console.error('❌ Error in delayed fetchAllLeads:', e));
+          }, 2000);
           // Scheduler disabled - removed auto-refreshing
           // await facebookScheduler.setOrganization(config.organization_id);
           
@@ -744,7 +751,10 @@ io.on('connection', async (socket: any) => {
     if (configs && configs.length > 0 && configs[0]) {
       const config = configs[0]; // Use first config
       console.log(`\n📋 Loading Meta config from database for organization: ${config.organization_id}`);
-      await facebookLeads.setOrganization(config.organization_id);
+      await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
+      setTimeout(() => {
+        facebookLeads.fetchAllLeads().catch((e:any) => console.error('❌ Error in delayed fetchAllLeads:', e));
+      }, 2000);
     } else {
       console.log('\n⚠️  No Meta configurations found in database');
     }
@@ -844,7 +854,10 @@ io.on('connection', async (socket: any) => {
       }
 
       // Set organization for leads service only (scheduler disabled)
-      await facebookLeads.setOrganization(organization_id);
+      await facebookLeads.setOrganization(organization_id, { autoStartPolling: false });
+      setTimeout(() => {
+        facebookLeads.fetchAllLeads().catch((e:any) => console.error('❌ Error in delayed fetchAllLeads:', e));
+      }, 2000);
       // await facebookScheduler.setOrganization(organization_id);  // Scheduler disabled
 
       socket.emit('organization-set', {
