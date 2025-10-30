@@ -8,9 +8,7 @@ import CallHistory from '../../components/CallHistory'
 import { useProfile } from '../../hooks/useProfile'
 import TimelineView from '../../components/TimelineView'
 import { createWhatsAppTimelineEvent, createEmailTimelineEvent, createLeadUpdateTimelineEvent } from '../../utils/timelineUtils'
-import CreateTaskModal from '../../components/CreateTaskModal'
 import TaskListModal from '../../components/TaskListModal'
-import TaskDetailsModal from '../../components/TaskDetailsModal'
 import { TaskService } from '../../services/taskService'
 import type { TaskWithDetails } from '../../types/timeline'
 import DealConversionModal from '../../components/DealConversionModal'
@@ -60,11 +58,8 @@ export default function LeadProfile() {
     const [showCallModal, setShowCallModal] = useState(false)
     
     // Task-related state
-    const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
     const [showTaskListModal, setShowTaskListModal] = useState(false)
-    const [showTaskDetailsModal, setShowTaskDetailsModal] = useState(false)
     const [taskListStatus, setTaskListStatus] = useState<'open' | 'closed'>('open')
-    const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
     const [taskCounts, setTaskCounts] = useState({ open: 0, closed: 0 })
     
     // Deal conversion state
@@ -132,15 +127,25 @@ export default function LeadProfile() {
 
     // Task-related handlers
     const handleCreateTask = () => {
-        setShowCreateTaskModal(true)
+        navigate(`/activities/new?leadId=${lead?.id}`)
     }
 
     const handleOpenTasks = () => {
+        if (lead?.id) {
+            try { sessionStorage.setItem('activitiesLeadId', lead.id) } catch {}
+            navigate(`/activities?leadId=${lead.id}`)
+            return
+        }
         setTaskListStatus('open')
         setShowTaskListModal(true)
     }
 
     const handleClosedTasks = () => {
+        if (lead?.id) {
+            try { sessionStorage.setItem('activitiesLeadId', lead.id) } catch {}
+            navigate(`/activities/closed?leadId=${lead.id}`)
+            return
+        }
         setTaskListStatus('closed')
         setShowTaskListModal(true)
     }
@@ -156,7 +161,6 @@ export default function LeadProfile() {
     const handleTaskUpdated = () => {
         loadTaskCounts()
         setShowTaskListModal(false)
-        setShowTaskDetailsModal(false)
         // Refresh timeline if it's the active tab
         if (activeTab === 'timeline') {
             // The TimelineView component will handle its own refresh
@@ -164,8 +168,7 @@ export default function LeadProfile() {
     }
 
     const handleTaskClick = (task: TaskWithDetails) => {
-        setSelectedTask(task)
-        setShowTaskDetailsModal(true)
+        navigate(`/activities/${task.id}`)
     }
 
     const getStatusColor = (status: string | null) => {
@@ -215,6 +218,8 @@ export default function LeadProfile() {
         } else {
             // Enter edit mode
             setIsEditing(true)
+            // Ensure Timeline is disabled while editing
+            setActiveTab('overview')
         }
     }
 
@@ -373,6 +378,16 @@ export default function LeadProfile() {
         )
     }
 
+    // Compute how many view-mode cards are visible in Lead Details to adjust grid columns
+    const leadDetailsVisibleCount = [
+        lead.lead_source,
+        lead.form_name,
+        lead.priority,
+        (lead.private !== null ? 'visible' : ''),
+        lead.website,
+        lead.web_page,
+    ].filter(Boolean).length
+
     return (
         <div className="mx-auto w-full max-w-7xl">
             {/* Header */}
@@ -455,6 +470,16 @@ export default function LeadProfile() {
                                 className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
                                 <i className="fas fa-exchange-alt"></i>
                                 Convert to Deal
+                            </button>
+                        )}
+
+                        {/* Edit button placed after Convert to Deal */}
+                        {!isEditing && (
+                            <button
+                                onClick={handleEditLead}
+                                className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
+                                <i className="fas fa-edit"></i>
+                                Edit
                             </button>
                         )}
                         <div className="relative inline-block">
@@ -639,12 +664,16 @@ export default function LeadProfile() {
                             Overview
                         </button>
                         <button
-                            onClick={() => setActiveTab('timeline')}
+                            onClick={() => { if (!isEditing) setActiveTab('timeline') }}
+                            disabled={isEditing}
                             className={`py-2 px-1 border-b-2 font-medium text-sm ${
                                 activeTab === 'timeline'
                                     ? 'border-primary text-primary'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                                    : isEditing
+                                        ? 'border-transparent text-neutral-400 cursor-not-allowed'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                             }`}
+                            title={isEditing ? 'Timeline is disabled while editing' : 'View timeline'}
                         >
                             <i className="fas fa-history mr-2"></i>
                             Timeline
@@ -702,12 +731,7 @@ export default function LeadProfile() {
                                         </span>
                                     )}
                                 </button>
-                                <button
-                                    onClick={handleEditLead}
-                                    className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
-                                    <i className="fas fa-edit"></i>
-                                    Edit
-                                </button>
+                                {/* Edit moved to top action row */}
                             </>
                         )}
                     </div>
@@ -955,8 +979,31 @@ export default function LeadProfile() {
                         </div>
                     )}
 
+                    {/* Message - standalone container directly after Address Information */}
+                    {(isEditing || lead.message) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-comment-dots mr-3 text-primary"></i>
+                                Message
+                            </h2>
+                            {isEditing ? (
+                                <div>
+                                    <textarea
+                                        value={(formData.message as string) || lead.message || ''}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
+                                    />
+                                </div>
+                            ) : (
+                                <p className="text-lg font-semibold text-neutral-900 whitespace-pre-line">
+                                    {lead.message}
+                                </p>
+                            )}
+                        </div>
+                    )}
+
                     {/* Company Information - Show if there's company data OR if editing */}
-                    {(isEditing || lead.company || lead.industry || lead.website || lead.web_page) && (
+                    {(isEditing || lead.company || lead.industry) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-building mr-3 text-primary"></i>
@@ -967,8 +1014,6 @@ export default function LeadProfile() {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {renderEditableField('Company', lead.company, 'company')}
                                     {renderEditableField('Industry', lead.industry, 'industry')}
-                                    {renderEditableField('Website', lead.website, 'website', 'text')}
-                                    {renderEditableField('Web Page', lead.web_page, 'web_page', 'text')}
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1007,52 +1052,6 @@ export default function LeadProfile() {
                                                     {lead.industry}
                                                 </p>
                                             </Tooltip>
-                                        </div>
-                                    )}
-
-                                    {/* Website Card */}
-                                    {lead.website && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-globe text-success mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Website</h3>
-                                            </div>
-                                            <div className="w-full overflow-hidden">
-                                                <p className="text-lg font-semibold truncate">
-                                                    <a 
-                                                        href={lead.website.startsWith('http://') || lead.website.startsWith('https://') ? lead.website : `https://${lead.website}`} 
-                                                        target="_blank" 
-                                                        rel="noopener noreferrer" 
-                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
-                                                        title={lead.website}
-                                                    >
-                                                        {lead.website}
-                                                    </a>
-                                                </p>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Web Page Card */}
-                                    {lead.web_page && (
-                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-link text-warning mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
-                                            </div>
-                                            <div className="w-full overflow-hidden">
-                                                <p className="text-lg font-semibold truncate">
-                                                    <a 
-                                                        href={lead.web_page.startsWith('http://') || lead.web_page.startsWith('https://') ? lead.web_page : `https://${lead.web_page}`} 
-                                                        target="_blank" 
-                                                        rel="noopener noreferrer" 
-                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
-                                                        title={lead.web_page}
-                                                    >
-                                                        {lead.web_page}
-                                                    </a>
-                                                </p>
-                                            </div>
                                         </div>
                                     )}
                                 </div>
@@ -1351,7 +1350,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Lead Details - Show if there's lead details data OR if editing */}
-                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.status || lead.private !== null) && (
+                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.private !== null || lead.website || lead.web_page) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-info-circle mr-3 text-primary"></i>
@@ -1374,6 +1373,22 @@ export default function LeadProfile() {
                                         </div>
                                     </div>
 
+                                    {/* Form Name - Read-only field */}
+                                    {lead.form_name && (
+                                        <div>
+                                            <label className="block text-sm font-medium text-neutral-600 mb-1">Form Name</label>
+                                            <div className="flex items-center">
+                                                <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
+                                                    {lead.form_name}
+                                                </span>
+                                                <span className="ml-2 text-xs text-neutral-500 flex items-center">
+                                                    <i className="fas fa-lock mr-1"></i>
+                                                    Read-only
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {/* Priority - Special handling for dropdown */}
                                     <div>
                                         <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
@@ -1389,22 +1404,7 @@ export default function LeadProfile() {
                                     </div>
 
 
-                                    {/* Status - Special handling for dropdown */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
-                                        <select
-                                            value={formData.status || 'Not Contacted'}
-                                            onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value }))}
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                        >
-                                            <option value="Not Contacted">Not Contacted</option>
-                                            <option value="Attempted to Contact">Attempted to Contact</option>
-                                            <option value="Contacted">Contacted</option>
-                                            <option value="Unqualified">Unqualified</option>
-                                            <option value="Junk Lead">Junk Lead</option>
-                                            <option value="Lost Lead">Lost Lead</option>
-                                        </select>
-                                    </div>
+                                    
 
                                     {/* Private - Special handling for boolean */}
                                     <div>
@@ -1418,9 +1418,15 @@ export default function LeadProfile() {
                                             <option value="true">Private</option>
                                         </select>
                                     </div>
+
+                                    {/* Website / Web Page */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        {renderEditableField('Website', lead.website, 'website', 'text')}
+                                        {renderEditableField('Web Page', lead.web_page, 'web_page', 'text')}
+                                    </div>
                                 </div>
                             ) : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className={`grid grid-cols-1 ${leadDetailsVisibleCount > 1 ? 'md:grid-cols-2' : ''} gap-4`}>
                                     {/* Lead Source Card */}
                                     {lead.lead_source && (
                                         <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
@@ -1435,6 +1441,25 @@ export default function LeadProfile() {
                                             >
                                                 <p className="text-lg font-semibold text-neutral-900 select-none">
                                                     {lead.lead_source}
+                                                </p>
+                                            </Tooltip>
+                                        </div>
+                                    )}
+
+                                    {/* Form Name Card */}
+                                    {lead.form_name && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-list-alt text-info mr-2"></i>
+                                                <h3 className="text-sm font-medium text-neutral-600">Form Name</h3>
+                                            </div>
+                                            <Tooltip 
+                                                content={lead.form_name}
+                                                className="w-full"
+                                                maxLength={30}
+                                            >
+                                                <p className="text-lg font-semibold text-neutral-900 select-none">
+                                                    {lead.form_name}
                                                 </p>
                                             </Tooltip>
                                         </div>
@@ -1460,20 +1485,7 @@ export default function LeadProfile() {
 
                                    
 
-                                    {/* Status Card */}
-                                    {lead.status && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className={`fas ${getStatusIcon(lead.status)} text-info mr-2`}></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Status</h3>
-                                            </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${getStatusColor(lead.status)}`}>
-                                                    {lead.status}
-                                                </span>
-                                            </p>
-                                        </div>
-                                    )}
+                                    
 
                                     {/* Private Card */}
                                     {lead.private !== null && (
@@ -1489,10 +1501,57 @@ export default function LeadProfile() {
                                             </p>
                                         </div>
                                     )}
+
+                                    {/* Website Card */}
+                                    {lead.website && (
+                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-globe text-success mr-2"></i>
+                                                <h3 className="text-sm font-medium text-neutral-600">Website</h3>
+                                            </div>
+                                            <div className="w-full overflow-hidden">
+                                                <p className="text-lg font-semibold truncate">
+                                                    <a 
+                                                        href={lead.website.startsWith('http://') || lead.website.startsWith('https://') ? lead.website : `https://${lead.website}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
+                                                        title={lead.website}
+                                                    >
+                                                        {lead.website}
+                                                    </a>
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Web Page Card */}
+                                    {lead.web_page && (
+                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-link text-warning mr-2"></i>
+                                                <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
+                                            </div>
+                                            <div className="w-full overflow-hidden">
+                                                <p className="text-lg font-semibold truncate">
+                                                    <a 
+                                                        href={lead.web_page.startsWith('http://') || lead.web_page.startsWith('https://') ? lead.web_page : `https://${lead.web_page}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
+                                                        title={lead.web_page}
+                                                    >
+                                                        {lead.web_page}
+                                                    </a>
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
                     )}
+
 
                     {/* Site Visit - Only show if there's site visit data */}
                     {(lead.date || lead.time || lead.number_of_visitor) && (
@@ -1672,14 +1731,6 @@ export default function LeadProfile() {
             )}
 
             {/* Task Modals */}
-            {showCreateTaskModal && lead && (
-                <CreateTaskModal
-                    isOpen={showCreateTaskModal}
-                    onClose={() => setShowCreateTaskModal(false)}
-                    onTaskCreated={handleTaskCreated}
-                    leadId={lead.id}
-                />
-            )}
 
             {showTaskListModal && lead && (
                 <TaskListModal
@@ -1692,14 +1743,6 @@ export default function LeadProfile() {
                 />
             )}
 
-            {showTaskDetailsModal && selectedTask && (
-                <TaskDetailsModal
-                    isOpen={showTaskDetailsModal}
-                    onClose={() => setShowTaskDetailsModal(false)}
-                    onTaskUpdated={handleTaskUpdated}
-                    task={selectedTask}
-                />
-            )}
 
             {/* Deal Conversion Modal */}
             {showConvertModal && lead && profile && (
