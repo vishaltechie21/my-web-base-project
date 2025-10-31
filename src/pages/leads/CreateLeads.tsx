@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { Database } from '../../../supabase/types/database.types';
@@ -42,6 +43,229 @@ type FormErrors = Record<string, string>;
 
 type LeadInsert = Database['public']['Tables']['leads']['Insert'];
 
+// Duplicate lead types
+type DuplicateLeadInfo = {
+  id: string
+  full_name: string | null
+  phone: string | null
+  email: string | null
+  assigned_user: {
+    name: string
+    email: string | null
+  } | null
+} | null
+
+// Inline Duplicate Error Component
+function DuplicateLeadError({
+  duplicateLead,
+  duplicateType
+}: {
+  duplicateLead: DuplicateLeadInfo
+  duplicateType: 'phone' | 'email' | 'both'
+}) {
+  const navigate = useNavigate()
+  const [showTooltip, setShowTooltip] = useState(false)
+
+  if (!duplicateLead) {
+    return null
+  }
+
+  const handleViewLeadClick = (e: React.MouseEvent) => {
+    e.preventDefault()
+    navigate(`/leads/profile/${duplicateLead.id}`)
+  }
+
+  const getFieldName = () => {
+    if (duplicateType === 'phone') return 'Phone'
+    if (duplicateType === 'email') return 'Email'
+    return 'Phone or Email'
+  }
+
+  const leadName = duplicateLead.full_name || 'Unknown Lead'
+  const assignedUserName = duplicateLead.assigned_user?.name || 'Unassigned'
+
+  return (
+    <div className="mt-1">
+      <p className="text-xs text-error" role="alert">
+        Duplicate values are not allowed. An existing lead with the same {getFieldName()} has been found.{' '}
+        <span
+          className="relative inline-block cursor-pointer underline text-chart-purple hover:text-chart-purple/80 transition-colors"
+          onClick={handleViewLeadClick}
+          onMouseEnter={() => setShowTooltip(true)}
+          onMouseLeave={() => setShowTooltip(false)}
+        >
+          View Lead
+          {showTooltip && (
+            <div className="absolute bottom-full left-0 mb-1 z-50">
+              <div className="bg-neutral-800 text-white text-sm rounded-lg shadow-lg p-3 min-w-[200px] border border-neutral-700">
+                <div className="absolute top-full left-4 border-4 border-transparent border-t-neutral-800"></div>
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-neutral-400 text-xs">Lead Name:</span>
+                    <p className="text-white font-medium">{leadName}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-neutral-400 text-xs">Lead Owner:</span>
+                    <div className="flex items-center gap-1">
+                      <i className="fas fa-user text-neutral-400 text-xs"></i>
+                      <p className="text-white font-medium">{assignedUserName}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </span>
+      </p>
+    </div>
+  )
+}
+
+// Duplicate detection utility functions
+function normalizePhone(phone: string | null | undefined): string | null {
+  if (!phone) return null
+  const normalized = phone.replace(/[^\d+]/g, '').trim()
+  if (normalized.startsWith('+')) {
+    return normalized
+  }
+  return normalized.replace(/\+/g, '') || null
+}
+
+function normalizeEmail(email: string | null | undefined): string | null {
+  if (!email) return null
+  return email.toLowerCase().trim() || null
+}
+
+async function checkDuplicateLead(
+  phone: string | null | undefined,
+  email: string | null | undefined,
+  organizationId: string | null | undefined,
+  excludeLeadId?: string | null
+): Promise<{
+  isDuplicate: boolean
+  duplicateType: 'phone' | 'email' | 'both' | 'none'
+  duplicateLead: DuplicateLeadInfo
+}> {
+  if (!organizationId) {
+    return {
+      isDuplicate: false,
+      duplicateType: 'none',
+      duplicateLead: null
+    }
+  }
+
+  const normalizedPhone = normalizePhone(phone)
+  const normalizedEmail = normalizeEmail(email)
+
+  if (!normalizedPhone && !normalizedEmail) {
+    return {
+      isDuplicate: false,
+      duplicateType: 'none',
+      duplicateLead: null
+    }
+  }
+
+  let query = supabase
+    .from('leads')
+    .select(`
+      id,
+      full_name,
+      phone,
+      email,
+      assigned_user:users!leads_assigned_to_fkey(name, email)
+    `)
+    .eq('organization_id', organizationId)
+
+  const phoneEmailConditions: string[] = []
+  if (normalizedPhone) {
+    phoneEmailConditions.push('phone.not.is.null')
+  }
+  if (normalizedEmail) {
+    phoneEmailConditions.push('email.not.is.null')
+  }
+  
+  if (phoneEmailConditions.length > 0) {
+    query = query.or(phoneEmailConditions.join(','))
+  }
+
+  if (excludeLeadId) {
+    query = query.neq('id', excludeLeadId)
+  }
+
+  query = query.limit(100)
+
+  const { data: leadsData, error } = await query
+
+  if (error) {
+    console.error('Error checking for duplicates:', error)
+    return {
+      isDuplicate: false,
+      duplicateType: 'none',
+      duplicateLead: null
+    }
+  }
+
+  if (!leadsData || leadsData.length === 0) {
+    return {
+      isDuplicate: false,
+      duplicateType: 'none',
+      duplicateLead: null
+    }
+  }
+
+  for (const lead of leadsData) {
+    let phoneMatch = false
+    let emailMatch = false
+
+    if (normalizedPhone && lead.phone) {
+      const leadPhoneNormalized = normalizePhone(lead.phone)
+      if (leadPhoneNormalized && leadPhoneNormalized === normalizedPhone) {
+        phoneMatch = true
+      }
+    }
+
+    if (normalizedEmail && lead.email) {
+      const leadEmailNormalized = normalizeEmail(lead.email)
+      if (leadEmailNormalized && leadEmailNormalized === normalizedEmail) {
+        emailMatch = true
+      }
+    }
+
+    if (phoneMatch || emailMatch) {
+      const duplicateType = phoneMatch && emailMatch ? 'both' : (phoneMatch ? 'phone' : 'email')
+      
+      let assignedUser = null
+      if (lead.assigned_user) {
+        const user = Array.isArray(lead.assigned_user) ? lead.assigned_user[0] : lead.assigned_user
+        if (user) {
+          assignedUser = {
+            name: user.name,
+            email: user.email
+          }
+        }
+      }
+      
+      return {
+        isDuplicate: true,
+        duplicateType,
+        duplicateLead: {
+          id: lead.id,
+          full_name: lead.full_name,
+          phone: lead.phone,
+          email: lead.email,
+          assigned_user: assignedUser
+        }
+      }
+    }
+  }
+
+  return {
+    isDuplicate: false,
+    duplicateType: 'none',
+    duplicateLead: null
+  }
+}
+
 const defaultState: LeadFormState = {
   id: '',
   title: '',
@@ -84,6 +308,8 @@ const LeadForm: React.FC = () => {
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { data: me, loading: profileLoading } = useProfile();
+  const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
+  const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
 
   const leadSourceOptions = useMemo(
     () => [
@@ -159,7 +385,16 @@ const LeadForm: React.FC = () => {
    */
   const updateField = (key: keyof LeadFormState, value: string): void => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    
+    // Clear duplicate errors when user changes phone or email
+    if (key === 'phone') {
+      setPhoneDuplicate(null);
+    }
+    if (key === 'email') {
+      setEmailDuplicate(null);
+    }
   };
+  
 
   /**
    * Validates the form data and sets error messages
@@ -213,6 +448,8 @@ const LeadForm: React.FC = () => {
   const handleFormReset = (): void => {
     setForm(defaultState);
     setErrors({});
+    setPhoneDuplicate(null);
+    setEmailDuplicate(null);
   };
 
   /**
@@ -241,6 +478,51 @@ const LeadForm: React.FC = () => {
         company: 'Your account is not associated with an organization. Please contact your administrator.'
       });
       return;
+    }
+
+    // Check for duplicates before submission
+    const organizationId = me.role === 'organization' ? me.id : me.organization_id;
+    if (organizationId) {
+      setIsSubmitting(true);
+      setErrors({});
+      
+      // Check phone duplicate if phone is provided
+      if (form.phone?.trim()) {
+        const phoneResult = await checkDuplicateLead(
+          form.phone,
+          null,
+          organizationId
+        );
+        
+        if (phoneResult.isDuplicate && phoneResult.duplicateLead) {
+          setPhoneDuplicate(phoneResult.duplicateLead);
+          setIsSubmitting(false);
+          return;
+        } else {
+          setPhoneDuplicate(null);
+        }
+      } else {
+        setPhoneDuplicate(null);
+      }
+      
+      // Check email duplicate if email is provided
+      if (form.email?.trim()) {
+        const emailResult = await checkDuplicateLead(
+          null,
+          form.email,
+          organizationId
+        );
+        
+        if (emailResult.isDuplicate && emailResult.duplicateLead) {
+          setEmailDuplicate(emailResult.duplicateLead);
+          setIsSubmitting(false);
+          return;
+        } else {
+          setEmailDuplicate(null);
+        }
+      } else {
+        setEmailDuplicate(null);
+      }
     }
 
     setIsSubmitting(true);
@@ -487,9 +769,12 @@ const LeadForm: React.FC = () => {
                   type="email"
                   value={form.email}
                   onChange={(e) => updateField('email', e.target.value)}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.email ? 'border-error focus:ring-error/20' : ''}`}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.email || emailDuplicate ? 'border-error focus:ring-error/20' : ''}`}
                 />
                 {errors.email && <p className="text-xs text-error mt-1">{errors.email}</p>}
+                {emailDuplicate && !errors.email && (
+                  <DuplicateLeadError duplicateLead={emailDuplicate} duplicateType="email" />
+                )}
               </div>
 
               <div>
@@ -498,9 +783,12 @@ const LeadForm: React.FC = () => {
                   type="tel"
                   value={form.phone}
                   onChange={(e) => updateField('phone', e.target.value)}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.phone ? 'border-error focus:ring-error/20' : ''}`}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.phone || phoneDuplicate ? 'border-error focus:ring-error/20' : ''}`}
                 />
                 {errors.phone && <p className="text-xs text-error mt-1">{errors.phone}</p>}
+                {phoneDuplicate && !errors.phone && (
+                  <DuplicateLeadError duplicateLead={phoneDuplicate} duplicateType="phone" />
+                )}
               </div>
 
               <div>
