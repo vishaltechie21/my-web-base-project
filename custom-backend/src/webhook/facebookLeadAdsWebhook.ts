@@ -5,7 +5,7 @@ import { notifyNewLeadToOrganization } from '../services/notificationService.js'
 import { MetaFormsService } from '../services/metaFormsService.js';
 import { AssignmentService } from '../services/assignmentService.js';
 import { DuplicateLeadService } from '../services/duplicateLeadService.js';
-
+ 
 // Facebook webhook data types
 interface FacebookWebhookEntry {
   id: string;
