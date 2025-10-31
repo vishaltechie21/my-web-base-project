@@ -1,3 +1,6 @@
+import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
 interface Lead {
   'Full Name': string
   Company: string
@@ -7,12 +10,96 @@ interface Lead {
   [key: string]: any
 }
 
+// Duplicate lead types
+type DuplicateLeadInfo = {
+  id: string
+  full_name: string | null
+  phone: string | null
+  email: string | null
+  assigned_user: {
+    name: string
+    email: string | null
+  } | null
+} | null
+
+type RowDuplicateInfo = {
+  phoneDuplicate: DuplicateLeadInfo | null
+  emailDuplicate: DuplicateLeadInfo | null
+}
+
+// Inline Duplicate Error Component
+function DuplicateLeadError({
+  duplicateLead,
+  duplicateType
+}: {
+  duplicateLead: DuplicateLeadInfo
+  duplicateType: 'phone' | 'email' | 'both'
+}) {
+  const navigate = useNavigate()
+  const [showTooltip, setShowTooltip] = useState(false)
+
+  if (!duplicateLead) {
+    return null
+  }
+
+  const handleViewLeadClick = (e: React.MouseEvent) => {
+    e.preventDefault()
+    navigate(`/leads/profile/${duplicateLead.id}`)
+  }
+
+  const getFieldName = () => {
+    if (duplicateType === 'phone') return 'Phone'
+    if (duplicateType === 'email') return 'Email'
+    return 'Phone or Email'
+  }
+
+  const leadName = duplicateLead.full_name || 'Unknown Lead'
+  const assignedUserName = duplicateLead.assigned_user?.name || 'Unassigned'
+
+  return (
+    <div className="mt-1">
+      <p className="text-xs text-error" role="alert">
+        Duplicate values are not allowed. An existing lead with the same {getFieldName()} has been found.{' '}
+        <span
+          className="relative inline-block cursor-pointer underline text-chart-purple hover:text-chart-purple/80 transition-colors"
+          onClick={handleViewLeadClick}
+          onMouseEnter={() => setShowTooltip(true)}
+          onMouseLeave={() => setShowTooltip(false)}
+        >
+          View Lead
+          {showTooltip && (
+            <div className="absolute bottom-full left-0 mb-1 z-50">
+              <div className="bg-neutral-800 text-white text-sm rounded-lg shadow-lg p-3 min-w-[200px] border border-neutral-700">
+                <div className="absolute top-full left-4 border-4 border-transparent border-t-neutral-800"></div>
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-neutral-400 text-xs">Lead Name:</span>
+                    <p className="text-white font-medium">{leadName}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-neutral-400 text-xs">Lead Owner:</span>
+                    <div className="flex items-center gap-1">
+                      <i className="fas fa-user text-neutral-400 text-xs"></i>
+                      <p className="text-white font-medium">{assignedUserName}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </span>
+      </p>
+    </div>
+  )
+}
+
 interface LeadsPreviewTableProps {
   data: Lead[]
   maxRows?: number
+  duplicateErrors?: Map<number, RowDuplicateInfo>
 }
 
-export default function LeadsPreviewTable({ data, maxRows = 5 }: LeadsPreviewTableProps) {
+export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }: LeadsPreviewTableProps) {
   if (!data || data.length === 0) {
     return null
   }
@@ -41,35 +128,72 @@ export default function LeadsPreviewTable({ data, maxRows = 5 }: LeadsPreviewTab
               <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                 Priority
               </th>
+              {duplicateErrors && duplicateErrors.size > 0 && (
+                <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                  Status
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-neutral-200">
-            {displayData.map((lead, index) => (
-              <tr key={index} className="hover:bg-neutral-50">
-                <td className="px-4 py-3 text-sm text-theme-primary sticky left-0 bg-white z-10 w-48">
-                  {lead['Full Name']}
-                </td>
-                <td className="px-4 py-3 text-sm text-theme-primary">
-                  {lead.EMail}
-                </td>
-                <td className="px-4 py-3 text-sm text-theme-primary">
-                  {lead.Phone}
-                </td>
-                <td className="px-4 py-3 text-sm">
-                  <span 
-                    className={`px-2 py-1 text-xs rounded-full ${
-                      lead.Priority === 'High' 
-                        ? 'bg-error-light text-error-dark' 
-                        : lead.Priority === 'Urgent' 
-                        ? 'bg-warning-light text-warning-dark' 
-                        : 'bg-primary-100 text-primary-dark'
-                    }`}
-                  >
-                    {lead.Priority}
-                  </span>
-                </td>
-              </tr>
-            ))}
+            {displayData.map((lead, index) => {
+              const errorInfo = duplicateErrors?.get(index)
+              const hasError = errorInfo && (errorInfo.phoneDuplicate || errorInfo.emailDuplicate)
+              
+              return (
+                <tr key={index} className={`hover:bg-neutral-50 ${hasError ? 'bg-error-light/10' : ''}`}>
+                  <td className="px-4 py-3 text-sm text-theme-primary sticky left-0 bg-white z-10 w-48">
+                    {lead['Full Name']}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-theme-primary">
+                    <div>
+                      {lead.EMail}
+                      {errorInfo?.emailDuplicate && (
+                        <div className="mt-1">
+                          <DuplicateLeadError duplicateLead={errorInfo.emailDuplicate} duplicateType="email" />
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-theme-primary">
+                    <div>
+                      {lead.Phone}
+                      {errorInfo?.phoneDuplicate && (
+                        <div className="mt-1">
+                          <DuplicateLeadError duplicateLead={errorInfo.phoneDuplicate} duplicateType="phone" />
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-sm">
+                    <span 
+                      className={`px-2 py-1 text-xs rounded-full ${
+                        lead.Priority === 'High' 
+                          ? 'bg-error-light text-error-dark' 
+                          : lead.Priority === 'Urgent' 
+                          ? 'bg-warning-light text-warning-dark' 
+                          : 'bg-primary-100 text-primary-dark'
+                      }`}
+                    >
+                      {lead.Priority}
+                    </span>
+                  </td>
+                  {duplicateErrors && duplicateErrors.size > 0 && (
+                    <td className="px-4 py-3 text-sm">
+                      {hasError ? (
+                        <span className="px-2 py-1 text-xs rounded-full bg-error-light text-error-dark">
+                          Duplicate
+                        </span>
+                      ) : (
+                        <span className="px-2 py-1 text-xs rounded-full bg-success-light text-success-dark">
+                          Valid
+                        </span>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              )
+            })}
           </tbody>
         </table>
         {remainingCount > 0 && (

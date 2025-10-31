@@ -7,6 +7,164 @@ import type { Database } from '../../../supabase/types/database.types'
 import LeadsPreviewTable from '../../components/LeadsPreviewTable'
 import { sendBulkImportNotification } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
+import { createAutoTimelineEvent } from '../../utils/timelineUtils'
+
+// Duplicate lead types
+type DuplicateLeadInfo = {
+  id: string
+  full_name: string | null
+  phone: string | null
+  email: string | null
+  assigned_user: {
+    name: string
+    email: string | null
+  } | null
+} | null
+
+// Duplicate detection utility functions
+function normalizePhone(phone: string | null | undefined): string | null {
+  if (!phone) return null
+  const normalized = phone.replace(/[^\d+]/g, '').trim()
+  if (normalized.startsWith('+')) {
+    return normalized
+  }
+  return normalized.replace(/\+/g, '') || null
+}
+
+function normalizeEmail(email: string | null | undefined): string | null {
+  if (!email) return null
+  return email.toLowerCase().trim() || null
+}
+
+async function checkDuplicateLead(
+  phone: string | null | undefined,
+  email: string | null | undefined,
+  organizationId: string | null | undefined,
+  excludeLeadId?: string | null
+): Promise<{
+  isDuplicate: boolean
+  duplicateType: 'phone' | 'email' | 'both' | 'none'
+  duplicateLead: DuplicateLeadInfo
+}> {
+  if (!organizationId) {
+    return {
+      isDuplicate: false,
+      duplicateType: 'none',
+      duplicateLead: null
+    }
+  }
+
+  const normalizedPhone = normalizePhone(phone)
+  const normalizedEmail = normalizeEmail(email)
+
+  if (!normalizedPhone && !normalizedEmail) {
+    return {
+      isDuplicate: false,
+      duplicateType: 'none',
+      duplicateLead: null
+    }
+  }
+
+  let query = supabase
+    .from('leads')
+    .select(`
+      id,
+      full_name,
+      phone,
+      email,
+      assigned_user:users!leads_assigned_to_fkey(name, email)
+    `)
+    .eq('organization_id', organizationId)
+
+  const phoneEmailConditions: string[] = []
+  if (normalizedPhone) {
+    phoneEmailConditions.push('phone.not.is.null')
+  }
+  if (normalizedEmail) {
+    phoneEmailConditions.push('email.not.is.null')
+  }
+  
+  if (phoneEmailConditions.length > 0) {
+    query = query.or(phoneEmailConditions.join(','))
+  }
+
+  if (excludeLeadId) {
+    query = query.neq('id', excludeLeadId)
+  }
+
+  query = query.limit(100)
+
+  const { data: leadsData, error } = await query
+
+  if (error) {
+    console.error('Error checking for duplicates:', error)
+    return {
+      isDuplicate: false,
+      duplicateType: 'none',
+      duplicateLead: null
+    }
+  }
+
+  if (!leadsData || leadsData.length === 0) {
+    return {
+      isDuplicate: false,
+      duplicateType: 'none',
+      duplicateLead: null
+    }
+  }
+
+  for (const lead of leadsData) {
+    let phoneMatch = false
+    let emailMatch = false
+
+    if (normalizedPhone && lead.phone) {
+      const leadPhoneNormalized = normalizePhone(lead.phone)
+      if (leadPhoneNormalized && leadPhoneNormalized === normalizedPhone) {
+        phoneMatch = true
+      }
+    }
+
+    if (normalizedEmail && lead.email) {
+      const leadEmailNormalized = normalizeEmail(lead.email)
+      if (leadEmailNormalized && leadEmailNormalized === normalizedEmail) {
+        emailMatch = true
+      }
+    }
+
+    if (phoneMatch || emailMatch) {
+      const duplicateType = phoneMatch && emailMatch ? 'both' : (phoneMatch ? 'phone' : 'email')
+      
+      let assignedUser = null
+      if (lead.assigned_user) {
+        const user = Array.isArray(lead.assigned_user) ? lead.assigned_user[0] : lead.assigned_user
+        if (user) {
+          assignedUser = {
+            name: user.name,
+            email: user.email
+          }
+        }
+      }
+      
+      return {
+        isDuplicate: true,
+        duplicateType,
+        duplicateLead: {
+          id: lead.id,
+          full_name: lead.full_name,
+          phone: lead.phone,
+          email: lead.email,
+          assigned_user: assignedUser
+        }
+      }
+    }
+  }
+
+  return {
+    isDuplicate: false,
+    duplicateType: 'none',
+    duplicateLead: null
+  }
+}
 
 type LeadsInsert = Database['public']['Tables']['leads']['Insert']
 
@@ -177,6 +335,12 @@ function mapExcelRowToDb(row: ExcelRow, organizationId?: string): LeadsInsert {
   }
 }
 
+type RowDuplicateInfo = {
+  rowIndex: number
+  phoneDuplicate: DuplicateLeadInfo | null
+  emailDuplicate: DuplicateLeadInfo | null
+}
+
 export default function ImportLeads() {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
@@ -185,6 +349,7 @@ export default function ImportLeads() {
   const [previewData, setPreviewData] = useState<ExcelRow[] | null>(null)
   const [isImporting, setIsImporting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [duplicateErrors, setDuplicateErrors] = useState<Map<number, RowDuplicateInfo>>(new Map())
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -421,6 +586,8 @@ export default function ImportLeads() {
     }
     
     setIsImporting(true)
+    setDuplicateErrors(new Map())
+    
     try {
       const rows = await parseSelectedFile()
       if (rows.length === 0) {
@@ -432,6 +599,13 @@ export default function ImportLeads() {
       // Get organization ID from profile
       const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id || undefined
       
+      if (!organizationId) {
+        setIsImporting(false)
+        showErrorPopup('Organization ID is required for import.')
+        return
+      }
+      
+      // Map rows to database format
       const mapped: LeadsInsert[] = rows
         .map(row => mapExcelRowToDb(row, organizationId))
         .filter((r) => r.id && r.id.length > 0)
@@ -442,9 +616,111 @@ export default function ImportLeads() {
         return
       }
 
+      // Check for duplicates
+      const duplicateMap = new Map<number, RowDuplicateInfo>()
+      let duplicateCount = 0
+      
+      for (let i = 0; i < mapped.length; i++) {
+        const lead = mapped[i]
+        const rowDuplicateInfo: RowDuplicateInfo = {
+          rowIndex: i,
+          phoneDuplicate: null,
+          emailDuplicate: null
+        }
+        
+        // Check phone duplicate
+        if (lead.phone) {
+          const phoneResult = await checkDuplicateLead(
+            lead.phone,
+            null,
+            organizationId
+          )
+          
+          if (phoneResult.isDuplicate && phoneResult.duplicateLead) {
+            rowDuplicateInfo.phoneDuplicate = phoneResult.duplicateLead
+            duplicateCount++
+          }
+        }
+        
+        // Check email duplicate
+        if (lead.email) {
+          const emailResult = await checkDuplicateLead(
+            null,
+            lead.email,
+            organizationId
+          )
+          
+          if (emailResult.isDuplicate && emailResult.duplicateLead) {
+            rowDuplicateInfo.emailDuplicate = emailResult.duplicateLead
+            duplicateCount++
+          }
+        }
+        
+        // Only add to map if there are duplicates
+        if (rowDuplicateInfo.phoneDuplicate || rowDuplicateInfo.emailDuplicate) {
+          duplicateMap.set(i, rowDuplicateInfo)
+        }
+      }
+      
+      // If duplicates found, show errors and ask user if they want to proceed
+      if (duplicateCount > 0) {
+        setDuplicateErrors(duplicateMap)
+        setIsImporting(false)
+        
+        const result = await Swal.fire({
+          title: 'Duplicate Leads Found',
+          html: `
+            <div class="text-center">
+              <div class="mb-4">
+                <i class="fas fa-exclamation-triangle text-warning text-6xl"></i>
+              </div>
+              <p class="text-lg text-neutral-700 mb-2">
+                Found <strong class="text-error">${duplicateCount}</strong> duplicate lead(s) in your import file.
+              </p>
+              <p class="text-sm text-neutral-500 mb-4">
+                Duplicate leads will be skipped. Only unique leads will be imported.
+              </p>
+              <div class="bg-warning-light border border-warning/20 rounded-md p-3 mb-4 text-left">
+                <p class="text-sm text-neutral-700">
+                  <strong>Note:</strong> Review the duplicate errors below and click "View Lead" to see existing leads.
+                </p>
+              </div>
+            </div>
+          `,
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Import Non-Duplicates',
+          cancelButtonText: 'Cancel',
+          confirmButtonColor: '#2d65bc',
+          cancelButtonColor: '#6b7280',
+          customClass: {
+            popup: 'rounded-lg',
+            confirmButton: 'px-6 py-2 rounded-md font-medium',
+            cancelButton: 'px-6 py-2 rounded-md font-medium'
+          },
+          buttonsStyling: false
+        })
+        
+        if (!result.isConfirmed) {
+          return
+        }
+      }
+      
+      // Filter out duplicates and import only unique leads
+      const leadsToImport = mapped.filter((lead, index) => {
+        const duplicateInfo = duplicateMap.get(index)
+        return !duplicateInfo || (!duplicateInfo.phoneDuplicate && !duplicateInfo.emailDuplicate)
+      })
+
+      if (leadsToImport.length === 0) {
+        setIsImporting(false)
+        showErrorPopup('All leads in the file are duplicates. No leads to import.')
+        return
+      }
+
       const { data: insertData, error } = await supabase
         .from('leads')
-        .upsert(mapped, { onConflict: 'id' })
+        .upsert(leadsToImport, { onConflict: 'id' })
         .select()
 
       if (error) {
@@ -452,21 +728,83 @@ export default function ImportLeads() {
         showErrorPopup(`Database error: ${error.message}`)
       } else {
         setIsImporting(false)
+        setDuplicateErrors(new Map())
         
         // Send notification for bulk import
-        if (profile && mapped.length > 0) {
+        if (profile && leadsToImport.length > 0) {
           const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id;
           if (organizationId) {
             await sendBulkImportNotification({
               organizationId,
               organizationName: profile.role === 'organization' ? profile.name : 'Organization',
-              leadCount: mapped.length
+              leadCount: leadsToImport.length
             })
           }
         }
+
+        // Create timeline events for each imported lead
+        if (profile && insertData && insertData.length > 0) {
+          const timelinePromises = insertData.map(async (lead) => {
+            try {
+              const leadName = lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead';
+              await createAutoTimelineEvent({
+                leadId: lead.id,
+                eventType: 'assignment',
+                eventSubtype: 'lead_assigned',
+                title: 'Lead Created',
+                description: `New lead "${leadName}" was imported${lead.company ? ` from ${lead.company}` : ''}${lead.lead_source ? ` via ${lead.lead_source}` : ''}`,
+                metadata: {
+                  created_by: profile.name,
+                  lead_source: lead.lead_source || 'Import',
+                  company: lead.company || null,
+                  email: lead.email || null,
+                  phone: lead.phone || null,
+                  imported: true
+                }
+              });
+            } catch (timelineError) {
+              console.error(`Error creating timeline event for imported lead ${lead.id}:`, timelineError);
+              // Don't block import if timeline event fails for individual leads
+            }
+          });
+          
+          // Wait for all timeline events to be created (but don't block on errors)
+          await Promise.allSettled(timelinePromises);
+        }
         
-        // Show success popup
-        showSuccessPopup(mapped.length)
+        // Show success popup with duplicate info
+        if (duplicateCount > 0) {
+          await Swal.fire({
+            title: 'Import Complete!',
+            html: `
+              <div class="text-center">
+                <div class="mb-4">
+                  <i class="fas fa-check-circle text-success text-6xl"></i>
+                </div>
+                <p class="text-lg text-neutral-700 mb-2">
+                  Successfully imported <strong class="text-primary">${leadsToImport.length}</strong> leads
+                </p>
+                <p class="text-sm text-neutral-500">
+                  ${duplicateCount} duplicate lead(s) were skipped.
+                </p>
+              </div>
+            `,
+            icon: 'success',
+            confirmButtonText: 'View Leads',
+            confirmButtonColor: '#2d65bc',
+            customClass: {
+              popup: 'rounded-lg',
+              confirmButton: 'px-6 py-2 rounded-md font-medium'
+            },
+            buttonsStyling: false
+          }).then((result) => {
+            if (result.isConfirmed) {
+              navigate('/leads')
+            }
+          })
+        } else {
+          showSuccessPopup(leadsToImport.length)
+        }
       }
     } catch (e) {
       const err = e as Error
@@ -545,7 +883,11 @@ export default function ImportLeads() {
           )}
 
           {previewData && previewData.length > 0 && (
-            <LeadsPreviewTable data={previewData as unknown as any[]} maxRows={5} />
+            <LeadsPreviewTable 
+              data={previewData as unknown as any[]} 
+              maxRows={5}
+              duplicateErrors={duplicateErrors.size > 0 ? duplicateErrors : undefined}
+            />
           )}
 
           {/* Sample File Downloads */}

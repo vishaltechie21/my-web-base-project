@@ -1203,10 +1203,6 @@ export default function Leads() {
                             Phone
                           </th>
                           <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            <i className="fas fa-building mr-2"></i>
-                            Organization
-                          </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                             <i className="fas fa-source mr-2"></i>
                             Source
                           </th>
@@ -1265,15 +1261,6 @@ export default function Leads() {
                               </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
-                            <td className="px-3 py-4 whitespace-nowrap">
-                              <span
-                                className="bg-primary-100 text-primary-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block"
-                                title={row.organization?.name || 'Unassigned'}
-                                style={{ maxWidth: '120px' }}
-                              >
-                                {row.organization?.name || 'Unassigned'}
-                              </span>
-                            </td>
                             <td className="px-3 py-4 whitespace-nowrap">
                               <span
                                 className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block"

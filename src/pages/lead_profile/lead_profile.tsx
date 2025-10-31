@@ -50,6 +50,7 @@ export default function LeadProfile() {
     const navigate = useNavigate()
     const { data: profile } = useProfile()
     const [lead, setLead] = useState<LeadRow | null>(null)
+    const [assignedUser, setAssignedUser] = useState<Database['public']['Tables']['users']['Row'] | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [isEditing, setIsEditing] = useState(false)
@@ -89,6 +90,21 @@ export default function LeadProfile() {
                     setError(error.message)
                 } else {
                     setLead(data)
+                    
+                    // Fetch assigned user details if lead has assigned_to
+                    if (data.assigned_to) {
+                        const { data: userData, error: userError } = await supabase
+                            .from('users')
+                            .select('*')
+                            .eq('id', data.assigned_to)
+                            .single()
+                        
+                        if (!userError && userData) {
+                            setAssignedUser(userData)
+                        }
+                    } else {
+                        setAssignedUser(null)
+                    }
                 }
             } catch {
                 setError('Failed to fetch lead data')
@@ -1059,6 +1075,74 @@ export default function LeadProfile() {
                         </div>
                     )}
 
+                    {/* Assigned Agent Information - Show if lead has assigned user */}
+                    {assignedUser && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-user-tie mr-3 text-primary"></i>
+                                Assigned Agent
+                            </h2>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {/* Lead Owner Card */}
+                                {assignedUser.name && (
+                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-user text-primary mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Lead Owner</h3>
+                                        </div>
+                                        <Tooltip 
+                                            content={assignedUser.name}
+                                            className="w-full"
+                                            maxLength={20}
+                                        >
+                                            <p className="text-lg font-semibold text-neutral-900 select-none">
+                                                {assignedUser.name}
+                                            </p>
+                                        </Tooltip>
+                                    </div>
+                                )}
+
+                                {/* Agent Email Card */}
+                                {assignedUser.email && (
+                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-envelope text-info mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Email</h3>
+                                        </div>
+                                        <div className="w-full overflow-hidden">
+                                            <p className="text-lg font-semibold truncate">
+                                                <a 
+                                                    href={`mailto:${assignedUser.email}`}
+                                                    className="text-info hover:text-info-dark hover:underline cursor-pointer"
+                                                    title={assignedUser.email}
+                                                >
+                                                    {assignedUser.email}
+                                                </a>
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Agent Phone Card */}
+                                {assignedUser.phone && (
+                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-phone text-success mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
+                                        </div>
+                                        <div className="flex items-center justify-between">
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                {assignedUser.phone}
+                                            </p>
+                                            <i className="fas fa-phone-volume text-success ml-2"></i>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     {/* Address Information - Show if there's address data OR if editing */}
                     {(isEditing || lead.street || lead.city || lead.state || lead.postal_code || lead.country) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
@@ -1350,7 +1434,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Lead Details - Show if there's lead details data OR if editing */}
-                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.private !== null || lead.website || lead.web_page) && (
+                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.private !== null || lead.website || lead.web_page || lead.created_at) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-info-circle mr-3 text-primary"></i>
@@ -1499,6 +1583,32 @@ export default function LeadProfile() {
                                                     {lead.private ? 'Private' : 'Public'}
                                                 </span>
                                             </p>
+                                        </div>
+                                    )}
+
+                                    {/* Lead Date Card */}
+                                    {lead.created_at && (
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                            <div className="flex items-center mb-2">
+                                                <i className="fas fa-calendar text-info mr-2"></i>
+                                                <h3 className="text-sm font-medium text-neutral-600">Lead Date</h3>
+                                            </div>
+                                            <div className="space-y-1">
+                                                <p className="text-lg font-semibold text-neutral-900">
+                                                    {new Date(lead.created_at).toLocaleDateString('en-US', {
+                                                        month: 'short',
+                                                        day: 'numeric',
+                                                        year: 'numeric'
+                                                    })}
+                                                </p>
+                                                <p className="text-sm text-neutral-600">
+                                                    {new Date(lead.created_at).toLocaleTimeString('en-US', {
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                        hour12: true
+                                                    })}
+                                                </p>
+                                            </div>
                                         </div>
                                     )}
 

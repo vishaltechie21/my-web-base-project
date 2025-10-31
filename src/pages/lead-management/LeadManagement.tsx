@@ -1,18 +1,17 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
-import CreateEditRuleModal from '../../components/lead-management/CreateEditRuleModal';
 import type { AssignmentRule } from '../../types/assignment';
 import Swal from 'sweetalert2';
 
 export default function LeadManagement() {
+  const navigate = useNavigate();
   const { data: profile } = useProfile();
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [editingRule, setEditingRule] = useState<AssignmentRule | null>(null);
 
   useEffect(() => {
     if (profile?.role === 'organization') {
@@ -42,13 +41,11 @@ export default function LeadManagement() {
   };
 
   const handleCreateRule = () => {
-    setEditingRule(null);
-    setShowCreateModal(true);
+    navigate('/lead-management/create');
   };
 
   const handleEditRule = (rule: AssignmentRule) => {
-    setEditingRule(rule);
-    setShowCreateModal(true);
+    navigate(`/lead-management/edit/${rule.id}`);
   };
 
   const handleDeleteRule = async (rule: AssignmentRule) => {
@@ -96,11 +93,6 @@ export default function LeadManagement() {
     }
   };
 
-  const handleModalClose = () => {
-    setShowCreateModal(false);
-    setEditingRule(null);
-    fetchRules(); // Refresh rules after modal closes
-  };
 
   if (loading) {
     return (
@@ -263,13 +255,6 @@ export default function LeadManagement() {
         </div>
       )}
 
-      {/* Create/Edit Rule Modal */}
-      {showCreateModal && (
-        <CreateEditRuleModal
-          rule={editingRule}
-          onClose={handleModalClose}
-        />
-      )}
     </div>
   );
 }
