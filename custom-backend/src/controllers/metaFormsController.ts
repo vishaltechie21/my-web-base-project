@@ -438,7 +438,7 @@ export class MetaFormsController {
   static async setFormAssignmentRule(req: Request, res: Response): Promise<void> {
     try {
       const { formId } = req.params;
-      const { rule_id } = req.body;
+      const { rule_id, assign_existing } = req.body;
 
       if (!formId) {
         res.status(400).json({
@@ -449,13 +449,20 @@ export class MetaFormsController {
       }
 
       console.log('🔄 Setting assignment rule for form:', formId, 'to rule:', rule_id);
+      console.log('📋 Assign existing leads:', assign_existing !== false); // Default to true
 
-      const form = await MetaFormsService.setFormAssignmentRule(formId, rule_id || null);
+      const form = await MetaFormsService.setFormAssignmentRule(
+        formId, 
+        rule_id || null, 
+        assign_existing !== false // Default to true unless explicitly set to false
+      );
 
       res.json({
         success: true,
         form: form,
-        message: rule_id ? 'Assignment rule set successfully' : 'Assignment rule removed successfully'
+        message: rule_id 
+          ? 'Assignment rule set successfully. Existing unassigned leads have been assigned.' 
+          : 'Assignment rule removed successfully'
       });
     } catch (error) {
       console.error('❌ Error in setFormAssignmentRule:', error);

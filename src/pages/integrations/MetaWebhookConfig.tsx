@@ -75,7 +75,7 @@ export default function MetaWebhookConfig() {
       const [formsRes, rulesList, rulesCheckRes] = await Promise.all([
         supabase
           .from('meta_forms')
-          .select('id, form_id, form_name')
+          .select('id, form_id, form_name, assignment_rule')
           .eq('organization_id', orgId)
           .order('form_name', { ascending: true }),
         RuleManagementService.getOrganizationRules(orgId),
@@ -104,30 +104,18 @@ export default function MetaWebhookConfig() {
       
       console.log('📋 Using rules:', allRules?.length || 0);
       
-      // Try to get assignment rules from API for each form
-      const formsWithRules = await Promise.all(
-        (formsRes.data || []).map(async (f: any) => {
-          let ruleId: string | null = null;
-          try {
-            // Try to get rule from API
-            const ruleRes = await fetch(`${API_BASE_URL}/api/meta-forms/forms/${f.id}/assignment-rule`);
-            if (ruleRes.ok) {
-              const ruleData = await ruleRes.json();
-              ruleId = ruleData.rule_id || null;
-            }
-          } catch (err) {
-            // If API fails, form has no rule assigned
-            console.log(`⚠️ Could not fetch rule for form ${f.id}, assuming no rule`);
-          }
-          
-          return {
-            id: f.id,
-            form_id: f.form_id,
-            form_name: f.form_name,
-            current_rule_id: ruleId
-          };
-        })
-      );
+      // Map assignment rules to forms using the assignment_rule column
+      const rulesMap = new Map(allRules.map((r: any) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
+      const formsWithRules = (formsRes.data || []).map((f: any) => {
+        const ruleId = f.assignment_rule || null;
+        return {
+          id: f.id,
+          form_id: f.form_id,
+          form_name: f.form_name,
+          current_rule_id: ruleId,
+          rule_name: ruleId ? rulesMap.get(ruleId) : undefined
+        };
+      });
       setForms(formsWithRules);
       // Map rules - handle both RuleManagementService format and direct DB format
       const mappedRules = (allRules || []).map((r: any) => ({ 

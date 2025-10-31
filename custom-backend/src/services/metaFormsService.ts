@@ -264,26 +264,119 @@ export class MetaFormsService {
   }
 
   /**
-   * Set assignment rule for a form
+   * Set assignment rule for a form and optionally assign existing leads
    */
-  static async setFormAssignmentRule(formId: string, ruleId: string | null): Promise<MetaForm> {
+  static async setFormAssignmentRule(formId: string, ruleId: string | null, assignExistingLeads: boolean = true): Promise<MetaForm> {
     try {
-      // Get current form to merge settings
-      const current = await this.getFormById(formId);
-      if (!current) {
+      // First, get the form to retrieve form_id and organization_id
+      const { data: formData, error: formError } = await supabase
+        .from('meta_forms')
+        .select('id, form_id, form_name, organization_id')
+        .eq('id', formId)
+        .single();
+
+      if (formError || !formData) {
         throw new Error('Form not found');
       }
 
-      const currentSettings = (current.settings as Record<string, any>) || {};
-      const newSettings = { ...currentSettings };
-      
-      if (ruleId) {
-        newSettings.assignment_rule_id = ruleId;
-      } else {
-        delete newSettings.assignment_rule_id;
+      // Update the assignment rule
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .update({ assignment_rule: ruleId })
+        .eq('id', formId)
+        .select()
+        .single();
+
+      if (error) {
+        logger.error({ formId, ruleId, error }, 'Error updating assignment_rule column');
+        throw error;
       }
 
-      return await this.updateForm(formId, { settings: newSettings });
+      if (!data) {
+        throw new Error('Form not found');
+      }
+
+      // Assign existing leads if rule is provided and assignExistingLeads is true
+      if (ruleId && assignExistingLeads && formData.form_id && formData.organization_id) {
+        try {
+          console.log('🔄 Assigning existing leads for form:', {
+            formId: formData.id,
+            form_id: formData.form_id,
+            form_name: formData.form_name,
+            organization_id: formData.organization_id,
+            ruleId
+          });
+
+          // Find existing leads that match this form
+          // Try multiple matching strategies:
+          // 1. Match by form_name (for leads saved via saveLeadToDatabase)
+          // 2. Match by industry field (webhook leads store form name in industry field)
+          // Get leads matching either form_name OR industry field
+          const { data: existingLeadsByName, error: leadsErrorByName } = await supabase
+            .from('leads')
+            .select('id, full_name, email, phone, assigned_to, organization_id, form_name, lead_source, subsource, industry')
+            .eq('organization_id', formData.organization_id)
+            .or(`form_name.eq.${formData.form_name},industry.eq.${formData.form_name}`)
+            .is('assigned_to', null); // Only assign unassigned leads
+
+          let existingLeads = existingLeadsByName;
+          const leadsError = leadsErrorByName;
+
+          if (leadsError) {
+            console.error('❌ Error fetching existing leads:', leadsError);
+          } else if (existingLeads && existingLeads.length > 0) {
+            console.log(`📋 Found ${existingLeads.length} unassigned leads matching form "${formData.form_name}"`);
+
+            // Import AssignmentService dynamically to avoid circular dependencies
+            const { AssignmentService } = await import('./assignmentService.js');
+            
+            let assignedCount = 0;
+            let skippedCount = 0;
+
+            // Assign each lead one by one (AssignmentService handles round-robin logic)
+            for (const lead of existingLeads) {
+              try {
+                const assignedAgentId = await AssignmentService.assignLeadToRule(
+                  lead,
+                  formData.organization_id,
+                  ruleId
+                );
+
+                if (assignedAgentId) {
+                  // Update the lead with assigned agent
+                  const { error: updateError } = await supabase
+                    .from('leads')
+                    .update({ assigned_to: assignedAgentId })
+                    .eq('id', lead.id);
+
+                  if (updateError) {
+                    console.error(`❌ Failed to update lead ${lead.id}:`, updateError);
+                    skippedCount++;
+                  } else {
+                    assignedCount++;
+                    console.log(`✅ Assigned lead ${lead.id} (${lead.full_name || 'Unknown'}) to agent ${assignedAgentId}`);
+                  }
+                } else {
+                  console.warn(`⚠️ No agent assigned for lead ${lead.id} - rule may have no agents configured`);
+                  skippedCount++;
+                }
+              } catch (leadError) {
+                console.error(`❌ Error assigning lead ${lead.id}:`, leadError);
+                skippedCount++;
+              }
+            }
+
+            console.log(`✅ Assignment complete for form "${formData.form_name}": ${assignedCount} assigned, ${skippedCount} skipped`);
+          } else {
+            console.log(`ℹ️ No unassigned leads found for form "${formData.form_name}"`);
+          }
+        } catch (assignError) {
+          console.error('❌ Error assigning existing leads (non-blocking):', assignError);
+          // Don't throw - assignment of existing leads is optional, rule update should still succeed
+        }
+      }
+
+      return data as MetaForm;
     } catch (error) {
       logger.error({ formId, ruleId, error }, 'Error in setFormAssignmentRule');
       throw error;
@@ -295,12 +388,17 @@ export class MetaFormsService {
    */
   static async getFormAssignmentRule(formId: string): Promise<string | null> {
     try {
-      const form = await this.getFormById(formId);
-      if (!form || !form.settings) {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select('assignment_rule')
+        .eq('id', formId)
+        .maybeSingle();
+
+      if (error || !data) {
         return null;
       }
-      const settings = form.settings as Record<string, any>;
-      return settings.assignment_rule_id || null;
+
+      return data.assignment_rule || null;
     } catch (error) {
       logger.error({ formId, error }, 'Error in getFormAssignmentRule');
       return null;
@@ -312,19 +410,57 @@ export class MetaFormsService {
    */
   static async getFormAssignmentRuleByFormId(organizationId: string, formId: string): Promise<string | null> {
     try {
+      // Ensure formId is explicitly converted to string for consistent querying
+      const formIdString = String(formId);
+      console.log('🔍 getFormAssignmentRuleByFormId called:', { 
+        organizationId, 
+        formId,
+        formIdString,
+        formIdType: typeof formId,
+        formIdStringType: typeof formIdString
+      });
+      
       const { data, error } = await supabase
         .from('meta_forms')
-        .select('settings')
+        .select('assignment_rule, form_id, form_name')
         .eq('organization_id', organizationId)
-        .eq('form_id', formId)
+        .eq('form_id', formIdString)
         .maybeSingle();
 
-      if (error || !data || !data.settings) {
+      if (error) {
+        console.error('❌ Error fetching assignment rule by form_id:', {
+          error,
+          code: error.code,
+          message: error.message,
+          organizationId,
+          formId: formIdString,
+          queryFormId: formIdString
+        });
         return null;
       }
 
-      const settings = data.settings as Record<string, any>;
-      return settings.assignment_rule_id || null;
+      if (!data) {
+        console.log('ℹ️ No form found with form_id:', formIdString, 'for organization:', organizationId);
+        // Try to find any forms for this organization to help debug
+        const { data: orgForms } = await supabase
+          .from('meta_forms')
+          .select('form_id, form_name')
+          .eq('organization_id', organizationId)
+          .limit(5);
+        console.log('📋 Available forms for organization:', orgForms?.map(f => ({ form_id: f.form_id, form_name: f.form_name })) || []);
+        return null;
+      }
+
+      const ruleId = (data as any).assignment_rule || null;
+      console.log('✅ Assignment rule found:', { 
+        formId: formIdString,
+        formName: data.form_name,
+        organizationId, 
+        ruleId,
+        ruleIdType: typeof ruleId
+      });
+      
+      return ruleId;
     } catch (error) {
       logger.error({ organizationId, formId, error }, 'Error in getFormAssignmentRuleByFormId');
       return null;

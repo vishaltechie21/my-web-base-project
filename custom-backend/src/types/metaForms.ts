@@ -8,6 +8,7 @@ export interface MetaForm {
   platform: 'facebook' | 'instagram';
   status: 'active' | 'inactive' | 'paused';
   webhook_url: string | null;
+  assignment_rule: string | null;
   settings: Record<string, any> | null;
   created_at: string | null;
   updated_at: string | null;
@@ -21,6 +22,7 @@ export interface MetaFormInsert {
   platform?: 'facebook' | 'instagram';
   status?: 'active' | 'inactive' | 'paused';
   webhook_url?: string | null;
+  assignment_rule?: string | null;
   settings?: Record<string, any> | null;
 }
 
@@ -29,6 +31,7 @@ export interface MetaFormUpdate {
   platform?: 'facebook' | 'instagram';
   status?: 'active' | 'inactive' | 'paused';
   webhook_url?: string | null;
+  assignment_rule?: string | null;
   settings?: Record<string, any> | null;
 }
 

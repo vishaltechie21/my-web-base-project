@@ -427,7 +427,7 @@ export class FacebookLeadsService {
   }
 
   // Save lead to database with duplicate prevention
-  private async saveLeadToDatabase(leadData: any, platform: string, formName: string): Promise<boolean> {
+  private async saveLeadToDatabase(leadData: any, platform: string, formName: string, formId?: string): Promise<boolean> {
     try {
       // Prepare lead data for duplicate checking
       const duplicateCheckData = {
@@ -464,27 +464,113 @@ export class FacebookLeadsService {
       // Generate a unique lead ID
       const leadId = `meta_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 
+      // Prepare lead object for insertion
+      const leadToInsert: any = {
+        id: leadId,
+        full_name: leadData.full_name || '',
+        email: leadData.email || '',
+        phone: leadData.phone || '',
+        city: leadData.city || '',
+        lead_source: 'meta', // Source: meta (always)
+        subsource: platform, // Sub-source: facebook or instagram (from meta_forms table)
+        form_name: formName, // Form name: "Skyline Form", "AH Form"
+        organization_id: this.organizationId,
+        status: 'Not Contacted',
+        created_at: new Date().toISOString()
+      };
+
+      // Assign lead based on form -> rule mapping if formId is provided
+      if (formId && this.organizationId) {
+        try {
+          // Convert form_id to string explicitly to ensure type matching
+          const formIdString = String(formId);
+          console.log('🔍 Checking assignment rule for lead (saveLeadToDatabase):', {
+            formId: formIdString,
+            formIdType: typeof formIdString,
+            organizationId: this.organizationId,
+            leadId: leadId
+          });
+          
+          const { MetaFormsService } = await import('./metaFormsService.js');
+          const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(this.organizationId, formIdString);
+          console.log('📋 Assignment rule lookup result:', {
+            formId: formIdString,
+            organizationId: this.organizationId,
+            ruleId,
+            hasRule: !!ruleId
+          });
+          
+          if (ruleId) {
+            console.log('🔄 Attempting to assign lead to rule:', ruleId);
+            const { AssignmentService } = await import('./assignmentService.js');
+            const assignedAgentId = await AssignmentService.assignLeadToRule(
+              leadToInsert,
+              this.organizationId,
+              ruleId
+            );
+            console.log('👤 Assignment result:', {
+              ruleId,
+              assignedAgentId,
+              hasAgent: !!assignedAgentId
+            });
+            
+            if (assignedAgentId) {
+              leadToInsert.assigned_to = assignedAgentId;
+              console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
+              
+              // Validation: Verify assigned_to was set correctly
+              console.log('✅ Assignment validation:', {
+                assigned_to: leadToInsert.assigned_to,
+                assigned_toType: typeof leadToInsert.assigned_to,
+                matchesAgentId: leadToInsert.assigned_to === assignedAgentId
+              });
+            } else {
+              console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
+            }
+          } else {
+            console.log(`ℹ️ No assignment rule configured for form ${formIdString}`);
+          }
+        } catch (assignErr) {
+          console.error('❌ Assignment by form rule failed:', assignErr);
+          console.error('❌ Error details:', {
+            message: assignErr instanceof Error ? assignErr.message : 'Unknown error',
+            stack: assignErr instanceof Error ? assignErr.stack : undefined
+          });
+          // Continue without assignment - don't block lead insertion
+        }
+      }
+
       const { data, error } = await supabase
         .from('leads')
-        .insert({
-          id: leadId,
-          full_name: leadData.full_name || '',
-          email: leadData.email || '',
-          phone: leadData.phone || '',
-          city: leadData.city || '',
-          lead_source: 'meta', // Source: meta (always)
-          subsource: platform, // Sub-source: facebook or instagram (from meta_forms table)
-          form_name: formName, // Form name: "Skyline Form", "AH Form"
-          organization_id: this.organizationId,
-          status: 'Not Contacted',
-          created_at: new Date().toISOString()
-        })
+        .insert(leadToInsert)
         .select()
         .single();
 
       if (error) {
         console.error('❌ Error saving lead:', error);
         return false;
+      }
+
+      // Post-insert verification: Check if assigned_to was saved correctly
+      if (data) {
+        const expectedAssignedTo = leadToInsert.assigned_to;
+        const actualAssignedTo = data.assigned_to;
+        console.log('🔍 Post-insert assignment verification:', {
+          expectedAssignedTo,
+          actualAssignedTo,
+          match: expectedAssignedTo === actualAssignedTo,
+          leadId: data.id
+        });
+        
+        if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
+          console.error('❌ ASSIGNMENT MISMATCH!', {
+            expected: expectedAssignedTo,
+            actual: actualAssignedTo,
+            leadId: data.id
+          });
+        } else if (actualAssignedTo) {
+          console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
+        }
       }
 
       console.log(`✅ Lead saved: ${data.id} - ${data.full_name} (NEW UNIQUE LEAD)`);
@@ -551,12 +637,28 @@ export class FacebookLeadsService {
         // Process each lead
         for (const lead of response.data.data) {
           console.log(`\n📅 Processing lead created at: ${lead.created_time}`);
+          console.log(`📋 Lead from API:`, {
+            leadId: lead.id,
+            leadFormId: lead.form_id,
+            formIdParam: formId,
+            formIdMatch: lead.form_id === formId || String(lead.form_id) === String(formId)
+          });
           
           // Map field_data to leads table structure
           const leadData = this.mapFieldDataToLeadData(lead.field_data);
           
-          // Save lead to database
-          const saved = await this.saveLeadToDatabase(leadData, formDetails.platform, formDetails.form_name);
+          // Use the form_id from the lead response if available, otherwise fall back to the parameter
+          // This ensures we use the actual form_id from Meta API
+          const actualFormId = lead.form_id || formId;
+          console.log(`🔍 Using formId for assignment:`, {
+            fromLead: lead.form_id,
+            fromParam: formId,
+            actualFormId: actualFormId,
+            willUse: actualFormId
+          });
+          
+          // Save lead to database (pass actualFormId for assignment rule lookup)
+          const saved = await this.saveLeadToDatabase(leadData, formDetails.platform, formDetails.form_name, actualFormId);
           
           if (saved) {
             savedCount++;

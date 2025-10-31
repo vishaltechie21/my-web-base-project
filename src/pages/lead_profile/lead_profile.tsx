@@ -533,7 +533,6 @@ export default function LeadProfile() {
                                     <i className={`fas ${getStatusIcon(lead.status)} text-sm`}></i>
                                 </div>
                             </div>
-                        )}
                     </div>
                 </div>
             </div>

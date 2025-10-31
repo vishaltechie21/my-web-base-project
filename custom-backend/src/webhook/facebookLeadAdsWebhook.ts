@@ -447,6 +447,80 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
+      // Assign lead based on form -> rule mapping
+      try {
+        // Convert form_id to string explicitly to ensure type matching
+        const formId = leadData.form_id ? String(leadData.form_id) : null;
+        console.log('🔍 Checking assignment rule for lead:', {
+          formId,
+          formIdType: typeof formId,
+          formIdOriginal: leadData.form_id,
+          originalType: typeof leadData.form_id,
+          organizationId,
+          leadId: leadData.id
+        });
+        
+        if (formId && organizationId) {
+          const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+          console.log('📋 Assignment rule lookup result:', {
+            formId,
+            organizationId,
+            ruleId,
+            hasRule: !!ruleId
+          });
+          
+          if (ruleId) {
+            console.log('🔄 Attempting to assign lead to rule:', ruleId);
+            const assignedAgentId = await AssignmentService.assignLeadToRule(
+              transformedLead,
+              organizationId,
+              ruleId
+            );
+            console.log('👤 Assignment result:', {
+              ruleId,
+              assignedAgentId,
+              hasAgent: !!assignedAgentId
+            });
+            
+            if (assignedAgentId) {
+              (transformedLead as any).assigned_to = assignedAgentId;
+              console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
+              
+              // Validation: Verify assigned_to was set correctly
+              console.log('✅ Assignment validation:', {
+                assigned_to: (transformedLead as any).assigned_to,
+                assigned_toType: typeof (transformedLead as any).assigned_to,
+                matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+              });
+            } else {
+              console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
+            }
+          } else {
+            console.log(`ℹ️ No assignment rule configured for form ${formId}`);
+          }
+        } else {
+          console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
+            formId: !!formId,
+            organizationId: !!organizationId
+          });
+        }
+      } catch (assignErr) {
+        console.error('❌ Assignment by form rule failed:', assignErr);
+        console.error('❌ Error details:', {
+          message: assignErr instanceof Error ? assignErr.message : 'Unknown error',
+          stack: assignErr instanceof Error ? assignErr.stack : undefined
+        });
+        // Continue without assignment - don't block lead insertion
+      }
+
+      // Log transformedLead structure before insert to verify assigned_to
+      console.log('📝 Transformed lead before insert:', {
+        hasAssignedTo: 'assigned_to' in transformedLead,
+        assigned_to: (transformedLead as any).assigned_to,
+        leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
+        organizationId: (transformedLead as any).organization_id
+      });
+
       // Insert lead into your existing leads table with retry logic
       let insertedLead;
       let error;
@@ -481,6 +555,28 @@ export class FacebookLeadAdsWebhook {
       }
 
       console.log('✅ Facebook lead saved to CRM leads table for organization:', insertedLead.id);
+      
+      // Post-insert verification: Check if assigned_to was saved correctly
+      if (insertedLead) {
+        const expectedAssignedTo = (transformedLead as any).assigned_to;
+        const actualAssignedTo = insertedLead.assigned_to;
+        console.log('🔍 Post-insert assignment verification:', {
+          expectedAssignedTo,
+          actualAssignedTo,
+          match: expectedAssignedTo === actualAssignedTo,
+          leadId: insertedLead.id
+        });
+        
+        if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
+          console.error('❌ ASSIGNMENT MISMATCH!', {
+            expected: expectedAssignedTo,
+            actual: actualAssignedTo,
+            leadId: insertedLead.id
+          });
+        } else if (actualAssignedTo) {
+          console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
+        }
+      }
       
       // Increment lead processed counter for monitoring
       console.log('📊 Lead processing successful - incrementing counter');
@@ -577,6 +673,80 @@ export class FacebookLeadAdsWebhook {
             return;
           }
 
+          // Assign lead based on form -> rule mapping
+          try {
+            // Convert form_id to string explicitly to ensure type matching
+            const formId = leadData.form_id ? String(leadData.form_id) : null;
+            console.log('🔍 Checking assignment rule for lead:', {
+              formId,
+              formIdType: typeof formId,
+              formIdOriginal: leadData.form_id,
+              originalType: typeof leadData.form_id,
+              organizationId,
+              leadId: leadData.id
+            });
+            
+            if (formId && organizationId) {
+              const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+              console.log('📋 Assignment rule lookup result:', {
+                formId,
+                organizationId,
+                ruleId,
+                hasRule: !!ruleId
+              });
+              
+              if (ruleId) {
+                console.log('🔄 Attempting to assign lead to rule:', ruleId);
+                const assignedAgentId = await AssignmentService.assignLeadToRule(
+                  transformedLead,
+                  organizationId,
+                  ruleId
+                );
+                console.log('👤 Assignment result:', {
+                  ruleId,
+                  assignedAgentId,
+                  hasAgent: !!assignedAgentId
+                });
+                
+                if (assignedAgentId) {
+                  (transformedLead as any).assigned_to = assignedAgentId;
+                  console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
+                  
+                  // Validation: Verify assigned_to was set correctly
+                  console.log('✅ Assignment validation:', {
+                    assigned_to: (transformedLead as any).assigned_to,
+                    assigned_toType: typeof (transformedLead as any).assigned_to,
+                    matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+                  });
+                } else {
+                  console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
+                }
+              } else {
+                console.log(`ℹ️ No assignment rule configured for form ${formId}`);
+              }
+            } else {
+              console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
+                formId: !!formId,
+                organizationId: !!organizationId
+              });
+            }
+          } catch (assignErr) {
+            console.error('❌ Assignment by form rule failed:', assignErr);
+            console.error('❌ Error details:', {
+              message: assignErr instanceof Error ? assignErr.message : 'Unknown error',
+              stack: assignErr instanceof Error ? assignErr.stack : undefined
+            });
+            // Continue without assignment - don't block lead insertion
+          }
+
+          // Log transformedLead structure before insert to verify assigned_to
+          console.log('📝 Transformed lead before insert:', {
+            hasAssignedTo: 'assigned_to' in transformedLead,
+            assigned_to: (transformedLead as any).assigned_to,
+            leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
+            organizationId: (transformedLead as any).organization_id
+          });
+
           // Insert lead into database
           const { data: insertedLead, error: insertError } = await supabase
             .from('leads')
@@ -591,6 +761,28 @@ export class FacebookLeadAdsWebhook {
           }
 
           console.log(`✅ Lead ${leadData.id} successfully saved to database with configuration ${i + 1}`);
+          
+          // Post-insert verification: Check if assigned_to was saved correctly
+          if (insertedLead) {
+            const expectedAssignedTo = (transformedLead as any).assigned_to;
+            const actualAssignedTo = insertedLead.assigned_to;
+            console.log('🔍 Post-insert assignment verification:', {
+              expectedAssignedTo,
+              actualAssignedTo,
+              match: expectedAssignedTo === actualAssignedTo,
+              leadId: insertedLead.id
+            });
+            
+            if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
+              console.error('❌ ASSIGNMENT MISMATCH!', {
+                expected: expectedAssignedTo,
+                actual: actualAssignedTo,
+                leadId: insertedLead.id
+              });
+            } else if (actualAssignedTo) {
+              console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
+            }
+          }
           
           // Send notification
           await notifyNewLeadToOrganization({
@@ -667,24 +859,77 @@ export class FacebookLeadAdsWebhook {
 
       // Assign lead based on form -> rule mapping
       try {
-        const formId = leadData.form_id;
+        // Convert form_id to string explicitly to ensure type matching
+        const formId = leadData.form_id ? String(leadData.form_id) : null;
+        console.log('🔍 Checking assignment rule for lead:', {
+          formId,
+          formIdType: typeof formId,
+          formIdOriginal: leadData.form_id,
+          originalType: typeof leadData.form_id,
+          organizationId,
+          leadId: leadData.id
+        });
+        
         if (formId && organizationId) {
           const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+          console.log('📋 Assignment rule lookup result:', {
+            formId,
+            organizationId,
+            ruleId,
+            hasRule: !!ruleId
+          });
+          
           if (ruleId) {
+            console.log('🔄 Attempting to assign lead to rule:', ruleId);
             const assignedAgentId = await AssignmentService.assignLeadToRule(
               transformedLead,
               organizationId,
               ruleId
             );
+            console.log('👤 Assignment result:', {
+              ruleId,
+              assignedAgentId,
+              hasAgent: !!assignedAgentId
+            });
+            
             if (assignedAgentId) {
               (transformedLead as any).assigned_to = assignedAgentId;
               console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
+              
+              // Validation: Verify assigned_to was set correctly
+              console.log('✅ Assignment validation:', {
+                assigned_to: (transformedLead as any).assigned_to,
+                assigned_toType: typeof (transformedLead as any).assigned_to,
+                matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+              });
+            } else {
+              console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
             }
+          } else {
+            console.log(`ℹ️ No assignment rule configured for form ${formId}`);
           }
+        } else {
+          console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
+            formId: !!formId,
+            organizationId: !!organizationId
+          });
         }
       } catch (assignErr) {
-        console.warn('Assignment by form rule failed, continuing without assignment:', assignErr);
+        console.error('❌ Assignment by form rule failed:', assignErr);
+        console.error('❌ Error details:', {
+          message: assignErr instanceof Error ? assignErr.message : 'Unknown error',
+          stack: assignErr instanceof Error ? assignErr.stack : undefined
+        });
+        // Continue without assignment - don't block lead insertion
       }
+
+      // Log transformedLead structure before insert to verify assigned_to
+      console.log('📝 Transformed lead before insert:', {
+        hasAssignedTo: 'assigned_to' in transformedLead,
+        assigned_to: (transformedLead as any).assigned_to,
+        leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
+        organizationId: (transformedLead as any).organization_id
+      });
 
       // Insert lead into your existing leads table with retry logic
       let insertedLead;
@@ -720,6 +965,28 @@ export class FacebookLeadAdsWebhook {
       }
 
       console.log('✅ Facebook lead saved to CRM leads table:', insertedLead.id);
+      
+      // Post-insert verification: Check if assigned_to was saved correctly
+      if (insertedLead) {
+        const expectedAssignedTo = (transformedLead as any).assigned_to;
+        const actualAssignedTo = insertedLead.assigned_to;
+        console.log('🔍 Post-insert assignment verification:', {
+          expectedAssignedTo,
+          actualAssignedTo,
+          match: expectedAssignedTo === actualAssignedTo,
+          leadId: insertedLead.id
+        });
+        
+        if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
+          console.error('❌ ASSIGNMENT MISMATCH!', {
+            expected: expectedAssignedTo,
+            actual: actualAssignedTo,
+            leadId: insertedLead.id
+          });
+        } else if (actualAssignedTo) {
+          console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
+        }
+      }
       
       // Increment lead processed counter for monitoring
       console.log('📊 Lead processing successful - incrementing counter');
@@ -967,12 +1234,106 @@ export class FacebookLeadAdsWebhook {
             // Transform Facebook lead data to match your existing leads table structure using config
             const transformedLead = await this.transformFacebookLeadToCRMFormat(lead, organizationId, config, formId);
             
+            // Assign lead based on form -> rule mapping
+            try {
+              // Convert form_id to string explicitly to ensure type matching
+              const formIdString = formId ? String(formId) : null;
+              console.log('🔍 Checking assignment rule for lead (fetchAllLeadsFromFormById):', {
+                formId: formIdString,
+                formIdType: typeof formIdString,
+                organizationId,
+                leadId: lead.id
+              });
+              
+              if (formIdString && organizationId) {
+                const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formIdString);
+                console.log('📋 Assignment rule lookup result:', {
+                  formId: formIdString,
+                  organizationId,
+                  ruleId,
+                  hasRule: !!ruleId
+                });
+                
+                if (ruleId) {
+                  console.log('🔄 Attempting to assign lead to rule:', ruleId);
+                  const assignedAgentId = await AssignmentService.assignLeadToRule(
+                    transformedLead,
+                    organizationId,
+                    ruleId
+                  );
+                  console.log('👤 Assignment result:', {
+                    ruleId,
+                    assignedAgentId,
+                    hasAgent: !!assignedAgentId
+                  });
+                  
+                  if (assignedAgentId) {
+                    (transformedLead as any).assigned_to = assignedAgentId;
+                    console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
+                    
+                    // Validation: Verify assigned_to was set correctly
+                    console.log('✅ Assignment validation:', {
+                      assigned_to: (transformedLead as any).assigned_to,
+                      assigned_toType: typeof (transformedLead as any).assigned_to,
+                      matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+                    });
+                  } else {
+                    console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
+                  }
+                } else {
+                  console.log(`ℹ️ No assignment rule configured for form ${formIdString}`);
+                }
+              } else {
+                console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
+                  formId: !!formIdString,
+                  organizationId: !!organizationId
+                });
+              }
+            } catch (assignErr) {
+              console.error('❌ Assignment by form rule failed:', assignErr);
+              console.error('❌ Error details:', {
+                message: assignErr instanceof Error ? assignErr.message : 'Unknown error',
+                stack: assignErr instanceof Error ? assignErr.stack : undefined
+              });
+              // Continue without assignment - don't block lead insertion
+            }
+
+            // Log transformedLead structure before insert to verify assigned_to
+            console.log('📝 Transformed lead before insert:', {
+              hasAssignedTo: 'assigned_to' in transformedLead,
+              assigned_to: (transformedLead as any).assigned_to,
+              leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
+              organizationId: (transformedLead as any).organization_id
+            });
+            
             // Insert lead into your existing leads table
             const { data: insertedLead, error } = await supabase
               .from('leads')
               .insert(transformedLead)
               .select()
               .single();
+            
+            // Post-insert verification: Check if assigned_to was saved correctly
+            if (insertedLead) {
+              const expectedAssignedTo = (transformedLead as any).assigned_to;
+              const actualAssignedTo = insertedLead.assigned_to;
+              console.log('🔍 Post-insert assignment verification:', {
+                expectedAssignedTo,
+                actualAssignedTo,
+                match: expectedAssignedTo === actualAssignedTo,
+                leadId: insertedLead.id
+              });
+              
+              if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
+                console.error('❌ ASSIGNMENT MISMATCH!', {
+                  expected: expectedAssignedTo,
+                  actual: actualAssignedTo,
+                  leadId: insertedLead.id
+                });
+              } else if (actualAssignedTo) {
+                console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
+              }
+            }
 
             if (error) {
               throw new Error(`Database error: ${error.message}`);
@@ -1116,13 +1477,107 @@ export class FacebookLeadAdsWebhook {
             // Transform and insert lead using the configuration
             const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
             
-            const { error } = await supabase
-              .from('leads')
-              .insert(transformedLead);
+            // Assign lead based on form -> rule mapping
+            try {
+              // Convert form_id to string explicitly to ensure type matching
+              const formIdString = leadData.form_id ? String(leadData.form_id) : null;
+              console.log('🔍 Checking assignment rule for lead (fetchAllLeadsFromForm):', {
+                formId: formIdString,
+                formIdType: typeof formIdString,
+                organizationId,
+                leadId: leadData.id
+              });
+              
+              if (formIdString && organizationId) {
+                const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formIdString);
+                console.log('📋 Assignment rule lookup result:', {
+                  formId: formIdString,
+                  organizationId,
+                  ruleId,
+                  hasRule: !!ruleId
+                });
+                
+                if (ruleId) {
+                  console.log('🔄 Attempting to assign lead to rule:', ruleId);
+                  const assignedAgentId = await AssignmentService.assignLeadToRule(
+                    transformedLead,
+                    organizationId,
+                    ruleId
+                  );
+                  console.log('👤 Assignment result:', {
+                    ruleId,
+                    assignedAgentId,
+                    hasAgent: !!assignedAgentId
+                  });
+                  
+                  if (assignedAgentId) {
+                    (transformedLead as any).assigned_to = assignedAgentId;
+                    console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
+                    
+                    // Validation: Verify assigned_to was set correctly
+                    console.log('✅ Assignment validation:', {
+                      assigned_to: (transformedLead as any).assigned_to,
+                      assigned_toType: typeof (transformedLead as any).assigned_to,
+                      matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+                    });
+                  } else {
+                    console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
+                  }
+                } else {
+                  console.log(`ℹ️ No assignment rule configured for form ${formIdString}`);
+                }
+              } else {
+                console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
+                  formId: !!formIdString,
+                  organizationId: !!organizationId
+                });
+              }
+            } catch (assignErr) {
+              console.error('❌ Assignment by form rule failed:', assignErr);
+              console.error('❌ Error details:', {
+                message: assignErr instanceof Error ? assignErr.message : 'Unknown error',
+                stack: assignErr instanceof Error ? assignErr.stack : undefined
+              });
+              // Continue without assignment - don't block lead insertion
+            }
 
-            if (!error) {
+            // Log transformedLead structure before insert to verify assigned_to
+            console.log('📝 Transformed lead before insert:', {
+              hasAssignedTo: 'assigned_to' in transformedLead,
+              assigned_to: (transformedLead as any).assigned_to,
+              leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
+              organizationId: (transformedLead as any).organization_id
+            });
+            
+            const { data: insertedLead, error } = await supabase
+              .from('leads')
+              .insert(transformedLead)
+              .select()
+              .single();
+
+            if (!error && insertedLead) {
               formNewLeads++;
               console.log(`   ✅ New lead saved: ${leadData.id}`);
+              
+              // Post-insert verification: Check if assigned_to was saved correctly
+              const expectedAssignedTo = (transformedLead as any).assigned_to;
+              const actualAssignedTo = insertedLead.assigned_to;
+              console.log('🔍 Post-insert assignment verification:', {
+                expectedAssignedTo,
+                actualAssignedTo,
+                match: expectedAssignedTo === actualAssignedTo,
+                leadId: insertedLead.id
+              });
+              
+              if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
+                console.error('❌ ASSIGNMENT MISMATCH!', {
+                  expected: expectedAssignedTo,
+                  actual: actualAssignedTo,
+                  leadId: insertedLead.id
+                });
+              } else if (actualAssignedTo) {
+                console.log(`   ✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
+              }
             } else {
               console.error(`   ❌ Failed to save lead ${leadData.id}:`, error);
               totalErrors++;
