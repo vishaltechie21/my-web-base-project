@@ -364,9 +364,11 @@ export default function Activities() {
   if (isTaskDetailPage) {
     if (taskLoading || !selectedTask) {
       return (
-        <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="mx-auto w-full max-w-7xl">
           <div className="animate-pulse">
-            <div className="h-8 bg-neutral-200 rounded w-1/4 mb-6"></div>
+            <div className="mb-8">
+              <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
+            </div>
             <div className="space-y-4">
               <div className="h-24 bg-neutral-200 rounded"></div>
             </div>
@@ -375,16 +377,45 @@ export default function Activities() {
       )
     }
 
-    // Render TaskDetailsModal as page (with modified onClose to navigate)
+    // Get task type display info
+    const taskTypeDisplay = selectedTask.task_metadata.task_type.charAt(0).toUpperCase() + selectedTask.task_metadata.task_type.slice(1)
+    const taskTypeIcon = getTaskTypeIcon(selectedTask.task_metadata.task_type)
+
+    // Render TaskDetailsModal as page with proper header (with modified onClose to navigate)
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl">
+        {/* Header Section - Matching Dashboard pattern */}
+        <div className="mb-8">
+          <div className="flex items-center mb-4">
+            <button
+              onClick={handleBack}
+              className="mr-3 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
+              title="Go back"
+            >
+              <i className="fas fa-arrow-left text-xl"></i>
+            </button>
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className={`${taskTypeIcon} text-white text-xl`}></i>
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                {selectedTask.task_metadata.task_subject}
+              </h1>
+              <p className="text-neutral-600 text-lg">
+                {taskTypeDisplay} Task
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Task Details Content */}
         <TaskDetailsModal
           isOpen={true}
           onClose={handleBack}
           onTaskUpdated={handleTaskUpdated}
           task={selectedTask}
           asPage={true}
-          showBackButton={true}
+          showBackButton={false}
         />
       </div>
     )

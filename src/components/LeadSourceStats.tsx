@@ -142,14 +142,8 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
 
   return (
     <div className={`space-y-6 ${className}`}>
-      <div className="flex items-center justify-between">
+      <div>
         <h2 className="text-2xl font-bold text-neutral-800">Lead Source Statistics</h2>
-        <button
-          onClick={() => onCardClick && onCardClick('all')}
-          className="text-sm text-neutral-500 hover:text-primary transition-colors duration-200 flex items-center"
-        >
-          Total Leads: <span className="font-semibold text-primary ml-1">{stats.reduce((sum, stat) => sum + stat.count, 0)}</span>
-        </button>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">

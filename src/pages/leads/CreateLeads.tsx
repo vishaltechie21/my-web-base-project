@@ -3,6 +3,7 @@ import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
+import Swal from 'sweetalert2';
 
 type LeadFormState = {
   id: string;
@@ -312,6 +313,15 @@ const LeadForm: React.FC = () => {
       // Success: reset form and clear errors
       setForm(defaultState);
       setErrors({});
+
+      // Show success popup
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Lead created successfully',
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      });
     } catch (error) {
       // Handle unexpected errors
       const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred';
