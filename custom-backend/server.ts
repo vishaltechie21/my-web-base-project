@@ -245,7 +245,7 @@ app.post('/api/leads/set-polling-interval', (req, res) => {
   try {
     const { intervalMs, preset } = req.body;
     
-    let newInterval = intervalMs;
+    let newInterval = intervalMs || 300000; // Default to 5 minutes
     
     // If preset is provided, use recommended intervals
     if (preset) {
@@ -279,7 +279,7 @@ app.post('/api/leads/set-polling-interval', (req, res) => {
     
     facebookLeads.setPollingInterval(newInterval);
     
-    res.json({
+    return res.json({
       success: true,
       message: `Polling interval set to ${newInterval}ms (${newInterval/1000} seconds)`,
       intervalMs: newInterval,
@@ -289,7 +289,7 @@ app.post('/api/leads/set-polling-interval', (req, res) => {
     });
     
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error'
     });
@@ -396,7 +396,7 @@ app.post('/api/webhooks/meta/toggle', (req, res) => {
     // Note: This would typically update an environment variable or database setting
     // For now, we'll just show the instruction
     
-    res.json({
+    return res.json({
       success: true,
       message: enable ? 'Webhooks enabled for real-time delivery' : 'Webhooks disabled, using polling mode',
       action_required: enable ? 
@@ -407,7 +407,7 @@ app.post('/api/webhooks/meta/toggle', (req, res) => {
     });
     
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error'
     });
@@ -433,7 +433,7 @@ app.post('/api/leads/duplicate-policy', (req, res) => {
     // Note: In a real implementation, you'd save this to database
     // For now, we'll just return the configuration
     
-    res.json({
+    return res.json({
       success: true,
       message: `Duplicate prevention policy set to: ${policy}`,
       policy: policy,
@@ -447,7 +447,7 @@ app.post('/api/leads/duplicate-policy', (req, res) => {
     });
     
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error'
     });
@@ -512,7 +512,7 @@ app.post('/api/leads/test-duplicate', async (req, res) => {
     const duplicateCheck = await DuplicateLeadService.checkForDuplicates(testData);
     const shouldCreate = await DuplicateLeadService.shouldCreateLead(testData, 'reject');
     
-    res.json({
+    return res.json({
       success: true,
       message: 'Duplicate detection test completed',
       test_data: {
@@ -529,7 +529,7 @@ app.post('/api/leads/test-duplicate', async (req, res) => {
     
   } catch (error) {
     console.error('❌ Error testing duplicate detection:', error);
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error'
     });

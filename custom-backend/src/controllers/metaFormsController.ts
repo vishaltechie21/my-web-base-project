@@ -433,6 +433,71 @@ export class MetaFormsController {
   }
 
   /**
+   * Set assignment rule for a form
+   */
+  static async setFormAssignmentRule(req: Request, res: Response): Promise<void> {
+    try {
+      const { formId } = req.params;
+      const { rule_id } = req.body;
+
+      if (!formId) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing formId parameter'
+        });
+        return;
+      }
+
+      console.log('🔄 Setting assignment rule for form:', formId, 'to rule:', rule_id);
+
+      const form = await MetaFormsService.setFormAssignmentRule(formId, rule_id || null);
+
+      res.json({
+        success: true,
+        form: form,
+        message: rule_id ? 'Assignment rule set successfully' : 'Assignment rule removed successfully'
+      });
+    } catch (error) {
+      console.error('❌ Error in setFormAssignmentRule:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Get assignment rule for a form
+   */
+  static async getFormAssignmentRule(req: Request, res: Response): Promise<void> {
+    try {
+      const { formId } = req.params;
+
+      if (!formId) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing formId parameter'
+        });
+        return;
+      }
+
+      const ruleId = await MetaFormsService.getFormAssignmentRule(formId);
+
+      res.json({
+        success: true,
+        rule_id: ruleId,
+        message: ruleId ? 'Assignment rule found' : 'No assignment rule set'
+      });
+    } catch (error) {
+      console.error('❌ Error in getFormAssignmentRule:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
    * Health check
    */
   static async healthCheck(req: Request, res: Response): Promise<void> {

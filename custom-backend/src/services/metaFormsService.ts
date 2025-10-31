@@ -264,6 +264,74 @@ export class MetaFormsService {
   }
 
   /**
+   * Set assignment rule for a form
+   */
+  static async setFormAssignmentRule(formId: string, ruleId: string | null): Promise<MetaForm> {
+    try {
+      // Get current form to merge settings
+      const current = await this.getFormById(formId);
+      if (!current) {
+        throw new Error('Form not found');
+      }
+
+      const currentSettings = (current.settings as Record<string, any>) || {};
+      const newSettings = { ...currentSettings };
+      
+      if (ruleId) {
+        newSettings.assignment_rule_id = ruleId;
+      } else {
+        delete newSettings.assignment_rule_id;
+      }
+
+      return await this.updateForm(formId, { settings: newSettings });
+    } catch (error) {
+      logger.error({ formId, ruleId, error }, 'Error in setFormAssignmentRule');
+      throw error;
+    }
+  }
+
+  /**
+   * Get assignment rule for a form
+   */
+  static async getFormAssignmentRule(formId: string): Promise<string | null> {
+    try {
+      const form = await this.getFormById(formId);
+      if (!form || !form.settings) {
+        return null;
+      }
+      const settings = form.settings as Record<string, any>;
+      return settings.assignment_rule_id || null;
+    } catch (error) {
+      logger.error({ formId, error }, 'Error in getFormAssignmentRule');
+      return null;
+    }
+  }
+
+  /**
+   * Get assignment rule by form_id (for webhook lookup)
+   */
+  static async getFormAssignmentRuleByFormId(organizationId: string, formId: string): Promise<string | null> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select('settings')
+        .eq('organization_id', organizationId)
+        .eq('form_id', formId)
+        .maybeSingle();
+
+      if (error || !data || !data.settings) {
+        return null;
+      }
+
+      const settings = data.settings as Record<string, any>;
+      return settings.assignment_rule_id || null;
+    } catch (error) {
+      logger.error({ organizationId, formId, error }, 'Error in getFormAssignmentRuleByFormId');
+      return null;
+    }
+  }
+
+  /**
    * Update form status
    */
   static async updateFormStatus(formId: string, status: 'active' | 'inactive' | 'paused'): Promise<MetaForm> {

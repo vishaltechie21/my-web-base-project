@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { createHmac } from 'crypto';
 import { supabase } from '../config/database.js';
 import { notifyNewLeadToOrganization } from '../services/notificationService.js';
+import { MetaFormsService } from '../services/metaFormsService.js';
+import { AssignmentService } from '../services/assignmentService.js';
 
 // Facebook webhook data types
 interface FacebookWebhookEntry {
@@ -661,6 +663,27 @@ export class FacebookLeadAdsWebhook {
       if (existingLead) {
         console.log(`⚠️ Lead ${leadData.id} already exists, skipping duplicate`);
         return;
+      }
+
+      // Assign lead based on form -> rule mapping
+      try {
+        const formId = leadData.form_id;
+        if (formId && organizationId) {
+          const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+          if (ruleId) {
+            const assignedAgentId = await AssignmentService.assignLeadToRule(
+              transformedLead,
+              organizationId,
+              ruleId
+            );
+            if (assignedAgentId) {
+              (transformedLead as any).assigned_to = assignedAgentId;
+              console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
+            }
+          }
+        }
+      } catch (assignErr) {
+        console.warn('Assignment by form rule failed, continuing without assignment:', assignErr);
       }
 
       // Insert lead into your existing leads table with retry logic
