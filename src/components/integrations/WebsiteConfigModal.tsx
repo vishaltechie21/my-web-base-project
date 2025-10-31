@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { WebsiteManagementService } from '../../services/websiteManagementService';
 import { supabase } from '../../../supabase/lib/supabase';
 import type { Database } from '../../../supabase/types/database.types';
+import { API_BASE_URL } from '../../api';
 
 interface AssignmentRule {
   id: string;
@@ -24,6 +25,29 @@ interface WebsiteConfigModalProps {
   } | null;
 }
 
+type ScrapedField = {
+  bestLabel: string;
+  tag: string;
+  type: string;
+  name: string;
+  id: string;
+  placeholder: string;
+  ariaLabel: string;
+  labelText: string;
+};
+
+type ScrapeResult = {
+  forms: Array<{
+    index: number;
+    id: string;
+    name: string;
+    method: string;
+    action: string;
+    fields: ScrapedField[];
+  }>;
+  unattachedFields: ScrapedField[];
+};
+
 export default function WebsiteConfigModal({
   isOpen,
   onClose,
@@ -37,6 +61,9 @@ export default function WebsiteConfigModal({
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checkingFields, setCheckingFields] = useState(false);
+  const [formFieldsError, setFormFieldsError] = useState<string | null>(null);
+  const [formFieldsResult, setFormFieldsResult] = useState<ScrapeResult | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -51,6 +78,8 @@ export default function WebsiteConfigModal({
         setSelectedRuleId('');
       }
       setError(null);
+      setFormFieldsResult(null);
+      setFormFieldsError(null);
     }
   }, [isOpen, website]);
 
@@ -93,6 +122,41 @@ export default function WebsiteConfigModal({
       setError(err instanceof Error ? err.message : 'Failed to load assignment rules');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCheckFields = async () => {
+    const trimmed = websiteUrl.trim();
+    if (!trimmed) {
+      setFormFieldsError('Please enter a URL first');
+      return;
+    }
+    if (!/^https?:\/\//i.test(trimmed)) {
+      setFormFieldsError('Please enter a valid http(s) URL');
+      return;
+    }
+
+    setCheckingFields(true);
+    setFormFieldsError(null);
+    setFormFieldsResult(null);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/tools/form-fields?url=${encodeURIComponent(trimmed)}`);
+      if (!res.ok) {
+        try {
+          const body = await res.json();
+          throw new Error(body?.error || `Request failed with status ${res.status}`);
+        } catch (_) {
+          throw new Error(`Request failed with status ${res.status}`);
+        }
+      }
+      const data: ScrapeResult = await res.json();
+      setFormFieldsResult(data);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Unknown error';
+      setFormFieldsError(msg);
+    } finally {
+      setCheckingFields(false);
     }
   };
 
@@ -210,19 +274,91 @@ export default function WebsiteConfigModal({
             <label htmlFor="website-url" className="block text-sm font-medium text-neutral-700 mb-2">
               Website URL <span className="text-error">*</span>
             </label>
-            <input
-              id="website-url"
-              type="text"
-              value={websiteUrl}
-              onChange={(e) => setWebsiteUrl(e.target.value)}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="e.g., example.com/contact or example.com/"
-              required
-              disabled={loading}
-            />
+            <div className="flex gap-2">
+              <input
+                id="website-url"
+                type="text"
+                value={websiteUrl}
+                onChange={(e) => {
+                  setWebsiteUrl(e.target.value);
+                  setFormFieldsResult(null);
+                  setFormFieldsError(null);
+                }}
+                className="flex-1 px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="e.g., example.com/contact or example.com/"
+                required
+                disabled={loading}
+              />
+              <button
+                type="button"
+                onClick={handleCheckFields}
+                disabled={loading || checkingFields || !websiteUrl.trim()}
+                className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                {checkingFields ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Checking...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-search mr-2"></i>
+                    Check Fields
+                  </>
+                )}
+              </button>
+            </div>
             <p className="mt-1 text-sm text-neutral-500">
               Enter the full URL or path where leads originate from
             </p>
+
+            {/* Form Fields Results */}
+            {formFieldsError && (
+              <div className="mt-3 p-3 bg-error-light border border-error rounded text-error text-sm">
+                <i className="fas fa-exclamation-triangle mr-2"></i>
+                {formFieldsError}
+              </div>
+            )}
+
+            {formFieldsResult && (
+              <div className="mt-3 p-4 bg-neutral-50 border border-neutral-200 rounded-lg max-h-60 overflow-y-auto">
+                <h3 className="text-sm font-semibold text-neutral-900 mb-3 flex items-center">
+                  <i className="fas fa-list w-4 h-4 mr-2 text-neutral-600"></i>
+                  Detected Form Fields
+                </h3>
+                <div className="space-y-3">
+                  {formFieldsResult.forms.map((form) => (
+                    <div key={form.index} className="bg-white p-3 rounded border border-neutral-200">
+                      <div className="text-xs text-neutral-600 mb-2">
+                        Form #{form.index} {form.id ? `(id: ${form.id})` : ''} {form.name ? `(name: ${form.name})` : ''}
+                      </div>
+                      <ul className="list-disc pl-5 text-xs">
+                        {form.fields.map((f, idx) => (
+                          <li key={`${form.index}-${idx}`} className="text-neutral-800 mb-1">
+                            <span className="font-medium">{f.bestLabel || f.name || f.id || '(unnamed field)'}</span>
+                            <span className="text-neutral-600"> — {f.tag}{f.type ? `, type: ${f.type}` : ''}{f.name ? `, name: ${f.name}` : ''}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+
+                  {formFieldsResult.unattachedFields.length > 0 && (
+                    <div className="bg-white p-3 rounded border border-neutral-200">
+                      <div className="text-xs text-neutral-600 mb-2 font-medium">Unattached Fields</div>
+                      <ul className="list-disc pl-5 text-xs">
+                        {formFieldsResult.unattachedFields.map((f, idx) => (
+                          <li key={`un-${idx}`} className="text-neutral-800 mb-1">
+                            <span className="font-medium">{f.bestLabel || f.name || f.id || '(unnamed field)'}</span>
+                            <span className="text-neutral-600"> — {f.tag}{f.type ? `, type: ${f.type}` : ''}{f.name ? `, name: ${f.name}` : ''}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Assignment Rule */}
