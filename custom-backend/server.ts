@@ -24,6 +24,7 @@ import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
+import toolsRoutes from './src/routes/tools.js';
 
 const app = express();
 
@@ -97,6 +98,7 @@ app.use('/webhooks', notificationRoutes);
 app.use('/api/x-ads', xAdsRoutes);
 app.use('/api/website-lead', websiteLeadRoutes);
 app.use('/api/website-management', websiteManagementRoutes);
+app.use('/api/tools', toolsRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/api/facebook-leadads', facebookLeadAdsRoutes);

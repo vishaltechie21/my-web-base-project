@@ -33,6 +33,7 @@ import CallingPlatforms from './pages/integrations/CallingPlatforms'
 import AdPlatforms from './pages/integrations/AdPlatforms'
 import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
 import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
+import WebsiteFormInspector from './pages/integrations/WebsiteFormInspector'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
@@ -142,6 +143,11 @@ export default function App() {
                 <Route path="/integrations/website" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <WebsiteIntegrations />
+                  </RoleGuard>
+                } />
+                <Route path="/integrations/website-form-inspector" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <WebsiteFormInspector />
                   </RoleGuard>
                 } />
                 <Route path="/integrations/webhook" element={
