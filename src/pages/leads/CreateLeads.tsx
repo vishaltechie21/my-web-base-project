@@ -4,6 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
+import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';
 
 type LeadFormState = {
@@ -589,6 +590,27 @@ const LeadForm: React.FC = () => {
             createdByUserId: me.id,
             createdByUserName: me.name
           });
+
+          // Create timeline event for lead creation
+          try {
+            await createAutoTimelineEvent({
+              leadId: insertedLead.id,
+              eventType: 'assignment',
+              eventSubtype: 'lead_assigned',
+              title: 'Lead Created',
+              description: `New lead "${leadName}" was created${insertedLead.company ? ` from ${insertedLead.company}` : ''}${insertedLead.lead_source ? ` via ${insertedLead.lead_source}` : ''}`,
+              metadata: {
+                created_by: me.name,
+                lead_source: insertedLead.lead_source || 'Manual Entry',
+                company: insertedLead.company || null,
+                email: insertedLead.email || null,
+                phone: insertedLead.phone || null
+              }
+            });
+          } catch (timelineError) {
+            console.error('Error creating timeline event for new lead:', timelineError);
+            // Don't block lead creation if timeline event fails
+          }
         }
       }
 

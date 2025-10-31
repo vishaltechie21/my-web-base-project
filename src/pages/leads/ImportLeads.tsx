@@ -7,6 +7,7 @@ import type { Database } from '../../../supabase/types/database.types'
 import LeadsPreviewTable from '../../components/LeadsPreviewTable'
 import { sendBulkImportNotification } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
+import { createAutoTimelineEvent } from '../../utils/timelineUtils'
 
 // Duplicate lead types
 type DuplicateLeadInfo = {
@@ -739,6 +740,36 @@ export default function ImportLeads() {
               leadCount: leadsToImport.length
             })
           }
+        }
+
+        // Create timeline events for each imported lead
+        if (profile && insertData && insertData.length > 0) {
+          const timelinePromises = insertData.map(async (lead) => {
+            try {
+              const leadName = lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead';
+              await createAutoTimelineEvent({
+                leadId: lead.id,
+                eventType: 'assignment',
+                eventSubtype: 'lead_assigned',
+                title: 'Lead Created',
+                description: `New lead "${leadName}" was imported${lead.company ? ` from ${lead.company}` : ''}${lead.lead_source ? ` via ${lead.lead_source}` : ''}`,
+                metadata: {
+                  created_by: profile.name,
+                  lead_source: lead.lead_source || 'Import',
+                  company: lead.company || null,
+                  email: lead.email || null,
+                  phone: lead.phone || null,
+                  imported: true
+                }
+              });
+            } catch (timelineError) {
+              console.error(`Error creating timeline event for imported lead ${lead.id}:`, timelineError);
+              // Don't block import if timeline event fails for individual leads
+            }
+          });
+          
+          // Wait for all timeline events to be created (but don't block on errors)
+          await Promise.allSettled(timelinePromises);
         }
         
         // Show success popup with duplicate info
