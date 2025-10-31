@@ -4,6 +4,7 @@ import { supabase } from '../config/database.js';
 import { notifyNewLeadToOrganization } from '../services/notificationService.js';
 import { MetaFormsService } from '../services/metaFormsService.js';
 import { AssignmentService } from '../services/assignmentService.js';
+import { DuplicateLeadService } from '../services/duplicateLeadService.js';
 
 // Facebook webhook data types
 interface FacebookWebhookEntry {
@@ -435,17 +436,42 @@ export class FacebookLeadAdsWebhook {
       // Transform Facebook lead data to match your existing leads table structure with organization
       const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
       
-      // Check if lead already exists using ad_lead_id field
-      const { data: existingLead } = await supabase
+      // Check if lead already exists using ad_lead_id field (exact duplicate check)
+      const { data: existingLead, error: checkError } = await supabase
         .from('leads')
         .select('id')
         .eq('ad_lead_id', leadData.id)
-        .single();
+        .maybeSingle();
+
+      if (checkError) {
+        console.error(`❌ Error checking for duplicate lead ${leadData.id}:`, checkError);
+        // Continue anyway - better to attempt insert than lose the lead
+      }
 
       if (existingLead) {
-        console.log(`⚠️ Lead ${leadData.id} already exists, skipping duplicate`);
+        console.log(`⚠️ Lead ${leadData.id} already exists (by ad_lead_id), skipping duplicate`);
         return;
       }
+
+      // Also check for duplicates by email/phone using DuplicateLeadService
+      const duplicateCheckData = {
+        email: (transformedLead as any).email || null,
+        phone: (transformedLead as any).phone || null,
+        mobile: (transformedLead as any).mobile || null,
+        organization_id: organizationId
+      };
+
+      const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
+      
+      if (!duplicateCheck.shouldCreate) {
+        console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
+        console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
+        console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
+        console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
+        return; // Skip this duplicate lead
+      }
+
+      console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
 
       // Assign lead based on form -> rule mapping
       try {
@@ -661,17 +687,42 @@ export class FacebookLeadAdsWebhook {
           // Transform and save the lead
           const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
           
-          // Check if lead already exists
-          const { data: existingLead } = await supabase
+          // Check if lead already exists using ad_lead_id field (exact duplicate check)
+          const { data: existingLead, error: checkError } = await supabase
             .from('leads')
             .select('id')
             .eq('ad_lead_id', leadData.id)
-            .single();
+            .maybeSingle();
+
+          if (checkError) {
+            console.error(`❌ Error checking for duplicate lead ${leadData.id}:`, checkError);
+            // Continue anyway - better to attempt insert than lose the lead
+          }
 
           if (existingLead) {
-            console.log(`⚠️ Lead ${leadData.id} already exists, skipping duplicate`);
+            console.log(`⚠️ Lead ${leadData.id} already exists (by ad_lead_id), skipping duplicate`);
             return;
           }
+
+          // Also check for duplicates by email/phone using DuplicateLeadService
+          const duplicateCheckData = {
+            email: (transformedLead as any).email || null,
+            phone: (transformedLead as any).phone || null,
+            mobile: (transformedLead as any).mobile || null,
+            organization_id: organizationId
+          };
+
+          const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
+          
+          if (!duplicateCheck.shouldCreate) {
+            console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
+            console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
+            console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
+            console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
+            return; // Skip this duplicate lead
+          }
+
+          console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
 
           // Assign lead based on form -> rule mapping
           try {
@@ -845,17 +896,42 @@ export class FacebookLeadAdsWebhook {
       // Transform Facebook lead data to match your existing leads table structure
       const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
       
-      // Check if lead already exists using ad_lead_id field
-      const { data: existingLead } = await supabase
+      // Check if lead already exists using ad_lead_id field (exact duplicate check)
+      const { data: existingLead, error: checkError } = await supabase
         .from('leads')
         .select('id')
         .eq('ad_lead_id', leadData.id)
-        .single();
+        .maybeSingle();
+
+      if (checkError) {
+        console.error(`❌ Error checking for duplicate lead ${leadData.id}:`, checkError);
+        // Continue anyway - better to attempt insert than lose the lead
+      }
 
       if (existingLead) {
-        console.log(`⚠️ Lead ${leadData.id} already exists, skipping duplicate`);
+        console.log(`⚠️ Lead ${leadData.id} already exists (by ad_lead_id), skipping duplicate`);
         return;
       }
+
+      // Also check for duplicates by email/phone using DuplicateLeadService
+      const duplicateCheckData = {
+        email: (transformedLead as any).email || null,
+        phone: (transformedLead as any).phone || null,
+        mobile: (transformedLead as any).mobile || null,
+        organization_id: organizationId
+      };
+
+      const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
+      
+      if (!duplicateCheck.shouldCreate) {
+        console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
+        console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
+        console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
+        console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
+        return; // Skip this duplicate lead
+      }
+
+      console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
 
       // Assign lead based on form -> rule mapping
       try {
@@ -1218,21 +1294,47 @@ export class FacebookLeadAdsWebhook {
         
         for (const lead of data.data) {
           try {
-            // Check if lead already exists using ad_lead_id field
-            const { data: existingLead } = await supabase
+            // Check if lead already exists using ad_lead_id field (exact duplicate check)
+            const { data: existingLead, error: checkError } = await supabase
               .from('leads')
               .select('id')
               .eq('ad_lead_id', lead.id)
-              .single();
+              .maybeSingle();
+
+            if (checkError) {
+              console.error(`❌ Error checking for duplicate lead ${lead.id}:`, checkError);
+              // Continue anyway - better to attempt insert than lose the lead
+            }
 
             if (existingLead) {
-              console.log(`⚠️ Lead ${lead.id} already exists, skipping`);
+              console.log(`⚠️ Lead ${lead.id} already exists (by ad_lead_id), skipping`);
               existingLeadsCount++;
               continue;
             }
 
             // Transform Facebook lead data to match your existing leads table structure using config
             const transformedLead = await this.transformFacebookLeadToCRMFormat(lead, organizationId, config, formId);
+            
+            // Also check for duplicates by email/phone using DuplicateLeadService
+            const duplicateCheckData = {
+              email: (transformedLead as any).email || null,
+              phone: (transformedLead as any).phone || null,
+              mobile: (transformedLead as any).mobile || null,
+              organization_id: organizationId
+            };
+
+            const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
+            
+            if (!duplicateCheck.shouldCreate) {
+              console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
+              console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
+              console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
+              console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
+              existingLeadsCount++;
+              continue; // Skip this duplicate lead
+            }
+
+            console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
             
             // Assign lead based on form -> rule mapping
             try {
@@ -1462,12 +1564,17 @@ export class FacebookLeadAdsWebhook {
 
           // Process each lead
           for (const leadData of data.data) {
-            // Check if lead already exists
-            const { data: existingLead } = await supabase
+            // Check if lead already exists using ad_lead_id field (exact duplicate check)
+            const { data: existingLead, error: checkError } = await supabase
               .from('leads')
               .select('id')
               .eq('ad_lead_id', leadData.id)
-              .single();
+              .maybeSingle();
+
+            if (checkError) {
+              console.error(`❌ Error checking for duplicate lead ${leadData.id}:`, checkError);
+              // Continue anyway - better to attempt insert than lose the lead
+            }
 
             if (existingLead) {
               formExistingLeads++;
@@ -1476,6 +1583,27 @@ export class FacebookLeadAdsWebhook {
 
             // Transform and insert lead using the configuration
             const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
+            
+            // Also check for duplicates by email/phone using DuplicateLeadService
+            const duplicateCheckData = {
+              email: (transformedLead as any).email || null,
+              phone: (transformedLead as any).phone || null,
+              mobile: (transformedLead as any).mobile || null,
+              organization_id: organizationId
+            };
+
+            const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
+            
+            if (!duplicateCheck.shouldCreate) {
+              console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
+              console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
+              console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
+              console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
+              formExistingLeads++;
+              continue; // Skip this duplicate lead
+            }
+
+            console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
             
             // Assign lead based on form -> rule mapping
             try {

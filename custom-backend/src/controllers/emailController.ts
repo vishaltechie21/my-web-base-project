@@ -4,7 +4,7 @@ import type { EmailMessage } from '../types/email.js';
 
 export class EmailController {
   
-  /**
+  /** 
    * Send email notification
    */
   async sendEmail(req: Request, res: Response): Promise<void> {
