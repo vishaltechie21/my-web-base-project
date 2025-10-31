@@ -342,76 +342,6 @@ export default function Deals() {
           {/* End Header */}
         </div>
 
-          {/* Pagination Controls */}
-          {totalItems > 0 && (
-        <div className="bg-white border border-neutral-200 rounded-lg p-6 mb-4 shadow-sm">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-neutral-600 font-medium">Items per page</span>
-              <select
-                value={itemsPerPage}
-                onChange={(e) => {
-                  setItemsPerPage(Number(e.target.value))
-                  setCurrentPage(1)
-                }}
-                className="px-3 py-2 border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm"
-              >
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-              <span className="text-sm text-neutral-600 font-medium">
-                {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}
-                disabled={currentPage === 1}
-                className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${
-                  currentPage === 1
-                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
-                    : 'border-neutral-300 text-primary hover:bg-primary-50'
-                }`}
-              >
-                <i className="fas fa-angle-left text-sm"></i>
-                <span className="text-sm font-medium">Previous</span>
-              </button>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min="1"
-                  max={totalPages}
-                  value={currentPage}
-                  onChange={(e) => {
-                    const page = Math.max(1, Math.min(totalPages, Number(e.target.value)))
-                    setCurrentPage(page)
-                  }}
-                  className="w-14 px-3 py-2 text-center border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 text-sm"
-                />
-                <span className="text-sm text-neutral-600 font-medium">of {totalPages}</span>
-              </div>
-
-              <button
-                onClick={() => setCurrentPage(Math.min(currentPage + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${
-                  currentPage === totalPages
-                    ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
-                    : 'border-neutral-300 text-primary hover:bg-primary-50'
-                }`}
-              >
-                <span className="text-sm font-medium">Next</span>
-                <i className="fas fa-angle-right text-sm"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-          )}
-
           {/* Table */}
           <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
         {loading ? (
@@ -467,7 +397,33 @@ export default function Deals() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div>
+            {/* Items per page selector */}
+            <div className="px-6 py-3 border-b border-neutral-200 bg-neutral-50 flex justify-between items-center">
+              <span className="text-sm font-medium text-neutral-600">
+                Showing {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
+              </span>
+              <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
+                <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                  <i className="fas fa-list-ul text-primary"></i>
+                  Show:
+                </label>
+                <select
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value))
+                    setCurrentPage(1)
+                  }}
+                  className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                >
+                  <option value={10}>10 items</option>
+                  <option value={20}>20 items</option>
+                  <option value={50}>50 items</option>
+                  <option value={100}>100 items</option>
+                </select>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-neutral-200">
               <thead className="bg-neutral-50">
                 <tr>
@@ -558,6 +514,58 @@ export default function Deals() {
                 ))}
               </tbody>
             </table>
+            </div>
+
+            {/* Pagination Controls */}
+            {totalItems > 0 && (
+              <div className="px-6 py-4 border-t border-neutral-200 bg-white">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => setCurrentPage(1)}
+                      disabled={currentPage === 1}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <i className="fas fa-angle-double-left mr-1"></i>
+                      First
+                    </button>
+                    <button
+                      onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}
+                      disabled={currentPage === 1}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <i className="fas fa-angle-left mr-1"></i>
+                      Previous
+                    </button>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <span className="text-sm text-neutral-600">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => setCurrentPage(Math.min(currentPage + 1, totalPages))}
+                      disabled={currentPage === totalPages}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Next
+                      <i className="fas fa-angle-right ml-1"></i>
+                    </button>
+                    <button
+                      onClick={() => setCurrentPage(totalPages)}
+                      disabled={currentPage === totalPages}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Last
+                      <i className="fas fa-angle-double-right ml-1"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
         </div>

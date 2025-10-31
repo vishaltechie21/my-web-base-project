@@ -837,6 +837,14 @@ export default function Leads() {
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
+                {viewMode === 'agent' && (
+                  <button
+                    onClick={() => navigate('/my-organization')}
+                    className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-arrow-left text-xl"></i>
+                  </button>
+                )}
                 <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                   <i className="fas fa-users text-white text-xl"></i>
                 </div>
@@ -889,17 +897,6 @@ export default function Leads() {
                     </span>
                   )}
                 </button>
-
-                {/* Back button for agent view */}
-                {viewMode === 'agent' && (
-                  <button
-                    onClick={() => navigate(-1)}
-                    className="inline-flex items-center px-3 py-2 text-sm font-medium text-primary bg-primary-100 rounded-lg hover:bg-primary-200 transition-colors duration-200"
-                  >
-                    <i className="fas fa-arrow-left mr-2"></i>
-                    Go Back
-                  </button>
-                )}
               </div>
             </div>
 
@@ -1101,107 +1098,6 @@ export default function Leads() {
             )}
           </div>
 
-          {/* Pagination Controls */}
-          {totalItems > 0 && (
-            <div className="bg-white border border-neutral-200 rounded-lg p-6 mb-4 shadow-sm">
-              <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
-                {/* Left Section: Items per page */}
-                <div className="flex items-center gap-4">
-                  <span className="text-sm text-neutral-600 font-medium">Items per page</span>
-                  <select
-                    value={itemsPerPage}
-                    onChange={(e) => {
-                      setItemsPerPage(Number(e.target.value))
-                      handlePageChange(1)
-                    }}
-                    disabled={isPaginating}
-                    className="px-3 py-2 border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <option value={10}>10</option>
-                    <option value={25}>20</option>
-                    <option value={50}>50</option>
-                    <option value={100}>100</option>
-                  </select>
-                  <span className="text-sm text-neutral-600 font-medium">
-                    {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
-                  </span>
-                </div>
-
-                {/* Right Section: Page Navigation */}
-                <div className="flex items-center gap-2">
-                  {/* First Page Button */}
-                  <button
-                    onClick={() => handlePageChange(1)}
-                    disabled={currentPage === 1 || isPaginating}
-                    className={`p-2 rounded-md border transition-all duration-200 ${currentPage === 1 || isPaginating
-                        ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
-                        : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
-                      }`}
-                    title="First page"
-                  >
-                    <i className="fas fa-angle-double-left text-sm"></i>
-                  </button>
-
-                  {/* Previous Button */}
-                  <button
-                    onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-                    disabled={currentPage === 1 || isPaginating}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${currentPage === 1 || isPaginating
-                        ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
-                        : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
-                      }`}
-                  >
-                    <i className="fas fa-angle-left text-sm"></i>
-                    <span className="text-sm font-medium">Previous</span>
-                  </button>
-
-                  {/* Current Page Input */}
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min="1"
-                      max={totalPages}
-                      value={currentPage}
-                      onChange={(e) => {
-                        const page = Math.max(1, Math.min(totalPages, Number(e.target.value)))
-                        handlePageChange(page)
-                      }}
-                      disabled={isPaginating}
-                      className="w-14 px-3 py-2 text-center border border-neutral-300 rounded-md focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 text-sm bg-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                    />
-                    <span className="text-sm text-neutral-600 font-medium">of {totalPages}</span>
-                  </div>
-
-                  {/* Next Button */}
-                  <button
-                    onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
-                    disabled={currentPage === totalPages || isPaginating}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-all duration-200 ${currentPage === totalPages || isPaginating
-                        ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
-                        : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
-                      }`}
-                  >
-                    <span className="text-sm font-medium">Next</span>
-                    <i className="fas fa-angle-right text-sm"></i>
-                  </button>
-
-                  {/* Last Page Button */}
-                  <button
-                    onClick={() => handlePageChange(totalPages)}
-                    disabled={currentPage === totalPages || isPaginating}
-                    className={`p-2 rounded-md border transition-all duration-200 ${currentPage === totalPages || isPaginating
-                        ? 'border-neutral-200 text-neutral-400 cursor-not-allowed bg-neutral-50'
-                        : 'border-neutral-300 text-primary hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm'
-                      }`}
-                    title="Last page"
-                  >
-                    <i className="fas fa-angle-double-right text-sm"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Table Container with Loading Overlay */}
           <div className="relative">
             {/* Loading Overlay */}
@@ -1258,6 +1154,32 @@ export default function Leads() {
               ) : (
                 <div className="table-container">
                   <div className="overflow-x-auto border border-neutral-200 rounded-lg shadow-sm relative scrollbar-thin scrollbar-thumb-neutral-300 scrollbar-track-neutral-100 hover:scrollbar-thumb-neutral-400" style={{ width: '100%', maxWidth: '100vw' }}>
+                    {/* Items per page selector */}
+                    <div className="px-6 py-3 border-b border-neutral-200 bg-neutral-50 flex justify-between items-center">
+                      <span className="text-sm font-medium text-neutral-600">
+                        Showing {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
+                      </span>
+                      <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
+                        <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                          <i className="fas fa-list-ul text-primary"></i>
+                          Show:
+                        </label>
+                        <select
+                          value={itemsPerPage}
+                          onChange={(e) => {
+                            setItemsPerPage(Number(e.target.value))
+                            handlePageChange(1)
+                          }}
+                          disabled={isPaginating}
+                          className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <option value={10}>10 items</option>
+                          <option value={20}>20 items</option>
+                          <option value={50}>50 items</option>
+                          <option value={100}>100 items</option>
+                        </select>
+                      </div>
+                    </div>
                     {/* Scroll shadow indicators */}
                     <div className="absolute left-0 top-0 bottom-0 w-4 bg-gradient-to-r from-neutral-50 to-transparent pointer-events-none z-10"
                       style={{ display: 'none' }}
@@ -1437,6 +1359,57 @@ export default function Leads() {
                       </tbody>
                     </table>
                   </div>
+
+                  {/* Pagination Controls */}
+                  {totalItems > 0 && (
+                    <div className="px-6 py-4 border-t border-neutral-200 bg-white">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => handlePageChange(1)}
+                            disabled={currentPage === 1 || isPaginating}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <i className="fas fa-angle-double-left mr-1"></i>
+                            First
+                          </button>
+                          <button
+                            onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
+                            disabled={currentPage === 1 || isPaginating}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <i className="fas fa-angle-left mr-1"></i>
+                            Previous
+                          </button>
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <span className="text-sm text-neutral-600">
+                            Page {currentPage} of {totalPages}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
+                            disabled={currentPage === totalPages || isPaginating}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Next
+                            <i className="fas fa-angle-right ml-1"></i>
+                          </button>
+                          <button
+                            onClick={() => handlePageChange(totalPages)}
+                            disabled={currentPage === totalPages || isPaginating}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Last
+                            <i className="fas fa-angle-double-right ml-1"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
