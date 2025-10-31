@@ -1723,7 +1723,7 @@ export default function LeadProfile() {
                                 <i className="fas fa-history mr-3 text-primary"></i>
                                 Call History
                             </h2>
-                            <CallHistory leadId={lead.id} />
+                            <CallHistory leadId={lead.id} leadPhone={lead.phone} leadMobile={lead.mobile} />
                         </div>
                     )}
                 </div>
