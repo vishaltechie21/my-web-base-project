@@ -18,6 +18,7 @@ import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
 import MyOrganization from './pages/organizations/MyOrganization'
 import LeadManagement from './pages/lead-management/LeadManagement'
+import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
 import './App.css'
 import LeadForm from './pages/leads/CreateLeads'
@@ -84,6 +85,16 @@ export default function App() {
                 <Route path="/lead-management" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <LeadManagement />
+                  </RoleGuard>
+                } />
+                <Route path="/lead-management/create" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <CreateAssignmentRule />
+                  </RoleGuard>
+                } />
+                <Route path="/lead-management/edit/:ruleId" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <CreateAssignmentRule />
                   </RoleGuard>
                 } />
                 <Route path="/leads/new" element={<Navigate to="/leads/create-leads" replace />} />

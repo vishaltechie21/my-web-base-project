@@ -77,6 +77,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<any>(null);
+  
+  // Local search input state (doesn't trigger fetch)
+  const [searchInput, setSearchInput] = useState('');
+
+  // State for active card highlighting
+  const [activeCard, setActiveCard] = useState<string | null>(null);
 
   // Get organization token - inherit from organization if user doesn't have one
   const orgToken = organizationToken || user?.organization_token || user?.organization_token_inherited;
@@ -518,12 +524,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     <input
                       type="text"
                       placeholder="Search by phone..."
-                      value={filters.searchTerm}
-                      onChange={(e) => handleFilterChange('searchTerm', e.target.value)}
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
                       className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
                       onKeyPress={(e) => {
                         if (e.key === 'Enter') {
-                          loadCallData();
+                          handleFilterChange('searchTerm', searchInput);
                         }
                       }}
                     />
@@ -668,8 +674,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
+            activeCard === 'total-calls'
+              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+              : 'hover:shadow-xl hover:border-primary-200'
+          }`}
           onClick={() => {
+            setActiveCard('total-calls');
             // Show all calls - reset status filter
             handleFilterChange('callStatus', 'all');
           }}
@@ -686,8 +697,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         </div>
 
         <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
+            activeCard === 'completed-calls'
+              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+              : 'hover:shadow-xl hover:border-primary-200'
+          }`}
           onClick={() => {
+            setActiveCard('completed-calls');
             // Navigate to completed calls page
             navigate('/calls/completed');
           }}
@@ -704,8 +720,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         </div>
 
         <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
+            activeCard === 'missed-calls'
+              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+              : 'hover:shadow-xl hover:border-primary-200'
+          }`}
           onClick={() => {
+            setActiveCard('missed-calls');
             // Navigate to missed calls page
             navigate('/calls/missed');
           }}
@@ -722,8 +743,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         </div>
 
         <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
+            activeCard === 'available-agents'
+              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+              : 'hover:shadow-xl hover:border-primary-200'
+          }`}
           onClick={() => {
+            setActiveCard('available-agents');
             // Toggle showing available agents
             setShowAvailableAgents(!showAvailableAgents);
           }}
