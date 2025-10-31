@@ -64,6 +64,9 @@ export default function MissedCalls() {
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<any>(null);
+  
+  // Local search input state (doesn't trigger fetch)
+  const [searchInput, setSearchInput] = useState('');
 
   useEffect(() => {
     if (authLoading || profileLoading) return;
@@ -272,8 +275,13 @@ export default function MissedCalls() {
                   <input
                     type="text"
                     placeholder="Search by phone..."
-                    value={filters.searchTerm}
-                    onChange={(e) => handleFilterChange('searchTerm', e.target.value)}
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter') {
+                        handleFilterChange('searchTerm', searchInput);
+                      }
+                    }}
                     className="block w-full pl-10 pr-3 py-2 border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                   />
                 </div>

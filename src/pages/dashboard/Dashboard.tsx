@@ -39,6 +39,9 @@ export default function Dashboard() {
   const [managerTeamMembers, setManagerTeamMembers] = useState<any[]>([])
   const [managerConversionRate, setManagerConversionRate] = useState<number>(0)
 
+  // State for active card highlighting
+  const [activeCard, setActiveCard] = useState<string | null>(null)
+
   // Load manager-specific data
   const loadManagerData = useCallback(async () => {
     if (!user || user.role !== 'manager') return
@@ -220,7 +223,7 @@ export default function Dashboard() {
               ? 'sm:grid-cols-2 lg:grid-cols-4'
               : 'sm:grid-cols-1 lg:grid-cols-2'
         }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard)}
       </div>
 
       {/* Main Content Grid */}
@@ -319,16 +322,23 @@ export default function Dashboard() {
   )
 }
 
-function StatCard({ title, value, icon, onClick }: {
+function StatCard({ title, value, icon, onClick, isActive }: {
   title: string
   value: string
   icon: string
   onClick?: () => void
+  isActive?: boolean
 }) {
 
   return (
     <div
-      className={`bg-background-secondary p-6 rounded-lg shadow-lg border ${onClick ? 'cursor-pointer hover:shadow-xl transition-shadow duration-200' : ''}`}
+      className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 ${
+        isActive 
+          ? 'border-primary ring-2 ring-primary-200 shadow-xl' 
+          : onClick 
+            ? 'cursor-pointer hover:shadow-xl hover:border-primary-200' 
+            : ''
+      }`}
       onClick={onClick}
     >
       <div className="flex items-center">
@@ -914,7 +924,9 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
 function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any, managerTeamMembers?: any[],
   managerConversionRate?: number,
   pipelineAnalyticsData?: PipelineAnalyticsData[],
-  teamMembers?: any[]) {
+  teamMembers?: any[],
+  activeCard?: string | null,
+  setActiveCard?: (card: string | null) => void) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -923,7 +935,11 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Total Organizations"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-building"
-            onClick={() => navigate('/organizations')}
+            onClick={() => {
+              setActiveCard?.('organizations')
+              navigate('/organizations')
+            }}
+            isActive={activeCard === 'organizations'}
           />
           <StatCard
             title="Total Users"
@@ -934,7 +950,11 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Total Leads"
             value={metrics.leads.total.toLocaleString()}
             icon="fas fa-chart-bar"
-            onClick={() => navigate('/leads')}
+            onClick={() => {
+              setActiveCard?.('leads')
+              navigate('/leads')
+            }}
+            isActive={activeCard === 'leads'}
           />
         </>
       )
@@ -946,25 +966,41 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Leads"
             value={metrics.leads.total.toLocaleString()}
             icon="fas fa-users"
-            onClick={() => navigate('/leads')}
+            onClick={() => {
+              setActiveCard?.('leads')
+              navigate('/leads')
+            }}
+            isActive={activeCard === 'leads'}
           />
           <StatCard
             title="Users"
-            value={teamMembers?.length.toLocaleString() || '0'}
+            value={(teamMembers?.filter(member => member.role === 'manager' || member.role === 'agent').length || 0).toLocaleString()}
             icon="fas fa-user-tie"
-            onClick={() => navigate('/my-organization')}
+            onClick={() => {
+              setActiveCard?.('users')
+              navigate('/my-organization')
+            }}
+            isActive={activeCard === 'users'}
           />
           <StatCard
             title="Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
-            onClick={() => navigate('/deals')}
+            onClick={() => {
+              setActiveCard?.('deals')
+              navigate('/deals')
+            }}
+            isActive={activeCard === 'deals'}
           />
           <StatCard
             title="Tasks"
             value={metrics.activities.total.toLocaleString()}
             icon="fas fa-tasks"
-            onClick={() => navigate('/activities')}
+            onClick={() => {
+              setActiveCard?.('tasks')
+              navigate('/activities')
+            }}
+            isActive={activeCard === 'tasks'}
           />
         </>
       )
@@ -976,13 +1012,21 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Team Leads"
             value={metrics.leads.total.toLocaleString()}
             icon="fas fa-users"
-            onClick={() => navigate('/leads')}
+            onClick={() => {
+              setActiveCard?.('leads')
+              navigate('/leads')
+            }}
+            isActive={activeCard === 'leads'}
           />
           <StatCard
             title="Team Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
-            onClick={() => navigate('/deals')}
+            onClick={() => {
+              setActiveCard?.('deals')
+              navigate('/deals')
+            }}
+            isActive={activeCard === 'deals'}
           />
           <StatCard
             title="Total Agents"
@@ -999,7 +1043,11 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
               return '0';
             })()}
             icon="fas fa-user-tie"
-            onClick={() => navigate('/manager/my-team')}
+            onClick={() => {
+              setActiveCard?.('agents')
+              navigate('/manager/my-team')
+            }}
+            isActive={activeCard === 'agents'}
           />
         </>
       )
@@ -1012,25 +1060,41 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="All Leads"
             value={metrics.leads.total.toLocaleString()}
             icon="fas fa-chart-bar"
-            onClick={() => navigate('/leads?status=all')}
+            onClick={() => {
+              setActiveCard?.('all-leads')
+              navigate('/leads?status=all')
+            }}
+            isActive={activeCard === 'all-leads'}
           />
           <StatCard
             title="Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
-            onClick={() => navigate('/deals')}
+            onClick={() => {
+              setActiveCard?.('deals')
+              navigate('/deals')
+            }}
+            isActive={activeCard === 'deals'}
           />
           <StatCard
             title="Contacted Leads"
             value={(recentLeads?.filter((lead: any) => lead.status === 'Contacted').length || 0).toLocaleString()}
             icon="fas fa-phone"
-            onClick={() => navigate('/leads?status=Contacted')}
+            onClick={() => {
+              setActiveCard?.('contacted-leads')
+              navigate('/leads?status=Contacted')
+            }}
+            isActive={activeCard === 'contacted-leads'}
           />
           <StatCard
             title="Uncontacted Leads"
             value={(recentLeads?.filter((lead: any) => lead.status === 'Not Contacted' || !lead.status).length || 0).toLocaleString()}
             icon="fas fa-user-clock"
-            onClick={() => navigate('/leads?status=Not Contacted')}
+            onClick={() => {
+              setActiveCard?.('uncontacted-leads')
+              navigate('/leads?status=Not Contacted')
+            }}
+            isActive={activeCard === 'uncontacted-leads'}
           />
         </>
       )
