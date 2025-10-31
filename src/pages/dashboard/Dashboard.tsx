@@ -950,7 +950,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           />
           <StatCard
             title="Users"
-            value={teamMembers?.length.toLocaleString() || '0'}
+            value={(teamMembers?.filter(member => member.role === 'manager' || member.role === 'agent').length || 0).toLocaleString()}
             icon="fas fa-user-tie"
             onClick={() => navigate('/my-organization')}
           />

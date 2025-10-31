@@ -165,10 +165,12 @@ export default function Activities() {
         navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
       }
     } else {
+      // If there's a leadId, navigate back to lead profile, otherwise use browser back
       if (leadId) {
-        navigate((location.pathname.includes('/closed') ? '/activities/closed' : '/activities') + `?leadId=${leadId}`)
+        navigate(`/leads/profile/${leadId}`)
       } else {
-        navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+        // If no leadId, use browser back navigation
+        navigate(-1)
       }
     }
   }
