@@ -160,6 +160,220 @@ export default function WebsiteConfigModal({
     }
   };
 
+  // Map form fields to CRM lead fields
+  const generatePayload = (): { json: string } => {
+    if (!formFieldsResult) {
+      return {
+        json: '',
+      };
+    }
+
+    // Collect all fields from all forms AND unattached fields
+    const allFields: ScrapedField[] = [];
+    if (formFieldsResult.forms && formFieldsResult.forms.length > 0) {
+      formFieldsResult.forms.forEach((form) => {
+        if (form.fields && form.fields.length > 0) {
+          allFields.push(...form.fields);
+        }
+      });
+    }
+    if (formFieldsResult.unattachedFields && formFieldsResult.unattachedFields.length > 0) {
+      allFields.push(...formFieldsResult.unattachedFields);
+    }
+
+    // If no fields at all, return empty
+    if (allFields.length === 0) {
+      return {
+        json: '',
+      };
+    }
+
+    // Smart field mapping based on field names/labels
+    const fieldMapping: Record<string, string> = {};
+    allFields.forEach((field) => {
+      const lowerName = (field.name || '').toLowerCase();
+      const lowerLabel = (field.bestLabel || '').toLowerCase();
+      const lowerId = (field.id || '').toLowerCase();
+
+      // Name mapping
+      if (lowerName.includes('name') || lowerLabel.includes('name')) {
+        if (lowerName.includes('first') || lowerLabel.includes('first')) {
+          fieldMapping[field.name || field.id] = 'first_name';
+        } else if (lowerName.includes('last') || lowerLabel.includes('last')) {
+          fieldMapping[field.name || field.id] = 'last_name';
+        } else {
+          fieldMapping[field.name || field.id] = 'full_name';
+        }
+      }
+      // Phone mapping
+      else if (
+        lowerName.includes('phone') ||
+        lowerName.includes('mobile') ||
+        lowerLabel.includes('phone') ||
+        lowerLabel.includes('mobile') ||
+        lowerId.includes('phone') ||
+        lowerId.includes('mobile')
+      ) {
+        fieldMapping[field.name || field.id] = 'phone';
+      }
+      // Email mapping
+      else if (
+        lowerName.includes('email') ||
+        lowerLabel.includes('email') ||
+        lowerId.includes('email')
+      ) {
+        fieldMapping[field.name || field.id] = 'email';
+      }
+      // Message/Subject mapping
+      else if (
+        lowerName.includes('message') ||
+        lowerLabel.includes('message') ||
+        lowerLabel.includes('comment') ||
+        field.tag === 'textarea'
+      ) {
+        fieldMapping[field.name || field.id] = 'message';
+      } else if (
+        lowerName.includes('subject') ||
+        lowerLabel.includes('subject') ||
+        lowerLabel.includes('topic')
+      ) {
+        fieldMapping[field.name || field.id] = 'subject';
+      }
+      // Company mapping
+      else if (
+        lowerName.includes('company') ||
+        lowerLabel.includes('company') ||
+        lowerLabel.includes('organization')
+      ) {
+        fieldMapping[field.name || field.id] = 'company';
+      }
+      // Location mapping
+      else if (
+        lowerName.includes('location') ||
+        lowerName.includes('address') ||
+        lowerLabel.includes('location') ||
+        lowerLabel.includes('address')
+      ) {
+        fieldMapping[field.name || field.id] = 'location';
+      }
+      // City mapping
+      else if (
+        lowerName.includes('city') ||
+        lowerLabel.includes('city')
+      ) {
+        fieldMapping[field.name || field.id] = 'city';
+      }
+      // Country mapping
+      else if (
+        lowerName.includes('country') ||
+        lowerLabel.includes('country')
+      ) {
+        fieldMapping[field.name || field.id] = 'country';
+      }
+    });
+
+    // Detect subsource from form names or URL patterns
+    const detectSubsource = (): string => {
+      // Check form names/ids for common patterns
+      if (formFieldsResult.forms && formFieldsResult.forms.length > 0) {
+        for (const form of formFieldsResult.forms) {
+          const formName = (form.name || form.id || '').toLowerCase();
+          const formAction = (form.action || '').toLowerCase();
+          
+          // Check for contact form patterns
+          if (formName.includes('contact') || formAction.includes('contact')) {
+            return 'Contact Us';
+          }
+          // Check for popup/modal patterns
+          if (formName.includes('popup') || formName.includes('modal') || formName.includes('pop')) {
+            return 'Popup';
+          }
+          // Check for site visit/booking patterns
+          if (formName.includes('visit') || formName.includes('booking') || formName.includes('book')) {
+            return 'Site Visit';
+          }
+          // Check for inquiry patterns
+          if (formName.includes('inquiry') || formName.includes('enquiry')) {
+            return 'Inquiry';
+          }
+          // Check for lead/gen patterns
+          if (formName.includes('lead') || formName.includes('gen')) {
+            return 'Lead Generation';
+          }
+        }
+      }
+      
+      // Fallback: check URL pathname from the website URL
+      try {
+        const url = new URL(websiteUrl);
+        const path = url.pathname.toLowerCase();
+        if (path.includes('contact')) return 'Contact Us';
+        if (path.includes('visit') || path.includes('booking') || path.includes('book')) return 'Site Visit';
+        if (path.includes('inquiry') || path.includes('enquiry')) return 'Inquiry';
+        if (path.includes('lead') || path.includes('gen')) return 'Lead Generation';
+      } catch {
+        // Invalid URL, use default
+      }
+      
+      // Default subsource
+      return 'Contact Us';
+    };
+
+    // Build payload object with always-included fields
+    const payloadObj: Record<string, string> = {
+      lead_source: 'Website',
+      website: 'window.location.origin',
+      web_page: 'window.location.pathname + window.location.search',
+      subsource: `"${detectSubsource()}"`,
+    };
+
+    // Track used CRM field names to avoid duplicates
+    const usedCrmFields = new Set<string>(['lead_source', 'website', 'web_page', 'subsource']);
+
+    allFields.forEach((field) => {
+      const fieldKey = field.name || field.id || '';
+      if (!fieldKey || fieldKey.trim() === '') {
+        // Skip fields without name or id
+        return;
+      }
+
+      const mappedField = fieldMapping[fieldKey];
+      if (mappedField && !usedCrmFields.has(mappedField)) {
+        // Use mapped CRM field name
+        payloadObj[mappedField] = `{{${fieldKey}}}`;
+        usedCrmFields.add(mappedField);
+      } else if (!mappedField) {
+        // Add as custom field with original name (only if not already used)
+        const finalKey = usedCrmFields.has(fieldKey) ? `${fieldKey}_custom` : fieldKey;
+        payloadObj[finalKey] = `{{${fieldKey}}}`;
+        usedCrmFields.add(finalKey);
+      }
+    });
+
+    // Generate JSON payload
+    const jsonPayload = JSON.stringify(payloadObj, null, 2);
+
+    return {
+      json: jsonPayload,
+    };
+  };
+
+  const copyToClipboard = (text: string, type: string) => {
+    navigator.clipboard.writeText(text).then(() => {
+      // Show temporary success message
+      const btn = document.getElementById(`copy-btn-${type}`);
+      if (btn) {
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check mr-2"></i>Copied!';
+        btn.classList.add('bg-success');
+        setTimeout(() => {
+          btn.innerHTML = originalText;
+          btn.classList.remove('bg-success');
+        }, 2000);
+      }
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -223,7 +437,7 @@ export default function WebsiteConfigModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="bg-primary text-white p-6 rounded-t-lg">
           <div className="flex items-center justify-between">
@@ -320,45 +534,60 @@ export default function WebsiteConfigModal({
               </div>
             )}
 
-            {formFieldsResult && (
-              <div className="mt-3 p-4 bg-neutral-50 border border-neutral-200 rounded-lg max-h-60 overflow-y-auto">
-                <h3 className="text-sm font-semibold text-neutral-900 mb-3 flex items-center">
-                  <i className="fas fa-list w-4 h-4 mr-2 text-neutral-600"></i>
-                  Detected Form Fields
-                </h3>
-                <div className="space-y-3">
-                  {formFieldsResult.forms.map((form) => (
-                    <div key={form.index} className="bg-white p-3 rounded border border-neutral-200">
-                      <div className="text-xs text-neutral-600 mb-2">
-                        Form #{form.index} {form.id ? `(id: ${form.id})` : ''} {form.name ? `(name: ${form.name})` : ''}
-                      </div>
-                      <ul className="list-disc pl-5 text-xs">
-                        {form.fields.map((f, idx) => (
-                          <li key={`${form.index}-${idx}`} className="text-neutral-800 mb-1">
-                            <span className="font-medium">{f.bestLabel || f.name || f.id || '(unnamed field)'}</span>
-                            <span className="text-neutral-600"> — {f.tag}{f.type ? `, type: ${f.type}` : ''}{f.name ? `, name: ${f.name}` : ''}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+            {formFieldsResult && (() => {
+              const payloads = generatePayload();
+              return (
+                <div className="mt-3 space-y-4">
+                  {/* Integration Payloads */}
+                  <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
+                    <h3 className="text-sm font-semibold text-neutral-900 mb-3 flex items-center">
+                      <i className="fas fa-code w-4 h-4 mr-2 text-neutral-600"></i>
+                      Integration Payloads (Copy & Share with Developer)
+                    </h3>
+                    <p className="text-xs text-neutral-600 mb-4">
+                      Copy these payloads and send them to your developer to integrate into your website form submission.
+                    </p>
 
-                  {formFieldsResult.unattachedFields.length > 0 && (
-                    <div className="bg-white p-3 rounded border border-neutral-200">
-                      <div className="text-xs text-neutral-600 mb-2 font-medium">Unattached Fields</div>
-                      <ul className="list-disc pl-5 text-xs">
-                        {formFieldsResult.unattachedFields.map((f, idx) => (
-                          <li key={`un-${idx}`} className="text-neutral-800 mb-1">
-                            <span className="font-medium">{f.bestLabel || f.name || f.id || '(unnamed field)'}</span>
-                            <span className="text-neutral-600"> — {f.tag}{f.type ? `, type: ${f.type}` : ''}{f.name ? `, name: ${f.name}` : ''}</span>
-                          </li>
-                        ))}
+                    {/* JSON Payload */}
+                    <div className="mb-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="text-xs font-medium text-neutral-700">JSON Payload</label>
+                        {payloads.json && (
+                          <button
+                            id="copy-btn-json"
+                            onClick={() => copyToClipboard(payloads.json, 'json')}
+                            className="px-3 py-1 text-xs bg-primary text-white rounded hover:bg-primary-dark transition-colors flex items-center"
+                          >
+                            <i className="fas fa-copy mr-1"></i>
+                            Copy
+                          </button>
+                        )}
+                      </div>
+                      {payloads.json ? (
+                        <pre className="bg-neutral-900 text-neutral-100 p-3 rounded text-xs overflow-x-auto max-h-40 overflow-y-auto">
+                          <code>{payloads.json}</code>
+                        </pre>
+                      ) : (
+                        <div className="bg-neutral-200 p-3 rounded text-xs text-neutral-600">
+                          No fields detected. Please ensure the form fields have 'name' or 'id' attributes.
+                        </div>
+                      )}
+                    </div>
+
+
+                    <div className="mt-4 p-3 bg-info/10 border border-info/20 rounded text-xs text-neutral-700">
+                      <i className="fas fa-info-circle mr-2 text-info"></i>
+                      <strong>Note:</strong>
+                      <ul className="mt-2 ml-4 list-disc space-y-1">
+                        <li>Replace <code className="bg-neutral-200 px-1 rounded">{'{{fieldName}}'}</code> placeholders with actual form field values.</li>
+                        <li><code className="bg-neutral-200 px-1 rounded">website</code> and <code className="bg-neutral-200 px-1 rounded">web_page</code> contain JavaScript expressions - evaluate them in your code (e.g., <code className="bg-neutral-200 px-1 rounded">website: window.location.origin</code>).</li>
+                        <li><code className="bg-neutral-200 px-1 rounded">subsource</code> is automatically detected from form name/URL. Modify as needed.</li>
                       </ul>
                     </div>
-                  )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
 
           {/* Assignment Rule */}
