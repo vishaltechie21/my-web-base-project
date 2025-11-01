@@ -924,6 +924,7 @@ export default function LeadProfile() {
                                                     leadId={lead.id}
                                                     phoneNumber={lead.phone}
                                                     leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                    assignedAgentId={lead.assigned_to}
                                                 />
                                             </div>
                                         </div>
@@ -950,6 +951,7 @@ export default function LeadProfile() {
                                                     leadId={lead.id}
                                                     phoneNumber={lead.mobile}
                                                     leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                    assignedAgentId={lead.assigned_to}
                                                 />
                                             </div>
                                         </div>

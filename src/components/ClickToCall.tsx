@@ -7,10 +7,11 @@ interface ClickToCallProps {
   leadId: string;
   phoneNumber: string;
   leadName?: string;
+  assignedAgentId?: string | null;
   className?: string;
 }
 
-export default function ClickToCall({ leadId, phoneNumber, leadName, className = '' }: ClickToCallProps) {
+export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAgentId, className = '' }: ClickToCallProps) {
   const { data: user } = useProfile();
   const [isCalling, setIsCalling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,8 +36,18 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, className =
         return;
       }
 
-      // Use the first available agent
-      const agent = availableAgents[0];
+      // Try to use assigned agent first, then fall back to first available
+      let agent = availableAgents[0];
+      
+      if (assignedAgentId) {
+        const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
+        if (assignedAgent) {
+          agent = assignedAgent;
+          console.log(`✅ Using assigned agent: ${assignedAgent.agent_name}`);
+        } else {
+          console.log(`⚠️ Assigned agent not available, using first available agent`);
+        }
+      }
 
       const result = await tataTeleAPI.initiateCall({
         organizationToken: user.organization_token,
