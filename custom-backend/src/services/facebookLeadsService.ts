@@ -464,12 +464,16 @@ export class FacebookLeadsService {
       // Generate a unique lead ID
       const leadId = `meta_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 
+      // Clean phone number before saving for consistent duplicate detection
+      const rawPhone = leadData.phone || '';
+      const cleanedPhone = rawPhone ? rawPhone.replace(/\D/g, '') : '';
+
       // Prepare lead object for insertion
       const leadToInsert: any = {
         id: leadId,
         full_name: leadData.full_name || '',
         email: leadData.email || '',
-        phone: leadData.phone || '',
+        phone: cleanedPhone, // Store cleaned phone number
         city: leadData.city || '',
         lead_source: 'meta', // Source: meta (always)
         subsource: platform, // Sub-source: facebook or instagram (from meta_forms table)

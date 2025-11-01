@@ -146,10 +146,7 @@ app.post('/api/meta/set-organization', async (req, res) => {
 
     // Set organization for leads service only (scheduler disabled)
     await facebookLeads.setOrganization(organization_id, { autoStartPolling: false });
-    // After forms load, fetch leads once after 2 seconds
-    setTimeout(() => {
-      facebookLeads.fetchAllLeads().catch((e:any) => console.error('❌ Error in delayed fetchAllLeads:', e));
-    }, 2000);
+    // Webhooks handle lead fetching automatically - no need for delayed manual fetch
     // await facebookScheduler.setOrganization(organization_id);  // Scheduler disabled
 
     console.log('✅ Meta configuration completed');
@@ -706,9 +703,7 @@ facebookLeads.setSocketIO(io);
         
         try {
           await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
-          setTimeout(() => {
-            facebookLeads.fetchAllLeads().catch((e:any) => console.error('❌ Error in delayed fetchAllLeads:', e));
-          }, 2000);
+          // Webhooks handle lead fetching automatically - no need for delayed manual fetch
           // Scheduler disabled - removed auto-refreshing
           // await facebookScheduler.setOrganization(config.organization_id);
           
@@ -857,9 +852,7 @@ io.on('connection', async (socket: any) => {
 
       // Set organization for leads service only (scheduler disabled)
       await facebookLeads.setOrganization(organization_id, { autoStartPolling: false });
-      setTimeout(() => {
-        facebookLeads.fetchAllLeads().catch((e:any) => console.error('❌ Error in delayed fetchAllLeads:', e));
-      }, 2000);
+      // Webhooks handle lead fetching automatically - no need for delayed manual fetch
       // await facebookScheduler.setOrganization(organization_id);  // Scheduler disabled
 
       socket.emit('organization-set', {
