@@ -305,18 +305,38 @@ export class TataTeleService {
         ok: response.ok
       });
 
+      const responseBody = await response.text();
+      let responseData;
+      
       if (!response.ok) {
-        const errorData = await response.json();
-        console.error('❌ [TataTeleService] Tata Tele API error:', errorData);
+        let errorMessage = 'Unknown error';
+        try {
+          responseData = JSON.parse(responseBody);
+          console.error('❌ [TataTeleService] Tata Tele API error:', responseData);
+          errorMessage = responseData.message || responseData.error || JSON.stringify(responseData);
+        } catch (e) {
+          console.error('❌ [TataTeleService] Tata Tele API error (non-JSON):', responseBody);
+          errorMessage = responseBody || `HTTP ${response.status} ${response.statusText}`;
+        }
         return {
           success: false,
           callId: '',
-          message: `Tata Tele API error: ${errorData.message || 'Unknown error'}`,
+          message: `Tata Tele API error: ${errorMessage}`,
           error: 'TATA_TELE_API_ERROR'
         };
       }
 
-      const responseData = await response.json();
+      try {
+        responseData = JSON.parse(responseBody);
+      } catch (e) {
+        console.error('❌ [TataTeleService] Failed to parse success response:', responseBody);
+        return {
+          success: false,
+          callId: '',
+          message: 'Tata Tele API returned invalid response',
+          error: 'INVALID_RESPONSE'
+        };
+      }
       console.log('✅ [TataTeleService] Tata Tele API success response:', responseData);
 
       // Update agent's current call
