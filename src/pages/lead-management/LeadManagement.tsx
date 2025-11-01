@@ -323,7 +323,7 @@ function RuleCard({
           {/* Group agents by manager */}
           <div className="space-y-3">
             {(() => {
-              const agentGroups = new Map<string, { managerName: string; agents: any[]; uniqueAgentIds: Set<string> }>();
+              const agentGroups = new Map<string, { managerName: string; agents: AssignmentRule['assignment_rule_agents']; uniqueAgentIds: Set<string> }>();
               
               rule.assignment_rule_agents.forEach(agent => {
                 const groupKey = 'individual';
@@ -343,7 +343,7 @@ function RuleCard({
 
                 return (
                   <div key={key} className="bg-neutral-50 rounded-lg p-3">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center space-x-2">
                         <i className="fas fa-users text-primary text-xs"></i>
                         <span className="text-xs font-medium text-neutral-700">
@@ -351,24 +351,29 @@ function RuleCard({
                         </span>
                       </div>
                     </div>
-                     {/* show agents in a grid of 5 per row */}
+                    {/* Agent grid with fixed height boxes */}
                     <div className="grid grid-cols-5 gap-2">
                       {visibleAgents.map((agent) => (
-                        <div key={agent.id} className="col-span-1 px-1 py-1 bg-white text-neutral-700 text-xs rounded border flex items-center justify-center truncate">
-                          {agent.users.name}
+                        <div 
+                          key={agent.id} 
+                          className="h-8 px-1.5 py-1 bg-white text-neutral-700 text-xs rounded border border-neutral-300 flex items-center justify-center overflow-hidden shadow-sm min-w-0"
+                          title={agent.users.name}
+                        >
+                          <span className="truncate w-full text-center">{agent.users.name}</span>
                         </div>
                       ))}
-                      {group.agents.length > 5 && (
-                       <div className='mt-2 flex-1'>
-                         <button
+                    </div>
+                    {/* Show more/less button - outside grid */}
+                    {group.agents.length > 5 && (
+                      <div className="mt-3 flex justify-start">
+                        <button
                           onClick={() => toggleGroup(key)}
-                          className="px-3 py-1 bg-neutral-100 text-neutral-600 text-xs rounded hover:bg-neutral-200 cursor-pointer"
+                          className="px-3 py-1.5 bg-neutral-100 text-neutral-600 text-xs font-medium rounded hover:bg-neutral-200 cursor-pointer transition-colors duration-200"
                         >
                           {isExpanded ? "Show less" : `+${group.agents.length - 5} more`}
                         </button>
-                       </div>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 );
               });
