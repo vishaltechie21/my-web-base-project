@@ -45,9 +45,11 @@ export class TataTeleService {
    */
   static async getAvailableAgents(organizationId: string): Promise<AgentAvailability[]> {
     try {
+      console.log(`🔍 [TataTeleService] Fetching agents for organization_id: ${organizationId}`);
+      
       const { data, error } = await supabase
         .from('users')
-        .select('id, name, phone, is_available_for_calls, last_seen, current_call_id')
+        .select('id, name, phone, is_available_for_calls, last_seen, current_call_id, organization_id')
         .eq('organization_id', organizationId)
         .eq('role', 'agent')
         .eq('is_available_for_calls', true)
@@ -55,8 +57,13 @@ export class TataTeleService {
         .order('last_seen', { ascending: false });
 
       if (error) {
-        console.error('Error fetching available agents:', error);
+        console.error('❌ Error fetching available agents:', error);
         return [];
+      }
+
+      console.log(`📊 [TataTeleService] Found ${data?.length || 0} available agents`);
+      if (data && data.length > 0) {
+        console.log(`📋 [TataTeleService] Agents:`, data.map(a => ({ id: a.id, name: a.name, phone: a.phone, org: a.organization_id })));
       }
 
       return data?.map(agent => ({
@@ -68,7 +75,7 @@ export class TataTeleService {
         current_call_id: agent.current_call_id
       })) || [];
     } catch (error) {
-      console.error('Error in getAvailableAgents:', error);
+      console.error('💥 Error in getAvailableAgents:', error);
       return [];
     }
   }
