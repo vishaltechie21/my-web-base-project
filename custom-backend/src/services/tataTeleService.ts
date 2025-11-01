@@ -263,40 +263,31 @@ export class TataTeleService {
       const callId = `tt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       console.log('🆔 [TataTeleService] Generated call ID:', callId);
 
-      // Prepare Tata Tele API request
+      // Prepare Tata Tele API request - using destination_number field name
       const tataTeleRequest = {
-        api_key: config.smartflo_api_key,
-        api_secret: config.smartflo_api_secret,
-        account_id: config.smartflo_account_id,
-        from_number: config.smartflo_phone_number,
-        to_number: request.phoneNumber,
+        destination_number: request.phoneNumber,
         agent_number: agentData.phone,
-        call_id: callId,
-        campaign_id: request.campaignId || '',
-        campaign_name: request.campaignName || ''
+        user_id: config.smartflo_account_id, // Using account_id as user_id
+        account_id: config.smartflo_account_id
       };
 
       console.log('📡 [TataTeleService] Prepared Tata Tele request:', {
-        api_key: config.smartflo_api_key?.substring(0, 20) + '...',
-        api_secret: config.smartflo_api_secret ? '***' : 'missing',
-        account_id: config.smartflo_account_id,
-        from_number: config.smartflo_phone_number,
-        to_number: request.phoneNumber,
+        destination_number: request.phoneNumber,
         agent_number: agentData.phone,
-        call_id: callId,
-        campaign_id: request.campaignId || '',
-        campaign_name: request.campaignName || ''
+        user_id: config.smartflo_account_id,
+        account_id: config.smartflo_account_id
       });
 
       // Make API call to Tata Tele Click to Call
-      const tataTeleUrl = 'https://cloudphone.tatateleservices.com/api/v1/click-to-call';
+      const tataTeleUrl = 'https://cloudphone.tatateleservices.com/api/v1/click_to_call';
       console.log('🌐 [TataTeleService] Making request to Tata Tele API:', {
         url: tataTeleUrl,
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${config.smartflo_api_key?.substring(0, 20)}...`
-        }
+        },
+        body: tataTeleRequest
       });
 
       const response = await fetch(tataTeleUrl, {
