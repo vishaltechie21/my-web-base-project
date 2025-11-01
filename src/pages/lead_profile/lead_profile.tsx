@@ -258,7 +258,23 @@ export default function LeadProfile() {
         if (!lead || isEditing) return // Don't allow individual edits when global edit is active
         if (fieldName === 'phone') return // Phone field is always non-editable
         
-        const currentValue = lead[fieldName] as string | null | undefined
+        let currentValue = lead[fieldName] as string | null | undefined
+        
+        // For date fields, convert to YYYY-MM-DD format for input
+        if (fieldName === 'date_of_birth' && currentValue) {
+            try {
+                const date = new Date(currentValue)
+                currentValue = date.toISOString().split('T')[0]
+            } catch {
+                // Keep original value if date parsing fails
+            }
+        }
+        
+        // For Twitter, remove @ prefix for editing
+        if (fieldName === 'twitter' && currentValue && currentValue.startsWith('@')) {
+            currentValue = currentValue.substring(1)
+        }
+        
         setEditingFields(prev => new Set(prev).add(fieldName))
         setIndividualFieldValues(prev => ({
             ...prev,
@@ -592,18 +608,52 @@ export default function LeadProfile() {
             )
         }
 
+        // Format display value for special cases
+        const getDisplayValue = () => {
+            if (!value) return '-'
+            if (fieldName === 'date_of_birth') {
+                try {
+                    return new Date(value).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    })
+                } catch {
+                    return value
+                }
+            }
+            if (fieldName === 'twitter' && !value.startsWith('@')) {
+                return `@${value}`
+            }
+            return value
+        }
+
+        const displayValue = getDisplayValue()
+
         // If individually editing this field, show edit form instead of card
         if (editingFields.has(fieldName)) {
+            // For date fields, convert to YYYY-MM-DD format for input
+            const inputValue = fieldName === 'date_of_birth' && individualFieldValues[fieldName] 
+                ? individualFieldValues[fieldName]
+                : individualFieldValues[fieldName] || ''
+            
             return (
                 <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`}>
                     <div className="flex items-center mb-2">
-                        <i className={`fas ${icon} ${colors.text} mr-2`}></i>
+                        <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
                         <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
                     </div>
                     <input
                         type={type}
-                        value={individualFieldValues[fieldName] || ''}
-                        onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                        value={inputValue}
+                        onChange={(e) => {
+                            let val = e.target.value
+                            // For Twitter, remove @ prefix if user types it
+                            if (fieldName === 'twitter' && val.startsWith('@')) {
+                                val = val.substring(1)
+                            }
+                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                        }}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                         autoFocus
                     />
@@ -631,7 +681,7 @@ export default function LeadProfile() {
         return (
             <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative`}>
                 <div className="flex items-center mb-2">
-                    <i className={`fas ${icon} ${colors.text} mr-2`}></i>
+                    <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
                     <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
                 </div>
                 <Tooltip 
@@ -640,7 +690,7 @@ export default function LeadProfile() {
                     maxLength={25}
                 >
                     <p className="text-lg font-semibold text-neutral-900 select-none">
-                        {value ?? '-'}
+                        {displayValue}
                     </p>
                 </Tooltip>
                 {!isEditing && (
@@ -1261,40 +1311,10 @@ export default function LeadProfile() {
                                     )}
 
                                     {/* Date of Birth Card */}
-                                    {lead.date_of_birth && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-birthday-cake text-success mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Date of Birth</h3>
-                                            </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                {new Date(lead.date_of_birth).toLocaleDateString('en-US', {
-                                                    year: 'numeric',
-                                                    month: 'long',
-                                                    day: 'numeric'
-                                                })}
-                                            </p>
-                                        </div>
-                                    )}
+                                    {lead.date_of_birth && renderEditableCard('Date of Birth', lead.date_of_birth, 'date_of_birth', 'fa-birthday-cake', 'success', 'date')}
 
                                     {/* Fax Card */}
-                                    {lead.fax && (
-                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-fax text-warning mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Fax</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.fax}
-                                                className="w-full"
-                                                maxLength={15}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.fax}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.fax && renderEditableCard('Fax', lead.fax, 'fax', 'fa-fax', 'warning', 'tel')}
                                 </div>
                             )}
                         </div>
@@ -1339,42 +1359,10 @@ export default function LeadProfile() {
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {/* Company Card */}
-                                    {lead.company && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-building text-primary mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Company</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.company}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.company}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.company && renderEditableCard('Company', lead.company, 'company', 'fa-building', 'primary', 'text')}
 
                                     {/* Industry Card */}
-                                    {lead.industry && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-industry text-info mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Industry</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.industry}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.industry}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.industry && renderEditableCard('Industry', lead.industry, 'industry', 'fa-industry', 'info', 'text')}
                                 </div>
                             )}
                         </div>
@@ -1470,98 +1458,22 @@ export default function LeadProfile() {
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {/* Street Address Card */}
                                     {lead.street && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 md:col-span-2 lg:col-span-3">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-map-marker-alt text-primary mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Street Address</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.street}
-                                                className="w-full"
-                                                maxLength={30}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.street}
-                                                </p>
-                                            </Tooltip>
+                                        <div className="md:col-span-2 lg:col-span-3">
+                                            {renderEditableCard('Street Address', lead.street, 'street', 'fa-map-marker-alt', 'primary', 'text')}
                                         </div>
                                     )}
 
                                     {/* City Card */}
-                                    {lead.city && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-city text-info mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">City</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.city}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.city}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.city && renderEditableCard('City', lead.city, 'city', 'fa-city', 'info', 'text')}
 
                                     {/* State Card */}
-                                    {lead.state && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-map text-success mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">State</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.state}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.state}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.state && renderEditableCard('State', lead.state, 'state', 'fa-map', 'success', 'text')}
 
                                     {/* Postal Code Card */}
-                                    {lead.postal_code && (
-                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-mail-bulk text-warning mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Postal Code</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.postal_code}
-                                                className="w-full"
-                                                maxLength={15}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.postal_code}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.postal_code && renderEditableCard('Postal Code', lead.postal_code, 'postal_code', 'fa-mail-bulk', 'warning', 'text')}
 
                                     {/* Country Card */}
-                                    {lead.country && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-flag text-primary mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Country</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.country}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.country}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.country && renderEditableCard('Country', lead.country, 'country', 'fa-flag', 'primary', 'text')}
                                 </div>
                             )}
                         </div>
@@ -1595,44 +1507,10 @@ export default function LeadProfile() {
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {/* Twitter Card */}
-                                    {lead.twitter && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fab fa-twitter text-primary mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Twitter</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={`@${lead.twitter}`}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    <a href={`https://twitter.com/${lead.twitter}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                                        @{lead.twitter}
-                                                    </a>
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.twitter && renderEditableCard('Twitter', lead.twitter, 'twitter', 'fab fa-twitter', 'primary', 'text')}
 
                                     {/* Skype ID Card */}
-                                    {lead.skype_id && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fab fa-skype text-info mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Skype ID</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.skype_id}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.skype_id}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.skype_id && renderEditableCard('Skype ID', lead.skype_id, 'skype_id', 'fab fa-skype', 'info', 'text')}
 
                                     {/* Email Opt Out Card */}
                                     {lead.email_opt_out !== null && (
@@ -1918,50 +1796,10 @@ export default function LeadProfile() {
                                     )}
 
                                     {/* Website Card */}
-                                    {lead.website && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-globe text-success mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Website</h3>
-                                            </div>
-                                            <div className="w-full overflow-hidden">
-                                                <p className="text-lg font-semibold truncate">
-                                                    <a 
-                                                        href={lead.website.startsWith('http://') || lead.website.startsWith('https://') ? lead.website : `https://${lead.website}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
-                                                        title={lead.website}
-                                                    >
-                                                        {lead.website}
-                                                    </a>
-                                                </p>
-                                            </div>
-                                        </div>
-                                    )}
+                                    {lead.website && renderEditableCard('Website', lead.website, 'website', 'fa-globe', 'success', 'text')}
 
                                     {/* Web Page Card */}
-                                    {lead.web_page && (
-                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-link text-warning mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
-                                            </div>
-                                            <div className="w-full overflow-hidden">
-                                                <p className="text-lg font-semibold truncate">
-                                                    <a 
-                                                        href={lead.web_page.startsWith('http://') || lead.web_page.startsWith('https://') ? lead.web_page : `https://${lead.web_page}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
-                                                        title={lead.web_page}
-                                                    >
-                                                        {lead.web_page}
-                                                    </a>
-                                                </p>
-                                            </div>
-                                        </div>
-                                    )}
+                                    {lead.web_page && renderEditableCard('Web Page', lead.web_page, 'web_page', 'fa-link', 'warning', 'text')}
                                 </div>
                             )}
                         </div>
