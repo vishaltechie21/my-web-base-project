@@ -47,6 +47,46 @@ export class TataTeleService {
     try {
       console.log(`🔍 [TataTeleService] Fetching agents for organization_id: ${organizationId}`);
       
+      // First, get agents with current_call_id set
+      const { data: busyAgents, error: busyError } = await supabase
+        .from('users')
+        .select('id, current_call_id')
+        .eq('organization_id', organizationId)
+        .eq('role', 'agent')
+        .not('current_call_id', 'is', null);
+
+      if (!busyError && busyAgents && busyAgents.length > 0) {
+        console.log(`🔍 [TataTeleService] Found ${busyAgents.length} agents with current_call_id set, checking if calls are still active...`);
+        
+        // Check if these calls are actually completed/ended
+        for (const agent of busyAgents) {
+          const { data: callLog, error: logError } = await supabase
+            .from('call_logs')
+            .select('call_status, call_end_time, created_at')
+            .eq('smartflo_call_id', agent.current_call_id)
+            .single();
+
+          // Auto-clear if call is completed or older than 2 hours (webhook likely failed)
+          const shouldClear = 
+            !callLog || // Call log doesn't exist
+            callLog.call_status === 'completed' || 
+            callLog.call_status === 'failed' ||
+            callLog.call_status === 'busy' ||
+            callLog.call_status === 'no_answer' ||
+            callLog.call_status === 'missed' ||
+            (callLog.created_at && Date.now() - new Date(callLog.created_at).getTime() > 2 * 60 * 60 * 1000); // 2 hours old
+
+          if (shouldClear) {
+            console.log(`🧹 [TataTeleService] Auto-clearing stale current_call_id for agent ${agent.id}: ${agent.current_call_id}`);
+            await supabase
+              .from('users')
+              .update({ current_call_id: null })
+              .eq('id', agent.id);
+          }
+        }
+      }
+      
+      // Now fetch available agents
       const { data, error } = await supabase
         .from('users')
         .select('id, name, phone, is_available_for_calls, last_seen, current_call_id, organization_id')

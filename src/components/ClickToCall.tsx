@@ -43,6 +43,8 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAge
       const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
       console.log(`📊 [ClickToCall] Available agents: ${availableAgents.length}`, availableAgents.map(a => ({ id: a.agent_id, name: a.agent_name, available: a.is_available })));
       console.log(`📊 [ClickToCall] Looking for assigned agent: ${assignedAgentId}`);
+      console.log(`🔍 [ClickToCall] Available agent IDs:`, availableAgents.map(a => a.agent_id));
+      console.log(`🔍 [ClickToCall] Match check:`, availableAgents.some(a => a.agent_id === assignedAgentId));
       
       if (availableAgents.length === 0) {
         setError('No available agents to make the call');
