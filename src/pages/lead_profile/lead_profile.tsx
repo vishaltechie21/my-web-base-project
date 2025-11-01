@@ -924,6 +924,7 @@ export default function LeadProfile() {
                                                     leadId={lead.id}
                                                     phoneNumber={lead.phone}
                                                     leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                    assignedAgentId={lead.assigned_to}
                                                 />
                                             </div>
                                         </div>
@@ -950,6 +951,7 @@ export default function LeadProfile() {
                                                     leadId={lead.id}
                                                     phoneNumber={lead.mobile}
                                                     leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                    assignedAgentId={lead.assigned_to}
                                                 />
                                             </div>
                                         </div>
@@ -1723,7 +1725,7 @@ export default function LeadProfile() {
                                 <i className="fas fa-history mr-3 text-primary"></i>
                                 Call History
                             </h2>
-                            <CallHistory leadId={lead.id} />
+                            <CallHistory leadId={lead.id} leadPhone={lead.phone} leadMobile={lead.mobile} />
                         </div>
                     )}
                 </div>

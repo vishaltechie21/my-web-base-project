@@ -245,10 +245,13 @@ export class TataTeleController {
 
       if (orgError || !organization) {
         console.error("❌ Organization not found for token:", organizationToken);
+        console.error("Org error:", orgError);
         res.status(404).json({ error: 'Organization not found' });
         return;
       }
 
+      console.log(`✅ [TataTeleController] Found organization: ${organization.name} (${organization.id})`);
+      
       const availableAgents = await TataTeleService.getAvailableAgents(organization.id);
 
       console.log('✅ Retrieved available agents:', availableAgents.length);
