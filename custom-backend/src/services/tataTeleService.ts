@@ -66,18 +66,25 @@ export class TataTeleService {
             .eq('smartflo_call_id', agent.current_call_id)
             .single();
 
-          // Auto-clear if call is completed or older than 5 minutes (webhook likely failed)
-          const shouldClear = 
-            !callLog || // Call log doesn't exist
-            callLog.call_status === 'completed' || 
-            callLog.call_status === 'failed' ||
-            callLog.call_status === 'busy' ||
-            callLog.call_status === 'no_answer' ||
-            callLog.call_status === 'missed' ||
-            (callLog.created_at && Date.now() - new Date(callLog.created_at).getTime() > 5 * 60 * 1000); // 5 minutes old
+          // Auto-clear conditions:
+          // 1. Call log doesn't exist
+          // 2. Call has ended (completed/failed/busy/no_answer/missed)
+          // 3. Call has end_stamp (means webhook sent end event)
+          // 4. Call is older than 5 minutes (webhook likely failed)
+          const hasEnded = callLog && callLog.call_status && 
+            ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status);
+          
+          const hasEndTime = callLog && callLog.call_end_time;
+          
+          const isOld = callLog && callLog.created_at && 
+            (Date.now() - new Date(callLog.created_at).getTime() > 5 * 60 * 1000);
+          
+          const shouldClear = !callLog || hasEnded || hasEndTime || isOld;
 
           if (shouldClear) {
-            console.log(`🧹 [TataTeleService] Auto-clearing stale current_call_id for agent ${agent.id}: ${agent.current_call_id}`);
+            console.log(`🧹 [TataTeleService] Auto-clearing stale current_call_id for agent ${agent.id}: ${agent.current_call_id}`, {
+              hasEnded, hasEndTime, isOld, status: callLog?.call_status
+            });
             await supabase
               .from('users')
               .update({ current_call_id: null })

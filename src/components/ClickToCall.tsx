@@ -39,6 +39,12 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAge
       setError(null);
       setSuccess(null);
 
+      // STRICT: Only call assigned agent, no fallback
+      if (!assignedAgentId) {
+        setError('No agent assigned to this lead. Please assign an agent first.');
+        return;
+      }
+
       // Get available agents
       const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
       console.log(`📊 [ClickToCall] Available agents: ${availableAgents.length}`, availableAgents.map(a => ({ id: a.agent_id, name: a.agent_name, available: a.is_available })));
@@ -46,33 +52,22 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAge
       console.log(`🔍 [ClickToCall] Available agent IDs:`, availableAgents.map(a => a.agent_id));
       console.log(`🔍 [ClickToCall] Match check:`, availableAgents.some(a => a.agent_id === assignedAgentId));
       
-      if (availableAgents.length === 0) {
-        setError('No available agents to make the call');
+      // Find the assigned agent
+      const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
+      
+      if (!assignedAgent) {
+        setError('The assigned agent is not available. Please try again later or assign a different agent.');
         return;
       }
-
-      // Try to use assigned agent first, then fall back to first available
-      let agent = availableAgents[0];
       
-      if (assignedAgentId) {
-        const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
-        if (assignedAgent) {
-          agent = assignedAgent;
-          console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name}`);
-        } else {
-          console.log(`⚠️ [ClickToCall] Assigned agent ${assignedAgentId} not found in available agents, using first available: ${agent.agent_name}`);
-        }
-      } else {
-        console.log(`ℹ️ [ClickToCall] No assigned agent, using first available: ${agent.agent_name}`);
-      }
-      
-      console.log(`🚀 [ClickToCall] Initiating call with agent: ${agent.agent_name} (ID: ${agent.agent_id})`);
+      console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name}`);
+      console.log(`🚀 [ClickToCall] Initiating call with agent: ${assignedAgent.agent_name} (ID: ${assignedAgent.agent_id})`);
 
       const result = await tataTeleAPI.initiateCall({
         organizationToken: orgToken,
         leadId,
         phoneNumber,
-        agentId: agent.agent_id
+        agentId: assignedAgent.agent_id
       });
 
       if (result.success) {
