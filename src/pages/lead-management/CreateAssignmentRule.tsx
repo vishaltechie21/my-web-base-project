@@ -271,6 +271,13 @@ export default function CreateAssignmentRule() {
       {/* Header Section */}
       <div className="mb-8">
         <div className="flex items-center mb-4">
+          {/* button for the back navigation */}
+          <button
+            onClick={() => navigate('/lead-management')}
+            className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+          >
+            <i className="fas fa-arrow-left text-xl"></i>
+          </button>
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-sitemap text-white text-xl"></i>
           </div>
