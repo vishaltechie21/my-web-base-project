@@ -158,9 +158,16 @@ class TataTeleAPI {
    * Fetches available agents for an organization
    */
   async getAvailableAgents(organizationToken: string): Promise<TataTeleAgent[]> {
-    const response = await this.fetchWithAuth(`/api/tata-tele/available-agents/${organizationToken}`);
-    const data = await response.json();
-    return data.data || [];
+    try {
+      console.log(`🔍 [TataTeleAPI] Fetching available agents for token: ${organizationToken}`);
+      const response = await this.fetchWithAuth(`/api/tata-tele/available-agents/${organizationToken}`);
+      const data = await response.json();
+      console.log(`📥 [TataTeleAPI] Available agents response:`, data);
+      return data.data || [];
+    } catch (error) {
+      console.error('❌ [TataTeleAPI] Error fetching available agents:', error);
+      return [];
+    }
   }
 
   /**

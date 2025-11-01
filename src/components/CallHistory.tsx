@@ -6,10 +6,12 @@ import { formatDateTime } from '../utils/timeFormat';
 
 interface CallHistoryProps {
   leadId: string;
+  leadPhone?: string | null;
+  leadMobile?: string | null;
   className?: string;
 }
 
-export default function CallHistory({ leadId, className = '' }: CallHistoryProps) {
+export default function CallHistory({ leadId, leadPhone, leadMobile, className = '' }: CallHistoryProps) {
   const { data: user } = useProfile();
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -19,17 +21,64 @@ export default function CallHistory({ leadId, className = '' }: CallHistoryProps
     if (user?.organization_token) {
       loadCallHistory();
     }
-  }, [user?.organization_token, leadId]);
+  }, [user?.organization_token, leadId, leadPhone, leadMobile]);
+
+  const normalizePhoneNumber = (phone: string | null | undefined): string => {
+    if (!phone) return '';
+    // Remove all non-digit characters
+    return phone.replace(/\D/g, '');
+  };
 
   const loadCallHistory = async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const logs = await tataTeleAPI.getCallLogs(user!.organization_token!, 20);
+      const logs = await tataTeleAPI.getCallLogs(user!.organization_token!, 500);
       
-      // Filter calls for this specific lead
-      const leadCalls = logs.filter(call => call.lead_id === leadId);
+      console.log(`📞 [CallHistory] Loaded ${logs.length} total calls for lead ${leadId}`);
+      
+      // Normalize lead phone numbers
+      const normalizedLeadPhone = normalizePhoneNumber(leadPhone);
+      const normalizedLeadMobile = normalizePhoneNumber(leadMobile);
+      
+      console.log(`📞 [CallHistory] Normalized lead phone: ${normalizedLeadPhone}, mobile: ${normalizedLeadMobile}`);
+      
+      // Filter calls that match this lead
+      const leadCalls = logs.filter(call => {
+        // First check: if call is linked by lead_id
+        if (call.lead_id === leadId) {
+          return true;
+        }
+        
+        // Second check: if call phone numbers match lead phone numbers
+        if (normalizedLeadPhone || normalizedLeadMobile) {
+          const callCaller = normalizePhoneNumber(call.caller_number);
+          const callCalled = normalizePhoneNumber(call.called_number);
+          
+          // Check if any of the phone numbers match
+          const matchesPhone = normalizedLeadPhone && (
+            callCaller.includes(normalizedLeadPhone) || 
+            normalizedLeadPhone.includes(callCaller) ||
+            callCalled.includes(normalizedLeadPhone) || 
+            normalizedLeadPhone.includes(callCalled)
+          );
+          
+          const matchesMobile = normalizedLeadMobile && (
+            callCaller.includes(normalizedLeadMobile) || 
+            normalizedLeadMobile.includes(callCaller) ||
+            callCalled.includes(normalizedLeadMobile) || 
+            normalizedLeadMobile.includes(callCalled)
+          );
+          
+          return matchesPhone || matchesMobile;
+        }
+        
+        return false;
+      });
+      
+      console.log(`📞 [CallHistory] Found ${leadCalls.length} matching calls for lead`);
+      
       setCallLogs(leadCalls);
     } catch (err) {
       console.error('Error loading call history:', err);
