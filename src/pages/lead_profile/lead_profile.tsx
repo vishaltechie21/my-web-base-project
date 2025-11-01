@@ -16,7 +16,7 @@ import DealClosedWonModal from '../../components/DealClosedWonModal'
 import DealClosedLostModal from '../../components/DealClosedLostModal'
 
 // Custom Tooltip Component with Truncation
-const Tooltip = ({ children, content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
+const Tooltip = ({ content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
     const [isVisible, setIsVisible] = useState(false)
     
     if (!content) return <span className={className}>-</span>

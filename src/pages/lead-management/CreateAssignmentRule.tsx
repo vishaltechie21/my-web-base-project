@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { useProfile } from '../../hooks/useProfile';
-import type { AssignmentRule, AssignmentMethod, Manager, Agent } from '../../types/assignment';
+import type { AssignmentRule, AssignmentMethod, Manager, Agent, AssignmentAlgorithmOption } from '../../types/assignment';
 import Swal from 'sweetalert2';
 
 export default function CreateAssignmentRule() {
@@ -15,60 +15,16 @@ export default function CreateAssignmentRule() {
     description: '',
     assignment_method: 'round_robin' as AssignmentMethod
   });
-  const [availableAgents, setAvailableAgents] = useState<any[]>([]);
-  const [selectedAgents, setSelectedAgents] = useState<string[]>([]);
   const [availableManagers, setAvailableManagers] = useState<Manager[]>([]);
   const [selectedManagers, setSelectedManagers] = useState<string[]>([]);
   const [availableIndividualAgents, setAvailableIndividualAgents] = useState<Agent[]>([]);
   const [selectedIndividualAgents, setSelectedIndividualAgents] = useState<string[]>([]);
-  const [availableAlgorithms, setAvailableAlgorithms] = useState<any[]>([]);
+  const [availableAlgorithms, setAvailableAlgorithms] = useState<AssignmentAlgorithmOption[]>([]);
   const [loading, setLoading] = useState(false);
-  const [agentsLoading, setAgentsLoading] = useState(true);
   const [managersLoading, setManagersLoading] = useState(true);
   const [ruleLoading, setRuleLoading] = useState(false);
 
-  // Load rule data if editing
-  useEffect(() => {
-    if (ruleId && profile?.organization_id) {
-      loadRuleData();
-    }
-  }, [ruleId, profile]);
-
-  useEffect(() => {
-    if (profile?.organization_id) {
-      fetchAgents();
-      fetchManagers();
-    }
-    // Load available algorithms
-    setAvailableAlgorithms(RuleManagementService.getAvailableAlgorithms());
-  }, [profile]);
-
-  useEffect(() => {
-    if (rule) {
-      setFormData({
-        rule_name: rule.rule_name,
-        description: rule.description || '',
-        assignment_method: rule.assignment_method || 'round_robin'
-      });
-      setSelectedAgents(rule.assignment_rule_agents.map(agent => agent.agent_id));
-      
-      // For edit mode, we need to determine which agents came from managers
-      // For now, we'll treat all agents as individual agents in edit mode
-      // This is a limitation we can improve later with better data structure
-      const agentIds = rule.assignment_rule_agents.map(agent => agent.agent_id);
-      setSelectedIndividualAgents(agentIds);
-      setSelectedManagers([]); // Reset managers for edit mode
-    }
-  }, [rule]);
-
-  // Update available individual agents when managers are selected
-  useEffect(() => {
-    if (profile?.organization_id) {
-      updateAvailableIndividualAgents();
-    }
-  }, [selectedManagers, profile?.organization_id]);
-
-  const loadRuleData = async () => {
+  const loadRuleData = useCallback(async () => {
     if (!ruleId || !profile?.organization_id) return;
     
     try {
@@ -98,23 +54,9 @@ export default function CreateAssignmentRule() {
     } finally {
       setRuleLoading(false);
     }
-  };
+  }, [ruleId, profile?.organization_id, navigate]);
 
-  const fetchAgents = async () => {
-    if (!profile?.organization_id) return;
-    
-    try {
-      setAgentsLoading(true);
-      const agents = await RuleManagementService.getAvailableAgents(profile.organization_id);
-      setAvailableAgents(agents);
-    } catch (error) {
-      console.error('Error fetching agents:', error);
-    } finally {
-      setAgentsLoading(false);
-    }
-  };
-
-  const fetchManagers = async () => {
+  const fetchManagers = useCallback(async () => {
     if (!profile?.organization_id) return;
     
     try {
@@ -126,9 +68,9 @@ export default function CreateAssignmentRule() {
     } finally {
       setManagersLoading(false);
     }
-  };
+  }, [profile?.organization_id]);
 
-  const updateAvailableIndividualAgents = async () => {
+  const updateAvailableIndividualAgents = useCallback(async () => {
     if (!profile?.organization_id) return;
     
     try {
@@ -140,18 +82,49 @@ export default function CreateAssignmentRule() {
     } catch (error) {
       console.error('Error updating available individual agents:', error);
     }
-  };
+  }, [profile?.organization_id, selectedManagers]);
+
+  // Load rule data if editing
+  useEffect(() => {
+    if (ruleId && profile?.organization_id) {
+      loadRuleData();
+    }
+  }, [ruleId, profile?.organization_id, loadRuleData]);
+
+  useEffect(() => {
+    if (profile?.organization_id) {
+      fetchManagers();
+    }
+    // Load available algorithms
+    setAvailableAlgorithms(RuleManagementService.getAvailableAlgorithms());
+  }, [profile?.organization_id, fetchManagers]);
+
+  useEffect(() => {
+    if (rule) {
+      setFormData({
+        rule_name: rule.rule_name,
+        description: rule.description || '',
+        assignment_method: rule.assignment_method || 'round_robin'
+      });
+      
+      // For edit mode, we need to determine which agents came from managers
+      // For now, we'll treat all agents as individual agents in edit mode
+      // This is a limitation we can improve later with better data structure
+      const agentIds = rule.assignment_rule_agents.map(agent => agent.agent_id);
+      setSelectedIndividualAgents(agentIds);
+      setSelectedManagers([]); // Reset managers for edit mode
+    }
+  }, [rule]);
+
+  // Update available individual agents when managers are selected
+  useEffect(() => {
+    if (profile?.organization_id) {
+      updateAvailableIndividualAgents();
+    }
+  }, [selectedManagers, profile?.organization_id, updateAvailableIndividualAgents]);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  const handleAgentToggle = (agentId: string) => {
-    setSelectedAgents(prev => 
-      prev.includes(agentId) 
-        ? prev.filter(id => id !== agentId)
-        : [...prev, agentId]
-    );
   };
 
   const handleManagerToggle = (managerId: string) => {
