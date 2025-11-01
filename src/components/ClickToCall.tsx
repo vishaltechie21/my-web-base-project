@@ -7,17 +7,29 @@ interface ClickToCallProps {
   leadId: string;
   phoneNumber: string;
   leadName?: string;
+  assignedAgentId?: string | null;
   className?: string;
 }
 
-export default function ClickToCall({ leadId, phoneNumber, leadName, className = '' }: ClickToCallProps) {
+export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAgentId, className = '' }: ClickToCallProps) {
   const { data: user } = useProfile();
   const [isCalling, setIsCalling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const handleCall = async () => {
-    if (!user?.organization_token) {
+    // Use inherited token if organization_token is not available
+    const orgToken = user?.organization_token || user?.organization_token_inherited;
+    
+    console.log(`🔑 [ClickToCall] User data:`, { 
+      hasUser: !!user, 
+      hasOrgToken: !!user?.organization_token,
+      hasInheritedToken: !!user?.organization_token_inherited,
+      orgToken: orgToken || 'NOT FOUND',
+      userRole: user?.role
+    });
+    
+    if (!orgToken) {
       setError('Organization token not found');
       return;
     }
@@ -27,35 +39,52 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, className =
       setError(null);
       setSuccess(null);
 
-      // Get available agents
-      const availableAgents = await tataTeleAPI.getAvailableAgents(user.organization_token);
-      
-      if (availableAgents.length === 0) {
-        setError('No available agents to make the call');
+      // STRICT: Only call assigned agent, no fallback
+      if (!assignedAgentId) {
+        setError('No agent assigned to this lead. Please assign an agent first.');
         return;
       }
 
-      // Use the first available agent
-      const agent = availableAgents[0];
+      // Get available agents
+      const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
+      console.log(`📊 [ClickToCall] Available agents: ${availableAgents.length}`, availableAgents.map(a => ({ id: a.agent_id, name: a.agent_name, available: a.is_available })));
+      console.log(`📊 [ClickToCall] Looking for assigned agent: ${assignedAgentId}`);
+      console.log(`🔍 [ClickToCall] Available agent IDs:`, availableAgents.map(a => a.agent_id));
+      console.log(`🔍 [ClickToCall] Match check:`, availableAgents.some(a => a.agent_id === assignedAgentId));
+      
+      // Find the assigned agent
+      const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
+      
+      if (!assignedAgent) {
+        setError('The assigned agent is not available. Please try again later or assign a different agent.');
+        return;
+      }
+      
+      console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name}`);
+      console.log(`🚀 [ClickToCall] Initiating call with agent: ${assignedAgent.agent_name} (ID: ${assignedAgent.agent_id})`);
 
       const result = await tataTeleAPI.initiateCall({
-        organizationToken: user.organization_token,
+        organizationToken: orgToken,
         leadId,
         phoneNumber,
-        agentId: agent.agent_id
+        agentId: assignedAgent.agent_id
       });
 
       if (result.success) {
         setSuccess(`Call initiated successfully! Call ID: ${result.callId}`);
         
         // Create timeline event for the call
-        await createCallTimelineEvent(
-          leadId,
-          phoneNumber,
-          'outbound',
-          'initiated', // outcome
-          0 // duration (will be updated when call ends)
-        );
+        try {
+          await createCallTimelineEvent(
+            leadId,
+            phoneNumber,
+            'outbound',
+            undefined, // No outcome yet, will be updated when call ends
+            0 // duration (will be updated when call ends)
+          );
+        } catch (timelineError) {
+          console.error('⚠️ Failed to create timeline event (call still initiated):', timelineError);
+        }
         
         // Clear success message after 5 seconds
         setTimeout(() => setSuccess(null), 5000);
