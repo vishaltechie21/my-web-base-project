@@ -1,0 +1,199 @@
+import { supabase } from '../../supabase/lib/supabase'
+import type { CrmUserProfile, CRMFeature } from '../types/user'
+
+// Feature descriptions for UI
+export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
+  leads: 'Manage and track all leads in your organization',
+  deals: 'Track deals from lead to conversion',
+  calling: 'Make and receive calls, view call history',
+  tasks: 'Create and manage tasks and activities',
+  integrations: 'Connect with ad platforms and external services',
+  analytics: 'View reports and performance analytics',
+  team_management: 'Manage managers and agents in your team',
+  assignment_rules: 'Configure automated lead assignment rules'
+}
+
+// Feature icons for UI
+export const FEATURE_ICONS: Record<CRMFeature, string> = {
+  leads: 'fas fa-users',
+  deals: 'fas fa-handshake',
+  calling: 'fas fa-phone',
+  tasks: 'fas fa-tasks',
+  integrations: 'fas fa-plug',
+  analytics: 'fas fa-chart-line',
+  team_management: 'fas fa-users-cog',
+  assignment_rules: 'fas fa-sitemap'
+}
+
+// Cache for organization features to avoid repeated DB calls
+const organizationFeaturesCache = new Map<string, { features: CRMFeature[], timestamp: number }>()
+const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
+
+// Get organization features from database with caching
+async function getOrganizationFeatures(organizationId: string | null): Promise<CRMFeature[]> {
+  if (!organizationId) return []
+  
+  // Check cache first
+  const cached = organizationFeaturesCache.get(organizationId)
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    return cached.features
+  }
+  
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .select('features')
+      .eq('id', organizationId)
+      .eq('role', 'organization')
+      .single()
+    
+    if (error || !data) {
+      console.warn('Could not fetch organization features:', error)
+      return []
+    }
+    
+    const features = (data.features as CRMFeature[]) || []
+    
+    // Update cache
+    organizationFeaturesCache.set(organizationId, {
+      features,
+      timestamp: Date.now()
+    })
+    
+    return features
+  } catch (error) {
+    console.error('Error fetching organization features:', error)
+    return []
+  }
+}
+
+// Clear cache for a specific organization
+export function clearOrganizationFeaturesCache(organizationId: string) {
+  organizationFeaturesCache.delete(organizationId)
+}
+
+// Clear all feature caches
+export function clearAllFeatureCaches() {
+  organizationFeaturesCache.clear()
+}
+
+// Check if user has access to a specific feature (async version)
+export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeature): Promise<boolean> {
+  if (!user) return false
+  
+  // Administrator has all features
+  if (user.role === 'administrator') return true
+  
+  // Organizations get features from their own record
+  if (user.role === 'organization') {
+    return user.features?.includes(feature) ?? false
+  }
+  
+  // Managers and Agents inherit features from their organization
+  if (user.role === 'manager' || user.role === 'agent') {
+    const orgFeatures = await getOrganizationFeatures(user.organization_id)
+    return orgFeatures.includes(feature)
+  }
+  
+  return false
+}
+
+// Check if user has access to a specific feature (synchronous version)
+// Note: For managers/agents, this only works if features are pre-loaded
+export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature, orgFeatures?: CRMFeature[]): boolean {
+  if (!user) return false
+  
+  // Administrator has all features
+  if (user.role === 'administrator') return true
+  
+  // Organizations check their own features
+  if (user.role === 'organization') {
+    return user.features?.includes(feature) ?? false
+  }
+  
+  // For managers/agents, use provided org features or check cache
+  if (user.role === 'manager' || user.role === 'agent') {
+    if (orgFeatures) {
+      return orgFeatures.includes(feature)
+    }
+    
+    // Check cache
+    if (user.organization_id) {
+      const cached = organizationFeaturesCache.get(user.organization_id)
+      if (cached) {
+        return cached.features.includes(feature)
+      }
+    }
+    
+    return false
+  }
+  
+  return false
+}
+
+// Get all features for a user
+export async function getUserFeatures(user: CrmUserProfile | null): Promise<CRMFeature[]> {
+  if (!user) return []
+  
+  // Administrator has all features
+  if (user.role === 'administrator') {
+    return getAvailableFeatures()
+  }
+  
+  // Organizations get features from their own record
+  if (user.role === 'organization') {
+    return user.features || []
+  }
+  
+  // Managers and Agents inherit features from their organization
+  if (user.role === 'manager' || user.role === 'agent') {
+    return await getOrganizationFeatures(user.organization_id)
+  }
+  
+  return []
+}
+
+// Get all available features
+export function getAvailableFeatures(): CRMFeature[] {
+  return [
+    'leads',
+    'deals',
+    'calling',
+    'tasks',
+    'integrations',
+    'analytics',
+    'team_management',
+    'assignment_rules'
+  ]
+}
+
+// Validate features array
+export function validateFeatures(features: string[]): CRMFeature[] {
+  const validFeatures: CRMFeature[] = []
+  const availableFeatures = getAvailableFeatures()
+  
+  for (const feature of features) {
+    if (availableFeatures.includes(feature as CRMFeature)) {
+      validFeatures.push(feature as CRMFeature)
+    }
+  }
+  
+  return validFeatures
+}
+
+// Check if user has multiple features
+export async function hasAllFeatures(user: CrmUserProfile | null, features: CRMFeature[]): Promise<boolean> {
+  if (!user || features.length === 0) return false
+  
+  const checks = await Promise.all(features.map(f => hasFeature(user, f)))
+  return checks.every(result => result)
+}
+
+// Check if user has at least one of the features
+export async function hasAnyFeature(user: CrmUserProfile | null, features: CRMFeature[]): Promise<boolean> {
+  if (!user || features.length === 0) return false
+  
+  const checks = await Promise.all(features.map(f => hasFeature(user, f)))
+  return checks.some(result => result)
+}
+

@@ -10,12 +10,23 @@ export type OrganizationPermission =
   | 'manage_agents'
   | 'view_leads'
 
+export type CRMFeature = 
+  | 'leads'              // Lead Management Module
+  | 'deals'              // Deal Management Module  
+  | 'calling'            // Call Management Module
+  | 'tasks'              // Task Management Module
+  | 'integrations'       // Platform Integrations Module
+  | 'analytics'          // Analytics & Reports Module
+  | 'team_management'    // Team Management Module
+  | 'assignment_rules'   // Assignment Rules Module
+
 export interface CrmUserProfile {
   id: string
   name: string
   email: string
   role: CrmRole
   permissions: OrganizationPermission[] | null
+  features: CRMFeature[] | null
   parent_id: string | null
   organization_id: string | null
   organization_token: string | null
