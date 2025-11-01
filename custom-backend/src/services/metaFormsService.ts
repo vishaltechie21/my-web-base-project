@@ -9,33 +9,72 @@ const logger = pino();
 // API version from environment variable or default to v20.0
 const API_VERSION = process.env.META_API_VERSION || 'v20.0';
 
+// Meta Graph API response types
+interface MetaGraphAPIForm {
+  id: string;
+  name: string;
+  status: string;
+  created_time?: string;
+  leads_count?: number;
+}
+
+interface MetaGraphAPIPaging {
+  cursors: {
+    before?: string;
+    after?: string;
+  };
+  next?: string;
+  previous?: string;
+}
+
+interface MetaGraphAPIResponse {
+  data: MetaGraphAPIForm[];
+  paging?: MetaGraphAPIPaging;
+}
+
 export class MetaFormsService {
   /**
    * Fetch all pages of forms from Meta Graph API with retry logic
    */
-  private static async fetchAllForms(pageId: string, pageToken: string, platform: string) {
-    let allForms: any[] = [];
+  private static async fetchAllForms(pageId: string, pageToken: string, platform: string): Promise<MetaGraphAPIForm[]> {
+    let allForms: MetaGraphAPIForm[] = [];
     let nextCursor: string | null = null;
+    let pageNumber = 0;
 
     do {
+      pageNumber++;
       const url = `https://graph.facebook.com/${API_VERSION}/${pageId}/leadgen_forms`;
       const params = new URLSearchParams({
         fields: 'id,name,status,created_time,leads_count',
+        limit: '100', // Maximum limit per Meta API
         access_token: pageToken,
         ...(nextCursor ? { after: nextCursor } : {}),
       });
 
       try {
         const response = await this.fetchWithRetry(`${url}?${params.toString()}`);
-        const data = await response.json();
-        allForms = allForms.concat(data.data || []);
+        const data = (await response.json()) as MetaGraphAPIResponse;
+        const formsThisPage = data.data || [];
+        allForms = allForms.concat(formsThisPage);
         nextCursor = data.paging?.cursors?.after || null;
-      } catch (error: any) {
-        logger.error({ pageId, platform, error: error.message }, 'Failed to fetch forms');
+        
+        logger.info({ 
+          pageId, 
+          platform, 
+          page: pageNumber,
+          formsThisPage: formsThisPage.length,
+          totalForms: allForms.length,
+          hasNextPage: !!nextCursor
+        }, 'Fetched Meta forms page');
+        
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        logger.error({ pageId, platform, page: pageNumber, error: errorMessage }, 'Failed to fetch forms');
         throw error;
       }
     } while (nextCursor);
 
+    logger.info({ pageId, platform, totalForms: allForms.length }, 'Finished fetching all Meta forms');
     return allForms;
   }
 
@@ -451,7 +490,7 @@ export class MetaFormsService {
         return null;
       }
 
-      const ruleId = (data as any).assignment_rule || null;
+      const ruleId = data.assignment_rule || null;
       console.log('✅ Assignment rule found:', { 
         formId: formIdString,
         formName: data.form_name,
@@ -602,7 +641,7 @@ export class MetaFormsService {
 
           // Create new form in database
           // Insert minimal fields to support schemas without platform/status columns
-          const formData: any = {
+          const formData: MetaFormInsert = {
             organization_id: organizationId,
             meta_config_id: metaConfigId,
             form_id: metaForm.id,
@@ -618,8 +657,9 @@ export class MetaFormsService {
             logger.error({ formId: metaForm.id, error: createError }, '❌ Error saving form to database');
             // Continue processing other forms
           }
-        } catch (error: any) {
-          logger.error({ formId: metaForm.id, error: error.message }, 'Error processing form');
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          logger.error({ formId: metaForm.id, error: errorMessage }, 'Error processing form');
           continue;
         }
       }
@@ -631,8 +671,9 @@ export class MetaFormsService {
         updated: updatedCount,
         forms: savedForms,
       };
-    } catch (error: any) {
-      logger.error({ organizationId, pageId, platform, error }, 'Error in fetchAndSaveActiveFormsFromMeta');
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      logger.error({ organizationId, pageId, platform, error: errorMessage }, 'Error in fetchAndSaveActiveFormsFromMeta');
       throw error;
     }
   }
