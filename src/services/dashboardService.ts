@@ -270,16 +270,13 @@ export class DashboardService {
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
     const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
 
-    // Calculate current month leads
-    const currentMonthLeads = leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
-    }).length
+    // Calculate total leads (all time)
+    const totalLeads = leads.length
 
-    // Calculate last month leads
-    const lastMonthLeads = leads.filter(lead => {
+    // Calculate total leads at end of last month (for trend comparison)
+    const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
+      return createdAt <= lastMonthEnd
     }).length
 
     // Calculate actual deals (where is_deal === true)
@@ -325,7 +322,7 @@ export class DashboardService {
     }).length || 0
 
     return {
-      leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
+      leads: this.calculateTrend(totalLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities)
@@ -373,15 +370,13 @@ export class DashboardService {
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
     const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
 
-    // Calculate team metrics
-    const currentMonthLeads = leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
-    }).length
+    // Calculate total team leads (all time)
+    const totalLeads = leads.length
 
-    const lastMonthLeads = leads.filter(lead => {
+    // Calculate total leads at end of last month (for trend comparison)
+    const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
+      return createdAt <= lastMonthEnd
     }).length
 
     // Calculate actual deals (where is_deal === true)
@@ -427,7 +422,7 @@ export class DashboardService {
     }).length || 0
 
     return {
-      leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
+      leads: this.calculateTrend(totalLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities)
@@ -453,15 +448,13 @@ export class DashboardService {
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
     const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
 
-    // Calculate personal metrics
-    const currentMonthLeads = leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt >= new Date(now.getFullYear(), now.getMonth(), 1)
-    }).length
+    // Calculate total personal leads (all time)
+    const totalLeads = leads.length
 
-    const lastMonthLeads = leads.filter(lead => {
+    // Calculate total leads at end of last month (for trend comparison)
+    const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
+      return createdAt <= lastMonthEnd
     }).length
 
     // Calculate actual deals (where is_deal === true)
@@ -507,7 +500,7 @@ export class DashboardService {
     }).length || 0
 
     return {
-      leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
+      leads: this.calculateTrend(totalLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities)
