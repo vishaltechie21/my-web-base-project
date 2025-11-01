@@ -66,7 +66,7 @@ export class TataTeleService {
             .eq('smartflo_call_id', agent.current_call_id)
             .single();
 
-          // Auto-clear if call is completed or older than 2 hours (webhook likely failed)
+          // Auto-clear if call is completed or older than 5 minutes (webhook likely failed)
           const shouldClear = 
             !callLog || // Call log doesn't exist
             callLog.call_status === 'completed' || 
@@ -74,7 +74,7 @@ export class TataTeleService {
             callLog.call_status === 'busy' ||
             callLog.call_status === 'no_answer' ||
             callLog.call_status === 'missed' ||
-            (callLog.created_at && Date.now() - new Date(callLog.created_at).getTime() > 2 * 60 * 60 * 1000); // 2 hours old
+            (callLog.created_at && Date.now() - new Date(callLog.created_at).getTime() > 5 * 60 * 1000); // 5 minutes old
 
           if (shouldClear) {
             console.log(`🧹 [TataTeleService] Auto-clearing stale current_call_id for agent ${agent.id}: ${agent.current_call_id}`);
@@ -550,13 +550,21 @@ export class TataTeleService {
         // TODO: Send notification to organization about missed call
       }
 
-      // Handle call completion
-      if (callStatus === 'completed') {
+      // Handle call completion - clear agent's current_call_id for any end state
+      if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' || 
+          callStatus === 'no_answer' || callStatus === 'missed') {
+        console.log(`🔄 Clearing current_call_id for ended call: ${callStatus}`);
         // Free up agent
-        await supabase
+        const { error: clearError } = await supabase
           .from('users')
           .update({ current_call_id: null })
           .eq('current_call_id', payload.uuid);
+
+        if (clearError) {
+          console.error('❌ Error clearing current_call_id:', clearError);
+        } else {
+          console.log('✅ Agent freed up successfully');
+        }
       }
 
     } catch (error) {
