@@ -82,7 +82,7 @@ export class LeadSourceStatsService {
     console.log('• Website: ad_platform === "website"')
     console.log('• Google: lead_source contains "google" or "ads"')
     console.log('• Meta: lead_source contains "facebook" or "meta"')
-    console.log('• Manual: lead_source contains "manual"')
+    console.log('• Manual: lead_source contains "manual", "cold call", "external referral", or "web research"')
     console.log('• Import Lead: lead_source contains "import", "upload", "excel", or "csv"')
     console.log('• Other: All sources that don\'t match the above categories')
     console.log('')
@@ -99,7 +99,6 @@ export class LeadSourceStatsService {
     console.log('• Internal Seminar')
     console.log('• Trade Show')
     console.log('• Web Download')
-    console.log('• Web Research')
     console.log('• Twitter')
     console.log('• LinkedIn Ads')
     console.log('• X Ads')
@@ -124,7 +123,7 @@ export class LeadSourceStatsService {
         category = 'Website'
       } else {
         // Check if it should be grouped into Manual category
-        if (source === 'cold call' || source === 'external referral' || source === 'manual') {
+        if (source === 'cold call' || source === 'external referral' || source === 'manual' || source === 'web research') {
           category = 'Manual'
           // Track the individual source counts for Manual subcategories
           manualSources[stat.source] = (manualSources[stat.source] || 0) + stat.count

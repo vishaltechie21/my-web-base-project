@@ -282,20 +282,24 @@ export class DashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length
 
-    // Calculate qualified leads (deals)
-    const qualifiedLeads = leads.filter(lead => 
-      lead.status === 'Qualified' || lead.status === 'Contacted'
-    ).length
+    // Calculate actual deals (where is_deal === true)
+    const deals = leads.filter(lead => lead.is_deal === true).length
 
-    const lastMonthQualified = leads.filter(lead => {
+    const lastMonthDeals = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && 
-             (lead.status === 'Qualified' || lead.status === 'Contacted')
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
     }).length
 
-    // Calculate revenue (mock calculation based on qualified leads)
-    const estimatedRevenue = qualifiedLeads * 2500 // $2500 average deal value
-    const lastMonthRevenue = lastMonthQualified * 2500
+    // Calculate revenue based on actual deal values
+    const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
+    const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
+    
+    const lastMonthDealsWithValue = leads.filter(lead => {
+      const createdAt = new Date(lead.created_at)
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && 
+             lead.is_deal === true && lead.deal_value
+    })
+    const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
 
     // Calculate tasks (count unique tasks, not all task events)
     const { data: taskEvents } = await supabase
@@ -322,7 +326,7 @@ export class DashboardService {
 
     return {
       leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
-      deals: this.calculateTrend(qualifiedLeads, lastMonthQualified),
+      deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities)
     }
@@ -380,18 +384,24 @@ export class DashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length
 
-    const qualifiedLeads = leads.filter(lead => 
-      lead.status === 'Qualified' || lead.status === 'Contacted'
-    ).length
+    // Calculate actual deals (where is_deal === true)
+    const deals = leads.filter(lead => lead.is_deal === true).length
 
-    const lastMonthQualified = leads.filter(lead => {
+    const lastMonthDeals = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && 
-             (lead.status === 'Qualified' || lead.status === 'Contacted')
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
     }).length
 
-    const estimatedRevenue = qualifiedLeads * 2500
-    const lastMonthRevenue = lastMonthQualified * 2500
+    // Calculate revenue based on actual deal values
+    const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
+    const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
+    
+    const lastMonthDealsWithValue = leads.filter(lead => {
+      const createdAt = new Date(lead.created_at)
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && 
+             lead.is_deal === true && lead.deal_value
+    })
+    const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
 
     // Calculate tasks (count unique tasks for agents under this manager)
     const { data: taskEvents } = await supabase
@@ -418,7 +428,7 @@ export class DashboardService {
 
     return {
       leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
-      deals: this.calculateTrend(qualifiedLeads, lastMonthQualified),
+      deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities)
     }
@@ -454,18 +464,24 @@ export class DashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length
 
-    const qualifiedLeads = leads.filter(lead => 
-      lead.status === 'Qualified' || lead.status === 'Contacted'
-    ).length
+    // Calculate actual deals (where is_deal === true)
+    const deals = leads.filter(lead => lead.is_deal === true).length
 
-    const lastMonthQualified = leads.filter(lead => {
+    const lastMonthDeals = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && 
-             (lead.status === 'Qualified' || lead.status === 'Contacted')
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
     }).length
 
-    const estimatedRevenue = qualifiedLeads * 2500
-    const lastMonthRevenue = lastMonthQualified * 2500
+    // Calculate revenue based on actual deal values
+    const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
+    const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
+    
+    const lastMonthDealsWithValue = leads.filter(lead => {
+      const createdAt = new Date(lead.created_at)
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && 
+             lead.is_deal === true && lead.deal_value
+    })
+    const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
 
     // Calculate tasks (count unique tasks for this agent)
     const { data: taskEvents } = await supabase
@@ -492,7 +508,7 @@ export class DashboardService {
 
     return {
       leads: this.calculateTrend(currentMonthLeads, lastMonthLeads),
-      deals: this.calculateTrend(qualifiedLeads, lastMonthQualified),
+      deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities)
     }

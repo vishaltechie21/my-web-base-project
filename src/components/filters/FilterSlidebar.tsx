@@ -10,7 +10,7 @@ interface FieldFilter {
   id: string
   field: string
   label: string
-  type: 'text' | 'select' | 'multiselect' | 'date' | 'number'
+  type: 'text' | 'select' | 'multiselect' | 'date' | 'daterange' | 'number'
   operator: 'include' | 'exclude'
   value: any
   options?: string[]
@@ -159,6 +159,61 @@ export default function ZohoStyleFilterPanel({
     }
   }, [userRole, entityType, userId])
 
+  // Fetch agents for calls page - only agents who have calls in call_logs table
+  useEffect(() => {
+    if (entityType === 'calls' && organizationId) {
+      const fetchCallsAgents = async () => {
+        try {
+          // Get unique agent IDs from call_logs - agents from call management table only
+          // These are the actual agents who have made/received calls
+          const { data: callLogsData, error: callLogsError } = await supabase
+            .from('call_logs')
+            .select('agent_id')
+            .eq('organization_id', organizationId)
+            .not('agent_id', 'is', null)
+            
+          if (callLogsError) {
+            console.error('Error fetching agent IDs from calls:', callLogsError)
+            return
+          }
+
+          // Extract unique agent IDs
+          const uniqueAgentIds = Array.from(
+            new Set((callLogsData || []).map((call: any) => call.agent_id).filter(Boolean))
+          ) as string[]
+
+          if (uniqueAgentIds.length === 0) {
+            setAgents([])
+            return
+          }
+
+          // Fetch agent details for agents who have calls
+          const { data, error } = await supabase
+            .from('users')
+            .select('id, name')
+            .in('id', uniqueAgentIds)
+            .eq('role', 'agent')
+            .order('name')
+          
+          if (!error && data) {
+            const callsAgents = data.map(agent => ({
+              id: agent.id,
+              name: agent.name,
+              manager_id: '',
+              manager_name: ''
+            }))
+            setAgents(callsAgents)
+          } else if (error) {
+            console.error('FilterSlidebar: Error fetching agents:', error)
+          }
+        } catch (error) {
+          console.error('Error fetching calls agents:', error)
+        }
+      }
+      fetchCallsAgents()
+    }
+  }, [entityType, organizationId])
+
   // Fetch subsources for leads page
   useEffect(() => {
     if (entityType === 'leads') {
@@ -273,12 +328,12 @@ export default function ZohoStyleFilterPanel({
           active: false
         },
         {
-          id: 'created_at',
+          id: 'date_range',
           field: 'created_at',
-          label: 'Created Date',
-          type: 'date',
+          label: 'Date',
+          type: 'daterange',
           operator: 'include',
-          value: '',
+          value: { from: '', to: '' },
           active: false
         }
       ]
@@ -366,16 +421,6 @@ export default function ZohoStyleFilterPanel({
           active: false
         },
         {
-          id: 'call_status',
-          field: 'call_status',
-          label: 'Call Status',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['completed', 'missed', 'failed', 'no_answer'],
-          active: false
-        },
-        {
           id: 'caller_number',
           field: 'caller_number',
           label: 'Caller Number',
@@ -394,12 +439,12 @@ export default function ZohoStyleFilterPanel({
           active: false
         },
         {
-          id: 'created_at',
+          id: 'date_range',
           field: 'created_at',
-          label: 'Call Date',
-          type: 'date',
+          label: 'Date Range',
+          type: 'daterange',
           operator: 'include',
-          value: '',
+          value: { from: '', to: '' },
           active: false
         }
       ]
@@ -441,6 +486,35 @@ export default function ZohoStyleFilterPanel({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subsources, entityType])
 
+  // Update fieldFilters when agents are loaded for calls
+  useEffect(() => {
+    if (entityType === 'calls') {
+      // Always update fieldFilters for calls when agents change
+      // This ensures options are populated even if agents array changes
+      const newFilters = getFieldFilters()
+      setFieldFilters(prevFilters => {
+        // Preserve existing values when updating
+        return newFilters.map(newFilter => {
+          const existingFilter = prevFilters.find(f => f.id === newFilter.id)
+          if (existingFilter && existingFilter.type === 'multiselect') {
+            // Preserve existing selections if they're still valid options
+            const preservedValue = Array.isArray(existingFilter.value)
+              ? existingFilter.value.filter(v => newFilter.options?.includes(v))
+              : []
+            return {
+              ...newFilter,
+              value: preservedValue.length > 0 ? preservedValue : newFilter.value,
+              active: existingFilter.active && preservedValue.length > 0,
+              operator: existingFilter.operator
+            }
+          }
+          return existingFilter || newFilter
+        })
+      })
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agents, entityType])
+
   // Filter search results
   const filteredFieldFilters = fieldFilters.filter(filter =>
     filter.label.toLowerCase().includes(searchTerm.toLowerCase())
@@ -476,6 +550,9 @@ export default function ZohoStyleFilterPanel({
     const activeFieldFilters = fieldFilters.filter(f => {
       if (f.type === 'multiselect') {
         return f.active && Array.isArray(f.value) && f.value.length > 0
+      }
+      if (f.type === 'daterange') {
+        return f.active && f.value && (f.value.from || f.value.to)
       }
       return f.active && f.value
     })
@@ -519,7 +596,7 @@ export default function ZohoStyleFilterPanel({
         }
       }
       
-      // Map agent names to IDs for agent filter
+      // Map agent names to IDs for agent filter (leads)
       if (filter.id === 'assigned_to' && Array.isArray(filter.value) && filter.value.length > 0) {
         const agentIds = filter.value
           .map(name => {
@@ -533,7 +610,7 @@ export default function ZohoStyleFilterPanel({
           value: agentIds
         }
       }
-      
+
       return filter
     })
 
@@ -558,7 +635,7 @@ export default function ZohoStyleFilterPanel({
     setFieldFilters(prev => prev.map(f => ({ 
       ...f, 
       active: false, 
-      value: f.type === 'multiselect' ? [] : '' 
+      value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : '' 
     })))
     setSearchTerm('')
     
@@ -576,6 +653,9 @@ export default function ZohoStyleFilterPanel({
   const activeFiltersCount = fieldFilters.filter(f => {
     if (f.type === 'multiselect') {
       return f.active && Array.isArray(f.value) && f.value.length > 0
+    }
+    if (f.type === 'daterange') {
+      return f.active && f.value && (f.value.from || f.value.to)
     }
     return f.active && f.value
   }).length
@@ -727,6 +807,54 @@ export default function ZohoStyleFilterPanel({
                         }
                         className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
                       />
+                    )}
+
+                    {/* Date Range Input */}
+                    {filter.type === 'daterange' && (
+                      <div className="space-y-3 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
+                        <div className="grid grid-cols-1 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-neutral-600 mb-1">From Date</label>
+                            <input
+                              type="date"
+                              value={filter.value?.from || ''}
+                              onChange={(e) =>
+                                updateFieldFilter(filter.id, { 
+                                  value: { 
+                                    ...filter.value, 
+                                    from: e.target.value 
+                                  } 
+                                })
+                              }
+                              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-neutral-600 mb-1">To Date</label>
+                            <input
+                              type="date"
+                              value={filter.value?.to || ''}
+                              onChange={(e) =>
+                                updateFieldFilter(filter.id, { 
+                                  value: { 
+                                    ...filter.value, 
+                                    to: e.target.value 
+                                  } 
+                                })
+                              }
+                              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                            />
+                          </div>
+                        </div>
+                        {filter.value?.from && filter.value?.to && (
+                          <div className="mt-2 pt-2 border-t border-neutral-200">
+                            <p className="text-xs text-neutral-600">
+                              <i className="fas fa-calendar-alt mr-1 text-primary"></i>
+                              From <span className="font-medium">{new Date(filter.value.from).toLocaleDateString()}</span> to <span className="font-medium">{new Date(filter.value.to).toLocaleDateString()}</span>
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     )}
 
                     {/* Number Input */}

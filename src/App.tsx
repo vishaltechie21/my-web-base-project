@@ -10,12 +10,14 @@ import Dashboard from './pages/dashboard/Dashboard'
 import Leads from './pages/leads/Leads'
 import LeadProfile from './pages/lead_profile/lead_profile'
 import LeadWhatsapp from './pages/lead_profile/lead_whatsapp'
+import Deals from './pages/deals/Deals'
 import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
 import MyOrganization from './pages/organizations/MyOrganization'
 import LeadManagement from './pages/lead-management/LeadManagement'
+import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
 import './App.css'
 import LeadForm from './pages/leads/CreateLeads'
@@ -35,6 +37,7 @@ import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
+import CompletedCalls from './pages/calls/CompletedCalls'
 import Activities from './pages/activities/Activities'
 import PrivacyPolicy from './pages/auth/PrivacyPolicy'
 import TermsOfService from './pages/auth/TermsOfService'
@@ -64,6 +67,7 @@ export default function App() {
                 <Route path="/leads/agent/:agentId" element={<Leads />} />
                 <Route path="/leads/profile/:id" element={<LeadProfile />} />
                 <Route path="/lead_whatsapp/:phoneNumber" element={<LeadWhatsapp />} />
+                <Route path="/deals" element={<Deals />} />
 
                 <Route path="/organizations" element={<Organizations />} />
                 <Route path="/organizations/new" element={<AddOrganization />} />
@@ -77,6 +81,16 @@ export default function App() {
                 <Route path="/lead-management" element={
                   <RoleGuard allowedRoles={['organization']}>
                     <LeadManagement />
+                  </RoleGuard>
+                } />
+                <Route path="/lead-management/create" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <CreateAssignmentRule />
+                  </RoleGuard>
+                } />
+                <Route path="/lead-management/edit/:ruleId" element={
+                  <RoleGuard allowedRoles={['organization']}>
+                    <CreateAssignmentRule />
                   </RoleGuard>
                 } />
                 <Route path="/leads/new" element={<Navigate to="/leads/create-leads" replace />} />
@@ -161,7 +175,32 @@ export default function App() {
                     <MissedCalls />
                   </RoleGuard>
                 } />
+                <Route path="/calls/completed" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <CompletedCalls />
+                  </RoleGuard>
+                } />
                 <Route path="/activities" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
+                  </RoleGuard>
+                } />
+                <Route path="/activities/closed" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
+                  </RoleGuard>
+                } />
+                <Route path="/activities/:taskId" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
+                  </RoleGuard>
+                } />
+                <Route path="/activities/new" element={
+                  <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                    <Activities />
+                  </RoleGuard>
+                } />
+                <Route path="/activities/new/:taskType" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                     <Activities />
                   </RoleGuard>

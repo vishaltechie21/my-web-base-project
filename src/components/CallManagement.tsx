@@ -28,8 +28,9 @@ interface CallFilters {
 
 interface CallStats {
   totalCalls: number;
-  completedCalls: number;
   availableAgents: number;
+  completedCalls: number;
+  missedCalls: number;
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
 }
@@ -61,8 +62,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   });
   const [stats, setStats] = useState<CallStats>({
     totalCalls: 0,
-    completedCalls: 0,
     availableAgents: 0,
+    completedCalls: 0,
+    missedCalls: 0,
     callsByDay: {},
     callsByAgent: {}
   });
@@ -75,6 +77,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<any>(null);
+  
+  // Local search input state (doesn't trigger fetch)
+  const [searchInput, setSearchInput] = useState('');
+
+  // State for active card highlighting
+  const [activeCard, setActiveCard] = useState<string | null>(null);
 
   // Get organization token - inherit from organization if user doesn't have one
   const orgToken = organizationToken || user?.organization_token || user?.organization_token_inherited;
@@ -255,7 +263,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         `)
         .eq('organization_id', user?.organization_id || user?.id);
 
-      // Apply same filters as paginated query
+      // Apply same filters as paginated query EXCEPT callStatus
+      // We want stats to always show total counts regardless of status filter
       if (filters.dateRange.start) {
         statsQuery = statsQuery.gte('created_at', filters.dateRange.start);
       }
@@ -265,14 +274,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       if (filters.callType !== 'all') {
         statsQuery = statsQuery.eq('call_type', filters.callType);
       }
-      if (filters.callStatus !== 'all') {
-        if (filters.callStatus === 'completed') {
-          // Include both 'completed' and 'answered' status for completed filter
-          statsQuery = statsQuery.in('call_status', ['completed', 'answered']);
-        } else {
-          statsQuery = statsQuery.eq('call_status', filters.callStatus);
-        }
-      }
+      // NOTE: We intentionally don't apply callStatus filter to stats
+      // This ensures the cards always show total counts, not filtered counts
       if (filters.agentId) {
         statsQuery = statsQuery.eq('agent_id', filters.agentId);
       }
@@ -294,9 +297,17 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Calculate statistics from ALL calls
       const totalCalls = allCalls?.length || 0;
-      const completedCalls = allCalls?.filter(call =>
-        call.call_status === 'completed' || call.call_status === 'answered'
-      ).length || 0;
+
+      // Calculate completed and missed calls
+      let completedCalls = 0;
+      let missedCalls = 0;
+      allCalls?.forEach(call => {
+        if (call.call_status === 'completed' || call.call_status === 'answered') {
+          completedCalls++;
+        } else if (call.call_status === 'missed') {
+          missedCalls++;
+        }
+      });
 
       // Calculate calls by day
       const callsByDay: { [key: string]: number } = {};
@@ -324,8 +335,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       const newStats = {
         totalCalls,
-        completedCalls,
         availableAgents: availableAgentsCount,
+        completedCalls,
+        missedCalls,
         callsByDay,
         callsByAgent
       };
@@ -512,12 +524,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     <input
                       type="text"
                       placeholder="Search by phone..."
-                      value={filters.searchTerm}
-                      onChange={(e) => handleFilterChange('searchTerm', e.target.value)}
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
                       className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
                       onKeyPress={(e) => {
                         if (e.key === 'Enter') {
-                          loadCallData();
+                          handleFilterChange('searchTerm', searchInput);
                         }
                       }}
                     />
@@ -660,10 +672,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       )}
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
+            activeCard === 'total-calls'
+              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+              : 'hover:shadow-xl hover:border-primary-200'
+          }`}
           onClick={() => {
+            setActiveCard('total-calls');
             // Show all calls - reset status filter
             handleFilterChange('callStatus', 'all');
           }}
@@ -680,37 +697,70 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         </div>
 
         <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
+            activeCard === 'completed-calls'
+              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+              : 'hover:shadow-xl hover:border-primary-200'
+          }`}
           onClick={() => {
-            // Toggle showing available agents
-            setShowAvailableAgents(!showAvailableAgents);
+            setActiveCard('completed-calls');
+            // Navigate to completed calls page
+            navigate('/calls/completed');
           }}
         >
           <div className="flex items-center">
             <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-users text-xl text-success"></i>
+              <i className="fas fa-check-circle text-xl text-success"></i>
             </div>
             <div>
-              <p className="text-sm font-medium text-neutral-600">Available Agents</p>
-              <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
+              <p className="text-sm font-medium text-neutral-600">Completed Calls</p>
+              <p className="text-2xl font-bold text-neutral-900">{stats.completedCalls}</p>
             </div>
           </div>
         </div>
 
         <div
-          className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200"
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
+            activeCard === 'missed-calls'
+              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+              : 'hover:shadow-xl hover:border-primary-200'
+          }`}
           onClick={() => {
-            // Filter to show only completed calls
-            handleFilterChange('callStatus', 'completed');
+            setActiveCard('missed-calls');
+            // Navigate to missed calls page
+            navigate('/calls/missed');
           }}
         >
           <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-check-circle text-xl text-primary"></i>
+            <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
+              <i className="fas fa-phone-slash text-xl text-error"></i>
             </div>
             <div>
-              <p className="text-sm font-medium text-neutral-600">Completed</p>
-              <p className="text-2xl font-bold text-neutral-900">{stats.completedCalls}</p>
+              <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
+              <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
+            activeCard === 'available-agents'
+              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+              : 'hover:shadow-xl hover:border-primary-200'
+          }`}
+          onClick={() => {
+            setActiveCard('available-agents');
+            // Toggle showing available agents
+            setShowAvailableAgents(!showAvailableAgents);
+          }}
+        >
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
+              <i className="fas fa-users text-xl text-info"></i>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-neutral-600">Available Agents</p>
+              <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
             </div>
           </div>
         </div>
@@ -785,15 +835,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       View {startIndex}-{endIndex} of total {totalCallsCount} calls
                     </p>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <label className="text-sm font-medium text-neutral-700">Show:</label>
+                  <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                    <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                      <i className="fas fa-list-ul text-primary"></i>
+                      Show:
+                    </label>
                     <select
                       value={callLimit}
                       onChange={(e) => {
                         setCallLimit(Number(e.target.value));
                         setCurrentPage(1); // Reset to first page when limit changes
                       }}
-                      className="px-3 py-1 border border-neutral-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                     >
                       <option value={5}>5 calls</option>
                       <option value={10}>10 calls</option>

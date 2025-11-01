@@ -45,9 +45,58 @@ export class TataTeleService {
    */
   static async getAvailableAgents(organizationId: string): Promise<AgentAvailability[]> {
     try {
+      console.log(`🔍 [TataTeleService] Fetching agents for organization_id: ${organizationId}`);
+      
+      // First, get agents with current_call_id set
+      const { data: busyAgents, error: busyError } = await supabase
+        .from('users')
+        .select('id, current_call_id')
+        .eq('organization_id', organizationId)
+        .eq('role', 'agent')
+        .not('current_call_id', 'is', null);
+
+      if (!busyError && busyAgents && busyAgents.length > 0) {
+        console.log(`🔍 [TataTeleService] Found ${busyAgents.length} agents with current_call_id set, checking if calls are still active...`);
+        
+        // Check if these calls are actually completed/ended
+        for (const agent of busyAgents) {
+          const { data: callLog, error: logError } = await supabase
+            .from('call_logs')
+            .select('call_status, call_end_time, created_at')
+            .eq('smartflo_call_id', agent.current_call_id)
+            .single();
+
+          // Auto-clear conditions:
+          // 1. Call log doesn't exist
+          // 2. Call has ended (completed/failed/busy/no_answer/missed)
+          // 3. Call has end_stamp (means webhook sent end event)
+          // 4. Call is older than 5 minutes (webhook likely failed)
+          const hasEnded = callLog && callLog.call_status && 
+            ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status);
+          
+          const hasEndTime = callLog && callLog.call_end_time;
+          
+          const isOld = callLog && callLog.created_at && 
+            (Date.now() - new Date(callLog.created_at).getTime() > 5 * 60 * 1000);
+          
+          const shouldClear = !callLog || hasEnded || hasEndTime || isOld;
+
+          if (shouldClear) {
+            console.log(`🧹 [TataTeleService] Auto-clearing stale current_call_id for agent ${agent.id}: ${agent.current_call_id}`, {
+              hasEnded, hasEndTime, isOld, status: callLog?.call_status
+            });
+            await supabase
+              .from('users')
+              .update({ current_call_id: null })
+              .eq('id', agent.id);
+          }
+        }
+      }
+      
+      // Now fetch available agents
       const { data, error } = await supabase
         .from('users')
-        .select('id, name, phone, is_available_for_calls, last_seen, current_call_id')
+        .select('id, name, phone, is_available_for_calls, last_seen, current_call_id, organization_id')
         .eq('organization_id', organizationId)
         .eq('role', 'agent')
         .eq('is_available_for_calls', true)
@@ -55,8 +104,13 @@ export class TataTeleService {
         .order('last_seen', { ascending: false });
 
       if (error) {
-        console.error('Error fetching available agents:', error);
+        console.error('❌ Error fetching available agents:', error);
         return [];
+      }
+
+      console.log(`📊 [TataTeleService] Found ${data?.length || 0} available agents`);
+      if (data && data.length > 0) {
+        console.log(`📋 [TataTeleService] Agents:`, data.map(a => ({ id: a.id, name: a.name, phone: a.phone, org: a.organization_id })));
       }
 
       return data?.map(agent => ({
@@ -68,7 +122,7 @@ export class TataTeleService {
         current_call_id: agent.current_call_id
       })) || [];
     } catch (error) {
-      console.error('Error in getAvailableAgents:', error);
+      console.error('💥 Error in getAvailableAgents:', error);
       return [];
     }
   }
@@ -263,40 +317,31 @@ export class TataTeleService {
       const callId = `tt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       console.log('🆔 [TataTeleService] Generated call ID:', callId);
 
-      // Prepare Tata Tele API request
+      // Prepare Tata Tele API request - using destination_number field name
       const tataTeleRequest = {
-        api_key: config.smartflo_api_key,
-        api_secret: config.smartflo_api_secret,
-        account_id: config.smartflo_account_id,
-        from_number: config.smartflo_phone_number,
-        to_number: request.phoneNumber,
+        destination_number: request.phoneNumber,
         agent_number: agentData.phone,
-        call_id: callId,
-        campaign_id: request.campaignId || '',
-        campaign_name: request.campaignName || ''
+        user_id: config.smartflo_account_id, // Using account_id as user_id
+        account_id: config.smartflo_account_id
       };
 
       console.log('📡 [TataTeleService] Prepared Tata Tele request:', {
-        api_key: config.smartflo_api_key?.substring(0, 20) + '...',
-        api_secret: config.smartflo_api_secret ? '***' : 'missing',
-        account_id: config.smartflo_account_id,
-        from_number: config.smartflo_phone_number,
-        to_number: request.phoneNumber,
+        destination_number: request.phoneNumber,
         agent_number: agentData.phone,
-        call_id: callId,
-        campaign_id: request.campaignId || '',
-        campaign_name: request.campaignName || ''
+        user_id: config.smartflo_account_id,
+        account_id: config.smartflo_account_id
       });
 
       // Make API call to Tata Tele Click to Call
-      const tataTeleUrl = 'https://cloudphone.tatateleservices.com/api/v1/click-to-call';
+      const tataTeleUrl = 'https://cloudphone.tatateleservices.com/api/v1/click_to_call';
       console.log('🌐 [TataTeleService] Making request to Tata Tele API:', {
         url: tataTeleUrl,
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${config.smartflo_api_key?.substring(0, 20)}...`
-        }
+        },
+        body: tataTeleRequest
       });
 
       const response = await fetch(tataTeleUrl, {
@@ -314,18 +359,38 @@ export class TataTeleService {
         ok: response.ok
       });
 
+      const responseBody = await response.text();
+      let responseData;
+      
       if (!response.ok) {
-        const errorData = await response.json();
-        console.error('❌ [TataTeleService] Tata Tele API error:', errorData);
+        let errorMessage = 'Unknown error';
+        try {
+          responseData = JSON.parse(responseBody);
+          console.error('❌ [TataTeleService] Tata Tele API error:', responseData);
+          errorMessage = responseData.message || responseData.error || JSON.stringify(responseData);
+        } catch (e) {
+          console.error('❌ [TataTeleService] Tata Tele API error (non-JSON):', responseBody);
+          errorMessage = responseBody || `HTTP ${response.status} ${response.statusText}`;
+        }
         return {
           success: false,
           callId: '',
-          message: `Tata Tele API error: ${errorData.message || 'Unknown error'}`,
+          message: `Tata Tele API error: ${errorMessage}`,
           error: 'TATA_TELE_API_ERROR'
         };
       }
 
-      const responseData = await response.json();
+      try {
+        responseData = JSON.parse(responseBody);
+      } catch (e) {
+        console.error('❌ [TataTeleService] Failed to parse success response:', responseBody);
+        return {
+          success: false,
+          callId: '',
+          message: 'Tata Tele API returned invalid response',
+          error: 'INVALID_RESPONSE'
+        };
+      }
       console.log('✅ [TataTeleService] Tata Tele API success response:', responseData);
 
       // Update agent's current call
@@ -492,13 +557,21 @@ export class TataTeleService {
         // TODO: Send notification to organization about missed call
       }
 
-      // Handle call completion
-      if (callStatus === 'completed') {
+      // Handle call completion - clear agent's current_call_id for any end state
+      if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' || 
+          callStatus === 'no_answer' || callStatus === 'missed') {
+        console.log(`🔄 Clearing current_call_id for ended call: ${callStatus}`);
         // Free up agent
-        await supabase
+        const { error: clearError } = await supabase
           .from('users')
           .update({ current_call_id: null })
           .eq('current_call_id', payload.uuid);
+
+        if (clearError) {
+          console.error('❌ Error clearing current_call_id:', clearError);
+        } else {
+          console.log('✅ Agent freed up successfully');
+        }
       }
 
     } catch (error) {
