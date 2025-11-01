@@ -1205,6 +1205,10 @@ export class FacebookLeadAdsWebhook {
     
     console.log('🎯 Processing Facebook lead for organization:', finalOrganizationId);
     
+    // Clean phone numbers before saving for consistent duplicate detection
+    const rawPhone = fields.phone_number || fields.phone || null;
+    const cleanedPhone = rawPhone ? rawPhone.replace(/\D/g, '') : null; // Remove non-digits
+    
     return {
       // Required fields for your leads table
       id: `fb_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -1212,8 +1216,8 @@ export class FacebookLeadAdsWebhook {
       last_name: lastName,
       full_name: fields.full_name || `${firstName} ${lastName}`.trim(),
       email: fields.email || null,
-      phone: fields.phone_number || fields.phone || null,
-      mobile: fields.phone_number || fields.phone || null, // Also populate mobile field
+      phone: cleanedPhone, // Store cleaned phone number
+      mobile: cleanedPhone, // Also populate mobile field with cleaned phone
       company: fields.company_name || fields.company || null,
       title: fields.job_title || fields.title || null,
       city: fields.city || null,
