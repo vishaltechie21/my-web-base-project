@@ -16,7 +16,7 @@ import DealClosedWonModal from '../../components/DealClosedWonModal'
 import DealClosedLostModal from '../../components/DealClosedLostModal'
 
 // Custom Tooltip Component with Truncation
-const Tooltip = ({ children, content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
+const Tooltip = ({ content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
     const [isVisible, setIsVisible] = useState(false)
     
     if (!content) return <span className={className}>-</span>
@@ -402,12 +402,13 @@ export default function LeadProfile() {
         if (!lead) return
 
         try {
-            // Store the old data before updating
             const oldData = { ...lead }
             
-            const { error } = await supabase
+            const { data, error } = await supabase  // Add data to destructuring
                 .from('leads')
                 .update({
+                    // ...existing fields...
+                    message: formData.message,  // Add this line
                     salutation: formData.salutation,
                     first_name: formData.first_name,
                     last_name: formData.last_name,
@@ -434,14 +435,18 @@ export default function LeadProfile() {
                     email_opt_out: formData.email_opt_out,
                     priority: formData.priority,
                     currency: formData.currency,
-                    private: formData.private
+                    private: formData.private,
                 })
                 .eq('id', lead.id)
+                .select()  // Add select() to return updated data
 
             if (error) throw error
 
-            // Update local state (preserve phone field as it's non-editable)
-            setLead({ ...lead, ...formData, phone: lead.phone })
+            // Update local state with returned data
+            if (data && data[0]) {
+                setLead(data[0])
+                setFormData(data[0])
+            }
             setIsEditing(false)
 
             // Create timeline event for the update (exclude phone from changes as it's non-editable)
@@ -1329,11 +1334,11 @@ export default function LeadProfile() {
                             </h2>
                             {isEditing ? (
                                 <div>
-                                    <textarea
-                                        value={(formData.message as string) || lead.message || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
-                                    />
+                                <textarea
+                                    value={formData.message ?? lead.message ?? ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
+                                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
+                                />
                                 </div>
                             ) : (
                                 <p className="text-lg font-semibold text-neutral-900 whitespace-pre-line">
