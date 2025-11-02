@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import TimelineEventComponent from './TimelineEvent'
 import AddTimelineEvent from './AddTimelineEvent'
-import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome } from '../types/timeline'
+import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome, TimelineNote } from '../types/timeline'
 import { useProfile } from '../hooks/useProfile'
 import { useTimeline } from '../hooks/useTimeline'
 import { clearTimelineEvents } from '../utils/timelineUtils'
@@ -65,7 +65,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
   }
 
   // Handle adding note to an event
-  const handleNoteAdded = async (eventId: string, noteData: any) => {
+  const handleNoteAdded = async (_eventId: string, _noteData: Partial<TimelineNote>) => {
     // Note was already added via database function, just refresh the timeline
     await refreshEvents()
   }
