@@ -1,7 +1,8 @@
 import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
-import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData } from '../../services/dashboardService'
+import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardData, DashboardTask, PipelineStage } from '../../services/dashboardService'
+import type { Database } from '../../../supabase/types/database.types'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { useState, useEffect, useCallback } from 'react'
@@ -10,6 +11,19 @@ import { ManagerService } from '../../services/managerService'
 import { sendUserApprovalNotification } from '../../utils/notifications'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import LeadSourceStats from '../../components/LeadSourceStats'
+
+type LeadRow = Database['public']['Tables']['leads']['Row']
+type UserRow = Database['public']['Tables']['users']['Row']
+
+interface TeamMemberWithPerformance extends UserRow {
+  performance?: {
+    totalLeads?: number;
+    qualifiedLeads?: number;
+    conversionRate?: number;
+    averageResponseTime?: number;
+    recentActivity?: number;
+  };
+}
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
@@ -36,7 +50,7 @@ export default function Dashboard() {
   })
 
   // State for manager-specific data
-  const [managerTeamMembers, setManagerTeamMembers] = useState<any[]>([])
+  const [managerTeamMembers, setManagerTeamMembers] = useState<TeamMemberWithPerformance[]>([])
   const [managerConversionRate, setManagerConversionRate] = useState<number>(0)
 
   // State for active card highlighting
@@ -304,7 +318,7 @@ export default function Dashboard() {
         </div>
       )}
 
-    
+
 
       {/* Lead Source Statistics - Only for Organization role - Commented Out */}
       {/* {user?.role === 'organization' && (
@@ -332,13 +346,12 @@ function StatCard({ title, value, icon, onClick, isActive }: {
 
   return (
     <div
-      className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 ${
-        isActive 
-          ? 'border-primary ring-2 ring-primary-200 shadow-xl' 
-          : onClick 
-            ? 'cursor-pointer hover:shadow-xl hover:border-primary-200' 
+      className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 ${isActive
+          ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+          : onClick
+            ? 'cursor-pointer hover:shadow-xl hover:border-primary-200'
             : ''
-      }`}
+        }`}
       onClick={onClick}
     >
       <div className="flex items-center">
@@ -921,10 +934,10 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
   )
 }
 
-function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: any, recentLeads?: any, managerTeamMembers?: any[],
+function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: DashboardTask[], recentLeads?: LeadRow[], managerTeamMembers?: TeamMemberWithPerformance[],
   managerConversionRate?: number,
   pipelineAnalyticsData?: PipelineAnalyticsData[],
-  teamMembers?: any[],
+  teamMembers?: UserRow[],
   activeCard?: string | null,
   setActiveCard?: (card: string | null) => void) {
   switch (userRole) {
@@ -1078,7 +1091,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           />
           <StatCard
             title="Contacted Leads"
-            value={(recentLeads?.filter((lead: any) => lead.status === 'Contacted').length || 0).toLocaleString()}
+            value={(recentLeads?.filter(lead => lead.status === 'Contacted').length || 0).toLocaleString()}
             icon="fas fa-phone"
             onClick={() => {
               setActiveCard?.('contacted-leads')
@@ -1088,7 +1101,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           />
           <StatCard
             title="Uncontacted Leads"
-            value={(recentLeads?.filter((lead: any) => lead.status === 'Not Contacted' || !lead.status).length || 0).toLocaleString()}
+            value={(recentLeads?.filter(lead => lead.status === 'Not Contacted' || !lead.status).length || 0).toLocaleString()}
             icon="fas fa-user-clock"
             onClick={() => {
               setActiveCard?.('uncontacted-leads')
@@ -1103,18 +1116,18 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
 
 function getRoleSpecificSections(
   userRole: string | null | undefined,
-  teamMembers: any,
-  recentLeads: any,
-  recentTasks?: any,
-  pipelineStages?: any,
-  metrics?: any,
+  teamMembers: UserRow[] | undefined,
+  recentLeads: LeadRow[] | undefined,
+  recentTasks?: DashboardTask[] | undefined,
+  pipelineStages?: PipelineStage[] | undefined,
+  metrics?: DashboardMetrics | undefined,
   navigate?: (path: string) => void,
   user?: CrmUserProfile | null,
   pipelineDateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number },
   setPipelineDateRange?: (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => void,
   pipelineLoading?: boolean,
   pipelineAnalyticsData?: PipelineAnalyticsData[],
-  managerTeamMembers?: any[],
+  managerTeamMembers?: TeamMemberWithPerformance[] | undefined,
   loadManagerData?: () => void
 ) {
   switch (userRole) {
@@ -1144,7 +1157,7 @@ function getRoleSpecificSections(
           )}
 
           {/* Recent Leads for Organization */}
-          {recentLeads.length > 0 && (
+          {recentLeads && recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
@@ -1156,7 +1169,7 @@ function getRoleSpecificSections(
                   </h2>
                 </div>
                 <div className="p-6">
-                  <RecentLeadsList leads={recentLeads} navigate={navigate} />
+                  <RecentLeadsList leads={recentLeads.map(lead => ({ id: lead.id, full_name: lead.full_name, company: lead.company, email: lead.email, status: lead.status, created_at: lead.created_at }))} navigate={navigate} />
                 </div>
               </div>
             </div>
@@ -1211,10 +1224,10 @@ function getRoleSpecificSections(
               </div>
             </div>
           </div>
-          
+
 
           {/* Recent Leads for Manager */}
-          {recentLeads.length > 0 && (
+          {recentLeads && recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
@@ -1226,7 +1239,7 @@ function getRoleSpecificSections(
                   </h2>
                 </div>
                 <div className="p-6">
-                  <TeamLeadsList leads={recentLeads} navigate={navigate} />
+                  <TeamLeadsList leads={recentLeads as LeadRow[]} navigate={navigate} />
                 </div>
               </div>
             </div>
@@ -1973,7 +1986,7 @@ function TeamPerformanceSection({ user }: { user: CrmUserProfile | null }) {
 
 // Individual Agent Sections Component for Manager Dashboard
 function IndividualAgentSections({ user }: { user: CrmUserProfile | null }) {
-  const [agents, setAgents] = useState<any[]>([])
+  const [agents, setAgents] = useState<TeamMemberWithPerformance[]>([])
   const [loading, setLoading] = useState(true)
   const [editingAgent, setEditingAgent] = useState<string | null>(null)
   const [editForm, setEditForm] = useState({ name: '', email: '' })
@@ -2001,7 +2014,7 @@ function IndividualAgentSections({ user }: { user: CrmUserProfile | null }) {
     if (!user || user.role !== 'manager') return
 
     const isBlocked = currentStatus === 'active'
-    const newStatus = isBlocked ? 'blocked' : 'active'
+    const newStatus: 'active' | 'inactive' | 'suspended' = isBlocked ? 'suspended' : 'active'
 
     try {
       const managerService = new ManagerService(user)
@@ -2049,7 +2062,7 @@ function IndividualAgentSections({ user }: { user: CrmUserProfile | null }) {
     }
   }
 
-  const handleEditAgent = (agent: any) => {
+  const handleEditAgent = (agent: TeamMemberWithPerformance) => {
     setEditingAgent(agent.id)
     setEditForm({ name: agent.name, email: agent.email })
   }
@@ -2120,8 +2133,8 @@ function IndividualAgentSections({ user }: { user: CrmUserProfile | null }) {
             </div>
             <div className="flex items-center space-x-2">
               <div className={`px-3 py-1 rounded-full text-xs font-medium ${agent.status === 'active' ? 'bg-success-light text-success-dark' :
-                agent.status === 'blocked' ? 'bg-error-light text-error-dark' :
-                  agent.status === 'pending' ? 'bg-warning-light text-warning-dark' :
+                agent.status === 'suspended' ? 'bg-error-light text-error-dark' :
+                  agent.status === 'inactive' ? 'bg-warning-light text-warning-dark' :
                     'bg-neutral-100 text-neutral-800'
                 }`}>
                 {agent.status || 'Unknown'}
