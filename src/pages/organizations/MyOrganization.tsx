@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
@@ -36,6 +37,7 @@ function StatCard({ title, value, icon, isDate = false }: {
 export default function MyOrganization() {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
   
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
@@ -1077,12 +1079,14 @@ export default function MyOrganization() {
                       <i className="fas fa-edit mr-1"></i>
                       Edit
                     </button>
-                    <button 
-                      onClick={() => handleDeleteManager(manager)}
-                      className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
-                    >
-                      <i className="fas fa-trash"></i>
-                    </button>
+                    {hasPermission('delete_managers') && (
+                      <button 
+                        onClick={() => handleDeleteManager(manager)}
+                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
+                      >
+                        <i className="fas fa-trash"></i>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1183,15 +1187,17 @@ export default function MyOrganization() {
                         <i className="fas fa-tasks mr-1"></i>
                         Assign Lead
                       </button>
-                      <button 
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleDeleteAgent(agent)
-                        }}
-                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
-                      >
-                        <i className="fas fa-trash"></i>
-                      </button>
+                      {hasPermission('delete_agents') && (
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleDeleteAgent(agent)
+                          }}
+                          className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
+                        >
+                          <i className="fas fa-trash"></i>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

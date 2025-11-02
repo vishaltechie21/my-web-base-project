@@ -1,14 +1,8 @@
 export type CrmRole = 'administrator' | 'organization' | 'manager' | 'agent'
 
 export type OrganizationPermission = 
-  | 'block_unblock_agents'
-  | 'block_unblock_managers' 
-  | 'assign_leads'
-  | 'view_analytics'
-  | 'export_data'
-  | 'manage_managers'
-  | 'manage_agents'
-  | 'view_leads'
+  | 'delete_managers'
+  | 'delete_agents'
 
 export type CRMFeature = 
   | 'leads'              // Lead Management Module

@@ -3,14 +3,8 @@ import { supabase } from '../../supabase/lib/supabase'
 
 // Permission descriptions for UI
 export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
-  block_unblock_agents: 'Block or unblock agents in the organization',
-  block_unblock_managers: 'Block or unblock Managers in the organization',
-  assign_leads: 'Assign leads to Managers and Agents',
-  view_analytics: 'View organization analytics and reports',
-  export_data: 'Export data and reports',
-  manage_managers: 'Manage Manager settings and profiles',
-  manage_agents: 'Manage Agent settings and profiles',
-  view_leads: 'View all leads in the organization'
+  delete_managers: 'Delete managers from the organization',
+  delete_agents: 'Delete agents from the organization'
 }
 
 // Cache for organization permissions to avoid repeated DB calls
@@ -149,14 +143,8 @@ export function canPerformAction(user: CrmUserProfile | null, action: Organizati
 // Get available permissions for Organization
 export function getAvailablePermissions(): OrganizationPermission[] {
   return [
-    'block_unblock_agents',
-    'block_unblock_managers',
-    'assign_leads',
-    'view_analytics',
-    'export_data',
-    'manage_managers',
-    'manage_agents',
-    'view_leads'
+    'delete_managers',
+    'delete_agents'
   ]
 }
 
