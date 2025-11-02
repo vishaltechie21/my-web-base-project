@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTimeline } from '../hooks/useTimeline';
 import { timelineService, type CreateTimelineEventData } from '../services/timelineService';
+import type { TimelineEventType, TimelineEventSubtype } from '../types/timeline';
 
 interface TimelineProps {
   leadId: string;
@@ -19,8 +20,8 @@ export function Timeline({ leadId }: TimelineProps) {
       await createEvent({
         lead_id: leadId,
         title: newEvent.title,
-        event_type: newEvent.event_type as any,
-        event_subtype: newEvent.event_subtype as any,
+        event_type: newEvent.event_type as TimelineEventType,
+        event_subtype: newEvent.event_subtype as TimelineEventSubtype,
         description: newEvent.description,
         priority: newEvent.priority || 'normal',
         is_private: newEvent.is_private || false
@@ -97,7 +98,7 @@ export function Timeline({ leadId }: TimelineProps) {
                 </label>
                 <select
                   value={newEvent.event_type || ''}
-                  onChange={(e) => setNewEvent({ ...newEvent, event_type: e.target.value as any })}
+                  onChange={(e) => setNewEvent({ ...newEvent, event_type: e.target.value as TimelineEventType })}
                   className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-primary"
                   required
                 >
@@ -118,7 +119,7 @@ export function Timeline({ leadId }: TimelineProps) {
                 </label>
                 <select
                   value={newEvent.event_subtype || ''}
-                  onChange={(e) => setNewEvent({ ...newEvent, event_subtype: e.target.value as any })}
+                  onChange={(e) => setNewEvent({ ...newEvent, event_subtype: e.target.value as TimelineEventSubtype })}
                   className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-primary"
                   required
                 >

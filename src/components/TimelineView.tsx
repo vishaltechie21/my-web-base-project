@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import TimelineEventComponent from './TimelineEvent'
 import AddTimelineEvent from './AddTimelineEvent'
 import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome, TimelineNote } from '../types/timeline'
+import type { Json } from '../../supabase/types/database.types'
 import { useProfile } from '../hooks/useProfile'
 import { useTimeline } from '../hooks/useTimeline'
 import { clearTimelineEvents } from '../utils/timelineUtils'
@@ -54,7 +55,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
       title: eventData.title,
       description: eventData.description,
       metadata: eventData.metadata,
-      outcome: eventData.outcome as any,
+      outcome: eventData.outcome,
       priority: eventData.priority,
       is_private: eventData.is_private,
       duration: eventData.duration
@@ -171,8 +172,8 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
                   event_type: event.event_type as TimelineEventType,
                   event_subtype: event.event_subtype as TimelineEventSubtype,
                   description: event.description || undefined,
-                  metadata: (event.metadata && typeof event.metadata === 'object' && !Array.isArray(event.metadata)) 
-                    ? event.metadata as Record<string, unknown> 
+                  metadata: (event.metadata && typeof event.metadata === 'object') 
+                    ? event.metadata as Json 
                     : null,
                   event_date: event.event_date || new Date().toISOString(),
                   created_at: event.created_at || new Date().toISOString(),

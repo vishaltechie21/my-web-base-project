@@ -7,6 +7,7 @@ import type {
   TaskMetadata,
   CreateTimelineEventData 
 } from '../types/timeline'
+import type { Json } from '../../supabase/types/database.types'
 
 export class TaskService {
   /**
@@ -33,7 +34,7 @@ export class TaskService {
         event_subtype: 'task_created',
         title: `${taskData.task_type.charAt(0).toUpperCase() + taskData.task_type.slice(1)} Task: ${taskData.task_subject}`,
         description: taskData.description,
-        metadata: taskMetadata,
+        metadata: taskMetadata as unknown as Json,
         priority: taskData.task_priority,
         is_private: false,
         agent_id: taskData.agent_id,

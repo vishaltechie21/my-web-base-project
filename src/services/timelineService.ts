@@ -1,5 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase';
-import type { Database } from '../../supabase/types/database.types';
+import type { Database, Json } from '../../supabase/types/database.types';
+import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline';
 
 type TimelineEvent = Database['public']['Tables']['timeline_events']['Row'];
 type TimelineNote = Database['public']['Tables']['timeline_notes']['Row'];
@@ -38,12 +39,12 @@ interface TimelineNoteWithAuthorData extends TimelineNote {
 
 export interface CreateTimelineEventData {
   lead_id: string;
-  event_type: 'call' | 'email' | 'meeting' | 'status_change' | 'task' | 'document' | 'assignment';
-  event_subtype: 'inbound_call' | 'outbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_updated' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned';
+  event_type: TimelineEventType;
+  event_subtype: TimelineEventSubtype;
   title: string;
   description?: string;
-  metadata?: Record<string, unknown>;
-  outcome?: 'successful' | 'unsuccessful' | 'no_answer' | 'busy' | 'voicemail' | 'callback_requested' | 'not_interested' | 'interested' | 'follow_up_required';
+  metadata?: Json;
+  outcome?: TimelineEventOutcome;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   is_private?: boolean;
   duration?: number;
@@ -173,7 +174,7 @@ class TimelineService {
         event_subtype: eventData.event_subtype,
         title: eventData.title,
         description: eventData.description || null,
-        metadata: eventData.metadata as any || {},
+        metadata: (eventData.metadata || {}) as Json,
         outcome: eventData.outcome || null,
         priority: eventData.priority || 'normal',
         is_private: eventData.is_private || false,
