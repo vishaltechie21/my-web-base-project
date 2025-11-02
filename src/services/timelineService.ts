@@ -48,7 +48,6 @@ export interface CreateTimelineEventData {
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   is_private?: boolean;
   duration?: number;
-  event_date?: string;
 }
 
 export interface AddTimelineNoteData {
@@ -179,7 +178,7 @@ class TimelineService {
         priority: eventData.priority || 'normal',
         is_private: eventData.is_private || false,
         duration: eventData.duration || null,
-        event_date: eventData.event_date || new Date().toISOString(),
+        event_date: new Date().toISOString(),
         agent_id: userId,
         organization_id: userProfile.organization_id
       };

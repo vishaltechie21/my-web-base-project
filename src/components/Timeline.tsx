@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTimeline } from '../hooks/useTimeline';
-import { timelineService, type CreateTimelineEventData } from '../services/timelineService';
+import type { CreateTimelineEventData } from '../services/timelineService';
 import type { TimelineEventType, TimelineEventSubtype } from '../types/timeline';
 
 interface TimelineProps {
