@@ -211,11 +211,12 @@ export default function Organizations() {
       // Refresh the organizations list
       await fetchOrganizations()
 
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error creating organization:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create organization'
       await Swal.fire({
         title: 'Error',
-        text: error.message || 'Failed to create organization',
+        text: errorMessage,
         icon: 'error',
         confirmButtonText: 'OK'
       })

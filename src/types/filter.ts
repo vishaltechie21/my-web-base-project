@@ -28,7 +28,7 @@ export interface FilterCondition {
   id: string
   field: string
   operator: FilterOperator
-  value: any
+  value: string | string[] | number | boolean | null
   logic: FilterLogic
 }
 
@@ -62,8 +62,8 @@ export interface FilterChip {
   removable: boolean
 }
 
-export interface FilterResult {
-  data: any[]
+export interface FilterResult<T> {
+  data: T[]
   total: number
   filtered: number
   appliedFilters: FilterCondition[]

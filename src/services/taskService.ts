@@ -241,7 +241,11 @@ export class TaskService {
       }
 
       // Prepare update data
-      const updateData: any = {
+      const updateData: Partial<{
+        metadata: TaskMetadata
+        updated_at: string
+        description?: string
+      }> = {
         metadata: updatedMetadata,
         updated_at: new Date().toISOString()
       }

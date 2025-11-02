@@ -1,5 +1,8 @@
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
+import type { Database } from '../../supabase/types/database.types'
+
+type LeadRow = Database['public']['Tables']['leads']['Row']
 
 export interface LeadAssignmentData {
   leadId: string
@@ -34,7 +37,7 @@ export class ManagerService {
   /**
    * Get leads assigned by organization to manager's team
    */
-  async getAssignedLeads(): Promise<any[]> {
+  async getAssignedLeads(): Promise<(LeadRow & { assigned_user?: { name: string; email: string } | null })[]> {
     if (!this.user || this.user.role !== 'manager') {
       throw new Error('Unauthorized: Manager role required')
     }
@@ -78,7 +81,7 @@ export class ManagerService {
   /**
    * Get unassigned leads that can be assigned to team members
    */
-  async getUnassignedLeads(): Promise<any[]> {
+  async getUnassignedLeads(): Promise<LeadRow[]> {
     if (!this.user || this.user.role !== 'manager') {
       throw new Error('Unauthorized: Manager role required')
     }
@@ -452,7 +455,7 @@ export class ManagerService {
       throw new Error('Unauthorized: Manager role required')
     }
 
-    const updateData: any = { status }
+    const updateData: Partial<{ status: string; notes?: string }> = { status }
     if (notes) {
       updateData.notes = notes
     }
@@ -473,7 +476,7 @@ export class ManagerService {
   /**
    * Get leads by priority/status for qualification
    */
-  async getLeadsForQualification(): Promise<any[]> {
+  async getLeadsForQualification(): Promise<(LeadRow & { assigned_user?: { name: string; email: string } | null })[]> {
     if (!this.user || this.user.role !== 'manager') {
       throw new Error('Unauthorized: Manager role required')
     }
@@ -509,7 +512,7 @@ export class ManagerService {
     type: string
     priority: string
     leadId?: string
-    metadata?: any
+    metadata?: Record<string, unknown>
   }): Promise<void> {
     const { error } = await supabase
       .from('notification')

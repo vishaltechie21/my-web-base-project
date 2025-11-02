@@ -1,5 +1,5 @@
 import { supabase } from '../../supabase/lib/supabase'
-import { timelineService } from '../services/timelineService'
+import { timelineService, type TimelineEventWithNotes } from '../services/timelineService'
 import type { CreateTimelineEventData, TimelineEventType, TimelineEventSubtype } from '../types/timeline'
 
 export interface AutoTimelineEventData {
@@ -147,7 +147,7 @@ export async function clearTimelineEvents(leadId: string): Promise<boolean> {
     }
     
     // Delete each event (this will cascade delete notes)
-    const deletePromises = events.map((event: any) => 
+    const deletePromises = events.map((event: TimelineEventWithNotes) => 
       timelineService.deleteTimelineEvent(event.id)
     ) || []
     

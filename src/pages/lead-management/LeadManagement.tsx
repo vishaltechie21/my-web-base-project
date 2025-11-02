@@ -314,7 +314,7 @@ function RuleCard({
           <div className="space-y-3">
             {(() => {
               // Group agents by their manager
-              const agentGroups = new Map<string, { managerName: string; agents: any[]; uniqueAgentIds: Set<string> }>();
+              const agentGroups = new Map<string, { managerName: string; agents: AssignmentRule['assignment_rule_agents']; uniqueAgentIds: Set<string> }>();
               
               rule.assignment_rule_agents.forEach(agent => {
                 // For now, we'll show all agents as individual since we don't have manager info in the current data structure

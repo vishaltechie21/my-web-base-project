@@ -20,6 +20,22 @@ export interface TimelineNoteWithAuthor extends TimelineNote {
   };
 }
 
+interface TimelineEventWithAgent extends TimelineEvent {
+  agent: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+}
+
+interface TimelineNoteWithAuthorData extends TimelineNote {
+  author: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+}
+
 export interface CreateTimelineEventData {
   lead_id: string;
   event_type: 'call' | 'email' | 'meeting' | 'status_change' | 'task' | 'document' | 'assignment';
@@ -69,7 +85,7 @@ class TimelineService {
       }
 
       // Get all notes for these events
-      const eventIds = events.map((event: any) => event.id);
+      const eventIds = events.map((event: TimelineEventWithAgent) => event.id);
       const { data: notes, error: notesError } = await supabase
         .from('timeline_notes')
         .select(`
@@ -88,13 +104,13 @@ class TimelineService {
       }
 
       // Combine events with their notes
-      const eventsWithNotes: TimelineEventWithNotes[] = events.map((event: any) => ({
+      const eventsWithNotes: TimelineEventWithNotes[] = events.map((event: TimelineEventWithAgent) => ({
         ...event,
         agent_name: event.agent?.name || 'Unknown',
         agent_email: event.agent?.email || 'Unknown',
         notes: (notes || [])
-          .filter((note: any) => note.event_id === event.id)
-          .map((note: any) => ({
+          .filter((note: TimelineNoteWithAuthorData) => note.event_id === event.id)
+          .map((note: TimelineNoteWithAuthorData) => ({
             ...note,
             author: {
               id: note.author?.id || 'Unknown',
