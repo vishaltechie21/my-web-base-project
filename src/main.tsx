@@ -7,7 +7,7 @@ import App from './App.tsx'
 // Register service worker for Firebase messaging
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/firebase-messaging-sw.js', { 
+    navigator.serviceWorker.register('/firebase-messaging-sw.js', {    
       scope: '/'
     })
       .then((registration) => {
