@@ -1,16 +1,16 @@
 import { supabase } from '../../supabase/lib/supabase';
-import type { AssignmentMethod } from '../types/assignment';
+import type { AssignmentMethod, AssignmentRule } from '../types/assignment';
 
 export class RuleManagementService {
   
   // Get all rules for an organization
-  static async getOrganizationRules(organizationId: string): Promise<any[]> {
+  static async getOrganizationRules(organizationId: string): Promise<AssignmentRule[]> {
     try {
       const { data, error } = await supabase
         .from('assignment_rules')
         .select(`
           *,
-          assignment_rule_agents!inner(
+          assignment_rule_agents(
             id,
             agent_id,
             is_active,
