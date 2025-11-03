@@ -36,7 +36,6 @@ export default function DealSiteVisitModal({
   const [preferredTime, setPreferredTime] = useState('')
   const [selectedProperty, setSelectedProperty] = useState('')
   const [numberOfVisitors, setNumberOfVisitors] = useState('1')
-  const [availableProperties, setAvailableProperties] = useState<string[]>([])
   const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
@@ -46,37 +45,8 @@ export default function DealSiteVisitModal({
       setPreferredTime(currentSiteVisitData?.time || '')
       setSelectedProperty(currentSiteVisitData?.project_interested || '')
       setNumberOfVisitors(currentSiteVisitData?.number_of_visitor?.toString() || '1')
-      
-      // Fetch available properties from existing leads/deals
-      fetchAvailableProperties()
     }
   }, [isOpen, currentSiteVisitData])
-
-  const fetchAvailableProperties = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('leads')
-        .select('project_interested')
-        .not('project_interested', 'is', null)
-        .neq('project_interested', '')
-
-      if (error) throw error
-
-      // Get unique properties
-      const uniqueProperties = [...new Set(data.map(lead => lead.project_interested).filter(Boolean))] as string[]
-      setAvailableProperties(uniqueProperties.sort())
-    } catch (error) {
-      console.error('Error fetching properties:', error)
-      // If error, set some default properties
-      setAvailableProperties([
-        'Maxpine Group',
-        'Anugrah Homes',
-        'Green Valley',
-        'Sunset Residency',
-        'Royal Gardens'
-      ])
-    }
-  }
 
   const handleSave = async () => {
     if (!preferredDate) {
@@ -380,26 +350,15 @@ export default function DealSiteVisitModal({
                 Select Property *
               </label>
               <div className="relative">
-                <select
+                <input
+                  type="text"
                   value={selectedProperty}
                   onChange={(e) => setSelectedProperty(e.target.value)}
-                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                  style={{
-                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                    backgroundPosition: 'right 0.5rem center',
-                    backgroundRepeat: 'no-repeat',
-                    backgroundSize: '1.2em 1.2em'
-                  }}
-                >
-                  <option value="">Choose a property</option>
-                  {availableProperties.map((property) => (
-                    <option key={property} value={property}>
-                      {property}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Enter property name"
+                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                />
               </div>
-              <p className="mt-1 text-xs text-neutral-500">Select the property to visit</p>
+              <p className="mt-1 text-xs text-neutral-500">Enter the property name to visit</p>
             </div>
 
             {/* Number of Visitors */}
