@@ -621,7 +621,8 @@ const LeadForm: React.FC = () => {
       website: form.website || null,
       description: form.description || null,
       organization_id: me?.role === 'organization' ? me.id : me?.organization_id || null,
-      assigned_to: null,
+      // Automatically assign lead to agent if the creator is an agent
+      assigned_to: me?.role === 'agent' ? me.id : null,
     };
 
     try {
@@ -653,14 +654,21 @@ const LeadForm: React.FC = () => {
 
           // Create timeline event for lead creation
           try {
+            // Check if lead was auto-assigned to the creating agent
+            const isAutoAssigned = insertedLead.assigned_to === me.id && me.role === 'agent';
+            const assignmentNote = isAutoAssigned 
+              ? ` and automatically assigned to ${me.name}` 
+              : '';
             await createAutoTimelineEvent({
               leadId: insertedLead.id,
               eventType: 'assignment',
-              eventSubtype: 'lead_assigned',
-              title: 'Lead Created',
-              description: `New lead "${leadName}" was created${insertedLead.company ? ` from ${insertedLead.company}` : ''}${insertedLead.lead_source ? ` via ${insertedLead.lead_source}` : ''}`,
+              eventSubtype: insertedLead.assigned_to ? 'lead_assigned' : undefined,
+              title: insertedLead.assigned_to ? 'Lead Created & Assigned' : 'Lead Created',
+              description: `New lead "${leadName}" was created${assignmentNote}${insertedLead.company ? ` from ${insertedLead.company}` : ''}${insertedLead.lead_source ? ` via ${insertedLead.lead_source}` : ''}`,
               metadata: {
                 created_by: me.name,
+                assigned_to: insertedLead.assigned_to || null,
+                auto_assigned: isAutoAssigned,
                 lead_source: insertedLead.lead_source || 'Manual Entry',
                 company: insertedLead.company || null,
                 email: insertedLead.email || null,
