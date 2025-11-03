@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
@@ -12,14 +12,9 @@ export default function LeadManagement() {
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
-    if (profile?.role === 'organization') {
-      fetchRules();
-    }
-  }, [profile]);
-
-  const fetchRules = async () => {
+  const fetchRules = useCallback(async () => {
     if (!profile?.organization_id) return;
     
     try {
@@ -38,7 +33,13 @@ export default function LeadManagement() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [profile?.organization_id]);
+
+  useEffect(() => {
+    if (profile?.role === 'organization') {
+      fetchRules();
+    }
+  }, [profile, fetchRules]);
 
   const handleCreateRule = () => {
     navigate('/lead-management/create');
@@ -93,6 +94,31 @@ export default function LeadManagement() {
     }
   };
 
+  // Filter rules based on search term
+  const filteredRules = rules.filter(rule => {
+    if (!searchTerm.trim()) return true;
+
+    const searchLower = searchTerm.toLowerCase();
+    
+    // Search by rule name
+    if (rule.rule_name.toLowerCase().includes(searchLower)) return true;
+    
+    // Search by algorithm name
+    const algorithmNames: { [key: string]: string } = {
+      'round_robin': 'Round Robin',
+      'load_based': 'Load-Based',
+      'performance_based': 'Performance-Based'
+    };
+    const algorithmName = algorithmNames[rule.assignment_method] || rule.assignment_method;
+    if (algorithmName.toLowerCase().includes(searchLower)) return true;
+    
+    // Search by agent ID or agent name
+    return rule.assignment_rule_agents.some(agent => 
+      agent.agent_id.toLowerCase().includes(searchLower) ||
+      agent.users.name.toLowerCase().includes(searchLower)
+    );
+  });
+
 
   if (loading) {
     return (
@@ -141,6 +167,17 @@ export default function LeadManagement() {
             </div>
           </div>
           <div className="flex items-center space-x-2 sm:space-x-3">
+            {/* searchbar for the rules  */}
+            <div className="relative">
+              <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+              <input
+                type="text"
+                placeholder="Search by rule, algorithm, agent..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+              />
+            </div>
             <button
               onClick={handleCreateRule}
               className="inline-flex items-center px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
@@ -221,26 +258,33 @@ export default function LeadManagement() {
       </div>
 
       {/* Rules Grid */}
-      {rules.length === 0 ? (
+      {filteredRules.length === 0 ? (
         <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-neutral-100 rounded-full mb-6">
             <i className="fas fa-sitemap text-neutral-400 text-3xl"></i>
           </div>
-          <h3 className="text-xl font-semibold text-neutral-900 mb-2">No Assignment Rules Yet</h3>
+          <h3 className="text-xl font-semibold text-neutral-900 mb-2">
+            {searchTerm ? 'No Rules Found' : 'No Assignment Rules Yet'}
+          </h3>
           <p className="text-neutral-600 mb-6 max-w-md mx-auto">
-            Create your first assignment rule to automatically distribute leads to your team members.
+            {searchTerm 
+              ? `No rules match your search "${searchTerm}". Try adjusting your search criteria.`
+              : 'Create your first assignment rule to automatically distribute leads to your team members.'
+            }
           </p>
-          <button
-            onClick={handleCreateRule}
-            className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
-          >
-            <i className="fas fa-plus mr-2"></i>
-            Create First Rule
-          </button>
+          {!searchTerm && (
+            <button
+              onClick={handleCreateRule}
+              className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
+            >
+              <i className="fas fa-plus mr-2"></i>
+              Create First Rule
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-3">
-          {rules.map((rule) => (
+          {filteredRules.map((rule) => (
             <RuleCard
               key={rule.id}
               rule={rule}
