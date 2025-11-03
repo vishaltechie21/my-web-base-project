@@ -2213,6 +2213,7 @@ export default function LeadProfile() {
 
                     {/* Lead Details - Show if there's lead details data OR if editing */}
                     {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.website || lead.web_page || lead.created_at) && (
+                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.website || lead.web_page || lead.created_at) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-info-circle mr-3 text-primary"></i>
@@ -2264,10 +2265,6 @@ export default function LeadProfile() {
                                             <option value="Urgent">Urgent</option>
                                         </select>
                                     </div>
-
-
-                                    
-
 
                                     {/* Website / Web Page */}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2332,6 +2329,7 @@ export default function LeadProfile() {
                                             </p>
                                         </div>
                                     )}
+
                                     {/* Lead Date Card */}
                                     {lead.created_at && (
                                         <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">

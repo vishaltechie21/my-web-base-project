@@ -148,7 +148,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
           <p>No call history for this lead</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 max-h-[420px] overflow-y-auto pr-2">
           {callLogs.map((call) => (
             <div key={call.id} className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200">
               <div className="flex items-center justify-between mb-2">
