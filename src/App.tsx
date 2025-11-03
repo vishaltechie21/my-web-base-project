@@ -6,6 +6,7 @@ import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { RoleGuard } from './components/layout/RoleGuard'
 import { FeatureGuard } from './components/layout/FeatureGuard'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { SocketProvider } from './components/layout/SocketProvider'
 import AppLayout from './components/layout/AppLayout'
 import Login from './pages/auth/Login'
 import Dashboard from './pages/dashboard/Dashboard'
@@ -49,9 +50,10 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
-        <AuthProvider>
-          <PermissionProvider>
-            <FeatureProvider>
+        <SocketProvider>
+          <AuthProvider>
+            <PermissionProvider>
+              <FeatureProvider>
               <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<Login />} />
@@ -87,6 +89,16 @@ export default function App() {
                   </FeatureGuard>
                 } />
                 <Route path="/deals" element={
+                  <FeatureGuard feature="deals">
+                    <Deals />
+                  </FeatureGuard>
+                } />
+                <Route path="/deals/won" element={
+                  <FeatureGuard feature="deals">
+                    <Deals />
+                  </FeatureGuard>
+                } />
+                <Route path="/deals/lost" element={
                   <FeatureGuard feature="deals">
                     <Deals />
                   </FeatureGuard>
@@ -294,6 +306,7 @@ export default function App() {
             </FeatureProvider>
           </PermissionProvider>
         </AuthProvider>
+        </SocketProvider>
       </BrowserRouter>
     </ErrorBoundary>
   )

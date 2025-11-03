@@ -1,8 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
-import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
@@ -16,6 +15,7 @@ type DealRow = Database['public']['Tables']['leads']['Row'] & {
 
 export default function Deals() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { data: profile } = useProfile()
   const [rows, setRows] = useState<DealRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -31,6 +31,20 @@ export default function Deals() {
   
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
+
+  // Determine view type based on route
+  const viewType = useMemo(() => {
+    if (location.pathname === '/deals/won') return 'won'
+    if (location.pathname === '/deals/lost') return 'lost'
+    return 'all'
+  }, [location.pathname])
+
+  // Get stage filter based on view type
+  const stageFilterValue = useMemo(() => {
+    if (viewType === 'won') return 'Closed Won'
+    if (viewType === 'lost') return 'Closed Lost'
+    return null
+  }, [viewType])
 
   useEffect(() => {
     let isMounted = true
@@ -48,6 +62,11 @@ export default function Deals() {
         `)
         .eq('is_deal', true)
         .order('created_at', { ascending: false })
+
+      // Apply stage filter based on route
+      if (stageFilterValue) {
+        query = query.eq('deal_stage', stageFilterValue)
+      }
 
       // Apply role-based filtering for deal visibility
       if (profile?.role === 'organization') {
@@ -87,7 +106,7 @@ export default function Deals() {
       setLoading(false)
     })()
     return () => { isMounted = false }
-  }, [profile?.id, profile?.role])
+  }, [profile?.id, profile?.role, stageFilterValue])
 
   // Filter rows based on search and stage
   const filteredRows = useMemo(() => {
@@ -250,13 +269,27 @@ export default function Deals() {
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-handshake text-white text-xl"></i>
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center mr-4 shadow-lg ${
+                  viewType === 'won' ? 'bg-success' :
+                  viewType === 'lost' ? 'bg-error' :
+                  'bg-primary'
+                }`}>
+                  <i className={`fas text-white text-xl ${
+                    viewType === 'won' ? 'fa-check-circle' :
+                    viewType === 'lost' ? 'fa-times-circle' :
+                    'fa-handshake'
+                  }`}></i>
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Deals Management</h1>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                    {viewType === 'won' ? 'Won Deals Management' :
+                     viewType === 'lost' ? 'Lost Deals Management' :
+                     'Deals Management'}
+                  </h1>
                   <p className="text-neutral-600 text-lg">
-                    Track and manage your qualified deals
+                    {viewType === 'won' ? 'View and manage successfully closed deals' :
+                     viewType === 'lost' ? 'View and analyze deals that were closed as lost' :
+                     'Track and manage your qualified deals'}
                   </p>
                 </div>
               </div>
@@ -268,7 +301,11 @@ export default function Deals() {
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
                     type="text"
-                    placeholder="Search deals..."
+                    placeholder={
+                      viewType === 'won' ? 'Search won deals...' :
+                      viewType === 'lost' ? 'Search lost deals...' :
+                      'Search deals...'
+                    }
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
@@ -313,14 +350,22 @@ export default function Deals() {
             <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
               <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
             </div>
-            <p className="text-neutral-600 text-lg">Loading deals...</p>
+            <p className="text-neutral-600 text-lg">
+              {viewType === 'won' ? 'Loading won deals...' :
+               viewType === 'lost' ? 'Loading lost deals...' :
+               'Loading deals...'}
+            </p>
           </div>
         ) : error ? (
           <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
             <div className="flex items-center">
               <i className="fas fa-exclamation-triangle text-error mr-3"></i>
               <div>
-                <h3 className="text-error-dark font-semibold">Error Loading Deals</h3>
+                <h3 className="text-error-dark font-semibold">
+                  {viewType === 'won' ? 'Error Loading Won Deals' :
+                   viewType === 'lost' ? 'Error Loading Lost Deals' :
+                   'Error Loading Deals'}
+                </h3>
                 <p className="text-error">{error}</p>
               </div>
             </div>
@@ -328,18 +373,28 @@ export default function Deals() {
         ) : totalItems === 0 ? (
           <div className="p-12 text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
-              <i className="fas fa-handshake text-neutral-400 text-2xl"></i>
+              <i className={`fas text-neutral-400 text-2xl ${
+                viewType === 'won' ? 'fa-check-circle' :
+                viewType === 'lost' ? 'fa-times-circle' :
+                'fa-handshake'
+              }`}></i>
             </div>
-            <h3 className="text-lg font-semibold text-neutral-900 mb-2">No deals found</h3>
+            <h3 className="text-lg font-semibold text-neutral-900 mb-2">
+              {viewType === 'won' ? 'No won deals found' :
+               viewType === 'lost' ? 'No lost deals found' :
+               'No deals found'}
+            </h3>
             <p className="text-neutral-600 mb-4">
-              Get started by converting qualified leads to deals.
+              {viewType === 'won' ? 'There are no deals with Closed Won status yet.' :
+               viewType === 'lost' ? 'There are no deals with Closed Lost status yet.' :
+               'Get started by converting qualified leads to deals.'}
             </p>
             <button
-              onClick={() => navigate('/leads')}
+              onClick={() => navigate(-1)}
               className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
             >
               <i className="fas fa-arrow-left mr-2"></i>
-              View Leads
+              Go Back
             </button>
           </div>
         ) : (
@@ -412,8 +467,16 @@ export default function Deals() {
                   >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
-                          <i className="fas fa-handshake text-primary"></i>
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 ${
+                          viewType === 'won' ? 'bg-success/10' :
+                          viewType === 'lost' ? 'bg-error/10' :
+                          'bg-primary/10'
+                        }`}>
+                          <i className={`fas ${
+                            viewType === 'won' ? 'fa-check-circle text-success' :
+                            viewType === 'lost' ? 'fa-times-circle text-error' :
+                            'fa-handshake text-primary'
+                          }`}></i>
                         </div>
                         <div>
                           <div className="text-sm font-semibold text-neutral-900">
@@ -513,4 +576,3 @@ export default function Deals() {
     </div>
   )
 }
-

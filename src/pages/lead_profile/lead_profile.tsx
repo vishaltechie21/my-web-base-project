@@ -953,7 +953,7 @@ export default function LeadProfile() {
                 <div className="flex items-center justify-between">
                     <div className="flex items-center">
                         <button
-                            onClick={() => navigate(lead.is_deal ? '/deals' : '/leads')}
+                            onClick={() => navigate(-1)}
                             className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
@@ -1341,7 +1341,7 @@ export default function LeadProfile() {
                                     <i className="fas fa-folder-open"></i>
                                     Open Tasks
                                     {taskCounts.open > 0 && (
-                                        <span className="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                        <span className="ml-1 bg-error text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
                                             {taskCounts.open}
                                         </span>
                                     )}
@@ -1352,7 +1352,7 @@ export default function LeadProfile() {
                                     <i className="fas fa-check-circle"></i>
                                     Closed Tasks
                                     {taskCounts.closed > 0 && (
-                                        <span className="ml-1 bg-green-500 text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                        <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
                                             {taskCounts.closed}
                                         </span>
                                     )}

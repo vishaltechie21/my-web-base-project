@@ -1,0 +1,717 @@
+import { supabase } from '../config/database.js';
+import type { MetaForm, MetaFormInsert, MetaFormUpdate, MetaFormWithConfig } from '../types/metaForms.js';
+import pino from 'pino';
+import { setTimeout } from 'timers/promises';
+
+// Structured logger
+const logger = pino();
+
+// API version from environment variable or default to v20.0
+const API_VERSION = process.env.META_API_VERSION || 'v20.0';
+
+// Meta Graph API response types
+interface MetaGraphAPIForm {
+  id: string;
+  name: string;
+  status: string;
+  created_time?: string;
+  leads_count?: number;
+}
+
+interface MetaGraphAPIPaging {
+  cursors: {
+    before?: string;
+    after?: string;
+  };
+  next?: string;
+  previous?: string;
+}
+
+interface MetaGraphAPIResponse {
+  data: MetaGraphAPIForm[];
+  paging?: MetaGraphAPIPaging;
+}
+
+export class MetaFormsService {
+  /**
+   * Fetch all pages of forms from Meta Graph API with retry logic
+   */
+  private static async fetchAllForms(pageId: string, pageToken: string, platform: string): Promise<MetaGraphAPIForm[]> {
+    let allForms: MetaGraphAPIForm[] = [];
+    let nextCursor: string | null = null;
+    let pageNumber = 0;
+
+    do {
+      pageNumber++;
+      const url = `https://graph.facebook.com/${API_VERSION}/${pageId}/leadgen_forms`;
+      const params = new URLSearchParams({
+        fields: 'id,name,status,created_time,leads_count',
+        limit: '100', // Maximum limit per Meta API
+        access_token: pageToken,
+        ...(nextCursor ? { after: nextCursor } : {}),
+      });
+
+      try {
+        const response = await this.fetchWithRetry(`${url}?${params.toString()}`);
+        const data = (await response.json()) as MetaGraphAPIResponse;
+        const formsThisPage = data.data || [];
+        allForms = allForms.concat(formsThisPage);
+        nextCursor = data.paging?.cursors?.after || null;
+        
+        logger.info({ 
+          pageId, 
+          platform, 
+          page: pageNumber,
+          formsThisPage: formsThisPage.length,
+          totalForms: allForms.length,
+          hasNextPage: !!nextCursor
+        }, 'Fetched Meta forms page');
+        
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        logger.error({ pageId, platform, page: pageNumber, error: errorMessage }, 'Failed to fetch forms');
+        throw error;
+      }
+    } while (nextCursor);
+
+    logger.info({ pageId, platform, totalForms: allForms.length }, 'Finished fetching all Meta forms');
+    return allForms;
+  }
+
+  /**
+   * Fetch with retry logic for handling rate limits
+   */
+  private static async fetchWithRetry(url: string, retries = 3, delay = 1000) {
+    for (let i = 0; i < retries; i++) {
+      const response = await fetch(url);
+      if (response.status === 429) {
+        logger.warn({ url, attempt: i + 1 }, 'Rate limit hit, retrying');
+        await setTimeout(delay * Math.pow(2, i));
+        continue;
+      }
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(`Failed to fetch: ${errorData.error?.message || 'Unknown error'}`);
+      }
+      return response;
+    }
+    throw new Error('Max retries exceeded');
+  }
+
+  /**
+   * Get all Meta forms for an organization
+   */
+  static async getFormsByOrganization(organizationId: string): Promise<MetaForm[]> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        logger.error({ organizationId, error }, 'Error fetching Meta forms');
+        throw error;
+      }
+
+      return data || [];
+    } catch (error) {
+      logger.error({ organizationId, error }, 'Error in getFormsByOrganization');
+      throw error;
+    }
+  }
+
+  /**
+   * Get Meta forms with their configuration details
+   */
+  static async getFormsWithConfig(organizationId: string): Promise<MetaFormWithConfig[]> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select(`
+          *,
+          meta_config:meta_config_id (
+            id,
+            app_id,
+            page_id,
+            page_token
+          )
+        `)
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        logger.error({ organizationId, error }, 'Error fetching Meta forms with config');
+        throw error;
+      }
+
+      return data || [];
+    } catch (error) {
+      logger.error({ organizationId, error }, 'Error in getFormsWithConfig');
+      throw error;
+    }
+  }
+
+  /**
+   * Get a specific Meta form by ID
+   */
+  static async getFormById(formId: string): Promise<MetaForm | null> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select('*')
+        .eq('id', formId)
+        .single();
+
+      if (error) {
+        logger.error({ formId, error }, 'Error fetching Meta form by ID');
+        throw error;
+      }
+
+      return data;
+    } catch (error) {
+      logger.error({ formId, error }, 'Error in getFormById');
+      throw error;
+    }
+  }
+
+  /**
+   * Create a new Meta form
+   */
+  static async createForm(formData: MetaFormInsert): Promise<MetaForm> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .insert(formData)
+        .select()
+        .single();
+
+      if (error) {
+        logger.error({ formData, error }, 'Error creating Meta form');
+        throw error;
+      }
+
+      logger.info({ formName: data.form_name }, 'Meta form created successfully');
+      return data;
+    } catch (error) {
+      logger.error({ formData, error }, 'Error in createForm');
+      throw error;
+    }
+  }
+
+  /**
+   * Update an existing Meta form
+   */
+  static async updateForm(formId: string, updates: MetaFormUpdate): Promise<MetaForm> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .update(updates)
+        .eq('id', formId)
+        .select()
+        .single();
+
+      if (error) {
+        logger.error({ formId, updates, error }, 'Error updating Meta form');
+        throw error;
+      }
+
+      logger.info({ formName: data.form_name }, 'Meta form updated successfully');
+      return data;
+    } catch (error) {
+      logger.error({ formId, updates, error }, 'Error in updateForm');
+      throw error;
+    }
+  }
+
+  /**
+   * Delete a Meta form
+   */
+  static async deleteForm(formId: string): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('meta_forms')
+        .delete()
+        .eq('id', formId);
+
+      if (error) {
+        logger.error({ formId, error }, 'Error deleting Meta form');
+        throw error;
+      }
+
+      logger.info({ formId }, 'Meta form deleted successfully');
+    } catch (error) {
+      logger.error({ formId, error }, 'Error in deleteForm');
+      throw error;
+    }
+  }
+
+  /**
+   * Get all active Meta forms across all organizations
+   */
+  static async getAllActiveForms(): Promise<MetaFormWithConfig[]> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select(`
+          *,
+          meta_config:meta_config_id (
+            id,
+            app_id,
+            page_id,
+            page_token,
+            organization_id
+          )
+        `)
+        .eq('status', 'active')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        logger.error({ error }, 'Error fetching all active Meta forms');
+        throw error;
+      }
+
+      return data || [];
+    } catch (error) {
+      logger.error({ error }, 'Error in getAllActiveForms');
+      throw error;
+    }
+  }
+
+  /**
+   * Get forms by platform (facebook or instagram)
+   */
+  static async getFormsByPlatform(organizationId: string, platform: 'facebook' | 'instagram'): Promise<MetaForm[]> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .eq('platform', platform)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        logger.error({ organizationId, platform, error }, 'Error fetching Meta forms by platform');
+        throw error;
+      }
+
+      return data || [];
+    } catch (error) {
+      logger.error({ organizationId, platform, error }, 'Error in getFormsByPlatform');
+      throw error;
+    }
+  }
+
+  /**
+   * Set assignment rule for a form and optionally assign existing leads
+   */
+  static async setFormAssignmentRule(formId: string, ruleId: string | null, assignExistingLeads: boolean = true): Promise<MetaForm> {
+    try {
+      // First, get the form to retrieve form_id and organization_id
+      const { data: formData, error: formError } = await supabase
+        .from('meta_forms')
+        .select('id, form_id, form_name, organization_id')
+        .eq('id', formId)
+        .single();
+
+      if (formError || !formData) {
+        logger.error({ formId, formError }, 'Form not found');
+        throw new Error('Form not found');
+      }
+
+      console.log('📋 Form found:', { 
+        id: formData.id, 
+        form_name: formData.form_name, 
+        organization_id: formData.organization_id,
+        ruleId 
+      });
+
+      // If ruleId is provided, validate it exists and belongs to the same organization
+      if (ruleId) {
+        const { data: ruleData, error: ruleError } = await supabase
+          .from('assignment_rules')
+          .select('id, rule_name, organization_id')
+          .eq('id', ruleId)
+          .eq('organization_id', formData.organization_id)
+          .single();
+
+        if (ruleError || !ruleData) {
+          logger.error({ ruleId, organizationId: formData.organization_id, ruleError }, 'Assignment rule not found or does not belong to organization');
+          throw new Error(`Assignment rule not found or does not belong to this organization`);
+        }
+
+        console.log('✅ Assignment rule validated:', { 
+          ruleId: ruleData.id, 
+          rule_name: ruleData.rule_name,
+          organization_id: ruleData.organization_id 
+        });
+      }
+
+      // Update the assignment rule
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .update({ assignment_rule: ruleId })
+        .eq('id', formId)
+        .select()
+        .single();
+
+      if (error) {
+        logger.error({ formId, ruleId, error, errorDetails: JSON.stringify(error) }, 'Error updating assignment_rule column');
+        console.error('❌ Database error details:', {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint
+        });
+        throw new Error(`Database error: ${error.message || 'Failed to update assignment rule'}`);
+      }
+
+      if (!data) {
+        throw new Error('Form not found');
+      }
+
+      // Assign existing leads if rule is provided and assignExistingLeads is true
+      if (ruleId && assignExistingLeads && formData.form_id && formData.organization_id) {
+        try {
+          console.log('🔄 Assigning existing leads for form:', {
+            formId: formData.id,
+            form_id: formData.form_id,
+            form_name: formData.form_name,
+            organization_id: formData.organization_id,
+            ruleId
+          });
+
+          // Find existing leads that match this form
+          // Try multiple matching strategies:
+          // 1. Match by form_name (for leads saved via saveLeadToDatabase)
+          // 2. Match by industry field (webhook leads store form name in industry field)
+          // Get leads matching either form_name OR industry field
+          const { data: existingLeadsByName, error: leadsErrorByName } = await supabase
+            .from('leads')
+            .select('id, full_name, email, phone, assigned_to, organization_id, form_name, lead_source, subsource, industry')
+            .eq('organization_id', formData.organization_id)
+            .or(`form_name.eq.${formData.form_name},industry.eq.${formData.form_name}`)
+            .is('assigned_to', null); // Only assign unassigned leads
+
+          let existingLeads = existingLeadsByName;
+          const leadsError = leadsErrorByName;
+
+          if (leadsError) {
+            console.error('❌ Error fetching existing leads:', leadsError);
+          } else if (existingLeads && existingLeads.length > 0) {
+            console.log(`📋 Found ${existingLeads.length} unassigned leads matching form "${formData.form_name}"`);
+
+            // Import AssignmentService dynamically to avoid circular dependencies
+            const { AssignmentService } = await import('./assignmentService.js');
+            
+            let assignedCount = 0;
+            let skippedCount = 0;
+
+            // Assign each lead one by one (AssignmentService handles round-robin logic)
+            for (const lead of existingLeads) {
+              try {
+                const assignedAgentId = await AssignmentService.assignLeadToRule(
+                  lead,
+                  formData.organization_id,
+                  ruleId
+                );
+
+                if (assignedAgentId) {
+                  // Update the lead with assigned agent
+                  const { error: updateError } = await supabase
+                    .from('leads')
+                    .update({ assigned_to: assignedAgentId })
+                    .eq('id', lead.id);
+
+                  if (updateError) {
+                    console.error(`❌ Failed to update lead ${lead.id}:`, updateError);
+                    skippedCount++;
+                  } else {
+                    assignedCount++;
+                    console.log(`✅ Assigned lead ${lead.id} (${lead.full_name || 'Unknown'}) to agent ${assignedAgentId}`);
+                  }
+                } else {
+                  console.warn(`⚠️ No agent assigned for lead ${lead.id} - rule may have no agents configured`);
+                  skippedCount++;
+                }
+              } catch (leadError) {
+                console.error(`❌ Error assigning lead ${lead.id}:`, leadError);
+                skippedCount++;
+              }
+            }
+
+            console.log(`✅ Assignment complete for form "${formData.form_name}": ${assignedCount} assigned, ${skippedCount} skipped`);
+          } else {
+            console.log(`ℹ️ No unassigned leads found for form "${formData.form_name}"`);
+          }
+        } catch (assignError) {
+          console.error('❌ Error assigning existing leads (non-blocking):', assignError);
+          // Don't throw - assignment of existing leads is optional, rule update should still succeed
+        }
+      }
+
+      return data as MetaForm;
+    } catch (error) {
+      logger.error({ formId, ruleId, error }, 'Error in setFormAssignmentRule');
+      throw error;
+    }
+  }
+
+  /**
+   * Get assignment rule for a form
+   */
+  static async getFormAssignmentRule(formId: string): Promise<string | null> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select('assignment_rule')
+        .eq('id', formId)
+        .maybeSingle();
+
+      if (error || !data) {
+        return null;
+      }
+
+      return data.assignment_rule || null;
+    } catch (error) {
+      logger.error({ formId, error }, 'Error in getFormAssignmentRule');
+      return null;
+    }
+  }
+
+  /**
+   * Get assignment rule by form_id (for webhook lookup)
+   */
+  static async getFormAssignmentRuleByFormId(organizationId: string, formId: string): Promise<string | null> {
+    try {
+      // Ensure formId is explicitly converted to string for consistent querying
+      const formIdString = String(formId);
+      console.log('🔍 getFormAssignmentRuleByFormId called:', { 
+        organizationId, 
+        formId,
+        formIdString,
+        formIdType: typeof formId,
+        formIdStringType: typeof formIdString
+      });
+      
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select('assignment_rule, form_id, form_name')
+        .eq('organization_id', organizationId)
+        .eq('form_id', formIdString)
+        .maybeSingle();
+
+      if (error) {
+        console.error('❌ Error fetching assignment rule by form_id:', {
+          error,
+          code: error.code,
+          message: error.message,
+          organizationId,
+          formId: formIdString,
+          queryFormId: formIdString
+        });
+        return null;
+      }
+
+      if (!data) {
+        console.log('ℹ️ No form found with form_id:', formIdString, 'for organization:', organizationId);
+        // Try to find any forms for this organization to help debug
+        const { data: orgForms } = await supabase
+          .from('meta_forms')
+          .select('form_id, form_name')
+          .eq('organization_id', organizationId)
+          .limit(5);
+        console.log('📋 Available forms for organization:', orgForms?.map(f => ({ form_id: f.form_id, form_name: f.form_name })) || []);
+        return null;
+      }
+
+      const ruleId = data.assignment_rule || null;
+      console.log('✅ Assignment rule found:', { 
+        formId: formIdString,
+        formName: data.form_name,
+        organizationId, 
+        ruleId,
+        ruleIdType: typeof ruleId
+      });
+      
+      return ruleId;
+    } catch (error) {
+      logger.error({ organizationId, formId, error }, 'Error in getFormAssignmentRuleByFormId');
+      return null;
+    }
+  }
+
+  /**
+   * Update form status
+   */
+  static async updateFormStatus(formId: string, status: 'active' | 'inactive' | 'paused'): Promise<MetaForm> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .update({ status })
+        .eq('id', formId)
+        .select()
+        .single();
+
+      if (error) {
+        logger.error({ formId, status, error }, 'Error updating Meta form status');
+        throw error;
+      }
+
+      logger.info({ formName: data.form_name, status }, 'Meta form status updated');
+      return data;
+    } catch (error) {
+      logger.error({ formId, status, error }, 'Error in updateFormStatus');
+      throw error;
+    }
+  }
+
+  /**
+   * Get form statistics for an organization
+   */
+  static async getFormStatistics(organizationId: string): Promise<{
+    total: number;
+    active: number;
+    inactive: number;
+    paused: number;
+    facebook: number;
+    instagram: number;
+  }> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select('status, platform')
+        .eq('organization_id', organizationId);
+
+      if (error) {
+        logger.error({ organizationId, error }, 'Error fetching Meta form statistics');
+        throw error;
+      }
+
+      const stats = {
+        total: data?.length || 0,
+        active: 0,
+        inactive: 0,
+        paused: 0,
+        facebook: 0,
+        instagram: 0,
+      };
+
+      data?.forEach((form) => {
+        if (form.status === 'active') stats.active++;
+        else if (form.status === 'inactive') stats.inactive++;
+        else if (form.status === 'paused') stats.paused++;
+
+        if (form.platform === 'facebook') stats.facebook++;
+        else if (form.platform === 'instagram') stats.instagram++;
+      });
+
+      return stats;
+    } catch (error) {
+      logger.error({ organizationId, error }, 'Error in getFormStatistics');
+      throw error;
+    }
+  }
+
+  /**
+   * Fetch and save active forms from Meta Graph API
+   */
+  static async fetchAndSaveActiveFormsFromMeta(
+    organizationId: string,
+    metaConfigId: string,
+    pageId: string,
+    pageToken: string,
+    platform: 'facebook' | 'instagram'
+  ): Promise<{ fetched: number; saved: number; updated: number; forms: MetaForm[] }> {
+    try {
+      // Trim page ID to remove any trailing spaces
+      const trimmedPageId = pageId.trim();
+      
+      logger.info({ organizationId, pageId: trimmedPageId, platform }, 'Fetching active forms from Meta API');
+
+      const forms = await this.fetchAllForms(trimmedPageId, pageToken, platform);
+      logger.info({ organizationId, formCount: forms.length }, 'Found forms from Meta API');
+
+      let savedCount = 0;
+      let updatedCount = 0;
+      const savedForms: MetaForm[] = [];
+
+      for (const metaForm of forms) {
+        try {
+          logger.info({ formId: metaForm.id, formName: metaForm.name }, 'Processing form');
+
+          // For now, do not filter by ACTIVE status to support legacy schemas
+
+          // Check if form exists in database
+          const { data: existingForm, error: queryError } = await supabase
+            .from('meta_forms')
+            .select('*')
+            .eq('form_id', metaForm.id)
+            .eq('organization_id', organizationId)
+            .maybeSingle();
+
+          if (queryError && queryError.code !== 'PGRST116') {
+            logger.error({ formId: metaForm.id, error: queryError }, 'Error checking for existing form');
+            // Continue anyway
+          }
+
+          if (existingForm) {
+            if (existingForm.form_name !== metaForm.name || existingForm.status !== 'active') {
+              logger.info({ formId: metaForm.id, formName: metaForm.name }, 'Updating existing form');
+              try {
+                const updatedForm = await this.updateForm(existingForm.id, {
+                  form_name: metaForm.name,
+                  status: 'active',
+                });
+                savedForms.push(updatedForm);
+                updatedCount++;
+              } catch (updateError) {
+                logger.error({ formId: metaForm.id, error: updateError }, 'Error updating form');
+              }
+            } else {
+              logger.info({ formId: metaForm.id, formName: metaForm.name }, 'Form already exists and is up-to-date');
+            }
+            continue;
+          }
+
+          // Create new form in database
+          // Insert minimal fields to support schemas without platform/status columns
+          const formData: MetaFormInsert = {
+            organization_id: organizationId,
+            meta_config_id: metaConfigId,
+            form_id: metaForm.id,
+            form_name: metaForm.name,
+          };
+
+          try {
+            const newForm = await this.createForm(formData);
+            savedForms.push(newForm);
+            savedCount++;
+            logger.info({ formId: metaForm.id, formName: metaForm.name }, '✅ Saved form to database');
+          } catch (createError) {
+            logger.error({ formId: metaForm.id, error: createError }, '❌ Error saving form to database');
+            // Continue processing other forms
+          }
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          logger.error({ formId: metaForm.id, error: errorMessage }, 'Error processing form');
+          continue;
+        }
+      }
+
+      logger.info({ organizationId, fetched: forms.length, saved: savedCount, updated: updatedCount }, 'Summary of form fetch and save');
+      return {
+        fetched: forms.length,
+        saved: savedCount,
+        updated: updatedCount,
+        forms: savedForms,
+      };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      logger.error({ organizationId, pageId, platform, error: errorMessage }, 'Error in fetchAndSaveActiveFormsFromMeta');
+      throw error;
+    }
+  }
+}
+
+export default MetaFormsService;

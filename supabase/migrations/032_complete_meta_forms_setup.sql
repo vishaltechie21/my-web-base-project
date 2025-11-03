@@ -57,4 +57,3 @@ CREATE INDEX IF NOT EXISTS leads_form_name_idx ON public.leads(form_name);
 
 
 commit;
-

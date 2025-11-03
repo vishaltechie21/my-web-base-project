@@ -824,11 +824,11 @@ export default function Leads() {
               </div>
             </div>
             <button
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate(-1)}
               className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
             >
               <i className="fas fa-arrow-left mr-2"></i>
-              Back to Dashboard
+              Go Back
             </button>
           </div>
         </div>
