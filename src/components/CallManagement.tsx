@@ -9,6 +9,7 @@ import CallOutcomeUpdate from './CallOutcomeUpdate';
 import { formatCallTime } from '../utils/timeFormat';
 import ZohoStyleFilterPanel from './filters/FilterSlidebar';
 import ActiveFiltersIndicator from './filters/ActiveFiltersIndicator';
+import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -76,7 +77,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [zohoFilters, setZohoFilters] = useState<any>(null);
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
   
   // Local search input state (doesn't trigger fetch)
   const [searchInput, setSearchInput] = useState('');
@@ -350,7 +351,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }
   };
 
-  const handleFilterChange = (key: keyof CallFilters, value: any) => {
+  const handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
     setFilters(prev => ({
       ...prev,
       [key]: value
@@ -374,7 +375,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   };
 
   // Zoho filter handlers
-  const handleApplyZohoFilters = (filters: any) => {
+  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
   };
@@ -386,7 +387,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
-    ? zohoFilters.fieldFilters.filter((f: any) => {
+    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
         if (f.type === 'multiselect') {
           return Array.isArray(f.value) && f.value.length > 0;
         }

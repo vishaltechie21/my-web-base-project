@@ -120,25 +120,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const isAuthenticated = !!session
     const currentRole = session?.role ?? null
 
+    const userValue = session ? {
+      id: session.user_id,
+      email: session.email,
+      user_metadata: {
+        name: session.name,
+        role: session.role
+      }
+    } : null
+
     return {
-      session: session ? {
-        user: {
-          id: session.user_id,
-          email: session.email,
-          user_metadata: {
-            name: session.name,
-            role: session.role
-          }
-        } as any
-      } : null,
-      user: session ? {
-        id: session.user_id,
-        email: session.email,
-        user_metadata: {
-          name: session.name,
-          role: session.role
-        }
-      } as any : null,
+      session: userValue ? { user: userValue } : null,
+      user: userValue,
       loading,
       isAuthenticated,
       currentRole,

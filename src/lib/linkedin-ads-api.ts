@@ -145,7 +145,16 @@ class LinkedInAdsAPI {
     }
 
     const data = await response.json();
-    return data.elements?.map((campaign: any) => ({
+    return data.elements?.map((campaign: {
+      id: string;
+      name: string;
+      status: string;
+      objective: string;
+      dailyBudget?: { amount: number };
+      totalBudget?: { amount: number };
+      startTime?: string;
+      endTime?: string;
+    }) => ({
       campaignId: campaign.id,
       campaignName: campaign.name,
       status: campaign.status,

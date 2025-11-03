@@ -833,7 +833,13 @@ export default function OrganizationDetails() {
     if (!selectedAgentForEdit) return
 
     try {
-      const updateData: any = {
+      const updateData: Partial<{
+        name: string
+        email: string
+        status: string
+        phone?: string
+        is_available_for_calls?: boolean
+      }> = {
         name: agentData.name,
         email: agentData.email,
         status: agentData.status
@@ -2062,7 +2068,7 @@ function ReassignAgentLeadsModal({
   onReassign
 }: {
   agent: CrmUserProfile
-  leads: any[]
+  leads: Lead[]
   managers: CrmUserProfile[]
   selectedManager: string
   onSelectManager: (value: string) => void

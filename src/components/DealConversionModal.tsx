@@ -118,7 +118,7 @@ export default function DealConversionModal({
 
     setIsConverting(true)
     try {
-      const updateData: any = {
+      const updateData: Partial<Database['public']['Tables']['leads']['Update']> = {
         is_deal: true,
         status: 'Qualified',
         deal_stage: 'Qualified',

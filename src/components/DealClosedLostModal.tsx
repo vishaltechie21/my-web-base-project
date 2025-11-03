@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
+import { timelineService } from '../services/timelineService'
 
 interface DealClosedLostModalProps {
   isOpen: boolean
@@ -90,6 +91,15 @@ export default function DealClosedLostModal({
 
     setIsSaving(true)
     try {
+      // Get current deal data to track old stage
+      const { data: currentLead } = await supabase
+        .from('leads')
+        .select('deal_stage')
+        .eq('id', leadId)
+        .single()
+
+      const oldStage = currentLead?.deal_stage || 'Not Set'
+
       // Determine the final reason text
       const finalReason = lossReason === 'Other' ? customReason.trim() : lossReason
 
@@ -105,6 +115,70 @@ export default function DealClosedLostModal({
         .eq('id', leadId)
 
       if (error) throw error
+
+      // Get current user info for timeline event
+      const savedSession = localStorage.getItem('user_session')
+      let userName = 'Unknown User'
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession)
+          const { data: userProfile } = await supabase
+            .from('users')
+            .select('name')
+            .eq('id', parsed.user_id)
+            .single()
+          if (userProfile?.name) {
+            userName = userProfile.name
+          }
+        } catch (e) {
+          console.error('Error getting user name:', e)
+        }
+      }
+
+      // Create timeline event for closing deal as Lost using timelineService directly to get eventId
+      try {
+        const eventId = await timelineService.createTimelineEvent({
+          lead_id: leadId,
+          event_type: 'status_change',
+          event_subtype: 'status_updated',
+          title: 'Deal Closed Lost',
+          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}`,
+          metadata: {
+            old_stage: oldStage,
+            new_stage: 'Closed Lost',
+            field: 'deal_stage',
+            changed_by: userName,
+            budget: Number(budget),
+            loss_reason: finalReason,
+            deal_end_date: new Date().toISOString().split('T')[0]
+          },
+          priority: 'normal',
+          is_private: false
+        })
+
+        // Dispatch custom event to notify timeline components to refresh
+        window.dispatchEvent(new CustomEvent('timelineEventCreated', {
+          detail: { leadId: leadId, eventId }
+        }))
+
+        // Add note with budget and loss reason details
+        if (eventId) {
+          try {
+            let noteContent = `Deal closed as lost. Budget: ₹${Number(budget).toLocaleString('en-IN')}.`
+            noteContent += `\n\nReason for loss: ${finalReason}`
+            await timelineService.addTimelineNote({
+              event_id: eventId,
+              content: noteContent,
+              is_private: false
+            })
+          } catch (noteError) {
+            console.error('Error adding timeline note:', noteError)
+          }
+        }
+      } catch (timelineError) {
+        console.error('Error creating timeline event:', timelineError)
+        // Don't throw - allow the deal update to succeed even if timeline event fails
+      }
 
       // Close modal first, then show success message
       onClose()
@@ -196,7 +270,7 @@ export default function DealClosedLostModal({
             </label>
             <div className="relative">
               <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
-                <span className="text-neutral-500 font-medium">$</span>
+                <i className="fas fa-indian-rupee-sign text-neutral-500"></i>
               </div>
               <input
                 type="number"

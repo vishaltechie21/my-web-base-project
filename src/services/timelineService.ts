@@ -1,5 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase';
-import type { Database } from '../../supabase/types/database.types';
+import type { Database, Json } from '../../supabase/types/database.types';
+import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline';
 
 type TimelineEvent = Database['public']['Tables']['timeline_events']['Row'];
 type TimelineNote = Database['public']['Tables']['timeline_notes']['Row'];
@@ -20,18 +21,33 @@ export interface TimelineNoteWithAuthor extends TimelineNote {
   };
 }
 
+interface TimelineEventWithAgent extends TimelineEvent {
+  agent: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+}
+
+interface TimelineNoteWithAuthorData extends TimelineNote {
+  author: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+}
+
 export interface CreateTimelineEventData {
   lead_id: string;
-  event_type: 'call' | 'email' | 'meeting' | 'status_change' | 'task' | 'document' | 'assignment';
-  event_subtype: 'inbound_call' | 'outbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_updated' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned';
+  event_type: TimelineEventType;
+  event_subtype: TimelineEventSubtype;
   title: string;
   description?: string;
-  metadata?: Record<string, unknown>;
-  outcome?: 'successful' | 'unsuccessful' | 'no_answer' | 'busy' | 'voicemail' | 'callback_requested' | 'not_interested' | 'interested' | 'follow_up_required';
+  metadata?: Json;
+  outcome?: TimelineEventOutcome;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   is_private?: boolean;
   duration?: number;
-  event_date?: string;
 }
 
 export interface AddTimelineNoteData {
@@ -69,7 +85,7 @@ class TimelineService {
       }
 
       // Get all notes for these events
-      const eventIds = events.map((event: any) => event.id);
+      const eventIds = events.map((event: TimelineEventWithAgent) => event.id);
       const { data: notes, error: notesError } = await supabase
         .from('timeline_notes')
         .select(`
@@ -88,13 +104,13 @@ class TimelineService {
       }
 
       // Combine events with their notes
-      const eventsWithNotes: TimelineEventWithNotes[] = events.map((event: any) => ({
+      const eventsWithNotes: TimelineEventWithNotes[] = events.map((event: TimelineEventWithAgent) => ({
         ...event,
         agent_name: event.agent?.name || 'Unknown',
         agent_email: event.agent?.email || 'Unknown',
         notes: (notes || [])
-          .filter((note: any) => note.event_id === event.id)
-          .map((note: any) => ({
+          .filter((note: TimelineNoteWithAuthorData) => note.event_id === event.id)
+          .map((note: TimelineNoteWithAuthorData) => ({
             ...note,
             author: {
               id: note.author?.id || 'Unknown',
@@ -157,12 +173,12 @@ class TimelineService {
         event_subtype: eventData.event_subtype,
         title: eventData.title,
         description: eventData.description || null,
-        metadata: eventData.metadata as any || {},
+        metadata: (eventData.metadata || {}) as Json,
         outcome: eventData.outcome || null,
         priority: eventData.priority || 'normal',
         is_private: eventData.is_private || false,
         duration: eventData.duration || null,
-        event_date: eventData.event_date || new Date().toISOString(),
+        event_date: new Date().toISOString(),
         agent_id: userId,
         organization_id: userProfile.organization_id
       };

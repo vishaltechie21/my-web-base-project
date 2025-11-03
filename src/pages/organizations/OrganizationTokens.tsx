@@ -257,7 +257,7 @@ Example Integration:
                             </button>
                             <button
                               onClick={() => regenerateToken(org.id, org.name)}
-                              className="bg-yellow-500 text-white px-3 py-1 rounded text-xs hover:bg-yellow-600 transition-colors cursor-pointer"
+                              className="bg-warning text-white px-3 py-1 rounded text-xs hover:bg-warning-dark transition-colors cursor-pointer"
                               title="Regenerate Token"
                             >
                               <i className="fas fa-sync mr-1"></i>
@@ -268,7 +268,7 @@ Example Integration:
                           <button
                             onClick={() => generateToken(org.id, org.name)}
                             disabled={generating === org.id}
-                            className="bg-green-500 text-white px-3 py-1 rounded text-xs hover:bg-green-600 transition-colors disabled:opacity-50 cursor-pointer"
+                            className="bg-success text-white px-3 py-1 rounded text-xs hover:bg-success-dark transition-colors disabled:opacity-50 cursor-pointer"
                             title="Generate Token"
                           >
                             {generating === org.id ? (

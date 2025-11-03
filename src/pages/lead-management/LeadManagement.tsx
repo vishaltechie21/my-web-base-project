@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
@@ -12,14 +12,9 @@ export default function LeadManagement() {
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
-    if (profile?.role === 'organization') {
-      fetchRules();
-    }
-  }, [profile]);
-
-  const fetchRules = async () => {
+  const fetchRules = useCallback(async () => {
     if (!profile?.organization_id) return;
     
     try {
@@ -38,7 +33,13 @@ export default function LeadManagement() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [profile?.organization_id]);
+
+  useEffect(() => {
+    if (profile?.role === 'organization') {
+      fetchRules();
+    }
+  }, [profile, fetchRules]);
 
   const handleCreateRule = () => {
     navigate('/lead-management/create');
@@ -93,6 +94,31 @@ export default function LeadManagement() {
     }
   };
 
+  // Filter rules based on search term
+  const filteredRules = rules.filter(rule => {
+    if (!searchTerm.trim()) return true;
+
+    const searchLower = searchTerm.toLowerCase();
+    
+    // Search by rule name
+    if (rule.rule_name.toLowerCase().includes(searchLower)) return true;
+    
+    // Search by algorithm name
+    const algorithmNames: { [key: string]: string } = {
+      'round_robin': 'Round Robin',
+      'load_based': 'Load-Based',
+      'performance_based': 'Performance-Based'
+    };
+    const algorithmName = algorithmNames[rule.assignment_method] || rule.assignment_method;
+    if (algorithmName.toLowerCase().includes(searchLower)) return true;
+    
+    // Search by agent ID or agent name
+    return rule.assignment_rule_agents.some(agent => 
+      agent.agent_id.toLowerCase().includes(searchLower) ||
+      agent.users.name.toLowerCase().includes(searchLower)
+    );
+  });
+
 
   if (loading) {
     return (
@@ -141,9 +167,16 @@ export default function LeadManagement() {
             </div>
           </div>
           <div className="flex items-center space-x-2 sm:space-x-3">
-            <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-neutral-200">
-              <div className="text-xs sm:text-sm font-medium text-neutral-900">{rules.length} Rules</div>
-              <div className="text-xs text-neutral-500">Total Active</div>
+            {/* searchbar for the rules  */}
+            <div className="relative">
+              <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+              <input
+                type="text"
+                placeholder="Search by rule, algorithm, agent..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+              />
             </div>
             <button
               onClick={handleCreateRule}
@@ -225,26 +258,33 @@ export default function LeadManagement() {
       </div>
 
       {/* Rules Grid */}
-      {rules.length === 0 ? (
+      {filteredRules.length === 0 ? (
         <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-neutral-100 rounded-full mb-6">
             <i className="fas fa-sitemap text-neutral-400 text-3xl"></i>
           </div>
-          <h3 className="text-xl font-semibold text-neutral-900 mb-2">No Assignment Rules Yet</h3>
+          <h3 className="text-xl font-semibold text-neutral-900 mb-2">
+            {searchTerm ? 'No Rules Found' : 'No Assignment Rules Yet'}
+          </h3>
           <p className="text-neutral-600 mb-6 max-w-md mx-auto">
-            Create your first assignment rule to automatically distribute leads to your team members.
+            {searchTerm 
+              ? `No rules match your search "${searchTerm}". Try adjusting your search criteria.`
+              : 'Create your first assignment rule to automatically distribute leads to your team members.'
+            }
           </p>
-          <button
-            onClick={handleCreateRule}
-            className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
-          >
-            <i className="fas fa-plus mr-2"></i>
-            Create First Rule
-          </button>
+          {!searchTerm && (
+            <button
+              onClick={handleCreateRule}
+              className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
+            >
+              <i className="fas fa-plus mr-2"></i>
+              Create First Rule
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-3">
-          {rules.map((rule) => (
+          {filteredRules.map((rule) => (
             <RuleCard
               key={rule.id}
               rule={rule}
@@ -259,6 +299,10 @@ export default function LeadManagement() {
   );
 }
 
+// funcation for the agent btn 
+
+
+
 // Rule Card Component
 function RuleCard({ 
   rule, 
@@ -269,6 +313,17 @@ function RuleCard({
   onEdit: () => void; 
   onDelete: () => void; 
 }) {
+  // Add state for expanded groups
+   const [expandedGroups, setExpandedGroups] = useState<{[key: string]: boolean}>({});
+
+    // Add toggle function
+  const toggleGroup = (key: string) => {
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
   return (
     <div className="bg-white rounded-lg border border-neutral-200 hover:shadow-lg transition-shadow duration-200">
       {/* Header */}
@@ -301,7 +356,6 @@ function RuleCard({
         <div className="mb-6">
           <h4 className="text-sm font-medium text-neutral-700 mb-3">
             Agents ({(() => {
-              // Count unique agents within this rule
               const uniqueAgentIds = new Set<string>();
               rule.assignment_rule_agents.forEach(agent => {
                 uniqueAgentIds.add(agent.agent_id);
@@ -314,47 +368,60 @@ function RuleCard({
           <div className="space-y-3">
             {(() => {
               // Group agents by their manager
-              const agentGroups = new Map<string, { managerName: string; agents: any[]; uniqueAgentIds: Set<string> }>();
+              const agentGroups = new Map<string, { managerName: string; agents: AssignmentRule['assignment_rule_agents']; uniqueAgentIds: Set<string> }>();
               
               rule.assignment_rule_agents.forEach(agent => {
-                // For now, we'll show all agents as individual since we don't have manager info in the current data structure
-                // This will be enhanced when we have proper manager-agent relationships
                 const groupKey = 'individual';
                 if (!agentGroups.has(groupKey)) {
                   agentGroups.set(groupKey, { managerName: 'Individual Agents', agents: [], uniqueAgentIds: new Set<string>() });
                 }
                 const group = agentGroups.get(groupKey)!;
-                // Only add agent if not already added (handle duplicates within a rule)
                 if (!group.uniqueAgentIds.has(agent.agent_id)) {
                   group.uniqueAgentIds.add(agent.agent_id);
                   group.agents.push(agent);
                 }
               });
 
-              return Array.from(agentGroups.entries()).map(([key, group]) => (
-                <div key={key} className="bg-neutral-50 rounded-lg p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center space-x-2">
-                      <i className="fas fa-users text-primary text-xs"></i>
-                      <span className="text-xs font-medium text-neutral-700">
-                        {group.managerName} ({group.agents.length})
-                      </span>
+              return Array.from(agentGroups.entries()).map(([key, group]) => {
+                const isExpanded = expandedGroups[key];
+                const visibleAgents = isExpanded ? group.agents : group.agents.slice(0, 5);
+
+                return (
+                  <div key={key} className="bg-neutral-50 rounded-lg p-3">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center space-x-2">
+                        <i className="fas fa-users text-primary text-xs"></i>
+                        <span className="text-xs font-medium text-neutral-700">
+                          {group.managerName} ({group.agents.length})
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {group.agents.slice(0, 4).map((agent) => (
-                      <span key={agent.id} className="px-2 py-1 bg-white text-neutral-700 text-xs rounded border">
-                        {agent.users.name}
-                      </span>
-                    ))}
-                    {group.agents.length > 4 && (
-                      <span className="px-2 py-1 bg-neutral-100 text-neutral-600 text-xs rounded">
-                        +{group.agents.length - 4} more
-                      </span>
+                    {/* Agent grid with fixed height boxes */}
+                    <div className="grid grid-cols-5 gap-2">
+                      {visibleAgents.map((agent) => (
+                        <div 
+                          key={agent.id} 
+                          className="h-8 px-1.5 py-1 bg-white text-neutral-700 text-xs rounded border border-neutral-300 flex items-center justify-center overflow-hidden shadow-sm min-w-0"
+                          title={agent.users.name}
+                        >
+                          <span className="truncate w-full text-center">{agent.users.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {/* Show more/less button - outside grid */}
+                    {group.agents.length > 5 && (
+                      <div className="mt-3 flex justify-start">
+                        <button
+                          onClick={() => toggleGroup(key)}
+                          className="px-3 py-1.5 bg-neutral-100 text-neutral-600 text-xs font-medium rounded hover:bg-neutral-200 cursor-pointer transition-colors duration-200"
+                        >
+                          {isExpanded ? "Show less" : `+${group.agents.length - 5} more`}
+                        </button>
+                      </div>
                     )}
                   </div>
-                </div>
-              ));
+                );
+              });
             })()}
           </div>
         </div>

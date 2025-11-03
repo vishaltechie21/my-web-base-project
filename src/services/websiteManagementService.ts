@@ -137,6 +137,7 @@ export class WebsiteManagementService {
         throw new Error(errorData.error || 'Failed to delete website configuration');
       }
     } catch (error) {
+      // log the error to the console
       console.error('Error deleting website:', error);
       throw error;
     }

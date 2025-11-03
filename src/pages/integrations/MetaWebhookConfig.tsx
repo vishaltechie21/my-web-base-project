@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
+import { RuleManagementService } from '../../services/ruleManagementService';
+import { DefaultRulesService } from '../../services/defaultRulesService';
+import { API_BASE_URL } from '../../api';
 
 interface MetaWebhookConfig {
   id?: string;
@@ -31,6 +34,13 @@ export default function MetaWebhookConfig() {
     page_token: ''
   });
 
+  // Form rule assignment state
+  const [forms, setForms] = useState<Array<{id: string; form_id: string; form_name: string; current_rule_id: string | null}>>([]);
+  const [rules, setRules] = useState<Array<{id: string; rule_name: string}>>([]);
+  const [loadingForms, setLoadingForms] = useState(false);
+  const [updatingRule, setUpdatingRule] = useState<string | null>(null);
+  const [syncingForms, setSyncingForms] = useState(false);
+
   // Load existing configs
   const loadConfigs = useCallback(async () => {
     try {
@@ -50,6 +60,220 @@ export default function MetaWebhookConfig() {
       setLoading(false);
     }
   }, [user?.organization_id, user?.id]);
+
+  // Load forms and rules for assignment
+  const loadFormsAndRules = useCallback(async () => {
+    const orgId = user?.organization_id || user?.id;
+    if (!orgId) {
+      console.log('⚠️ No organization ID available');
+      return;
+    }
+
+    try {
+      setLoadingForms(true);
+      console.log('🔄 Loading forms for organization:', orgId);
+      
+      // Ensure default rules exist before loading
+      if (user?.role === 'organization') {
+        await DefaultRulesService.ensureDefaultRules(orgId);
+      }
+      
+      const [formsRes, rulesList, rulesCheckRes] = await Promise.all([
+        supabase
+          .from('meta_forms')
+          .select('id, form_id, form_name, assignment_rule')
+          .eq('organization_id', orgId)
+          .order('form_name', { ascending: true }),
+        RuleManagementService.getOrganizationRules(orgId),
+        // Also check for all rules (including those without agents)
+        supabase
+          .from('assignment_rules')
+          .select('id, rule_name, is_active, is_default')
+          .eq('organization_id', orgId)
+          .order('is_default', { ascending: false })
+          .order('created_at', { ascending: true })
+      ]);
+
+      if (formsRes.error) {
+        console.error('❌ Error loading forms:', formsRes.error);
+        throw formsRes.error;
+      }
+      
+      console.log('📋 Forms loaded:', formsRes.data?.length || 0);
+      console.log('📋 Rules from RuleManagementService:', rulesList?.length || 0);
+      console.log('📋 All rules from DB:', rulesCheckRes.data?.length || 0);
+      
+      // Use rules from direct DB query - this includes all rules regardless of agents
+      // RuleManagementService only returns rules with agents, so use the direct query
+      // Filter to only include active rules for the dropdown
+      const allRules = (rulesCheckRes.data || rulesList || []).filter((r: any) => r.is_active !== false);
+      
+      console.log('📋 Using rules:', allRules?.length || 0);
+      
+      // Map assignment rules to forms using the assignment_rule column
+      // Include all rules in the map (even inactive ones) so we can show existing assignments
+      const allRulesForMap = rulesCheckRes.data || rulesList || [];
+      const rulesMap = new Map(allRulesForMap.map((r: any) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
+      const formsWithRules = (formsRes.data || []).map((f: any) => {
+        const ruleId = f.assignment_rule || null;
+        return {
+          id: f.id,
+          form_id: f.form_id,
+          form_name: f.form_name,
+          current_rule_id: ruleId,
+          rule_name: ruleId ? rulesMap.get(ruleId) : undefined
+        };
+      });
+      setForms(formsWithRules);
+      // Map rules - handle both RuleManagementService format and direct DB format
+      // Only include active rules for selection
+      const mappedRules = allRules.map((r: any) => ({ 
+        id: r.id, 
+        rule_name: r.rule_name || r.name || 'Unnamed Rule'
+      }));
+      console.log('📋 Mapped rules:', mappedRules);
+      setRules(mappedRules);
+    } catch (err) {
+      console.error('❌ Error loading forms and rules:', err);
+    } finally {
+      setLoadingForms(false);
+    }
+  }, [user?.organization_id, user?.id, user?.role]);
+
+  // Update form assignment rule
+  const handleUpdateFormRule = async (formId: string, ruleId: string | null) => {
+    try {
+      setUpdatingRule(formId);
+      
+      // Optimistically update the UI immediately
+      setForms(prevForms => prevForms.map(f => {
+        if (f.id === formId) {
+          const selectedRule = rules.find(r => r.id === ruleId);
+          return {
+            ...f,
+            current_rule_id: ruleId,
+            rule_name: selectedRule?.rule_name
+          };
+        }
+        return f;
+      }));
+      
+      const url = `${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`;
+      const requestBody = { rule_id: ruleId };
+      
+      console.log('🔄 Updating assignment rule:', {
+        url,
+        formId,
+        ruleId,
+        requestBody,
+        apiBaseUrl: API_BASE_URL
+      });
+      
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody)
+      });
+
+      console.log('📡 Response status:', res.status, res.statusText);
+      
+      if (!res.ok) {
+        const errorText = await res.text();
+        let errorData;
+        try {
+          errorData = JSON.parse(errorText);
+        } catch {
+          errorData = { error: errorText || `HTTP ${res.status}: ${res.statusText}` };
+        }
+        console.error('❌ API Error:', errorData);
+        // Revert on error
+        await loadFormsAndRules();
+        throw new Error(errorData.error || errorData.message || `Failed to update rule: ${res.status} ${res.statusText}`);
+      }
+      
+      const responseData = await res.json();
+      console.log('✅ Assignment rule update success:', responseData);
+      
+      // Reload to ensure we have the latest from API
+      await loadFormsAndRules();
+      setSuccess(`Assignment rule ${ruleId ? 'assigned' : 'removed'} successfully!`);
+    } catch (err) {
+      setError(`Failed to update assignment rule: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      // Reload on error to revert optimistic update
+      await loadFormsAndRules();
+    } finally {
+      setUpdatingRule(null);
+    }
+  };
+
+  // Sync forms from Meta
+  const handleSyncForms = async () => {
+    const orgId = user?.organization_id || user?.id;
+    if (!orgId || !configs.length) {
+      setError('Please configure a Meta webhook account first');
+      return;
+    }
+
+    try {
+      setSyncingForms(true);
+      setError(null);
+      setSuccess(null);
+      
+      // Use the first config to sync forms
+      const config = configs[0];
+      
+      console.log('🔄 Syncing forms from Meta...', {
+        organization_id: orgId,
+        meta_config_id: config.id,
+        page_id: config.page_id,
+        platform: 'facebook'
+      });
+      
+      const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/fetch-from-meta`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          organization_id: orgId,
+          meta_config_id: config.id,
+          page_id: (config.page_id || '').trim(), // Trim whitespace
+          page_token: config.page_token,
+          platform: 'facebook' // Default to facebook
+        })
+      });
+
+      if (!res.ok) {
+        const errorText = await res.text();
+        let errorData;
+        try {
+          errorData = JSON.parse(errorText);
+        } catch {
+          errorData = { error: errorText || 'Failed to sync forms' };
+        }
+        console.error('❌ Sync failed:', errorData);
+        throw new Error(errorData.error || errorData.message || 'Failed to sync forms');
+      }
+
+      const data = await res.json();
+      console.log('✅ Sync response:', data);
+      
+      if (data.fetched === 0) {
+        setSuccess('No forms found on Meta. Make sure you have active lead forms on your Meta page.');
+      } else {
+        setSuccess(`Successfully synced ${data.fetched || 0} forms from Meta! ${data.saved || 0} new, ${data.updated || 0} updated.`);
+      }
+      
+      // Reload forms after a short delay to ensure database is updated
+      setTimeout(async () => {
+        await loadFormsAndRules();
+      }, 500);
+    } catch (err) {
+      console.error('❌ Sync error:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      setError(`Failed to sync forms: ${errorMessage}`);
+    } finally {
+      setSyncingForms(false);
+    }
+  };
 
   // Save configuration
   const handleSave = async () => {
@@ -189,8 +413,9 @@ export default function MetaWebhookConfig() {
   useEffect(() => {
     if (user?.id) {
       loadConfigs();
+      loadFormsAndRules();
     }
-  }, [user?.id, loadConfigs]);
+  }, [user?.id, loadConfigs, loadFormsAndRules]);
 
   if (profileLoading || loading) {
     return (
@@ -435,6 +660,114 @@ export default function MetaWebhookConfig() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Form Assignment Rules Section */}
+      {configs.length > 0 && (
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-neutral-800 mb-6">Form Assignment Rules</h2>
+          <p className="text-neutral-600 mb-4">
+            Set assignment rules for each Meta form. Leads from these forms will be automatically assigned to agents according to the selected rule.
+          </p>
+          
+          {loadingForms ? (
+            <div className="bg-white rounded-lg shadow-lg p-6">
+              <div className="animate-pulse">
+                <div className="h-4 bg-neutral-200 rounded w-1/3 mb-4"></div>
+                <div className="h-4 bg-neutral-200 rounded w-1/2"></div>
+              </div>
+            </div>
+          ) : forms.length === 0 ? (
+            <div className="bg-white rounded-lg shadow-lg p-6 text-center border">
+              <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i className="fab fa-meta text-neutral-400 text-2xl"></i>
+              </div>
+              <h3 className="text-lg font-semibold text-neutral-900 mb-2">No Forms Found</h3>
+              <p className="text-neutral-600 mb-6">
+                Forms will appear here after they are synced from Meta. Click the button below to sync forms from your Meta account.
+              </p>
+              <button
+                onClick={handleSyncForms}
+                disabled={syncingForms}
+                className="bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center mx-auto transition-colors duration-200"
+              >
+                {syncingForms ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Syncing Forms...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-sync mr-2"></i>
+                    Sync Forms from Meta
+                  </>
+                )}
+              </button>
+            </div>
+          ) : (
+            <div className="bg-white rounded-lg shadow-lg border">
+              <div className="divide-y">
+                {forms.map((form) => (
+                  <div key={form.id} className="p-4 hover:bg-neutral-50 transition-colors">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-neutral-900">{form.form_name}</h3>
+                        <div className="flex items-center gap-2 mt-1">
+                          <p className="text-sm text-neutral-500">ID: {form.form_id}</p>
+                          {form.current_rule_id && (() => {
+                            const selectedRule = rules.find(r => r.id === form.current_rule_id);
+                            return selectedRule ? (
+                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+                                <i className="fas fa-link mr-1"></i>
+                                {selectedRule.rule_name}
+                              </span>
+                            ) : null;
+                          })()}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {rules.length === 0 ? (
+                          <div className="flex flex-col items-end gap-1">
+                            <select
+                              disabled
+                              className="px-3 py-2 border border-neutral-300 rounded-lg bg-neutral-100 text-sm text-neutral-500 min-w-[180px] cursor-not-allowed"
+                            >
+                              <option>No Rules Available</option>
+                            </select>
+                            <span className="text-xs text-neutral-500">
+                              <a 
+                                href="/lead-management/create" 
+                                className="text-primary hover:underline"
+                              >
+                                Create a rule
+                              </a>
+                              {' '}to assign leads automatically
+                            </span>
+                          </div>
+                        ) : (
+                          <select
+                            value={form.current_rule_id || ''}
+                            onChange={(e) => handleUpdateFormRule(form.id, e.target.value || null)}
+                            disabled={updatingRule === form.id}
+                            className="px-3 py-2 border border-neutral-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-50 min-w-[180px]"
+                          >
+                            <option value="">No Rule</option>
+                            {rules.map((rule) => (
+                              <option key={rule.id} value={rule.id}>{rule.rule_name}</option>
+                            ))}
+                          </select>
+                        )}
+                        {updatingRule === form.id && (
+                          <i className="fas fa-spinner fa-spin text-primary"></i>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

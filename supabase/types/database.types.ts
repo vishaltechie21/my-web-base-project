@@ -340,6 +340,12 @@ export type Database = {
           currency: string | null
           date: string | null
           date_of_birth: string | null
+          deal_end_date: string | null
+          deal_loss_reason: string | null
+          deal_stage: string | null
+          deal_start_date: string | null
+          deal_value: number | null
+          description: string | null
           email: string | null
           email_opt_out: boolean | null
           fax: string | null
@@ -348,6 +354,7 @@ export type Database = {
           full_name: string | null
           id: string
           industry: string | null
+          is_deal: boolean | null
           last_call_time: string | null
           last_name: string | null
           lead_source: string | null
@@ -374,12 +381,6 @@ export type Database = {
           twitter: string | null
           web_page: string | null
           website: string | null
-          is_deal: boolean | null
-          deal_stage: string | null
-          deal_value: number | null
-          deal_start_date: string | null
-          deal_end_date: string | null
-          deal_loss_reason: string | null
         }
         Insert: {
           activity_time?: string | null
@@ -401,6 +402,12 @@ export type Database = {
           currency?: string | null
           date?: string | null
           date_of_birth?: string | null
+          deal_end_date?: string | null
+          deal_loss_reason?: string | null
+          deal_stage?: string | null
+          deal_start_date?: string | null
+          deal_value?: number | null
+          description?: string | null
           email?: string | null
           email_opt_out?: boolean | null
           fax?: string | null
@@ -409,6 +416,7 @@ export type Database = {
           full_name?: string | null
           id: string
           industry?: string | null
+          is_deal?: boolean | null
           last_call_time?: string | null
           last_name?: string | null
           lead_source?: string | null
@@ -435,12 +443,6 @@ export type Database = {
           twitter?: string | null
           web_page?: string | null
           website?: string | null
-          is_deal?: boolean | null
-          deal_stage?: string | null
-          deal_value?: number | null
-          deal_start_date?: string | null
-          deal_end_date?: string | null
-          deal_loss_reason?: string | null
         }
         Update: {
           activity_time?: string | null
@@ -462,6 +464,12 @@ export type Database = {
           currency?: string | null
           date?: string | null
           date_of_birth?: string | null
+          deal_end_date?: string | null
+          deal_loss_reason?: string | null
+          deal_stage?: string | null
+          deal_start_date?: string | null
+          deal_value?: number | null
+          description?: string | null
           email?: string | null
           email_opt_out?: boolean | null
           fax?: string | null
@@ -470,6 +478,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           industry?: string | null
+          is_deal?: boolean | null
           last_call_time?: string | null
           last_name?: string | null
           lead_source?: string | null
@@ -496,12 +505,6 @@ export type Database = {
           twitter?: string | null
           web_page?: string | null
           website?: string | null
-          is_deal?: boolean | null
-          deal_stage?: string | null
-          deal_value?: number | null
-          deal_start_date?: string | null
-          deal_end_date?: string | null
-          deal_loss_reason?: string | null
         }
         Relationships: [
           {
@@ -522,6 +525,7 @@ export type Database = {
       }
       meta_forms: {
         Row: {
+          assignment_rule: string | null
           created_at: string | null
           form_id: string
           form_name: string
@@ -532,6 +536,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          assignment_rule?: string | null
           created_at?: string | null
           form_id: string
           form_name: string
@@ -542,6 +547,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          assignment_rule?: string | null
           created_at?: string | null
           form_id?: string
           form_name?: string
@@ -552,6 +558,13 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "meta_forms_assignment_rule_fkey"
+            columns: ["assignment_rule"]
+            isOneToOne: false
+            referencedRelation: "assignment_rules"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "meta_forms_meta_config_id_fkey"
             columns: ["meta_config_id"]
@@ -866,6 +879,7 @@ export type Database = {
           device_type: string | null
           email: string
           fcm_token: string | null
+          features: string[] | null
           id: string
           is_available_for_calls: boolean | null
           last_seen: string | null
@@ -890,6 +904,7 @@ export type Database = {
           device_type?: string | null
           email: string
           fcm_token?: string | null
+          features?: string[] | null
           id?: string
           is_available_for_calls?: boolean | null
           last_seen?: string | null
@@ -914,6 +929,7 @@ export type Database = {
           device_type?: string | null
           email?: string
           fcm_token?: string | null
+          features?: string[] | null
           id?: string
           is_available_for_calls?: boolean | null
           last_seen?: string | null
