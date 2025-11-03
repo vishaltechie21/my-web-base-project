@@ -22,7 +22,7 @@ export interface ZohoFilterData {
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'activities'
+  entityType: 'leads' | 'calls' | 'activities' | 'deals'
   userRole: string
   userId: string
   organizationId?: string
@@ -60,9 +60,9 @@ export default function ZohoStyleFilterPanel({
     }
   }, [entityType])
 
-  // Fetch organizations for admin users in leads page
+  // Fetch organizations for admin users in leads, deals, and activities pages
   useEffect(() => {
-    if (userRole === 'administrator' && entityType === 'leads') {
+    if (userRole === 'administrator' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities')) {
       const fetchOrganizations = async () => {
         try {
           const { data, error } = await supabase
@@ -82,9 +82,9 @@ export default function ZohoStyleFilterPanel({
     }
   }, [userRole, entityType])
 
-  // Fetch agents and managers for organization users in leads page
+  // Fetch agents and managers for organization users in leads, deals, and activities pages
   useEffect(() => {
-    if (userRole === 'organization' && entityType === 'leads' && organizationId) {
+    if (userRole === 'organization' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && organizationId) {
       const fetchAgentsAndManagers = async () => {
         try {
           // Fetch managers for this organization
@@ -133,9 +133,9 @@ export default function ZohoStyleFilterPanel({
     }
   }, [userRole, entityType, organizationId])
 
-  // Fetch agents for manager users in leads page
+  // Fetch agents for manager users in leads, deals, and activities pages
   useEffect(() => {
-    if (userRole === 'manager' && entityType === 'leads' && userId) {
+    if (userRole === 'manager' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && userId) {
       const fetchManagerAgents = async () => {
         try {
           // Fetch agents under this manager
@@ -492,6 +492,302 @@ export default function ZohoStyleFilterPanel({
           active: false
         }
       ]
+    } else if (entityType === 'deals') {
+      const baseFilters: FieldFilter[] = [
+        {
+          id: 'full_name',
+          field: 'full_name',
+          label: 'Deal Name',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'email',
+          field: 'email',
+          label: 'Email',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'phone',
+          field: 'phone',
+          label: 'Phone',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'deal_stage',
+          field: 'deal_stage',
+          label: 'Deal Stage',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost'],
+          active: false
+        },
+        {
+          id: 'deal_value',
+          field: 'deal_value',
+          label: 'Deal Value',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'company',
+          field: 'company',
+          label: 'Company',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Date',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+      
+      // Add organization filter for admin users only when organizations are loaded
+      if (userRole === 'administrator' && organizations.length > 0) {
+        const orgFilter: FieldFilter = {
+          id: 'organization_id',
+          field: 'organization_id',
+          label: 'Organization',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: organizations.map(org => org.name),
+          active: false
+        }
+        return [...baseFilters, orgFilter]
+      }
+      
+      // Add Agent and Manager filters for organization users
+      if (userRole === 'organization') {
+        const additionalFilters: FieldFilter[] = []
+        
+        // Add Manager filter if managers are loaded
+        if (managers.length > 0) {
+          const managerFilter: FieldFilter = {
+            id: 'manager_id',
+            field: 'manager_id',
+            label: 'Manager',
+            type: 'multiselect',
+            operator: 'include',
+            value: [],
+            options: managers.map(m => m.name),
+            active: false
+          }
+          additionalFilters.push(managerFilter)
+        }
+        
+        // Add Agent filter if agents are loaded
+        if (agents.length > 0) {
+          const agentFilter: FieldFilter = {
+            id: 'assigned_to',
+            field: 'assigned_to',
+            label: 'Agent',
+            type: 'multiselect',
+            operator: 'include',
+            value: [],
+            options: agents.map(a => a.name),
+            active: false
+          }
+          additionalFilters.push(agentFilter)
+        }
+        
+        if (additionalFilters.length > 0) {
+          return [...baseFilters, ...additionalFilters]
+        }
+      }
+
+      // Add Agent filter for manager users
+      if (userRole === 'manager' && agents.length > 0) {
+        const agentFilter: FieldFilter = {
+          id: 'assigned_to',
+          field: 'assigned_to',
+          label: 'Agent',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.map(a => a.name),
+          active: false
+        }
+        return [...baseFilters, agentFilter]
+      }
+      
+      return baseFilters
+    } else if (entityType === 'activities') {
+      const baseFilters: FieldFilter[] = [
+        {
+          id: 'task_subject',
+          field: 'task_subject',
+          label: 'Task Subject',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'task_type',
+          field: 'task_type',
+          label: 'Task Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['call', 'meeting', 'email'],
+          active: false
+        },
+        {
+          id: 'task_status',
+          field: 'task_status',
+          label: 'Task Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['open', 'closed'],
+          active: false
+        },
+        {
+          id: 'task_priority',
+          field: 'task_priority',
+          label: 'Priority',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['low', 'normal', 'high', 'urgent'],
+          active: false
+        },
+        {
+          id: 'lead_name',
+          field: 'lead_name',
+          label: 'Lead Name',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'creator_name',
+          field: 'creator_name',
+          label: 'Creator',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Created Date',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        },
+        {
+          id: 'due_date_range',
+          field: 'due_date',
+          label: 'Due Date',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        },
+        {
+          id: 'meeting_date_range',
+          field: 'meeting_date',
+          label: 'Meeting Date',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+      
+      // Add organization filter for admin users only when organizations are loaded
+      if (userRole === 'administrator' && organizations.length > 0) {
+        const orgFilter: FieldFilter = {
+          id: 'organization_id',
+          field: 'organization_id',
+          label: 'Organization',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: organizations.map(org => org.name),
+          active: false
+        }
+        return [...baseFilters, orgFilter]
+      }
+      
+      // Add Agent and Manager filters for organization users
+      if (userRole === 'organization') {
+        const additionalFilters: FieldFilter[] = []
+        
+        // Add Manager filter if managers are loaded
+        if (managers.length > 0) {
+          const managerFilter: FieldFilter = {
+            id: 'manager_id',
+            field: 'manager_id',
+            label: 'Manager',
+            type: 'multiselect',
+            operator: 'include',
+            value: [],
+            options: managers.map(m => m.name),
+            active: false
+          }
+          additionalFilters.push(managerFilter)
+        }
+        
+        // Add Agent/Creator filter if agents are loaded
+        if (agents.length > 0) {
+          const agentFilter: FieldFilter = {
+            id: 'agent_id',
+            field: 'agent_id',
+            label: 'Creator/Agent',
+            type: 'multiselect',
+            operator: 'include',
+            value: [],
+            options: agents.map(a => a.name),
+            active: false
+          }
+          additionalFilters.push(agentFilter)
+        }
+        
+        if (additionalFilters.length > 0) {
+          return [...baseFilters, ...additionalFilters]
+        }
+      }
+
+      // Add Agent filter for manager users
+      if (userRole === 'manager' && agents.length > 0) {
+        const agentFilter: FieldFilter = {
+          id: 'agent_id',
+          field: 'agent_id',
+          label: 'Creator/Agent',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.map(a => a.name),
+          active: false
+        }
+        return [...baseFilters, agentFilter]
+      }
+      
+      return baseFilters
     }
     return []
   }
@@ -500,7 +796,7 @@ export default function ZohoStyleFilterPanel({
 
   // Update fieldFilters when organizations are loaded for admin
   useEffect(() => {
-    if (userRole === 'administrator' && entityType === 'leads' && organizations.length > 0) {
+    if (userRole === 'administrator' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && organizations.length > 0) {
       setFieldFilters(getFieldFilters())
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -508,7 +804,7 @@ export default function ZohoStyleFilterPanel({
 
   // Update fieldFilters when agents or managers are loaded for organization users
   useEffect(() => {
-    if (userRole === 'organization' && entityType === 'leads' && (agents.length > 0 || managers.length > 0)) {
+    if (userRole === 'organization' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && (agents.length > 0 || managers.length > 0)) {
       setFieldFilters(getFieldFilters())
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -516,7 +812,7 @@ export default function ZohoStyleFilterPanel({
 
   // Update fieldFilters when agents are loaded for manager users
   useEffect(() => {
-    if (userRole === 'manager' && entityType === 'leads' && agents.length > 0) {
+    if (userRole === 'manager' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && agents.length > 0) {
       setFieldFilters(getFieldFilters())
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -598,6 +894,9 @@ export default function ZohoStyleFilterPanel({
       if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
         return f.active && (f.value.from || f.value.to)
       }
+      if (f.type === 'number') {
+        return f.active && typeof f.value === 'number' && f.value > 0
+      }
       return f.active && f.value
     })
 
@@ -646,8 +945,8 @@ export default function ZohoStyleFilterPanel({
         }
       }
       
-      // Map agent names to IDs for agent filter (leads)
-      if (filter.id === 'assigned_to' && Array.isArray(filter.value) && filter.value.length > 0) {
+      // Map agent names to IDs for agent filter (leads and deals)
+      if ((filter.id === 'assigned_to' || filter.id === 'agent_id') && Array.isArray(filter.value) && filter.value.length > 0) {
         const agentIds: string[] = []
         for (const name of filter.value) {
           if (typeof name === 'string') {
@@ -688,7 +987,7 @@ export default function ZohoStyleFilterPanel({
     setFieldFilters(prev => prev.map(f => ({ 
       ...f, 
       active: false, 
-      value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : '' 
+      value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : f.type === 'number' ? 0 : '' 
     })))
     setSearchTerm('')
     
@@ -709,6 +1008,9 @@ export default function ZohoStyleFilterPanel({
     }
     if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
       return f.active && (f.value.from || f.value.to)
+    }
+    if (f.type === 'number') {
+      return f.active && typeof f.value === 'number' && f.value > 0
     }
     return f.active && f.value
   }).length
@@ -914,11 +1216,14 @@ export default function ZohoStyleFilterPanel({
                     {filter.type === 'number' && (
                       <input
                         type="number"
+                        min="0"
+                        step="0.01"
                         placeholder={`Enter ${filter.label.toLowerCase()}...`}
                         value={typeof filter.value === 'number' ? filter.value : ''}
-                        onChange={(e) =>
-                          updateFieldFilter(filter.id, { value: Number(e.target.value) })
-                        }
+                        onChange={(e) => {
+                          const numValue = e.target.value === '' ? 0 : Number(e.target.value)
+                          updateFieldFilter(filter.id, { value: isNaN(numValue) ? 0 : numValue })
+                        }}
                         className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
                       />
                     )}

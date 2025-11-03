@@ -90,7 +90,8 @@ export default function MissedCalls() {
     if (user?.organization_token && isAuthenticated) {
       loadMissedCalls();
     }
-  }, [filters, callLimit, currentPage, user?.organization_token, isAuthenticated]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, callLimit, currentPage, user?.organization_token, isAuthenticated, zohoFilters]);
 
   const loadMissedCalls = async () => {
     try {
@@ -130,6 +131,58 @@ export default function MissedCalls() {
       // Apply search term
       if (filters.searchTerm) {
         query = query.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%,tata_agent_name.ilike.%${filters.searchTerm}%`);
+      }
+
+      // Apply Zoho filters
+      if (zohoFilters && zohoFilters.fieldFilters) {
+        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+          if (!filter.active) return;
+
+          // Call type filter (multiselect) - only handle include for now
+          if (filter.id === 'call_type' && filter.operator === 'include' && Array.isArray(filter.value) && filter.value.length > 0) {
+            query = query.in('call_type', filter.value);
+          }
+          
+          // Caller number filter (text) - handle both include and exclude
+          else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
+            if (filter.operator === 'exclude') {
+              query = query.not('caller_number', 'ilike', `%${filter.value}%`);
+            } else {
+              query = query.ilike('caller_number', `%${filter.value}%`);
+            }
+          }
+          
+          // Called number filter (text) - handle both include and exclude
+          else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
+            if (filter.operator === 'exclude') {
+              query = query.not('called_number', 'ilike', `%${filter.value}%`);
+            } else {
+              query = query.ilike('called_number', `%${filter.value}%`);
+            }
+          }
+          
+          // Date range filter - handle both include and exclude
+          else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+            if (filter.operator === 'exclude') {
+              // For exclude, we want calls outside the date range
+              if (typeof filter.value.from === 'string' && filter.value.from && typeof filter.value.to === 'string' && filter.value.to) {
+                query = query.or(`call_start_time.lt.${filter.value.from},call_start_time.gt.${filter.value.to}T23:59:59`);
+              } else if (typeof filter.value.from === 'string' && filter.value.from) {
+                query = query.lt('call_start_time', filter.value.from);
+              } else if (typeof filter.value.to === 'string' && filter.value.to) {
+                query = query.gt('call_start_time', filter.value.to + 'T23:59:59');
+              }
+            } else {
+              // For include, use standard date range filtering
+              if (typeof filter.value.from === 'string' && filter.value.from) {
+                query = query.gte('call_start_time', filter.value.from);
+              }
+              if (typeof filter.value.to === 'string' && filter.value.to) {
+                query = query.lte('call_start_time', filter.value.to + 'T23:59:59');
+              }
+            }
+          }
+        });
       }
 
       // Apply pagination

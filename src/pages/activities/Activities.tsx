@@ -5,15 +5,10 @@ import { TaskService } from '../../services/taskService'
 import TaskDetailsModal from '../../components/TaskDetailsModal'
 import CreateTaskModal from '../../components/CreateTaskModal'
 import { useDebounce } from '../../hooks/useDebounce'
+import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
+import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { TaskWithDetails, TaskType, TaskStatus, TaskPriority } from '../../types/timeline'
-
-interface TaskFilters {
-  dateRange: {
-    start: string
-    end: string
-  }
-  priority: 'all' | TaskPriority
-}
+import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
 
 export default function Activities() {
   const { data: user } = useProfile()
@@ -26,15 +21,9 @@ export default function Activities() {
   const [filter, setFilter] = useState<string>('all')
   const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
   const [taskLoading, setTaskLoading] = useState(false)
-  const [showFilters, setShowFilters] = useState(false)
+  const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [searchInput, setSearchInput] = useState('')
-  const [taskFilters, setTaskFilters] = useState<TaskFilters>({
-    dateRange: {
-      start: '',
-      end: ''
-    },
-    priority: 'all'
-  })
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
   // Debounce search input
   const debouncedSearchTerm = useDebounce(searchInput, 300)
@@ -184,7 +173,7 @@ export default function Activities() {
     }
   }
 
-  // Filter tasks based on date range, priority, and search
+  // Filter tasks based on search and Zoho filters
   const filteredTasks = useMemo(() => {
     let result = [...tasks]
 
@@ -201,60 +190,116 @@ export default function Activities() {
       })
     }
 
-    // Filter by priority
-    if (taskFilters.priority !== 'all') {
-      result = result.filter(task => 
-        task.task_metadata.task_priority === taskFilters.priority
-      )
-    }
-
-    // Filter by date range (using created_at)
-    if (taskFilters.dateRange.start) {
-      const startDate = new Date(taskFilters.dateRange.start)
-      startDate.setHours(0, 0, 0, 0)
+    // Apply Zoho-style filters if active
+    if (zohoFilters && zohoFilters.fieldFilters?.length > 0) {
       result = result.filter(task => {
-        const taskDate = new Date(task.created_at)
-        taskDate.setHours(0, 0, 0, 0)
-        return taskDate >= startDate
-      })
-    }
+        let zohoMatch = true
 
-    if (taskFilters.dateRange.end) {
-      const endDate = new Date(taskFilters.dateRange.end)
-      endDate.setHours(23, 59, 59, 999)
-      result = result.filter(task => {
-        const taskDate = new Date(task.created_at)
-        return taskDate <= endDate
+        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+          if (!filter.active) return
+
+          const taskRow = {
+            task_subject: task.task_metadata.task_subject || '',
+            task_type: task.task_metadata.task_type,
+            task_status: task.task_metadata.task_status,
+            task_priority: task.task_metadata.task_priority,
+            lead_name: task.lead_name || '',
+            creator_name: task.creator_name || '',
+            created_at: task.created_at,
+            due_date: task.task_metadata.due_date || '',
+            meeting_date: task.task_metadata.meeting_date || '',
+            organization_id: task.organization_id,
+            agent_id: task.agent_id || '',
+            manager_id: task.agent?.id ? (task.agent as { manager_id?: string }).manager_id || '' : ''
+          }
+
+          let fieldValue = (taskRow as Record<string, unknown>)[filter.field]
+          
+          // Handle organization_id filter - filter.value contains organization IDs (mapped from names)
+          if (filter.field === 'organization_id' && Array.isArray(filter.value)) {
+            fieldValue = task.organization_id
+          }
+          
+          // Handle agent_id filter - filter.value contains agent IDs (mapped from names)
+          if (filter.field === 'agent_id' && Array.isArray(filter.value)) {
+            fieldValue = task.agent_id
+          }
+          
+          // Handle manager_id filter - FilterSlidebar converts this to 'assigned_to' field with agent IDs
+          // So we check for assigned_to field which contains agent IDs
+          if (filter.field === 'assigned_to' && filter.id === 'manager_id' && Array.isArray(filter.value)) {
+            fieldValue = task.agent_id || ''
+          }
+          
+          let filterMatch = false
+
+          // Text filters
+          if (filter.type === 'text' && typeof filter.value === 'string' && filter.value) {
+            filterMatch = Boolean(fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase()))
+          }
+          
+          // Multi-select filters
+          else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+            filterMatch = filter.value.includes(String(fieldValue))
+          }
+          
+          // Date range filters
+          else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+            const fieldDate = fieldValue ? new Date(String(fieldValue)) : null
+            if (!fieldDate || isNaN(fieldDate.getTime())) {
+              filterMatch = false
+            } else {
+              filterMatch = true
+              
+              if (typeof filter.value.from === 'string' && filter.value.from) {
+                const fromDate = new Date(filter.value.from)
+                filterMatch = filterMatch && fieldDate >= fromDate
+              }
+              
+              if (typeof filter.value.to === 'string' && filter.value.to) {
+                const toDate = new Date(filter.value.to)
+                toDate.setHours(23, 59, 59, 999)
+                filterMatch = filterMatch && fieldDate <= toDate
+              }
+            }
+          }
+
+          // Apply include/exclude logic
+          if (filter.operator === 'exclude') {
+            zohoMatch = zohoMatch && !filterMatch
+          } else {
+            zohoMatch = zohoMatch && filterMatch
+          }
+        })
+
+        return zohoMatch
       })
     }
 
     return result
-  }, [tasks, taskFilters, debouncedSearchTerm])
+  }, [tasks, debouncedSearchTerm, zohoFilters])
 
-  const handleFilterChange = (key: keyof TaskFilters, value: TaskFilters[keyof TaskFilters]) => {
-    setTaskFilters(prev => ({
-      ...prev,
-      [key]: value
-    }))
+  // Count active Zoho filters
+  const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
+    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
+        if (f.type === 'multiselect') {
+          return Array.isArray(f.value) && f.value.length > 0
+        }
+        if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          return f.value.from || f.value.to
+        }
+        return f.value
+      }).length
+    : 0
+
+  // Zoho filter handlers
+  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
+    setZohoFilters(filters)
   }
 
-  const clearFilters = () => {
-    setTaskFilters({
-      dateRange: {
-        start: '',
-        end: ''
-      },
-      priority: 'all'
-    })
+  const handleClearZohoFilters = () => {
+    setZohoFilters(null)
   }
-
-  const activeFiltersCount = useMemo(() => {
-    let count = 0
-    if (taskFilters.dateRange.start) count++
-    if (taskFilters.dateRange.end) count++
-    if (taskFilters.priority !== 'all') count++
-    return count
-  }, [taskFilters])
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
@@ -439,122 +484,17 @@ export default function Activities() {
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Filter Sidebar */}
-      {showFilters && (
-        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg bg-white">
-          <div className="h-full flex flex-col">
-            {/* Header */}
-            <div className="p-4 border-b border-neutral-200">
-              <h2 className="text-lg font-bold text-neutral-800 flex items-center mb-3">
-                <i className="fas fa-filter text-primary mr-2"></i>
-                Filter Tasks
-              </h2>
-
-              {/* Search Box */}
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <i className="fas fa-search text-neutral-400 text-sm"></i>
-                </div>
-                <input
-                  type="text"
-                  placeholder="Search filters..."
-                  className="w-full pl-9 pr-4 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
-                />
-              </div>
-            </div>
-
-            {/* Scrollable Filter Content */}
-            <div className="flex-1 overflow-y-auto p-4">
-              {/* Date Range Filter */}
-              <div className="mb-6">
-                <label className="flex items-center mb-3 pb-2 border-b border-neutral-200 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={taskFilters.dateRange.start !== '' || taskFilters.dateRange.end !== ''}
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        // When checked, show inputs with today's date as default
-                        const today = new Date().toISOString().split('T')[0]
-                        handleFilterChange('dateRange', { start: today, end: '' })
-                      } else {
-                        handleFilterChange('dateRange', { start: '', end: '' })
-                      }
-                    }}
-                    className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
-                  />
-                  <span className="ml-3 text-sm font-medium text-neutral-700">Date Range</span>
-                </label>
-                {(taskFilters.dateRange.start !== '' || taskFilters.dateRange.end !== '') && (
-                  <div className="mt-3 space-y-2">
-                    <div>
-                      <label className="block text-xs text-neutral-600 mb-1">Start Date</label>
-                      <input
-                        type="date"
-                        value={taskFilters.dateRange.start}
-                        onChange={(e) => handleFilterChange('dateRange', { ...taskFilters.dateRange, start: e.target.value })}
-                        className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-neutral-600 mb-1">End Date</label>
-                      <input
-                        type="date"
-                        value={taskFilters.dateRange.end}
-                        onChange={(e) => handleFilterChange('dateRange', { ...taskFilters.dateRange, end: e.target.value })}
-                        className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Priority Filter */}
-              <div>
-                <label className="flex items-center mb-3 pb-2 border-b border-neutral-200 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={taskFilters.priority !== 'all'}
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        // When checked, set default to 'normal'
-                        handleFilterChange('priority', 'normal')
-                      } else {
-                        handleFilterChange('priority', 'all')
-                      }
-                    }}
-                    className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
-                  />
-                  <span className="ml-3 text-sm font-medium text-neutral-700">Priority</span>
-                </label>
-                {taskFilters.priority !== 'all' && (
-                  <div className="mt-3">
-                    <select
-                      value={taskFilters.priority}
-                      onChange={(e) => handleFilterChange('priority', e.target.value as 'all' | TaskPriority)}
-                      className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                    >
-                      <option value="low">Low</option>
-                      <option value="normal">Normal</option>
-                      <option value="high">High</option>
-                      <option value="urgent">Urgent</option>
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              {/* Clear Filters Button */}
-              {activeFiltersCount > 0 && (
-                <div className="mt-6 pt-4 border-t border-neutral-200">
-                  <button
-                    onClick={clearFilters}
-                    className="w-full px-4 py-2 text-sm font-medium text-primary border border-primary rounded-lg hover:bg-primary/10 transition-colors"
-                  >
-                    <i className="fas fa-times-circle mr-2"></i>
-                    Clear All Filters
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+      {showZohoFilters && (
+        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5">
+          <ZohoStyleFilterPanel
+            entityType="activities"
+            userRole={user?.role || 'agent'}
+            userId={user?.id || ''}
+            organizationId={user?.organization_id || undefined}
+            onApplyFilters={handleApplyZohoFilters}
+            onClearFilters={handleClearZohoFilters}
+            activeFilterCount={activeZohoFiltersCount}
+          />
         </div>
       )}
 
@@ -588,6 +528,13 @@ export default function Activities() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
+                  {/* Active Filters Indicator */}
+                  <ActiveFiltersIndicator
+                    filterCount={activeZohoFiltersCount}
+                    onClear={() => handleClearZohoFilters()}
+                    onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
+                    filtersVisible={showZohoFilters}
+                  />
                   {/* Search Bar */}
                   <div className="relative flex-1 max-w-md">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -611,20 +558,20 @@ export default function Activities() {
                   </div>
                   
                   <button
-                    onClick={() => setShowFilters(!showFilters)}
+                    onClick={() => setShowZohoFilters(!showZohoFilters)}
                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                      showFilters
+                      showZohoFilters
                         ? 'bg-primary text-white shadow-lg'
                         : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
                     }`}
                   >
-                    <i className={`fas fa-filter mr-2 ${showFilters ? 'text-white' : 'text-primary'}`}></i>
-                    {showFilters ? 'Hide' : 'Show'} Filters
-                    {activeFiltersCount > 0 && (
+                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
+                    {showZohoFilters ? 'Hide' : 'Show'} Filters
+                    {activeZohoFiltersCount > 0 && (
                       <span className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${
-                        showFilters ? 'bg-white text-primary' : 'bg-primary text-white'
+                        showZohoFilters ? 'bg-white text-primary' : 'bg-primary text-white'
                       }`}>
-                        {activeFiltersCount}
+                        {activeZohoFiltersCount}
                       </span>
                     )}
                   </button>
@@ -668,7 +615,7 @@ export default function Activities() {
                   <p className="text-neutral-600">
                     {tasks.length === 0
                       ? 'Tasks will appear here once they are created.'
-                      : debouncedSearchTerm.trim() || activeFiltersCount > 0
+                      : debouncedSearchTerm.trim() || activeZohoFiltersCount > 0
                         ? 'No tasks match your search or filter criteria. Try adjusting your search terms or filters.'
                         : filter === 'all' 
                           ? 'Tasks will appear here once they are created.' 
