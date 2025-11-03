@@ -10,7 +10,7 @@ import express from 'express';
 import cors from 'cors';
 import { exec } from 'child_process';
 import http from 'http';
-import { Server as SocketIOServer } from 'socket.io';
+import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import { KeepAliveService } from './src/services/keepAliveService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
@@ -714,7 +714,7 @@ facebookLeads.setSocketIO(io);
           
           if (status.forms.length > 0) {
             console.log('📋 Active Forms:');
-            status.forms.forEach((form: any, index: number) => {
+            status.forms.forEach((form: { id: string; name: string; platform?: string }, index: number) => {
               console.log(`   ${index + 1}. ${form.name} (${form.platform}) - ID: ${form.id}`);
             });
           }
@@ -731,7 +731,7 @@ facebookLeads.setSocketIO(io);
 })();
 
 // Socket.IO connection handling
-io.on('connection', async (socket: any) => {
+io.on('connection', async (socket: Socket) => {
   console.log(`\n${'='.repeat(80)}`);
   console.log(`🔌 NEW CLIENT CONNECTED`);
   console.log(`${'='.repeat(80)}`);
@@ -769,7 +769,7 @@ io.on('connection', async (socket: any) => {
   
   if (leadsStatus.forms.length > 0) {
     console.log(`\n📋 ACTIVE META FORMS:`);
-    leadsStatus.forms.forEach((form: any, index: number) => {
+    leadsStatus.forms.forEach((form: { id: string; name: string; platform?: string }, index: number) => {
       console.log(`   ${index + 1}. ${form.name} (${form.platform})`);
       console.log(`      Form ID: ${form.id}`);
     });
