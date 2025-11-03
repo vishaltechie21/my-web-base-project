@@ -748,6 +748,10 @@ export default function Leads() {
         return 'bg-warning-light text-warning-dark border-warning-light'
       case 'Not Contacted':
         return 'bg-neutral-50 text-neutral-700 border-neutral-200'
+      case 'Unqualified':
+        return 'bg-error-light text-error-dark border-error-light'
+      case 'Junk Lead':
+        return 'bg-error-light text-error-dark border-error-light'
       default:
         return 'bg-error-light text-error-dark border-error-light'
     }
@@ -763,6 +767,10 @@ export default function Leads() {
         return 'fa-clock'
       case 'Not Contacted':
         return 'fa-user-clock'
+      case 'Unqualified':
+        return 'fa-times-circle'
+      case 'Junk Lead':
+        return 'fa-ban'
       default:
         return 'fa-exclamation-triangle'
     }
@@ -933,7 +941,7 @@ export default function Leads() {
 
             {/* Stats Cards - Show for all roles except administrators */}
             {profile?.role !== 'administrator' && (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
                 <div 
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -958,25 +966,6 @@ export default function Leads() {
                 </div>
 
                 <div 
-                  onClick={() => setStatusFilter('Qualified')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Qualified' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-check-circle text-success text-lg"></i>
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">Qualified</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Qualified').length}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div 
                   onClick={() => setStatusFilter('Contacted')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
                     statusFilter === 'Contacted' 
@@ -996,9 +985,9 @@ export default function Leads() {
                 </div>
 
                 <div 
-                  onClick={() => setStatusFilter('Not Contacted')}
+                  onClick={() => setStatusFilter('Attempted to Contact')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Not Contacted' 
+                    statusFilter === 'Attempted to Contact' 
                       ? 'border-2 border-primary bg-primary-50' 
                       : 'border hover:border-primary'
                   }`}
@@ -1008,8 +997,65 @@ export default function Leads() {
                       <i className="fas fa-clock text-warning text-lg"></i>
                     </div>
                     <div>
+                      <p className="text-xs font-medium text-neutral-600">Attempted to Contact</p>
+                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Attempted to Contact').length}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div 
+                  onClick={() => setStatusFilter('Not Contacted')}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Not Contacted' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
+                >
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-user-clock text-neutral-600 text-lg"></i>
+                    </div>
+                    <div>
                       <p className="text-xs font-medium text-neutral-600">Not Contacted</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Not Contacted' || r.status === 'Attempted to Contact').length}</p>
+                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Not Contacted').length}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div 
+                  onClick={() => setStatusFilter('Unqualified')}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Unqualified' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
+                >
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-error-light rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-times-circle text-error text-lg"></i>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-neutral-600">Unqualified</p>
+                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Unqualified').length}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div 
+                  onClick={() => setStatusFilter('Junk Lead')}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Junk Lead' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
+                >
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-error-light rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-ban text-error text-lg"></i>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-neutral-600">Junk Lead</p>
+                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Junk Lead').length}</p>
                     </div>
                   </div>
                 </div>
