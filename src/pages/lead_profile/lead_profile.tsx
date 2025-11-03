@@ -194,6 +194,7 @@ export default function LeadProfile() {
         }
     }
 
+
     const handleTaskClick = (task: TaskWithDetails) => {
         navigate(`/activities/${task.id}`)
     }
@@ -1055,10 +1056,114 @@ export default function LeadProfile() {
                                             return;
                                         }
                                         
+                                        // Define status progression order (forward-only flow)
+                                        const statusOrder: Record<string, number> = {
+                                            'Not Contacted': 0,
+                                            'Attempted to Contact': 1,
+                                            'Contacted': 2,
+                                            'Unqualified': 3,
+                                            'Junk Lead': 3,
+                                            'Lost Lead': 3
+                                        };
+                                        
+                                        const currentStatusOrder = statusOrder[oldStatus || 'Not Contacted'] || 0;
+                                        const newStatusOrder = statusOrder[newStatus] || 0;
+                                        
+                                        // Prevent backward status changes - only allow forward progression
+                                        if (newStatusOrder < currentStatusOrder) {
+                                            await Swal.fire({
+                                                title: 'Cannot Change Status',
+                                                html: `
+                                                    <div class="text-left">
+                                                        <p class="mb-4 text-sm text-neutral-600">
+                                                            Status cannot be changed backward. Once a lead moves forward in the status progression, it cannot return to a previous status.
+                                                        </p>
+                                                        <p class="text-sm text-neutral-700">
+                                                            Current status: <strong class="text-neutral-900">${oldStatus || 'Not Contacted'}</strong>
+                                                        </p>
+                                                        <p class="text-sm text-neutral-700">
+                                                            Attempted status: <strong class="text-neutral-900">${newStatus}</strong>
+                                                        </p>
+                                                    </div>
+                                                `,
+                                                icon: 'warning',
+                                                confirmButtonText: 'OK',
+                                                confirmButtonColor: '#6366f1',
+                                                customClass: {
+                                                    popup: 'rounded-lg shadow-2xl border-0',
+                                                    title: 'text-2xl font-semibold text-neutral-800 px-6 pt-6 pb-4',
+                                                    htmlContainer: 'px-6 pb-4',
+                                                    confirmButton: 'px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200',
+                                                    actions: 'px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-lg flex gap-3 justify-end'
+                                                }
+                                            });
+                                            // Reset the dropdown to current status
+                                            e.target.value = oldStatus || 'Not Contacted';
+                                            return;
+                                        }
+                                        
+                                        // Show popup to ask for description
+                                        const { value: description } = await Swal.fire({
+                                            title: 'Status Changed',
+                                            html: `
+                                                <div class="text-left">
+                                                    <p class="mb-4 text-sm text-neutral-600">Status changed from <strong class="text-neutral-900">${oldStatus || 'Not Contacted'}</strong> to <strong class="text-neutral-900">${newStatus}</strong></p>
+                                                    <label class="block text-sm font-medium text-neutral-700 mb-2">Please provide a description for this status change:</label>
+                                                    <textarea 
+                                                        id="status-description" 
+                                                        class="w-full p-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary text-sm text-neutral-900 placeholder-neutral-400 resize-none" 
+                                                        rows="4" 
+                                                        placeholder="Enter description..."
+                                                    ></textarea>
+                                                </div>
+                                            `,
+                                            showCancelButton: true,
+                                            confirmButtonText: 'Save',
+                                            cancelButtonText: 'Cancel',
+                                            confirmButtonColor: '#6366f1',
+                                            cancelButtonColor: '#6b7280',
+                                            focusConfirm: false,
+                                            width: '32rem',
+                                            padding: '0',
+                                            preConfirm: () => {
+                                                const textarea = document.getElementById('status-description') as HTMLTextAreaElement;
+                                                return textarea?.value || '';
+                                            },
+                                            customClass: {
+                                                popup: 'rounded-lg shadow-2xl border-0',
+                                                title: 'text-2xl font-semibold text-neutral-800 px-6 pt-6 pb-4',
+                                                htmlContainer: 'px-6 pb-4',
+                                                confirmButton: 'px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200',
+                                                cancelButton: 'px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200',
+                                                actions: 'px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-lg flex gap-3 justify-end'
+                                            },
+                                            didOpen: () => {
+                                                // Focus the textarea
+                                                setTimeout(() => {
+                                                    const textarea = document.getElementById('status-description') as HTMLTextAreaElement;
+                                                    if (textarea) {
+                                                        textarea.focus();
+                                                    }
+                                                }, 100);
+                                            }
+                                        });
+
+                                        // If user cancelled, don't update status
+                                        if (description === undefined) {
+                                            return;
+                                        }
+
                                         try {
+                                            const oldDescription = lead.description || '';
+                                            const newDescription = description || '';
+
+                                            // Update lead with new status and description
                                             const { error } = await supabase
                                                 .from('leads')
-                                                .update({ status: newStatus })
+                                                .update({ 
+                                                    status: newStatus,
+                                                    description: newDescription // Always update with new description (can be empty)
+                                                })
                                                 .eq('id', lead.id);
 
                                             if (error) throw error;
@@ -1067,19 +1172,27 @@ export default function LeadProfile() {
                                             const oldData = { ...lead };
                                             
                                             // Update local state
-                                            const updatedLead = { ...lead, status: newStatus };
+                                            const updatedLead = { 
+                                                ...lead, 
+                                                status: newStatus,
+                                                description: newDescription
+                                            };
                                             setLead(updatedLead);
 
-                                            // Create timeline event for status change
+                                            // Create timeline event for status change with description
+                                            // This will include old_description and new_description in metadata
+                                            const oldDataForTimeline = { ...oldData, description: oldDescription };
+                                            const newDataForTimeline = { ...updatedLead, description: newDescription };
+                                            
                                             await createLeadUpdateTimelineEvent(
                                                 lead.id,
-                                                oldData,
-                                                updatedLead
+                                                oldDataForTimeline,
+                                                newDataForTimeline
                                             );
 
                                             await Swal.fire({
                                                 title: 'Success!',
-                                                text: 'Lead status updated successfully',
+                                                text: 'Status and description updated successfully',
                                                 icon: 'success',
                                                 timer: 2000,
                                                 showConfirmButton: false
@@ -1101,12 +1214,42 @@ export default function LeadProfile() {
                                         backgroundSize: '1.2em 1.2em'
                                     }}
                                 >
-                                    <option value="Not Contacted">Not Contacted</option>
-                                    <option value="Attempted to Contact">Attempted to Contact</option>
-                                    <option value="Contacted">Contacted</option>
-                                    <option value="Unqualified">Unqualified</option>
-                                    <option value="Junk Lead">Junk Lead</option>
-                                    <option value="Lost Lead">Lost Lead</option>
+                                    {(() => {
+                                        // Define status progression order
+                                        const statusOrder: Record<string, number> = {
+                                            'Not Contacted': 0,
+                                            'Attempted to Contact': 1,
+                                            'Contacted': 2,
+                                            'Unqualified': 3,
+                                            'Junk Lead': 3,
+                                            'Lost Lead': 3
+                                        };
+                                        
+                                        const currentStatusOrder = statusOrder[lead.status || 'Not Contacted'] || 0;
+                                        const statusOptions = [
+                                            'Not Contacted',
+                                            'Attempted to Contact',
+                                            'Contacted',
+                                            'Unqualified',
+                                            'Junk Lead',
+                                            'Lost Lead'
+                                        ];
+                                        
+                                        return statusOptions.map(status => {
+                                            const statusOrderValue = statusOrder[status] || 0;
+                                            const isDisabled = statusOrderValue < currentStatusOrder;
+                                            
+                                            return (
+                                                <option 
+                                                    key={status} 
+                                                    value={status}
+                                                    disabled={isDisabled}
+                                                >
+                                                    {status}
+                                                </option>
+                                            );
+                                        });
+                                    })()}
                                 </select>
                                 <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
                                     <i className={`fas ${getStatusIcon(lead.status)} text-sm`}></i>

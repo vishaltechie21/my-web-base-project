@@ -236,7 +236,8 @@ function detectChangedFields(
     status: 'Lead Details',
     priority: 'Lead Details',
     currency: 'Lead Details',
-    private: 'Lead Details'
+    private: 'Lead Details',
+    description: 'Other'
   }
   
   // Check each field
