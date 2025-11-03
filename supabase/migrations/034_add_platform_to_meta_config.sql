@@ -1,74 +1,53 @@
--- Add platform column to meta_webhook_config and meta_forms tables
--- This allows tracking which platform (Facebook/Instagram) each config/form is for
+-- Add task status support to timeline_events table
+-- This migration extends the existing timeline_events table to support task management
 -- Following cursor rules: rls: false, triggers_allowed: false, rpc_allowed: false, db_functions_allowed: false
 
--- ============================================================================
--- PART 1: Add platform column to meta_webhook_config table
--- ============================================================================
-
--- Add platform column
-ALTER TABLE meta_webhook_config
-ADD COLUMN IF NOT EXISTS platform text DEFAULT 'facebook';
-
--- Add constraint to ensure platform is valid (only if it doesn't exist)
-DO $$ 
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'meta_webhook_config_check_platform') THEN
-    ALTER TABLE meta_webhook_config 
-    ADD CONSTRAINT meta_webhook_config_check_platform 
-    CHECK (platform IN ('facebook', 'instagram'));
-  END IF;
-END $$;
-
--- Add comment
-COMMENT ON COLUMN meta_webhook_config.platform IS 'Platform: facebook or instagram';
-
--- ============================================================================
--- PART 2: Add platform column to meta_forms table (CRITICAL FOR DYNAMIC FORMS)
--- ============================================================================
-
--- Add platform column to meta_forms
-ALTER TABLE meta_forms
-ADD COLUMN IF NOT EXISTS platform text NOT NULL DEFAULT 'facebook';
-
--- Add constraint to ensure platform is valid (only if it doesn't exist)
-DO $$ 
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'meta_forms_check_platform') THEN
-    ALTER TABLE meta_forms 
-    ADD CONSTRAINT meta_forms_check_platform 
-    CHECK (platform IN ('facebook', 'instagram'));
-  END IF;
-END $$;
-
--- Add index for performance
-CREATE INDEX IF NOT EXISTS idx_meta_forms_platform ON meta_forms(platform);
-
--- Add comment
-COMMENT ON COLUMN meta_forms.platform IS 'Platform: facebook or instagram';
-
--- ============================================================================
--- PART 3: Update unique constraint to allow same form on different platforms
--- ============================================================================
-
--- Drop old constraint (organization_id, form_id)
+-- Create task_status enum type
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'meta_forms_organization_id_form_id_key') THEN
-    ALTER TABLE meta_forms DROP CONSTRAINT meta_forms_organization_id_form_id_key;
-  END IF;
-END $$;
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'task_status') THEN
+        CREATE TYPE public.task_status AS ENUM ('open', 'closed');
+    END IF;
+END$$;
 
--- Add new constraint (organization_id, form_id, platform)
+-- Create task_type enum for the three task types
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'meta_forms_org_form_platform_unique') THEN
-    ALTER TABLE meta_forms ADD CONSTRAINT meta_forms_org_form_platform_unique 
-    UNIQUE (organization_id, form_id, platform);
-  END IF;
-END $$;
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'task_type') THEN
+        CREATE TYPE public.task_type AS ENUM ('call', 'meeting', 'email');
+    END IF;
+END$$;
 
--- Add helpful comment
-COMMENT ON CONSTRAINT meta_forms_org_form_platform_unique ON meta_forms 
-IS 'Allows same form on different platforms (Facebook + Instagram)';
+-- Add B-tree index on metadata for task_status for better performance when filtering tasks
+CREATE INDEX IF NOT EXISTS idx_timeline_events_task_status 
+ON timeline_events USING BTREE ((metadata->>'task_status'))
+WHERE event_type = 'task';
 
+-- Add B-tree index on metadata for task_type for better performance when filtering by task type
+CREATE INDEX IF NOT EXISTS idx_timeline_events_task_type 
+ON timeline_events USING BTREE ((metadata->>'task_type'))
+WHERE event_type = 'task';
+
+-- Add composite index for efficient task queries
+CREATE INDEX IF NOT EXISTS idx_timeline_events_tasks_composite 
+ON timeline_events (lead_id, event_type, (metadata->>'task_status'), (metadata->>'task_type'))
+WHERE event_type = 'task';
+
+-- Add index for organization-level task queries
+CREATE INDEX IF NOT EXISTS idx_timeline_events_org_tasks 
+ON timeline_events (organization_id, event_type, (metadata->>'task_status'))
+WHERE event_type = 'task';
+
+-- Add GIN index on metadata JSONB column for general JSONB queries (optional but recommended)
+CREATE INDEX IF NOT EXISTS idx_timeline_events_metadata_gin 
+ON timeline_events USING GIN (metadata)
+WHERE event_type = 'task';
+
+-- Add comments for documentation
+COMMENT ON TYPE public.task_status IS 'Status of tasks: open (active), closed (completed)';
+COMMENT ON TYPE public.task_type IS 'Type of tasks: call, meeting, email';
+COMMENT ON INDEX idx_timeline_events_task_status IS 'B-tree index for filtering tasks by status using metadata';
+COMMENT ON INDEX idx_timeline_events_task_type IS 'B-tree index for filtering tasks by type using metadata';
+COMMENT ON INDEX idx_timeline_events_tasks_composite IS 'Composite index for efficient task queries by lead, status, and type';
+COMMENT ON INDEX idx_timeline_events_org_tasks IS 'Index for organization-level task queries';
+COMMENT ON INDEX idx_timeline_events_metadata_gin IS 'GIN index for general JSONB queries on task metadata';
