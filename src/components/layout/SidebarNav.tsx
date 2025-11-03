@@ -62,6 +62,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const showManagerOrgSection = profile?.role === 'manager'
   const isOrgLevel = profile?.role === 'organization'
   const isAgentLevel = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'organization'
+=======
+  
+  // Feature-based access
+  const hasLeadsFeature = hasFeature('leads')
+  const hasDealsFeature = hasFeature('deals')
+  const hasCallingFeature = hasFeature('calling')
+  const hasTasksFeature = hasFeature('tasks')
+  const hasIntegrationsFeature = hasFeature('integrations')
+  const hasAssignmentRulesFeature = hasFeature('assignment_rules')
+  const hasTeamManagementFeature = hasFeature('team_management')
+>>>>>>> 6a0892883da0e2347359877e580d04baa6efa515
   
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {

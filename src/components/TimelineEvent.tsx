@@ -6,8 +6,8 @@ import { useProfile } from '../hooks/useProfile'
 interface TimelineEventProps {
   event: TimelineEventType
   className?: string
-  onNoteAdded?: (eventId: string, note: any) => void
-  onNoteUpdated?: (noteId: string, updatedNote: any) => void
+  onNoteAdded?: (eventId: string, note: Partial<TimelineNote>) => void
+  onNoteUpdated?: (noteId: string, updatedNote: Partial<TimelineNote>) => void
   showAbsoluteTime?: boolean
 }
 
@@ -21,7 +21,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   const [isUpdatingNote, setIsUpdatingNote] = useState(false)
 
   // Check if current user can edit a note (only the author can edit)
-  const canEditNote = (note: any) => {
+  const canEditNote = (note: TimelineNote) => {
     if (!currentUser) return false
     
     // Check if current user is the author of the note
@@ -228,7 +228,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     }
   }
 
-  const handleEditNote = (note: any) => {
+  const handleEditNote = (note: TimelineNote) => {
     // Security check: Only allow the note author to edit
     if (!canEditNote(note)) {
       alert('You can only edit your own notes.')

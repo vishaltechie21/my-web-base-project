@@ -6,15 +6,19 @@
 import React, { useState, useEffect } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 
-interface FieldFilter {
+export interface FieldFilter {
   id: string
   field: string
   label: string
   type: 'text' | 'select' | 'multiselect' | 'date' | 'daterange' | 'number'
   operator: 'include' | 'exclude'
-  value: any
+  value: string | string[] | number | { from?: string; to?: string } | null
   options?: string[]
   active: boolean
+}
+
+export interface ZohoFilterData {
+  fieldFilters: FieldFilter[]
 }
 
 interface ZohoStyleFilterPanelProps {
@@ -22,7 +26,7 @@ interface ZohoStyleFilterPanelProps {
   userRole: string
   userId: string
   organizationId?: string
-  onApplyFilters: (filters: any) => void
+  onApplyFilters: (filters: ZohoFilterData) => void
   onClearFilters: () => void
   activeFilterCount?: number
 }
@@ -41,6 +45,7 @@ export default function ZohoStyleFilterPanel({
   const [agents, setAgents] = useState<Array<{ id: string, name: string, manager_id: string, manager_name: string }>>([])
   const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
   const [subsources, setSubsources] = useState<string[]>([])
+  const [formNames, setFormNames] = useState<string[]>([])
 
   // Load saved filters on mount
   useEffect(() => {
@@ -179,7 +184,7 @@ export default function ZohoStyleFilterPanel({
 
           // Extract unique agent IDs
           const uniqueAgentIds = Array.from(
-            new Set((callLogsData || []).map((call: any) => call.agent_id).filter(Boolean))
+            new Set((callLogsData || []).map((call: { agent_id: string | null }) => call.agent_id).filter(Boolean))
           ) as string[]
 
           if (uniqueAgentIds.length === 0) {
@@ -248,6 +253,35 @@ export default function ZohoStyleFilterPanel({
     }
   }, [entityType])
 
+  // Fetch form names for leads page
+  useEffect(() => {
+    if (entityType === 'leads') {
+      const fetchFormNames = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('leads')
+            .select('form_name')
+            .not('form_name', 'is', null)
+            .not('form_name', 'eq', '')
+
+          if (!error && data) {
+            // Extract unique form names and sort them
+            const uniqueFormNames = Array.from(
+              new Set(data.map(item => item.form_name).filter(Boolean))
+            ).sort()
+            setFormNames(uniqueFormNames)
+          } else {
+            setFormNames([])
+          }
+        } catch (error) {
+          console.error('Error fetching form names:', error)
+          setFormNames([])
+        }
+      }
+      fetchFormNames()
+    }
+  }, [entityType])
+
   // Field-based filters - relevant to each page
   const getFieldFilters = (): FieldFilter[] => {
     if (entityType === 'leads') {
@@ -306,6 +340,16 @@ export default function ZohoStyleFilterPanel({
           type: 'text',
           operator: 'include',
           value: '',
+          active: false
+        },
+        {
+          id: 'form_name',
+          field: 'form_name',
+          label: 'Form Name',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: formNames.length > 0 ? formNames : [],
           active: false
         },
         {
@@ -478,13 +522,13 @@ export default function ZohoStyleFilterPanel({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, userRole, entityType])
 
-  // Update fieldFilters when subsources are loaded
+  // Update fieldFilters when subsources or formNames are loaded
   useEffect(() => {
-    if (entityType === 'leads' && subsources.length > 0) {
+    if (entityType === 'leads' && (subsources.length > 0 || formNames.length > 0)) {
       setFieldFilters(getFieldFilters())
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subsources, entityType])
+  }, [subsources, formNames, entityType])
 
   // Update fieldFilters when agents are loaded for calls
   useEffect(() => {
@@ -551,8 +595,8 @@ export default function ZohoStyleFilterPanel({
       if (f.type === 'multiselect') {
         return f.active && Array.isArray(f.value) && f.value.length > 0
       }
-      if (f.type === 'daterange') {
-        return f.active && f.value && (f.value.from || f.value.to)
+      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+        return f.active && (f.value.from || f.value.to)
       }
       return f.active && f.value
     })
@@ -561,12 +605,15 @@ export default function ZohoStyleFilterPanel({
     const filtersWithIds = activeFieldFilters.map(filter => {
       if (filter.id === 'organization_id' && Array.isArray(filter.value) && filter.value.length > 0) {
         // Map organization names to IDs
-        const orgIds = filter.value
-          .map(name => {
+        const orgIds: string[] = []
+        for (const name of filter.value) {
+          if (typeof name === 'string') {
             const org = organizations.find(o => o.name === name)
-            return org?.id
-          })
-          .filter(Boolean)
+            if (org?.id) {
+              orgIds.push(org.id)
+            }
+          }
+        }
         
         return {
           ...filter,
@@ -577,12 +624,15 @@ export default function ZohoStyleFilterPanel({
       // Map manager names to agent IDs for manager filter
       if (filter.id === 'manager_id' && Array.isArray(filter.value) && filter.value.length > 0) {
         // Get all agents under the selected managers
-        const selectedManagerIds = filter.value
-          .map(name => {
+        const selectedManagerIds: string[] = []
+        for (const name of filter.value) {
+          if (typeof name === 'string') {
             const manager = managers.find(m => m.name === name)
-            return manager?.id
-          })
-          .filter(Boolean) as string[]
+            if (manager?.id) {
+              selectedManagerIds.push(manager.id)
+            }
+          }
+        }
         
         // Get all agent IDs under these managers
         const agentIds = agents
@@ -598,12 +648,15 @@ export default function ZohoStyleFilterPanel({
       
       // Map agent names to IDs for agent filter (leads)
       if (filter.id === 'assigned_to' && Array.isArray(filter.value) && filter.value.length > 0) {
-        const agentIds = filter.value
-          .map(name => {
+        const agentIds: string[] = []
+        for (const name of filter.value) {
+          if (typeof name === 'string') {
             const agent = agents.find(a => a.name === name)
-            return agent?.id
-          })
-          .filter(Boolean)
+            if (agent?.id) {
+              agentIds.push(agent.id)
+            }
+          }
+        }
         
         return {
           ...filter,
@@ -654,8 +707,8 @@ export default function ZohoStyleFilterPanel({
     if (f.type === 'multiselect') {
       return f.active && Array.isArray(f.value) && f.value.length > 0
     }
-    if (f.type === 'daterange') {
-      return f.active && f.value && (f.value.from || f.value.to)
+    if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+      return f.active && (f.value.from || f.value.to)
     }
     return f.active && f.value
   }).length
@@ -754,7 +807,7 @@ export default function ZohoStyleFilterPanel({
                       <input
                         type="text"
                         placeholder={`Enter ${filter.label.toLowerCase()}...`}
-                        value={filter.value}
+                        value={typeof filter.value === 'string' ? filter.value : ''}
                         onChange={(e) =>
                           updateFieldFilter(filter.id, { value: e.target.value })
                         }
@@ -801,7 +854,7 @@ export default function ZohoStyleFilterPanel({
                     {filter.type === 'date' && (
                       <input
                         type="date"
-                        value={filter.value}
+                        value={typeof filter.value === 'string' ? filter.value : ''}
                         onChange={(e) =>
                           updateFieldFilter(filter.id, { value: e.target.value })
                         }
@@ -817,12 +870,12 @@ export default function ZohoStyleFilterPanel({
                             <label className="block text-xs font-medium text-neutral-600 mb-1">From Date</label>
                             <input
                               type="date"
-                              value={filter.value?.from || ''}
+                              value={typeof filter.value === 'object' && filter.value !== null && 'from' in filter.value ? filter.value.from || '' : ''}
                               onChange={(e) =>
                                 updateFieldFilter(filter.id, { 
                                   value: { 
-                                    ...filter.value, 
-                                    from: e.target.value 
+                                    from: e.target.value,
+                                    to: typeof filter.value === 'object' && filter.value !== null && 'to' in filter.value ? filter.value.to : ''
                                   } 
                                 })
                               }
@@ -833,11 +886,11 @@ export default function ZohoStyleFilterPanel({
                             <label className="block text-xs font-medium text-neutral-600 mb-1">To Date</label>
                             <input
                               type="date"
-                              value={filter.value?.to || ''}
+                              value={typeof filter.value === 'object' && filter.value !== null && 'to' in filter.value ? filter.value.to || '' : ''}
                               onChange={(e) =>
                                 updateFieldFilter(filter.id, { 
                                   value: { 
-                                    ...filter.value, 
+                                    from: typeof filter.value === 'object' && filter.value !== null && 'from' in filter.value ? filter.value.from : '',
                                     to: e.target.value 
                                   } 
                                 })
@@ -846,7 +899,7 @@ export default function ZohoStyleFilterPanel({
                             />
                           </div>
                         </div>
-                        {filter.value?.from && filter.value?.to && (
+                        {typeof filter.value === 'object' && filter.value !== null && 'from' in filter.value && 'to' in filter.value && filter.value.from && filter.value.to && (
                           <div className="mt-2 pt-2 border-t border-neutral-200">
                             <p className="text-xs text-neutral-600">
                               <i className="fas fa-calendar-alt mr-1 text-primary"></i>
@@ -862,7 +915,7 @@ export default function ZohoStyleFilterPanel({
                       <input
                         type="number"
                         placeholder={`Enter ${filter.label.toLowerCase()}...`}
-                        value={filter.value}
+                        value={typeof filter.value === 'number' ? filter.value : ''}
                         onChange={(e) =>
                           updateFieldFilter(filter.id, { value: Number(e.target.value) })
                         }
