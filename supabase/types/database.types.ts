@@ -340,10 +340,12 @@ export type Database = {
           currency: string | null
           date: string | null
           date_of_birth: string | null
+          description: string | null
           email: string | null
           email_opt_out: boolean | null
           fax: string | null
           first_name: string | null
+          form_name: string | null
           full_name: string | null
           id: string
           industry: string | null
@@ -400,10 +402,12 @@ export type Database = {
           currency?: string | null
           date?: string | null
           date_of_birth?: string | null
+          description?: string | null
           email?: string | null
           email_opt_out?: boolean | null
           fax?: string | null
           first_name?: string | null
+          form_name?: string | null
           full_name?: string | null
           id: string
           industry?: string | null
