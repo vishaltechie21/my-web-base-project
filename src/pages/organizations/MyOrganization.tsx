@@ -986,7 +986,7 @@ export default function MyOrganization() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mb-8">
         <StatCard 
           title="Managers" 
           value={managers.length.toString()} 
@@ -996,12 +996,6 @@ export default function MyOrganization() {
           title="Total Agents" 
           value={totalAgents.toString()} 
           icon="fas fa-users"
-        />
-        <StatCard 
-          title="Created" 
-          value={createdDate} 
-          icon="fas fa-calendar"
-          isDate={true}
         />
       </div>
 
@@ -1183,16 +1177,19 @@ export default function MyOrganization() {
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
-                      <button 
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleAssignLead(agent)
-                        }}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
-                      >
-                        <i className="fas fa-tasks mr-1"></i>
-                        Assign Lead
-                      </button>
+                      {/* Hide Assign Lead button for administrators */}
+                      {profile?.role !== 'administrator' && (
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleAssignLead(agent)
+                          }}
+                          className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
+                        >
+                          <i className="fas fa-tasks mr-1"></i>
+                          Assign Lead
+                        </button>
+                      )}
                       {hasPermission('delete_agents') && (
                         <button 
                           onClick={(e) => {

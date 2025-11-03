@@ -16,6 +16,7 @@ import DealConversionModal from '../../components/DealConversionModal'
 import DealClosedWonModal from '../../components/DealClosedWonModal'
 import DealClosedLostModal from '../../components/DealClosedLostModal'
 import DealSiteVisitModal from '../../components/DealSiteVisitModal'
+import StatusChangeModal from '../../components/StatusChangeModal'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -140,6 +141,10 @@ export default function LeadProfile() {
     const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, phone?: string }[]>([])
     const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false)
     const [selectedNewAgent, setSelectedNewAgent] = useState<{ id: string, name: string, email: string, role: string, phone?: string } | null>(null)
+    
+    // Status change modal state
+    const [showStatusChangeModal, setShowStatusChangeModal] = useState(false)
+    const [pendingStatusChange, setPendingStatusChange] = useState<{ oldStatus: string; newStatus: string } | null>(null)
 
     useEffect(() => {
         if (!id) {
@@ -693,6 +698,10 @@ export default function LeadProfile() {
                     currency: formData.currency,
                     private: formData.private,
                     description: formData.description,
+                    date: formData.date,
+                    time: formData.time,
+                    project_interested: formData.project_interested,
+                    number_of_visitor: formData.number_of_visitor,
                 })
                 .eq('id', lead.id)
                 .select()  // Add select() to return updated data
@@ -1007,7 +1016,6 @@ export default function LeadProfile() {
         lead.lead_source,
         lead.form_name,
         lead.priority,
-        (lead.private !== null ? 'visible' : ''),
         lead.website,
         lead.web_page,
     ].filter(Boolean).length
@@ -1126,8 +1134,7 @@ export default function LeadProfile() {
                                             'Attempted to Contact': 1,
                                             'Contacted': 2,
                                             'Unqualified': 3,
-                                            'Junk Lead': 3,
-                                            'Lost Lead': 3
+                                            'Junk Lead': 3
                                         };
                                         
                                         const currentStatusOrder = statusOrder[oldStatus || 'Not Contacted'] || 0;
@@ -1166,109 +1173,15 @@ export default function LeadProfile() {
                                             return;
                                         }
                                         
-                                        // Show popup to ask for description
-                                        const { value: description } = await Swal.fire({
-                                            title: 'Status Changed',
-                                            html: `
-                                                <div class="text-left">
-                                                    <p class="mb-4 text-sm text-neutral-600">Status changed from <strong class="text-neutral-900">${oldStatus || 'Not Contacted'}</strong> to <strong class="text-neutral-900">${newStatus}</strong></p>
-                                                    <label class="block text-sm font-medium text-neutral-700 mb-2">Please provide a description for this status change:</label>
-                                                    <textarea 
-                                                        id="status-description" 
-                                                        class="w-full p-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary text-sm text-neutral-900 placeholder-neutral-400 resize-none" 
-                                                        rows="4" 
-                                                        placeholder="Enter description..."
-                                                    ></textarea>
-                                                </div>
-                                            `,
-                                            showCancelButton: true,
-                                            confirmButtonText: 'Save',
-                                            cancelButtonText: 'Cancel',
-                                            confirmButtonColor: '#6366f1',
-                                            cancelButtonColor: '#6b7280',
-                                            focusConfirm: false,
-                                            width: '32rem',
-                                            padding: '0',
-                                            preConfirm: () => {
-                                                const textarea = document.getElementById('status-description') as HTMLTextAreaElement;
-                                                return textarea?.value || '';
-                                            },
-                                            customClass: {
-                                                popup: 'rounded-lg shadow-2xl border-0',
-                                                title: 'text-2xl font-semibold text-neutral-800 px-6 pt-6 pb-4',
-                                                htmlContainer: 'px-6 pb-4',
-                                                confirmButton: 'px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200',
-                                                cancelButton: 'px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200',
-                                                actions: 'px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-lg flex gap-3 justify-end'
-                                            },
-                                            didOpen: () => {
-                                                // Focus the textarea
-                                                setTimeout(() => {
-                                                    const textarea = document.getElementById('status-description') as HTMLTextAreaElement;
-                                                    if (textarea) {
-                                                        textarea.focus();
-                                                    }
-                                                }, 100);
-                                            }
+                                        // Immediately revert the dropdown to old status (controlled component)
+                                        e.target.value = oldStatus || 'Not Contacted';
+                                        
+                                        // Store the pending status change and open modal
+                                        setPendingStatusChange({
+                                            oldStatus: oldStatus || 'Not Contacted',
+                                            newStatus: newStatus
                                         });
-
-                                        // If user cancelled, don't update status
-                                        if (description === undefined) {
-                                            return;
-                                        }
-
-                                        try {
-                                            const oldDescription = lead.description || '';
-                                            const newDescription = description || '';
-
-                                            // Update lead with new status and description
-                                            const { error } = await supabase
-                                                .from('leads')
-                                                .update({ 
-                                                    status: newStatus,
-                                                    description: newDescription // Always update with new description (can be empty)
-                                                })
-                                                .eq('id', lead.id);
-
-                                            if (error) throw error;
-
-                                            // Store old data for timeline event
-                                            const oldData = { ...lead };
-                                            
-                                            // Update local state
-                                            const updatedLead = { 
-                                                ...lead, 
-                                                status: newStatus,
-                                                description: newDescription
-                                            };
-                                            setLead(updatedLead);
-
-                                            // Create timeline event for status change with description
-                                            // This will include old_description and new_description in metadata
-                                            const oldDataForTimeline = { ...oldData, description: oldDescription };
-                                            const newDataForTimeline = { ...updatedLead, description: newDescription };
-                                            
-                                            await createLeadUpdateTimelineEvent(
-                                                lead.id,
-                                                oldDataForTimeline,
-                                                newDataForTimeline
-                                            );
-
-                                            await Swal.fire({
-                                                title: 'Success!',
-                                                text: 'Status and description updated successfully',
-                                                icon: 'success',
-                                                timer: 2000,
-                                                showConfirmButton: false
-                                            });
-                                        } catch (error) {
-                                            console.error('Error updating status:', error);
-                                            await Swal.fire({
-                                                title: 'Error!',
-                                                text: 'Failed to update status. Please try again.',
-                                                icon: 'error'
-                                            });
-                                        }
+                                        setShowStatusChangeModal(true);
                                     }}
                                     className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)}`}
                                     style={{
@@ -1281,12 +1194,11 @@ export default function LeadProfile() {
                                     {(() => {
                                         // Define status progression order
                                         const statusOrder: Record<string, number> = {
-                                            'Not Contacted': 0,
-                                            'Attempted to Contact': 1,
-                                            'Contacted': 2,
-                                            'Unqualified': 3,
-                                            'Junk Lead': 3,
-                                            'Lost Lead': 3
+                                            'Not Contacted': 0,        // Stage 0: Starting point
+                                            'Attempted to Contact': 1, // Stage 1: Tried but not successful
+                                            'Contacted': 2,            // Stage 2: Successfully contacted
+                                            'Unqualified': 3,         // Stage 3: End-state (not viable)
+                                            'Junk Lead': 3            // Stage 3: End-state (not viable) - SAME level as Unqualified
                                         };
                                         
                                         const currentStatusOrder = statusOrder[lead.status || 'Not Contacted'] || 0;
@@ -1295,12 +1207,13 @@ export default function LeadProfile() {
                                             'Attempted to Contact',
                                             'Contacted',
                                             'Unqualified',
-                                            'Junk Lead',
-                                            'Lost Lead'
+                                            'Junk Lead'
                                         ];
                                         
                                         return statusOptions.map(status => {
                                             const statusOrderValue = statusOrder[status] || 0;
+                                            // Disable options that are "backward" (lower number) than current status
+                                            // This prevents going backward in the progression
                                             const isDisabled = statusOrderValue < currentStatusOrder;
                                             
                                             return (
@@ -2042,6 +1955,144 @@ export default function LeadProfile() {
                         </div>
                     )}
 
+                    {/* Site Visit Information - Show if there's site visit data OR if editing */}
+                    {(isEditing || lead.date || lead.time || lead.project_interested || lead.number_of_visitor) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
+                                Site Visit
+                            </h2>
+                            
+                            {isEditing ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {/* Visit Date */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">
+                                            Visit Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={formData.date ?? lead.date ?? ''}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, date: e.target.value }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        />
+                                    </div>
+
+                                    {/* Visit Time */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">
+                                            Visit Time
+                                        </label>
+                                        <select
+                                            value={formData.time ?? lead.time ?? ''}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, time: e.target.value }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                                            style={{
+                                                backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                                backgroundPosition: 'right 0.5rem center',
+                                                backgroundRepeat: 'no-repeat',
+                                                backgroundSize: '1.2em 1.2em'
+                                            }}
+                                        >
+                                            <option value="">Select time</option>
+                                            {[
+                                                '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM',
+                                                '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM',
+                                                '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM',
+                                                '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM',
+                                                '05:00 PM', '05:30 PM', '06:00 PM'
+                                            ].map((time) => (
+                                                <option key={time} value={time}>
+                                                    {time}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {/* Number of Visitors */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">
+                                            Number of Visitors
+                                        </label>
+                                        <select
+                                            value={formData.number_of_visitor?.toString() ?? lead.number_of_visitor?.toString() ?? '1'}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, number_of_visitor: e.target.value ? parseInt(e.target.value, 10) : null }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                                            style={{
+                                                backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                                backgroundPosition: 'right 0.5rem center',
+                                                backgroundRepeat: 'no-repeat',
+                                                backgroundSize: '1.2em 1.2em'
+                                            }}
+                                        >
+                                            {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
+                                                <option key={num} value={num.toString()}>
+                                                    {num} {num === 1 ? 'Visitor' : 'Visitors'}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {/* Preferred Site */}
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">
+                                            Preferred Site
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={formData.project_interested ?? lead.project_interested ?? ''}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, project_interested: e.target.value }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                            placeholder="Enter preferred site/property name"
+                                        />
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {/* Visit Date Display */}
+                                    {lead.date && (
+                                        <div className="group relative">
+                                            <h3 className="text-sm font-medium text-neutral-600 mb-1">Visit Date</h3>
+                                            <p className="text-base text-neutral-900">
+                                                {new Date(lead.date).toLocaleDateString('en-US', {
+                                                    year: 'numeric',
+                                                    month: 'long',
+                                                    day: 'numeric'
+                                                })}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {/* Visit Time Display */}
+                                    {lead.time && (
+                                        <div className="group relative">
+                                            <h3 className="text-sm font-medium text-neutral-600 mb-1">Visit Time</h3>
+                                            <p className="text-base text-neutral-900">{lead.time}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Number of Visitors Display */}
+                                    {lead.number_of_visitor && (
+                                        <div className="group relative">
+                                            <h3 className="text-sm font-medium text-neutral-600 mb-1">Number of Visitors</h3>
+                                            <p className="text-base text-neutral-900">
+                                                {lead.number_of_visitor} {lead.number_of_visitor === 1 ? 'visitor' : 'visitors'}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {/* Preferred Site Display */}
+                                    {lead.project_interested && (
+                                        <div className="group relative md:col-span-2">
+                                            <h3 className="text-sm font-medium text-neutral-600 mb-1">Preferred Site</h3>
+                                            <p className="text-base text-neutral-900">{lead.project_interested}</p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {/* Save and Cancel Buttons - Show after Description container when editing */}
                     {isEditing && (
                         <div className="flex items-center gap-4 pt-4">
@@ -2147,7 +2198,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Lead Details - Show if there's lead details data OR if editing */}
-                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.private !== null || lead.website || lead.web_page || lead.created_at) && (
+                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.website || lead.web_page || lead.created_at) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-info-circle mr-3 text-primary"></i>
@@ -2203,18 +2254,6 @@ export default function LeadProfile() {
 
                                     
 
-                                    {/* Private - Special handling for boolean */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Private</label>
-                                        <select
-                                            value={formData.private ? 'true' : 'false'}
-                                            onChange={(e) => setFormData(prev => ({ ...prev, private: e.target.value === 'true' }))}
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                        >
-                                            <option value="false">Public</option>
-                                            <option value="true">Private</option>
-                                        </select>
-                                    </div>
 
                                     {/* Website / Web Page */}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2279,26 +2318,6 @@ export default function LeadProfile() {
                                             </p>
                                         </div>
                                     )}
-
-                                   
-
-                                    
-
-                                    {/* Private Card */}
-                                    {lead.private !== null && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className={`fas ${lead.private ? 'fa-lock' : 'fa-unlock'} text-primary mr-2`}></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Visibility</h3>
-                                            </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.private ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
-                                                    {lead.private ? 'Private' : 'Public'}
-                                                </span>
-                                            </p>
-                                        </div>
-                                    )}
-
                                     {/* Lead Date Card */}
                                     {lead.created_at && (
                                         <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
@@ -2766,6 +2785,35 @@ export default function LeadProfile() {
                         }
                     }}
                     leadId={lead.id}
+                />
+            )}
+
+            {/* Status Change Modal */}
+            {showStatusChangeModal && lead && pendingStatusChange && (
+                <StatusChangeModal
+                    isOpen={showStatusChangeModal}
+                    onClose={() => {
+                        setShowStatusChangeModal(false)
+                        setPendingStatusChange(null)
+                    }}
+                    onSuccess={async () => {
+                        // Refresh the lead data
+                        const { data } = await supabase
+                            .from('leads')
+                            .select('*')
+                            .eq('id', lead.id)
+                            .single()
+                        
+                        if (data) {
+                            setLead(data)
+                        }
+                        setShowStatusChangeModal(false)
+                        setPendingStatusChange(null)
+                    }}
+                    oldStatus={pendingStatusChange.oldStatus}
+                    newStatus={pendingStatusChange.newStatus}
+                    leadId={lead.id}
+                    lead={lead}
                 />
             )}
 

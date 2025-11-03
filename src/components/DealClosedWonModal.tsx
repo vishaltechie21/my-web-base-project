@@ -134,22 +134,91 @@ export default function DealClosedWonModal({
       // Use setTimeout to ensure modal is fully closed and removed from DOM before showing SweetAlert
       setTimeout(async () => {
         await Swal.fire({
-          title: 'Success!',
-          text: 'Deal marked as Closed Won with amount saved.',
+          title: '<div style="font-size: 2.5rem; margin-bottom: 1rem;">🎉</div><div style="font-size: 2rem; font-weight: bold; color: #10b981; margin-bottom: 0.5rem;">Congratulations!</div>',
+          html: `
+            <div style="text-align: center; padding: 1rem 0;">
+              <p style="font-size: 1.25rem; color: #059669; font-weight: 600; margin-bottom: 0.5rem;">
+                Deal Closed Won!
+              </p>
+              <p style="font-size: 1.5rem; color: #047857; font-weight: bold; margin: 1rem 0;">
+                ₹${Number(amount).toLocaleString('en-IN')}
+              </p>
+              <p style="color: #6b7280; margin-top: 1rem;">
+                Your deal has been successfully closed. Great job!
+              </p>
+            </div>
+          `,
           icon: 'success',
-          timer: 2000,
-          showConfirmButton: false,
+          iconColor: '#10b981',
+          confirmButtonText: '<i class="fas fa-check-circle"></i> Awesome!',
+          confirmButtonColor: '#10b981',
+          timer: 5000,
+          timerProgressBar: true,
+          showConfirmButton: true,
+          allowOutsideClick: false,
+          customClass: {
+            popup: 'congratulatory-popup',
+            title: 'congratulatory-title',
+            htmlContainer: 'congratulatory-content',
+            confirmButton: 'congratulatory-button'
+          },
           didOpen: () => {
             // Ensure SweetAlert appears above everything
             const container = document.querySelector('.swal2-container') as HTMLElement
             if (container) {
               container.style.zIndex = '10001'
+              container.style.animation = 'fadeInScale 0.5s ease-out'
             }
             // Also set backdrop z-index higher
             const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement
             if (backdrop) {
               backdrop.style.zIndex = '10000'
             }
+            
+            // Add custom styles for celebratory popup
+            const style = document.createElement('style')
+            style.textContent = `
+              @keyframes fadeInScale {
+                from {
+                  opacity: 0;
+                  transform: scale(0.8);
+                }
+                to {
+                  opacity: 1;
+                  transform: scale(1);
+                }
+              }
+              .congratulatory-popup {
+                border-radius: 20px !important;
+                box-shadow: 0 20px 60px rgba(16, 185, 129, 0.3) !important;
+                border: 3px solid #10b981 !important;
+              }
+              .congratulatory-title {
+                padding-top: 1rem !important;
+              }
+              .congratulatory-button {
+                padding: 0.75rem 2rem !important;
+                font-size: 1.1rem !important;
+                font-weight: 600 !important;
+                border-radius: 10px !important;
+                box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3) !important;
+                transition: all 0.3s ease !important;
+              }
+              .congratulatory-button:hover {
+                transform: translateY(-2px) !important;
+                box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4) !important;
+              }
+              .swal2-icon.swal2-success {
+                border-color: #10b981 !important;
+              }
+              .swal2-icon.swal2-success .swal2-success-ring {
+                border-color: rgba(16, 185, 129, 0.3) !important;
+              }
+              .swal2-timer-progress-bar {
+                background: linear-gradient(90deg, #10b981, #059669) !important;
+              }
+            `
+            document.head.appendChild(style)
           }
         })
       }, 300)
