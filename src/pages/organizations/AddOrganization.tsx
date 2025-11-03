@@ -8,6 +8,7 @@ import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/pe
 import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
 import { sendUserCreationNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
+import { FaUserShield } from 'react-icons/fa'
 
 type OrganizationForm = {
   name: string
@@ -22,7 +23,7 @@ type ManagerPlan = {
   name: string
   email: string
   password: string
-  usersCount: number
+  usersCount: number | undefined
 }
 
 type PlannedUser = {
@@ -67,7 +68,7 @@ export default function AddOrganization() {
       }
     })()
   }, [])
-  const totalUsers = managers.reduce((acc, s) => acc + s.usersCount, 0)
+  const totalUsers = managers.reduce((acc, s) => acc + (s.usersCount || 0), 0)
 
   function addManagerRow(): void {
     setManagers((prev) => [
@@ -77,7 +78,7 @@ export default function AddOrganization() {
         name: '',
         email: '',
         password: '',
-        usersCount: 0,
+        usersCount: undefined,
       },
     ])
   }
@@ -286,7 +287,7 @@ export default function AddOrganization() {
       <div className="mb-8">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <StepIndicator step={1} currentStep={step} label="Organization" icon="fas fa-user-shield" />
+            <StepIndicator step={1} currentStep={step} label="Organization" icon="fas fa-user-shield" IconComponent={FaUserShield} />
             <div className="h-px w-12 bg-neutral-100"></div>
             <StepIndicator step={2} currentStep={step} label="Features" icon="fas fa-puzzle-piece" />
             <div className="h-px w-12 bg-neutral-100"></div>
@@ -371,7 +372,7 @@ export default function AddOrganization() {
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
-                <i className="fas fa-user-crown text-primary text-xl"></i>
+                <FaUserShield className="text-primary text-xl" />
               </div>
               <div className="ml-4">
                 <h2 className="text-2xl font-bold text-neutral-800">Organization Details</h2>
@@ -685,15 +686,18 @@ export default function AddOrganization() {
                       <input
                         type="number"
                         min="0"
-                        value={s.usersCount}
-                        onChange={(e) => updateManager(s.id, { usersCount: parseInt(e.target.value) || 0 })}
+                        value={s.usersCount ?? ''}
+                        onChange={(e) => {
+                          const value = e.target.value.trim()
+                          updateManager(s.id, { usersCount: value === '' ? undefined : parseInt(value) || 0 })
+                        }}
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                       />
                     </div>
                   </div>
 
                   <PlannedUsersEditor
-                    desiredCount={s.usersCount}
+                    desiredCount={s.usersCount ?? 0}
                     subId={s.id}
                     onChange={(list) => setPlannedUsers((prev) => {
                       const others = prev.filter(u => u.managerId !== s.id)
@@ -760,7 +764,7 @@ export default function AddOrganization() {
               <div className="rounded-xl border border-neutral-200 p-6 bg-primary-100">
                 <div className="flex items-center mb-4">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100">
-                    <i className="fas fa-user-crown text-primary"></i>
+                    <FaUserShield className="text-primary" />
                   </div>
                   <div className="ml-3">
                     <h3 className="text-lg font-semibold text-neutral-800">Organization</h3>
@@ -885,7 +889,7 @@ export default function AddOrganization() {
 }
 
 // Step Indicator Component
-function StepIndicator({ step, currentStep, label, icon }: { step: number; currentStep: number; label: string; icon: string }) {
+function StepIndicator({ step, currentStep, label, icon, IconComponent }: { step: number; currentStep: number; label: string; icon: string; IconComponent?: React.ComponentType<{ className?: string }> }) {
   const isActive = step === currentStep
   const isCompleted = step < currentStep
 
@@ -897,7 +901,11 @@ function StepIndicator({ step, currentStep, label, icon }: { step: number; curre
             ? 'bg-success text-white'
             : 'bg-neutral-100 text-neutral-500'
         }`}>
-        <i className={`fas ${icon} text-sm`}></i>
+        {IconComponent ? (
+          <IconComponent className="text-sm" />
+        ) : (
+          <i className={`fas ${icon} text-sm`}></i>
+        )}
       </div>
       <div className={`text-sm font-medium ${isActive ? 'text-primary' : isCompleted ? 'text-success' : 'text-neutral-500'
         }`}>

@@ -537,7 +537,7 @@ export default function ZohoStyleFilterPanel({
           label: 'Deal Value',
           type: 'number',
           operator: 'include',
-          value: 0,
+          value: null,
           active: false
         },
         {
@@ -977,7 +977,7 @@ export default function ZohoStyleFilterPanel({
     setFieldFilters(prev => prev.map(f => ({ 
       ...f, 
       active: false, 
-      value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : f.type === 'number' ? 0 : '' 
+      value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : f.type === 'number' ? null : '' 
     })))
     setSearchTerm('')
     
@@ -1211,8 +1211,9 @@ export default function ZohoStyleFilterPanel({
                         placeholder={`Enter ${filter.label.toLowerCase()}...`}
                         value={typeof filter.value === 'number' ? filter.value : ''}
                         onChange={(e) => {
-                          const numValue = e.target.value === '' ? 0 : Number(e.target.value)
-                          updateFieldFilter(filter.id, { value: isNaN(numValue) ? 0 : numValue })
+                          const value = e.target.value.trim()
+                          const numValue = value === '' ? null : Number(value)
+                          updateFieldFilter(filter.id, { value: (numValue !== null && !isNaN(numValue)) ? numValue : null })
                         }}
                         className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
                       />
