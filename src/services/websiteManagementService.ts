@@ -10,6 +10,17 @@ export interface Website {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  assignment_rules?: {
+    id: string;
+    rule_name: string;
+    description?: string;
+    is_active?: boolean;
+  } | {
+    id: string;
+    rule_name: string;
+    description?: string;
+    is_active?: boolean;
+  }[] | null;
 }
 
 export interface CreateWebsiteRequest {

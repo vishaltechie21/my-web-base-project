@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
-import type { CrmUserProfile, OrganizationPermission } from '../../types/user'
+import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { sendUserCreationNotification, sendUserApprovalNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { hashPassword } from '../../utils/hash'
 import { DefaultRulesService } from '../../services/defaultRulesService'
@@ -22,8 +23,10 @@ export default function Organizations() {
   const [showCreateAgentModal, setShowCreateAgentModal] = useState(false)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
   const [showPermissionModal, setShowPermissionModal] = useState(false)
+  const [showFeatureModal, setShowFeatureModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [selectedOrganization, setSelectedOrganization] = useState<string | null>(null)
+  const [selectedOrganizationForFeatures, setSelectedOrganizationForFeatures] = useState<string | null>(null)
   const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
 
   // Fetch organizations data
@@ -485,6 +488,44 @@ export default function Organizations() {
     }
   }
 
+  const handleUpdateFeatures = async (organizationId: string, features: CRMFeature[]) => {
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ features })
+        .eq('id', organizationId)
+
+      if (error) throw error
+
+      // Update local state
+      setOrganizations(prev =>
+        prev.map(org =>
+          org.id === organizationId
+            ? { ...org, features }
+            : org
+        )
+      )
+
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Features have been updated successfully.',
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      })
+
+      setShowFeatureModal(false)
+      setSelectedOrganizationForFeatures(null)
+    } catch (e) {
+      await Swal.fire({
+        title: 'Error!',
+        text: e instanceof Error ? e.message : 'Failed to update features',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
   const handleToggleStatus = async (organizationId: string, currentStatus: string) => {
     const newStatus = currentStatus === 'active' ? 'suspended' : 'active'
     const organization = organizations.find(org => org.id === organizationId)
@@ -899,6 +940,10 @@ export default function Organizations() {
                 setSelectedOrganization(org.id)
                 setShowPermissionModal(true)
               }}
+              onManageFeatures={() => {
+                setSelectedOrganizationForFeatures(org.id)
+                setShowFeatureModal(true)
+              }}
             />
           ))}
         </div>
@@ -937,6 +982,18 @@ export default function Organizations() {
             setSelectedOrganization(null)
           }}
           onUpdatePermissions={handleUpdatePermissions}
+        />
+      )}
+
+      {/* Feature Management Modal */}
+      {showFeatureModal && selectedOrganizationForFeatures && (
+        <FeatureManagementModal
+          organization={organizations.find(org => org.id === selectedOrganizationForFeatures)!}
+          onClose={() => {
+            setShowFeatureModal(false)
+            setSelectedOrganizationForFeatures(null)
+          }}
+          onUpdateFeatures={handleUpdateFeatures}
         />
       )}
 
@@ -979,7 +1036,8 @@ function OrganizationBox({
   onEditOrganization,
   onToggleStatus,
   onDeleteOrganization,
-  onManagePermissions
+  onManagePermissions,
+  onManageFeatures
 }: {
   org: CrmUserProfile
   managers: CrmUserProfile[]
@@ -995,8 +1053,10 @@ function OrganizationBox({
   onToggleStatus: () => void
   onDeleteOrganization: () => void
   onManagePermissions: () => void
+  onManageFeatures: () => void
 }) {
   const [showAllPermissions, setShowAllPermissions] = useState(false)
+  const [showAllFeatures, setShowAllFeatures] = useState(false)
   const totalOrgUsers = managers.reduce((acc, m) => acc + (userCountBySub[m.id] ?? 0), 0)
 
   return (
@@ -1091,6 +1151,38 @@ function OrganizationBox({
           </div>
         )}
 
+        {/* Features */}
+        {org.features && (org.features as CRMFeature[]).length > 0 && (
+          <div className="mb-6">
+            <h4 className="text-sm font-medium text-neutral-700 mb-2">Features</h4>
+            <div className="flex flex-wrap gap-1">
+              {(org.features as CRMFeature[])
+                .slice(0, showAllFeatures ? undefined : 2)
+                .map((feature, index) => (
+                  <span key={index} className="px-2 py-1 bg-success-light text-success-dark text-xs rounded">
+                    {feature.replace(/_/g, ' ')}
+                  </span>
+                ))}
+              {(org.features as CRMFeature[]).length > 2 && !showAllFeatures && (
+                <button
+                  onClick={() => setShowAllFeatures(true)}
+                  className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
+                >
+                  +{(org.features as CRMFeature[]).length - 2} more
+                </button>
+              )}
+              {showAllFeatures && (org.features as CRMFeature[]).length > 2 && (
+                <button
+                  onClick={() => setShowAllFeatures(false)}
+                  className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
+                >
+                  Show less
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Actions */}
         <div className="flex space-x-2">
           <button
@@ -1099,6 +1191,13 @@ function OrganizationBox({
           >
             <i className="fas fa-cog mr-1"></i>
             Permissions
+          </button>
+          <button
+            onClick={() => onManageFeatures()}
+            className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
+          >
+            <i className="fas fa-check-square mr-1"></i>
+            Features
           </button>
           <button
             onClick={() => onEditOrganization()}
@@ -1672,6 +1771,107 @@ function PermissionManagementModal({
             className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors cursor-pointer"
           >
             Save Permissions
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Feature Management Modal Component
+function FeatureManagementModal({
+  organization,
+  onClose,
+  onUpdateFeatures
+}: {
+  organization: CrmUserProfile
+  onClose: () => void
+  onUpdateFeatures: (organizationId: string, features: CRMFeature[]) => void
+}) {
+  const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>(
+    (organization.features as CRMFeature[]) || []
+  )
+
+  const handleFeatureToggle = (feature: CRMFeature) => {
+    setSelectedFeatures(prev =>
+      prev.includes(feature)
+        ? prev.filter(f => f !== feature)
+        : [...prev, feature]
+    )
+  }
+
+  const handleSave = async () => {
+    await onUpdateFeatures(organization.id, selectedFeatures)
+    onClose()
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-success to-success-light px-6 py-4 text-white flex-shrink-0">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">Manage Features</h2>
+              <p className="text-success-lighter">{organization.name}</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-200 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
+          <div className="space-y-4">
+            {Object.entries(FEATURE_DESCRIPTIONS).map(([feature, description]) => (
+              <div key={feature} className="flex items-start space-x-3 p-4 border border-neutral-200 rounded-lg">
+                <input
+                  type="checkbox"
+                  id={feature}
+                  checked={selectedFeatures.includes(feature as CRMFeature)}
+                  onChange={() => handleFeatureToggle(feature as CRMFeature)}
+                  className="mt-1 h-4 w-4 text-success focus:ring-success border-neutral-300 rounded"
+                />
+                <div className="flex-1">
+                  <label htmlFor={feature} className="text-sm font-medium text-neutral-900 cursor-pointer">
+                    {feature.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
+                  </label>
+                  <p className="text-sm text-neutral-500 mt-1">{description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-neutral-600 text-white text-sm font-medium rounded-md hover:bg-neutral-700 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer"
+          >
+            Save Features
           </button>
         </div>
       </div>

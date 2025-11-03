@@ -199,6 +199,18 @@ export default function WebsiteIntegrations() {
                       {new Date(website.created_at).toLocaleDateString()}
                     </span>
                   </div>
+                  
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-neutral-600">Rule:</span>
+                    <span className="text-neutral-900">
+                      {(() => {
+                        const rule = Array.isArray(website.assignment_rules) 
+                          ? website.assignment_rules[0] 
+                          : website.assignment_rules;
+                        return rule?.rule_name || 'No rule assign';
+                      })()}
+                    </span>
+                  </div>
                 </div>
               </div>
             ))}
