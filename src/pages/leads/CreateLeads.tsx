@@ -37,7 +37,7 @@ type LeadFormState = {
   twitter: string;
   mobile: string;
   website: string;
-  message: string;
+  description: string;
 };
 
 type FormErrors = Record<string, string>;
@@ -297,7 +297,7 @@ const defaultState: LeadFormState = {
   twitter: '',
   mobile: '',
   website: '',
-  message: '',
+  description: '',
 };
 
 /**
@@ -619,7 +619,7 @@ const LeadForm: React.FC = () => {
       twitter: form.twitter || null,
       mobile: form.mobile || null,
       website: form.website || null,
-      message: form.message || null,
+      description: form.description || null,
       organization_id: me?.role === 'organization' ? me.id : me?.organization_id || null,
       assigned_to: null,
     };
@@ -1124,16 +1124,25 @@ const LeadForm: React.FC = () => {
                   </label>
                 </div>
               </div>
+            </div>
 
-              <div className="md:col-span-2 lg:col-span-3">
-                <label className="block text-sm font-medium text-neutral-700">Message</label>
-                <textarea
-                  value={form.message}
-                  onChange={(e) => updateField('message', e.target.value)}
-                  placeholder="Enter any notes or message from the lead"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors min-h-[120px]"
-                />
-              </div>
+            {/* Description Section */}
+            <div className="my-6 border-t border-neutral-200"></div>
+            <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-align-left text-primary mr-2"></i>
+              Description
+            </h3>
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Description
+              </label>
+              <textarea
+                value={form.description}
+                onChange={(e) => updateField('description', e.target.value)}
+                rows={4}
+                placeholder="Enter additional notes or details about the lead..."
+                className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-y"
+              />
             </div>
 
             <div className="mt-6 flex items-center gap-3">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { hashPassword, generateTempPassword } from '../../utils/hash'
 import type { Database } from '../../../supabase/types/database.types'
@@ -33,6 +34,7 @@ type PlannedUser = {
 }
 
 export default function AddOrganization() {
+  const navigate = useNavigate()
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [organization, setOrganization] = useState<OrganizationForm>({
     name: '',
@@ -248,6 +250,12 @@ export default function AddOrganization() {
       }
       setCreatedSummary({ organizationId, managers: createdManagers })
       setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
+      
+      // Redirect to organizations page after a brief delay to show success message
+      setTimeout(() => {
+        navigate('/organizations')
+      }, 1500)
+      
       setStep(1)
       setOrganization({ name: '', email: '', password: '', permissions: [], features: [] })
       setManagers([])

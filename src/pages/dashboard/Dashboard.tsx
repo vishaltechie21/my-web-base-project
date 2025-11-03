@@ -11,6 +11,7 @@ import { ManagerService } from '../../services/managerService'
 import { sendUserApprovalNotification } from '../../utils/notifications'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import LeadSourceStats from '../../components/LeadSourceStats'
+import { supabase } from '../../../supabase/lib/supabase'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -52,9 +53,11 @@ export default function Dashboard() {
   // State for manager-specific data
   const [managerTeamMembers, setManagerTeamMembers] = useState<TeamMemberWithPerformance[]>([])
   const [managerConversionRate, setManagerConversionRate] = useState<number>(0)
+  const [agentCount, setAgentCount] = useState<number>(0)
 
   // State for active card highlighting
   const [activeCard, setActiveCard] = useState<string | null>(null)
+
 
   // Load manager-specific data
   const loadManagerData = useCallback(async () => {
@@ -123,6 +126,27 @@ export default function Dashboard() {
   useEffect(() => {
     if (user?.role === 'manager') {
       loadManagerData()
+      
+      // Also query agent count directly for faster display
+      const fetchAgentCount = async () => {
+        try {
+          const { count, error } = await supabase
+            .from('users')
+            .select('id', { count: 'exact', head: true })
+            .eq('parent_id', user.id)
+            .eq('role', 'agent')
+          
+          if (!error && count !== null) {
+            setAgentCount(count)
+          }
+        } catch (error) {
+          console.error('Error fetching agent count:', error)
+        }
+      }
+      
+      fetchAgentCount()
+    } else {
+      setAgentCount(0)
     }
   }, [user, loadManagerData])
 
@@ -237,7 +261,7 @@ export default function Dashboard() {
               ? 'sm:grid-cols-2 lg:grid-cols-4'
               : 'sm:grid-cols-1 lg:grid-cols-2'
         }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard, agentCount)}
       </div>
 
       {/* Main Content Grid */}
@@ -590,12 +614,21 @@ function TeamMembersList({ members, navigate }: {
   members: Array<{ id: string; name: string; email: string; role: string; status: string; parent_id?: string | null }>
   navigate?: (path: string) => void
 }) {
-  // State for collapsed managers
-  const [collapsedManagers, setCollapsedManagers] = useState<Set<string>>(new Set())
-
   // Group members by role and build hierarchy
   const managers = members.filter(m => m.role === 'manager')
   const agents = members.filter(m => m.role === 'agent')
+  
+  // State for collapsed managers - start with all managers collapsed by default
+  const [collapsedManagers, setCollapsedManagers] = useState<Set<string>>(new Set())
+  const [initialized, setInitialized] = useState(false)
+  
+  // Initialize collapsed state with all manager IDs on mount
+  useEffect(() => {
+    if (!initialized && managers.length > 0) {
+      setCollapsedManagers(new Set(managers.map(m => m.id)))
+      setInitialized(true)
+    }
+  }, [initialized, managers])
 
   // Group agents by their manager's parent_id
   const agentsByManager = agents.reduce((acc, agent) => {
@@ -939,7 +972,8 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
   pipelineAnalyticsData?: PipelineAnalyticsData[],
   teamMembers?: UserRow[],
   activeCard?: string | null,
-  setActiveCard?: (card: string | null) => void) {
+  setActiveCard?: (card: string | null) => void,
+  agentCount?: number) {
   switch (userRole) {
     case 'administrator':
       return (
@@ -1006,7 +1040,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             isActive={activeCard === 'deals'}
           />
           <StatCard
-            title="Tasks"
+            title="Open Tasks"
             value={metrics.activities.total.toLocaleString()}
             icon="fas fa-tasks"
             onClick={() => {
@@ -1043,18 +1077,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           />
           <StatCard
             title="Total Agents"
-            value={(() => {
-              // Use pipeline analytics data instead of manager service
-              if (pipelineAnalyticsData && pipelineAnalyticsData.length > 0) {
-                // Get the latest data point (most recent month)
-                const latestData = pipelineAnalyticsData[pipelineAnalyticsData.length - 1];
-                const agentCount = latestData?.agents || 0;
-                console.log('Total Agents from pipeline data:', agentCount, 'data:', latestData);
-                return agentCount.toString();
-              }
-              console.log('No pipeline data available, using fallback');
-              return '0';
-            })()}
+            value={(managerTeamMembers?.length || agentCount || 0).toLocaleString()}
             icon="fas fa-user-tie"
             onClick={() => {
               setActiveCard?.('agents')
@@ -1662,7 +1685,7 @@ function RecentSystemActivity({ data }: { data?: Array<{ id: string; message: st
 
 // Assigned Leads Section Component
 function AssignedLeadsSection({ user }: { user: CrmUserProfile | null }) {
-  const [assignedLeads, setAssignedLeads] = useState<any[]>([])
+  const [assignedLeads, setAssignedLeads] = useState<(LeadRow & { assigned_user?: { name: string; email: string } | null })[]>([])
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
 

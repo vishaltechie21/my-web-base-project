@@ -208,9 +208,22 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
           if (!filter.active) return;
 
-          // Call type filter (multiselect) - only handle include for now
-          if (filter.id === 'call_type' && filter.operator === 'include' && Array.isArray(filter.value) && filter.value.length > 0) {
-            query = query.in('call_type', filter.value);
+          // Call type filter (multiselect) - handle both include and exclude
+          if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
+            if (filter.operator === 'exclude') {
+              // Get all call types except the excluded ones
+              const allCallTypes = ['inbound', 'outbound']
+              const excludedTypes = filter.value
+              const includedTypes = allCallTypes.filter(t => !excludedTypes.includes(t))
+              if (includedTypes.length > 0) {
+                query = query.in('call_type', includedTypes)
+              } else {
+                // If all types are excluded, return no results
+                query = query.eq('id', 'no-matching-calls-exclude-all')
+              }
+            } else {
+              query = query.in('call_type', filter.value)
+            }
           }
           
           // Caller number filter (text) - handle both include and exclude
@@ -235,20 +248,24 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
             if (filter.operator === 'exclude') {
               // For exclude, we want calls outside the date range
+              // Use OR condition: created_at < from OR created_at > to
               if (typeof filter.value.from === 'string' && filter.value.from && typeof filter.value.to === 'string' && filter.value.to) {
-                query = query.or(`created_at.lt.${filter.value.from},created_at.gt.${filter.value.to}T23:59:59`);
+                // Exclude date range: before from date OR after to date
+                query = query.or(`created_at.lt.${filter.value.from},created_at.gt.${filter.value.to}T23:59:59`)
               } else if (typeof filter.value.from === 'string' && filter.value.from) {
-                query = query.lt('created_at', filter.value.from);
+                // Only from date specified: exclude everything on or after this date
+                query = query.lt('created_at', filter.value.from)
               } else if (typeof filter.value.to === 'string' && filter.value.to) {
-                query = query.gt('created_at', filter.value.to + 'T23:59:59');
+                // Only to date specified: exclude everything on or before this date
+                query = query.gt('created_at', filter.value.to + 'T23:59:59')
               }
             } else {
               // For include, use standard date range filtering
               if (typeof filter.value.from === 'string' && filter.value.from) {
-                query = query.gte('created_at', filter.value.from);
+                query = query.gte('created_at', filter.value.from)
               }
               if (typeof filter.value.to === 'string' && filter.value.to) {
-                query = query.lte('created_at', filter.value.to + 'T23:59:59');
+                query = query.lte('created_at', filter.value.to + 'T23:59:59')
               }
             }
           }
