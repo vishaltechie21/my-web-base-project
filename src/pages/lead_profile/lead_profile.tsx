@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
@@ -17,30 +18,89 @@ import DealClosedLostModal from '../../components/DealClosedLostModal'
 import DealSiteVisitModal from '../../components/DealSiteVisitModal'
 
 // Custom Tooltip Component with Truncation
-const Tooltip = ({ content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
+const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
     const [isVisible, setIsVisible] = useState(false)
+    const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 })
+    const elementRef = useRef<HTMLDivElement>(null)
     
+    // Show tooltip if content is long enough to potentially be truncated
+    // For URLs, always show tooltip if longer than 15 chars
+    const isURL = content ? (content.startsWith('http://') || content.startsWith('https://') || content.startsWith('www.')) : false
+    const shouldShowTooltip = content ? (content.length > maxLength || (isURL && content.length > 15)) : false
+
+    const updateTooltipPosition = useRef(() => {
+        if (elementRef.current && shouldShowTooltip) {
+            const rect = elementRef.current.getBoundingClientRect()
+            setTooltipPosition({
+                top: rect.top - 10,
+                left: rect.left + (rect.width / 2)
+            })
+        }
+    })
+
+    useEffect(() => {
+        updateTooltipPosition.current = () => {
+            if (elementRef.current && shouldShowTooltip) {
+                const rect = elementRef.current.getBoundingClientRect()
+                setTooltipPosition({
+                    top: rect.top - 10,
+                    left: rect.left + (rect.width / 2)
+                })
+            }
+        }
+    }, [shouldShowTooltip])
+
+    const handleMouseEnter = () => {
+        if (shouldShowTooltip) {
+            updateTooltipPosition.current()
+            setIsVisible(true)
+        }
+    }
+
+    const handleMouseLeave = () => {
+        setIsVisible(false)
+    }
+
+    useEffect(() => {
+        if (isVisible) {
+            const handleScroll = () => {
+                updateTooltipPosition.current()
+            }
+            window.addEventListener('scroll', handleScroll, true)
+            return () => {
+                window.removeEventListener('scroll', handleScroll, true)
+            }
+        }
+    }, [isVisible])
+
     if (!content) return <span className={className}>-</span>
-    
-    const shouldTruncate = content.length > maxLength
-    const displayText = shouldTruncate ? content.substring(0, maxLength) + '...' : content
 
     return (
-        <div 
-            className={`relative inline-block select-none ${className}`}
-            onMouseEnter={() => setIsVisible(true)}
-            onMouseLeave={() => setIsVisible(false)}
-        >
-            <span className={shouldTruncate ? "cursor-help" : ""}>
-                {displayText}
-            </span>
-            {isVisible && shouldTruncate && (
-                <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-50 max-w-md break-words">
+        <>
+            <div 
+                ref={elementRef}
+                className={`select-none ${className}`}
+                onMouseEnter={handleMouseEnter}
+                onMouseLeave={handleMouseLeave}
+            >
+                {children}
+            </div>
+            {isVisible && shouldShowTooltip && typeof window !== 'undefined' && createPortal(
+                <div 
+                    className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[9999] max-w-md break-words whitespace-normal pointer-events-none"
+                    style={{
+                        top: `${tooltipPosition.top}px`,
+                        left: `${tooltipPosition.left}px`,
+                        transform: 'translate(-50%, -100%)',
+                        marginTop: '-8px'
+                    }}
+                >
                     <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-neutral-800"></div>
                     {content}
-                </div>
+                </div>,
+                document.body
             )}
-        </div>
+        </>
     )
 }
 
@@ -792,20 +852,22 @@ export default function LeadProfile() {
         // Phone field is always non-editable
         if (fieldName === 'phone') {
             return (
-                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative`}>
+                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative overflow-hidden`}>
                     <div className="flex items-center mb-2">
                         <i className={`fas ${icon} ${colors.text} mr-2`}></i>
                         <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
                     </div>
-                    <Tooltip 
-                        content={value || ''}
-                        className="w-full"
-                        maxLength={25}
-                    >
-                        <p className="text-lg font-semibold text-neutral-900 select-none">
-                            {value ?? '-'}
-                        </p>
-                    </Tooltip>
+                    <div className="w-full min-w-0 overflow-hidden">
+                        <Tooltip 
+                            content={value || ''}
+                            className="w-full min-w-0 block"
+                            maxLength={25}
+                        >
+                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                                {value ?? '-'}
+                            </p>
+                        </Tooltip>
+                    </div>
                 </div>
             )
         }
@@ -881,20 +943,22 @@ export default function LeadProfile() {
 
         // Normal card view with edit icon on hover
         return (
-            <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative`}>
+            <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative overflow-hidden`}>
                 <div className="flex items-center mb-2">
                     <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
                     <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
                 </div>
-                <Tooltip 
-                    content={value || ''}
-                    className="w-full"
-                    maxLength={25}
-                >
-                    <p className="text-lg font-semibold text-neutral-900 select-none">
-                        {displayValue}
-                    </p>
-                </Tooltip>
+                <div className="w-full min-w-0 overflow-hidden">
+                    <Tooltip 
+                        content={value || ''}
+                        className="w-full min-w-0 block"
+                        maxLength={25}
+                    >
+                        <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                            {displayValue}
+                        </p>
+                    </Tooltip>
+                </div>
                 {!isEditing && (
                     <button
                         onClick={() => handleStartIndividualEdit(fieldName)}
@@ -1611,20 +1675,22 @@ export default function LeadProfile() {
 
                                     {/* Phone Card */}
                                     {lead.phone && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 group hover:shadow-lg transition-all duration-200 relative">
+                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
                                             <div className="flex items-center mb-2">
                                                 <i className="fas fa-phone text-primary mr-2"></i>
                                                 <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
                                             </div>
-                                            <Tooltip 
-                                                content={lead.phone}
-                                                className="w-full"
-                                                maxLength={15}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.phone}
-                                                </p>
-                                            </Tooltip>
+                                            <div className="w-full min-w-0 overflow-hidden">
+                                                <Tooltip 
+                                                    content={lead.phone}
+                                                    className="w-full min-w-0 block"
+                                                    maxLength={15}
+                                                >
+                                                    <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                                                        {lead.phone}
+                                                    </p>
+                                                </Tooltip>
+                                            </div>
                                             <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
                                                 <ClickToCall
                                                     leadId={lead.id}
@@ -1638,7 +1704,7 @@ export default function LeadProfile() {
 
                                     {/* Mobile Card */}
                                     {lead.mobile && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 group hover:shadow-lg transition-all duration-200 relative">
+                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
                                             {editingFields.has('mobile') ? (
                                                 <>
                                                     <div className="flex items-center mb-2">
@@ -1675,15 +1741,17 @@ export default function LeadProfile() {
                                                         <i className="fas fa-mobile-alt text-info mr-2"></i>
                                                         <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                     </div>
-                                                    <Tooltip 
-                                                        content={lead.mobile}
-                                                        className="w-full"
-                                                        maxLength={15}
-                                                    >
-                                                        <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                            {lead.mobile}
-                                                        </p>
-                                                    </Tooltip>
+                                                    <div className="w-full min-w-0 overflow-hidden">
+                                                        <Tooltip 
+                                                            content={lead.mobile}
+                                                            className="w-full min-w-0 block"
+                                                            maxLength={15}
+                                                        >
+                                                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                                                                {lead.mobile}
+                                                            </p>
+                                                        </Tooltip>
+                                                    </div>
                                                     <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2 flex items-center gap-2">
                                                         <ClickToCall
                                                             leadId={lead.id}
