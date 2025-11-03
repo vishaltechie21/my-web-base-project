@@ -301,6 +301,12 @@ export async function createLeadUpdateTimelineEvent(
       updated_at: new Date().toISOString()
     }
     
+    // Store old and new values for description field if it changed
+    if (fields.includes('description')) {
+      metadata.old_description = (oldData.description as string) || ''
+      metadata.new_description = (newData.description as string) || ''
+    }
+    
     // Special handling for status field changes
     if (fields.includes('status') && fields.length === 1) {
       // Only status changed - show "from X to Y" format

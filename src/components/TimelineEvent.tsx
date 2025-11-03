@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import type { TimelineEvent as TimelineEventType, TimelineNote } from '../types/timeline'
 import { timelineService } from '../services/timelineService'
 import { useProfile } from '../hooks/useProfile'
@@ -9,9 +9,13 @@ interface TimelineEventProps {
   onNoteAdded?: (eventId: string, note: Partial<TimelineNote>) => void
   onNoteUpdated?: (noteId: string, updatedNote: Partial<TimelineNote>) => void
   showAbsoluteTime?: boolean
+  allowAddNote?: boolean
+  showDescriptionDiff?: boolean
+  onViewInteraction?: (eventId: string) => void
+  isHighlighted?: boolean
 }
 
-export default function TimelineEvent({ event, className = '', onNoteAdded, onNoteUpdated, showAbsoluteTime = false }: TimelineEventProps) {
+export default function TimelineEvent({ event, className = '', onNoteAdded, onNoteUpdated, showAbsoluteTime = false, allowAddNote = true, showDescriptionDiff = false, onViewInteraction, isHighlighted = false }: TimelineEventProps) {
   const { data: currentUser } = useProfile()
   const [showAddNote, setShowAddNote] = useState(false)
   const [newNote, setNewNote] = useState('')
@@ -328,8 +332,23 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     }
   }
 
+  // Check if event has description changes in metadata
+  const hasDescriptionChanges = event.metadata && typeof event.metadata === 'object' && 'old_description' in event.metadata && 'new_description' in event.metadata
+  
+  // Ref for scrolling to highlighted event
+  const eventRef = useRef<HTMLDivElement>(null)
+  
+  // Scroll to event when highlighted
+  useEffect(() => {
+    if (isHighlighted && eventRef.current) {
+      setTimeout(() => {
+        eventRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, 100)
+    }
+  }, [isHighlighted])
+
   return (
-    <div className={`relative ${className}`}>
+    <div ref={eventRef} className={`relative ${className}`}>
       {/* Timeline Line */}
       <div className="absolute left-6 top-12 w-0.5 h-full bg-gray-200"></div>
       
@@ -341,7 +360,9 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
         </div>
 
         {/* Event Details */}
-        <div className="flex-1 min-w-0 bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+        <div className={`flex-1 min-w-0 bg-white rounded-lg border p-4 shadow-sm transition-all duration-300 ${
+          isHighlighted ? 'border-primary shadow-lg ring-2 ring-primary ring-opacity-50' : 'border-gray-200'
+        }`}>
           {/* Header */}
           <div className="flex items-center justify-between mb-2">
             <h4 className="text-sm font-semibold text-gray-900">{event.title}</h4>
@@ -376,8 +397,43 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
           )}
 
           {/* Description */}
-          {event.description && (
-            <p className="text-sm text-gray-700 mb-3 leading-relaxed">{event.description}</p>
+          {event.description && !showDescriptionDiff && (
+            <div className="mb-3">
+              <p className="text-sm text-gray-700 leading-relaxed inline">{event.description}</p>
+              {hasDescriptionChanges && onViewInteraction && (
+                <button
+                  onClick={() => onViewInteraction(event.id)}
+                  className="ml-2 text-sm text-primary hover:text-primary-dark font-medium underline inline-flex items-center"
+                >
+                  <i className="fas fa-eye mr-1"></i>
+                  View
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Before/After Description - Only show in Interaction tab */}
+          {showDescriptionDiff && event.metadata && typeof event.metadata === 'object' && 'old_description' in event.metadata && 'new_description' in event.metadata && (
+            <div className="mb-3 space-y-3">
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3 overflow-hidden">
+                <div className="flex items-center mb-2">
+                  <i className="fas fa-arrow-left text-red-500 mr-2"></i>
+                  <span className="text-xs font-semibold text-red-700">Before</span>
+                </div>
+                <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words max-w-full">
+                  {(event.metadata as Record<string, unknown>).old_description as string || '(empty)'}
+                </p>
+              </div>
+              <div className="bg-green-50 border border-green-200 rounded-lg p-3 overflow-hidden">
+                <div className="flex items-center mb-2">
+                  <i className="fas fa-arrow-right text-green-500 mr-2"></i>
+                  <span className="text-xs font-semibold text-green-700">After</span>
+                </div>
+                <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words max-w-full">
+                  {(event.metadata as Record<string, unknown>).new_description as string || '(empty)'}
+                </p>
+              </div>
+            </div>
           )}
 
           {/* Notes Section */}
@@ -457,17 +513,19 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
               </div>
             )}
 
-            {/* Add Note Button */}
-            <div className="flex items-center">
-              <button
-                onClick={() => setShowAddNote(!showAddNote)}
-                className="text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-50 px-2 py-1 rounded-md transition-colors flex items-center"
-              >
-                <i className="fas fa-plus mr-1"></i>
-                Add Note
-                <i className="fas fa-chevron-down ml-1 text-xs"></i>
-              </button>
-            </div>
+            {/* Add Note Button - Only show if allowAddNote prop is true */}
+            {allowAddNote && (
+              <div className="flex items-center">
+                <button
+                  onClick={() => setShowAddNote(!showAddNote)}
+                  className="text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-50 px-2 py-1 rounded-md transition-colors flex items-center"
+                >
+                  <i className="fas fa-plus mr-1"></i>
+                  Add Note
+                  <i className="fas fa-chevron-down ml-1 text-xs"></i>
+                </button>
+              </div>
+            )}
 
             {/* Add Note Form */}
             {showAddNote && (
