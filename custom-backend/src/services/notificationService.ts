@@ -165,8 +165,7 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncNotificat
  */
 async function triggerNotificationWebhook(notification: any): Promise<void> {
   try {
-    // const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || 'http://localhost:3002/webhook/notification/process'; // Local development URL
-    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || 'https://rushclick-crm-doh0.onrender.com/webhook/notification/process'; // Production URL
+    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || 'http://localhost:3002/webhook/notification/process';
     
     const response = await fetch(webhookUrl, {
       method: 'POST',
