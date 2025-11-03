@@ -125,7 +125,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     if (orgToken && isAuthenticated) {
       loadCallData();
     }
-  }, [filters, callLimit, currentPage, orgToken, isAuthenticated]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, callLimit, currentPage, orgToken, isAuthenticated, zohoFilters]);
 
   const loadCallData = async () => {
     try {
@@ -200,6 +201,75 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       // Apply search filter
       if (filters.searchTerm) {
         query = query.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
+      }
+
+      // Apply Zoho filters
+      if (zohoFilters && zohoFilters.fieldFilters) {
+        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+          if (!filter.active) return;
+
+          // Call type filter (multiselect) - handle both include and exclude
+          if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
+            if (filter.operator === 'exclude') {
+              // Get all call types except the excluded ones
+              const allCallTypes = ['inbound', 'outbound']
+              const excludedTypes = filter.value
+              const includedTypes = allCallTypes.filter(t => !excludedTypes.includes(t))
+              if (includedTypes.length > 0) {
+                query = query.in('call_type', includedTypes)
+              } else {
+                // If all types are excluded, return no results
+                query = query.eq('id', 'no-matching-calls-exclude-all')
+              }
+            } else {
+              query = query.in('call_type', filter.value)
+            }
+          }
+          
+          // Caller number filter (text) - handle both include and exclude
+          else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
+            if (filter.operator === 'exclude') {
+              query = query.not('caller_number', 'ilike', `%${filter.value}%`);
+            } else {
+              query = query.ilike('caller_number', `%${filter.value}%`);
+            }
+          }
+          
+          // Called number filter (text) - handle both include and exclude
+          else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
+            if (filter.operator === 'exclude') {
+              query = query.not('called_number', 'ilike', `%${filter.value}%`);
+            } else {
+              query = query.ilike('called_number', `%${filter.value}%`);
+            }
+          }
+          
+          // Date range filter - handle both include and exclude
+          else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+            if (filter.operator === 'exclude') {
+              // For exclude, we want calls outside the date range
+              // Use OR condition: created_at < from OR created_at > to
+              if (typeof filter.value.from === 'string' && filter.value.from && typeof filter.value.to === 'string' && filter.value.to) {
+                // Exclude date range: before from date OR after to date
+                query = query.or(`created_at.lt.${filter.value.from},created_at.gt.${filter.value.to}T23:59:59`)
+              } else if (typeof filter.value.from === 'string' && filter.value.from) {
+                // Only from date specified: exclude everything on or after this date
+                query = query.lt('created_at', filter.value.from)
+              } else if (typeof filter.value.to === 'string' && filter.value.to) {
+                // Only to date specified: exclude everything on or before this date
+                query = query.gt('created_at', filter.value.to + 'T23:59:59')
+              }
+            } else {
+              // For include, use standard date range filtering
+              if (typeof filter.value.from === 'string' && filter.value.from) {
+                query = query.gte('created_at', filter.value.from)
+              }
+              if (typeof filter.value.to === 'string' && filter.value.to) {
+                query = query.lte('created_at', filter.value.to + 'T23:59:59')
+              }
+            }
+          }
+        });
       }
 
       query = query.order('created_at', { ascending: false }).limit(callLimit).range(
@@ -390,6 +460,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
         if (f.type === 'multiselect') {
           return Array.isArray(f.value) && f.value.length > 0;
+        }
+        if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          return f.value.from || f.value.to;
         }
         return f.value;
       }).length

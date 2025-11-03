@@ -58,6 +58,7 @@ export default function Dashboard() {
   // State for active card highlighting
   const [activeCard, setActiveCard] = useState<string | null>(null)
 
+
   // Load manager-specific data
   const loadManagerData = useCallback(async () => {
     if (!user || user.role !== 'manager') return
@@ -613,12 +614,21 @@ function TeamMembersList({ members, navigate }: {
   members: Array<{ id: string; name: string; email: string; role: string; status: string; parent_id?: string | null }>
   navigate?: (path: string) => void
 }) {
-  // State for collapsed managers
-  const [collapsedManagers, setCollapsedManagers] = useState<Set<string>>(new Set())
-
   // Group members by role and build hierarchy
   const managers = members.filter(m => m.role === 'manager')
   const agents = members.filter(m => m.role === 'agent')
+  
+  // State for collapsed managers - start with all managers collapsed by default
+  const [collapsedManagers, setCollapsedManagers] = useState<Set<string>>(new Set())
+  const [initialized, setInitialized] = useState(false)
+  
+  // Initialize collapsed state with all manager IDs on mount
+  useEffect(() => {
+    if (!initialized && managers.length > 0) {
+      setCollapsedManagers(new Set(managers.map(m => m.id)))
+      setInitialized(true)
+    }
+  }, [initialized, managers])
 
   // Group agents by their manager's parent_id
   const agentsByManager = agents.reduce((acc, agent) => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import TimelineEventComponent from './TimelineEvent'
 import AddTimelineEvent from './AddTimelineEvent'
 import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome, TimelineNote } from '../types/timeline'
@@ -13,12 +13,16 @@ interface TimelineViewProps {
   className?: string
 }
 
+type TimelineTab = 'history' | 'description-history'
+
 export default function TimelineView({ leadId, className = '' }: TimelineViewProps) {
   const { data: profile } = useProfile()
   const [showAddEvent, setShowAddEvent] = useState(false)
   const [selectedEventType, setSelectedEventType] = useState<TimelineEventType>('call')
   const [selectedEventSubtype, setSelectedEventSubtype] = useState<TimelineEventSubtype | undefined>('outbound_call')
   const [showAbsoluteTime, setShowAbsoluteTime] = useState(true) // Changed to true by default
+  const [activeTab, setActiveTab] = useState<TimelineTab>('history')
+  const [highlightedEventId, setHighlightedEventId] = useState<string | null>(null)
 
   // Use the timeline hook for database operations
   const {
@@ -84,8 +88,42 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     }
   }
 
-  // REMOVED: Apply filters to events - now just use events directly
-  const filteredEvents = events
+  // Handle viewing interaction - switch to Interaction tab and highlight the event
+  const handleViewInteraction = (eventId: string) => {
+    setActiveTab('description-history')
+    setHighlightedEventId(eventId)
+    // Clear highlight after 3 seconds
+    setTimeout(() => {
+      setHighlightedEventId(null)
+    }, 3000)
+  }
+
+  // Clear highlight when tab changes
+  useEffect(() => {
+    setHighlightedEventId(null)
+  }, [activeTab])
+
+  // Filter events based on active tab
+  const filteredEvents = useMemo(() => {
+    if (activeTab === 'description-history') {
+      // Filter events where description field was updated
+      return events.filter(event => {
+        if (!event.metadata || typeof event.metadata !== 'object') return false
+        const metadata = event.metadata as Record<string, unknown>
+        const updatedFields = metadata.updated_fields
+        if (Array.isArray(updatedFields)) {
+          return updatedFields.includes('description')
+        }
+        // Also check if description text contains "Description was updated"
+        if (event.description && typeof event.description === 'string') {
+          return event.description.toLowerCase().includes('description was updated')
+        }
+        return false
+      })
+    }
+    // History tab shows all events
+    return events
+  }, [events, activeTab])
 
   if (loading) {
     return (
@@ -125,7 +163,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     <div className={`bg-white rounded-lg shadow-sm border border-gray-200 ${className}`}>
       {/* Timeline Header */}
       <div className="p-6 border-b border-gray-200">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-xl font-semibold text-gray-900 flex items-center">
               <i className="fas fa-history mr-3 text-primary"></i>
@@ -146,6 +184,30 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
               </div>
             )}
           </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex space-x-1 border-b border-gray-200">
+          <button
+            onClick={() => setActiveTab('history')}
+            className={`px-4 py-2 text-sm font-medium transition-colors ${
+              activeTab === 'history'
+                ? 'text-primary border-b-2 border-primary'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            History
+          </button>
+          <button
+            onClick={() => setActiveTab('description-history')}
+            className={`px-4 py-2 text-sm font-medium transition-colors ${
+              activeTab === 'description-history'
+                ? 'text-primary border-b-2 border-primary'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Interaction
+          </button>
         </div>
 
         {/* REMOVED: Filter Panel */}
@@ -191,6 +253,10 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
                 }}
                 showAbsoluteTime={showAbsoluteTime}
                 onNoteAdded={handleNoteAdded}
+                allowAddNote={activeTab === 'history'}
+                showDescriptionDiff={activeTab === 'description-history'}
+                onViewInteraction={handleViewInteraction}
+                isHighlighted={event.id === highlightedEventId}
               />
             ))}
           </div>

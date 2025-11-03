@@ -34,11 +34,11 @@ class SocketService {
         console.log('✅ Socket.IO connected:', this.socket?.id);
       });
 
-      this.socket.on('disconnect', (reason) => {
+      this.socket.on('disconnect', (reason: string) => {
         console.log('❌ Socket.IO disconnected:', reason);
       });
 
-      this.socket.on('connect_error', (error) => {
+      this.socket.on('connect_error', (error: Error) => {
         console.error('❌ Socket.IO connection error:', error);
       });
 

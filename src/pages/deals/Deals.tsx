@@ -172,9 +172,10 @@ export default function Deals() {
             }
           }
           
-          // Number filters
-          else if (filter.type === 'number' && typeof filter.value === 'number') {
-            filterMatch = Number(fieldValue) >= filter.value
+          // Number filters (e.g., deal_value)
+          else if (filter.type === 'number' && typeof filter.value === 'number' && filter.value > 0) {
+            const fieldNum = Number(fieldValue) || 0
+            filterMatch = fieldNum >= filter.value
           }
 
           // Apply include/exclude logic
@@ -197,6 +198,12 @@ export default function Deals() {
     ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
         if (f.type === 'multiselect') {
           return Array.isArray(f.value) && f.value.length > 0
+        }
+        if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          return f.value.from || f.value.to
+        }
+        if (f.type === 'number') {
+          return typeof f.value === 'number' && f.value > 0
         }
         return f.value
       }).length
@@ -251,7 +258,7 @@ export default function Deals() {
       {showZohoFilters && (
         <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5">
           <ZohoStyleFilterPanel
-            entityType="leads"
+            entityType="deals"
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
             organizationId={profile?.organization_id || undefined}
