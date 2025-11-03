@@ -652,16 +652,6 @@ export default function ZohoStyleFilterPanel({
           active: false
         },
         {
-          id: 'task_status',
-          field: 'task_status',
-          label: 'Task Status',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['open', 'closed'],
-          active: false
-        },
-        {
           id: 'task_priority',
           field: 'task_priority',
           label: 'Priority',
