@@ -498,8 +498,9 @@ export default function Deals() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                       {row.deal_value ? (
-                        <span className="font-semibold text-success">
-                          ${Number(row.deal_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <span className="font-semibold text-success flex items-center">
+                          <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
+                          {Number(row.deal_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       ) : (
                         <span className="text-neutral-400">-</span>
