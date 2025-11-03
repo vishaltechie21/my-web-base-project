@@ -102,6 +102,9 @@ export class FacebookLeadsService {
           this.startAutoPolling();
         } else {
           console.log(`⏸️  Auto-polling disabled by caller (will not start automatically).`);
+          // Fetch leads once after loading forms (no continuous polling)
+          console.log(`🔄 Fetching leads once after loading forms...`);
+          this.fetchAllLeads().catch((e: any) => console.error('❌ Error fetching leads:', e));
         }
       }
     }
@@ -311,11 +314,11 @@ export class FacebookLeadsService {
   // Get production-ready interval suggestions
   static getRecommendedIntervals() {
     return {
-      development: 2000,      // 2 seconds - for testing
-      low_volume: 300000,     // 5 minutes - for low-volume forms
-      medium_volume: 120000,  // 2 minutes - for medium-volume forms  
-      high_volume: 60000,     // 1 minute - for high-volume forms
-      production_safe: 300000 // 5 minutes - recommended for production
+      development: 2000,      
+      low_volume: 300000,     
+      medium_volume: 120000,  
+      high_volume: 60000,     
+      production_safe: 300000 
     };
   }
 

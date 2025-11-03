@@ -749,10 +749,7 @@ io.on('connection', async (socket: any) => {
       const config = configs[0]; // Use first config
       console.log(`\n📋 Loading Meta config from database for organization: ${config.organization_id}`);
       await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
-      
-      // Fetch leads once when socket connects (no continuous polling)
-      console.log(`\n🔄 Fetching leads on socket connection...`);
-      await facebookLeads.fetchAllLeads().catch((e: any) => console.error('❌ Error fetching leads:', e));
+      // Fetch leads automatically handled by setOrganization when autoStartPolling is false
     } else {
       console.log('\n⚠️  No Meta configurations found in database');
     }
