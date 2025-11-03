@@ -45,6 +45,8 @@ export default function DealConversionModal({
       // Show warning if lead is not assigned
       if (!lead.assigned_to) {
         setHasWarning(true)
+        // Clear dealOwner when lead is unassigned to prevent conversion
+        setDealOwner('')
       } else {
         setHasWarning(false)
       }
@@ -84,6 +86,24 @@ export default function DealConversionModal({
   }
 
   const handleConvert = async () => {
+    // First check if lead is assigned
+    if (!lead.assigned_to) {
+      await Swal.fire({
+        title: 'Lead Not Assigned!',
+        text: 'This lead is not assigned to anyone. Please assign the lead to a team member before converting to a deal.',
+        icon: 'warning',
+        confirmButtonText: 'OK',
+        didOpen: () => {
+          // Ensure SweetAlert appears above the modal
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10001'
+          }
+        }
+      })
+      return
+    }
+
     if (!createDeal) {
       await Swal.fire({
         title: 'Error!',
@@ -102,8 +122,8 @@ export default function DealConversionModal({
 
     if (!dealOwner) {
       await Swal.fire({
-        title: 'Lead Not Assigned!',
-        text: 'Please assign this lead to someone before converting to deal.',
+        title: 'Owner Required!',
+        text: 'Please select an owner for the new records.',
         icon: 'warning',
         didOpen: () => {
           // Ensure SweetAlert appears above the modal
@@ -384,7 +404,7 @@ export default function DealConversionModal({
           </button>
           <button
             onClick={handleConvert}
-            disabled={isConverting || !createDeal || !dealOwner}
+            disabled={isConverting || !createDeal || !dealOwner || !lead.assigned_to}
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isConverting ? (
