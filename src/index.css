@@ -351,6 +351,10 @@
     background-color: var(--color-warning-light);
   }
 
+  .bg-warning-dark {
+    background-color: var(--color-warning-dark);
+  }
+
   .text-warning-dark {
     color: var(--color-warning);
   }
