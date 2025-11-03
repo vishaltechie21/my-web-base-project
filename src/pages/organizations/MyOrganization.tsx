@@ -725,23 +725,43 @@ export default function MyOrganization() {
       }
 
       // Distribute leads to agents based on selected method
+      // Filter out closed deals (Closed Won or Closed Lost)
+      const leadsToReassign = agentLeadsToReassign.filter(lead => 
+        !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost'))
+      )
+
+      if (leadsToReassign.length === 0) {
+        throw new Error('No assignable leads/deals found. Closed deals (Closed Won or Closed Lost) cannot be reassigned.')
+      }
+
+      const closedDealsCount = agentLeadsToReassign.length - leadsToReassign.length
+      if (closedDealsCount > 0) {
+        await Swal.fire({
+          title: 'Notice',
+          text: `${closedDealsCount} closed deal${closedDealsCount !== 1 ? 's' : ''} (Closed Won or Closed Lost) ${closedDealsCount !== 1 ? 'were' : 'was'} skipped. Closed deals cannot be reassigned.`,
+          icon: 'info',
+          timer: 4000,
+          showConfirmButton: false
+        })
+      }
+
       let assignmentMap: Record<string, string> = {}
 
       if (assignmentType === 'specific' && selectedAgentsForReassign.length === 1) {
         // Assign all leads to single specific agent
-        for (const lead of agentLeadsToReassign) {
+        for (const lead of leadsToReassign) {
           assignmentMap[lead.id] = selectedAgentsForReassign[0]
         }
       } else if (assignmentMethod === 'random') {
         // Random assignment
-        for (const lead of agentLeadsToReassign) {
+        for (const lead of leadsToReassign) {
           const randomIndex = Math.floor(Math.random() * agentIds.length)
           assignmentMap[lead.id] = agentIds[randomIndex]
         }
       } else {
         // Round-robin assignment
         let currentIndex = 0
-        for (const lead of agentLeadsToReassign) {
+        for (const lead of leadsToReassign) {
           assignmentMap[lead.id] = agentIds[currentIndex]
           currentIndex = (currentIndex + 1) % agentIds.length
         }
