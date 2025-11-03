@@ -357,7 +357,7 @@ function RuleCard({
           <h4 className="text-sm font-medium text-neutral-700 mb-3">
             Agents ({(() => {
               const uniqueAgentIds = new Set<string>();
-              rule.assignment_rule_agents.forEach(agent => {
+              (rule.assignment_rule_agents || []).forEach(agent => {
                 uniqueAgentIds.add(agent.agent_id);
               });
               return uniqueAgentIds.size;
@@ -367,10 +367,22 @@ function RuleCard({
           {/* Group agents by manager */}
           <div className="space-y-3">
             {(() => {
+              const agents = rule.assignment_rule_agents || [];
+              
+              // Show message if no agents
+              if (agents.length === 0) {
+                return (
+                  <div className="bg-neutral-50 rounded-lg p-4 text-center">
+                    <i className="fas fa-users text-neutral-300 text-2xl mb-2"></i>
+                    <p className="text-sm text-neutral-500">No agents assigned to this rule</p>
+                  </div>
+                );
+              }
+              
               // Group agents by their manager
               const agentGroups = new Map<string, { managerName: string; agents: AssignmentRule['assignment_rule_agents']; uniqueAgentIds: Set<string> }>();
               
-              rule.assignment_rule_agents.forEach(agent => {
+              agents.forEach(agent => {
                 const groupKey = 'individual';
                 if (!agentGroups.has(groupKey)) {
                   agentGroups.set(groupKey, { managerName: 'Individual Agents', agents: [], uniqueAgentIds: new Set<string>() });
@@ -382,7 +394,13 @@ function RuleCard({
                 }
               });
 
-              return Array.from(agentGroups.entries()).map(([key, group]) => {
+              const groups = Array.from(agentGroups.entries());
+              
+              if (groups.length === 0) {
+                return null;
+              }
+              
+              return groups.map(([key, group]) => {
                 const isExpanded = expandedGroups[key];
                 const visibleAgents = isExpanded ? group.agents : group.agents.slice(0, 5);
 

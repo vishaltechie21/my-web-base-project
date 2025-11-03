@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useAuth } from './auth-context'
 import { useNavigate } from 'react-router-dom'
 import Avatar from '../Avatar'
-import ConfirmationDialog from '../ConfirmationDialog'
+import Swal from 'sweetalert2'
 import type { Database } from '../../../supabase/types/database.types'
 
 interface ProfileDropdownProps {
@@ -14,7 +14,6 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
   const { signOut } = useAuth()
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
   // Close dropdown when clicking outside
@@ -31,15 +30,26 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
     }
   }, [])
 
-  function handleLogoutClick() {
+  async function handleLogoutClick() {
     setIsOpen(false)
-    setShowLogoutConfirm(true)
-  }
+    
+    const result = await Swal.fire({
+      title: 'Sign Out',
+      text: "Are you sure you want to sign out? You'll need to log in again to access your account.",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-gray-500)',
+      confirmButtonText: 'Sign Out',
+      cancelButtonText: 'Cancel',
+      reverseButtons: true,
+      focusCancel: true
+    })
 
-  async function handleConfirmLogout() {
-    setShowLogoutConfirm(false)
-    await signOut()
-    navigate('/login', { replace: true })
+    if (result.isConfirmed) {
+      await signOut()
+      navigate('/login', { replace: true })
+    }
   }
 
   return (
@@ -99,18 +109,6 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
         </div>
       )}
     </div>
-
-    {/* Logout Confirmation Dialog - Rendered outside relative container */}
-    <ConfirmationDialog
-      isOpen={showLogoutConfirm}
-      onClose={() => setShowLogoutConfirm(false)}
-      onConfirm={handleConfirmLogout}
-      title="Sign Out"
-      message="Are you sure you want to sign out? You'll need to log in again to access your account."
-      confirmText="Sign Out"
-      cancelText="Cancel"
-      confirmButtonColor="red"
-    />
     </>
   )
 }
