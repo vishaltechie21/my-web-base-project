@@ -21,7 +21,7 @@ export class FacebookLeadsService {
   private countdown: number = 180; // 3 minutes in seconds
   private io: any = null; // Socket.IO instance
   public autoPolling: boolean = false; // Enable/disable auto-polling
-  private pollingIntervalMs: number = 2000; // Default 2 seconds (DEV), should be longer for PROD
+  private pollingIntervalMs: number = 300000; // Default 5 minutes for production
 
   // Set Socket.IO instance for real-time updates
   setSocketIO(io: any): void {
@@ -315,7 +315,7 @@ export class FacebookLeadsService {
       low_volume: 300000,     // 5 minutes - for low-volume forms
       medium_volume: 120000,  // 2 minutes - for medium-volume forms  
       high_volume: 60000,     // 1 minute - for high-volume forms
-      production_safe: 180000 // 3 minutes - safe for production
+      production_safe: 300000 // 5 minutes - recommended for production
     };
   }
 

@@ -253,7 +253,7 @@ app.post('/api/leads/set-polling-interval', (req, res) => {
         low_volume: 300000,     // 5 minutes - for low-volume forms
         medium_volume: 120000,  // 2 minutes - for medium-volume forms  
         high_volume: 60000,     // 1 minute - for high-volume forms
-        production_safe: 180000 // 3 minutes - safe for production
+        production_safe: 300000 // 5 minutes - recommended for production
       };
       
       newInterval = intervals[preset as keyof typeof intervals];
@@ -303,7 +303,7 @@ app.get('/api/leads/polling-intervals', (req, res) => {
     low_volume: { ms: 300000, seconds: 300, description: '5 minutes - for forms with few leads per day' },
     medium_volume: { ms: 120000, seconds: 120, description: '2 minutes - for moderate lead volume' },
     high_volume: { ms: 60000, seconds: 60, description: '1 minute - for high-volume forms' },
-    production_safe: { ms: 180000, seconds: 180, description: '3 minutes - recommended for production' }
+    production_safe: { ms: 300000, seconds: 300, description: '5 minutes - recommended for production' }
   };
   
   res.json({
@@ -312,7 +312,7 @@ app.get('/api/leads/polling-intervals', (req, res) => {
     intervals,
     current_interval: facebookLeads.getStatus().pollingInterval || 'Not set',
     recommendations: {
-      production: 'Use production_safe (3 minutes) or longer',
+      production: 'Use production_safe (5 minutes) or longer',
       development: 'Use development (2 seconds) for testing only',
       api_limits: 'Meta Graph API allows 600 calls per 10 minutes per user'
     }
