@@ -748,10 +748,7 @@ io.on('connection', async (socket: any) => {
     if (configs && configs.length > 0 && configs[0]) {
       const config = configs[0]; // Use first config
       console.log(`\n📋 Loading Meta config from database for organization: ${config.organization_id}`);
-      await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
-      setTimeout(() => {
-        facebookLeads.fetchAllLeads().catch((e:any) => console.error('❌ Error in delayed fetchAllLeads:', e));
-      }, 2000);
+      await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: true });
     } else {
       console.log('\n⚠️  No Meta configurations found in database');
     }
