@@ -55,23 +55,29 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [rulesOpen, setRulesOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
   const [orgOpen, setOrgOpen] = useState(false)
-  const [managerOrgOpen, setManagerOrgOpen] = useState(false)
   
   const { data: profile } = useProfile()
   const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'organization'
   const showManagerOrgSection = profile?.role === 'manager'
   const isOrgLevel = profile?.role === 'organization'
-  const isManagerLevel = profile?.role === 'manager' || profile?.role === 'organization'
   const isAgentLevel = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'organization'
   
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {
-    try { sessionStorage.removeItem('activitiesLeadId') } catch {}
+    try { 
+      sessionStorage.removeItem('activitiesLeadId') 
+    } catch {
+      // Session storage not available
+    }
     onNavigate?.()
   }
   const handleOpenClosedActivities = () => {
-    try { sessionStorage.removeItem('activitiesLeadId') } catch {}
+    try { 
+      sessionStorage.removeItem('activitiesLeadId') 
+    } catch {
+      // Session storage not available
+    }
     onNavigate?.()
   }
   
@@ -195,7 +201,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && rulesOpen && (
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to="/lead-management" icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} />
-              <NavItem to="/lead-management/create" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Rule" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
         </div>

@@ -253,8 +253,8 @@ export default function RuleSelectionModal({
                                 <h4 className="font-semibold text-neutral-900">{rule.rule_name}</h4>
                                 <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                                   rule.is_default
-                                    ? 'bg-warning-light text-warning-dark'
-                                    : 'bg-primary-light text-primary-dark'
+                                    ? 'bg-warning text-white'
+                                    : 'bg-primary text-white'
                                 }`}>
                                   {rule.is_default ? 'Default' : 'Custom'}
                                 </span>
@@ -279,30 +279,6 @@ export default function RuleSelectionModal({
                 </div>
               )}
             </div>
-
-            {/* Assignment Method Info */}
-            {rules.length > 0 && (
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-                <div className="flex items-start space-x-3">
-                  <div className="flex-shrink-0">
-                    <i className="fas fa-info-circle text-blue-600 text-sm mt-0.5"></i>
-                  </div>
-                  <div className="flex-1">
-                    <h4 className="text-sm font-semibold text-blue-900 mb-2">Round Robin Assignment</h4>
-                    <div className="text-xs text-blue-800 space-y-1">
-                      <div className="flex items-center">
-                        <i className="fas fa-sync-alt mr-2 w-3"></i>
-                        <span>Leads distributed evenly among selected agents</span>
-                      </div>
-                      <div className="flex items-center">
-                        <i className="fas fa-clock mr-2 w-3"></i>
-                        <span>Order tracking ensures fair distribution over time</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 

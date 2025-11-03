@@ -306,6 +306,10 @@
     background-color: var(--color-warning-light);
   }
 
+  .text-warning-dark {
+    color: var(--color-warning);
+  }
+
   /* Info Colors - Blue */
   .bg-info {
     background-color: var(--color-info);
