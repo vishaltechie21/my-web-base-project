@@ -466,9 +466,16 @@ export class MetaFormsController {
       });
     } catch (error) {
       console.error('❌ Error in setFormAssignmentRule:', error);
+      console.error('❌ Error stack:', error instanceof Error ? error.stack : 'No stack trace');
+      console.error('❌ Error details:', {
+        message: error instanceof Error ? error.message : String(error),
+        formId: req.params.formId,
+        ruleId: req.body.rule_id
+      });
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : 'Unknown error',
+        details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.stack : String(error)) : undefined
       });
     }
   }

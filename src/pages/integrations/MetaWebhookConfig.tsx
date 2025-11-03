@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
+import { DefaultRulesService } from '../../services/defaultRulesService';
 import { API_BASE_URL } from '../../api';
 
 interface MetaWebhookConfig {
@@ -72,6 +73,11 @@ export default function MetaWebhookConfig() {
       setLoadingForms(true);
       console.log('🔄 Loading forms for organization:', orgId);
       
+      // Ensure default rules exist before loading
+      if (user?.role === 'organization') {
+        await DefaultRulesService.ensureDefaultRules(orgId);
+      }
+      
       const [formsRes, rulesList, rulesCheckRes] = await Promise.all([
         supabase
           .from('meta_forms')
@@ -97,15 +103,17 @@ export default function MetaWebhookConfig() {
       console.log('📋 Rules from RuleManagementService:', rulesList?.length || 0);
       console.log('📋 All rules from DB:', rulesCheckRes.data?.length || 0);
       
-      // Use rules from direct DB query if RuleManagementService returns empty (rules without agents)
-      const allRules = rulesList && rulesList.length > 0 
-        ? rulesList 
-        : (rulesCheckRes.data || []);
+      // Use rules from direct DB query - this includes all rules regardless of agents
+      // RuleManagementService only returns rules with agents, so use the direct query
+      // Filter to only include active rules for the dropdown
+      const allRules = (rulesCheckRes.data || rulesList || []).filter((r: any) => r.is_active !== false);
       
       console.log('📋 Using rules:', allRules?.length || 0);
       
       // Map assignment rules to forms using the assignment_rule column
-      const rulesMap = new Map(allRules.map((r: any) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
+      // Include all rules in the map (even inactive ones) so we can show existing assignments
+      const allRulesForMap = rulesCheckRes.data || rulesList || [];
+      const rulesMap = new Map(allRulesForMap.map((r: any) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
       const formsWithRules = (formsRes.data || []).map((f: any) => {
         const ruleId = f.assignment_rule || null;
         return {
@@ -118,7 +126,8 @@ export default function MetaWebhookConfig() {
       });
       setForms(formsWithRules);
       // Map rules - handle both RuleManagementService format and direct DB format
-      const mappedRules = (allRules || []).map((r: any) => ({ 
+      // Only include active rules for selection
+      const mappedRules = allRules.map((r: any) => ({ 
         id: r.id, 
         rule_name: r.rule_name || r.name || 'Unnamed Rule'
       }));
@@ -129,7 +138,7 @@ export default function MetaWebhookConfig() {
     } finally {
       setLoadingForms(false);
     }
-  }, [user?.organization_id, user?.id]);
+  }, [user?.organization_id, user?.id, user?.role]);
 
   // Update form assignment rule
   const handleUpdateFormRule = async (formId: string, ruleId: string | null) => {
@@ -149,17 +158,41 @@ export default function MetaWebhookConfig() {
         return f;
       }));
       
-      const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`, {
+      const url = `${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`;
+      const requestBody = { rule_id: ruleId };
+      
+      console.log('🔄 Updating assignment rule:', {
+        url,
+        formId,
+        ruleId,
+        requestBody,
+        apiBaseUrl: API_BASE_URL
+      });
+      
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rule_id: ruleId })
+        body: JSON.stringify(requestBody)
       });
 
+      console.log('📡 Response status:', res.status, res.statusText);
+      
       if (!res.ok) {
+        const errorText = await res.text();
+        let errorData;
+        try {
+          errorData = JSON.parse(errorText);
+        } catch {
+          errorData = { error: errorText || `HTTP ${res.status}: ${res.statusText}` };
+        }
+        console.error('❌ API Error:', errorData);
         // Revert on error
         await loadFormsAndRules();
-        throw new Error('Failed to update rule');
+        throw new Error(errorData.error || errorData.message || `Failed to update rule: ${res.status} ${res.statusText}`);
       }
+      
+      const responseData = await res.json();
+      console.log('✅ Assignment rule update success:', responseData);
       
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();
@@ -694,17 +727,37 @@ export default function MetaWebhookConfig() {
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <select
-                          value={form.current_rule_id || ''}
-                          onChange={(e) => handleUpdateFormRule(form.id, e.target.value || null)}
-                          disabled={updatingRule === form.id}
-                          className="px-3 py-2 border border-neutral-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-50 min-w-[180px]"
-                        >
-                          <option value="">No Rule</option>
-                          {rules.map((rule) => (
-                            <option key={rule.id} value={rule.id}>{rule.rule_name}</option>
-                          ))}
-                        </select>
+                        {rules.length === 0 ? (
+                          <div className="flex flex-col items-end gap-1">
+                            <select
+                              disabled
+                              className="px-3 py-2 border border-neutral-300 rounded-lg bg-neutral-100 text-sm text-neutral-500 min-w-[180px] cursor-not-allowed"
+                            >
+                              <option>No Rules Available</option>
+                            </select>
+                            <span className="text-xs text-neutral-500">
+                              <a 
+                                href="/lead-management/create" 
+                                className="text-primary hover:underline"
+                              >
+                                Create a rule
+                              </a>
+                              {' '}to assign leads automatically
+                            </span>
+                          </div>
+                        ) : (
+                          <select
+                            value={form.current_rule_id || ''}
+                            onChange={(e) => handleUpdateFormRule(form.id, e.target.value || null)}
+                            disabled={updatingRule === form.id}
+                            className="px-3 py-2 border border-neutral-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-50 min-w-[180px]"
+                          >
+                            <option value="">No Rule</option>
+                            {rules.map((rule) => (
+                              <option key={rule.id} value={rule.id}>{rule.rule_name}</option>
+                            ))}
+                          </select>
+                        )}
                         {updatingRule === form.id && (
                           <i className="fas fa-spinner fa-spin text-primary"></i>
                         )}

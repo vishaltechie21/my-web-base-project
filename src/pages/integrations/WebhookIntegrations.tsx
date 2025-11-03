@@ -135,24 +135,55 @@ export default function WebhookIntegrations() {
         return f;
       }));
       
-      const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`, {
+      const url = `${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`;
+      const requestBody = { rule_id: ruleId };
+      
+      console.log('🔄 Updating assignment rule:', {
+        url,
+        formId,
+        ruleId,
+        requestBody,
+        apiBaseUrl: API_BASE_URL
+      });
+      
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rule_id: ruleId })
+        body: JSON.stringify(requestBody)
       });
 
+      console.log('📡 Response status:', res.status, res.statusText);
+      
       if (!res.ok) {
+        const errorText = await res.text();
+        let errorData;
+        try {
+          errorData = JSON.parse(errorText);
+        } catch {
+          errorData = { error: errorText || `HTTP ${res.status}: ${res.statusText}` };
+        }
+        console.error('❌ API Error:', errorData);
+        console.error('❌ Full error response:', errorText);
         // Revert on error
         await loadFormsAndRules();
-        throw new Error('Failed to update rule');
+        throw new Error(errorData.error || errorData.message || `Failed to update rule: ${res.status} ${res.statusText}`);
       }
+      
+      const responseData = await res.json();
+      console.log('✅ Assignment rule update success:', responseData);
       
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();
     } catch (err) {
-      console.error('Failed to update assignment rule:', err);
+      console.error('❌ Failed to update assignment rule:', err);
+      console.error('❌ Error details:', {
+        message: err instanceof Error ? err.message : String(err),
+        formId,
+        ruleId
+      });
       // Reload on error to revert optimistic update
       await loadFormsAndRules();
+      // TODO: Show error message to user
     } finally {
       setUpdatingRule(null);
     }

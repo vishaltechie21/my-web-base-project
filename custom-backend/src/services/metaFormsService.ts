@@ -315,7 +315,36 @@ export class MetaFormsService {
         .single();
 
       if (formError || !formData) {
+        logger.error({ formId, formError }, 'Form not found');
         throw new Error('Form not found');
+      }
+
+      console.log('📋 Form found:', { 
+        id: formData.id, 
+        form_name: formData.form_name, 
+        organization_id: formData.organization_id,
+        ruleId 
+      });
+
+      // If ruleId is provided, validate it exists and belongs to the same organization
+      if (ruleId) {
+        const { data: ruleData, error: ruleError } = await supabase
+          .from('assignment_rules')
+          .select('id, rule_name, organization_id')
+          .eq('id', ruleId)
+          .eq('organization_id', formData.organization_id)
+          .single();
+
+        if (ruleError || !ruleData) {
+          logger.error({ ruleId, organizationId: formData.organization_id, ruleError }, 'Assignment rule not found or does not belong to organization');
+          throw new Error(`Assignment rule not found or does not belong to this organization`);
+        }
+
+        console.log('✅ Assignment rule validated:', { 
+          ruleId: ruleData.id, 
+          rule_name: ruleData.rule_name,
+          organization_id: ruleData.organization_id 
+        });
       }
 
       // Update the assignment rule
@@ -327,8 +356,14 @@ export class MetaFormsService {
         .single();
 
       if (error) {
-        logger.error({ formId, ruleId, error }, 'Error updating assignment_rule column');
-        throw error;
+        logger.error({ formId, ruleId, error, errorDetails: JSON.stringify(error) }, 'Error updating assignment_rule column');
+        console.error('❌ Database error details:', {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint
+        });
+        throw new Error(`Database error: ${error.message || 'Failed to update assignment rule'}`);
       }
 
       if (!data) {
