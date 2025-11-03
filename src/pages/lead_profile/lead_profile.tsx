@@ -16,7 +16,7 @@ import DealClosedWonModal from '../../components/DealClosedWonModal'
 import DealClosedLostModal from '../../components/DealClosedLostModal'
 
 // Custom Tooltip Component with Truncation
-const Tooltip = ({ children, content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
+const Tooltip = ({ content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
     const [isVisible, setIsVisible] = useState(false)
     
     if (!content) return <span className={className}>-</span>
@@ -56,6 +56,9 @@ export default function LeadProfile() {
     const [isEditing, setIsEditing] = useState(false)
     const [formData, setFormData] = useState<Partial<LeadRow>>({})
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
+    // State for individually editing fields
+    const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
+    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
     const [showCallModal, setShowCallModal] = useState(false)
     
     // Task-related state
@@ -232,6 +235,9 @@ export default function LeadProfile() {
             // Save changes
             handleSaveLead()
         } else {
+            // Cancel any individual field edits when entering global edit mode
+            setEditingFields(new Set())
+            setIndividualFieldValues({})
             // Enter edit mode
             setIsEditing(true)
             // Ensure Timeline is disabled while editing
@@ -242,6 +248,123 @@ export default function LeadProfile() {
     const handleCancelEdit = () => {
         setIsEditing(false)
         setFormData(lead || {})
+        // Also cancel any individual field edits when global edit is cancelled
+        setEditingFields(new Set())
+        setIndividualFieldValues({})
+    }
+
+    // Handle individual field edit start
+    const handleStartIndividualEdit = (fieldName: keyof LeadRow) => {
+        if (!lead || isEditing) return // Don't allow individual edits when global edit is active
+        if (fieldName === 'phone') return // Phone field is always non-editable
+        
+        let currentValue = lead[fieldName] as string | null | undefined
+        
+        // For date fields, convert to YYYY-MM-DD format for input
+        if (fieldName === 'date_of_birth' && currentValue) {
+            try {
+                const date = new Date(currentValue)
+                currentValue = date.toISOString().split('T')[0]
+            } catch {
+                // Keep original value if date parsing fails
+            }
+        }
+        
+        // For Twitter, remove @ prefix for editing
+        if (fieldName === 'twitter' && currentValue && currentValue.startsWith('@')) {
+            currentValue = currentValue.substring(1)
+        }
+        
+        setEditingFields(prev => new Set(prev).add(fieldName))
+        setIndividualFieldValues(prev => ({
+            ...prev,
+            [fieldName]: currentValue?.toString() || ''
+        }))
+    }
+
+    // Handle individual field edit cancel
+    const handleCancelIndividualEdit = (fieldName: keyof LeadRow) => {
+        setEditingFields(prev => {
+            const newSet = new Set(prev)
+            newSet.delete(fieldName)
+            return newSet
+        })
+        setIndividualFieldValues(prev => {
+            const newValues = { ...prev }
+            delete newValues[fieldName]
+            return newValues
+        })
+    }
+
+    // Handle individual field save
+    const handleIndividualFieldSave = async (fieldName: keyof LeadRow) => {
+        if (!lead) return
+
+        const newValue = individualFieldValues[fieldName]?.trim() || null
+        const oldValue = lead[fieldName]
+
+        // Skip if value hasn't changed
+        if (oldValue === newValue) {
+            handleCancelIndividualEdit(fieldName)
+            return
+        }
+
+        try {
+            // Store old data for timeline event
+            const oldData = { ...lead }
+
+            // Update the specific field in database
+            const updatePayload: Partial<LeadRow> = { [fieldName]: newValue }
+            
+            // Special handling for full_name when first_name or last_name changes
+            if (fieldName === 'first_name' || fieldName === 'last_name') {
+                const firstName = fieldName === 'first_name' ? newValue : (lead.first_name || '')
+                const lastName = fieldName === 'last_name' ? newValue : (lead.last_name || '')
+                updatePayload.full_name = `${firstName} ${lastName}`.trim() || null
+            }
+
+            const { error } = await supabase
+                .from('leads')
+                .update(updatePayload)
+                .eq('id', lead.id)
+
+            if (error) throw error
+
+            // Refresh lead data
+            const { data: updatedLead, error: fetchError } = await supabase
+                .from('leads')
+                .select('*')
+                .eq('id', lead.id)
+                .single()
+
+            if (fetchError) throw fetchError
+
+            if (updatedLead) {
+                setLead(updatedLead)
+                // Update formData to keep it in sync (in case user switches to global edit mode)
+                setFormData(updatedLead)
+                // Create timeline event for the change
+                await createLeadUpdateTimelineEvent(lead.id, oldData, updatedLead)
+            }
+
+            // Exit individual edit mode
+            handleCancelIndividualEdit(fieldName)
+
+            await Swal.fire({
+                title: 'Success!',
+                text: 'Field updated successfully',
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+            })
+        } catch (error) {
+            console.error('Error updating field:', error)
+            await Swal.fire({
+                title: 'Error!',
+                text: 'Failed to update field. Please try again.',
+                icon: 'error'
+            })
+        }
     }
 
     const handleStageChange = async (newStage: string) => {
@@ -279,19 +402,20 @@ export default function LeadProfile() {
         if (!lead) return
 
         try {
-            // Store the old data before updating
             const oldData = { ...lead }
             
-            const { error } = await supabase
+            const { data, error } = await supabase  // Add data to destructuring
                 .from('leads')
                 .update({
+                    // ...existing fields...
+                    message: formData.message,  // Add this line
                     salutation: formData.salutation,
                     first_name: formData.first_name,
                     last_name: formData.last_name,
                     full_name: formData.full_name,
                     company: formData.company,
                     email: formData.email,
-                    phone: formData.phone,
+                    phone: lead.phone, // Phone field is non-editable, preserve original value
                     status: formData.status,
                     industry: formData.industry,
                     title: formData.title,
@@ -311,18 +435,23 @@ export default function LeadProfile() {
                     email_opt_out: formData.email_opt_out,
                     priority: formData.priority,
                     currency: formData.currency,
-                    private: formData.private
+                    private: formData.private,
                 })
                 .eq('id', lead.id)
+                .select()  // Add select() to return updated data
 
             if (error) throw error
 
-            // Update local state
-            setLead({ ...lead, ...formData })
+            // Update local state with returned data
+            if (data && data[0]) {
+                setLead(data[0])
+                setFormData(data[0])
+            }
             setIsEditing(false)
 
-            // Create timeline event for the update
-            await createLeadUpdateTimelineEvent(lead.id, oldData, formData)
+            // Create timeline event for the update (exclude phone from changes as it's non-editable)
+            const newDataWithoutPhone = { ...formData, phone: lead.phone }
+            await createLeadUpdateTimelineEvent(lead.id, oldData, newDataWithoutPhone)
 
             await Swal.fire({
                 title: 'Success!',
@@ -343,6 +472,17 @@ export default function LeadProfile() {
 
     // Helper function to render editable field
     const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
+        // Phone field is always non-editable
+        if (fieldName === 'phone') {
+            return (
+                <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                    <p className="text-neutral-900">{value ?? '-'}</p>
+                </div>
+            )
+        }
+        
+        // Global edit mode - show input field
         if (isEditing) {
             return (
                 <div>
@@ -356,10 +496,217 @@ export default function LeadProfile() {
                 </div>
             )
         }
+
+        // Individual edit mode - show input with save/cancel buttons in top right
+        if (editingFields.has(fieldName)) {
+            return (
+                <div className="relative">
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                    <input
+                        type={type}
+                        value={individualFieldValues[fieldName] || ''}
+                        onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                        autoFocus
+                    />
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                        <button
+                            onClick={() => handleIndividualFieldSave(fieldName)}
+                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                            title="Save"
+                        >
+                            <i className="fas fa-check text-sm"></i>
+                        </button>
+                        <button
+                            onClick={() => handleCancelIndividualEdit(fieldName)}
+                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                            title="Cancel"
+                        >
+                            <i className="fas fa-times text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            )
+        }
+
+        // View mode - show value with edit icon
         return (
             <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                <p className="text-neutral-900">{value ?? '-'}</p>
+                <div className="flex items-center gap-3 group">
+                    <p className="text-neutral-900 flex-1 min-w-0">{value ?? '-'}</p>
+                    {!isEditing && (
+                        <button
+                            onClick={() => handleStartIndividualEdit(fieldName)}
+                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 flex-shrink-0"
+                            title="Edit"
+                        >
+                            <i className="fas fa-edit text-sm"></i>
+                        </button>
+                    )}
+                </div>
+            </div>
+        )
+    }
+
+    // Helper function to get color classes for cards
+    const getColorClasses = (colorType: 'primary' | 'success' | 'info' | 'warning' | 'error') => {
+        const colorMap = {
+            primary: {
+                bg: 'bg-gradient-to-br from-primary/5 to-primary/10',
+                border: 'border-primary/20',
+                text: 'text-primary'
+            },
+            success: {
+                bg: 'bg-gradient-to-br from-success/5 to-success/10',
+                border: 'border-success/20',
+                text: 'text-success'
+            },
+            info: {
+                bg: 'bg-gradient-to-br from-info/5 to-info/10',
+                border: 'border-info/20',
+                text: 'text-info'
+            },
+            warning: {
+                bg: 'bg-gradient-to-br from-warning/5 to-warning/10',
+                border: 'border-warning/20',
+                text: 'text-warning'
+            },
+            error: {
+                bg: 'bg-gradient-to-br from-error/5 to-error/10',
+                border: 'border-error/20',
+                text: 'text-error'
+            }
+        }
+        return colorMap[colorType]
+    }
+
+    // Helper function to render editable card (for card view when not in global edit mode)
+    const renderEditableCard = (
+        label: string, 
+        value: string | null | undefined, 
+        fieldName: keyof LeadRow,
+        icon: string,
+        colorType: 'primary' | 'success' | 'info' | 'warning' | 'error',
+        type: 'text' | 'email' | 'tel' | 'date' = 'text'
+    ) => {
+        const colors = getColorClasses(colorType)
+        
+        // Phone field is always non-editable
+        if (fieldName === 'phone') {
+            return (
+                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative`}>
+                    <div className="flex items-center mb-2">
+                        <i className={`fas ${icon} ${colors.text} mr-2`}></i>
+                        <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
+                    </div>
+                    <Tooltip 
+                        content={value || ''}
+                        className="w-full"
+                        maxLength={25}
+                    >
+                        <p className="text-lg font-semibold text-neutral-900 select-none">
+                            {value ?? '-'}
+                        </p>
+                    </Tooltip>
+                </div>
+            )
+        }
+
+        // Format display value for special cases
+        const getDisplayValue = () => {
+            if (!value) return '-'
+            if (fieldName === 'date_of_birth') {
+                try {
+                    return new Date(value).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    })
+                } catch {
+                    return value
+                }
+            }
+            if (fieldName === 'twitter' && !value.startsWith('@')) {
+                return `@${value}`
+            }
+            return value
+        }
+
+        const displayValue = getDisplayValue()
+
+        // If individually editing this field, show edit form instead of card
+        if (editingFields.has(fieldName)) {
+            // For date fields, convert to YYYY-MM-DD format for input
+            const inputValue = fieldName === 'date_of_birth' && individualFieldValues[fieldName] 
+                ? individualFieldValues[fieldName]
+                : individualFieldValues[fieldName] || ''
+            
+            return (
+                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`}>
+                    <div className="flex items-center mb-2">
+                        <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
+                        <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
+                    </div>
+                    <input
+                        type={type}
+                        value={inputValue}
+                        onChange={(e) => {
+                            let val = e.target.value
+                            // For Twitter, remove @ prefix if user types it
+                            if (fieldName === 'twitter' && val.startsWith('@')) {
+                                val = val.substring(1)
+                            }
+                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                        }}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
+                        autoFocus
+                    />
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                        <button
+                            onClick={() => handleIndividualFieldSave(fieldName)}
+                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                            title="Save"
+                        >
+                            <i className="fas fa-check text-sm"></i>
+                        </button>
+                        <button
+                            onClick={() => handleCancelIndividualEdit(fieldName)}
+                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                            title="Cancel"
+                        >
+                            <i className="fas fa-times text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            )
+        }
+
+        // Normal card view with edit icon on hover
+        return (
+            <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative`}>
+                <div className="flex items-center mb-2">
+                    <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
+                    <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
+                </div>
+                <Tooltip 
+                    content={value || ''}
+                    className="w-full"
+                    maxLength={25}
+                >
+                    <p className="text-lg font-semibold text-neutral-900 select-none">
+                        {displayValue}
+                    </p>
+                </Tooltip>
+                {!isEditing && (
+                    <button
+                        onClick={() => handleStartIndividualEdit(fieldName)}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50"
+                        title="Edit"
+                    >
+                        <i className="fas fa-edit text-sm"></i>
+                    </button>
+                )}
             </div>
         )
     }
@@ -480,7 +827,7 @@ export default function LeadProfile() {
                             <i className="fas fa-envelope"></i>
                             Send Email
                         </button>
-                        {!lead.is_deal && (
+                        {!lead.is_deal && lead.status === 'Contacted' && (
                             <button
                                 onClick={() => setShowConvertModal(true)}
                                 className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
@@ -503,6 +850,13 @@ export default function LeadProfile() {
                                 value={lead.status || 'Not Contacted'}
                                 onChange={async (e) => {
                                     const newStatus = e.target.value;
+                                    const oldStatus = lead.status;
+                                    
+                                    // Skip if status hasn't actually changed
+                                    if (oldStatus === newStatus) {
+                                        return;
+                                    }
+                                    
                                     try {
                                         const { error } = await supabase
                                             .from('leads')
@@ -511,8 +865,19 @@ export default function LeadProfile() {
 
                                         if (error) throw error;
 
+                                        // Store old data for timeline event
+                                        const oldData = { ...lead };
+                                        
                                         // Update local state
-                                        setLead({ ...lead, status: newStatus });
+                                        const updatedLead = { ...lead, status: newStatus };
+                                        setLead(updatedLead);
+
+                                        // Create timeline event for status change
+                                        await createLeadUpdateTimelineEvent(
+                                            lead.id,
+                                            oldData,
+                                            updatedLead
+                                        );
 
                                         await Swal.fire({
                                             title: 'Success!',
@@ -847,61 +1212,13 @@ export default function LeadProfile() {
                                     )}
 
                                     {/* Title Card */}
-                                    {lead.title && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-briefcase text-info mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Title</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.title}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.title}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.title && renderEditableCard('Title', lead.title, 'title', 'fa-briefcase', 'info', 'text')}
 
                                     {/* Email Card */}
-                                    {lead.email && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-envelope text-success mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Email</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.email}
-                                                className="w-full"
-                                                maxLength={25}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.email}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.email && renderEditableCard('Email', lead.email, 'email', 'fa-envelope', 'success', 'email')}
 
                                     {/* Secondary Email Card */}
-                                    {lead.secondary_email && (
-                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-envelope-open text-warning mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Secondary Email</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.secondary_email}
-                                                className="w-full"
-                                                maxLength={25}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.secondary_email}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.secondary_email && renderEditableCard('Secondary Email', lead.secondary_email, 'secondary_email', 'fa-envelope-open', 'warning', 'email')}
 
                                     {/* Phone Card */}
                                     {lead.phone && (
@@ -933,65 +1250,76 @@ export default function LeadProfile() {
                                     {/* Mobile Card */}
                                     {lead.mobile && (
                                         <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 group hover:shadow-lg transition-all duration-200 relative">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-mobile-alt text-info mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.mobile}
-                                                className="w-full"
-                                                maxLength={15}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.mobile}
-                                                </p>
-                                            </Tooltip>
-                                            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
-                                                <ClickToCall
-                                                    leadId={lead.id}
-                                                    phoneNumber={lead.mobile}
-                                                    leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                    assignedAgentId={lead.assigned_to}
-                                                />
-                                            </div>
+                                            {editingFields.has('mobile') ? (
+                                                <>
+                                                    <div className="flex items-center mb-2">
+                                                        <i className="fas fa-mobile-alt text-info mr-2"></i>
+                                                        <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
+                                                    </div>
+                                                    <input
+                                                        type="tel"
+                                                        value={individualFieldValues.mobile || ''}
+                                                        onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, mobile: e.target.value }))}
+                                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
+                                                        autoFocus
+                                                    />
+                                                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                                        <button
+                                                            onClick={() => handleIndividualFieldSave('mobile')}
+                                                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                                                            title="Save"
+                                                        >
+                                                            <i className="fas fa-check text-sm"></i>
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleCancelIndividualEdit('mobile')}
+                                                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                                                            title="Cancel"
+                                                        >
+                                                            <i className="fas fa-times text-sm"></i>
+                                                        </button>
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <div className="flex items-center mb-2">
+                                                        <i className="fas fa-mobile-alt text-info mr-2"></i>
+                                                        <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
+                                                    </div>
+                                                    <Tooltip 
+                                                        content={lead.mobile}
+                                                        className="w-full"
+                                                        maxLength={15}
+                                                    >
+                                                        <p className="text-lg font-semibold text-neutral-900 select-none">
+                                                            {lead.mobile}
+                                                        </p>
+                                                    </Tooltip>
+                                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2 flex items-center gap-2">
+                                                        <ClickToCall
+                                                            leadId={lead.id}
+                                                            phoneNumber={lead.mobile}
+                                                            leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                            assignedAgentId={lead.assigned_to}
+                                                        />
+                                                        <button
+                                                            onClick={() => handleStartIndividualEdit('mobile')}
+                                                            className="px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50"
+                                                            title="Edit"
+                                                        >
+                                                            <i className="fas fa-edit text-sm"></i>
+                                                        </button>
+                                                    </div>
+                                                </>
+                                            )}
                                         </div>
                                     )}
 
                                     {/* Date of Birth Card */}
-                                    {lead.date_of_birth && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-birthday-cake text-success mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Date of Birth</h3>
-                                            </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                {new Date(lead.date_of_birth).toLocaleDateString('en-US', {
-                                                    year: 'numeric',
-                                                    month: 'long',
-                                                    day: 'numeric'
-                                                })}
-                                            </p>
-                                        </div>
-                                    )}
+                                    {lead.date_of_birth && renderEditableCard('Date of Birth', lead.date_of_birth, 'date_of_birth', 'fa-birthday-cake', 'success', 'date')}
 
                                     {/* Fax Card */}
-                                    {lead.fax && (
-                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-fax text-warning mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Fax</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.fax}
-                                                className="w-full"
-                                                maxLength={15}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.fax}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.fax && renderEditableCard('Fax', lead.fax, 'fax', 'fa-fax', 'warning', 'tel')}
                                 </div>
                             )}
                         </div>
@@ -1006,11 +1334,11 @@ export default function LeadProfile() {
                             </h2>
                             {isEditing ? (
                                 <div>
-                                    <textarea
-                                        value={(formData.message as string) || lead.message || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
-                                    />
+                                <textarea
+                                    value={formData.message ?? lead.message ?? ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
+                                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
+                                />
                                 </div>
                             ) : (
                                 <p className="text-lg font-semibold text-neutral-900 whitespace-pre-line">
@@ -1036,42 +1364,10 @@ export default function LeadProfile() {
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {/* Company Card */}
-                                    {lead.company && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-building text-primary mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Company</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.company}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.company}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.company && renderEditableCard('Company', lead.company, 'company', 'fa-building', 'primary', 'text')}
 
                                     {/* Industry Card */}
-                                    {lead.industry && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-industry text-info mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Industry</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.industry}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.industry}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.industry && renderEditableCard('Industry', lead.industry, 'industry', 'fa-industry', 'info', 'text')}
                                 </div>
                             )}
                         </div>
@@ -1167,98 +1463,22 @@ export default function LeadProfile() {
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {/* Street Address Card */}
                                     {lead.street && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 md:col-span-2 lg:col-span-3">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-map-marker-alt text-primary mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Street Address</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.street}
-                                                className="w-full"
-                                                maxLength={30}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.street}
-                                                </p>
-                                            </Tooltip>
+                                        <div className="md:col-span-2 lg:col-span-3">
+                                            {renderEditableCard('Street Address', lead.street, 'street', 'fa-map-marker-alt', 'primary', 'text')}
                                         </div>
                                     )}
 
                                     {/* City Card */}
-                                    {lead.city && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-city text-info mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">City</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.city}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.city}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.city && renderEditableCard('City', lead.city, 'city', 'fa-city', 'info', 'text')}
 
                                     {/* State Card */}
-                                    {lead.state && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-map text-success mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">State</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.state}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.state}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.state && renderEditableCard('State', lead.state, 'state', 'fa-map', 'success', 'text')}
 
                                     {/* Postal Code Card */}
-                                    {lead.postal_code && (
-                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-mail-bulk text-warning mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Postal Code</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.postal_code}
-                                                className="w-full"
-                                                maxLength={15}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.postal_code}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.postal_code && renderEditableCard('Postal Code', lead.postal_code, 'postal_code', 'fa-mail-bulk', 'warning', 'text')}
 
                                     {/* Country Card */}
-                                    {lead.country && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-flag text-primary mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Country</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.country}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.country}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.country && renderEditableCard('Country', lead.country, 'country', 'fa-flag', 'primary', 'text')}
                                 </div>
                             )}
                         </div>
@@ -1292,44 +1512,10 @@ export default function LeadProfile() {
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {/* Twitter Card */}
-                                    {lead.twitter && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fab fa-twitter text-primary mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Twitter</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={`@${lead.twitter}`}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    <a href={`https://twitter.com/${lead.twitter}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                                                        @{lead.twitter}
-                                                    </a>
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.twitter && renderEditableCard('Twitter', lead.twitter, 'twitter', 'fab fa-twitter', 'primary', 'text')}
 
                                     {/* Skype ID Card */}
-                                    {lead.skype_id && (
-                                        <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fab fa-skype text-info mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Skype ID</h3>
-                                            </div>
-                                            <Tooltip 
-                                                content={lead.skype_id}
-                                                className="w-full"
-                                                maxLength={20}
-                                            >
-                                                <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                    {lead.skype_id}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    )}
+                                    {lead.skype_id && renderEditableCard('Skype ID', lead.skype_id, 'skype_id', 'fab fa-skype', 'info', 'text')}
 
                                     {/* Email Opt Out Card */}
                                     {lead.email_opt_out !== null && (
@@ -1615,50 +1801,10 @@ export default function LeadProfile() {
                                     )}
 
                                     {/* Website Card */}
-                                    {lead.website && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-globe text-success mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Website</h3>
-                                            </div>
-                                            <div className="w-full overflow-hidden">
-                                                <p className="text-lg font-semibold truncate">
-                                                    <a 
-                                                        href={lead.website.startsWith('http://') || lead.website.startsWith('https://') ? lead.website : `https://${lead.website}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
-                                                        title={lead.website}
-                                                    >
-                                                        {lead.website}
-                                                    </a>
-                                                </p>
-                                            </div>
-                                        </div>
-                                    )}
+                                    {lead.website && renderEditableCard('Website', lead.website, 'website', 'fa-globe', 'success', 'text')}
 
                                     {/* Web Page Card */}
-                                    {lead.web_page && (
-                                        <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className="fas fa-link text-warning mr-2"></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
-                                            </div>
-                                            <div className="w-full overflow-hidden">
-                                                <p className="text-lg font-semibold truncate">
-                                                    <a 
-                                                        href={lead.web_page.startsWith('http://') || lead.web_page.startsWith('https://') ? lead.web_page : `https://${lead.web_page}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-primary hover:text-primary-dark hover:underline cursor-pointer"
-                                                        title={lead.web_page}
-                                                    >
-                                                        {lead.web_page}
-                                                    </a>
-                                                </p>
-                                            </div>
-                                        </div>
-                                    )}
+                                    {lead.web_page && renderEditableCard('Web Page', lead.web_page, 'web_page', 'fa-link', 'warning', 'text')}
                                 </div>
                             )}
                         </div>

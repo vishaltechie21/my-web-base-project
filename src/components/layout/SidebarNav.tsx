@@ -208,7 +208,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && rulesOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/lead-management" icon={<i className="fas fa-route" aria-hidden></i>} label="Assignment Rules" onClick={onNavigate} collapsed={collapsed} end={true} />
+              <NavItem to="/lead-management" icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} />
               <NavItem to="/lead-management/create" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Rule" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}

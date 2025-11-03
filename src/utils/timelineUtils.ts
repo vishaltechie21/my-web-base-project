@@ -292,27 +292,55 @@ export async function createLeadUpdateTimelineEvent(
       return
     }
     
-    // Create descriptive message
-    const sectionsText = sections.length === 1 
-      ? sections[0] 
-      : `${sections.slice(0, -1).join(', ')} and ${sections[sections.length - 1]}`
+    // Create descriptive message with special handling for status changes
+    let description: string
+    const metadata: Record<string, unknown> = {
+      updated_by: profile.name,
+      updated_fields: fields,
+      updated_sections: sections,
+      updated_at: new Date().toISOString()
+    }
     
-    const fieldsText = fields.length <= 5 
-      ? fields.map(f => f.replace(/_/g, ' ')).join(', ')
-      : `${fields.slice(0, 5).map(f => f.replace(/_/g, ' ')).join(', ')} and ${fields.length - 5} more`
+    // Special handling for status field changes
+    if (fields.includes('status') && fields.length === 1) {
+      // Only status changed - show "from X to Y" format
+      const oldStatus = (oldData.status as string) || 'Not Set'
+      const newStatus = (newData.status as string) || 'Not Set'
+      description = `Status changed from "${oldStatus}" to "${newStatus}"`
+      metadata.old_status = oldStatus
+      metadata.new_status = newStatus
+    } else if (fields.includes('status')) {
+      // Status changed along with other fields - include status change prominently
+      const oldStatus = (oldData.status as string) || 'Not Set'
+      const newStatus = (newData.status as string) || 'Not Set'
+      const otherFields = fields.filter(f => f !== 'status')
+      const otherFieldsText = otherFields.length <= 4 
+        ? otherFields.map(f => f.replace(/_/g, ' ')).join(', ')
+        : `${otherFields.slice(0, 4).map(f => f.replace(/_/g, ' ')).join(', ')} and ${otherFields.length - 4} more`
+      
+      description = `Status changed from "${oldStatus}" to "${newStatus}". Also updated: ${otherFieldsText}`
+      metadata.old_status = oldStatus
+      metadata.new_status = newStatus
+    } else {
+      // No status change - use original format
+      const sectionsText = sections.length === 1 
+        ? sections[0] 
+        : `${sections.slice(0, -1).join(', ')} and ${sections[sections.length - 1]}`
+      
+      const fieldsText = fields.length <= 5 
+        ? fields.map(f => f.replace(/_/g, ' ')).join(', ')
+        : `${fields.slice(0, 5).map(f => f.replace(/_/g, ' ')).join(', ')} and ${fields.length - 5} more`
+      
+      description = `Updated ${sectionsText}. Changed fields: ${fieldsText}`
+    }
     
     await createAutoTimelineEvent({
       leadId,
       eventType: 'status_change',
       eventSubtype: 'status_updated',
       title: 'Lead Updated',
-      description: `Updated ${sectionsText}. Changed fields: ${fieldsText}`,
-      metadata: {
-        updated_by: profile.name,
-        updated_fields: fields,
-        updated_sections: sections,
-        updated_at: new Date().toISOString()
-      }
+      description,
+      metadata
     })
     
     console.log('Lead update timeline event created')
