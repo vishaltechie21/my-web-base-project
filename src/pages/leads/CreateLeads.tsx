@@ -311,6 +311,8 @@ const LeadForm: React.FC = () => {
   const { data: me, loading: profileLoading } = useProfile();
   const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
+  const [checkingPhoneDuplicate, setCheckingPhoneDuplicate] = useState(false);
+  const [checkingEmailDuplicate, setCheckingEmailDuplicate] = useState(false);
 
   const leadSourceOptions = useMemo(
     () => [
@@ -395,6 +397,104 @@ const LeadForm: React.FC = () => {
       setEmailDuplicate(null);
     }
   };
+
+  /**
+   * Checks for duplicate phone when user leaves the phone field
+   */
+  const handlePhoneBlur = async (): Promise<void> => {
+    const phoneValue = form.phone?.trim();
+    
+    // Only check if phone has a value
+    if (!phoneValue) {
+      setPhoneDuplicate(null);
+      return;
+    }
+
+    // Early return if user context is missing
+    if (!me?.id) {
+      return;
+    }
+
+    // For administrators, organization_id can be null
+    // For other roles, organization_id is required
+    if (me.role !== 'administrator' && !me.organization_id) {
+      return;
+    }
+
+    const organizationId = me.role === 'organization' ? me.id : me.organization_id;
+    if (!organizationId) {
+      return;
+    }
+
+    setCheckingPhoneDuplicate(true);
+    try {
+      const phoneResult = await checkDuplicateLead(
+        phoneValue,
+        null,
+        organizationId
+      );
+      
+      if (phoneResult.isDuplicate && phoneResult.duplicateLead) {
+        setPhoneDuplicate(phoneResult.duplicateLead);
+      } else {
+        setPhoneDuplicate(null);
+      }
+    } catch (error) {
+      console.error('Error checking phone duplicate:', error);
+      // Don't set error state on blur check failure
+    } finally {
+      setCheckingPhoneDuplicate(false);
+    }
+  };
+
+  /**
+   * Checks for duplicate email when user leaves the email field
+   */
+  const handleEmailBlur = async (): Promise<void> => {
+    const emailValue = form.email?.trim();
+    
+    // Only check if email has a value
+    if (!emailValue) {
+      setEmailDuplicate(null);
+      return;
+    }
+
+    // Early return if user context is missing
+    if (!me?.id) {
+      return;
+    }
+
+    // For administrators, organization_id can be null
+    // For other roles, organization_id is required
+    if (me.role !== 'administrator' && !me.organization_id) {
+      return;
+    }
+
+    const organizationId = me.role === 'organization' ? me.id : me.organization_id;
+    if (!organizationId) {
+      return;
+    }
+
+    setCheckingEmailDuplicate(true);
+    try {
+      const emailResult = await checkDuplicateLead(
+        null,
+        emailValue,
+        organizationId
+      );
+      
+      if (emailResult.isDuplicate && emailResult.duplicateLead) {
+        setEmailDuplicate(emailResult.duplicateLead);
+      } else {
+        setEmailDuplicate(null);
+      }
+    } catch (error) {
+      console.error('Error checking email duplicate:', error);
+      // Don't set error state on blur check failure
+    } finally {
+      setCheckingEmailDuplicate(false);
+    }
+  };
   
 
   /**
@@ -464,6 +564,11 @@ const LeadForm: React.FC = () => {
       return;
     }
 
+    // Early return if duplicates are already detected from blur handlers
+    if (phoneDuplicate || emailDuplicate) {
+      return;
+    }
+
     // Early return if user context is missing
     if (!me?.id) {
       setErrors({
@@ -479,51 +584,6 @@ const LeadForm: React.FC = () => {
         company: 'Your account is not associated with an organization. Please contact your administrator.'
       });
       return;
-    }
-
-    // Check for duplicates before submission
-    const organizationId = me.role === 'organization' ? me.id : me.organization_id;
-    if (organizationId) {
-      setIsSubmitting(true);
-      setErrors({});
-      
-      // Check phone duplicate if phone is provided
-      if (form.phone?.trim()) {
-        const phoneResult = await checkDuplicateLead(
-          form.phone,
-          null,
-          organizationId
-        );
-        
-        if (phoneResult.isDuplicate && phoneResult.duplicateLead) {
-          setPhoneDuplicate(phoneResult.duplicateLead);
-          setIsSubmitting(false);
-          return;
-        } else {
-          setPhoneDuplicate(null);
-        }
-      } else {
-        setPhoneDuplicate(null);
-      }
-      
-      // Check email duplicate if email is provided
-      if (form.email?.trim()) {
-        const emailResult = await checkDuplicateLead(
-          null,
-          form.email,
-          organizationId
-        );
-        
-        if (emailResult.isDuplicate && emailResult.duplicateLead) {
-          setEmailDuplicate(emailResult.duplicateLead);
-          setIsSubmitting(false);
-          return;
-        } else {
-          setEmailDuplicate(null);
-        }
-      } else {
-        setEmailDuplicate(null);
-      }
     }
 
     setIsSubmitting(true);
@@ -672,56 +732,43 @@ const LeadForm: React.FC = () => {
           <div className="px-8 py-6">
 
             {/* Basic Information Section */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-              <div>
-                <label htmlFor="lead-id" className="block text-sm font-medium text-neutral-700">
-                  ID
-                </label>
-                <input
-                  id="lead-id"
-                  type="text"
-                  value={form.id}
-                  onChange={(e) => updateField('id', e.target.value)}
-                  placeholder="Auto-generated if empty"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                  aria-describedby="lead-id-help"
-                />
-                <p id="lead-id-help" className="sr-only">
-                  Leave empty to auto-generate a unique ID
-                </p>
+            <div className="space-y-6 mb-6">
+              {/* Title and Company Row */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700">Title</label>
+                  <input
+                    type="text"
+                    value={form.title}
+                    onChange={(e) => updateField('title', e.target.value)}
+                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="company" className="block text-sm font-medium text-neutral-700">
+                    Company<span className="text-error" aria-label="required"> *</span>
+                  </label>
+                  <input
+                    id="company"
+                    type="text"
+                    value={form.company}
+                    onChange={(e) => updateField('company', e.target.value)}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.company ? 'border-error focus:ring-error/20' : ''}`}
+                    aria-invalid={!!errors.company}
+                    aria-describedby={errors.company ? 'company-error' : undefined}
+                    required
+                  />
+                  {errors.company && (
+                    <p id="company-error" className="text-xs text-error mt-1" role="alert">
+                      {errors.company}
+                    </p>
+                  )}
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700">Title</label>
-                <input
-                  type="text"
-                  value={form.title}
-                  onChange={(e) => updateField('title', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="company" className="block text-sm font-medium text-neutral-700">
-                  Company<span className="text-error" aria-label="required"> *</span>
-                </label>
-                <input
-                  id="company"
-                  type="text"
-                  value={form.company}
-                  onChange={(e) => updateField('company', e.target.value)}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.company ? 'border-error focus:ring-error/20' : ''}`}
-                  aria-invalid={!!errors.company}
-                  aria-describedby={errors.company ? 'company-error' : undefined}
-                  required
-                />
-                {errors.company && (
-                  <p id="company-error" className="text-xs text-error mt-1" role="alert">
-                    {errors.company}
-                  </p>
-                )}
-              </div>
-
+              {/* Other fields */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="grid grid-cols-4 gap-2">
                 <div className="col-span-1">
                   <label className="block text-sm font-medium text-neutral-700">Salutation</label>
@@ -776,6 +823,7 @@ const LeadForm: React.FC = () => {
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
               </div>
+              </div>
             </div>
 
             {/* Contact Information Section */}
@@ -791,10 +839,15 @@ const LeadForm: React.FC = () => {
                   type="email"
                   value={form.email}
                   onChange={(e) => updateField('email', e.target.value)}
+                  onBlur={handleEmailBlur}
                   className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.email || emailDuplicate ? 'border-error focus:ring-error/20' : ''}`}
+                  disabled={checkingEmailDuplicate}
                 />
+                {checkingEmailDuplicate && (
+                  <p className="text-xs text-neutral-500 mt-1">Checking for duplicates...</p>
+                )}
                 {errors.email && <p className="text-xs text-error mt-1">{errors.email}</p>}
-                {emailDuplicate && !errors.email && (
+                {emailDuplicate && !errors.email && !checkingEmailDuplicate && (
                   <DuplicateLeadError duplicateLead={emailDuplicate} duplicateType="email" />
                 )}
               </div>
@@ -805,10 +858,15 @@ const LeadForm: React.FC = () => {
                   type="tel"
                   value={form.phone}
                   onChange={(e) => updateField('phone', e.target.value)}
+                  onBlur={handlePhoneBlur}
                   className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.phone || phoneDuplicate ? 'border-error focus:ring-error/20' : ''}`}
+                  disabled={checkingPhoneDuplicate}
                 />
+                {checkingPhoneDuplicate && (
+                  <p className="text-xs text-neutral-500 mt-1">Checking for duplicates...</p>
+                )}
                 {errors.phone && <p className="text-xs text-error mt-1">{errors.phone}</p>}
-                {phoneDuplicate && !errors.phone && (
+                {phoneDuplicate && !errors.phone && !checkingPhoneDuplicate && (
                   <DuplicateLeadError duplicateLead={phoneDuplicate} duplicateType="phone" />
                 )}
               </div>
@@ -1081,7 +1139,7 @@ const LeadForm: React.FC = () => {
             <div className="mt-6 flex items-center gap-3">
               <button
                 type="submit"
-                disabled={isSubmitting || profileLoading}
+                disabled={isSubmitting || profileLoading || phoneDuplicate !== null || emailDuplicate !== null || checkingPhoneDuplicate || checkingEmailDuplicate}
                 className="bg-error text-white px-4 py-2 rounded hover:bg-error-dark transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? 'Saving...' : 'Save Lead'}

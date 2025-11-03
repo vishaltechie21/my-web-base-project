@@ -351,18 +351,48 @@ export default function ImportLeads() {
   const [message, setMessage] = useState<string | null>(null)
   const [duplicateErrors, setDuplicateErrors] = useState<Map<number, RowDuplicateInfo>>(new Map())
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (file) {
       setSelectedFile(file)
+      setMessage(null) // Clear previous error messages
+      setDuplicateErrors(new Map()) // Clear previous duplicate errors
+      // Automatically parse and preview the file
+      try {
+        const buffer = await file.arrayBuffer()
+        const workbook = XLSX.read(buffer)
+        const sheetName = workbook.SheetNames[0]
+        const worksheet = workbook.Sheets[sheetName]
+        const json = XLSX.utils.sheet_to_json<ExcelRow>(worksheet, { defval: '' })
+        setPreviewData(json)
+      } catch (error) {
+        console.error('Error parsing file:', error)
+        setMessage('Failed to parse file. Please ensure it is a valid Excel, CSV, or VCF file.')
+        setPreviewData(null)
+      }
     }
   }
 
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     const file = event.dataTransfer.files[0]
     if (file) {
       setSelectedFile(file)
+      setMessage(null) // Clear previous error messages
+      setDuplicateErrors(new Map()) // Clear previous duplicate errors
+      // Automatically parse and preview the file
+      try {
+        const buffer = await file.arrayBuffer()
+        const workbook = XLSX.read(buffer)
+        const sheetName = workbook.SheetNames[0]
+        const worksheet = workbook.Sheets[sheetName]
+        const json = XLSX.utils.sheet_to_json<ExcelRow>(worksheet, { defval: '' })
+        setPreviewData(json)
+      } catch (error) {
+        console.error('Error parsing file:', error)
+        setMessage('Failed to parse file. Please ensure it is a valid Excel, CSV, or VCF file.')
+        setPreviewData(null)
+      }
     }
   }
 
@@ -873,10 +903,25 @@ export default function ImportLeads() {
           {selectedFile && (
             <div className="mb-6 p-4 bg-success/10 border border-success/20 rounded-lg">
               <div className="flex items-center gap-3">
-                <i className="fas fa-file-check text-success text-lg"></i>
+                <div className="w-10 h-10 bg-success/20 rounded-lg flex items-center justify-center">
+                  <i className="fas fa-check-circle text-success text-lg"></i>
+                </div>
                 <div>
                   <p className="text-sm font-medium text-success">File Selected</p>
                   <p className="text-sm text-neutral-600">{selectedFile.name}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Error Message Display */}
+          {message && (
+            <div className="mb-6 p-4 bg-error/10 border border-error/20 rounded-lg">
+              <div className="flex items-center gap-3">
+                <i className="fas fa-exclamation-triangle text-error text-lg"></i>
+                <div>
+                  <p className="text-sm font-medium text-error">Error</p>
+                  <p className="text-sm text-neutral-600">{message}</p>
                 </div>
               </div>
             </div>
@@ -924,13 +969,6 @@ export default function ImportLeads() {
               onClick={() => navigate('/leads')}
             >
               Cancel
-            </button>
-            <button 
-              className="px-6 py-3 bg-neutral-600 text-white rounded-lg hover:bg-neutral-700 transition-colors disabled:opacity-50 font-medium"
-              onClick={async () => { await parseSelectedFile() }}
-              disabled={!selectedFile}
-            >
-              Preview
             </button>
             <button 
               className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 font-medium shadow-sm hover:shadow-md"

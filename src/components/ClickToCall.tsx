@@ -100,7 +100,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAge
   };
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={`relative ${className}`}>
       <button
         onClick={handleCall}
         disabled={isCalling || !phoneNumber}
@@ -118,17 +118,21 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAge
         )}
       </button>
 
-      {error && (
-        <div className="text-xs text-error bg-error-light p-2 rounded">
-          <i className="fas fa-exclamation-triangle mr-1"></i>
-          {error}
-        </div>
-      )}
+      {(error || success) && (
+        <div className="absolute top-12 left-1/2 transform -translate-x-1/2 z-50 min-w-[200px]">
+          {error && (
+            <div className="text-xs text-error bg-error-light p-2 rounded shadow-lg">
+              <i className="fas fa-exclamation-triangle mr-1"></i>
+              {error}
+            </div>
+          )}
 
-      {success && (
-        <div className="text-xs text-success bg-success-light p-2 rounded">
-          <i className="fas fa-check-circle mr-1"></i>
-          {success}
+          {success && (
+            <div className="text-xs text-success bg-success-light p-2 rounded shadow-lg">
+              <i className="fas fa-check-circle mr-1"></i>
+              {success}
+            </div>
+          )}
         </div>
       )}
     </div>

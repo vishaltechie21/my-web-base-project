@@ -1112,7 +1112,7 @@ export default function Leads() {
             )}
 
             {/* Table */}
-            <div className="bg-white rounded-lg shadow-lg border overflow-hidden table-wrapper">
+            <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
               {loading ? (
                 <div className="p-12 text-center">
                   <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
@@ -1153,14 +1153,17 @@ export default function Leads() {
                   )}
                 </div>
               ) : (
-                <div className="table-container">
-                  <div className="overflow-x-auto border border-neutral-200 rounded-lg shadow-sm relative scrollbar-thin scrollbar-thumb-neutral-300 scrollbar-track-neutral-100 hover:scrollbar-thumb-neutral-400" style={{ width: '100%', maxWidth: '100vw' }}>
-                    {/* Items per page selector */}
-                    <div className="px-6 py-3 border-b border-neutral-200 bg-neutral-50 flex justify-between items-center">
-                      <span className="text-sm font-medium text-neutral-600">
-                        Showing {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
-                      </span>
-                      <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
+                <>
+                  {/* Recent Leads Header */}
+                  <div className="px-6 py-4 border-b border-neutral-200">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <h2 className="text-lg font-semibold text-neutral-900">Recent Leads</h2>
+                        <p className="text-sm text-neutral-500 mt-1">
+                          View {startIndex + 1}-{Math.min(endIndex, totalItems)} of total {totalItems} items
+                        </p>
+                      </div>
+                      <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
                         <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
                           <i className="fas fa-list-ul text-primary"></i>
                           Show:
@@ -1181,13 +1184,10 @@ export default function Leads() {
                         </select>
                       </div>
                     </div>
-                    {/* Scroll shadow indicators */}
-                    <div className="absolute left-0 top-0 bottom-0 w-4 bg-gradient-to-r from-neutral-50 to-transparent pointer-events-none z-10"
-                      style={{ display: 'none' }}
-                      id="left-shadow"></div>
-                    <div className="absolute right-0 top-0 bottom-0 w-4 bg-gradient-to-l from-neutral-50 to-transparent pointer-events-none z-10"
-                      style={{ display: 'none' }}
-                      id="right-shadow"></div>
+                  </div>
+                  
+                  {/* Table Container */}
+                  <div className="overflow-x-auto relative">
                     <table className="min-w-[1200px] w-full divide-y divide-neutral-200">
                       <thead className="bg-neutral-50">
                         <tr>
@@ -1219,6 +1219,13 @@ export default function Leads() {
                             <i className="fas fa-calendar mr-2"></i>
                             Created
                           </th>
+
+                          {profile?.role === 'administrator' && (
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[180px]">
+                              <i className="fas fa-building mr-2"></i>
+                              Organization
+                            </th>
+                          )}
                           <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
                             {profile?.role === 'organization' ? (
                               <>
@@ -1292,6 +1299,27 @@ export default function Leads() {
                                 {new Date(row.created_at).toLocaleDateString()}
                               </div>
                             </td>
+                            {profile?.role === 'administrator' && (
+                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-600 min-w-[180px]">
+                                {row.organization ? (
+                                  <div className="flex items-center">
+                                    <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
+                                      <i className="fas fa-building text-primary text-xs"></i>
+                                    </div>
+                                    <div>
+                                      <div className="font-medium text-neutral-900">{row.organization.name}</div>
+                                      {row.organization.email && (
+                                        <div className="text-xs text-neutral-500 truncate" style={{ maxWidth: '150px' }} title={row.organization.email}>
+                                          {row.organization.email}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-neutral-400 text-xs">-</span>
+                                )}
+                              </td>
+                            )}
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                               <div className="flex items-center justify-center space-x-3">
                                 {/* Only organizations, managers, and administrators can assign leads */}
@@ -1350,7 +1378,7 @@ export default function Leads() {
 
                   {/* Pagination Controls */}
                   {totalItems > 0 && (
-                    <div className="px-6 py-4 border-t border-neutral-200 bg-white">
+                    <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
                           <button
@@ -1398,7 +1426,7 @@ export default function Leads() {
                       </div>
                     </div>
                   )}
-                </div>
+                </>
               )}
             </div>
           </div>

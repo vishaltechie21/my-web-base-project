@@ -45,6 +45,7 @@ export default function ZohoStyleFilterPanel({
   const [agents, setAgents] = useState<Array<{ id: string, name: string, manager_id: string, manager_name: string }>>([])
   const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
   const [subsources, setSubsources] = useState<string[]>([])
+  const [formNames, setFormNames] = useState<string[]>([])
 
   // Load saved filters on mount
   useEffect(() => {
@@ -252,6 +253,35 @@ export default function ZohoStyleFilterPanel({
     }
   }, [entityType])
 
+  // Fetch form names for leads page
+  useEffect(() => {
+    if (entityType === 'leads') {
+      const fetchFormNames = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('leads')
+            .select('form_name')
+            .not('form_name', 'is', null)
+            .not('form_name', 'eq', '')
+
+          if (!error && data) {
+            // Extract unique form names and sort them
+            const uniqueFormNames = Array.from(
+              new Set(data.map(item => item.form_name).filter(Boolean))
+            ).sort()
+            setFormNames(uniqueFormNames)
+          } else {
+            setFormNames([])
+          }
+        } catch (error) {
+          console.error('Error fetching form names:', error)
+          setFormNames([])
+        }
+      }
+      fetchFormNames()
+    }
+  }, [entityType])
+
   // Field-based filters - relevant to each page
   const getFieldFilters = (): FieldFilter[] => {
     if (entityType === 'leads') {
@@ -310,6 +340,16 @@ export default function ZohoStyleFilterPanel({
           type: 'text',
           operator: 'include',
           value: '',
+          active: false
+        },
+        {
+          id: 'form_name',
+          field: 'form_name',
+          label: 'Form Name',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: formNames.length > 0 ? formNames : [],
           active: false
         },
         {
@@ -482,13 +522,13 @@ export default function ZohoStyleFilterPanel({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, userRole, entityType])
 
-  // Update fieldFilters when subsources are loaded
+  // Update fieldFilters when subsources or formNames are loaded
   useEffect(() => {
-    if (entityType === 'leads' && subsources.length > 0) {
+    if (entityType === 'leads' && (subsources.length > 0 || formNames.length > 0)) {
       setFieldFilters(getFieldFilters())
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subsources, entityType])
+  }, [subsources, formNames, entityType])
 
   // Update fieldFilters when agents are loaded for calls
   useEffect(() => {
