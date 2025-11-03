@@ -56,6 +56,7 @@ export default function Dashboard() {
   // State for active card highlighting
   const [activeCard, setActiveCard] = useState<string | null>(null)
 
+  // TODO: Add loading state for manager data
   // Load manager-specific data
   const loadManagerData = useCallback(async () => {
     if (!user || user.role !== 'manager') return
