@@ -1167,13 +1167,16 @@ export default function OrganizationDetails() {
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
-                      <button 
-                        onClick={() => handleAssignLead(agent)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-white bg-warning rounded-md hover:bg-warning-dark transition-colors cursor-pointer"
-                      >
-                        <i className="fas fa-tasks mr-1"></i>
-                        Assign Lead
-                      </button>
+                      {/* Hide Assign Lead button for administrators */}
+                      {profile?.role !== 'administrator' && (
+                        <button 
+                          onClick={() => handleAssignLead(agent)}
+                          className="flex-1 px-3 py-2 text-xs font-medium text-white bg-warning rounded-md hover:bg-warning-dark transition-colors cursor-pointer"
+                        >
+                          <i className="fas fa-tasks mr-1"></i>
+                          Assign Lead
+                        </button>
+                      )}
                       <button 
                         onClick={() => handleDeleteAgent(agent)}
                         className="px-3 py-2 text-white bg-error rounded-md hover:bg-error-dark transition-colors cursor-pointer"

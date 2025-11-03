@@ -633,6 +633,10 @@ export default function LeadProfile() {
                     currency: formData.currency,
                     private: formData.private,
                     description: formData.description,
+                    date: formData.date,
+                    time: formData.time,
+                    project_interested: formData.project_interested,
+                    number_of_visitor: formData.number_of_visitor,
                 })
                 .eq('id', lead.id)
                 .select()  // Add select() to return updated data
@@ -1967,6 +1971,144 @@ export default function LeadProfile() {
                                             >
                                                 <i className="fas fa-edit text-sm"></i>
                                             </button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Site Visit Information - Show if there's site visit data OR if editing */}
+                    {(isEditing || lead.date || lead.time || lead.project_interested || lead.number_of_visitor) && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
+                                Site Visit
+                            </h2>
+                            
+                            {isEditing ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {/* Visit Date */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">
+                                            Visit Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={formData.date ?? lead.date ?? ''}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, date: e.target.value }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                        />
+                                    </div>
+
+                                    {/* Visit Time */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">
+                                            Visit Time
+                                        </label>
+                                        <select
+                                            value={formData.time ?? lead.time ?? ''}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, time: e.target.value }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                                            style={{
+                                                backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                                backgroundPosition: 'right 0.5rem center',
+                                                backgroundRepeat: 'no-repeat',
+                                                backgroundSize: '1.2em 1.2em'
+                                            }}
+                                        >
+                                            <option value="">Select time</option>
+                                            {[
+                                                '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM',
+                                                '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM',
+                                                '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM',
+                                                '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM',
+                                                '05:00 PM', '05:30 PM', '06:00 PM'
+                                            ].map((time) => (
+                                                <option key={time} value={time}>
+                                                    {time}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {/* Number of Visitors */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">
+                                            Number of Visitors
+                                        </label>
+                                        <select
+                                            value={formData.number_of_visitor?.toString() ?? lead.number_of_visitor?.toString() ?? '1'}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, number_of_visitor: e.target.value ? parseInt(e.target.value, 10) : null }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                                            style={{
+                                                backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                                backgroundPosition: 'right 0.5rem center',
+                                                backgroundRepeat: 'no-repeat',
+                                                backgroundSize: '1.2em 1.2em'
+                                            }}
+                                        >
+                                            {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
+                                                <option key={num} value={num.toString()}>
+                                                    {num} {num === 1 ? 'Visitor' : 'Visitors'}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {/* Preferred Site */}
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">
+                                            Preferred Site
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={formData.project_interested ?? lead.project_interested ?? ''}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, project_interested: e.target.value }))}
+                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                                            placeholder="Enter preferred site/property name"
+                                        />
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {/* Visit Date Display */}
+                                    {lead.date && (
+                                        <div className="group relative">
+                                            <h3 className="text-sm font-medium text-neutral-600 mb-1">Visit Date</h3>
+                                            <p className="text-base text-neutral-900">
+                                                {new Date(lead.date).toLocaleDateString('en-US', {
+                                                    year: 'numeric',
+                                                    month: 'long',
+                                                    day: 'numeric'
+                                                })}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {/* Visit Time Display */}
+                                    {lead.time && (
+                                        <div className="group relative">
+                                            <h3 className="text-sm font-medium text-neutral-600 mb-1">Visit Time</h3>
+                                            <p className="text-base text-neutral-900">{lead.time}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Number of Visitors Display */}
+                                    {lead.number_of_visitor && (
+                                        <div className="group relative">
+                                            <h3 className="text-sm font-medium text-neutral-600 mb-1">Number of Visitors</h3>
+                                            <p className="text-base text-neutral-900">
+                                                {lead.number_of_visitor} {lead.number_of_visitor === 1 ? 'visitor' : 'visitors'}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {/* Preferred Site Display */}
+                                    {lead.project_interested && (
+                                        <div className="group relative md:col-span-2">
+                                            <h3 className="text-sm font-medium text-neutral-600 mb-1">Preferred Site</h3>
+                                            <p className="text-base text-neutral-900">{lead.project_interested}</p>
                                         </div>
                                     )}
                                 </div>
