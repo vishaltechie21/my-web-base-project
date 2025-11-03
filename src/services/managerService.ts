@@ -122,6 +122,22 @@ export class ManagerService {
       throw new Error('Unauthorized: Manager role required')
     }
 
+    // Check if lead is a closed deal
+    const { data: lead, error: leadError } = await supabase
+      .from('leads')
+      .select('is_deal, deal_stage')
+      .eq('id', leadId)
+      .single()
+
+    if (leadError) {
+      throw new Error('Lead not found')
+    }
+
+    // Prevent assignment of closed deals
+    if (lead?.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) {
+      throw new Error('Cannot assign closed deals (Closed Won or Closed Lost)')
+    }
+
     // Verify the agent is under this manager
     const { data: agent, error: agentError } = await supabase
       .from('users')
