@@ -141,14 +141,15 @@ export default function LeadWhatsapp() {
                 } else {
                     alert(`Failed to send message: ${response.data.error}`)
                 }
-            } catch (error: any) {
+            } catch (error) {
                 console.error('Error sending message:', error)
-                if (error.response) {
+                if (axios.isAxiosError(error) && error.response) {
                     alert(`Failed to send message: ${error.response.data?.error || error.response.statusText}`)
-                } else if (error.request) {
+                } else if (axios.isAxiosError(error) && error.request) {
                     alert('Failed to send message. Please make sure the backend server is running on port 3002.')
                 } else {
-                    alert(`Failed to send message: ${error.message}`)
+                    const errorMessage = error instanceof Error ? error.message : 'Failed to send message'
+                    alert(`Failed to send message: ${errorMessage}`)
                 }
             } finally {
                 setLoading(false)
@@ -179,14 +180,15 @@ export default function LeadWhatsapp() {
                 } else {
                     alert(`Failed to send message: ${response.data.error}`)
                 }
-            } catch (error: any) {
+            } catch (error) {
                 console.error('Error sending message:', error)
-                if (error.response) {
+                if (axios.isAxiosError(error) && error.response) {
                     alert(`Failed to send message: ${error.response.data?.error || error.response.statusText}`)
-                } else if (error.request) {
+                } else if (axios.isAxiosError(error) && error.request) {
                     alert('Failed to send message. Please make sure the backend server is running on port 3002.')
                 } else {
-                    alert(`Failed to send message: ${error.message}`)
+                    const errorMessage = error instanceof Error ? error.message : 'Failed to send message'
+                    alert(`Failed to send message: ${errorMessage}`)
                 }
             } finally {
                 setLoading(false)

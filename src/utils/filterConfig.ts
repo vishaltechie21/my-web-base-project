@@ -3,7 +3,7 @@
  * Defines all available filter fields and their properties based on user roles
  */
 
-import type { FilterField } from '../types/filter'
+import type { FilterField, FilterPreset } from '../types/filter'
 import type { FilterOptions } from '../services/filterOptionsService'
 
 export const FILTER_FIELDS: Record<string, FilterField> = {
@@ -238,7 +238,7 @@ export const FILTER_LOGIC_OPERATORS: Record<string, string[]> = {
   administrator: ['AND', 'OR', 'NOT', 'AND NOT']
 }
 
-export const FILTER_PRESETS: Record<string, any> = {
+export const FILTER_PRESETS: Record<string, FilterPreset> = {
   'active_facebook_leads': {
     id: 'active_facebook_leads',
     name: 'Active Facebook Leads',
@@ -249,8 +249,8 @@ export const FILTER_PRESETS: Record<string, any> = {
       name: 'Active Facebook Leads',
       conditions: [
         { id: '1', field: 'lead_source', operator: 'is', value: 'Facebook', logic: 'AND' },
-        { id: '2', field: 'status', operator: 'is not', value: 'Converted', logic: 'AND' },
-        { id: '3', field: 'status', operator: 'is not', value: 'Lost Lead', logic: 'AND' }
+        { id: '2', field: 'status', operator: 'isn\'t', value: 'Converted', logic: 'AND' },
+        { id: '3', field: 'status', operator: 'isn\'t', value: 'Lost Lead', logic: 'AND' }
       ],
       logic: 'AND'
     }
@@ -312,7 +312,7 @@ export function getAvailableLogicOperators(userRole: string): string[] {
   return FILTER_LOGIC_OPERATORS[userRole] || ['AND', 'OR']
 }
 
-export function getAvailablePresets(userRole: string): any[] {
+export function getAvailablePresets(userRole: string): FilterPreset[] {
   return Object.values(FILTER_PRESETS).filter(preset => 
     preset.roles.includes(userRole)
   )

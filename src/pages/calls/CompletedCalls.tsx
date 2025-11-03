@@ -7,6 +7,7 @@ import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator';
+import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
 interface CallLog {
   id: string;
@@ -87,7 +88,7 @@ export default function CompletedCalls() {
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [zohoFilters, setZohoFilters] = useState<any>(null);
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
 
   useEffect(() => {
     if (authLoading || profileLoading) return;
@@ -206,22 +207,22 @@ export default function CompletedCalls() {
 
       // Apply Zoho filters
       if (zohoFilters && zohoFilters.fieldFilters) {
-        zohoFilters.fieldFilters.forEach((filter: any) => {
+        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
           if (!filter.active) return;
 
           if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
             query = query.in('agent_id', filter.value);
           } else if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
             query = query.in('call_type', filter.value);
-          } else if (filter.id === 'caller_number' && filter.value) {
+          } else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
             query = query.ilike('caller_number', `%${filter.value}%`);
-          } else if (filter.id === 'called_number' && filter.value) {
+          } else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
             query = query.ilike('called_number', `%${filter.value}%`);
-          } else if (filter.id === 'date_range' && filter.value) {
-            if (filter.value.from) {
+          } else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+            if (typeof filter.value.from === 'string' && filter.value.from) {
               query = query.gte('created_at', filter.value.from);
             }
-            if (filter.value.to) {
+            if (typeof filter.value.to === 'string' && filter.value.to) {
               query = query.lte('created_at', filter.value.to + 'T23:59:59');
             }
           }
@@ -258,7 +259,7 @@ export default function CompletedCalls() {
   };
 
   // Filter and pagination handlers
-  const handleFilterChange = (key: keyof CallFilters, value: any) => {
+  const handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
     setFilters(prev => ({
       ...prev,
       [key]: value
@@ -281,7 +282,7 @@ export default function CompletedCalls() {
   };
 
   // Zoho filter handlers
-  const handleApplyZohoFilters = (filters: any) => {
+  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
   };
@@ -293,7 +294,7 @@ export default function CompletedCalls() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
-    ? zohoFilters.fieldFilters.filter((f: any) => {
+    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
       if (f.type === 'multiselect') {
         return Array.isArray(f.value) && f.value.length > 0;
       }

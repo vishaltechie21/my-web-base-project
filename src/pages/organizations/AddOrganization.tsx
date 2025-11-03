@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 import { hashPassword, generateTempPassword } from '../../utils/hash'
 import type { Database } from '../../../supabase/types/database.types'
-import type { OrganizationPermission } from '../../types/user'
+import type { OrganizationPermission, CRMFeature } from '../../types/user'
 import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
 import { sendUserCreationNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
 
@@ -12,6 +13,7 @@ type OrganizationForm = {
   email: string
   password: string
   permissions: OrganizationPermission[]
+  features: CRMFeature[]
 }
 
 type ManagerPlan = {
@@ -31,12 +33,13 @@ type PlannedUser = {
 }
 
 export default function AddOrganization() {
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [organization, setOrganization] = useState<OrganizationForm>({
     name: '',
     email: '',
     password: '',
-    permissions: []
+    permissions: [],
+    features: []
   })
   const [managers, setManagers] = useState<ManagerPlan[]>([])
   const [submitting, setSubmitting] = useState(false)
@@ -86,10 +89,14 @@ export default function AddOrganization() {
   }
 
   function canContinueFromStep2(): boolean {
-    return organization.permissions.length > 0
+    return organization.features.length > 0
   }
 
   function canContinueFromStep3(): boolean {
+    return organization.permissions.length > 0
+  }
+
+  function canContinueFromStep4(): boolean {
     if (managers.length === 0) return false
     
     // Check all managers have valid details
@@ -150,6 +157,7 @@ export default function AddOrganization() {
           organization_id: organizationId,
           status: 'active',
           permissions: organization.permissions,
+          features: organization.features,
         })
       if (saErr) throw new Error(saErr.message)
       // update organization with password hash
@@ -241,7 +249,7 @@ export default function AddOrganization() {
       setCreatedSummary({ organizationId, managers: createdManagers })
       setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
       setStep(1)
-      setOrganization({ name: '', email: '', password: '', permissions: [] })
+      setOrganization({ name: '', email: '', password: '', permissions: [], features: [] })
       setManagers([])
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Something went wrong.'
@@ -269,17 +277,19 @@ export default function AddOrganization() {
       {/* Progress Steps */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2">
             <StepIndicator step={1} currentStep={step} label="Organization" icon="fas fa-user-shield" />
-            <div className="h-px w-16 bg-neutral-100"></div>
-            <StepIndicator step={2} currentStep={step} label="Permissions" icon="fas fa-shield-alt" />
-            <div className="h-px w-16 bg-neutral-100"></div>
-            <StepIndicator step={3} currentStep={step} label="Team Structure" icon="fas fa-users" />
-            <div className="h-px w-16 bg-neutral-100"></div>
-            <StepIndicator step={4} currentStep={step} label="Review" icon="fas fa-check-circle" />
+            <div className="h-px w-12 bg-neutral-100"></div>
+            <StepIndicator step={2} currentStep={step} label="Features" icon="fas fa-puzzle-piece" />
+            <div className="h-px w-12 bg-neutral-100"></div>
+            <StepIndicator step={3} currentStep={step} label="Permissions" icon="fas fa-shield-alt" />
+            <div className="h-px w-12 bg-neutral-100"></div>
+            <StepIndicator step={4} currentStep={step} label="Team Structure" icon="fas fa-users" />
+            <div className="h-px w-12 bg-neutral-100"></div>
+            <StepIndicator step={5} currentStep={step} label="Review" icon="fas fa-check-circle" />
           </div>
           <div className="text-sm text-neutral-500">
-            Step {step} of 4
+            Step {step} of 5
           </div>
         </div>
       </div>
@@ -406,13 +416,93 @@ export default function AddOrganization() {
                 className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
-                Continue to Permissions
+                Continue to Features
               </button>
             </div>
           </div>
         )}
 
         {step === 2 && (
+          <div>
+            <div className="flex items-center mb-6">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
+                <i className="fas fa-puzzle-piece text-primary text-xl"></i>
+              </div>
+              <div className="ml-4">
+                <h2 className="text-2xl font-bold text-neutral-800">Organization Features</h2>
+                <p className="text-neutral-500">Select which features to enable for this Organization</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {getAvailableFeatures().map((feature) => (
+                <div key={feature} className="group">
+                  <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
+                    <div className="flex-shrink-0 mt-1">
+                      <input
+                        type="checkbox"
+                        checked={organization.features.includes(feature)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setOrganization(prev => ({
+                              ...prev,
+                              features: [...prev.features, feature]
+                            }))
+                          } else {
+                            setOrganization(prev => ({
+                              ...prev,
+                              features: prev.features.filter(f => f !== feature)
+                            }))
+                          }
+                        }}
+                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center space-x-2">
+                          <i className={`${FEATURE_ICONS[feature]} text-primary`}></i>
+                          <div className="text-sm font-semibold text-neutral-800">
+                            {feature.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                          </div>
+                        </div>
+                        <div className={`px-2 py-1 rounded-full text-xs font-medium ${organization.features.includes(feature)
+                            ? 'bg-success-light text-success-dark'
+                            : 'bg-neutral-100 text-neutral-500'
+                          }`}>
+                          {organization.features.includes(feature) ? 'Enabled' : 'Disabled'}
+                        </div>
+                      </div>
+                      <div className="text-xs text-neutral-500">
+                        {FEATURE_DESCRIPTIONS[feature]}
+                      </div>
+                    </div>
+                  </label>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-8 flex justify-between">
+              <button
+                onClick={() => setStep(1)}
+                className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+              >
+                <i className="fas fa-arrow-left mr-2"></i>
+                Back
+              </button>
+              <button
+                onClick={() => setStep(3)}
+                disabled={!canContinueFromStep2()}
+                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+              >
+                <i className="fas fa-arrow-right mr-2"></i>
+                Continue to Permissions
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100">
@@ -471,15 +561,15 @@ export default function AddOrganization() {
 
             <div className="mt-8 flex justify-between">
               <button
-                onClick={() => setStep(1)}
+                onClick={() => setStep(2)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
                 <i className="fas fa-arrow-left mr-2"></i>
                 Back
               </button>
               <button
-                onClick={() => setStep(3)}
-                disabled={!canContinueFromStep2()}
+                onClick={() => setStep(4)}
+                disabled={!canContinueFromStep3()}
                 className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
@@ -489,7 +579,7 @@ export default function AddOrganization() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div>
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center">
@@ -613,15 +703,15 @@ export default function AddOrganization() {
               </div>
               <div className="flex space-x-3">
                 <button
-                  onClick={() => setStep(2)}
+                  onClick={() => setStep(3)}
                   className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
                 >
                   <i className="fas fa-arrow-left mr-2"></i>
                   Back
                 </button>
                 <button
-                  onClick={() => setStep(4)}
-                  disabled={!canContinueFromStep3()}
+                  onClick={() => setStep(5)}
+                  disabled={!canContinueFromStep4()}
                   className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
                 >
                   <i className="fas fa-arrow-right mr-2"></i>
@@ -632,7 +722,7 @@ export default function AddOrganization() {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <div>
             <div className="flex items-center mb-6">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-success-light">
@@ -658,7 +748,7 @@ export default function AddOrganization() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
               <div className="rounded-xl border border-neutral-200 p-6 bg-primary-100">
                 <div className="flex items-center mb-4">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100">
@@ -672,6 +762,26 @@ export default function AddOrganization() {
                 <div className="space-y-2">
                   <div className="text-sm font-semibold text-neutral-800">{organization.name}</div>
                   <div className="text-sm text-neutral-500">{organization.email}</div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-neutral-200 p-6 bg-primary-100">
+                <div className="flex items-center mb-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100">
+                    <i className="fas fa-puzzle-piece text-primary"></i>
+                  </div>
+                  <div className="ml-3">
+                    <h3 className="text-lg font-semibold text-neutral-800">Features</h3>
+                    <p className="text-sm text-neutral-500">{organization.features.length} enabled</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {organization.features.map((f, i) => (
+                    <span key={i} className="inline-flex items-center px-2 py-1 rounded-md bg-primary-light text-primary-dark text-xs font-medium">
+                      <i className={`${FEATURE_ICONS[f]} mr-1`}></i>
+                      {f.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                    </span>
+                  ))}
                 </div>
               </div>
 
@@ -731,7 +841,7 @@ export default function AddOrganization() {
 
             <div className="flex justify-between">
               <button
-                onClick={() => setStep(3)}
+                onClick={() => setStep(4)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
                 <i className="fas fa-arrow-left mr-2"></i>

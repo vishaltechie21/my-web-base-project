@@ -16,12 +16,20 @@ ADD COLUMN IF NOT EXISTS assignment_rule uuid;
 -- PART 2: Add foreign key constraint to assignment_rules table
 -- ============================================================================
 
--- Add foreign key constraint to assignment_rules table
-ALTER TABLE meta_forms 
-ADD CONSTRAINT meta_forms_assignment_rule_fkey 
-FOREIGN KEY (assignment_rule) 
-REFERENCES assignment_rules(id) 
-ON DELETE SET NULL;
+-- Add foreign key constraint to assignment_rules table (only if it doesn't exist)
+DO $$ 
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint 
+    WHERE conname = 'meta_forms_assignment_rule_fkey'
+  ) THEN
+    ALTER TABLE meta_forms 
+    ADD CONSTRAINT meta_forms_assignment_rule_fkey 
+    FOREIGN KEY (assignment_rule) 
+    REFERENCES assignment_rules(id) 
+    ON DELETE SET NULL;
+  END IF;
+END $$;
 
 -- ============================================================================
 -- PART 3: Add index for performance

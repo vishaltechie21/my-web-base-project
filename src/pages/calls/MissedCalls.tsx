@@ -6,6 +6,7 @@ import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator';
+import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
 interface CallLog {
   id: string;
@@ -63,7 +64,7 @@ export default function MissedCalls() {
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [zohoFilters, setZohoFilters] = useState<any>(null);
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
   
   // Local search input state (doesn't trigger fetch)
   const [searchInput, setSearchInput] = useState('');
@@ -161,7 +162,7 @@ export default function MissedCalls() {
   };
 
   // Filter and pagination handlers
-  const handleFilterChange = (key: keyof CallFilters, value: any) => {
+  const handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
     setFilters(prev => ({
       ...prev,
       [key]: value
@@ -184,7 +185,7 @@ export default function MissedCalls() {
   };
 
   // Zoho filter handlers
-  const handleApplyZohoFilters = (filters: any) => {
+  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
   };
@@ -196,7 +197,7 @@ export default function MissedCalls() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
-    ? zohoFilters.fieldFilters.filter((f: any) => {
+    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
       if (f.type === 'multiselect') {
         return Array.isArray(f.value) && f.value.length > 0;
       }

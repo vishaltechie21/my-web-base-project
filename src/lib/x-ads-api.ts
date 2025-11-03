@@ -176,7 +176,7 @@ async exchangeCodeForTokens(code: string): Promise<{
     }
 
     const data = await response.json();
-    return data.data?.map((account: any) => ({
+    return data.data?.map((account: { id: string; name: string; currency?: string; timezone?: string; type?: string; status?: string }) => ({
       accountId: account.id,
       accountName: account.name,
       currency: account.currency || 'USD',
@@ -206,7 +206,16 @@ async exchangeCodeForTokens(code: string): Promise<{
     }
 
     const data = await response.json();
-    return data.data?.map((campaign: any) => ({
+    return data.data?.map((campaign: {
+      id: string;
+      name: string;
+      entity_status: string;
+      objective: string;
+      total_budget_amount_local_micro: number;
+      funding_instrument_id?: string;
+      start_time?: string;
+      end_time?: string;
+    }) => ({
       campaignId: campaign.id,
       campaignName: campaign.name,
       status: campaign.entity_status,

@@ -11,6 +11,7 @@ import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
+import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -60,7 +61,7 @@ export default function Leads() {
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false)
-  const [zohoFilters, setZohoFilters] = useState<any>(null)
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -305,7 +306,7 @@ export default function Leads() {
   }
 
   // Zoho filter handlers
-  const handleApplyZohoFilters = (filters: any) => {
+  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
     setCurrentPage(1) // Reset to first page when filters change
   }
@@ -373,13 +374,13 @@ export default function Leads() {
         let zohoMatch = true
 
         // Apply field filters with include/exclude logic
-        zohoFilters.fieldFilters.forEach((filter: any) => {
-          const fieldValue = (row as any)[filter.field]
+        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+          const fieldValue = (row as Record<string, unknown>)[filter.field]
           let filterMatch = false
 
           // Text filters
-          if (filter.type === 'text' && filter.value) {
-            filterMatch = fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase())
+          if (filter.type === 'text' && typeof filter.value === 'string' && filter.value) {
+            filterMatch = Boolean(fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase()))
           }
           
           // Multi-select filters (e.g., lead source, status)
@@ -390,45 +391,45 @@ export default function Leads() {
                 if (sourceValue === 'Website') {
                   return row.ad_platform === 'website'
                 } else if (sourceValue === 'Google') {
-                  return fieldValue?.toLowerCase().includes('google') || fieldValue?.toLowerCase().includes('ads')
+                  return (fieldValue as string)?.toLowerCase().includes('google') || (fieldValue as string)?.toLowerCase().includes('ads')
                 } else if (sourceValue === 'Meta') {
-                  return fieldValue?.toLowerCase().includes('facebook') || fieldValue?.toLowerCase().includes('meta')
+                  return (fieldValue as string)?.toLowerCase().includes('facebook') || (fieldValue as string)?.toLowerCase().includes('meta')
                 } else if (sourceValue === 'Chat') {
-                  return fieldValue?.toLowerCase().includes('chat') || fieldValue?.toLowerCase().includes('live chat')
+                  return (fieldValue as string)?.toLowerCase().includes('chat') || (fieldValue as string)?.toLowerCase().includes('live chat')
                 } else if (sourceValue === 'Import Lead') {
-                  return fieldValue?.toLowerCase().includes('import') || fieldValue?.toLowerCase().includes('upload')
+                  return (fieldValue as string)?.toLowerCase().includes('import') || (fieldValue as string)?.toLowerCase().includes('upload')
                 }
                 return fieldValue === sourceValue
               })
             } else if (filter.field === 'organization_id') {
               // Special handling for organization_id filter (supports multiple organization IDs)
-              filterMatch = filter.value.includes(fieldValue)
+              filterMatch = filter.value.includes(fieldValue as string)
             } else if (filter.field === 'assigned_to') {
               // Special handling for assigned_to filter (supports multiple agent IDs)
-              filterMatch = filter.value.includes(fieldValue)
+              filterMatch = filter.value.includes(fieldValue as string)
             } else {
               // For other multiselect fields, check if value is in the selected options
-              filterMatch = filter.value.includes(fieldValue)
+              filterMatch = filter.value.includes(fieldValue as string)
             }
           }
           
           // Date filters
-          else if (filter.type === 'date' && filter.value) {
-            const rowDate = new Date(fieldValue).toISOString().split('T')[0]
+          else if (filter.type === 'date' && typeof filter.value === 'string' && filter.value) {
+            const rowDate = new Date(String(fieldValue)).toISOString().split('T')[0]
             filterMatch = rowDate === filter.value
           }
           
           // Date range filters
-          else if (filter.type === 'daterange' && filter.value && (filter.value.from || filter.value.to)) {
-            const rowDate = new Date(fieldValue)
+          else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+            const rowDate = new Date(String(fieldValue))
             filterMatch = true
             
-            if (filter.value.from) {
+            if (typeof filter.value.from === 'string' && filter.value.from) {
               const fromDate = new Date(filter.value.from)
               filterMatch = filterMatch && rowDate >= fromDate
             }
             
-            if (filter.value.to) {
+            if (typeof filter.value.to === 'string' && filter.value.to) {
               const toDate = new Date(filter.value.to)
               // Set to end of day for the "to" date
               toDate.setHours(23, 59, 59, 999)
@@ -437,8 +438,8 @@ export default function Leads() {
           }
           
           // Number filters
-          else if (filter.type === 'number' && filter.value) {
-            filterMatch = Number(fieldValue) >= Number(filter.value)
+          else if (filter.type === 'number' && typeof filter.value === 'number') {
+            filterMatch = Number(fieldValue) >= filter.value
           }
 
           // Apply include/exclude logic
@@ -611,7 +612,7 @@ export default function Leads() {
 
       // Remove updated_at since it doesn't exist in leads table
       // Also ensure organization_id is set for the lead
-      const updateData: any = {
+      const updateData: Partial<{ assigned_to: string; organization_id: string }> = {
         assigned_to: userId
       }
 
@@ -766,7 +767,7 @@ export default function Leads() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
-    ? zohoFilters.fieldFilters.filter((f: any) => {
+    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
         if (f.type === 'multiselect') {
           return Array.isArray(f.value) && f.value.length > 0
         }
