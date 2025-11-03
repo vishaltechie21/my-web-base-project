@@ -7,13 +7,14 @@ import ClickToCall from '../../components/ClickToCall'
 import CallHistory from '../../components/CallHistory'
 import { useProfile } from '../../hooks/useProfile'
 import TimelineView from '../../components/TimelineView'
-import { createWhatsAppTimelineEvent, createEmailTimelineEvent, createLeadUpdateTimelineEvent } from '../../utils/timelineUtils'
+import { createWhatsAppTimelineEvent, createEmailTimelineEvent, createLeadUpdateTimelineEvent, createAutoTimelineEvent } from '../../utils/timelineUtils'
 import TaskListModal from '../../components/TaskListModal'
 import { TaskService } from '../../services/taskService'
 import type { TaskWithDetails } from '../../types/timeline'
 import DealConversionModal from '../../components/DealConversionModal'
 import DealClosedWonModal from '../../components/DealClosedWonModal'
 import DealClosedLostModal from '../../components/DealClosedLostModal'
+import DealSiteVisitModal from '../../components/DealSiteVisitModal'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -72,6 +73,13 @@ export default function LeadProfile() {
     // Deal closed modals state
     const [showClosedWonModal, setShowClosedWonModal] = useState(false)
     const [showClosedLostModal, setShowClosedLostModal] = useState(false)
+    const [showSiteVisitModal, setShowSiteVisitModal] = useState(false)
+    
+    // Deal reassignment state
+    const [showReassignModal, setShowReassignModal] = useState(false)
+    const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, phone?: string }[]>([])
+    const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false)
+    const [selectedNewAgent, setSelectedNewAgent] = useState<{ id: string, name: string, email: string, role: string, phone?: string } | null>(null)
 
     useEffect(() => {
         if (!id) {
@@ -323,6 +331,11 @@ export default function LeadProfile() {
                 updatePayload.full_name = `${firstName} ${lastName}`.trim() || null
             }
 
+            // Special handling for number_of_visitor (convert string to number)
+            if (fieldName === 'number_of_visitor') {
+                updatePayload.number_of_visitor = newValue ? parseInt(newValue, 10) : null
+            }
+
             const { error } = await supabase
                 .from('leads')
                 .update(updatePayload)
@@ -370,7 +383,21 @@ export default function LeadProfile() {
     const handleStageChange = async (newStage: string) => {
       if (!lead) return
 
+      // Prevent changing stage if deal is already closed
+      if (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost') {
+        await Swal.fire({
+          title: 'Cannot Change Stage',
+          text: 'This deal is already closed and cannot be moved to another stage. Closed deals are final.',
+          icon: 'warning',
+          timer: 3000,
+          showConfirmButton: true
+        })
+        return
+      }
+
       try {
+        const oldStage = lead.deal_stage || 'Not Set'
+        
         const { error } = await supabase
           .from('leads')
           .update({ deal_stage: newStage })
@@ -380,6 +407,40 @@ export default function LeadProfile() {
 
         // Update local state
         setLead({ ...lead, deal_stage: newStage })
+
+        // Get current user info for timeline event
+        const savedSession = localStorage.getItem('user_session')
+        let userName = 'Unknown User'
+        if (savedSession) {
+          try {
+            const parsed = JSON.parse(savedSession)
+            const { data: userProfile } = await supabase
+              .from('users')
+              .select('name')
+              .eq('id', parsed.user_id)
+              .single()
+            if (userProfile?.name) {
+              userName = userProfile.name
+            }
+          } catch (e) {
+            console.error('Error getting user name:', e)
+          }
+        }
+
+        // Create timeline event for stage change
+        await createAutoTimelineEvent({
+          leadId: lead.id,
+          eventType: 'status_change',
+          eventSubtype: 'status_updated',
+          title: 'Deal Stage Changed',
+          description: `Deal stage changed from "${oldStage}" to "${newStage}" by ${userName}`,
+          metadata: {
+            old_stage: oldStage,
+            new_stage: newStage,
+            field: 'deal_stage',
+            changed_by: userName
+          }
+        })
 
         await Swal.fire({
           title: 'Success!',
@@ -393,6 +454,140 @@ export default function LeadProfile() {
         await Swal.fire({
           title: 'Error!',
           text: 'Failed to update deal stage. Please try again.',
+          icon: 'error'
+        })
+      }
+    }
+
+    // Fetch assignable users for reassignment (Organization and Manager only)
+    useEffect(() => {
+      const fetchAssignableUsers = async () => {
+        // Only organizations and managers can reassign
+        if (!profile || (profile.role !== 'organization' && profile.role !== 'manager')) {
+          setAssignableUsers([])
+          return
+        }
+
+        setLoadingAssignableUsers(true)
+        try {
+          let query = supabase
+            .from('users')
+            .select('id, name, email, role, phone')
+            .eq('status', 'active')
+
+          if (profile.role === 'organization') {
+            // Organization can see all managers and agents in their org
+            query = query
+              .in('role', ['manager', 'agent'])
+              .eq('organization_id', profile.id)
+          } else if (profile.role === 'manager') {
+            // Manager can only see their own agents
+            query = query
+              .eq('role', 'agent')
+              .eq('parent_id', profile.id)
+          }
+
+          const { data, error } = await query.order('name')
+
+          if (error) throw error
+          setAssignableUsers(data || [])
+        } catch (error) {
+          console.error('Error fetching assignable users:', error)
+          setAssignableUsers([])
+        } finally {
+          setLoadingAssignableUsers(false)
+        }
+      }
+
+      fetchAssignableUsers()
+    }, [profile?.id, profile?.role])
+
+    // Handle deal/lead reassignment
+    const handleReassign = async (newAgentId: string, newAgentName: string) => {
+      if (!lead) return
+
+      try {
+        // Get current user info for timeline event
+        const savedSession = localStorage.getItem('user_session')
+        interface UserSession {
+          user_id: string
+          name?: string
+          email?: string
+          role?: string
+        }
+        let userName = 'Unknown User'
+        if (savedSession) {
+          try {
+            const parsed = JSON.parse(savedSession) as UserSession
+            if (parsed.user_id) {
+              const { data: userProfile } = await supabase
+                .from('users')
+                .select('name')
+                .eq('id', parsed.user_id)
+                .single()
+              if (userProfile?.name) {
+                userName = userProfile.name
+              }
+            }
+          } catch (e) {
+            console.error('Error getting user name:', e)
+          }
+        }
+
+        const oldAgentName = assignedUser?.name || 'Unassigned'
+
+        // Update assignment
+        const { error } = await supabase
+          .from('leads')
+          .update({ assigned_to: newAgentId })
+          .eq('id', lead.id)
+
+        if (error) throw error
+
+        // Fetch new assigned user details
+        const { data: newAssignedUser, error: userError } = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', newAgentId)
+          .single()
+
+        if (userError) throw userError
+
+        // Update local state
+        setAssignedUser(newAssignedUser)
+        setLead({ ...lead, assigned_to: newAgentId })
+
+        // Create timeline event for reassignment
+        await createAutoTimelineEvent({
+          leadId: lead.id,
+          eventType: 'assignment',
+          eventSubtype: 'lead_reassigned',
+          title: `${lead.is_deal ? 'Deal' : 'Lead'} Reassigned`,
+          description: `${lead.is_deal ? 'Deal' : 'Lead'} reassigned from "${oldAgentName}" to "${newAgentName}" by ${userName}`,
+          metadata: {
+            old_agent: oldAgentName,
+            old_agent_id: lead.assigned_to || '',
+            new_agent: newAgentName,
+            new_agent_id: newAgentId,
+            reassigned_by: userName,
+            field: 'assigned_to'
+          }
+        })
+
+        setShowReassignModal(false)
+
+        await Swal.fire({
+          title: 'Success!',
+          text: `${lead.is_deal ? 'Deal' : 'Lead'} successfully reassigned to ${newAgentName}`,
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false
+        })
+      } catch (error) {
+        console.error('Error reassigning:', error)
+        await Swal.fire({
+          title: 'Error!',
+          text: 'Failed to reassign. Please try again.',
           icon: 'error'
         })
       }
@@ -512,14 +707,14 @@ export default function LeadProfile() {
                     <div className="absolute top-2 right-2 flex items-center gap-1.5">
                         <button
                             onClick={() => handleIndividualFieldSave(fieldName)}
-                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Save"
                         >
                             <i className="fas fa-check text-sm"></i>
                         </button>
                         <button
                             onClick={() => handleCancelIndividualEdit(fieldName)}
-                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Cancel"
                         >
                             <i className="fas fa-times text-sm"></i>
@@ -538,7 +733,7 @@ export default function LeadProfile() {
                     {!isEditing && (
                         <button
                             onClick={() => handleStartIndividualEdit(fieldName)}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 flex-shrink-0"
+                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 flex-shrink-0 cursor-pointer"
                             title="Edit"
                         >
                             <i className="fas fa-edit text-sm"></i>
@@ -665,14 +860,14 @@ export default function LeadProfile() {
                     <div className="absolute top-2 right-2 flex items-center gap-1.5">
                         <button
                             onClick={() => handleIndividualFieldSave(fieldName)}
-                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Save"
                         >
                             <i className="fas fa-check text-sm"></i>
                         </button>
                         <button
                             onClick={() => handleCancelIndividualEdit(fieldName)}
-                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Cancel"
                         >
                             <i className="fas fa-times text-sm"></i>
@@ -701,7 +896,7 @@ export default function LeadProfile() {
                 {!isEditing && (
                     <button
                         onClick={() => handleStartIndividualEdit(fieldName)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
                         title="Edit"
                     >
                         <i className="fas fa-edit text-sm"></i>
@@ -759,7 +954,7 @@ export default function LeadProfile() {
                     <div className="flex items-center">
                         <button
                             onClick={() => navigate(lead.is_deal ? '/deals' : '/leads')}
-                            className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
+                            className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
                         </button>
@@ -788,7 +983,7 @@ export default function LeadProfile() {
                                     alert('No phone number available for this lead');
                                 }
                             }}
-                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                             <i className="fas fa-phone"></i>
                             Call
                         </button>
@@ -806,7 +1001,7 @@ export default function LeadProfile() {
                                     alert('No phone number available for this lead');
                                 }
                             }}
-                            className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                            className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                             <i className="fab fa-whatsapp"></i>
                             WhatsApp
                         </button>
@@ -823,14 +1018,14 @@ export default function LeadProfile() {
                                     alert('No email address available for this lead');
                                 }
                             }}
-                            className="whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                            className="whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                             <i className="fas fa-envelope"></i>
                             Send Email
                         </button>
                         {!lead.is_deal && lead.status === 'Contacted' && (
                             <button
                                 onClick={() => setShowConvertModal(true)}
-                                className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                                 <i className="fas fa-exchange-alt"></i>
                                 Convert to Deal
                             </button>
@@ -840,80 +1035,83 @@ export default function LeadProfile() {
                         {!isEditing && (
                             <button
                                 onClick={handleEditLead}
-                                className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
+                                className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
                                 <i className="fas fa-edit"></i>
                                 Edit
                             </button>
                         )}
-                        <div className="relative inline-block">
-                            <select
-                                value={lead.status || 'Not Contacted'}
-                                onChange={async (e) => {
-                                    const newStatus = e.target.value;
-                                    const oldStatus = lead.status;
-                                    
-                                    // Skip if status hasn't actually changed
-                                    if (oldStatus === newStatus) {
-                                        return;
-                                    }
-                                    
-                                    try {
-                                        const { error } = await supabase
-                                            .from('leads')
-                                            .update({ status: newStatus })
-                                            .eq('id', lead.id);
-
-                                        if (error) throw error;
-
-                                        // Store old data for timeline event
-                                        const oldData = { ...lead };
+                        {/* Only show lead status dropdown for leads, not deals - deals use deal_stage instead */}
+                        {!lead.is_deal && (
+                            <div className="relative inline-block">
+                                <select
+                                    value={lead.status || 'Not Contacted'}
+                                    onChange={async (e) => {
+                                        const newStatus = e.target.value;
+                                        const oldStatus = lead.status;
                                         
-                                        // Update local state
-                                        const updatedLead = { ...lead, status: newStatus };
-                                        setLead(updatedLead);
+                                        // Skip if status hasn't actually changed
+                                        if (oldStatus === newStatus) {
+                                            return;
+                                        }
+                                        
+                                        try {
+                                            const { error } = await supabase
+                                                .from('leads')
+                                                .update({ status: newStatus })
+                                                .eq('id', lead.id);
 
-                                        // Create timeline event for status change
-                                        await createLeadUpdateTimelineEvent(
-                                            lead.id,
-                                            oldData,
-                                            updatedLead
-                                        );
+                                            if (error) throw error;
 
-                                        await Swal.fire({
-                                            title: 'Success!',
-                                            text: 'Lead status updated successfully',
-                                            icon: 'success',
-                                            timer: 2000,
-                                            showConfirmButton: false
-                                        });
-                                    } catch (error) {
-                                        console.error('Error updating status:', error);
-                                        await Swal.fire({
-                                            title: 'Error!',
-                                            text: 'Failed to update status. Please try again.',
-                                            icon: 'error'
-                                        });
-                                    }
-                                }}
-                                className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)}`}
-                                style={{
-                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                    backgroundPosition: 'right 0.5rem center',
-                                    backgroundRepeat: 'no-repeat',
-                                    backgroundSize: '1.2em 1.2em'
-                                }}
-                            >
-                                <option value="Not Contacted">Not Contacted</option>
-                                <option value="Attempted to Contact">Attempted to Contact</option>
-                                <option value="Contacted">Contacted</option>
-                                <option value="Unqualified">Unqualified</option>
-                                <option value="Junk Lead">Junk Lead</option>
-                                <option value="Lost Lead">Lost Lead</option>
-                            </select>
-                            <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
-                                <i className={`fas ${getStatusIcon(lead.status)} text-sm`}></i>
+                                            // Store old data for timeline event
+                                            const oldData = { ...lead };
+                                            
+                                            // Update local state
+                                            const updatedLead = { ...lead, status: newStatus };
+                                            setLead(updatedLead);
+
+                                            // Create timeline event for status change
+                                            await createLeadUpdateTimelineEvent(
+                                                lead.id,
+                                                oldData,
+                                                updatedLead
+                                            );
+
+                                            await Swal.fire({
+                                                title: 'Success!',
+                                                text: 'Lead status updated successfully',
+                                                icon: 'success',
+                                                timer: 2000,
+                                                showConfirmButton: false
+                                            });
+                                        } catch (error) {
+                                            console.error('Error updating status:', error);
+                                            await Swal.fire({
+                                                title: 'Error!',
+                                                text: 'Failed to update status. Please try again.',
+                                                icon: 'error'
+                                            });
+                                        }
+                                    }}
+                                    className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)}`}
+                                    style={{
+                                        backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                        backgroundPosition: 'right 0.5rem center',
+                                        backgroundRepeat: 'no-repeat',
+                                        backgroundSize: '1.2em 1.2em'
+                                    }}
+                                >
+                                    <option value="Not Contacted">Not Contacted</option>
+                                    <option value="Attempted to Contact">Attempted to Contact</option>
+                                    <option value="Contacted">Contacted</option>
+                                    <option value="Unqualified">Unqualified</option>
+                                    <option value="Junk Lead">Junk Lead</option>
+                                    <option value="Lost Lead">Lost Lead</option>
+                                </select>
+                                <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                                    <i className={`fas ${getStatusIcon(lead.status)} text-sm`}></i>
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -959,7 +1157,20 @@ export default function LeadProfile() {
                     const isCompleted = () => {
                       const stages = ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost']
                       const currentIndex = stages.indexOf(lead.deal_stage || 'Qualified')
-                      return stages.indexOf(stage) < currentIndex
+                      const stageIndex = stages.indexOf(stage)
+                      
+                      // If deal is Closed Lost, exclude Closed Won from completed stages
+                      if (lead.deal_stage === 'Closed Lost' && stage === 'Closed Won') {
+                        return false
+                      }
+                      
+                      // If deal is Closed Won, exclude Closed Lost from completed stages
+                      if (lead.deal_stage === 'Closed Won' && stage === 'Closed Lost') {
+                        return false
+                      }
+                      
+                      // Normal completion check - only stages before current are completed
+                      return stageIndex < currentIndex
                     }
                     const completed = isCompleted()
 
@@ -983,45 +1194,94 @@ export default function LeadProfile() {
                       }
                     }
 
+                    // Check if deal is closed to disable all stage buttons
+                    const isDealClosed = lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost'
+
                     return (
                       <div key={stage} className="flex items-center">
                         <button
                           onClick={() => {
-                            // Show modals for Closed Won and Closed Lost
+                            // Prevent any changes if deal is already closed
+                            if (isDealClosed) {
+                              return
+                            }
+                            
+                            // Show modals for Closed Won, Closed Lost, and Site Visit
                             if (stage === 'Closed Won') {
                               setShowClosedWonModal(true)
                             } else if (stage === 'Closed Lost') {
                               setShowClosedLostModal(true)
+                            } else if (stage === 'Site Visit') {
+                              setShowSiteVisitModal(true)
                             } else {
                               // For other stages, update directly
                               handleStageChange(stage)
                             }
                           }}
+                          disabled={isDealClosed}
                           className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${
-                            isActive
+                            isDealClosed
+                              ? '!cursor-not-allowed opacity-90' // Reduced opacity but keep colors visible
+                              : 'cursor-pointer'
+                          } ${
+                            // Highlight active/closed stage
+                            isActive && isDealClosed && lead.deal_stage === 'Closed Won'
+                              ? 'bg-success-light text-success-dark border-2 border-success shadow-md'
+                              : isActive && isDealClosed && lead.deal_stage === 'Closed Lost'
+                              ? 'bg-error-light text-error-dark border-2 border-error shadow-md'
+                              : isActive && !isDealClosed
                               ? 'bg-primary-100 text-primary border-2 border-primary shadow-md'
                               : completed
                               ? 'bg-success/10 text-success-dark border border-success'
-                              : 'bg-white text-neutral-700 border border-neutral-200 hover:bg-neutral-50'
+                              : 'bg-theme-secondary text-neutral-700 border border-neutral-200 hover:bg-neutral-50'
                           }`}
+                          title={isDealClosed ? 'This deal is closed and cannot be changed' : undefined}
                         >
                           <i className={`fas ${getStageIcon(stage)} mr-2`}></i>
                           {stage}
                           {isActive && <i className="fas fa-chevron-down ml-2 text-xs"></i>}
                         </button>
-                        {index < 5 && (
-                          <div className={`h-1 w-8 mx-1 rounded ${
-                            completed
-                              ? 'bg-success'
-                              : isActive || (() => {
-                                  const stages = ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost']
-                                  const currentIndex = stages.indexOf(lead.deal_stage || 'Qualified')
-                                  return stages.indexOf(stage) === currentIndex - 1
-                                })()
-                              ? 'bg-primary'
-                              : 'bg-neutral-200'
-                          }`}></div>
-                        )}
+                        {index < 5 && (() => {
+                          const stages = ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost']
+                          const nextStage = stages[index + 1]
+                          const nextStageIndex = stages.indexOf(nextStage)
+                          const currentIndex = stages.indexOf(lead.deal_stage || 'Qualified')
+                          
+                          // Connector from Closed Won to Closed Lost
+                          if (stage === 'Closed Won' && nextStage === 'Closed Lost') {
+                            // This connector should always be gray because:
+                            // - If deal is Closed Won, it didn't continue to Closed Lost (path not taken)
+                            // - If deal is Closed Lost, it didn't go through Closed Won (path not taken)
+                            return <div className="h-1 w-8 mx-1 rounded bg-neutral-200"></div>
+                          }
+                          
+                          // Connector from Negotiation to Closed Won
+                          if (stage === 'Negotiation' && nextStage === 'Closed Won') {
+                            // If deal is Closed Lost, connector to Closed Won should be gray (path not taken)
+                            if (lead.deal_stage === 'Closed Lost') {
+                              return <div className="h-1 w-8 mx-1 rounded bg-neutral-200"></div>
+                            }
+                            // If deal is Closed Won, connector should be green (path taken)
+                            if (lead.deal_stage === 'Closed Won') {
+                              return <div className="h-1 w-8 mx-1 rounded bg-success"></div>
+                            }
+                          }
+                          
+                          // Default connector logic for other stages
+                          return (
+                            <div className={`h-1 w-8 mx-1 rounded ${
+                              completed
+                                ? 'bg-success'
+                                : isActive || (nextStageIndex === currentIndex)
+                                ? (isDealClosed && lead.deal_stage === 'Closed Won')
+                                  ? 'bg-success'
+                                  : (isDealClosed && lead.deal_stage === 'Closed Lost')
+                                  ? 'bg-error'
+                                  : 'bg-primary'
+                                : 'bg-neutral-200'
+                            }`}></div>
+                          )
+                        })()}
                       </div>
                     )
                   })}
@@ -1037,8 +1297,8 @@ export default function LeadProfile() {
                             onClick={() => setActiveTab('overview')}
                             className={`py-2 px-1 border-b-2 font-medium text-sm ${
                                 activeTab === 'overview'
-                                    ? 'border-primary text-primary'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                                    ? 'border-primary text-primary cursor-pointer'
+                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 cursor-pointer'
                             }`}
                         >
                             <i className="fas fa-user mr-2"></i>
@@ -1049,10 +1309,10 @@ export default function LeadProfile() {
                             disabled={isEditing}
                             className={`py-2 px-1 border-b-2 font-medium text-sm ${
                                 activeTab === 'timeline'
-                                    ? 'border-primary text-primary'
+                                    ? 'border-primary text-primary cursor-pointer'
                                     : isEditing
                                         ? 'border-transparent text-neutral-400 cursor-not-allowed'
-                                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 cursor-pointer'
                             }`}
                             title={isEditing ? 'Timeline is disabled while editing' : 'View timeline'}
                         >
@@ -1251,14 +1511,14 @@ export default function LeadProfile() {
                                                     <div className="absolute top-2 right-2 flex items-center gap-1.5">
                                                         <button
                                                             onClick={() => handleIndividualFieldSave('mobile')}
-                                                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                                                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                                                             title="Save"
                                                         >
                                                             <i className="fas fa-check text-sm"></i>
                                                         </button>
                                                         <button
                                                             onClick={() => handleCancelIndividualEdit('mobile')}
-                                                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                                                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                                                             title="Cancel"
                                                         >
                                                             <i className="fas fa-times text-sm"></i>
@@ -1289,7 +1549,7 @@ export default function LeadProfile() {
                                                         />
                                                         <button
                                                             onClick={() => handleStartIndividualEdit('mobile')}
-                                                            className="px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50"
+                                                            className="px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
                                                             title="Edit"
                                                         >
                                                             <i className="fas fa-edit text-sm"></i>
@@ -1361,9 +1621,22 @@ export default function LeadProfile() {
                     {/* Assigned Agent Information - Show if lead has assigned user */}
                     {assignedUser && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                                <i className="fas fa-user-tie mr-3 text-primary"></i>
-                                Assigned Agent
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <i className="fas fa-user-tie mr-3 text-primary"></i>
+                                    Assigned Agent
+                                </div>
+                                {/* Reassign button - Only show for Organization and Manager roles */}
+                                {(profile?.role === 'organization' || profile?.role === 'manager') && (
+                                    <button
+                                        onClick={() => setShowReassignModal(true)}
+                                        className="px-3 py-1.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
+                                        title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
+                                    >
+                                        <i className="fas fa-user-edit"></i>
+                                        Reassign
+                                    </button>
+                                )}
                             </h2>
                             
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1499,13 +1772,13 @@ export default function LeadProfile() {
                         <div className="flex items-center gap-4 pt-4">
                             <button
                                 onClick={handleEditLead}
-                                className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                                 <i className="fas fa-save"></i>
                                 Save Changes
                             </button>
                             <button
                                 onClick={handleCancelEdit}
-                                className="px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
+                                className="px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
                                 <i className="fas fa-times"></i>
                                 Cancel
                             </button>
@@ -1551,11 +1824,12 @@ export default function LeadProfile() {
                                 {lead.deal_value && (
                                     <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
                                         <div className="flex items-center mb-2">
-                                            <i className="fas fa-dollar-sign text-success mr-2"></i>
+                                            <i className="fas fa-indian-rupee-sign text-success mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Deal Value</h3>
                                         </div>
-                                        <p className="text-lg font-semibold text-success">
-                                            ${Number(lead.deal_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        <p className="text-lg font-semibold text-success flex items-center">
+                                            <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
+                                            {Number(lead.deal_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </p>
                                     </div>
                                 )}
@@ -1787,54 +2061,231 @@ export default function LeadProfile() {
                     )}
 
 
-                    {/* Site Visit - Only show if there's site visit data */}
-                    {(lead.date || lead.time || lead.number_of_visitor) && (
+                    {/* Site Visit - Show if deal stage is Site Visit or there's site visit data */}
+                    {(lead.is_deal && (lead.deal_stage === 'Site Visit' || lead.date || lead.time || lead.project_interested || lead.number_of_visitor)) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-map-marked-alt mr-3 text-primary"></i>
                                 Site Visit
                             </h2>
-                            <div className="space-y-4">
-                                {/* Site Visit Date Card */}
-                                {lead.date && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                        <div className="flex items-center mb-2">
-                                            <h3 className="text-sm font-medium text-neutral-600">Visit Date</h3>
-                                            <i className="fas fa-calendar text-primary"></i>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">
-                                            {new Date(lead.date).toLocaleDateString('en-US', {
-                                                year: 'numeric',
-                                                month: 'long',
-                                                day: 'numeric'
-                                            })}
-                                        </p>
-                                    </div>
-                                )}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {/* Site Visit Date Card - Editable */}
+                                <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 relative group">
+                                    {editingFields.has('date') ? (
+                                        <>
+                                            <label className="block text-sm font-medium text-neutral-600 mb-2">Visit Date *</label>
+                                            <input
+                                                type="date"
+                                                value={individualFieldValues.date || lead.date || ''}
+                                                onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, date: e.target.value }))}
+                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
+                                                autoFocus
+                                            />
+                                            <div className="mt-2 flex items-center gap-1.5">
+                                                <button
+                                                    onClick={() => handleIndividualFieldSave('date')}
+                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                    title="Save"
+                                                >
+                                                    <i className="fas fa-check text-sm"></i>
+                                                </button>
+                                                <button
+                                                    onClick={() => handleCancelIndividualEdit('date')}
+                                                    className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                    title="Cancel"
+                                                >
+                                                    <i className="fas fa-times text-sm"></i>
+                                                </button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="flex items-center mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Visit Date</h3>
+                                                <i className="fas fa-calendar text-primary ml-auto"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                {lead.date ? new Date(lead.date).toLocaleDateString('en-US', {
+                                                    year: 'numeric',
+                                                    month: 'long',
+                                                    day: 'numeric'
+                                                }) : '-'}
+                                            </p>
+                                            <button
+                                                onClick={() => handleStartIndividualEdit('date')}
+                                                className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
+                                                title="Edit"
+                                            >
+                                                <i className="fas fa-edit text-sm"></i>
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
 
-                                {/* Site Visit Time Card */}
-                                {lead.time && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                        <div className="flex items-center mb-2">
-                                            <h3 className="text-sm font-medium text-neutral-600">Visit Time</h3>
-                                            <i className="fas fa-clock text-info"></i>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">{lead.time}</p>
-                                    </div>
-                                )}
+                                {/* Site Visit Time Card - Editable */}
+                                <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 relative group">
+                                    {editingFields.has('time') ? (
+                                        <>
+                                            <label className="block text-sm font-medium text-neutral-600 mb-2">Visit Time *</label>
+                                            <select
+                                                value={individualFieldValues.time || lead.time || ''}
+                                                onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, time: e.target.value }))}
+                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                                                style={{
+                                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                                    backgroundPosition: 'right 0.5rem center',
+                                                    backgroundRepeat: 'no-repeat',
+                                                    backgroundSize: '1.2em 1.2em'
+                                                }}
+                                                autoFocus
+                                            >
+                                                <option value="">Select time</option>
+                                                {['09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM', '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM', '05:00 PM', '05:30 PM', '06:00 PM'].map((time) => (
+                                                    <option key={time} value={time}>{time}</option>
+                                                ))}
+                                            </select>
+                                            <div className="mt-2 flex items-center gap-1.5">
+                                                <button
+                                                    onClick={() => handleIndividualFieldSave('time')}
+                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                    title="Save"
+                                                >
+                                                    <i className="fas fa-check text-sm"></i>
+                                                </button>
+                                                <button
+                                                    onClick={() => handleCancelIndividualEdit('time')}
+                                                    className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                    title="Cancel"
+                                                >
+                                                    <i className="fas fa-times text-sm"></i>
+                                                </button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="flex items-center mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Visit Time</h3>
+                                                <i className="fas fa-clock text-info ml-auto"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.time || '-'}</p>
+                                            <button
+                                                onClick={() => handleStartIndividualEdit('time')}
+                                                className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
+                                                title="Edit"
+                                            >
+                                                <i className="fas fa-edit text-sm"></i>
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
 
-                                {/* Number of Visitors Card */}
-                                {lead.number_of_visitor && (
-                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                        <div className="flex items-center mb-2">
-                                            <h3 className="text-sm font-medium text-neutral-600">Number of Visitors</h3>
-                                            <i className="fas fa-users text-success"></i>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">
-                                            {lead.number_of_visitor} {lead.number_of_visitor === 1 ? 'visitor' : 'visitors'}
-                                        </p>
-                                    </div>
-                                )}
+                                {/* Property/Project - Editable */}
+                                <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20 relative group">
+                                    {editingFields.has('project_interested') ? (
+                                        <>
+                                            <label className="block text-sm font-medium text-neutral-600 mb-2">Property *</label>
+                                            <input
+                                                type="text"
+                                                value={individualFieldValues.project_interested || lead.project_interested || ''}
+                                                onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, project_interested: e.target.value }))}
+                                                placeholder="Enter property name"
+                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
+                                                autoFocus
+                                            />
+                                            <div className="mt-2 flex items-center gap-1.5">
+                                                <button
+                                                    onClick={() => handleIndividualFieldSave('project_interested')}
+                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                    title="Save"
+                                                >
+                                                    <i className="fas fa-check text-sm"></i>
+                                                </button>
+                                                <button
+                                                    onClick={() => handleCancelIndividualEdit('project_interested')}
+                                                    className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                    title="Cancel"
+                                                >
+                                                    <i className="fas fa-times text-sm"></i>
+                                                </button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="flex items-center mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Property</h3>
+                                                <i className="fas fa-building text-success ml-auto"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">{lead.project_interested || '-'}</p>
+                                            <button
+                                                onClick={() => handleStartIndividualEdit('project_interested')}
+                                                className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
+                                                title="Edit"
+                                            >
+                                                <i className="fas fa-edit text-sm"></i>
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+
+                                {/* Number of Visitors Card - Editable */}
+                                <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20 relative group">
+                                    {editingFields.has('number_of_visitor') ? (
+                                        <>
+                                            <label className="block text-sm font-medium text-neutral-600 mb-2">Number of Visitors</label>
+                                            <select
+                                                value={individualFieldValues.number_of_visitor || lead.number_of_visitor?.toString() || '1'}
+                                                onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, number_of_visitor: e.target.value }))}
+                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                                                style={{
+                                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                                    backgroundPosition: 'right 0.5rem center',
+                                                    backgroundRepeat: 'no-repeat',
+                                                    backgroundSize: '1.2em 1.2em'
+                                                }}
+                                                autoFocus
+                                            >
+                                                {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
+                                                    <option key={num} value={num.toString()}>
+                                                        {num} {num === 1 ? 'Person' : 'People'}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <div className="mt-2 flex items-center gap-1.5">
+                                                <button
+                                                    onClick={() => handleIndividualFieldSave('number_of_visitor')}
+                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                    title="Save"
+                                                >
+                                                    <i className="fas fa-check text-sm"></i>
+                                                </button>
+                                                <button
+                                                    onClick={() => handleCancelIndividualEdit('number_of_visitor')}
+                                                    className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                    title="Cancel"
+                                                >
+                                                    <i className="fas fa-times text-sm"></i>
+                                                </button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="flex items-center mb-2">
+                                                <h3 className="text-sm font-medium text-neutral-600">Number of Visitors</h3>
+                                                <i className="fas fa-users text-warning ml-auto"></i>
+                                            </div>
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                {lead.number_of_visitor ? `${lead.number_of_visitor} ${lead.number_of_visitor === 1 ? 'visitor' : 'visitors'}` : '-'}
+                                            </p>
+                                            <button
+                                                onClick={() => handleStartIndividualEdit('number_of_visitor')}
+                                                className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
+                                                title="Edit"
+                                            >
+                                                <i className="fas fa-edit text-sm"></i>
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     )}
@@ -1870,7 +2321,7 @@ export default function LeadProfile() {
                             </div>
                             <button
                                 onClick={() => setShowCallModal(false)}
-                                className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg"
+                                className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg cursor-pointer"
                             >
                                 <i className="fas fa-times text-xl"></i>
                             </button>
@@ -1890,7 +2341,7 @@ export default function LeadProfile() {
                                 <button
                                     type="button"
                                     onClick={() => setShowCallModal(false)}
-                                    className="px-6 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 border border-neutral-300 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
+                                    className="px-6 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 border border-neutral-300 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200 cursor-pointer"
                                 >
                                     Cancel
                                 </button>
@@ -1953,7 +2404,7 @@ export default function LeadProfile() {
                                             }
                                         }
                                     }}
-                                    className="px-6 py-2 text-sm font-medium text-white bg-success border border-transparent rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success transition-colors duration-200 flex items-center"
+                                    className="px-6 py-2 text-sm font-medium text-white bg-success border border-transparent rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success transition-colors duration-200 flex items-center cursor-pointer"
                                 >
                                     <i className="fas fa-phone mr-2"></i>
                                     Call Now
@@ -2041,6 +2492,226 @@ export default function LeadProfile() {
                     }}
                     leadId={lead.id}
                 />
+            )}
+
+            {/* Deal Site Visit Modal */}
+            {showSiteVisitModal && lead && (
+                <DealSiteVisitModal
+                    isOpen={showSiteVisitModal}
+                    onClose={() => setShowSiteVisitModal(false)}
+                    onSuccess={async () => {
+                        // Refresh the lead data
+                        const { data } = await supabase
+                            .from('leads')
+                            .select('*')
+                            .eq('id', lead.id)
+                            .single()
+                        
+                        if (data) {
+                            setLead(data)
+                        }
+                    }}
+                    leadId={lead.id}
+                    currentSiteVisitData={{
+                        date: lead.date,
+                        time: lead.time,
+                        project_interested: lead.project_interested,
+                        number_of_visitor: lead.number_of_visitor
+                    }}
+                />
+            )}
+
+            {/* Reassign Modal */}
+            {showReassignModal && lead && (
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+                    {/* Backdrop */}
+                    <div
+                        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+                        style={{
+                            backgroundColor: 'var(--color-background-overlay)',
+                            backdropFilter: 'blur(4px)'
+                        }}
+                        onClick={() => {
+                            setShowReassignModal(false)
+                            setSelectedNewAgent(null)
+                        }}
+                        aria-hidden="true"
+                    />
+
+                    {/* Modal Container */}
+                    <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4 border border-neutral-200">
+                        {/* Header */}
+                        <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
+                            <div className="flex items-center">
+                                <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-sm">
+                                    <i className="fas fa-user-edit text-white"></i>
+                                </div>
+                                <div>
+                                    <h2 className="text-xl font-semibold text-neutral-900">
+                                        Reassign {lead.is_deal ? 'Deal' : 'Lead'}
+                                    </h2>
+                                    <p className="text-sm text-neutral-600 mt-0.5">
+                                        Select a new agent to assign
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => {
+                                    setShowReassignModal(false)
+                                    setSelectedNewAgent(null)
+                                }}
+                                className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg cursor-pointer"
+                            >
+                                <i className="fas fa-times text-xl"></i>
+                            </button>
+                        </div>
+
+                        {/* Content */}
+                        <div className="p-6">
+                            {/* Current Assignment Info */}
+                            {assignedUser && (
+                                <div className="mb-6 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+                                    <p className="text-sm font-medium text-neutral-700 mb-2">
+                                        <i className="fas fa-user-circle mr-2 text-primary"></i>
+                                        Currently Assigned To:
+                                    </p>
+                                    <p className="text-base font-semibold text-neutral-900">{assignedUser.name}</p>
+                                    {assignedUser.email && (
+                                        <p className="text-sm text-neutral-600 mt-1">
+                                            <i className="fas fa-envelope mr-1 text-info"></i>
+                                            {assignedUser.email}
+                                        </p>
+                                    )}
+                                    {assignedUser.phone && (
+                                        <p className="text-sm text-neutral-600 mt-1">
+                                            <i className="fas fa-phone mr-1 text-success"></i>
+                                            {assignedUser.phone}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Agent Selection */}
+                            <div className="mb-6">
+                                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                                    <i className="fas fa-user mr-2 text-primary"></i>
+                                    Select New Agent *
+                                </label>
+                                
+                                {loadingAssignableUsers ? (
+                                    <div className="flex items-center justify-center p-6 border-2 border-dashed border-neutral-300 rounded-lg bg-neutral-50">
+                                        <i className="fas fa-spinner fa-spin text-primary mr-3 text-xl"></i>
+                                        <span className="text-neutral-600 font-medium">Loading agents...</span>
+                                    </div>
+                                ) : assignableUsers.length === 0 ? (
+                                    <div className="p-6 border-2 border-dashed border-neutral-300 rounded-lg bg-neutral-50 text-center">
+                                        <i className="fas fa-users text-neutral-400 text-3xl mb-3"></i>
+                                        <p className="text-neutral-600 font-medium">No agents available</p>
+                                        <p className="text-neutral-500 text-sm mt-1">
+                                            {profile?.role === 'manager' 
+                                                ? 'No agents are assigned under your management'
+                                                : 'No active agents found in your organization'}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <select
+                                        id="reassign-agent-select"
+                                        className="w-full px-4 py-3 border-2 border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 bg-white text-neutral-900 font-medium"
+                                        defaultValue=""
+                                        onChange={(e) => {
+                                            const selectedId = e.target.value
+                                            if (selectedId) {
+                                                const user = assignableUsers.find(u => u.id === selectedId)
+                                                setSelectedNewAgent(user || null)
+                                            } else {
+                                                setSelectedNewAgent(null)
+                                            }
+                                        }}
+                                    >
+                                        <option value="" disabled>Choose an agent...</option>
+                                        {assignableUsers
+                                            .filter(user => user.id !== lead.assigned_to) // Exclude currently assigned
+                                            .map((user) => (
+                                                <option key={user.id} value={user.id}>
+                                                    {user.name} {user.email ? `(${user.email})` : ''} - {user.role === 'manager' ? 'Manager' : 'Agent'}
+                                                </option>
+                                            ))}
+                                    </select>
+                                )}
+
+                                {/* Help Text */}
+                                {assignableUsers.length > 0 && (
+                                    <p className="mt-2 mb-4 text-xs text-neutral-600">
+                                        <i className="fas fa-info-circle mr-1 text-primary"></i>
+                                        {profile?.role === 'organization' 
+                                            ? 'You can reassign to any manager or agent in your organization'
+                                            : 'You can reassign to any agent under your management'}
+                                    </p>
+                                )}
+
+                                {/* New Agent Preview - Show when agent is selected */}
+                                {selectedNewAgent && (
+                                    <div className="mt-4 p-4 bg-success/5 rounded-lg border border-success/20">
+                                        <p className="text-sm font-medium text-success-dark mb-2">
+                                            <i className="fas fa-check-circle mr-2 text-success"></i>
+                                            New Agent Selected:
+                                        </p>
+                                        <p className="text-base font-semibold text-neutral-900">{selectedNewAgent.name}</p>
+                                        {selectedNewAgent.email && (
+                                            <p className="text-sm text-neutral-700 mt-1">
+                                                <i className="fas fa-envelope mr-1 text-info"></i>
+                                                {selectedNewAgent.email}
+                                            </p>
+                                        )}
+                                        {selectedNewAgent.phone && (
+                                            <p className="text-sm text-neutral-700 mt-1">
+                                                <i className="fas fa-phone mr-1 text-success"></i>
+                                                {selectedNewAgent.phone}
+                                            </p>
+                                        )}
+                                        {!selectedNewAgent.phone && !selectedNewAgent.email && (
+                                            <p className="text-xs text-neutral-500 mt-1 italic">Contact information not available</p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Footer Actions */}
+                        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
+                            <button
+                                onClick={() => {
+                                    setShowReassignModal(false)
+                                    setSelectedNewAgent(null)
+                                }}
+                                className="px-4 py-2.5 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
+                            >
+                                <i className="fas fa-times"></i>
+                                Cancel
+                            </button>
+                            <button
+                                onClick={() => {
+                                    if (!selectedNewAgent) {
+                                        Swal.fire({
+                                            title: 'No Selection',
+                                            text: 'Please select an agent to reassign to.',
+                                            icon: 'warning',
+                                            timer: 2000,
+                                            showConfirmButton: false
+                                        })
+                                        return
+                                    }
+                                    handleReassign(selectedNewAgent.id, selectedNewAgent.name)
+                                }}
+                                disabled={assignableUsers.length === 0 || loadingAssignableUsers || !selectedNewAgent}
+                                className="px-4 py-2.5 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2 shadow-sm"
+                            >
+                                <i className="fas fa-check"></i>
+                                Confirm Reassignment
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     )
