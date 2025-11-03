@@ -26,18 +26,22 @@
     /* Success (Green) */
     --color-success: rgb(5, 118, 66);
     --color-success-light: rgb(230, 247, 237);
+    --color-success-dark: rgb(4, 94, 53);
 
     /* Warning (Orange) */
     --color-warning: rgb(227, 123, 0);
     --color-warning-light: rgb(254, 243, 230);
+    --color-warning-dark: rgb(182, 98, 0);
 
     /* Error (Red) */
     --color-error: rgb(211, 50, 47);
     --color-error-light: rgb(252, 232, 232);
+    --color-error-dark: rgb(169, 40, 38);
 
     /* Info (Blue) */
     --color-info: rgb(14, 165, 233);
     --color-info-light: rgb(224, 242, 254);
+    --color-info-dark: rgb(11, 132, 186);
 
     /* Chart Purple (for Leads visualization) */
     --color-chart-purple: rgb(168, 85, 247);
@@ -176,6 +180,22 @@
     background-color: var(--color-primary-dark);
   }
 
+  .hover\:bg-success-dark:hover {
+    background-color: var(--color-success-dark);
+  }
+
+  .hover\:bg-error-dark:hover {
+    background-color: var(--color-error-dark);
+  }
+
+  .hover\:bg-warning-dark:hover {
+    background-color: var(--color-warning-dark);
+  }
+
+  .hover\:bg-info-dark:hover {
+    background-color: var(--color-info-dark);
+  }
+
   .hover\:bg-primary-600:hover {
     background-color: var(--color-primary-600);
   }
@@ -186,6 +206,23 @@
 
   .hover\:text-primary-700:hover {
     color: var(--color-primary-700);
+  }
+
+  /* Social Media Brand Colors */
+  .bg-facebook {
+    background-color: var(--color-facebook);
+  }
+
+  .text-facebook {
+    color: var(--color-facebook);
+  }
+
+  .bg-facebook-dark {
+    background-color: var(--color-facebook-dark);
+  }
+
+  .hover\:bg-facebook-dark:hover {
+    background-color: var(--color-facebook-dark);
   }
 
   /* Gradients */
@@ -272,6 +309,10 @@
     background-color: var(--color-success-light);
   }
 
+  .bg-success-dark {
+    background-color: var(--color-success-dark);
+  }
+
   .text-success-dark {
     color: var(--color-success);
   }
@@ -287,6 +328,10 @@
 
   .bg-error-light {
     background-color: var(--color-error-light);
+  }
+
+  .bg-error-dark {
+    background-color: var(--color-error-dark);
   }
 
   .text-error-dark {
@@ -306,6 +351,10 @@
     background-color: var(--color-warning-light);
   }
 
+  .bg-warning-dark {
+    background-color: var(--color-warning-dark);
+  }
+
   /* Info Colors - Blue */
   .bg-info {
     background-color: var(--color-info);
@@ -317,6 +366,10 @@
 
   .bg-info-light {
     background-color: var(--color-info-light);
+  }
+
+  .bg-info-dark {
+    background-color: var(--color-info-dark);
   }
 
   /* Neutral Colors - Theme Gray */

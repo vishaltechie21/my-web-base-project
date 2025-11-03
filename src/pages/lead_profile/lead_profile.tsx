@@ -1096,7 +1096,7 @@ export default function LeadProfile() {
                                     <i className="fas fa-folder-open"></i>
                                     Open Tasks
                                     {taskCounts.open > 0 && (
-                                        <span className="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                        <span className="ml-1 bg-error text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
                                             {taskCounts.open}
                                         </span>
                                     )}
@@ -1107,7 +1107,7 @@ export default function LeadProfile() {
                                     <i className="fas fa-check-circle"></i>
                                     Closed Tasks
                                     {taskCounts.closed > 0 && (
-                                        <span className="ml-1 bg-green-500 text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                        <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
                                             {taskCounts.closed}
                                         </span>
                                     )}

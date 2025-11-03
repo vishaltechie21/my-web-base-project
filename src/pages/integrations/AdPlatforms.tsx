@@ -269,7 +269,7 @@ export default function AdPlatforms() {
           {/* Meta Ads */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-blue-500 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <div className="w-16 h-16 bg-facebook rounded-xl flex items-center justify-center mr-4 shadow-lg">
                 <i className="fab fa-meta text-white text-2xl"></i>
               </div>
               <div className="flex-1">
@@ -298,7 +298,7 @@ export default function AdPlatforms() {
             <button
               onClick={handleLinkMetaAds}
               disabled={isLinking && linkingPlatform === 'meta_ads'}
-              className="w-full bg-blue-500 text-white px-4 py-3 rounded-lg hover:bg-blue-600 transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
+              className="w-full bg-facebook text-white px-4 py-3 rounded-lg hover:bg-facebook-dark transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
             >
               <i className="fas fa-link mr-2"></i>
               {isLinking && linkingPlatform === 'meta_ads' ? 'Connecting...' : 'Connect Meta Ads'}

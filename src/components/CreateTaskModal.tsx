@@ -100,26 +100,23 @@ export default function CreateTaskModal({
     {
       type: 'call' as TaskType,
       icon: 'fas fa-phone',
-      unicodeIcon: '📞',
       title: 'Call Task',
       description: 'Schedule or track a phone call',
-      color: 'bg-blue-500 hover:bg-blue-600'
+      color: 'bg-info hover:bg-info-dark'
     },
     {
       type: 'meeting' as TaskType,
       icon: 'fas fa-calendar-alt',
-      unicodeIcon: '📅',
       title: 'Meeting Task',
       description: 'Schedule a meeting with date and time',
-      color: 'bg-green-500 hover:bg-green-600'
+      color: 'bg-success hover:bg-success-dark'
     },
     {
       type: 'email' as TaskType,
       icon: 'fas fa-envelope',
-      unicodeIcon: '📧',
       title: 'Email Task',
       description: 'Send or follow up on an email',
-      color: 'bg-purple-500 hover:bg-purple-600'
+      color: 'bg-primary hover:bg-primary-dark'
     }
   ]
 
@@ -219,10 +216,8 @@ export default function CreateTaskModal({
                     className={`w-full p-4 rounded-lg border-2 border-transparent ${taskType.color} text-white transition-all duration-200 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500`}
                   >
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center border-2 border-white">
-                        {/* Try FontAwesome first, fallback to Unicode emoji */}
-                        <i className={`${taskType.icon} text-xl`} style={{ color: '#1f2937', fontSize: '20px', display: 'block' }} />
-                        <span className="text-2xl absolute" style={{ color: '#1f2937' }}>{taskType.unicodeIcon}</span>
+                      <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center border-2 border-white">
+                        <i className={`${taskType.icon} text-xl text-neutral-900`} />
                       </div>
                       <div className="text-left">
                         <h4 className="font-semibold text-lg">{taskType.title}</h4>
@@ -426,9 +421,8 @@ export default function CreateTaskModal({
                     className={`w-full p-4 rounded-lg border-2 border-transparent ${taskType.color} text-white transition-all duration-200 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500`}
                   >
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center border-2 border-white">
-                        <i className={`${taskType.icon} text-xl`} style={{ color: '#1f2937', fontSize: '20px', display: 'block' }} />
-                        <span className="text-2xl absolute" style={{ color: '#1f2937' }}>{taskType.unicodeIcon}</span>
+                      <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center border-2 border-white">
+                        <i className={`${taskType.icon} text-xl text-neutral-900`} />
                       </div>
                       <div className="text-left">
                         <h4 className="font-semibold text-lg">{taskType.title}</h4>
