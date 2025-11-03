@@ -25,3 +25,6 @@ dist-ssr
 
 # test files
 /scripts/testing
+
+# auto generated files
+*.tsbuildinfo
