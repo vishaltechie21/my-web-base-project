@@ -145,8 +145,8 @@ app.post('/api/meta/set-organization', async (req, res) => {
     }
 
     // Set organization for leads service only (scheduler disabled)
-    await facebookLeads.setOrganization(organization_id, { autoStartPolling: false });
-    // Webhooks handle lead fetching automatically - no need for delayed manual fetch
+    await facebookLeads.setOrganization(organization_id, { autoStartPolling: true });
+    // Auto-polling will fetch leads once immediately then every 5 minutes
     // await facebookScheduler.setOrganization(organization_id);  // Scheduler disabled
 
     console.log('✅ Meta configuration completed');
@@ -702,8 +702,8 @@ facebookLeads.setSocketIO(io);
         console.log(`📋 Auto-loading configuration for organization: ${config.organization_id}`);
         
         try {
-          await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
-          // Webhooks handle lead fetching automatically - no need for delayed manual fetch
+          await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: true });
+          // Auto-polling will fetch leads once immediately then every 5 minutes
           // Scheduler disabled - removed auto-refreshing
           // await facebookScheduler.setOrganization(config.organization_id);
           
@@ -848,8 +848,8 @@ io.on('connection', async (socket: any) => {
       }
 
       // Set organization for leads service only (scheduler disabled)
-      await facebookLeads.setOrganization(organization_id, { autoStartPolling: false });
-      // Webhooks handle lead fetching automatically - no need for delayed manual fetch
+      await facebookLeads.setOrganization(organization_id, { autoStartPolling: true });
+      // Auto-polling will fetch leads once immediately then every 5 minutes
       // await facebookScheduler.setOrganization(organization_id);  // Scheduler disabled
 
       socket.emit('organization-set', {
