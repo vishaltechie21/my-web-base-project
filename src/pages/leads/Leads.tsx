@@ -343,7 +343,8 @@ export default function Leads() {
         (leadSourceFilter === 'Manual' && (
           row.lead_source?.toLowerCase() === 'manual' ||
           row.lead_source?.toLowerCase() === 'cold call' ||
-          row.lead_source?.toLowerCase() === 'external referral'
+          row.lead_source?.toLowerCase() === 'external referral' ||
+          row.lead_source?.toLowerCase() === 'web research'
         )) ||
         (leadSourceFilter === 'Import Lead' && (
           row.lead_source?.toLowerCase().includes('import') ||
@@ -361,6 +362,7 @@ export default function Leads() {
           row.lead_source?.toLowerCase() !== 'manual' &&
           row.lead_source?.toLowerCase() !== 'cold call' &&
           row.lead_source?.toLowerCase() !== 'external referral' &&
+          row.lead_source?.toLowerCase() !== 'web research' &&
           !row.lead_source?.toLowerCase().includes('import') &&
           !row.lead_source?.toLowerCase().includes('upload') &&
           !row.lead_source?.toLowerCase().includes('excel') &&
