@@ -947,7 +947,6 @@ export default function LeadProfile() {
         lead.lead_source,
         lead.form_name,
         lead.priority,
-        (lead.private !== null ? 'visible' : ''),
         lead.website,
         lead.web_page,
     ].filter(Boolean).length
@@ -2221,7 +2220,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Lead Details - Show if there's lead details data OR if editing */}
-                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.private !== null || lead.website || lead.web_page || lead.created_at) && (
+                    {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.website || lead.web_page || lead.created_at) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-info-circle mr-3 text-primary"></i>
@@ -2271,22 +2270,6 @@ export default function LeadProfile() {
                                             <option value="Normal">Normal</option>
                                             <option value="High">High</option>
                                             <option value="Urgent">Urgent</option>
-                                        </select>
-                                    </div>
-
-
-                                    
-
-                                    {/* Private - Special handling for boolean */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Private</label>
-                                        <select
-                                            value={formData.private ? 'true' : 'false'}
-                                            onChange={(e) => setFormData(prev => ({ ...prev, private: e.target.value === 'true' }))}
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                        >
-                                            <option value="false">Public</option>
-                                            <option value="true">Private</option>
                                         </select>
                                     </div>
 
@@ -2349,25 +2332,6 @@ export default function LeadProfile() {
                                                         'bg-success-light text-success-dark'
                                                     }`}>
                                                     {lead.priority}
-                                                </span>
-                                            </p>
-                                        </div>
-                                    )}
-
-                                   
-
-                                    
-
-                                    {/* Private Card */}
-                                    {lead.private !== null && (
-                                        <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className={`fas ${lead.private ? 'fa-lock' : 'fa-unlock'} text-primary mr-2`}></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Visibility</h3>
-                                            </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.private ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
-                                                    {lead.private ? 'Private' : 'Public'}
                                                 </span>
                                             </p>
                                         </div>
