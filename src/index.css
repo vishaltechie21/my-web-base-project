@@ -306,6 +306,10 @@
     background-color: var(--color-warning-light);
   }
 
+  .text-warning-dark {
+    color: var(--color-warning);
+  }
+
   /* Info Colors - Blue */
   .bg-info {
     background-color: var(--color-info);
@@ -617,4 +621,15 @@ body {
 .table-wrapper {
   width: 100% !important;
   max-width: 100%;
+}
+
+/* Hide number input spinner arrows to prevent negative values */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
 }
