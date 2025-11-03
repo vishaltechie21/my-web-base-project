@@ -36,13 +36,15 @@ export default function MyTeam() {
           setAgents(agentData as CrmUserProfile[] ?? [])
           setError(null)
 
-          // Fetch lead counts for each agent
+          // Fetch lead counts for each agent (exclude deals)
           if (agentData && agentData.length > 0) {
             const agentIds = agentData.map(agent => agent.id)
             const { data: leadsData, error: leadsError } = await supabase
               .from('leads')
               .select('assigned_to')
               .in('assigned_to', agentIds)
+              // Exclude deals from lead count (only count leads where is_deal is false or null)
+              .or('is_deal.is.null,is_deal.eq.false')
 
             if (!leadsError && leadsData) {
               // Count leads per agent

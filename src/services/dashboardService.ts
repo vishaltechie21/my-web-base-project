@@ -255,13 +255,61 @@ export class DashboardService {
    * Organization metrics - Organization level data
    */
   private async getOrganizationMetrics(): Promise<DashboardMetrics> {
-    // Get leads for this organization
+    // Get all-time lead count using count query (handles all leads, not limited to 1000)
+    // Exclude deals from lead count (only count leads where is_deal is false or null)
+    let countQuery = supabase.from('leads').select('id', { count: 'exact', head: true })
+      .or('is_deal.is.null,is_deal.eq.false')
+    
+    // Apply the same filters as buildLeadsQuery for count
+    switch (this.user?.role) {
+      case 'organization':
+        countQuery = countQuery.eq('organization_id', this.user.id)
+        break
+      case 'manager': {
+        const { data: managerAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', this.user.id)
+          .eq('role', 'agent')
+        
+        const agentIds = managerAgents?.map(agent => agent.id) || []
+        if (agentIds.length > 0) {
+          countQuery = countQuery.in('assigned_to', agentIds)
+        } else {
+          countQuery = countQuery.eq('id', 'no-agents-for-manager')
+        }
+        break
+      }
+      case 'agent':
+        countQuery = countQuery.eq('assigned_to', this.user.id)
+        break
+    }
+    
+    const { count: totalLeads, error: countError } = await countQuery
+
+    // Debug logging to verify count query result
+    console.log('🔍 Dashboard Lead Count Debug:', {
+      role: this.user?.role,
+      organizationId: this.user?.id,
+      countFromQuery: totalLeads,
+      countError: countError
+    })
+
+    // Also get leads data for other calculations (deals, revenue, etc.)
     const leadsQuery = await this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
 
+    if (countError) {
+      console.error('Error fetching lead count:', countError)
+      // Don't return default metrics if only count fails - we can still use data query
+    }
+
     if (leadsError) {
-      console.error('Error fetching leads:', leadsError)
-      return this.getDefaultMetrics()
+      console.error('Error fetching leads data:', leadsError)
+      if (countError) {
+        // Both queries failed, return default
+        return this.getDefaultMetrics()
+      }
     }
 
     const leads = leadsData || []
@@ -270,8 +318,17 @@ export class DashboardService {
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
     const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
 
-    // Calculate total leads (all time)
-    const totalLeads = leads.length
+    // Use count query result for all-time leads (handles all leads, not just first 1000)
+    // If count is null/undefined, fall back to data query length (but log warning)
+    const allTimeLeads = totalLeads !== null && totalLeads !== undefined 
+      ? totalLeads 
+      : (leads.length || 0)
+    
+    if (totalLeads === null || totalLeads === undefined) {
+      console.warn('⚠️ Lead count query returned null/undefined, using data query length:', leads.length)
+    }
+
+    console.log('✅ Final all-time lead count being used:', allTimeLeads)
 
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
@@ -299,6 +356,7 @@ export class DashboardService {
     const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
 
     // Calculate tasks (count unique tasks, not all task events)
+    // Only count open tasks (task_status === 'open')
     const { data: taskEvents } = await supabase
       .from('timeline_events')
       .select('id, created_at, lead_id, metadata, event_subtype')
@@ -310,19 +368,26 @@ export class DashboardService {
     const uniqueTasks = new Map()
     taskEvents?.forEach(event => {
       const taskId = `${event.lead_id}-${event.metadata?.task_subject || event.id}`
+      // Keep the most recent event for each task (prefer task_updated over task_created)
       if (!uniqueTasks.has(taskId) || event.event_subtype === 'task_updated') {
         uniqueTasks.set(taskId, event)
       }
     })
     
-    const activities = uniqueTasks.size || 0
-    const lastMonthActivities = Array.from(uniqueTasks.values()).filter(event => {
+    // Filter to only count open tasks
+    const openTasks = Array.from(uniqueTasks.values()).filter(event => {
+      const metadata = event.metadata as { task_status?: string } | null
+      return metadata?.task_status === 'open'
+    })
+    
+    const activities = openTasks.length || 0
+    const lastMonthActivities = openTasks.filter(event => {
       const createdAt = new Date(event.created_at)
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length || 0
 
     return {
-      leads: this.calculateTrend(totalLeads, lastMonthTotalLeads),
+      leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities)
@@ -347,21 +412,43 @@ export class DashboardService {
 
     const agentIds = teamMembers?.map(agent => agent.id) || []
     
-    // Get leads assigned to team members
-    let leadsQuery = supabase.from('leads').select('*')
-    
-    if (agentIds.length > 0) {
-      leadsQuery = leadsQuery.in('assigned_to', agentIds)
-    } else {
+    if (agentIds.length === 0) {
       // If manager has no agents, return empty metrics
       return this.getDefaultMetrics()
     }
 
+    // Get all-time lead count using count query (handles all leads, not limited to 1000)
+    // Exclude deals from lead count (only count leads where is_deal is false or null)
+    const { count: totalLeads, error: countError } = await supabase
+      .from('leads')
+      .select('id', { count: 'exact', head: true })
+      .in('assigned_to', agentIds)
+      .or('is_deal.is.null,is_deal.eq.false')
+
+    // Debug logging to verify count query result
+    console.log('🔍 Manager Dashboard Lead Count Debug:', {
+      managerId: this.user?.id,
+      agentIds: agentIds.length,
+      countFromQuery: totalLeads,
+      countError: countError
+    })
+
+    if (countError) {
+      console.error('Error fetching lead count:', countError)
+    }
+
+    // Also get leads data for other calculations (deals, revenue, etc.)
+    let leadsQuery = supabase.from('leads').select('*')
+    leadsQuery = leadsQuery.in('assigned_to', agentIds)
+
     const { data: leadsData, error: leadsError } = await leadsQuery
 
     if (leadsError) {
-      console.error('Error fetching leads:', leadsError)
-      return this.getDefaultMetrics()
+      console.error('Error fetching leads data:', leadsError)
+      if (countError) {
+        // Both queries failed, return default
+        return this.getDefaultMetrics()
+      }
     }
 
     const leads = leadsData || []
@@ -370,8 +457,17 @@ export class DashboardService {
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
     const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
 
-    // Calculate total team leads (all time)
-    const totalLeads = leads.length
+    // Use count query result for all-time leads (handles all leads, not just first 1000)
+    // If count is null/undefined, fall back to data query length (but log warning)
+    const allTimeLeads = totalLeads !== null && totalLeads !== undefined 
+      ? totalLeads 
+      : (leads.length || 0)
+    
+    if (totalLeads === null || totalLeads === undefined) {
+      console.warn('⚠️ Manager Lead count query returned null/undefined, using data query length:', leads.length)
+    }
+
+    console.log('✅ Manager Final all-time lead count being used:', allTimeLeads)
 
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
@@ -399,6 +495,7 @@ export class DashboardService {
     const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
 
     // Calculate tasks (count unique tasks for agents under this manager)
+    // Only count open tasks (task_status === 'open')
     const { data: taskEvents } = await supabase
       .from('timeline_events')
       .select('id, created_at, lead_id, metadata, event_subtype')
@@ -410,19 +507,26 @@ export class DashboardService {
     const uniqueTasks = new Map()
     taskEvents?.forEach(event => {
       const taskId = `${event.lead_id}-${event.metadata?.task_subject || event.id}`
+      // Keep the most recent event for each task (prefer task_updated over task_created)
       if (!uniqueTasks.has(taskId) || event.event_subtype === 'task_updated') {
         uniqueTasks.set(taskId, event)
       }
     })
     
-    const activities = uniqueTasks.size || 0
-    const lastMonthActivities = Array.from(uniqueTasks.values()).filter(event => {
+    // Filter to only count open tasks
+    const openTasks = Array.from(uniqueTasks.values()).filter(event => {
+      const metadata = event.metadata as { task_status?: string } | null
+      return metadata?.task_status === 'open'
+    })
+    
+    const activities = openTasks.length || 0
+    const lastMonthActivities = openTasks.filter(event => {
       const createdAt = new Date(event.created_at)
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length || 0
 
     return {
-      leads: this.calculateTrend(totalLeads, lastMonthTotalLeads),
+      leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities)
@@ -433,13 +537,35 @@ export class DashboardService {
    * Agent metrics - Personal level data
    */
   private async getAgentMetrics(): Promise<DashboardMetrics> {
-    // Get leads assigned to this user
+    // Get all-time lead count using count query (handles all leads, not limited to 1000)
+    // Exclude deals from lead count (only count leads where is_deal is false or null)
+    const { count: totalLeads, error: countError } = await supabase
+      .from('leads')
+      .select('id', { count: 'exact', head: true })
+      .eq('assigned_to', this.user?.id)
+      .or('is_deal.is.null,is_deal.eq.false')
+
+    // Debug logging to verify count query result
+    console.log('🔍 Agent Dashboard Lead Count Debug:', {
+      agentId: this.user?.id,
+      countFromQuery: totalLeads,
+      countError: countError
+    })
+
+    if (countError) {
+      console.error('Error fetching lead count:', countError)
+    }
+
+    // Also get leads data for other calculations (deals, revenue, etc.)
     const leadsQuery = await this.buildLeadsQuery()
     const { data: leadsData, error: leadsError } = await leadsQuery
 
     if (leadsError) {
-      console.error('Error fetching leads:', leadsError)
-      return this.getDefaultMetrics()
+      console.error('Error fetching leads data:', leadsError)
+      if (countError) {
+        // Both queries failed, return default
+        return this.getDefaultMetrics()
+      }
     }
 
     const leads = leadsData || []
@@ -448,8 +574,17 @@ export class DashboardService {
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
     const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
 
-    // Calculate total personal leads (all time)
-    const totalLeads = leads.length
+    // Use count query result for all-time leads (handles all leads, not just first 1000)
+    // If count is null/undefined, fall back to data query length (but log warning)
+    const allTimeLeads = totalLeads !== null && totalLeads !== undefined 
+      ? totalLeads 
+      : (leads.length || 0)
+    
+    if (totalLeads === null || totalLeads === undefined) {
+      console.warn('⚠️ Agent Lead count query returned null/undefined, using data query length:', leads.length)
+    }
+
+    console.log('✅ Agent Final all-time lead count being used:', allTimeLeads)
 
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
@@ -477,6 +612,7 @@ export class DashboardService {
     const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
 
     // Calculate tasks (count unique tasks for this agent)
+    // Only count open tasks (task_status === 'open')
     const { data: taskEvents } = await supabase
       .from('timeline_events')
       .select('id, created_at, lead_id, metadata, event_subtype')
@@ -488,19 +624,26 @@ export class DashboardService {
     const uniqueTasks = new Map()
     taskEvents?.forEach(event => {
       const taskId = `${event.lead_id}-${event.metadata?.task_subject || event.id}`
+      // Keep the most recent event for each task (prefer task_updated over task_created)
       if (!uniqueTasks.has(taskId) || event.event_subtype === 'task_updated') {
         uniqueTasks.set(taskId, event)
       }
     })
     
-    const activities = uniqueTasks.size || 0
-    const lastMonthActivities = Array.from(uniqueTasks.values()).filter(event => {
+    // Filter to only count open tasks
+    const openTasks = Array.from(uniqueTasks.values()).filter(event => {
+      const metadata = event.metadata as { task_status?: string } | null
+      return metadata?.task_status === 'open'
+    })
+    
+    const activities = openTasks.length || 0
+    const lastMonthActivities = openTasks.filter(event => {
       const createdAt = new Date(event.created_at)
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length || 0
 
     return {
-      leads: this.calculateTrend(totalLeads, lastMonthTotalLeads),
+      leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
       activities: this.calculateTrend(activities, lastMonthActivities)
@@ -681,10 +824,10 @@ export class DashboardService {
   }
 
   /**
-   * Build leads query based on user role and permissions
+   * Build base leads query builder (with select) for applying filters
    */
-  private async buildLeadsQuery() {
-    const query = supabase.from('leads').select('*')
+  private async buildBaseLeadsQuery() {
+    let query = supabase.from('leads').select('*')
 
     switch (this.user?.role) {
       case 'administrator':
@@ -692,9 +835,9 @@ export class DashboardService {
         break
       case 'organization':
         // Organization sees leads in their organization
-        query.eq('organization_id', this.user.id)
+        query = query.eq('organization_id', this.user.id)
         break
-      case 'manager':
+      case 'manager': {
         // Manager sees leads assigned to their agents
         const { data: managerAgents } = await supabase
           .from('users')
@@ -704,19 +847,27 @@ export class DashboardService {
         
         const agentIds = managerAgents?.map(agent => agent.id) || []
         if (agentIds.length > 0) {
-          query.in('assigned_to', agentIds)
+          query = query.in('assigned_to', agentIds)
         } else {
           // If manager has no agents, return empty result
-          query.eq('id', 'no-agents-for-manager')
+          query = query.eq('id', 'no-agents-for-manager')
         }
         break
+      }
       case 'agent':
         // Agent sees only leads assigned to them
-        query.eq('assigned_to', this.user.id)
+        query = query.eq('assigned_to', this.user.id)
         break
     }
 
     return query
+  }
+
+  /**
+   * Build leads query based on user role and permissions
+   */
+  private async buildLeadsQuery() {
+    return await this.buildBaseLeadsQuery()
   }
 
   /**
