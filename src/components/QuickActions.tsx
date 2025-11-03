@@ -15,24 +15,32 @@ export default function QuickActions({ leadId, onActionClick, className = '' }: 
   // Check if user can reassign leads (not agents)
   const canReassignLead = profile?.role !== 'agent'
 
-  const quickActions = [
+  interface QuickActionItem {
+    type: TimelineEventType
+    subtype: TimelineEventSubtype
+    icon: string
+    label: string
+    color: string
+  }
+
+  const quickActions: QuickActionItem[] = [
     {
-      type: 'call' as TimelineEventType,
-      subtype: 'outbound_call' as TimelineEventSubtype,
+      type: 'call',
+      subtype: 'outbound_call',
       icon: 'fas fa-phone',
       label: 'Call',
       color: 'bg-primary text-white hover:bg-primary-dark'
     },
     {
-      type: 'email' as TimelineEventType,
-      subtype: 'email_sent' as TimelineEventSubtype,
+      type: 'email',
+      subtype: 'email_sent',
       icon: 'fas fa-envelope',
       label: 'Email',
       color: 'bg-success text-white hover:bg-success-dark'
     },
     {
-      type: 'task' as TimelineEventType,
-      subtype: 'task_created' as TimelineEventSubtype,
+      type: 'task',
+      subtype: 'task_created',
       icon: 'fas fa-tasks',
       label: 'Task',
       color: 'bg-primary text-white hover:bg-primary-dark'
@@ -40,7 +48,7 @@ export default function QuickActions({ leadId, onActionClick, className = '' }: 
   ]
 
   const primaryActions = quickActions
-  const secondaryActions: any[] = []
+  const secondaryActions: QuickActionItem[] = []
 
   return (
     <div className={`bg-white rounded-lg ${className}`}>

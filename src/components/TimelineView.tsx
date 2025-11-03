@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react'
 import TimelineEventComponent from './TimelineEvent'
 import AddTimelineEvent from './AddTimelineEvent'
-import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome } from '../types/timeline'
+import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome, TimelineNote } from '../types/timeline'
+import type { CreateTimelineEventData as ServiceCreateTimelineEventData } from '../services/timelineService'
+import type { Json } from '../../supabase/types/database.types'
 import { useProfile } from '../hooks/useProfile'
 import { useTimeline } from '../hooks/useTimeline'
 import { clearTimelineEvents } from '../utils/timelineUtils'
@@ -17,7 +19,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
   const [selectedEventType, setSelectedEventType] = useState<TimelineEventType>('call')
   const [selectedEventSubtype, setSelectedEventSubtype] = useState<TimelineEventSubtype | undefined>('outbound_call')
   const [showAbsoluteTime, setShowAbsoluteTime] = useState(true) // Changed to true by default
-  
+
   // Use the timeline hook for database operations
   const {
     events,
@@ -39,7 +41,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     }
 
     window.addEventListener('timelineEventCreated', handleTimelineUpdate as EventListener)
-    
+
     return () => {
       window.removeEventListener('timelineEventCreated', handleTimelineUpdate as EventListener)
     }
@@ -47,25 +49,27 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
 
   // Handle saving new timeline event
   const handleSaveEvent = async (eventData: CreateTimelineEventData) => {
-    const success = await createEvent({
+    // Extract only the fields needed by the service (no agent_id/organization_id)
+    const serviceEventData: ServiceCreateTimelineEventData = {
       lead_id: leadId,
       event_type: eventData.event_type,
       event_subtype: eventData.event_subtype || 'outbound_call',
       title: eventData.title,
       description: eventData.description,
       metadata: eventData.metadata,
-      outcome: eventData.outcome as any,
+      outcome: eventData.outcome,
       priority: eventData.priority,
       is_private: eventData.is_private,
       duration: eventData.duration
-    })
+    }
+    const success = await createEvent(serviceEventData)
     if (success) {
       setShowAddEvent(false)
     }
   }
 
   // Handle adding note to an event
-  const handleNoteAdded = async (eventId: string, noteData: any) => {
+  const handleNoteAdded = async (_eventId: string, _noteData: Partial<TimelineNote>) => {
     // Note was already added via database function, just refresh the timeline
     await refreshEvents()
   }
@@ -127,23 +131,20 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
               <i className="fas fa-history mr-3 text-primary"></i>
               Timeline
             </h2>
-           
+
           </div>
-          
+
           <div className="flex items-center space-x-3">
             <span className="text-sm text-gray-500">
               {filteredEvents.length} events
             </span>
-            
+
             {loading && (
               <div className="flex items-center text-sm text-primary">
                 <i className="fas fa-sync-alt fa-spin mr-2"></i>
                 Updating...
               </div>
             )}
-            
-           
-            
           </div>
         </div>
 
@@ -171,8 +172,8 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
                   event_type: event.event_type as TimelineEventType,
                   event_subtype: event.event_subtype as TimelineEventSubtype,
                   description: event.description || undefined,
-                  metadata: (event.metadata && typeof event.metadata === 'object' && !Array.isArray(event.metadata)) 
-                    ? event.metadata as Record<string, unknown> 
+                  metadata: (event.metadata && typeof event.metadata === 'object')
+                    ? event.metadata as Json
                     : null,
                   event_date: event.event_date || new Date().toISOString(),
                   created_at: event.created_at || new Date().toISOString(),

@@ -8,7 +8,10 @@ import type { FilterCondition, FilterGroup, FilterResult, FilterValidationError 
 import type { Database } from '../../supabase/types/database.types'
 import * as XLSX from 'xlsx'
 
-type LeadRow = Database['public']['Tables']['leads']['Row']
+type LeadRow = Database['public']['Tables']['leads']['Row'] & {
+  organization?: { name: string; email: string } | null;
+  assigned_user?: { name: string; email: string } | null;
+}
 
 export class FilterUtils {
   /**
@@ -56,14 +59,14 @@ export class FilterUtils {
   /**
    * Get field value from lead row
    */
-  private static getFieldValue(row: LeadRow, field: string): any {
-    return (row as any)[field]
+  private static getFieldValue(row: LeadRow, field: string): unknown {
+    return (row as Record<string, unknown>)[field]
   }
 
   /**
    * Compare field value with operator and target value
    */
-  private static compareValues(fieldValue: any, operator: string, targetValue: any): boolean {
+  private static compareValues(fieldValue: unknown, operator: string, targetValue: string | string[] | number | boolean | null): boolean {
     // Handle null/undefined values
     if (fieldValue === null || fieldValue === undefined) {
       return operator === 'is empty' || operator === 'is not empty'
@@ -100,41 +103,41 @@ export class FilterUtils {
       case 'is less than or equal to':
         return Number(fieldValue) <= Number(targetValue)
       case 'is any of':
-        return Array.isArray(targetValue) && targetValue.includes(fieldValue)
+        return Array.isArray(targetValue) && targetValue.includes(String(fieldValue))
       case 'is none of':
-        return Array.isArray(targetValue) && !targetValue.includes(fieldValue)
+        return Array.isArray(targetValue) && !targetValue.includes(String(fieldValue))
       case 'is me':
         return fieldValue === 'me' // This will be handled by the calling component
       case 'is not me':
         return fieldValue !== 'me' // This will be handled by the calling component
       case 'is before':
-        return new Date(fieldValue) < new Date(targetValue)
+        return new Date(String(fieldValue)) < new Date(String(targetValue))
       case 'is after':
-        return new Date(fieldValue) > new Date(targetValue)
+        return new Date(String(fieldValue)) > new Date(String(targetValue))
       case 'is between':
         if (Array.isArray(targetValue) && targetValue.length === 2) {
           const [start, end] = targetValue
-          return new Date(fieldValue) >= new Date(start) && new Date(fieldValue) <= new Date(end)
+          return new Date(String(fieldValue)) >= new Date(String(start)) && new Date(String(fieldValue)) <= new Date(String(end))
         }
         return false
       case 'is today':
-        return this.isSameDay(new Date(fieldValue), new Date())
+        return this.isSameDay(new Date(String(fieldValue)), new Date())
       case 'is yesterday':
         const yesterday = new Date()
         yesterday.setDate(yesterday.getDate() - 1)
-        return this.isSameDay(new Date(fieldValue), yesterday)
+        return this.isSameDay(new Date(String(fieldValue)), yesterday)
       case 'is this week':
-        return this.isThisWeek(new Date(fieldValue))
+        return this.isThisWeek(new Date(String(fieldValue)))
       case 'is last week':
-        return this.isLastWeek(new Date(fieldValue))
+        return this.isLastWeek(new Date(String(fieldValue)))
       case 'is this month':
-        return this.isThisMonth(new Date(fieldValue))
+        return this.isThisMonth(new Date(String(fieldValue)))
       case 'is last month':
-        return this.isLastMonth(new Date(fieldValue))
+        return this.isLastMonth(new Date(String(fieldValue)))
       case 'is this year':
-        return this.isThisYear(new Date(fieldValue))
+        return this.isThisYear(new Date(String(fieldValue)))
       case 'is last year':
-        return this.isLastYear(new Date(fieldValue))
+        return this.isLastYear(new Date(String(fieldValue)))
       default:
         return false
     }
@@ -403,32 +406,32 @@ export class FilterUtils {
 
     // Process data rows
     const processedRows = rows.map(row => {
-      const processedRow: any = {}
+      const processedRow: Record<string, string> = {}
       
       headerMapping.forEach(mapping => {
         const { csvHeader, dbField } = mapping
-        let value: any = ''
+        let value: string = ''
 
         // Handle nested objects
         if (dbField === 'organization_name' || dbField === 'organization_email') {
-          const orgData = (row as any).organization
+          const orgData = row.organization
           if (orgData) {
             value = dbField === 'organization_name' ? orgData.name || '' : orgData.email || ''
           }
         } else if (dbField === 'assigned_to_name' || dbField === 'assigned_email') {
-          const assignedData = (row as any).assigned_user
+          const assignedData = row.assigned_user
           if (assignedData) {
             value = dbField === 'assigned_to_name' ? assignedData.name || '' : assignedData.email || ''
           }
         } else {
           // Handle regular fields
-          const rawValue = (row as any)[dbField]
+          const rawValue = (row as Record<string, unknown>)[dbField]
           
           if (rawValue === null || rawValue === undefined) {
             value = ''
           } else if (dbField.includes('_at') || dbField.includes('date') || dbField.includes('time')) {
             // Format dates
-            value = rawValue ? new Date(rawValue).toLocaleString() : ''
+            value = rawValue ? new Date(String(rawValue)).toLocaleString() : ''
           } else if (dbField === 'phone' || dbField === 'mobile') {
             // Fix phone number formatting (handle scientific notation)
             if (typeof rawValue === 'number') {
@@ -444,7 +447,7 @@ export class FilterUtils {
                 value = rawValue
               }
             } else {
-              value = rawValue.toString()
+              value = String(rawValue)
             }
             
             // For CSV export, prefix with ' to force Excel to treat as text
@@ -460,7 +463,7 @@ export class FilterUtils {
             value = rawValue.join(', ')
           } else {
             // Handle regular values
-            value = rawValue.toString()
+            value = String(rawValue)
           }
         }
 
@@ -514,11 +517,11 @@ export class FilterUtils {
 
     // Prepare data for Excel export
     const excelData = rows.map(row => {
-      const processedRow: any = {}
+      const processedRow: Record<string, string | number> = {}
       
       // Map database fields to user-friendly column names
       Object.keys(row).forEach(key => {
-        const value = (row as any)[key]
+        const value = (row as Record<string, unknown>)[key]
         
         // Handle null/undefined values
         if (value === null || value === undefined) {
@@ -526,16 +529,16 @@ export class FilterUtils {
         }
         // Handle date fields
         else if (key.includes('_at') || key.includes('date') || key.includes('time')) {
-          processedRow[key] = value ? new Date(value).toLocaleString() : ''
+          processedRow[key] = value ? new Date(String(value)).toLocaleString() : ''
         }
         // Handle nested objects (organization, assigned_user)
         else if (typeof value === 'object' && value !== null) {
-          if (key === 'organization' && value.name) {
+          if (key === 'organization' && 'name' in value && typeof value.name === 'string') {
             processedRow['Organization Name'] = value.name
-            processedRow['Organization Email'] = value.email || ''
-          } else if (key === 'assigned_user' && value.name) {
+            processedRow['Organization Email'] = ('email' in value && typeof value.email === 'string') ? value.email : ''
+          } else if (key === 'assigned_user' && 'name' in value && typeof value.name === 'string') {
             processedRow['Assigned To'] = value.name
-            processedRow['Assigned Email'] = value.email || ''
+            processedRow['Assigned Email'] = ('email' in value && typeof value.email === 'string') ? value.email : ''
           } else {
             processedRow[key] = JSON.stringify(value)
           }
@@ -559,12 +562,12 @@ export class FilterUtils {
               processedRow[key] = value
             }
           } else {
-            processedRow[key] = value.toString()
+            processedRow[key] = String(value)
           }
         }
         // Handle regular values
         else {
-          processedRow[key] = value
+          processedRow[key] = value as string | number
         }
       })
       

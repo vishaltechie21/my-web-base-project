@@ -319,13 +319,8 @@ export default function WebsiteConfigModal({
       return 'Contact Us';
     };
 
-    // Build payload object with always-included fields
-    const payloadObj: Record<string, string> = {
-      lead_source: 'Website',
-      website: 'window.location.origin',
-      web_page: 'window.location.pathname + window.location.search',
-      subsource: `"${detectSubsource()}"`,
-    };
+    // Build payload object - start with form fields first
+    const payloadObj: Record<string, string> = {};
 
     // Track used CRM field names to avoid duplicates
     const usedCrmFields = new Set<string>(['lead_source', 'website', 'web_page', 'subsource']);
@@ -349,6 +344,12 @@ export default function WebsiteConfigModal({
         usedCrmFields.add(finalKey);
       }
     });
+
+    // Add always-included metadata fields at the bottom
+    payloadObj.subsource = `"${detectSubsource()}"`;
+    payloadObj.lead_source = 'Website';
+    payloadObj.web_page = 'window.location.pathname + window.location.search';
+    payloadObj.website = 'window.location.origin';
 
     // Generate JSON payload
     const jsonPayload = JSON.stringify(payloadObj, null, 2);

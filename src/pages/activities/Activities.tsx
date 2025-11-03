@@ -231,7 +231,7 @@ export default function Activities() {
     return result
   }, [tasks, taskFilters, debouncedSearchTerm])
 
-  const handleFilterChange = (key: keyof TaskFilters, value: any) => {
+  const handleFilterChange = (key: keyof TaskFilters, value: TaskFilters[keyof TaskFilters]) => {
     setTaskFilters(prev => ({
       ...prev,
       [key]: value
@@ -529,7 +529,7 @@ export default function Activities() {
                   <div className="mt-3">
                     <select
                       value={taskFilters.priority}
-                      onChange={(e) => handleFilterChange('priority', e.target.value)}
+                      onChange={(e) => handleFilterChange('priority', e.target.value as 'all' | TaskPriority)}
                       className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
                     >
                       <option value="low">Low</option>

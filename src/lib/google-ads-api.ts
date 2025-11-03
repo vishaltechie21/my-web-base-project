@@ -258,7 +258,10 @@ class GoogleAdsAPI {
     }
 
     const data = await response.json();
-    return data.results?.map((result: any) => ({
+    return data.results?.map((result: {
+      campaign: { id: { toString: () => string }; name: string; status: string; advertisingChannelType: string; startDate?: string; endDate?: string };
+      campaignBudget?: { amountMicros?: number; type?: string }
+    }) => ({
       campaignId: result.campaign.id.toString(),
       campaignName: result.campaign.name,
       status: result.campaign.status,
@@ -525,7 +528,7 @@ class GoogleAdsAPI {
         
         console.log('📊 Creating leads from', campaigns.length, 'campaigns...');
         
-        leads = campaigns.map((campaign: any, index: number) => {
+        leads = campaigns.map((campaign: { campaign?: { id?: { toString: () => string }; name?: string; status?: string }; campaignBudget?: { currencyCode?: string; amountMicros?: number } }, index: number) => {
           const lead: GoogleAdsLead = {
             leadId: `ga_real_${campaign.campaign?.id || 'unknown'}_${index}`,
             campaignId: campaign.campaign?.id?.toString() || '',

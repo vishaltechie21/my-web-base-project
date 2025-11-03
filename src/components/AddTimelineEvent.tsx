@@ -93,7 +93,7 @@ export default function AddTimelineEvent({
     }
   }
 
-  const handleInputChange = (field: keyof CreateTimelineEventData, value: any) => {
+  const handleInputChange = (field: keyof CreateTimelineEventData, value: string | number | boolean | undefined | Record<string, unknown>) => {
     setFormData(prev => ({
       ...prev,
       [field]: value

@@ -32,3 +32,6 @@ dist-ssr
 # test files
 /scripts/testing
 /supabase/migrations
+
+# auto generated files
+*.tsbuildinfo

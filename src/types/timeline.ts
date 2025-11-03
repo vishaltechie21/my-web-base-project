@@ -1,3 +1,5 @@
+import type { Json } from '../../supabase/types/database.types'
+
 export type TimelineEventType = 
   | 'call' 
   | 'email' 
@@ -42,7 +44,7 @@ export interface TimelineEvent {
   event_subtype?: TimelineEventSubtype
   title: string
   description?: string
-  metadata: Record<string, any> | null
+  metadata: Json | null
   event_date: string
   created_at: string
   
@@ -106,7 +108,7 @@ export interface CreateTimelineEventData {
   event_subtype?: TimelineEventSubtype
   title: string
   description?: string
-  metadata?: Record<string, any>
+  metadata?: Json
   outcome?: TimelineEventOutcome
   priority?: 'low' | 'normal' | 'high' | 'urgent'
   is_private?: boolean

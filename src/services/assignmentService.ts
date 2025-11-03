@@ -1,13 +1,23 @@
 import { supabase } from '../../supabase/lib/supabase';
+import type { Database } from '../../supabase/types/database.types';
 
 // Assignment algorithm type
 type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based';
+
+type Lead = Database['public']['Tables']['leads']['Row'];
+
+interface AgentWithLoad {
+  agent_id: string;
+  name: string;
+  assignment_order?: number | null;
+  leadCount?: number;
+}
 
 export class AssignmentService {
   
   // Main assignment method - supports multiple algorithms
   static async assignLeadToRule(
-    lead: any, 
+    lead: Lead, 
     organizationId: string, 
     ruleId?: string
   ): Promise<string | null> {
@@ -59,7 +69,7 @@ export class AssignmentService {
   }
 
   // Round Robin Assignment - FIXED VERSION
-  private static async assignRoundRobin(agents: any[], ruleId?: string): Promise<string | null> {
+  private static async assignRoundRobin(agents: AgentWithLoad[], ruleId?: string): Promise<string | null> {
     try {
       if (!ruleId) {
         // For non-rule assignments, use simple round robin
@@ -128,7 +138,7 @@ export class AssignmentService {
   }
 
   // Load-Based Assignment
-  private static async assignLoadBased(agents: any[], ruleId?: string): Promise<string | null> {
+  private static async assignLoadBased(agents: AgentWithLoad[], ruleId?: string): Promise<string | null> {
     try {
       console.log('⚖️ Load-Based Assignment: Calculating agent loads...');
       
@@ -184,7 +194,7 @@ export class AssignmentService {
   }
 
   // Performance-Based Assignment (PLACEHOLDER)
-  private static async assignPerformanceBased(agents: any[], ruleId?: string): Promise<string | null> {
+  private static async assignPerformanceBased(agents: AgentWithLoad[], ruleId?: string): Promise<string | null> {
     try {
       console.log('⭐ Performance-Based Assignment: Not yet implemented');
       console.log('🔧 Fallback to Round Robin');
@@ -199,7 +209,7 @@ export class AssignmentService {
   }
 
   // Get agents for a specific rule
-  private static async getRuleAgents(ruleId: string): Promise<any[]> {
+  private static async getRuleAgents(ruleId: string): Promise<AgentWithLoad[]> {
     try {
       const { data, error } = await supabase
         .from('assignment_rule_agents')
@@ -230,7 +240,7 @@ export class AssignmentService {
   }
 
   // Get all agents for an organization (fallback)
-  private static async getOrganizationAgents(organizationId: string): Promise<any[]> {
+  private static async getOrganizationAgents(organizationId: string): Promise<AgentWithLoad[]> {
     try {
       const { data, error } = await supabase
         .from('users')
