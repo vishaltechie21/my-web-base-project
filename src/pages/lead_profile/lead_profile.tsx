@@ -507,6 +507,19 @@ export default function LeadProfile() {
     const handleReassign = async (newAgentId: string, newAgentName: string) => {
       if (!lead) return
 
+      // Prevent reassignment of closed deals
+      if (lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) {
+        await Swal.fire({
+          title: 'Cannot Reassign',
+          text: 'Closed deals (Closed Won or Closed Lost) cannot be reassigned.',
+          icon: 'warning',
+          timer: 3000,
+          showConfirmButton: false
+        })
+        setShowReassignModal(false)
+        return
+      }
+
       try {
         // Get current user info for timeline event
         const savedSession = localStorage.getItem('user_session')
@@ -1774,8 +1787,9 @@ export default function LeadProfile() {
                                     <i className="fas fa-user-tie mr-3 text-primary"></i>
                                     Assigned Agent
                                 </div>
-                                {/* Reassign button - Only show for Organization and Manager roles */}
-                                {(profile?.role === 'organization' || profile?.role === 'manager') && (
+                                {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
+                                {(profile?.role === 'organization' || profile?.role === 'manager') && 
+                                 !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
                                     <button
                                         onClick={() => setShowReassignModal(true)}
                                         className="px-3 py-1.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
