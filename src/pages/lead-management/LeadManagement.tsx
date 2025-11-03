@@ -141,10 +141,6 @@ export default function LeadManagement() {
             </div>
           </div>
           <div className="flex items-center space-x-2 sm:space-x-3">
-            <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-neutral-200">
-              <div className="text-xs sm:text-sm font-medium text-neutral-900">{rules.length} Rules</div>
-              <div className="text-xs text-neutral-500">Total Active</div>
-            </div>
             <button
               onClick={handleCreateRule}
               className="inline-flex items-center px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
@@ -259,6 +255,10 @@ export default function LeadManagement() {
   );
 }
 
+// funcation for the agent btn 
+
+
+
 // Rule Card Component
 function RuleCard({ 
   rule, 
@@ -269,6 +269,17 @@ function RuleCard({
   onEdit: () => void; 
   onDelete: () => void; 
 }) {
+  // Add state for expanded groups
+   const [expandedGroups, setExpandedGroups] = useState<{[key: string]: boolean}>({});
+
+    // Add toggle function
+  const toggleGroup = (key: string) => {
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
   return (
     <div className="bg-white rounded-lg border border-neutral-200 hover:shadow-lg transition-shadow duration-200">
       {/* Header */}
@@ -301,7 +312,6 @@ function RuleCard({
         <div className="mb-6">
           <h4 className="text-sm font-medium text-neutral-700 mb-3">
             Agents ({(() => {
-              // Count unique agents within this rule
               const uniqueAgentIds = new Set<string>();
               rule.assignment_rule_agents.forEach(agent => {
                 uniqueAgentIds.add(agent.agent_id);
@@ -313,48 +323,60 @@ function RuleCard({
           {/* Group agents by manager */}
           <div className="space-y-3">
             {(() => {
-              // Group agents by their manager
-              const agentGroups = new Map<string, { managerName: string; agents: any[]; uniqueAgentIds: Set<string> }>();
+              const agentGroups = new Map<string, { managerName: string; agents: AssignmentRule['assignment_rule_agents']; uniqueAgentIds: Set<string> }>();
               
               rule.assignment_rule_agents.forEach(agent => {
-                // For now, we'll show all agents as individual since we don't have manager info in the current data structure
-                // This will be enhanced when we have proper manager-agent relationships
                 const groupKey = 'individual';
                 if (!agentGroups.has(groupKey)) {
                   agentGroups.set(groupKey, { managerName: 'Individual Agents', agents: [], uniqueAgentIds: new Set<string>() });
                 }
                 const group = agentGroups.get(groupKey)!;
-                // Only add agent if not already added (handle duplicates within a rule)
                 if (!group.uniqueAgentIds.has(agent.agent_id)) {
                   group.uniqueAgentIds.add(agent.agent_id);
                   group.agents.push(agent);
                 }
               });
 
-              return Array.from(agentGroups.entries()).map(([key, group]) => (
-                <div key={key} className="bg-neutral-50 rounded-lg p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center space-x-2">
-                      <i className="fas fa-users text-primary text-xs"></i>
-                      <span className="text-xs font-medium text-neutral-700">
-                        {group.managerName} ({group.agents.length})
-                      </span>
+              return Array.from(agentGroups.entries()).map(([key, group]) => {
+                const isExpanded = expandedGroups[key];
+                const visibleAgents = isExpanded ? group.agents : group.agents.slice(0, 5);
+
+                return (
+                  <div key={key} className="bg-neutral-50 rounded-lg p-3">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center space-x-2">
+                        <i className="fas fa-users text-primary text-xs"></i>
+                        <span className="text-xs font-medium text-neutral-700">
+                          {group.managerName} ({group.agents.length})
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {group.agents.slice(0, 4).map((agent) => (
-                      <span key={agent.id} className="px-2 py-1 bg-white text-neutral-700 text-xs rounded border">
-                        {agent.users.name}
-                      </span>
-                    ))}
-                    {group.agents.length > 4 && (
-                      <span className="px-2 py-1 bg-neutral-100 text-neutral-600 text-xs rounded">
-                        +{group.agents.length - 4} more
-                      </span>
+                    {/* Agent grid with fixed height boxes */}
+                    <div className="grid grid-cols-5 gap-2">
+                      {visibleAgents.map((agent) => (
+                        <div 
+                          key={agent.id} 
+                          className="h-8 px-1.5 py-1 bg-white text-neutral-700 text-xs rounded border border-neutral-300 flex items-center justify-center overflow-hidden shadow-sm min-w-0"
+                          title={agent.users.name}
+                        >
+                          <span className="truncate w-full text-center">{agent.users.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {/* Show more/less button - outside grid */}
+                    {group.agents.length > 5 && (
+                      <div className="mt-3 flex justify-start">
+                        <button
+                          onClick={() => toggleGroup(key)}
+                          className="px-3 py-1.5 bg-neutral-100 text-neutral-600 text-xs font-medium rounded hover:bg-neutral-200 cursor-pointer transition-colors duration-200"
+                        >
+                          {isExpanded ? "Show less" : `+${group.agents.length - 5} more`}
+                        </button>
+                      </div>
                     )}
                   </div>
-                </div>
-              ));
+                );
+              });
             })()}
           </div>
         </div>
