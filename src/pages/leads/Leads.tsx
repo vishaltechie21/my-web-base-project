@@ -324,7 +324,8 @@ export default function Leads() {
         (row.full_name && row.full_name.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
         `${row.first_name} ${row.last_name}`.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
         row.email?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
+        row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        row.description?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
 
       const matchesStatus = statusFilter === 'all' || row.status === statusFilter
 
@@ -874,7 +875,7 @@ export default function Leads() {
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
                     type="text"
-                    placeholder="Search leads by name, email, or phone..."
+                    placeholder="Search leads by name, email, phone, or description..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
@@ -1188,7 +1189,7 @@ export default function Leads() {
                   
                   {/* Table Container */}
                   <div className="overflow-x-auto relative">
-                    <table className="min-w-[1200px] w-full divide-y divide-neutral-200">
+                    <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
                       <thead className="bg-neutral-50">
                         <tr>
                           <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
@@ -1214,6 +1215,10 @@ export default function Leads() {
                           <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                             <i className="fas fa-info-circle mr-2"></i>
                             Status
+                          </th>
+                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
+                            <i className="fas fa-align-left mr-2"></i>
+                            Description
                           </th>
                           <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                             <i className="fas fa-calendar mr-2"></i>
@@ -1291,6 +1296,14 @@ export default function Leads() {
                               <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(row.status)}`}>
                                 <i className={`fas ${getStatusIcon(row.status)} mr-1.5`}></i>
                                 {row.status ?? 'Not Contacted'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px]">
+                              <span 
+                                className="cursor-help block line-clamp-2" 
+                                title={row.description ?? '-'}
+                              >
+                                {row.description ? truncateText(row.description, 50) : '-'}
                               </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
