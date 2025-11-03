@@ -1685,7 +1685,7 @@ function RecentSystemActivity({ data }: { data?: Array<{ id: string; message: st
 
 // Assigned Leads Section Component
 function AssignedLeadsSection({ user }: { user: CrmUserProfile | null }) {
-  const [assignedLeads, setAssignedLeads] = useState<any[]>([])
+  const [assignedLeads, setAssignedLeads] = useState<(LeadRow & { assigned_user?: { name: string; email: string } | null })[]>([])
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
 
