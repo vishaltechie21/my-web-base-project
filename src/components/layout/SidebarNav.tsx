@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { useState } from 'react'
 import { useProfile } from '../../hooks/useProfile'
+import { useFeatures } from './FeatureProvider'
 
 function NavItem({ to, icon, label, onClick, collapsed, end }: { to: string; icon: React.ReactNode; label: string; onClick?: () => void; collapsed?: boolean; end?: boolean }) {
   return (
@@ -58,12 +59,21 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [managerOrgOpen, setManagerOrgOpen] = useState(false)
   
   const { data: profile } = useProfile()
+  const { hasFeature } = useFeatures()
+  
+  // Role-based sections (not feature-dependent)
   const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'organization'
   const showManagerOrgSection = profile?.role === 'manager'
-  const isOrgLevel = profile?.role === 'organization'
-  const isManagerLevel = profile?.role === 'manager' || profile?.role === 'organization'
-  const isAgentLevel = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'organization'
+  
+  // Feature-based access
+  const hasLeadsFeature = hasFeature('leads')
+  const hasDealsFeature = hasFeature('deals')
+  const hasCallingFeature = hasFeature('calling')
+  const hasTasksFeature = hasFeature('tasks')
+  const hasIntegrationsFeature = hasFeature('integrations')
+  const hasAssignmentRulesFeature = hasFeature('assignment_rules')
+  const hasTeamManagementFeature = hasFeature('team_management')
   
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {
@@ -85,45 +95,49 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       </div>
 
       {/* Lead Management Section */}
-      <div>
-        <SectionHeader 
-          title="Lead Management" 
-          icon={<i className="fas fa-users"></i>} 
-          isOpen={leadsOpen} 
-          onClick={() => setLeadsOpen(!leadsOpen)} 
-          collapsed={collapsed} 
-        />
-        {!collapsed && leadsOpen && (
-          <div className="mt-2 space-y-2 pl-6">
-            <NavItem to="/leads?status=all" end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
-            {profile?.role !== 'administrator' && (
-              <NavItem to="/leads/create-leads" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
-            )}
-            {isOrgLevel && (
-              <NavItem to="/leads/import" icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
-            )}
-          </div>
-        )}
-      </div>
+      {hasLeadsFeature && (
+        <div>
+          <SectionHeader 
+            title="Lead Management" 
+            icon={<i className="fas fa-users"></i>} 
+            isOpen={leadsOpen} 
+            onClick={() => setLeadsOpen(!leadsOpen)} 
+            collapsed={collapsed} 
+          />
+          {!collapsed && leadsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/leads?status=all" end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
+              {profile?.role !== 'administrator' && (
+                <NavItem to="/leads/create-leads" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+              )}
+              {profile?.role === 'organization' && (
+                <NavItem to="/leads/import" icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Deals Management Section */}
-      <div>
-        <SectionHeader 
-          title="Deals Management" 
-          icon={<i className="fas fa-handshake"></i>} 
-          isOpen={dealsOpen} 
-          onClick={() => setDealsOpen(!dealsOpen)} 
-          collapsed={collapsed} 
-        />
-        {!collapsed && dealsOpen && (
-          <div className="mt-2 space-y-2 pl-6">
-            <NavItem to="/deals" icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />
-          </div>
-        )}
-      </div>
+      {hasDealsFeature && (
+        <div>
+          <SectionHeader 
+            title="Deals Management" 
+            icon={<i className="fas fa-handshake"></i>} 
+            isOpen={dealsOpen} 
+            onClick={() => setDealsOpen(!dealsOpen)} 
+            collapsed={collapsed} 
+          />
+          {!collapsed && dealsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/deals" icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Call Management Section */}
-      {isAgentLevel && (
+      {hasCallingFeature && (
         <div>
           <SectionHeader 
             title="Call Management" 
@@ -143,7 +157,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
       {/* Task Management Section */}
-      {isAgentLevel && (
+      {hasTasksFeature && (
         <div>
           <SectionHeader 
             title="Task Management" 
@@ -162,7 +176,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
       {/* Platform Integrations Section */}
-      {isOrgLevel && (
+      {hasIntegrationsFeature && profile?.role === 'organization' && (
         <div>
           <SectionHeader 
             title="Platform Integrations" 
@@ -183,7 +197,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
       {/* Rules Management Section */}
-      {isOrgLevel && (
+      {hasAssignmentRulesFeature && profile?.role === 'organization' && (
         <div>
           <SectionHeader 
             title="Rules Management" 
@@ -194,7 +208,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && rulesOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/lead-management" icon={<i className="fas fa-route" aria-hidden></i>} label="Assignment Rules" onClick={onNavigate} collapsed={collapsed} end={true} />
+              <NavItem to="/lead-management" icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} />
               <NavItem to="/lead-management/create" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Rule" onClick={onNavigate} collapsed={collapsed} />
             </div>
           )}
@@ -202,7 +216,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
       {/* Team Management Section */}
-      {(showTeamSection || showManagerOrgSection) && (
+      {hasTeamManagementFeature && (showTeamSection || showManagerOrgSection) && (
         <div>
           <SectionHeader 
             title="Team Management" 

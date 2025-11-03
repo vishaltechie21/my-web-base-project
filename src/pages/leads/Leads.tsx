@@ -11,6 +11,7 @@ import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
+import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -60,7 +61,7 @@ export default function Leads() {
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false)
-  const [zohoFilters, setZohoFilters] = useState<any>(null)
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -305,7 +306,7 @@ export default function Leads() {
   }
 
   // Zoho filter handlers
-  const handleApplyZohoFilters = (filters: any) => {
+  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
     setCurrentPage(1) // Reset to first page when filters change
   }
@@ -373,13 +374,13 @@ export default function Leads() {
         let zohoMatch = true
 
         // Apply field filters with include/exclude logic
-        zohoFilters.fieldFilters.forEach((filter: any) => {
-          const fieldValue = (row as any)[filter.field]
+        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+          const fieldValue = (row as Record<string, unknown>)[filter.field]
           let filterMatch = false
 
           // Text filters
-          if (filter.type === 'text' && filter.value) {
-            filterMatch = fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase())
+          if (filter.type === 'text' && typeof filter.value === 'string' && filter.value) {
+            filterMatch = Boolean(fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase()))
           }
           
           // Multi-select filters (e.g., lead source, status)
@@ -390,45 +391,45 @@ export default function Leads() {
                 if (sourceValue === 'Website') {
                   return row.ad_platform === 'website'
                 } else if (sourceValue === 'Google') {
-                  return fieldValue?.toLowerCase().includes('google') || fieldValue?.toLowerCase().includes('ads')
+                  return (fieldValue as string)?.toLowerCase().includes('google') || (fieldValue as string)?.toLowerCase().includes('ads')
                 } else if (sourceValue === 'Meta') {
-                  return fieldValue?.toLowerCase().includes('facebook') || fieldValue?.toLowerCase().includes('meta')
+                  return (fieldValue as string)?.toLowerCase().includes('facebook') || (fieldValue as string)?.toLowerCase().includes('meta')
                 } else if (sourceValue === 'Chat') {
-                  return fieldValue?.toLowerCase().includes('chat') || fieldValue?.toLowerCase().includes('live chat')
+                  return (fieldValue as string)?.toLowerCase().includes('chat') || (fieldValue as string)?.toLowerCase().includes('live chat')
                 } else if (sourceValue === 'Import Lead') {
-                  return fieldValue?.toLowerCase().includes('import') || fieldValue?.toLowerCase().includes('upload')
+                  return (fieldValue as string)?.toLowerCase().includes('import') || (fieldValue as string)?.toLowerCase().includes('upload')
                 }
                 return fieldValue === sourceValue
               })
             } else if (filter.field === 'organization_id') {
               // Special handling for organization_id filter (supports multiple organization IDs)
-              filterMatch = filter.value.includes(fieldValue)
+              filterMatch = filter.value.includes(fieldValue as string)
             } else if (filter.field === 'assigned_to') {
               // Special handling for assigned_to filter (supports multiple agent IDs)
-              filterMatch = filter.value.includes(fieldValue)
+              filterMatch = filter.value.includes(fieldValue as string)
             } else {
               // For other multiselect fields, check if value is in the selected options
-              filterMatch = filter.value.includes(fieldValue)
+              filterMatch = filter.value.includes(fieldValue as string)
             }
           }
           
           // Date filters
-          else if (filter.type === 'date' && filter.value) {
-            const rowDate = new Date(fieldValue).toISOString().split('T')[0]
+          else if (filter.type === 'date' && typeof filter.value === 'string' && filter.value) {
+            const rowDate = new Date(String(fieldValue)).toISOString().split('T')[0]
             filterMatch = rowDate === filter.value
           }
           
           // Date range filters
-          else if (filter.type === 'daterange' && filter.value && (filter.value.from || filter.value.to)) {
-            const rowDate = new Date(fieldValue)
+          else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+            const rowDate = new Date(String(fieldValue))
             filterMatch = true
             
-            if (filter.value.from) {
+            if (typeof filter.value.from === 'string' && filter.value.from) {
               const fromDate = new Date(filter.value.from)
               filterMatch = filterMatch && rowDate >= fromDate
             }
             
-            if (filter.value.to) {
+            if (typeof filter.value.to === 'string' && filter.value.to) {
               const toDate = new Date(filter.value.to)
               // Set to end of day for the "to" date
               toDate.setHours(23, 59, 59, 999)
@@ -437,8 +438,8 @@ export default function Leads() {
           }
           
           // Number filters
-          else if (filter.type === 'number' && filter.value) {
-            filterMatch = Number(fieldValue) >= Number(filter.value)
+          else if (filter.type === 'number' && typeof filter.value === 'number') {
+            filterMatch = Number(fieldValue) >= filter.value
           }
 
           // Apply include/exclude logic
@@ -611,7 +612,7 @@ export default function Leads() {
 
       // Remove updated_at since it doesn't exist in leads table
       // Also ensure organization_id is set for the lead
-      const updateData: any = {
+      const updateData: Partial<{ assigned_to: string; organization_id: string }> = {
         assigned_to: userId
       }
 
@@ -766,7 +767,7 @@ export default function Leads() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
-    ? zohoFilters.fieldFilters.filter((f: any) => {
+    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
         if (f.type === 'multiselect') {
           return Array.isArray(f.value) && f.value.length > 0
         }
@@ -1111,7 +1112,7 @@ export default function Leads() {
             )}
 
             {/* Table */}
-            <div className="bg-white rounded-lg shadow-lg border overflow-hidden table-wrapper">
+            <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
               {loading ? (
                 <div className="p-12 text-center">
                   <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
@@ -1152,14 +1153,17 @@ export default function Leads() {
                   )}
                 </div>
               ) : (
-                <div className="table-container">
-                  <div className="overflow-x-auto border border-neutral-200 rounded-lg shadow-sm relative scrollbar-thin scrollbar-thumb-neutral-300 scrollbar-track-neutral-100 hover:scrollbar-thumb-neutral-400" style={{ width: '100%', maxWidth: '100vw' }}>
-                    {/* Items per page selector */}
-                    <div className="px-6 py-3 border-b border-neutral-200 bg-neutral-50 flex justify-between items-center">
-                      <span className="text-sm font-medium text-neutral-600">
-                        Showing {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
-                      </span>
-                      <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
+                <>
+                  {/* Recent Leads Header */}
+                  <div className="px-6 py-4 border-b border-neutral-200">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <h2 className="text-lg font-semibold text-neutral-900">Recent Leads</h2>
+                        <p className="text-sm text-neutral-500 mt-1">
+                          View {startIndex + 1}-{Math.min(endIndex, totalItems)} of total {totalItems} items
+                        </p>
+                      </div>
+                      <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
                         <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
                           <i className="fas fa-list-ul text-primary"></i>
                           Show:
@@ -1180,13 +1184,10 @@ export default function Leads() {
                         </select>
                       </div>
                     </div>
-                    {/* Scroll shadow indicators */}
-                    <div className="absolute left-0 top-0 bottom-0 w-4 bg-gradient-to-r from-neutral-50 to-transparent pointer-events-none z-10"
-                      style={{ display: 'none' }}
-                      id="left-shadow"></div>
-                    <div className="absolute right-0 top-0 bottom-0 w-4 bg-gradient-to-l from-neutral-50 to-transparent pointer-events-none z-10"
-                      style={{ display: 'none' }}
-                      id="right-shadow"></div>
+                  </div>
+                  
+                  {/* Table Container */}
+                  <div className="overflow-x-auto relative">
                     <table className="min-w-[1200px] w-full divide-y divide-neutral-200">
                       <thead className="bg-neutral-50">
                         <tr>
@@ -1218,6 +1219,13 @@ export default function Leads() {
                             <i className="fas fa-calendar mr-2"></i>
                             Created
                           </th>
+
+                          {profile?.role === 'administrator' && (
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[180px]">
+                              <i className="fas fa-building mr-2"></i>
+                              Organization
+                            </th>
+                          )}
                           <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
                             {profile?.role === 'organization' ? (
                               <>
@@ -1291,6 +1299,27 @@ export default function Leads() {
                                 {new Date(row.created_at).toLocaleDateString()}
                               </div>
                             </td>
+                            {profile?.role === 'administrator' && (
+                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-600 min-w-[180px]">
+                                {row.organization ? (
+                                  <div className="flex items-center">
+                                    <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
+                                      <i className="fas fa-building text-primary text-xs"></i>
+                                    </div>
+                                    <div>
+                                      <div className="font-medium text-neutral-900">{row.organization.name}</div>
+                                      {row.organization.email && (
+                                        <div className="text-xs text-neutral-500 truncate" style={{ maxWidth: '150px' }} title={row.organization.email}>
+                                          {row.organization.email}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-neutral-400 text-xs">-</span>
+                                )}
+                              </td>
+                            )}
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                               <div className="flex items-center justify-center space-x-3">
                                 {/* Only organizations, managers, and administrators can assign leads */}
@@ -1349,7 +1378,7 @@ export default function Leads() {
 
                   {/* Pagination Controls */}
                   {totalItems > 0 && (
-                    <div className="px-6 py-4 border-t border-neutral-200 bg-white">
+                    <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
                           <button
@@ -1397,7 +1426,7 @@ export default function Leads() {
                       </div>
                     </div>
                   )}
-                </div>
+                </>
               )}
             </div>
           </div>

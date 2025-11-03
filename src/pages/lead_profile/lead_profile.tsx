@@ -16,7 +16,7 @@ import DealClosedWonModal from '../../components/DealClosedWonModal'
 import DealClosedLostModal from '../../components/DealClosedLostModal'
 
 // Custom Tooltip Component with Truncation
-const Tooltip = ({ children, content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
+const Tooltip = ({ content, className = "", maxLength = 20 }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
     const [isVisible, setIsVisible] = useState(false)
     
     if (!content) return <span className={className}>-</span>
@@ -402,12 +402,13 @@ export default function LeadProfile() {
         if (!lead) return
 
         try {
-            // Store the old data before updating
             const oldData = { ...lead }
             
-            const { error } = await supabase
+            const { data, error } = await supabase  // Add data to destructuring
                 .from('leads')
                 .update({
+                    // ...existing fields...
+                    message: formData.message,  // Add this line
                     salutation: formData.salutation,
                     first_name: formData.first_name,
                     last_name: formData.last_name,
@@ -434,14 +435,18 @@ export default function LeadProfile() {
                     email_opt_out: formData.email_opt_out,
                     priority: formData.priority,
                     currency: formData.currency,
-                    private: formData.private
+                    private: formData.private,
                 })
                 .eq('id', lead.id)
+                .select()  // Add select() to return updated data
 
             if (error) throw error
 
-            // Update local state (preserve phone field as it's non-editable)
-            setLead({ ...lead, ...formData, phone: lead.phone })
+            // Update local state with returned data
+            if (data && data[0]) {
+                setLead(data[0])
+                setFormData(data[0])
+            }
             setIsEditing(false)
 
             // Create timeline event for the update (exclude phone from changes as it's non-editable)
@@ -1062,22 +1067,7 @@ export default function LeadProfile() {
             <div className="mb-6">
                 <div className="bg-white rounded-lg shadow-sm border border-neutral-200 px-4 py-3">
                     <div className="flex items-center gap-2 overflow-x-auto">
-                        {isEditing ? (
-                            <>
-                                <button
-                                    onClick={handleEditLead}
-                                    className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
-                                    <i className="fas fa-save"></i>
-                                    Save Changes
-                                </button>
-                                <button
-                                    onClick={handleCancelEdit}
-                                    className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
-                                    <i className="fas fa-times"></i>
-                                    Cancel
-                                </button>
-                            </>
-                        ) : (
+                        {!isEditing && (
                             <>
                                 <button
                                     onClick={handleCreateTask}
@@ -1329,11 +1319,11 @@ export default function LeadProfile() {
                             </h2>
                             {isEditing ? (
                                 <div>
-                                    <textarea
-                                        value={(formData.message as string) || lead.message || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
-                                    />
+                                <textarea
+                                    value={formData.message ?? lead.message ?? ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
+                                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px]"
+                                />
                                 </div>
                             ) : (
                                 <p className="text-lg font-semibold text-neutral-900 whitespace-pre-line">
@@ -1480,7 +1470,7 @@ export default function LeadProfile() {
                     )}
 
                     {/* Social Media & Communication - Show if there's social media data OR if editing */}
-                    {(isEditing || lead.twitter || lead.skype_id || lead.email_opt_out !== null) && (
+                    {(isEditing || lead.twitter || lead.skype_id) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                             <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-share-alt mr-3 text-primary"></i>
@@ -1491,18 +1481,6 @@ export default function LeadProfile() {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {renderEditableField('Twitter', lead.twitter, 'twitter')}
                                     {renderEditableField('Skype ID', lead.skype_id, 'skype_id')}
-                                    {/* Email Opt Out - Special handling for boolean */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Email Opt Out</label>
-                                        <select
-                                            value={formData.email_opt_out ? 'true' : 'false'}
-                                            onChange={(e) => setFormData(prev => ({ ...prev, email_opt_out: e.target.value === 'true' }))}
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                        >
-                                            <option value="false">Subscribed</option>
-                                            <option value="true">Opted Out</option>
-                                        </select>
-                                    </div>
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1511,23 +1489,26 @@ export default function LeadProfile() {
 
                                     {/* Skype ID Card */}
                                     {lead.skype_id && renderEditableCard('Skype ID', lead.skype_id, 'skype_id', 'fab fa-skype', 'info', 'text')}
-
-                                    {/* Email Opt Out Card */}
-                                    {lead.email_opt_out !== null && (
-                                        <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                            <div className="flex items-center mb-2">
-                                                <i className={`fas ${lead.email_opt_out ? 'fa-times' : 'fa-check'} text-success mr-2`}></i>
-                                                <h3 className="text-sm font-medium text-neutral-600">Email Subscription</h3>
-                                            </div>
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${lead.email_opt_out ? 'bg-error-light text-error-dark' : 'bg-success-light text-success-dark'}`}>
-                                                    {lead.email_opt_out ? 'Opted Out' : 'Subscribed'}
-                                                </span>
-                                            </p>
-                                        </div>
-                                    )}
                                 </div>
                             )}
+                        </div>
+                    )}
+
+                    {/* Save and Cancel Buttons - Show after Social Media container when editing */}
+                    {isEditing && (
+                        <div className="flex items-center gap-4 pt-4">
+                            <button
+                                onClick={handleEditLead}
+                                className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm">
+                                <i className="fas fa-save"></i>
+                                Save Changes
+                            </button>
+                            <button
+                                onClick={handleCancelEdit}
+                                className="px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2">
+                                <i className="fas fa-times"></i>
+                                Cancel
+                            </button>
                         </div>
                     )}
                 </div>

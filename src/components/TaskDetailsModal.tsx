@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { TaskService } from '../services/taskService'
-import type { TaskWithDetails, TaskStatus, TaskPriority } from '../types/timeline'
+import type { TaskWithDetails, TaskStatus, TaskPriority, TaskMetadata } from '../types/timeline'
 
 interface TaskDetailsModalProps {
   isOpen: boolean
@@ -77,7 +77,7 @@ export default function TaskDetailsModal({
     setIsSubmitting(true)
 
     try {
-      const updates: any = {}
+      const updates: Partial<TaskMetadata> = {}
       
       // Check what has changed
       if (formData.task_status !== task.task_metadata.task_status) {

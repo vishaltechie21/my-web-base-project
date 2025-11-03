@@ -1,8 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './components/layout/AuthProvider'
 import { PermissionProvider } from './components/layout/PermissionProvider'
+import { FeatureProvider } from './components/layout/FeatureProvider'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { RoleGuard } from './components/layout/RoleGuard'
+import { FeatureGuard } from './components/layout/FeatureGuard'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import AppLayout from './components/layout/AppLayout'
 import Login from './pages/auth/Login'
@@ -49,7 +51,8 @@ export default function App() {
       <BrowserRouter>
         <AuthProvider>
           <PermissionProvider>
-            <Routes>
+            <FeatureProvider>
+              <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<Login />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -63,11 +66,31 @@ export default function App() {
                 }
               >
                 <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/leads" element={<Leads />} />
-                <Route path="/leads/agent/:agentId" element={<Leads />} />
-                <Route path="/leads/profile/:id" element={<LeadProfile />} />
-                <Route path="/lead_whatsapp/:phoneNumber" element={<LeadWhatsapp />} />
-                <Route path="/deals" element={<Deals />} />
+                <Route path="/leads" element={
+                  <FeatureGuard feature="leads">
+                    <Leads />
+                  </FeatureGuard>
+                } />
+                <Route path="/leads/agent/:agentId" element={
+                  <FeatureGuard feature="leads">
+                    <Leads />
+                  </FeatureGuard>
+                } />
+                <Route path="/leads/profile/:id" element={
+                  <FeatureGuard feature="leads">
+                    <LeadProfile />
+                  </FeatureGuard>
+                } />
+                <Route path="/lead_whatsapp/:phoneNumber" element={
+                  <FeatureGuard feature="leads">
+                    <LeadWhatsapp />
+                  </FeatureGuard>
+                } />
+                <Route path="/deals" element={
+                  <FeatureGuard feature="deals">
+                    <Deals />
+                  </FeatureGuard>
+                } />
 
                 <Route path="/organizations" element={<Organizations />} />
                 <Route path="/organizations/new" element={<AddOrganization />} />
@@ -75,145 +98,200 @@ export default function App() {
                 <Route path="/organizations/tokens" element={<OrganizationTokens />} />
                 <Route path="/my-organization" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <MyOrganization />
+                    <FeatureGuard feature="team_management">
+                      <MyOrganization />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/lead-management" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <LeadManagement />
+                    <FeatureGuard feature="assignment_rules">
+                      <LeadManagement />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/lead-management/create" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <CreateAssignmentRule />
+                    <FeatureGuard feature="assignment_rules">
+                      <CreateAssignmentRule />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/lead-management/edit/:ruleId" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <CreateAssignmentRule />
+                    <FeatureGuard feature="assignment_rules">
+                      <CreateAssignmentRule />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/leads/new" element={<Navigate to="/leads/create-leads" replace />} />
                 <Route path="/leads/create-leads" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <LeadForm />
+                    <FeatureGuard feature="leads">
+                      <LeadForm />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/leads/import" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <ImportLeads />
+                    <FeatureGuard feature="leads">
+                      <ImportLeads />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <AdPlatforms />
+                    <FeatureGuard feature="integrations">
+                      <AdPlatforms />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations/google-ads/callback" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <GoogleAdsCallback />
+                    <FeatureGuard feature="integrations">
+                      <GoogleAdsCallback />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations/meta-ads/callback" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <MetaAdsCallback />
+                    <FeatureGuard feature="integrations">
+                      <MetaAdsCallback />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations/linkedin-ads/callback" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <LinkedInAdsCallback />
+                    <FeatureGuard feature="integrations">
+                      <LinkedInAdsCallback />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations/x-ads/callback" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <XAdsCallback />
+                    <FeatureGuard feature="integrations">
+                      <XAdsCallback />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations/tata-tele" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <TataTeleConfig />
+                    <FeatureGuard feature="integrations">
+                      <TataTeleConfig />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations/meta-webhook-config" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <MetaWebhookConfig />
+                    <FeatureGuard feature="integrations">
+                      <MetaWebhookConfig />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 {/* New Integration Subsection Routes */}
                 <Route path="/integrations/ad-platforms" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <AdPlatforms />
+                    <FeatureGuard feature="integrations">
+                      <AdPlatforms />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations/calling" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <CallingPlatforms />
+                    <FeatureGuard feature="integrations">
+                      <CallingPlatforms />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations/website" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <WebsiteIntegrations />
+                    <FeatureGuard feature="integrations">
+                      <WebsiteIntegrations />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/integrations/webhook" element={
                   <RoleGuard allowedRoles={['organization']}>
-                    <WebhookIntegrations />
+                    <FeatureGuard feature="integrations">
+                      <WebhookIntegrations />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/calls" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <CallManagementPage />
+                    <FeatureGuard feature="calling">
+                      <CallManagementPage />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/calls/:callId" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <CallDetails />
+                    <FeatureGuard feature="calling">
+                      <CallDetails />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/calls/missed" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <MissedCalls />
+                    <FeatureGuard feature="calling">
+                      <MissedCalls />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/calls/completed" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <CompletedCalls />
+                    <FeatureGuard feature="calling">
+                      <CompletedCalls />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/activities" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <Activities />
+                    <FeatureGuard feature="tasks">
+                      <Activities />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/activities/closed" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <Activities />
+                    <FeatureGuard feature="tasks">
+                      <Activities />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/activities/:taskId" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <Activities />
+                    <FeatureGuard feature="tasks">
+                      <Activities />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/activities/new" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <Activities />
+                    <FeatureGuard feature="tasks">
+                      <Activities />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/activities/new/:taskType" element={
                   <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                    <Activities />
+                    <FeatureGuard feature="tasks">
+                      <Activities />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/manager/my-team" element={
                   <RoleGuard allowedRoles={['manager']}>
-                    <MyTeam />
+                    <FeatureGuard feature="team_management">
+                      <MyTeam />
+                    </FeatureGuard>
                   </RoleGuard>
                 } />
                 <Route path="/profile" element={<ProfileSettings />} />
               </Route>
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </FeatureProvider>
           </PermissionProvider>
         </AuthProvider>
       </BrowserRouter>

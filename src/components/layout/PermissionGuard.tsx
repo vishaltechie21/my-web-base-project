@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { usePermissions } from './PermissionProvider'
+import { usePermissions } from './permissions-context'
 import type { OrganizationPermission } from '../../types/user'
 
 interface PermissionGuardProps {

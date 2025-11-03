@@ -1,47 +1,65 @@
-import { createContext, useContext } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '../../hooks/useProfile'
-import type { CrmUserProfile, OrganizationPermission } from '../../types/user'
-import { hasPermission } from '../../utils/permissions'
-
-interface PermissionContextType {
-  user: CrmUserProfile | null
-  hasPermission: (permission: OrganizationPermission) => boolean
-  canPerformAction : (action: OrganizationPermission) => boolean
-  isLoading: boolean
-}
-
-const PermissionContext = createContext<PermissionContextType | undefined>(undefined)
+import type { OrganizationPermission } from '../../types/user'
+import { hasPermissionSync, getUserPermissions } from '../../utils/permissions'
+import { PermissionsContext } from './permissions-context'
 
 export function PermissionProvider({ children }: { children: ReactNode }) {
   const { data: user, loading } = useProfile()
+  const [permissions, setPermissions] = useState<OrganizationPermission[]>([])
+  const [permissionsLoading, setPermissionsLoading] = useState(true)
+
+  // Load permissions when user changes
+  useEffect(() => {
+    let mounted = true
+    
+    async function loadPermissions() {
+      if (!user) {
+        setPermissions([])
+        setPermissionsLoading(false)
+        return
+      }
+      
+      setPermissionsLoading(true)
+      try {
+        const userPermissions = await getUserPermissions(user)
+        if (mounted) {
+          setPermissions(userPermissions)
+        }
+      } catch (error) {
+        console.error('Error loading permissions:', error)
+        if (mounted) {
+          setPermissions([])
+        }
+      } finally {
+        if (mounted) {
+          setPermissionsLoading(false)
+        }
+      }
+    }
+    
+    loadPermissions()
+    
+    return () => {
+      mounted = false
+    }
+  }, [user])
 
   const checkPermission = (permission: OrganizationPermission): boolean => {
-    return hasPermission(user, permission)
-  }
-
-  const checkAction = (action: OrganizationPermission): boolean => {
-    return hasPermission(user, action)
+    return hasPermissionSync(user, permission, permissions)
   }
 
   return (
-    <PermissionContext.Provider
+    <PermissionsContext.Provider
       value={{
         user,
+        permissions,
         hasPermission: checkPermission,
-        canPerformAction: checkAction,
-        isLoading: loading
+        isLoading: loading || permissionsLoading
       }}
     >
       {children}
-    </PermissionContext.Provider>
+    </PermissionsContext.Provider>
   )
-}
-
-export function usePermissions() {
-  const context = useContext(PermissionContext)
-  if (context === undefined) {
-    throw new Error('usePermissions must be used within a PermissionProvider')
-  }
-  return context
 }
