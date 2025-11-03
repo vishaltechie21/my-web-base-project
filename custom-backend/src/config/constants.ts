@@ -8,8 +8,8 @@ export const API_CONFIG = {
     BASE_URL: 'https://googleads.googleapis.com/v21'
   },
   META_ADS: {
-    API_VERSION: 'v18.0',
-    BASE_URL: 'https://graph.facebook.com/v18.0'
+    API_VERSION: 'v24.0',
+    BASE_URL: 'https://graph.facebook.com/v24.0'
   },
   LINKEDIN_ADS: {
     API_VERSION: 'v2',

@@ -35,49 +35,87 @@ export class AssignmentService {
   ): Promise<string | null> {
     
     try {
+      console.log('🔄 AssignmentService.assignLeadToRule called:', {
+        leadId: lead?.id || lead?.ad_lead_id,
+        organizationId,
+        ruleId,
+        algorithm
+      });
+      
       // Get assignment method from rule if not provided
       let assignmentMethod: AssignmentMethod = 'round_robin';
       
       if (ruleId && !algorithm) {
+        console.log('📋 Fetching rule details for:', ruleId);
         const { data: ruleData, error: ruleError } = await supabase
           .from('assignment_rules')
-          .select('assignment_method')
+          .select('assignment_method, rule_name')
           .eq('id', ruleId)
           .single();
           
         if (ruleError) {
-          console.error('Error getting rule assignment method:', ruleError);
+          console.error('❌ Error getting rule assignment method:', ruleError);
         } else if (ruleData?.assignment_method) {
           assignmentMethod = ruleData.assignment_method as AssignmentMethod;
+          console.log('✅ Rule found:', {
+            ruleId,
+            ruleName: ruleData.rule_name,
+            assignmentMethod
+          });
         }
       } else if (algorithm) {
         assignmentMethod = algorithm;
       }
       
       // Get available agents
+      console.log('👥 Fetching agents for rule:', ruleId || 'organization-wide');
       const agents = ruleId 
         ? await this.getRuleAgents(ruleId)
         : await this.getOrganizationAgents(organizationId);
       
+      console.log('👥 Agents found:', {
+        count: agents?.length || 0,
+        agentIds: agents?.map(a => a.agent_id) || []
+      });
+      
       if (!agents || agents.length === 0) {
-        console.log('No agents available for assignment');
+        console.warn('⚠️ No agents available for assignment. Rule may have no agents configured.');
         return null;
       }
 
       // Route to appropriate assignment algorithm
+      console.log('🎲 Using assignment method:', assignmentMethod);
+      let assignedAgentId: string | null = null;
+      
       switch (assignmentMethod) {
         case 'round_robin':
-          return await this.assignRoundRobin(agents, ruleId);
+          assignedAgentId = await this.assignRoundRobin(agents, ruleId);
+          break;
         case 'load_based':
-          return await this.assignLoadBased(agents, ruleId);
+          assignedAgentId = await this.assignLoadBased(agents, ruleId);
+          break;
         case 'performance_based':
-          return await this.assignPerformanceBased(agents, ruleId);
+          assignedAgentId = await this.assignPerformanceBased(agents, ruleId);
+          break;
         default:
-          console.warn(`Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
-          return await this.assignRoundRobin(agents, ruleId);
+          console.warn(`⚠️ Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
+          assignedAgentId = await this.assignRoundRobin(agents, ruleId);
       }
+      
+      console.log('✅ Assignment complete:', {
+        ruleId,
+        assignmentMethod,
+        assignedAgentId,
+        success: !!assignedAgentId
+      });
+      
+      return assignedAgentId;
     } catch (error) {
-      console.error('Error in assignLeadToRule:', error);
+      console.error('❌ Error in assignLeadToRule:', error);
+      console.error('❌ Error details:', {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined
+      });
       return null;
     }
   }
@@ -135,8 +173,23 @@ export class AssignmentService {
       }
 
       // Update assignment_order for the selected agent to mark it as last assigned
-      // We use a timestamp-based approach to avoid race conditions
-      const newOrder = Date.now();
+      // Use an incrementing counter based on current max order to avoid integer overflow
+      // Get the current max assignment_order for this rule
+      const { data: maxOrderData, error: maxOrderError } = await supabase
+        .from('assignment_rule_agents')
+        .select('assignment_order')
+        .eq('rule_id', ruleId)
+        .order('assignment_order', { ascending: false })
+        .limit(1);
+
+      let newOrder = 1; // Default starting value
+      
+      if (!maxOrderError && maxOrderData && maxOrderData[0]) {
+        const currentMaxOrder = maxOrderData[0].assignment_order || 0;
+        // Increment by 1, but wrap around if we're approaching integer limit (2^31 - 1)
+        // This prevents overflow while maintaining round-robin order
+        newOrder = currentMaxOrder >= 2147483640 ? 1 : currentMaxOrder + 1;
+      }
       
       const { error: updateError } = await supabase
         .from('assignment_rule_agents')
@@ -146,7 +199,9 @@ export class AssignmentService {
 
       if (updateError) {
         console.error('Error updating assignment order:', updateError);
-        return null;
+        // Don't fail assignment - continue even if order update fails
+        // This is a non-critical operation for tracking purposes
+        console.warn('⚠️ Assignment order update failed, but assignment will continue');
       }
 
       console.log(`🔄 Round Robin: Assigned to ${selectedAgent.name} (Order: ${newOrder})`);
@@ -259,6 +314,7 @@ export class AssignmentService {
 
   // Get agents for a specific rule
   private static async getRuleAgents(ruleId: string): Promise<Agent[]> {
+    console.log('🔍 getRuleAgents called for ruleId:', ruleId);
     try {
       const { data, error } = await supabase
         .from('assignment_rule_agents')
@@ -273,15 +329,27 @@ export class AssignmentService {
         .eq('users.status', 'active');
 
       if (error) {
-        console.error('Error getting rule agents:', error);
+        console.error('❌ Error getting rule agents:', error);
         return [];
       }
 
-      return data?.map(item => ({
+      const agents = data?.map(item => ({
         agent_id: item.agent_id,
         name: (item as unknown as { users: { name: string } }).users.name,
         assignment_order: item.assignment_order
       })) || [];
+      
+      console.log('✅ getRuleAgents result:', {
+        ruleId,
+        agentCount: agents.length,
+        agents: agents.map(a => ({ id: a.agent_id, name: a.name, order: a.assignment_order }))
+      });
+      
+      if (agents.length === 0) {
+        console.warn('⚠️ No active agents found for rule:', ruleId);
+      }
+      
+      return agents;
     } catch (error) {
       console.error('Error in getRuleAgents:', error);
       return [];
@@ -290,6 +358,7 @@ export class AssignmentService {
 
   // Get all agents for an organization (fallback)
   private static async getOrganizationAgents(organizationId: string): Promise<Agent[]> {
+    console.log('🔍 getOrganizationAgents called for organizationId:', organizationId);
     try {
       const { data, error } = await supabase
         .from('users')
@@ -299,14 +368,22 @@ export class AssignmentService {
         .eq('status', 'active');
 
       if (error) {
-        console.error('Error getting organization agents:', error);
+        console.error('❌ Error getting organization agents:', error);
         return [];
       }
 
-      return data?.map(agent => ({
+      const agents = data?.map(agent => ({
         agent_id: agent.id,
         name: agent.name
       })) || [];
+      
+      console.log('✅ getOrganizationAgents result:', {
+        organizationId,
+        agentCount: agents.length,
+        agents: agents.map(a => ({ id: a.agent_id, name: a.name }))
+      });
+      
+      return agents;
     } catch (error) {
       console.error('Error in getOrganizationAgents:', error);
       return [];
