@@ -32,7 +32,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
         setIsConnected(false);
       });
 
-      socketInstance.on('connect_error', (error) => {
+      socketInstance.on('connect_error', (error: Error) => {
         console.error('❌ Socket.IO connection error:', error);
         setIsConnected(false);
       });
