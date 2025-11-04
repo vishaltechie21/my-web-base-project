@@ -1,8 +1,3 @@
-/**
- * Simplified Filter Panel Component
- * Filter by fields with include/exclude functionality
- */
-
 import React, { useState, useEffect } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 
@@ -38,7 +33,7 @@ export default function ZohoStyleFilterPanel({
   organizationId,
   onApplyFilters,
   onClearFilters,
-  activeFilterCount = 0
+  activeFilterCount: _activeFilterCount = 0
 }: ZohoStyleFilterPanelProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -70,7 +65,7 @@ export default function ZohoStyleFilterPanel({
             .select('id, name')
             .eq('role', 'organization')
             .order('name')
-          
+
           if (!error && data) {
             setOrganizations(data)
           }
@@ -94,14 +89,14 @@ export default function ZohoStyleFilterPanel({
             .eq('role', 'manager')
             .eq('organization_id', organizationId)
             .order('name')
-          
+
           if (!managersError && managersData) {
             setManagers(managersData)
-            
+
             // Fetch agents under these managers
             if (managersData.length > 0) {
               const managerIds = managersData.map(m => m.id)
-              
+
               // Fetch agents with their manager information
               const { data: agentsData, error: agentsError } = await supabase
                 .from('users')
@@ -109,7 +104,7 @@ export default function ZohoStyleFilterPanel({
                 .eq('role', 'agent')
                 .in('parent_id', managerIds)
                 .order('name')
-              
+
               if (!agentsError && agentsData) {
                 // Map agents with manager info
                 const agentsWithManager = agentsData.map(agent => {
@@ -145,7 +140,7 @@ export default function ZohoStyleFilterPanel({
             .eq('role', 'agent')
             .eq('parent_id', userId)
             .order('name')
-          
+
           if (!agentsError && agentsData) {
             // Map agents for manager
             const managerAgents = agentsData.map(agent => ({
@@ -176,7 +171,7 @@ export default function ZohoStyleFilterPanel({
             .select('agent_id')
             .eq('organization_id', organizationId)
             .not('agent_id', 'is', null)
-            
+
           if (callLogsError) {
             console.error('Error fetching agent IDs from calls:', callLogsError)
             return
@@ -199,7 +194,7 @@ export default function ZohoStyleFilterPanel({
             .in('id', uniqueAgentIds)
             .eq('role', 'agent')
             .order('name')
-          
+
           if (!error && data) {
             const callsAgents = data.map(agent => ({
               id: agent.id,
@@ -235,7 +230,7 @@ export default function ZohoStyleFilterPanel({
             const uniqueSubsources = Array.from(
               new Set(data.map(item => item.subsource).filter(Boolean))
             ).sort()
-            
+
             // Always include "Site Visit" as an option
             const allSubsources = Array.from(new Set([...uniqueSubsources, 'Site Visit'])).sort()
             setSubsources(allSubsources)
@@ -381,7 +376,7 @@ export default function ZohoStyleFilterPanel({
           active: false
         }
       ]
-      
+
       // Add organization filter for admin users only when organizations are loaded
       if (userRole === 'administrator' && organizations.length > 0) {
         const orgFilter: FieldFilter = {
@@ -396,11 +391,11 @@ export default function ZohoStyleFilterPanel({
         }
         return [...baseFilters, orgFilter]
       }
-      
+
       // Add Agent and Manager filters for organization users
       if (userRole === 'organization') {
         const additionalFilters: FieldFilter[] = []
-        
+
         // Add Manager filter if managers are loaded
         if (managers.length > 0) {
           const managerFilter: FieldFilter = {
@@ -415,7 +410,7 @@ export default function ZohoStyleFilterPanel({
           }
           additionalFilters.push(managerFilter)
         }
-        
+
         // Add Agent filter if agents are loaded
         if (agents.length > 0) {
           const agentFilter: FieldFilter = {
@@ -430,7 +425,7 @@ export default function ZohoStyleFilterPanel({
           }
           additionalFilters.push(agentFilter)
         }
-        
+
         if (additionalFilters.length > 0) {
           return [...baseFilters, ...additionalFilters]
         }
@@ -450,7 +445,7 @@ export default function ZohoStyleFilterPanel({
         }
         return [...baseFilters, agentFilter]
       }
-      
+
       return baseFilters
     } else if (entityType === 'calls') {
       return [
@@ -559,7 +554,7 @@ export default function ZohoStyleFilterPanel({
           active: false
         }
       ]
-      
+
       // Add organization filter for admin users only when organizations are loaded
       if (userRole === 'administrator' && organizations.length > 0) {
         const orgFilter: FieldFilter = {
@@ -574,11 +569,11 @@ export default function ZohoStyleFilterPanel({
         }
         return [...baseFilters, orgFilter]
       }
-      
+
       // Add Agent and Manager filters for organization users
       if (userRole === 'organization') {
         const additionalFilters: FieldFilter[] = []
-        
+
         // Add Manager filter if managers are loaded
         if (managers.length > 0) {
           const managerFilter: FieldFilter = {
@@ -593,7 +588,7 @@ export default function ZohoStyleFilterPanel({
           }
           additionalFilters.push(managerFilter)
         }
-        
+
         // Add Agent filter if agents are loaded
         if (agents.length > 0) {
           const agentFilter: FieldFilter = {
@@ -608,7 +603,7 @@ export default function ZohoStyleFilterPanel({
           }
           additionalFilters.push(agentFilter)
         }
-        
+
         if (additionalFilters.length > 0) {
           return [...baseFilters, ...additionalFilters]
         }
@@ -628,7 +623,7 @@ export default function ZohoStyleFilterPanel({
         }
         return [...baseFilters, agentFilter]
       }
-      
+
       return baseFilters
     } else if (entityType === 'activities') {
       const baseFilters: FieldFilter[] = [
@@ -707,7 +702,7 @@ export default function ZohoStyleFilterPanel({
           active: false
         }
       ]
-      
+
       // Add organization filter for admin users only when organizations are loaded
       if (userRole === 'administrator' && organizations.length > 0) {
         const orgFilter: FieldFilter = {
@@ -722,11 +717,11 @@ export default function ZohoStyleFilterPanel({
         }
         return [...baseFilters, orgFilter]
       }
-      
+
       // Add Agent and Manager filters for organization users
       if (userRole === 'organization') {
         const additionalFilters: FieldFilter[] = []
-        
+
         // Add Manager filter if managers are loaded
         if (managers.length > 0) {
           const managerFilter: FieldFilter = {
@@ -741,7 +736,7 @@ export default function ZohoStyleFilterPanel({
           }
           additionalFilters.push(managerFilter)
         }
-        
+
         // Add Agent/Creator filter if agents are loaded
         if (agents.length > 0) {
           const agentFilter: FieldFilter = {
@@ -756,7 +751,7 @@ export default function ZohoStyleFilterPanel({
           }
           additionalFilters.push(agentFilter)
         }
-        
+
         if (additionalFilters.length > 0) {
           return [...baseFilters, ...additionalFilters]
         }
@@ -776,7 +771,7 @@ export default function ZohoStyleFilterPanel({
         }
         return [...baseFilters, agentFilter]
       }
-      
+
       return baseFilters
     }
     return []
@@ -789,7 +784,7 @@ export default function ZohoStyleFilterPanel({
     if (userRole === 'administrator' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && organizations.length > 0) {
       setFieldFilters(getFieldFilters())
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizations, userRole, entityType])
 
   // Update fieldFilters when agents or managers are loaded for organization users
@@ -797,7 +792,7 @@ export default function ZohoStyleFilterPanel({
     if (userRole === 'organization' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && (agents.length > 0 || managers.length > 0)) {
       setFieldFilters(getFieldFilters())
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, managers, userRole, entityType])
 
   // Update fieldFilters when agents are loaded for manager users
@@ -805,7 +800,7 @@ export default function ZohoStyleFilterPanel({
     if (userRole === 'manager' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && agents.length > 0) {
       setFieldFilters(getFieldFilters())
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, userRole, entityType])
 
   // Update fieldFilters when subsources or formNames are loaded
@@ -813,7 +808,7 @@ export default function ZohoStyleFilterPanel({
     if (entityType === 'leads' && (subsources.length > 0 || formNames.length > 0)) {
       setFieldFilters(getFieldFilters())
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subsources, formNames, entityType])
 
   // Update fieldFilters when agents are loaded for calls
@@ -842,7 +837,7 @@ export default function ZohoStyleFilterPanel({
         })
       })
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
 
   // Filter search results
@@ -903,13 +898,13 @@ export default function ZohoStyleFilterPanel({
             }
           }
         }
-        
+
         return {
           ...filter,
           value: orgIds
         }
       }
-      
+
       // Map manager names to agent IDs for manager filter
       if (filter.id === 'manager_id' && Array.isArray(filter.value) && filter.value.length > 0) {
         // Get all agents under the selected managers
@@ -922,19 +917,19 @@ export default function ZohoStyleFilterPanel({
             }
           }
         }
-        
+
         // Get all agent IDs under these managers
         const agentIds = agents
           .filter(agent => selectedManagerIds.includes(agent.manager_id))
           .map(agent => agent.id)
-        
+
         return {
           ...filter,
           value: agentIds,
           field: 'assigned_to' // Change field to assigned_to since we're filtering by agent IDs
         }
       }
-      
+
       // Map agent names to IDs for agent filter (leads and deals)
       if ((filter.id === 'assigned_to' || filter.id === 'agent_id') && Array.isArray(filter.value) && filter.value.length > 0) {
         const agentIds: string[] = []
@@ -946,7 +941,7 @@ export default function ZohoStyleFilterPanel({
             }
           }
         }
-        
+
         return {
           ...filter,
           value: agentIds
@@ -974,20 +969,20 @@ export default function ZohoStyleFilterPanel({
 
   // Clear all filters
   const handleClearAllFilters = () => {
-    setFieldFilters(prev => prev.map(f => ({ 
-      ...f, 
-      active: false, 
-      value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : f.type === 'number' ? null : '' 
+    setFieldFilters(prev => prev.map(f => ({
+      ...f,
+      active: false,
+      value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : f.type === 'number' ? null : ''
     })))
     setSearchTerm('')
-    
+
     // Clear saved filters from localStorage
     try {
       localStorage.removeItem(`filters-${entityType}`)
     } catch (error) {
       console.error('Failed to clear saved filters:', error)
     }
-    
+
     onClearFilters()
   }
 
@@ -1046,8 +1041,8 @@ export default function ZohoStyleFilterPanel({
         ) : (
           <div className="space-y-1">
             {filteredFieldFilters.map(filter => (
-              <div 
-                key={filter.id} 
+              <div
+                key={filter.id}
                 className="p-4 hover:bg-neutral-50 transition-colors duration-150 border-b border-neutral-100 last:border-b-0"
               >
                 {/* Filter Header with Checkbox */}
@@ -1063,27 +1058,25 @@ export default function ZohoStyleFilterPanel({
                     />
                     <span className="ml-3 text-sm font-semibold text-neutral-800">{filter.label}</span>
                   </label>
-                  
+
                   {/* Include/Exclude Toggle */}
                   {filter.active && (
                     <div className="flex items-center gap-1 bg-neutral-100 rounded-lg p-1">
                       <button
                         onClick={() => updateFieldFilter(filter.id, { operator: 'include' })}
-                        className={`px-3 py-1 text-xs font-medium rounded-md transition-colors duration-150 ${
-                          filter.operator === 'include'
-                            ? 'bg-success text-white'
-                            : 'text-neutral-600 hover:text-neutral-800'
-                        }`}
+                        className={`px-3 py-1 text-xs font-medium rounded-md transition-colors duration-150 ${filter.operator === 'include'
+                          ? 'bg-success text-white'
+                          : 'text-neutral-600 hover:text-neutral-800'
+                          }`}
                       >
                         Include
                       </button>
                       <button
                         onClick={() => updateFieldFilter(filter.id, { operator: 'exclude' })}
-                        className={`px-3 py-1 text-xs font-medium rounded-md transition-colors duration-150 ${
-                          filter.operator === 'exclude'
-                            ? 'bg-error text-white'
-                            : 'text-neutral-600 hover:text-neutral-800'
-                        }`}
+                        className={`px-3 py-1 text-xs font-medium rounded-md transition-colors duration-150 ${filter.operator === 'exclude'
+                          ? 'bg-error text-white'
+                          : 'text-neutral-600 hover:text-neutral-800'
+                          }`}
                       >
                         Exclude
                       </button>
@@ -1164,11 +1157,11 @@ export default function ZohoStyleFilterPanel({
                               type="date"
                               value={typeof filter.value === 'object' && filter.value !== null && 'from' in filter.value ? filter.value.from || '' : ''}
                               onChange={(e) =>
-                                updateFieldFilter(filter.id, { 
-                                  value: { 
+                                updateFieldFilter(filter.id, {
+                                  value: {
                                     from: e.target.value,
                                     to: typeof filter.value === 'object' && filter.value !== null && 'to' in filter.value ? filter.value.to : ''
-                                  } 
+                                  }
                                 })
                               }
                               className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
@@ -1180,11 +1173,11 @@ export default function ZohoStyleFilterPanel({
                               type="date"
                               value={typeof filter.value === 'object' && filter.value !== null && 'to' in filter.value ? filter.value.to || '' : ''}
                               onChange={(e) =>
-                                updateFieldFilter(filter.id, { 
-                                  value: { 
+                                updateFieldFilter(filter.id, {
+                                  value: {
                                     from: typeof filter.value === 'object' && filter.value !== null && 'from' in filter.value ? filter.value.from : '',
-                                    to: e.target.value 
-                                  } 
+                                    to: e.target.value
+                                  }
                                 })
                               }
                               className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
@@ -1265,5 +1258,3 @@ export default function ZohoStyleFilterPanel({
     </div>
   )
 }
-
-

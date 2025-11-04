@@ -11,10 +11,10 @@ interface TaskDetailsModalProps {
   showBackButton?: boolean // When rendering as a page, control visibility of back button
 }
 
-export default function TaskDetailsModal({ 
-  isOpen, 
-  onClose, 
-  onTaskUpdated, 
+export default function TaskDetailsModal({
+  isOpen,
+  onClose,
+  onTaskUpdated,
   task,
   asPage = false,
   showBackButton = true
@@ -42,7 +42,7 @@ export default function TaskDetailsModal({
   // Handle escape key (only for modal, not page)
   useEffect(() => {
     if (asPage) return
-    
+
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (isEditing) {
@@ -78,12 +78,12 @@ export default function TaskDetailsModal({
 
     try {
       const updates: Partial<TaskMetadata> = {}
-      
+
       // Check what has changed
       if (formData.task_status !== task.task_metadata.task_status) {
         updates.task_status = formData.task_status
       }
-      
+
       if (formData.task_priority !== task.task_metadata.task_priority) {
         updates.task_priority = formData.task_priority
       }
@@ -91,14 +91,14 @@ export default function TaskDetailsModal({
       const descriptionChanged = formData.description !== (task.description || '')
 
       await TaskService.updateTask(
-        task.id, 
-        updates, 
+        task.id,
+        updates,
         descriptionChanged ? formData.description : undefined
       )
 
       onTaskUpdated()
       setIsEditing(false)
-      
+
       // If rendering as page, navigate back after save
       if (asPage) {
         // Small delay to ensure state updates are processed
@@ -197,7 +197,7 @@ export default function TaskDetailsModal({
 
   if (!isOpen || !task) return null
 
-  const hasChanges = 
+  const hasChanges =
     formData.description !== (task.description || '') ||
     formData.task_status !== task.task_metadata.task_status ||
     formData.task_priority !== task.task_metadata.task_priority
@@ -220,7 +220,7 @@ export default function TaskDetailsModal({
               <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
                 <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-lg`} />
               </div>
-              
+
               <div className="flex-1 min-w-0">
                 <h3 className="text-lg font-semibold text-neutral-900 truncate">
                   {task.task_metadata.task_subject}
@@ -230,7 +230,7 @@ export default function TaskDetailsModal({
                 </p>
               </div>
             </div>
-            
+
             <div className="flex items-center gap-2">
               {!isEditing && (
                 <button
@@ -285,7 +285,7 @@ export default function TaskDetailsModal({
                 </div>
               )}
             </div>
-            
+
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
               <label className="block text-sm font-semibold text-neutral-700 mb-3">
                 Priority
@@ -477,11 +477,11 @@ export default function TaskDetailsModal({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       {/* Background blur overlay */}
-      <div 
-        className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300" 
+      <div
+        className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300"
         onClick={isEditing ? undefined : onClose}
       />
-      
+
       {/* Modal container */}
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col transform transition-all">
@@ -492,7 +492,7 @@ export default function TaskDetailsModal({
               <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
                 <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-lg`} />
               </div>
-              
+
               <div className="flex-1 min-w-0">
                 <h3 className="text-lg font-semibold text-gray-900 truncate">
                   {task.task_metadata.task_subject}
@@ -502,7 +502,7 @@ export default function TaskDetailsModal({
                 </p>
               </div>
             </div>
-            
+
             <div className="flex items-center gap-2">
               {!isEditing && (
                 <button
@@ -541,7 +541,7 @@ export default function TaskDetailsModal({
                   </div>
                 )}
               </div>
-              
+
               <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
                   Priority

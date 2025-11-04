@@ -1,6 +1,3 @@
-// Tata Tele API Client
-// This file provides a client-side API for interacting with the Tata Tele backend
-
 import { API_BASE_URL } from '../api';
 
 export interface TataTeleCallLog {
@@ -234,10 +231,10 @@ class TataTeleAPI {
    */
   formatCallDuration(duration: number): string {
     if (duration === 0) return '0s';
-    
+
     const minutes = Math.floor(duration / 60);
     const seconds = duration % 60;
-    
+
     if (minutes > 0) {
       return `${minutes}m ${seconds}s`;
     }

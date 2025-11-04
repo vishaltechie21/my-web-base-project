@@ -1,8 +1,3 @@
-/**
- * Custom hook for debounced search
- * Provides debounced search functionality to improve performance
- */
-
 import { useState, useEffect, useCallback } from 'react'
 
 export function useDebounce<T>(value: T, delay: number): T {
@@ -67,11 +62,11 @@ export function useFilterPerformance() {
   const endFiltering = useCallback((startTime: number, resultCount: number) => {
     const endTime = performance.now()
     const duration = endTime - startTime
-    
+
     setFilterTime(duration)
     setLastFilterCount(resultCount)
     setIsFiltering(false)
-    
+
     return duration
   }, [])
 

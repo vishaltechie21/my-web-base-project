@@ -11,13 +11,13 @@ interface TaskListModalProps {
   title: string
 }
 
-export default function TaskListModal({ 
-  isOpen, 
-  onClose, 
-  onTaskClick, 
-  leadId, 
+export default function TaskListModal({
+  isOpen,
+  onClose,
+  onTaskClick,
+  leadId,
   status,
-  title 
+  title
 }: TaskListModalProps) {
   const [tasks, setTasks] = useState<TaskWithDetails[]>([])
   const [loading, setLoading] = useState(false)
@@ -125,11 +125,11 @@ export default function TaskListModal({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       {/* Background blur overlay */}
-      <div 
-        className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300" 
+      <div
+        className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300"
         onClick={onClose}
       />
-      
+
       {/* Modal container */}
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col transform transition-all">
@@ -182,7 +182,7 @@ export default function TaskListModal({
                     No {status} tasks found
                   </h4>
                   <p className="text-gray-500">
-                    {status === 'open' 
+                    {status === 'open'
                       ? 'All tasks for this lead have been completed or no tasks have been created yet.'
                       : 'No tasks have been completed for this lead yet.'
                     }
@@ -205,12 +205,12 @@ export default function TaskListModal({
                           <div className={`w-8 h-8 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
                             <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-sm`} />
                           </div>
-                          
+
                           {/* Task Subject */}
                           <h4 className="font-semibold text-gray-900 truncate group-hover:text-blue-600 transition-colors">
                             {task.task_metadata.task_subject}
                           </h4>
-                          
+
                           {/* Priority Badge */}
                           <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
                             {task.task_metadata.task_priority.toUpperCase()}

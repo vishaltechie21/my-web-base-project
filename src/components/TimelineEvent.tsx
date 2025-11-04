@@ -27,7 +27,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   // Check if current user can edit a note (only the author can edit)
   const canEditNote = (note: TimelineNote) => {
     if (!currentUser) return false
-    
+
     // Check if current user is the author of the note
     return note.author?.id === currentUser.id || note.created_by === currentUser.id
   }
@@ -132,7 +132,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     const diffInMinutes = Math.floor(diffInMs / (1000 * 60))
     const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60))
     const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24))
-    
+
     // Less than 1 minute
     if (diffInMinutes < 1) {
       return 'Just now'
@@ -189,7 +189,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
   const handleAddNote = async () => {
     if (!newNote.trim()) return
-    
+
     setIsAddingNote(true)
     try {
       // Use the database function to add the note (gets created_by from auth context)
@@ -198,31 +198,31 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
         content: newNote.trim(),
         is_private: false
       })
-      
+
       if (!noteId) {
         console.error('Error adding note: No note ID returned')
         alert('Failed to add note')
         return
       }
-      
+
       // Note was created successfully, dispatch custom event for immediate update
       window.dispatchEvent(new CustomEvent('timelineNoteAdded', {
-        detail: { 
-          eventId: event.id, 
-          noteId: noteId, 
-          leadId: event.lead_id 
+        detail: {
+          eventId: event.id,
+          noteId: noteId,
+          leadId: event.lead_id
         }
       }))
-      
+
       // Notify parent component about the new note
       if (onNoteAdded) {
         onNoteAdded(event.id, { id: noteId, content: newNote.trim() })
       }
-      
+
       // Clear form and close
       setNewNote('')
       setShowAddNote(false)
-      
+
       console.log('Note added successfully with ID:', noteId)
     } catch (error) {
       console.error('Error adding note:', error)
@@ -238,40 +238,40 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
       alert('You can only edit your own notes.')
       return
     }
-    
+
     setEditingNoteId(note.id)
     setEditNoteContent(note.content)
   }
 
   const handleUpdateNote = async (noteId: string) => {
     if (!editNoteContent.trim()) return
-    
+
     // Security check: Only allow the note author to update
     const noteToUpdate = event.notes?.find(note => note.id === noteId)
     if (!noteToUpdate || !canEditNote(noteToUpdate)) {
       alert('You can only edit your own notes.')
       return
     }
-    
+
     setIsUpdatingNote(true)
     try {
-      await timelineService.updateTimelineNote(noteId, { 
+      await timelineService.updateTimelineNote(noteId, {
         content: editNoteContent.trim(),
         updated_at: new Date().toISOString()
       })
-      
+
       // Dispatch custom event for immediate update
       window.dispatchEvent(new CustomEvent('timelineNoteUpdated', {
-        detail: { 
+        detail: {
           noteId: noteId,
-          leadId: event.lead_id 
+          leadId: event.lead_id
         }
       }))
-      
+
       // Clear editing state
       setEditingNoteId(null)
       setEditNoteContent('')
-      
+
       // Notify parent to refresh
       if (onNoteUpdated) {
         onNoteUpdated(noteId, { id: noteId, content: editNoteContent.trim() })
@@ -279,7 +279,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
         // Fallback to onNoteAdded to trigger refresh
         onNoteAdded(event.id, { id: noteId, content: editNoteContent.trim() })
       }
-      
+
       console.log('Note updated successfully')
     } catch (error) {
       console.error('Error updating note:', error)
@@ -301,7 +301,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     const diffInMinutes = Math.floor(diffInMs / (1000 * 60))
     const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60))
     const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24))
-    
+
     // Less than 1 minute
     if (diffInMinutes < 1) {
       return 'Just now'
@@ -334,10 +334,10 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
   // Check if event has description changes in metadata
   const hasDescriptionChanges = event.metadata && typeof event.metadata === 'object' && 'old_description' in event.metadata && 'new_description' in event.metadata
-  
+
   // Ref for scrolling to highlighted event
   const eventRef = useRef<HTMLDivElement>(null)
-  
+
   // Scroll to event when highlighted
   useEffect(() => {
     if (isHighlighted && eventRef.current) {
@@ -351,7 +351,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     <div ref={eventRef} className={`relative ${className}`}>
       {/* Timeline Line */}
       <div className="absolute left-6 top-12 w-0.5 h-full bg-gray-200"></div>
-      
+
       {/* Event Content */}
       <div className="flex items-start space-x-4 pb-6">
         {/* Timeline Icon */}
@@ -360,9 +360,8 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
         </div>
 
         {/* Event Details */}
-        <div className={`flex-1 min-w-0 bg-white rounded-lg border p-4 shadow-sm transition-all duration-300 ${
-          isHighlighted ? 'border-primary shadow-lg ring-2 ring-primary ring-opacity-50' : 'border-gray-200'
-        }`}>
+        <div className={`flex-1 min-w-0 bg-white rounded-lg border p-4 shadow-sm transition-all duration-300 ${isHighlighted ? 'border-primary shadow-lg ring-2 ring-primary ring-opacity-50' : 'border-gray-200'
+          }`}>
           {/* Header */}
           <div className="flex items-center justify-between mb-2">
             <h4 className="text-sm font-semibold text-gray-900">{event.title}</h4>
@@ -375,8 +374,8 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                   {showAbsoluteTime ? formatDetailedTime(event.event_date) : `${formatDate(event.event_date)} (${formatTimeWithAMPM(event.event_date)})`}
                 </span>
                 {!showAbsoluteTime && (
-                  <span 
-                    className="text-xs text-gray-400 cursor-help ml-1" 
+                  <span
+                    className="text-xs text-gray-400 cursor-help ml-1"
                     title={`Full timestamp: ${formatDetailedTime(event.event_date)}`}
                   >
                     <i className="fas fa-info-circle"></i>
@@ -449,8 +448,8 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                         <span>Note by {note.author?.name || 'Unknown'}</span>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <span 
-                          className="text-xs text-gray-500 font-medium" 
+                        <span
+                          className="text-xs text-gray-500 font-medium"
                           title={formatDetailedTime(note.created_at)}
                         >
                           {showAbsoluteTime ? formatDetailedTime(note.created_at) : formatNoteDate(note.created_at)}
@@ -467,7 +466,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                         )}
                       </div>
                     </div>
-                    
+
                     {editingNoteId === note.id ? (
                       // Edit form
                       <div className="mt-2">
@@ -589,11 +588,10 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
             {/* Priority */}
             {event.priority && event.priority !== 'normal' && (
-              <div className={`flex items-center ${
-                event.priority === 'high' ? 'text-error' :
-                event.priority === 'urgent' ? 'text-error' :
-                event.priority === 'low' ? 'text-gray-500' : 'text-gray-500'
-              }`}>
+              <div className={`flex items-center ${event.priority === 'high' ? 'text-error' :
+                  event.priority === 'urgent' ? 'text-error' :
+                    event.priority === 'low' ? 'text-gray-500' : 'text-gray-500'
+                }`}>
                 <i className="fas fa-exclamation-circle mr-1"></i>
                 <span className="font-medium">{event.priority}</span>
               </div>
@@ -619,9 +617,9 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
           {/* Recording URL */}
           {event.recording_url && (
             <div className="mt-3 pt-3 border-t border-gray-100">
-              <a 
-                href={event.recording_url} 
-                target="_blank" 
+              <a
+                href={event.recording_url}
+                target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center text-sm text-primary hover:text-primary-dark"
               >

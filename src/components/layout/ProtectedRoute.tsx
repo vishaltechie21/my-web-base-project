@@ -3,7 +3,7 @@ import { useAuth } from './auth-context'
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading } = useAuth()
-  
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-neutral-50">
@@ -14,9 +14,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
       </div>
     )
   }
-  
+
   if (!isAuthenticated) return <Navigate to="/login" replace />
   return <>{children}</>
 }
-
-
