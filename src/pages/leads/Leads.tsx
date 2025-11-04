@@ -744,16 +744,24 @@ export default function Leads() {
 
         return
       }
-      // Get user details for notification
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('id, name, role')
-        .eq('id', userId)
-        .single()
+      // Get user details for notification and state update
+      // First try to find in assignableUsers to avoid extra query
+      let userData = assignableUsers.find(u => u.id === userId)
+      
+      // If not found in assignableUsers, fetch from database
+      if (!userData) {
+        const { data: fetchedUserData, error: userError } = await supabase
+          .from('users')
+          .select('id, name, email, role')
+          .eq('id', userId)
+          .single()
 
-      if (userError) {
-        console.error('Error fetching user data:', userError)
-        throw userError
+        if (userError) {
+          console.error('Error fetching user data:', userError)
+          throw userError
+        }
+        
+        userData = fetchedUserData
       }
 
       console.log('User data fetched:', userData)
@@ -794,57 +802,29 @@ export default function Leads() {
 
       console.log('Lead updated successfully')
 
-      // Send notification for lead assignment (non-blocking)
-      if (userData && profile) {
-        const leadName = assigningLead.full_name || `${assigningLead.first_name || ''} ${assigningLead.last_name || ''}`.trim() || 'Unknown Lead'
-
-        console.log('Sending notification:', {
-          leadId: assigningLead.id,
-          leadName,
-          assignedToUserId: userId,
-          assignedToUserName: userData.name,
-          assignedToUserRole: userData.role,
-          assignedByUserId: profile.id,
-          assignedByUserName: profile.name,
-          organizationId: assigningLead.organization_id || undefined
-        })
-
-        try {
-          await sendLeadAssignmentNotifications({
-            leadId: assigningLead.id,
-            leadName: leadName,
-            assignedToUserId: userId,
-            assignedToUserName: userData.name,
-            assignedToUserRole: userData.role,
-            assignedByUserId: profile.id,
-            assignedByUserName: profile.name,
-            organizationId: assigningLead.organization_id || undefined
-          })
-          console.log('✅ Lead assignment notification sent successfully')
-        } catch (notificationError) {
-          console.error('❌ Notification failed but assignment succeeded:', notificationError)
-          // Don't throw - assignment was successful
-        }
-      }
-
-      // Update local state
+      // Update local state immediately with assigned user information
       setRows(prevRows =>
         prevRows.map(row =>
           row.id === assigningLead.id
-            ? { ...row, assigned_to: userId }
+            ? { 
+                ...row, 
+                assigned_to: userId,
+                assigned_user: userData ? {
+                  name: userData.name,
+                  email: userData.email || ''
+                } : null
+              }
             : row
         )
       )
 
       console.log('Local state updated, closing modal')
 
-      // Close modal first
+      // Close modal first for immediate feedback
       setShowAssignModal(false)
       setAssigningLead(null)
 
-      console.log('Modal closed, showing success message')
-
-      // Show success message
+      // Show success message immediately
       await Swal.fire({
         title: 'Success!',
         text: `Lead assigned to ${userName}`,
@@ -852,6 +832,26 @@ export default function Leads() {
         timer: 2000,
         showConfirmButton: false
       })
+
+      // Send notification for lead assignment (non-blocking, after UI update)
+      if (userData && profile) {
+        const leadName = assigningLead.full_name || `${assigningLead.first_name || ''} ${assigningLead.last_name || ''}`.trim() || 'Unknown Lead'
+
+        // Send notification asynchronously without blocking UI
+        sendLeadAssignmentNotifications({
+          leadId: assigningLead.id,
+          leadName: leadName,
+          assignedToUserId: userId,
+          assignedToUserName: userData.name,
+          assignedToUserRole: userData.role,
+          assignedByUserId: profile.id,
+          assignedByUserName: profile.name,
+          organizationId: assigningLead.organization_id || undefined
+        }).catch((notificationError) => {
+          console.error('❌ Notification failed but assignment succeeded:', notificationError)
+          // Don't show error to user - assignment was successful
+        })
+      }
     } catch (error) {
       console.error('Error assigning lead:', error)
 
