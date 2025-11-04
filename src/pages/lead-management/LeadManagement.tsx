@@ -180,7 +180,7 @@ export default function LeadManagement() {
             </div>
             <button
               onClick={handleCreateRule}
-              className="inline-flex items-center px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
+              className="inline-flex items-center px-4 py-2 bg-gradient-primary text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
             >
               <i className="fas fa-plus mr-2"></i>
               Create Rule
@@ -343,7 +343,7 @@ function RuleCard({
           <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide shadow-sm border ${
             rule.is_default
               ? 'bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 border-amber-200'
-              : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-blue-600 shadow-lg'
+              : 'bg-gradient-primary text-white border-blue-600 shadow-lg'
           }`}>
             {rule.is_default ? 'Default' : 'Custom'}
           </span>
