@@ -541,10 +541,10 @@ export default function LeadProfile() {
             .select('id, name, email, role, phone')
             .eq('status', 'active')
 
-          if (profile.role === 'organization') {
-            // Organization can see all managers and agents in their org
+                    if (profile.role === 'organization') {
+            // Organization can see all agents in their org (managers are excluded)
             query = query
-              .in('role', ['manager', 'agent'])
+              .eq('role', 'agent')
               .eq('organization_id', profile.id)
           } else if (profile.role === 'manager') {
             // Manager can only see their own agents
@@ -614,6 +614,7 @@ export default function LeadProfile() {
         }
 
         const oldAgentName = assignedUser?.name || 'Unassigned'
+        const isInitialAssignment = !assignedUser
 
         // Update assignment
         const { error } = await supabase
@@ -636,18 +637,23 @@ export default function LeadProfile() {
         setAssignedUser(newAssignedUser)
         setLead({ ...lead, assigned_to: newAgentId })
 
-        // Create timeline event for reassignment
+        // Create timeline event for assignment or reassignment
         await createAutoTimelineEvent({
           leadId: lead.id,
           eventType: 'assignment',
-          eventSubtype: 'lead_reassigned',
-          title: `${lead.is_deal ? 'Deal' : 'Lead'} Reassigned`,
-          description: `${lead.is_deal ? 'Deal' : 'Lead'} reassigned from "${oldAgentName}" to "${newAgentName}" by ${userName}`,
+          eventSubtype: isInitialAssignment ? 'lead_assigned' : 'lead_reassigned',
+          title: isInitialAssignment 
+            ? `${lead.is_deal ? 'Deal' : 'Lead'} Assigned`
+            : `${lead.is_deal ? 'Deal' : 'Lead'} Reassigned`,
+          description: isInitialAssignment
+            ? `${lead.is_deal ? 'Deal' : 'Lead'} assigned to "${newAgentName}" by ${userName}`
+            : `${lead.is_deal ? 'Deal' : 'Lead'} reassigned from "${oldAgentName}" to "${newAgentName}" by ${userName}`,
           metadata: {
             old_agent: oldAgentName,
             old_agent_id: lead.assigned_to || '',
             new_agent: newAgentName,
             new_agent_id: newAgentId,
+            assigned_by: userName,
             reassigned_by: userName,
             field: 'assigned_to'
           }
@@ -657,7 +663,7 @@ export default function LeadProfile() {
 
         await Swal.fire({
           title: 'Success!',
-          text: `${lead.is_deal ? 'Deal' : 'Lead'} successfully reassigned to ${newAgentName}`,
+          text: `${lead.is_deal ? 'Deal' : 'Lead'} successfully ${isInitialAssignment ? 'assigned' : 'reassigned'} to ${newAgentName}`,
           icon: 'success',
           timer: 2000,
           showConfirmButton: false
@@ -1125,6 +1131,16 @@ export default function LeadProfile() {
                                 className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
                                 <i className="fas fa-edit"></i>
                                 Edit
+                            </button>
+                        )}
+                        {/* Assign Agent button - Only show when no agent is assigned and user has permission */}
+                        {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') && 
+                         !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                            <button
+                                onClick={() => setShowReassignModal(true)}
+                                className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                <i className="fas fa-user-plus"></i>
+                                Assign Agent
                             </button>
                         )}
                         {/* Only show lead status dropdown for leads, not deals - deals use deal_stage instead */}
@@ -1753,89 +1769,7 @@ export default function LeadProfile() {
                                     {lead.industry && renderEditableCard('Industry', lead.industry, 'industry', 'fa-industry', 'info', 'text')}
                                 </div>
                             )}
-                        </div>
-                    )}
-
-                    {/* Assigned Agent Information - Show if lead has assigned user */}
-                    {assignedUser && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center justify-between">
-                                <div className="flex items-center">
-                                    <i className="fas fa-user-tie mr-3 text-primary"></i>
-                                    Assigned Agent
-                                </div>
-                                {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
-                                {(profile?.role === 'organization' || profile?.role === 'manager') && 
-                                 !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                                    <button
-                                        onClick={() => setShowReassignModal(true)}
-                                        className="px-3 py-1.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
-                                        title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
-                                    >
-                                        <i className="fas fa-user-edit"></i>
-                                        Reassign
-                                    </button>
-                                )}
-                            </h2>
-                            
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {/* Lead Owner Card */}
-                                {assignedUser.name && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-user text-primary mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Lead Owner</h3>
-                                        </div>
-                                        <Tooltip 
-                                            content={assignedUser.name}
-                                            className="w-full"
-                                            maxLength={20}
-                                        >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                {assignedUser.name}
-                                            </p>
-                                        </Tooltip>
-                                    </div>
-                                )}
-
-                                {/* Agent Email Card */}
-                                {assignedUser.email && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-envelope text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Email</h3>
-                                        </div>
-                                        <div className="w-full overflow-hidden">
-                                            <p className="text-lg font-semibold truncate">
-                                                <a 
-                                                    href={`mailto:${assignedUser.email}`}
-                                                    className="text-info hover:text-info-dark hover:underline cursor-pointer"
-                                                    title={assignedUser.email}
-                                                >
-                                                    {assignedUser.email}
-                                                </a>
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Agent Phone Card */}
-                                {assignedUser.phone && (
-                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-phone text-success mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
-                                        </div>
-                                        <div className="flex items-center justify-between">
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                {assignedUser.phone}
-                                            </p>
-                                            <i className="fas fa-phone-volume text-success ml-2"></i>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
+                                                </div>
                     )}
 
                     {/* Address Information - Show if there's address data OR if editing */}
@@ -1881,6 +1815,88 @@ export default function LeadProfile() {
                         </div>
                     )}
 
+                    {/* Assigned Agent Information - Show if lead has assigned user - Positioned after Address Information */}
+                    {assignedUser && (
+                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <i className="fas fa-user-tie mr-3 text-primary"></i>
+                                    Assigned Agent
+                                </div>
+                                {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
+                                {(profile?.role === 'organization' || profile?.role === 'manager') &&
+                                 !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                                    <button
+                                        onClick={() => setShowReassignModal(true)}
+                                        className="px-3 py-1.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
+                                        title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
+                                    >
+                                        <i className="fas fa-user-edit"></i>
+                                        Reassign
+                                    </button>
+                                )}
+                            </h2>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {/* Lead Owner Card */}
+                                {assignedUser.name && (
+                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-user text-primary mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Lead Owner</h3>
+                                        </div>
+                                        <Tooltip
+                                            content={assignedUser.name}
+                                            className="w-full"
+                                            maxLength={20}
+                                        >
+                                            <p className="text-lg font-semibold text-neutral-900 select-none">
+                                                {assignedUser.name}
+                                            </p>
+                                        </Tooltip>
+                                    </div>
+                                )}
+
+                                {/* Agent Email Card */}
+                                {assignedUser.email && (
+                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-envelope text-info mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Email</h3>
+                                        </div>
+                                        <div className="w-full overflow-hidden">
+                                            <p className="text-lg font-semibold truncate">
+                                                <a
+                                                    href={`mailto:${assignedUser.email}`}
+                                                    className="text-info hover:text-info-dark hover:underline cursor-pointer"
+                                                    title={assignedUser.email}
+                                                >
+                                                    {assignedUser.email}
+                                                </a>
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Agent Phone Card */}
+                                {assignedUser.phone && (
+                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-phone text-success mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
+                                        </div>
+                                        <div className="flex items-center justify-between">
+                                            <p className="text-lg font-semibold text-neutral-900">
+                                                {assignedUser.phone}
+                                            </p>
+                                            <i className="fas fa-phone-volume text-success ml-2"></i>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     {/* Social Media & Communication - Show if there's social media data OR if editing */}
                     {(isEditing || lead.twitter || lead.skype_id) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
@@ -1909,9 +1925,20 @@ export default function LeadProfile() {
                     {/* Description - standalone container after Social Media & Communication */}
                     {(isEditing || lead.description) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4 overflow-hidden max-w-full">
-                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                                <i className="fas fa-align-left mr-3 text-primary"></i>
-                                Description
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <i className="fas fa-align-left mr-3 text-primary"></i>
+                                    Description
+                                </div>
+                                {!isEditing && !editingFields.has('description') && (
+                                    <button
+                                        onClick={() => handleStartIndividualEdit('description')}
+                                        className="px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                                        title="Edit Description"
+                                    >
+                                        <i className="fas fa-edit text-sm"></i>
+                                    </button>
+                                )}
                             </h2>
                             {isEditing ? (
                                 <div>
@@ -1927,7 +1954,7 @@ export default function LeadProfile() {
                                     {editingFields.has('description') ? (
                                         <div className="relative">
                                             <textarea
-                                                value={individualFieldValues.description || lead.description || ''}
+                                                value={individualFieldValues.description !== undefined ? individualFieldValues.description : (lead.description || '')}
                                                 onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, description: e.target.value }))}
                                                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
                                                 placeholder="Enter additional notes or details about the lead..."
@@ -1936,14 +1963,14 @@ export default function LeadProfile() {
                                             <div className="absolute top-2 right-2 flex items-center gap-1.5">
                                                 <button
                                                     onClick={() => handleIndividualFieldSave('description')}
-                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white"
+                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm"
                                                     title="Save"
                                                 >
                                                     <i className="fas fa-check text-sm"></i>
                                                 </button>
                                                 <button
                                                     onClick={() => handleCancelIndividualEdit('description')}
-                                                    className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white"
+                                                    className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm"
                                                     title="Cancel"
                                                 >
                                                     <i className="fas fa-times text-sm"></i>
@@ -1951,17 +1978,10 @@ export default function LeadProfile() {
                                             </div>
                                         </div>
                                     ) : (
-                                        <div className="group relative overflow-hidden w-full">
+                                        <div className="relative overflow-hidden w-full">
                                             <p className="text-lg font-semibold text-neutral-900 whitespace-pre-wrap break-all max-w-full">
                                                 {lead.description || '-'}
                                             </p>
-                                            <button
-                                                onClick={() => handleStartIndividualEdit('description')}
-                                                className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 bg-white"
-                                                title="Edit"
-                                            >
-                                                <i className="fas fa-edit text-sm"></i>
-                                            </button>
                                         </div>
                                     )}
                                 </div>
@@ -2855,14 +2875,14 @@ export default function LeadProfile() {
                 />
             )}
 
-            {/* Reassign Modal */}
+                        {/* Reassign/Assign Agent Modal */}
             {showReassignModal && lead && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
                     {/* Backdrop */}
                     <div
                         className="absolute inset-0 backdrop-blur-sm transition-opacity"
                         style={{
-                            backgroundColor: 'var(--color-background-overlay)',
+                            backgroundColor: 'var(--color-background-overlay)', 
                             backdropFilter: 'blur(4px)'
                         }}
                         onClick={() => {
@@ -2878,14 +2898,14 @@ export default function LeadProfile() {
                         <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
                             <div className="flex items-center">
                                 <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-sm">
-                                    <i className="fas fa-user-edit text-white"></i>
+                                    <i className={`fas ${assignedUser ? 'fa-user-edit' : 'fa-user-plus'} text-white`}></i>
                                 </div>
                                 <div>
                                     <h2 className="text-xl font-semibold text-neutral-900">
-                                        Reassign {lead.is_deal ? 'Deal' : 'Lead'}
+                                        {assignedUser ? `Reassign ${lead.is_deal ? 'Deal' : 'Lead'}` : `Assign Agent to ${lead.is_deal ? 'Deal' : 'Lead'}`}
                                     </h2>
                                     <p className="text-sm text-neutral-600 mt-0.5">
-                                        Select a new agent to assign
+                                        {assignedUser ? 'Select a new agent to reassign' : 'Select an agent to assign'}
                                     </p>
                                 </div>
                             </div>
@@ -2902,7 +2922,7 @@ export default function LeadProfile() {
 
                         {/* Content */}
                         <div className="p-6">
-                            {/* Current Assignment Info */}
+                            {/* Current Assignment Info - Only show when reassigning */}
                             {assignedUser && (
                                 <div className="mb-6 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
                                     <p className="text-sm font-medium text-neutral-700 mb-2">
@@ -2929,7 +2949,7 @@ export default function LeadProfile() {
                             <div className="mb-6">
                                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                                     <i className="fas fa-user mr-2 text-primary"></i>
-                                    Select New Agent *
+                                    {assignedUser ? 'Select New Agent *' : 'Select Agent *'}
                                 </label>
                                 
                                 {loadingAssignableUsers ? (
@@ -3041,7 +3061,7 @@ export default function LeadProfile() {
                                 className="px-4 py-2.5 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2 shadow-sm"
                             >
                                 <i className="fas fa-check"></i>
-                                Confirm Reassignment
+                                {assignedUser ? 'Confirm Reassignment' : 'Assign Agent'}
                             </button>
                         </div>
                     </div>
