@@ -117,7 +117,7 @@ export class DashboardService {
     }
 
     // For managers, get leads with agent info, otherwise get regular leads
-    const recentLeadsPromise = this.user.role === 'manager' 
+    const recentLeadsPromise = this.user.role === 'manager'
       ? this.getRecentLeadsWithAgentInfo()
       : this.getRecentLeads()
 
@@ -218,7 +218,7 @@ export class DashboardService {
     const orgs = organizations || []
     const managersList = managers || []
     const agentsList = agents || []
-    
+
     // Calculate last month leads
     const lastMonthLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -259,7 +259,7 @@ export class DashboardService {
     // Exclude deals from lead count (only count leads where is_deal is false or null)
     let countQuery = supabase.from('leads').select('id', { count: 'exact', head: true })
       .or('is_deal.is.null,is_deal.eq.false')
-    
+
     // Apply the same filters as buildLeadsQuery for count
     switch (this.user?.role) {
       case 'organization':
@@ -271,7 +271,7 @@ export class DashboardService {
           .select('id')
           .eq('parent_id', this.user.id)
           .eq('role', 'agent')
-        
+
         const agentIds = managerAgents?.map(agent => agent.id) || []
         if (agentIds.length > 0) {
           countQuery = countQuery.in('assigned_to', agentIds)
@@ -284,7 +284,7 @@ export class DashboardService {
         countQuery = countQuery.eq('assigned_to', this.user.id)
         break
     }
-    
+
     const { count: totalLeads, error: countError } = await countQuery
 
     // Debug logging to verify count query result
@@ -320,10 +320,10 @@ export class DashboardService {
 
     // Use count query result for all-time leads (handles all leads, not just first 1000)
     // If count is null/undefined, fall back to data query length (but log warning)
-    const allTimeLeads = totalLeads !== null && totalLeads !== undefined 
-      ? totalLeads 
+    const allTimeLeads = totalLeads !== null && totalLeads !== undefined
+      ? totalLeads
       : (leads.length || 0)
-    
+
     if (totalLeads === null || totalLeads === undefined) {
       console.warn('⚠️ Lead count query returned null/undefined, using data query length:', leads.length)
     }
@@ -347,11 +347,11 @@ export class DashboardService {
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
     const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
-    
+
     const lastMonthDealsWithValue = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && 
-             lead.is_deal === true && lead.deal_value
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd &&
+        lead.is_deal === true && lead.deal_value
     })
     const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
 
@@ -363,7 +363,7 @@ export class DashboardService {
       .eq('organization_id', this.user?.id)
       .eq('event_type', 'task')
       .in('event_subtype', ['task_created', 'task_updated'])
-    
+
     // Deduplicate tasks by lead_id + task metadata to count unique tasks
     const uniqueTasks = new Map()
     taskEvents?.forEach(event => {
@@ -373,13 +373,13 @@ export class DashboardService {
         uniqueTasks.set(taskId, event)
       }
     })
-    
+
     // Filter to only count open tasks
     const openTasks = Array.from(uniqueTasks.values()).filter(event => {
       const metadata = event.metadata as { task_status?: string } | null
       return metadata?.task_status === 'open'
     })
-    
+
     const activities = openTasks.length || 0
     const lastMonthActivities = openTasks.filter(event => {
       const createdAt = new Date(event.created_at)
@@ -411,7 +411,7 @@ export class DashboardService {
     }
 
     const agentIds = teamMembers?.map(agent => agent.id) || []
-    
+
     if (agentIds.length === 0) {
       // If manager has no agents, return empty metrics
       return this.getDefaultMetrics()
@@ -459,10 +459,10 @@ export class DashboardService {
 
     // Use count query result for all-time leads (handles all leads, not just first 1000)
     // If count is null/undefined, fall back to data query length (but log warning)
-    const allTimeLeads = totalLeads !== null && totalLeads !== undefined 
-      ? totalLeads 
+    const allTimeLeads = totalLeads !== null && totalLeads !== undefined
+      ? totalLeads
       : (leads.length || 0)
-    
+
     if (totalLeads === null || totalLeads === undefined) {
       console.warn('⚠️ Manager Lead count query returned null/undefined, using data query length:', leads.length)
     }
@@ -486,11 +486,11 @@ export class DashboardService {
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
     const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
-    
+
     const lastMonthDealsWithValue = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && 
-             lead.is_deal === true && lead.deal_value
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd &&
+        lead.is_deal === true && lead.deal_value
     })
     const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
 
@@ -502,7 +502,7 @@ export class DashboardService {
       .in('agent_id', agentIds)
       .eq('event_type', 'task')
       .in('event_subtype', ['task_created', 'task_updated'])
-    
+
     // Deduplicate tasks by lead_id + task metadata to count unique tasks
     const uniqueTasks = new Map()
     taskEvents?.forEach(event => {
@@ -512,13 +512,13 @@ export class DashboardService {
         uniqueTasks.set(taskId, event)
       }
     })
-    
+
     // Filter to only count open tasks
     const openTasks = Array.from(uniqueTasks.values()).filter(event => {
       const metadata = event.metadata as { task_status?: string } | null
       return metadata?.task_status === 'open'
     })
-    
+
     const activities = openTasks.length || 0
     const lastMonthActivities = openTasks.filter(event => {
       const createdAt = new Date(event.created_at)
@@ -576,10 +576,10 @@ export class DashboardService {
 
     // Use count query result for all-time leads (handles all leads, not just first 1000)
     // If count is null/undefined, fall back to data query length (but log warning)
-    const allTimeLeads = totalLeads !== null && totalLeads !== undefined 
-      ? totalLeads 
+    const allTimeLeads = totalLeads !== null && totalLeads !== undefined
+      ? totalLeads
       : (leads.length || 0)
-    
+
     if (totalLeads === null || totalLeads === undefined) {
       console.warn('⚠️ Agent Lead count query returned null/undefined, using data query length:', leads.length)
     }
@@ -603,11 +603,11 @@ export class DashboardService {
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
     const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
-    
+
     const lastMonthDealsWithValue = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && 
-             lead.is_deal === true && lead.deal_value
+      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd &&
+        lead.is_deal === true && lead.deal_value
     })
     const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
 
@@ -619,7 +619,7 @@ export class DashboardService {
       .eq('agent_id', this.user?.id)
       .eq('event_type', 'task')
       .in('event_subtype', ['task_created', 'task_updated'])
-    
+
     // Deduplicate tasks by lead_id + task metadata to count unique tasks
     const uniqueTasks = new Map()
     taskEvents?.forEach(event => {
@@ -629,13 +629,13 @@ export class DashboardService {
         uniqueTasks.set(taskId, event)
       }
     })
-    
+
     // Filter to only count open tasks
     const openTasks = Array.from(uniqueTasks.values()).filter(event => {
       const metadata = event.metadata as { task_status?: string } | null
       return metadata?.task_status === 'open'
     })
-    
+
     const activities = openTasks.length || 0
     const lastMonthActivities = openTasks.filter(event => {
       const createdAt = new Date(event.created_at)
@@ -753,7 +753,7 @@ export class DashboardService {
     }
 
     const agentIds = teamMembers?.map(agent => agent.id) || []
-    
+
     if (agentIds.length === 0) {
       return []
     }
@@ -844,7 +844,7 @@ export class DashboardService {
           .select('id')
           .eq('parent_id', this.user.id)
           .eq('role', 'agent')
-        
+
         const agentIds = managerAgents?.map(agent => agent.id) || []
         if (agentIds.length > 0) {
           query = query.in('assigned_to', agentIds)
@@ -909,7 +909,7 @@ export class DashboardService {
     trendDirection: 'up' | 'down' | 'neutral'
   } {
     const trend = previous === 0 ? 0 : Math.round(((current - previous) / previous) * 100)
-    
+
     return {
       total: current,
       trend: Math.abs(trend),
@@ -954,16 +954,16 @@ export class DashboardService {
     try {
       const now = new Date()
       const months = []
-      
+
       // Use provided date range or default to last 6 months
-      const startDate = startYear && startMonth !== undefined 
+      const startDate = startYear && startMonth !== undefined
         ? new Date(startYear, startMonth, 1)
         : new Date(now.getFullYear(), now.getMonth() - 5, 1)
-      
+
       const endDate = endYear && endMonth !== undefined
         ? new Date(endYear, endMonth + 1, 0) // Last day of the month
         : new Date(now.getFullYear(), now.getMonth(), 0) // Last day of current month
-      
+
       // Generate months in the range
       const current = new Date(startDate)
       while (current <= endDate) {
@@ -1042,7 +1042,7 @@ export class DashboardService {
       const now = new Date()
       let startDate: Date
       let endDate: Date
-      
+
       if (startYear !== undefined && startMonth !== undefined && endYear !== undefined && endMonth !== undefined) {
         // Use provided date range
         startDate = new Date(startYear, startMonth, 1)
@@ -1055,12 +1055,12 @@ export class DashboardService {
 
       const months = []
       const currentDate = new Date(startDate)
-      
+
       // Generate all months in the range
       while (currentDate <= endDate) {
         const monthKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`
         const monthName = currentDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-        
+
         months.push({
           monthKey,
           monthName,
@@ -1078,7 +1078,7 @@ export class DashboardService {
             totalLeads: 0
           }
         })
-        
+
         // Move to next month
         currentDate.setMonth(currentDate.getMonth() + 1)
       }
@@ -1100,11 +1100,11 @@ export class DashboardService {
         leadsData.forEach((lead: LeadRow) => {
           const createdAt = new Date(lead.created_at)
           const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
-          
+
           // Only process if this month is in our range
           if (monthlyData.has(monthKey)) {
             const data = monthlyData.get(monthKey)!
-            
+
             // Count leads by status
             switch (lead.status) {
               case 'Not Contacted':
@@ -1137,7 +1137,7 @@ export class DashboardService {
           this.buildUsersQuery(),
           this.buildLeadsQuery()
         ])
-        
+
         const [{ data: usersData, error: usersError }, { data: leadsData, error: leadsError }] = await Promise.all([
           usersQuery,
           leadsQuery
@@ -1157,11 +1157,11 @@ export class DashboardService {
         usersData.forEach((user: UserRow) => {
           const createdAt = new Date(user.created_at)
           const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
-          
+
           // Only process if this month is in our range
           if (monthlyData.has(monthKey)) {
             const data = monthlyData.get(monthKey)!
-            
+
             // Count users by role - exclude managers count for manager role
             if (user.role === 'manager' && this.user?.role !== 'manager') {
               data.managers!++
@@ -1175,7 +1175,7 @@ export class DashboardService {
         leadsData.forEach((lead: LeadRow) => {
           const createdAt = new Date(lead.created_at)
           const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
-          
+
           // Only process if this month is in our range
           if (monthlyData.has(monthKey)) {
             const data = monthlyData.get(monthKey)!
@@ -1222,7 +1222,7 @@ export class DashboardService {
         .map(lead => {
           // Use activity_time if available, otherwise use updated_at, fallback to created_at
           const timestamp = lead.activity_time || lead.updated_at || lead.created_at
-          
+
           // Generate description based on status
           const getDescription = (status: string) => {
             switch (status) {
@@ -1294,12 +1294,12 @@ export class DashboardService {
 
       // Group leads by organization and date to create activity entries
       const activityMap = new Map<string, { count: number, orgName: string, timestamp: string }>()
-      
+
       recentLeads.forEach(lead => {
         const orgName = (lead.organizations as any)?.name || 'Unknown Organization'
         const date = new Date(lead.created_at)
         const dateKey = date.toDateString()
-        
+
         if (activityMap.has(dateKey)) {
           const existing = activityMap.get(dateKey)!
           existing.count += 1
@@ -1338,12 +1338,12 @@ export class DashboardService {
       const isoString = date.toISOString();
       const parsedDate = parseISO(isoString);
       const timeAgo = formatDistanceToNow(parsedDate, { addSuffix: true });
-      
+
       // Customize the output to match the existing format
       if (timeAgo.includes('less than a minute')) {
         return 'Just now';
       }
-      
+
       return timeAgo;
     } catch (error) {
       console.error('Error formatting timestamp:', error);

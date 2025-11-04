@@ -1,4 +1,4 @@
-export type NotificationType = 
+export type NotificationType =
   | 'lead_assigned'
   | 'lead_updated'
   | 'lead_created'

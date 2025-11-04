@@ -191,7 +191,7 @@ export class ManagerService {
       .from('users')
       .select('id, name, role, parent_id')
       .order('name')
-    
+
     console.log('ALL users in database:', { allUsersInDb, allUsersDbError })
 
     // First, let's check if there are any users with this manager as parent
@@ -199,7 +199,7 @@ export class ManagerService {
       .from('users')
       .select('id, name, role, parent_id')
       .eq('parent_id', this.user.id)
-    
+
     console.log('All users with this manager as parent:', { allUsers, allUsersError })
 
     const { data: agents, error } = await supabase
@@ -274,11 +274,11 @@ export class ManagerService {
     const totalLeads = leads?.length || 0
     const qualifiedLeads = leads?.filter(lead => lead.status === 'Qualified').length || 0
     const conversionRate = totalLeads > 0 ? (qualifiedLeads / totalLeads) * 100 : 0
-    
+
     // Calculate recent activity (leads worked on in last 7 days)
     const sevenDaysAgo = new Date()
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
-    const recentActivity = leads?.filter(lead => 
+    const recentActivity = leads?.filter(lead =>
       new Date(lead.created_at) >= sevenDaysAgo
     ).length || 0
 
@@ -318,7 +318,7 @@ export class ManagerService {
     // Update agent status
     const { error: updateError } = await supabase
       .from('users')
-      .update({ 
+      .update({
         status: isBlocked ? 'blocked' : 'active',
         updated_at: new Date().toISOString()
       })
@@ -333,12 +333,12 @@ export class ManagerService {
     await this.createNotification({
       userId: agentId,
       title: isBlocked ? 'Account Blocked' : 'Account Unblocked',
-      body: isBlocked 
+      body: isBlocked
         ? 'Your account has been blocked by your manager. Please contact support.'
         : 'Your account has been unblocked by your manager.',
       type: 'account_status',
       priority: 'high',
-      metadata: { 
+      metadata: {
         action: isBlocked ? 'blocked' : 'unblocked',
         blockedBy: this.user.id
       }
@@ -418,7 +418,7 @@ export class ManagerService {
       body: `${agentData.name} has been requested as a new agent by ${this.user.name}`,
       type: 'user_created',
       priority: 'high',
-      metadata: { 
+      metadata: {
         requestedBy: this.user.id,
         agentName: agentData.name,
         agentEmail: agentData.email
@@ -438,10 +438,10 @@ export class ManagerService {
 
     // Get team members
     const teamMembers = await this.getTeamMembers()
-    
+
     // Get leads for the team
     const assignedLeads = await this.getAssignedLeads()
-    
+
     // Calculate metrics
     const totalLeads = assignedLeads.length
     const qualifiedLeads = assignedLeads.filter(lead => lead.status === 'Qualified').length
@@ -498,7 +498,7 @@ export class ManagerService {
     }
 
     const assignedLeads = await this.getAssignedLeads()
-    
+
     // Sort by priority and status
     return assignedLeads.sort((a, b) => {
       // Priority order: Not Contacted > Attempted to Contact > Contacted > Qualified > Unqualified > Lost Lead

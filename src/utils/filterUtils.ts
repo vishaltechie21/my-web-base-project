@@ -1,8 +1,3 @@
-/**
- * Filter Utility Functions
- * Core logic for applying filters, building queries, and managing filter state
- */
-
 import { supabase } from '../../supabase/lib/supabase'
 import type { FilterCondition, FilterGroup, FilterResult, FilterValidationError } from '../types/filter'
 import type { Database } from '../../supabase/types/database.types'

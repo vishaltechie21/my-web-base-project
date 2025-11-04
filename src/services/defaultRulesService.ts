@@ -1,7 +1,7 @@
 import { supabase } from '../../supabase/lib/supabase';
 
 export class DefaultRulesService {
-  
+
   // Create default rules for an organization
   static async createDefaultRules(organizationId: string): Promise<void> {
     try {
@@ -12,13 +12,13 @@ export class DefaultRulesService {
           is_default: true
         },
         {
-          rule_name: 'Support Team', 
+          rule_name: 'Support Team',
           description: 'Default support team for customer inquiries',
           is_default: true
         },
         {
           rule_name: 'General Team',
-          description: 'Default team for general leads', 
+          description: 'Default team for general leads',
           is_default: true
         }
       ];

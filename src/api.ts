@@ -1,6 +1,3 @@
-// API Configuration
-// Change this to switch between localhost and production
-
 // For localhost development
 // const API_BASE_URL = 'http://localhost:3002';
 

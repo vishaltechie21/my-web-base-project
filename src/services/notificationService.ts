@@ -134,7 +134,7 @@ export class NotificationService {
   static async markAsSent(notificationId: number): Promise<void> {
     const { error } = await supabase
       .from('notification')
-      .update({ 
+      .update({
         delivery_status: 'sent',
         sent_at: new Date().toISOString()
       })

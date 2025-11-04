@@ -1,15 +1,15 @@
 import type { Json } from '../../supabase/types/database.types'
 
-export type TimelineEventType = 
-  | 'call' 
-  | 'email' 
-  | 'meeting' 
-  | 'status_change' 
-  | 'task' 
+export type TimelineEventType =
+  | 'call'
+  | 'email'
+  | 'meeting'
+  | 'status_change'
+  | 'task'
   | 'document'
   | 'assignment'
 
-export type TimelineEventSubtype = 
+export type TimelineEventSubtype =
   | 'inbound_call'
   | 'outbound_call'
   | 'email_sent'
@@ -24,7 +24,7 @@ export type TimelineEventSubtype =
   | 'lead_assigned'
   | 'lead_reassigned'
 
-export type TimelineEventOutcome = 
+export type TimelineEventOutcome =
   | 'interested'
   | 'not_interested'
   | 'callback_requested'
@@ -47,23 +47,23 @@ export interface TimelineEvent {
   metadata: Json | null
   event_date: string
   created_at: string
-  
+
   // Rich media support
   attachments?: FileAttachment[]
   recording_url?: string
   duration?: number // in seconds
-  
+
   // Notes attached to this event
   notes?: TimelineNote[]
-  
+
   // Status and outcomes
   outcome?: TimelineEventOutcome
   priority: 'low' | 'normal' | 'high' | 'urgent'
-  
+
   // Visibility control
   is_private: boolean
   visible_to_roles: string[]
-  
+
   // Agent information (populated from join)
   agent?: {
     id: string
@@ -93,7 +93,7 @@ export interface TimelineNote {
   created_at: string
   updated_at?: string
   is_private: boolean
-  
+
   // Author information (populated from join)
   author?: {
     id: string
