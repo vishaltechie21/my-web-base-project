@@ -7,7 +7,7 @@ interface Lead {
   EMail: string
   Phone: string
   Priority: string
-  [key: string]: any
+  [key: string]: unknown
 }
 
 // Duplicate lead types

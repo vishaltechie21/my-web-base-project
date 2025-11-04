@@ -8,6 +8,7 @@ import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '.
 import { useProfile } from '../../hooks/useProfile'
 type Lead = Database['public']['Tables']['leads']['Row']
 import { hashPassword } from '../../utils/hash'
+import { UserService } from '../../services/userService'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -160,29 +161,24 @@ export default function OrganizationDetails() {
     setAgentLeadCounts({})
   }
 
-  // Create Manager
+  // Create Manager - Using Backend API (secure password hashing on backend)
   const handleCreateManager = async (managerData: { name: string; email: string; password: string }) => {
     if (!organization) return
 
     try {
-      // Hash the password using a simple hash function
-      const hashedPassword = await hashPassword(managerData.password)
+      // Use backend API - password hashing happens on backend
+      const result = await UserService.createManager({
+        name: managerData.name,
+        email: managerData.email,
+        password: managerData.password,
+        organizationId: organization.id
+      })
 
-      const { data: insertedManager, error } = await supabase
-        .from('users')
-        .insert({
-          name: managerData.name,
-          email: managerData.email,
-          role: 'manager',
-          parent_id: organization.id,
-          organization_id: organization.id,
-          status: 'active',
-          password_hash: hashedPassword
-        })
-        .select()
-        .single()
+      if (!result.success || !result.manager) {
+        throw new Error(result.error || 'Failed to create manager')
+      }
 
-      if (error) throw error
+      const insertedManager = result.manager
 
       // Send notification for manager creation
       if (insertedManager && profile) {
@@ -208,10 +204,14 @@ export default function OrganizationDetails() {
       // Refresh managers list
       await fetchOrganizationDetails()
 
-      // Success message
+      // Success message (show temp password if auto-generated)
+      const successMessage = result.tempPassword
+        ? `Manager created successfully! Temporary password: ${result.tempPassword}`
+        : 'Manager has been created successfully.'
+
       await Swal.fire({
         title: 'Success!',
-        text: 'Manager has been created successfully.',
+        text: successMessage,
         icon: 'success',
         confirmButtonText: 'OK'
       })
@@ -226,15 +226,6 @@ export default function OrganizationDetails() {
         confirmButtonText: 'OK'
       })
     }
-  }
-
-  // Simple password hashing function
-  const hashPassword = async (password: string): Promise<string> => {
-    const encoder = new TextEncoder()
-    const data = encoder.encode(password)
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-    const hashArray = Array.from(new Uint8Array(hashBuffer))
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
   }
 
   // Handle Lead Assignment
@@ -356,27 +347,23 @@ export default function OrganizationDetails() {
     }
   }
 
-  // Create Agent
+  // Create Agent - Using Backend API (secure password hashing on backend)
   const handleCreateAgent = async (agentData: { name: string; email: string; password: string }) => {
-    if (!selectedManagerForAgent) return
+    if (!selectedManagerForAgent || !organization) return
 
     try {
-      // Hash the password using a simple hash function
-      const hashedPassword = await hashPassword(agentData.password)
+      // Use backend API - password hashing happens on backend
+      const result = await UserService.createAgent({
+        name: agentData.name,
+        email: agentData.email,
+        password: agentData.password,
+        managerId: selectedManagerForAgent.id,
+        organizationId: organization.id
+      })
 
-      const { error } = await supabase
-        .from('users')
-        .insert({
-          name: agentData.name,
-          email: agentData.email,
-          role: 'agent',
-          parent_id: selectedManagerForAgent.id,
-          organization_id: organization?.id,
-          status: 'active',
-          password_hash: hashedPassword
-        })
-
-      if (error) throw error
+      if (!result.success || !result.agent) {
+        throw new Error(result.error || 'Failed to create agent')
+      }
 
       // Refresh agents list if we're currently viewing agents
       if (showAgents && selectedManager) {
@@ -386,10 +373,14 @@ export default function OrganizationDetails() {
       // Refresh all organization agents to update counts
       await fetchOrganizationDetails()
 
-      // Success message
+      // Success message (show temp password if auto-generated)
+      const successMessage = result.tempPassword
+        ? `Agent created successfully! Temporary password: ${result.tempPassword}`
+        : 'Agent has been created successfully.'
+
       await Swal.fire({
         title: 'Success!',
-        text: 'Agent has been created successfully.',
+        text: successMessage,
         icon: 'success',
         confirmButtonText: 'OK'
       })
