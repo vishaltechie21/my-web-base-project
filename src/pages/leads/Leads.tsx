@@ -26,6 +26,8 @@ export default function Leads() {
   const [rows, setRows] = useState<LeadRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [totalDeals, setTotalDeals] = useState<number>(0)
+  const [totalLeadsCount, setTotalLeadsCount] = useState<number>(0)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [organizationFilter, setOrganizationFilter] = useState('all')
@@ -255,6 +257,135 @@ export default function Leads() {
 
     fetchAssignableUsers()
   }, [profile?.id, profile?.role])
+
+  // Fetch total deals count
+  useEffect(() => {
+    let isMounted = true
+    ;(async () => {
+      if (!canViewLeads || !profile) {
+        setTotalDeals(0)
+        return
+      }
+
+      try {
+        let query = supabase
+          .from('leads')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_deal', true)
+
+        // Check if we're viewing a specific agent's leads
+        if (agentId && profile.role === 'organization') {
+          query = query.eq('assigned_to', agentId)
+        } else {
+          // Apply role-based filtering for deal visibility
+          if (profile.role === 'organization') {
+            query = query.eq('organization_id', profile.id)
+          } else if (profile.role === 'manager') {
+            // Managers can only see deals assigned to their agents
+            const { data: managerAgents, error: agentsError } = await supabase
+              .from('users')
+              .select('id')
+              .eq('parent_id', profile.id)
+              .eq('role', 'agent')
+
+            if (agentsError) throw agentsError
+
+            const agentIds = managerAgents?.map(agent => agent.id) || []
+            if (agentIds.length > 0) {
+              query = query.in('assigned_to', agentIds)
+            } else {
+              // If manager has no agents, show no deals
+              query = query.eq('id', 'no-deals-for-manager')
+            }
+          } else if (profile.role === 'agent') {
+            // Agents can only see deals assigned to them
+            query = query.eq('assigned_to', profile.id)
+          }
+          // Administrators can see all deals (no additional filter)
+        }
+
+        const { count, error } = await query
+
+        if (!isMounted) return
+        if (error) {
+          console.error('Error fetching deals count:', error)
+          setTotalDeals(0)
+        } else {
+          setTotalDeals(count || 0)
+        }
+      } catch (error) {
+        console.error('Error fetching deals count:', error)
+        if (isMounted) {
+          setTotalDeals(0)
+        }
+      }
+    })()
+    return () => { isMounted = false }
+  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
+
+  // Fetch total leads count (including deals)
+  useEffect(() => {
+    let isMounted = true
+    ;(async () => {
+      if (!canViewLeads || !profile) {
+        setTotalLeadsCount(0)
+        return
+      }
+
+      try {
+        let query = supabase
+          .from('leads')
+          .select('id', { count: 'exact', head: true })
+
+        // Check if we're viewing a specific agent's leads
+        if (agentId && profile.role === 'organization') {
+          query = query.eq('assigned_to', agentId)
+        } else {
+          // Apply role-based filtering for lead visibility
+          if (profile.role === 'organization') {
+            query = query.eq('organization_id', profile.id)
+          } else if (profile.role === 'manager') {
+            // Managers can only see leads assigned to their agents
+            const { data: managerAgents, error: agentsError } = await supabase
+              .from('users')
+              .select('id')
+              .eq('parent_id', profile.id)
+              .eq('role', 'agent')
+
+            if (agentsError) throw agentsError
+
+            const agentIds = managerAgents?.map(agent => agent.id) || []
+            if (agentIds.length > 0) {
+              query = query.in('assigned_to', agentIds)
+            } else {
+              // If manager has no agents, show no leads
+              query = query.eq('id', 'no-leads-for-manager')
+            }
+          } else if (profile.role === 'agent') {
+            // Agents can only see leads assigned to them
+            query = query.eq('assigned_to', profile.id)
+          }
+          // Administrators can see all leads (no additional filter)
+        }
+
+        const { count, error } = await query
+
+        if (!isMounted) return
+        if (error) {
+          console.error('Error fetching total leads count:', error)
+          setTotalLeadsCount(0)
+        } else {
+          setTotalLeadsCount(count || 0)
+        }
+      } catch (error) {
+        console.error('Error fetching total leads count:', error)
+        if (isMounted) {
+          setTotalLeadsCount(0)
+        }
+      }
+    })()
+    return () => { isMounted = false }
+  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
 
   // Load saved filters from session storage
   useEffect(() => {
@@ -941,7 +1072,7 @@ export default function Leads() {
 
             {/* Stats Cards - Show for all roles except administrators */}
             {profile?.role !== 'administrator' && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-4 mb-6">
                 <div 
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -960,7 +1091,7 @@ export default function Leads() {
                           profile?.role === 'manager' ? 'Agent Leads' :
                             'My Leads'}
                       </p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.length}</p>
+                      <p className="text-xl font-bold text-neutral-900">{totalLeadsCount}</p>
                     </div>
                   </div>
                 </div>
@@ -1056,6 +1187,21 @@ export default function Leads() {
                     <div>
                       <p className="text-xs font-medium text-neutral-600">Junk Lead</p>
                       <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Junk Lead').length}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div 
+                  onClick={() => navigate('/deals')}
+                  className="bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 border hover:border-primary"
+                >
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-handshake text-success text-lg"></i>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-neutral-600">Total Deals</p>
+                      <p className="text-xl font-bold text-neutral-900">{totalDeals}</p>
                     </div>
                   </div>
                 </div>
