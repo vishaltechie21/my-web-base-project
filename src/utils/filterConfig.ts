@@ -1,8 +1,3 @@
-/**
- * Filter Configuration
- * Defines all available filter fields and their properties based on user roles
- */
-
 import type { FilterField, FilterPreset } from '../types/filter'
 import type { FilterOptions } from '../services/filterOptionsService'
 

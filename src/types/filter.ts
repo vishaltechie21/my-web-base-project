@@ -1,11 +1,6 @@
-/**
- * Advanced Filtering System Types
- * Defines all interfaces and types for the advanced filtering functionality
- */
-
 export type FilterFieldType = 'text' | 'date' | 'number' | 'select' | 'user' | 'boolean'
 
-export type FilterOperator = 
+export type FilterOperator =
   | 'is' | 'isn\'t' | 'contains' | 'doesn\'t contain' | 'starts with' | 'ends with'
   | 'is before' | 'is after' | 'is between' | 'is today' | 'is yesterday'
   | 'is this week' | 'is last week' | 'is this month' | 'is last month'

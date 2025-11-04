@@ -1,18 +1,15 @@
 import { supabase } from '../../supabase/lib/supabase'
-import type { 
-  CreateTaskData, 
-  TaskWithDetails, 
-  TaskStatus, 
-  TaskType, 
+import type {
+  CreateTaskData,
+  TaskWithDetails,
+  TaskStatus,
+  TaskType,
   TaskMetadata,
-  CreateTimelineEventData 
+  CreateTimelineEventData
 } from '../types/timeline'
 import type { Json } from '../../supabase/types/database.types'
 
 export class TaskService {
-  /**
-   * Create a new task for a lead
-   */
   static async createTask(taskData: CreateTaskData): Promise<string> {
     try {
       // Prepare task metadata
@@ -64,7 +61,7 @@ export class TaskService {
    * Get tasks for a specific lead filtered by status
    */
   static async getTasksForLead(
-    leadId: string, 
+    leadId: string,
     status?: TaskStatus,
     taskType?: TaskType
   ): Promise<TaskWithDetails[]> {
@@ -93,14 +90,14 @@ export class TaskService {
 
       // Filter by task status if specified
       if (status) {
-        filteredTasks = filteredTasks.filter(task => 
+        filteredTasks = filteredTasks.filter(task =>
           task.metadata?.task_status === status
         )
       }
 
       // Filter by task type if specified
       if (taskType) {
-        filteredTasks = filteredTasks.filter(task => 
+        filteredTasks = filteredTasks.filter(task =>
           task.metadata?.task_type === taskType
         )
       }
@@ -155,7 +152,7 @@ export class TaskService {
             .select('id')
             .eq('parent_id', userId)
             .eq('role', 'agent')
-          
+
           const agentIds = teamMembers?.map(agent => agent.id) || []
           if (agentIds.length > 0) {
             query = query.in('agent_id', agentIds)
@@ -184,14 +181,14 @@ export class TaskService {
 
       // Filter by task status if specified
       if (status) {
-        filteredTasks = filteredTasks.filter(task => 
+        filteredTasks = filteredTasks.filter(task =>
           task.metadata?.task_status === status
         )
       }
 
       // Filter by task type if specified
       if (taskType) {
-        filteredTasks = filteredTasks.filter(task => 
+        filteredTasks = filteredTasks.filter(task =>
           task.metadata?.task_type === taskType
         )
       }
@@ -298,11 +295,11 @@ export class TaskService {
       }
 
       const counts = { open: 0, closed: 0 }
-      
+
       data?.forEach(task => {
         // Skip completion events to avoid double counting
         if (task.event_subtype === 'task_completed') return
-        
+
         const status = task.metadata?.task_status
         if (status === 'open') counts.open++
         else if (status === 'closed') counts.closed++
@@ -322,7 +319,7 @@ export class TaskService {
     try {
       const { error } = await supabase
         .from('timeline_events')
-        .update({ 
+        .update({
           metadata: { deleted: true, deleted_at: new Date().toISOString() },
           updated_at: new Date().toISOString()
         })

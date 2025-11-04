@@ -17,5 +17,3 @@ export async function verifyPassword(plain: string, hashedPassword: string): Pro
   const hashedAttempt = await hashPassword(plain)
   return hashedAttempt === hashedPassword
 }
-
-

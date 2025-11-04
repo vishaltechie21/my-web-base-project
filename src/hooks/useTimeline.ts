@@ -21,10 +21,10 @@ export function useTimeline(leadId: string): UseTimelineResult {
 
   const fetchEvents = useCallback(async () => {
     if (!leadId) return;
-    
+
     setLoading(true);
     setError(null);
-    
+
     try {
       const timelineEvents = await timelineService.getLeadTimelineEvents(leadId);
       setEvents(timelineEvents);

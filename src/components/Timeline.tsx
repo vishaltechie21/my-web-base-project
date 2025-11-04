@@ -33,17 +33,6 @@ export function Timeline({ leadId }: TimelineProps) {
     }
   };
 
-  const handleAddNote = async (eventId: string, content: string) => {
-    try {
-      await addNote({
-        event_id: eventId,
-        content,
-        is_private: false
-      });
-    } catch (error) {
-      console.error('Failed to add note:', error);
-    }
-  };
 
   if (loading) {
     return (
@@ -90,7 +79,7 @@ export function Timeline({ leadId }: TimelineProps) {
                 required
               />
             </div>
-            
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -112,7 +101,7 @@ export function Timeline({ leadId }: TimelineProps) {
                   <option value="assignment">Assignment</option>
                 </select>
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Event Subtype
@@ -191,18 +180,17 @@ export function Timeline({ leadId }: TimelineProps) {
                   <div>{event.event_date ? new Date(event.event_date).toLocaleDateString() : 'No date'}</div>
                 </div>
               </div>
-              
+
               {event.description && (
                 <p className="text-gray-700 mb-3">{event.description}</p>
               )}
-              
+
               {event.outcome && (
                 <div className="mb-3">
-                  <span className={`px-2 py-1 rounded text-xs font-medium ${
-                    event.outcome === 'successful' ? 'bg-success text-white' :
-                    event.outcome === 'unsuccessful' ? 'bg-error text-white' :
-                    'bg-warning text-white'
-                  }`}>
+                  <span className={`px-2 py-1 rounded text-xs font-medium ${event.outcome === 'successful' ? 'bg-success text-white' :
+                      event.outcome === 'unsuccessful' ? 'bg-error text-white' :
+                        'bg-warning text-white'
+                    }`}>
                     {event.outcome}
                   </span>
                 </div>

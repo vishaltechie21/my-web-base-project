@@ -21,14 +21,14 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
   // Load features when user changes
   useEffect(() => {
     let mounted = true
-    
+
     async function loadFeatures() {
       if (!user) {
         setFeatures([])
         setFeaturesLoading(false)
         return
       }
-      
+
       setFeaturesLoading(true)
       try {
         const userFeatures = await getUserFeatures(user)
@@ -46,9 +46,9 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
         }
       }
     }
-    
+
     loadFeatures()
-    
+
     return () => {
       mounted = false
     }
@@ -79,4 +79,3 @@ export function useFeatures() {
   }
   return context
 }
-

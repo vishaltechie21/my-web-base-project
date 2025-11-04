@@ -113,7 +113,7 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
         Preview Data ({data.length} records)
       </h3>
       <div className="overflow-x-auto border border-neutral-200 rounded-lg">
-  <table className="min-w-max divide-y divide-neutral-200 table-auto">
+        <table className="min-w-max divide-y divide-neutral-200 table-auto">
           <thead className="bg-neutral-50">
             <tr>
               <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky left-0 bg-neutral-50 z-20 w-48">
@@ -139,7 +139,7 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
             {displayData.map((lead, index) => {
               const errorInfo = duplicateErrors?.get(index)
               const hasError = errorInfo && (errorInfo.phoneDuplicate || errorInfo.emailDuplicate)
-              
+
               return (
                 <tr key={index} className={`hover:bg-neutral-50 ${hasError ? 'bg-error-light/10' : ''}`}>
                   <td className="px-4 py-3 text-sm text-theme-primary sticky left-0 bg-white z-10 w-48">
@@ -166,14 +166,13 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
                     </div>
                   </td>
                   <td className="px-4 py-3 text-sm">
-                    <span 
-                      className={`px-2 py-1 text-xs rounded-full ${
-                        lead.Priority === 'High' 
-                          ? 'bg-error-light text-error-dark' 
-                          : lead.Priority === 'Urgent' 
-                          ? 'bg-warning-light text-warning-dark' 
-                          : 'bg-primary-100 text-primary-dark'
-                      }`}
+                    <span
+                      className={`px-2 py-1 text-xs rounded-full ${lead.Priority === 'High'
+                          ? 'bg-error-light text-error-dark'
+                          : lead.Priority === 'Urgent'
+                            ? 'bg-warning-light text-warning-dark'
+                            : 'bg-primary-100 text-primary-dark'
+                        }`}
                     >
                       {lead.Priority}
                     </span>
