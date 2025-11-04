@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
-import { hashPassword, generateTempPassword } from '../../utils/hash'
 import type { Database } from '../../../supabase/types/database.types'
 import type { OrganizationPermission, CRMFeature } from '../../types/user'
 import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
-import { sendUserCreationNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
+import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
+import { UserService } from '../../services/userService'
 import { FaUserShield } from 'react-icons/fa'
 
 type OrganizationForm = {
@@ -133,9 +132,6 @@ export default function AddOrganization() {
     setResponseMsg({ type: 'info', text: 'Creating organization…' })
     try {
       setCreatedSummary(null)
-      // Direct DB inserts to public.users without auth users
-      // 1) Insert Organization with pre-generated UUID and set organization_id to itself
-      const organizationId = crypto.randomUUID()
       // Get actor ID from custom session
       const savedSession = localStorage.getItem('user_session')
       let actorId = null
@@ -149,72 +145,65 @@ export default function AddOrganization() {
           console.error('Error parsing session:', e)
         }
       }
-      const { error: saErr } = await supabase
-        .from('users')
-        .insert({
-          id: organizationId,
-          name: organization.name,
-          email: organization.email,
-          role: 'organization',
-          parent_id: actorId,
-          organization_id: organizationId,
-          status: 'active',
-          permissions: organization.permissions,
-          features: organization.features,
-        })
-      if (saErr) throw new Error(saErr.message)
-      // update organization with password hash
-      {
-        const orgPlain = organization.password || generateTempPassword()
-        const orgHash = await hashPassword(orgPlain)
-        await supabase.from('users').update({ password_hash: orgHash }).eq('id', organizationId)
+      // Create organization using backend API (secure password hashing on backend)
+      const orgResult = await UserService.createOrganization({
+        name: organization.name,
+        email: organization.email,
+        password: organization.password,
+        permissions: organization.permissions,
+        features: organization.features
+      })
+
+      if (!orgResult.success || !orgResult.organization) {
+        throw new Error(orgResult.error || 'Failed to create organization')
       }
 
-      // Send welcome email to the new organization
-      try {
-        await sendOrganizationWelcomeNotification({
-          organizationId: organizationId,
-          organizationName: organization.name,
-          organizationEmail: organization.email,
-          createdByUserId: actorId || '',
-          createdByUserName: actorName || 'Administrator'
-        })
-      } catch (notificationError) {
-        console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
-        // Don't throw - organization creation was successful
-      }
+      const organizationId = orgResult.organization.id
 
-      // Initialize default assignment rules for the new organization
-      try {
-        await DefaultRulesService.initializeDefaultRules(organizationId)
-        console.log(`✅ Default rules initialized for organization: ${organization.name}`)
-      } catch (rulesError) {
-        console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
-        // Don't throw - organization creation was successful
-      }
+      // Send welcome email and initialize rules asynchronously in background (non-blocking)
+      Promise.resolve().then(async () => {
+        // Send welcome email to the new organization
+        try {
+          await sendOrganizationWelcomeNotification({
+            organizationId: organizationId,
+            organizationName: organization.name,
+            organizationEmail: organization.email,
+            createdByUserId: actorId || '',
+            createdByUserName: actorName || 'Administrator'
+          })
+        } catch (notificationError) {
+          console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
+          // Don't throw - organization creation was successful
+        }
+
+        // Initialize default assignment rules for the new organization
+        try {
+          await DefaultRulesService.initializeDefaultRules(organizationId)
+          console.log(`✅ Default rules initialized for organization: ${organization.name}`)
+        } catch (rulesError) {
+          console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
+          // Don't throw - organization creation was successful
+        }
+      }).catch((error) => {
+        console.error('Error in background organization setup:', error)
+      })
 
       // 2) Create managers
       const createdManagers: Array<{ email: string; usersCreated: number }> = []
       for (const s of managers) {
-        const subId = crypto.randomUUID()
-        const { error: subErr } = await supabase
-          .from('users')
-          .insert({
-            id: subId,
-            name: s.name,
-            email: s.email,
-            role: 'manager',
-            parent_id: organizationId,
-            organization_id: organizationId,
-            status: 'active',
-          })
-        if (subErr) throw new Error(subErr.message ?? 'Failed to create manager')
-        // update manager with password hash
-        {
-          const subPlain = s.password || generateTempPassword()
-          const subHash = await hashPassword(subPlain)
-          await supabase.from('users').update({ password_hash: subHash }).eq('id', subId)
+        // Create manager using backend API (secure password hashing on backend)
+        const managerResult = await UserService.createManager({
+          name: s.name,
+          email: s.email,
+          password: s.password,
+          organizationId
+        })
+
+        if (!managerResult.success || !managerResult.manager) {
+          throw new Error(managerResult.error || 'Failed to create manager')
         }
+
+        const subId = managerResult.manager.id
 
         // 3) Create users under manager (only from plannedUsers with complete information)
         let usersCreated = 0
@@ -227,21 +216,18 @@ export default function AddOrganization() {
               continue
             }
             
-            const { error: userErr } = await supabase.from('users').insert({
-              id: crypto.randomUUID(),
+            // Create agent using backend API (secure password hashing on backend)
+            const agentPassword = u.password && u.password.trim().length >= 6 ? u.password : undefined
+            const agentResult = await UserService.createAgent({
               name: u.name,
               email: u.email,
-              role: 'agent',
-              parent_id: subId,
-              organization_id: organizationId,
-              status: 'active',
+              password: agentPassword,
+              managerId: subId,
+              organizationId
             })
-            if (userErr) throw new Error(userErr.message)
-            // update user with password hash
-            {
-              const plain = u.password && u.password.trim().length >= 6 ? u.password : generateTempPassword()
-              const hash = await hashPassword(plain)
-              await supabase.from('users').update({ password_hash: hash }).eq('email', u.email)
+
+            if (!agentResult.success || !agentResult.agent) {
+              throw new Error(agentResult.error || 'Failed to create agent')
             }
             usersCreated++
           }
@@ -252,14 +238,18 @@ export default function AddOrganization() {
       setCreatedSummary({ organizationId, managers: createdManagers })
       setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
       
-      // Redirect to organizations page after a brief delay to show success message
-      setTimeout(() => {
-        navigate('/organizations')
-      }, 1500)
+      // Reset submitting state immediately for instant feedback
+      setSubmitting(false)
       
+      // Reset form state
       setStep(1)
       setOrganization({ name: '', email: '', password: '', permissions: [], features: [] })
       setManagers([])
+      
+      // Redirect to organizations page after a brief delay to show success message
+      setTimeout(() => {
+        navigate('/organizations')
+      }, 1000)
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Something went wrong.'
       setResponseMsg({ type: 'error', text: msg })
@@ -422,7 +412,7 @@ export default function AddOrganization() {
               <button
                 onClick={() => setStep(2)}
                 disabled={!canContinueFromStep1()}
-                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
                 Continue to Features
@@ -464,7 +454,7 @@ export default function AddOrganization() {
                             }))
                           }
                         }}
-                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
                       />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -502,7 +492,7 @@ export default function AddOrganization() {
               <button
                 onClick={() => setStep(3)}
                 disabled={!canContinueFromStep2()}
-                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
                 Continue to Permissions
@@ -544,7 +534,7 @@ export default function AddOrganization() {
                             }))
                           }
                         }}
-                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
                       />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -579,7 +569,7 @@ export default function AddOrganization() {
               <button
                 onClick={() => setStep(4)}
                 disabled={!canContinueFromStep3()}
-                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
                 Continue to Team Structure
@@ -619,7 +609,7 @@ export default function AddOrganization() {
                   <p className="text-neutral-500 mb-4">Add Managers to create your team structure</p>
                   <button
                     onClick={addManagerRow}
-                    className="px-6 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-colors duration-200"
+                    className="px-6 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
                   >
                     <i className="fas fa-plus mr-2"></i>
                     Add First Manager
@@ -641,7 +631,7 @@ export default function AddOrganization() {
                     </div>
                     <button
                       onClick={() => removeManagerRow(s.id)}
-                      className="px-3 py-2 bg-error text-white text-sm font-semibold rounded-lg hover:bg-error-dark transition-colors duration-200"
+                      className="px-3 py-2 bg-error text-white text-sm font-semibold rounded-lg hover:bg-error-dark transition-colors duration-200 cursor-pointer"
                     >
                       <i className="fas fa-trash"></i>
                     </button>
@@ -724,7 +714,7 @@ export default function AddOrganization() {
                 <button
                   onClick={() => setStep(5)}
                   disabled={!canContinueFromStep4()}
-                  className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
                 >
                   <i className="fas fa-arrow-right mr-2"></i>
                   Review & Create
@@ -862,7 +852,7 @@ export default function AddOrganization() {
               <button
                 onClick={handleSubmit}
                 disabled={submitting || actorRole !== 'administrator'}
-                className="px-8 py-3 bg-gradient-success text-white font-semibold rounded-xl hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                className="px-8 py-3 bg-gradient-success text-white font-semibold rounded-xl hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 {submitting ? (
                   <>
@@ -1000,7 +990,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                 </div>
                 <button
                   type="button"
-                  className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200"
+                  className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200 cursor-pointer"
                   onClick={() => removeRow(u.id)}
                 >
                   <i className="fas fa-trash"></i>

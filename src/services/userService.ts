@@ -1,0 +1,151 @@
+import { API_BASE_URL } from '../api';
+
+interface CreateOrganizationRequest {
+  name: string;
+  email: string;
+  password?: string;
+  permissions?: string[];
+  features?: string[];
+}
+
+interface CreateManagerRequest {
+  name: string;
+  email: string;
+  password?: string;
+  organizationId: string;
+}
+
+interface CreateAgentRequest {
+  name: string;
+  email: string;
+  password?: string;
+  managerId: string;
+  organizationId: string;
+}
+
+interface UserCreationResponse {
+  success: boolean;
+  organization?: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    status: string;
+  };
+  manager?: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    status: string;
+  };
+  agent?: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    status: string;
+  };
+  tempPassword?: string;
+  message?: string;
+  error?: string;
+}
+
+export class UserService {
+  /**
+   * Get auth headers with user session
+   */
+  private static getAuthHeaders(): HeadersInit {
+    const savedSession = localStorage.getItem('user_session');
+    let userId = '';
+    let userRole = '';
+
+    if (savedSession) {
+      try {
+        const session = JSON.parse(savedSession);
+        userId = session.user_id || '';
+        userRole = session.role || '';
+      } catch (e) {
+        console.error('Error parsing session:', e);
+      }
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'X-User-Id': userId,
+      'X-User-Role': userRole,
+    };
+  }
+
+  /**
+   * Create a new organization via backend API
+   */
+  static async createOrganization(data: CreateOrganizationRequest): Promise<UserCreationResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/organizations`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
+
+      const result: UserCreationResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to create organization: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error creating organization:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a new manager via backend API
+   */
+  static async createManager(data: CreateManagerRequest): Promise<UserCreationResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/managers`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
+
+      const result: UserCreationResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to create manager: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error creating manager:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a new agent via backend API
+   */
+  static async createAgent(data: CreateAgentRequest): Promise<UserCreationResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/agents`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
+
+      const result: UserCreationResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to create agent: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error creating agent:', error);
+      throw error;
+    }
+  }
+}

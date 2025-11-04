@@ -64,7 +64,10 @@ export default function Login() {
       setError(error)
       return
     }
-    navigate('/dashboard', { replace: true })
+    // Small delay to ensure session event is dispatched and processed before navigation
+    setTimeout(() => {
+      navigate('/dashboard', { replace: true })
+    }, 100)
   }
 
   return (
