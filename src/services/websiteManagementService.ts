@@ -47,7 +47,7 @@ export class WebsiteManagementService {
       // URL-encode the token to handle spaces and special characters
       const encodedToken = encodeURIComponent(organizationToken);
       const response = await fetch(`${this.BASE_URL}/websites/${encodedToken}`);
-      
+
       if (!response.ok) {
         throw new Error(`Failed to fetch websites: ${response.statusText}`);
       }

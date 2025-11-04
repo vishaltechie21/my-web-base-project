@@ -9,71 +9,71 @@ export function useProfile() {
 
   useEffect(() => {
     let mounted = true
-    ;(async () => {
-      try {
-        setLoading(true)
-        
-        // Get user ID from unified session
-        const savedSession = localStorage.getItem('user_session')
-        let userId: string | null = null
-        
-        if (savedSession) {
-          try {
-            const parsed = JSON.parse(savedSession)
-            userId = parsed.user_id
-          } catch (e) {
-            console.error('Error parsing session:', e)
-            localStorage.removeItem('user_session')
+      ; (async () => {
+        try {
+          setLoading(true)
+
+          // Get user ID from unified session
+          const savedSession = localStorage.getItem('user_session')
+          let userId: string | null = null
+
+          if (savedSession) {
+            try {
+              const parsed = JSON.parse(savedSession)
+              userId = parsed.user_id
+            } catch (e) {
+              console.error('Error parsing session:', e)
+              localStorage.removeItem('user_session')
+            }
           }
-        }
 
-        if (!userId) {
-          setData(null)
-          setLoading(false)
-          return
-        }
+          if (!userId) {
+            setData(null)
+            setLoading(false)
+            return
+          }
 
-        // Get user profile from database
-        const { data: rows, error: qErr } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', userId)
-          .limit(1)
-        
-        if (qErr) {
-          console.error('Database error:', qErr)
-          throw qErr
-        }
-        
-        const profile = (rows?.[0] as unknown as CrmUserProfile) ?? null
-        
-        // If user doesn't have organization_token but has organization_id, fetch it from organization
-        if (profile && !profile.organization_token && profile.organization_id) {
-          console.log('🔍 User has no organization_token, fetching from organization...');
-          const { data: orgData, error: orgErr } = await supabase
+          // Get user profile from database
+          const { data: rows, error: qErr } = await supabase
             .from('users')
-            .select('organization_token')
-            .eq('id', profile.organization_id)
-            .eq('role', 'organization')
-            .single();
-          
-          if (!orgErr && orgData?.organization_token) {
-            console.log('✅ Found organization token:', orgData.organization_token);
-            profile.organization_token_inherited = orgData.organization_token;
-          } else {
-            console.log('❌ Could not fetch organization token:', orgErr);
+            .select('*')
+            .eq('id', userId)
+            .limit(1)
+
+          if (qErr) {
+            console.error('Database error:', qErr)
+            throw qErr
           }
+
+          const profile = (rows?.[0] as unknown as CrmUserProfile) ?? null
+
+          // If user doesn't have organization_token but has organization_id, fetch it from organization
+          if (profile && !profile.organization_token && profile.organization_id) {
+            console.log('🔍 User has no organization_token, fetching from organization...');
+            const { data: orgData, error: orgErr } = await supabase
+              .from('users')
+              .select('organization_token')
+              .eq('id', profile.organization_id)
+              .eq('role', 'organization')
+              .single();
+
+            if (!orgErr && orgData?.organization_token) {
+              console.log('✅ Found organization token:', orgData.organization_token);
+              profile.organization_token_inherited = orgData.organization_token;
+            } else {
+              console.log('❌ Could not fetch organization token:', orgErr);
+            }
+          }
+
+          console.log('Current user profile:', profile) // Debug log
+          setData(profile)
+        } catch (e) {
+          console.error('Profile loading error:', e)
+          setError(e instanceof Error ? e.message : 'Failed to load profile')
+        } finally {
+          if (mounted) setLoading(false)
         }
-        
-        console.log('Current user profile:', profile) // Debug log
-        setData(profile)
-      } catch (e) {
-        console.error('Profile loading error:', e)
-        setError(e instanceof Error ? e.message : 'Failed to load profile')
-      } finally {
-        if (mounted) setLoading(false)
-      }
-    })()
+      })()
     return () => {
       mounted = false
     }

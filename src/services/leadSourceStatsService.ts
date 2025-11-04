@@ -78,7 +78,7 @@ export class LeadSourceStatsService {
   static debugLeadCategorization(organizationId?: string): void {
     console.log('🔍 DEBUG: Lead Source Categorization Analysis')
     console.log('==========================================')
-    
+
     // This would need to be called from the component to show actual data
     console.log('📊 Categories and their matching criteria:')
     console.log('• Website: ad_platform === "website"')
@@ -133,8 +133,8 @@ export class LeadSourceStatsService {
           category = 'Meta'
         } else if (source.includes('google') || source.includes('ads')) {
           category = 'Google'
-        } else if (source.includes('import') || source.includes('upload') || 
-                   source.includes('excel') || source.includes('csv')) {
+        } else if (source.includes('import') || source.includes('upload') ||
+          source.includes('excel') || source.includes('csv')) {
           category = 'Import Lead'
         } else {
           // Skip sources that don't match any category

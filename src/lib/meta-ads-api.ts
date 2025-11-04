@@ -1,6 +1,3 @@
-// Meta Ads API Integration Service
-// This service handles OAuth2 authentication and API calls to Meta Ads (Facebook & Instagram)
-
 export interface MetaAdsAccount {
   accountId: string;
   accountName: string;
@@ -76,7 +73,7 @@ class MetaAdsAPI {
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
     this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
-    
+
     // Check if required credentials are present
     if (!this.clientId || !this.clientSecret) {
       console.error('Meta Ads API credentials not configured');
@@ -225,7 +222,7 @@ class MetaAdsAPI {
       // Fetch leads from each form
       for (const form of leadForms) {
         console.log(`\n2️⃣ Fetching leads from form: ${form.name} (${form.id})`);
-        
+
         try {
           // Fetch leads from this specific form
           const formLeadsResponse = await fetch(
@@ -247,7 +244,7 @@ class MetaAdsAPI {
           for (const lead of formLeads) {
             const fieldData = lead.field_data || [];
             const fields: Record<string, string> = {};
-            
+
             fieldData.forEach((field: FacebookLeadField) => {
               if (field.values && field.values.length > 0) {
                 fields[field.name] = field.values[0];
@@ -300,7 +297,7 @@ class MetaAdsAPI {
   /**
    * Get lead forms for a specific account
    */
-  async getLeadForms(accessToken: string, accountId: string): Promise<Array<{id: string; name: string; status: string}>> {
+  async getLeadForms(accessToken: string, accountId: string): Promise<Array<{ id: string; name: string; status: string }>> {
     const response = await fetch(
       `https://graph.facebook.com/v18.0/${accountId}/leadgen_forms?fields=id,name,status&access_token=${accessToken}`
     );
@@ -330,15 +327,15 @@ class MetaAdsAPI {
   }>> {
     try {
       console.log(`🔍 Fetching active forms in campaigns for account: ${accountId}`);
-      
+
       // Step 1: Get all campaigns
       const campaigns = await this.getCampaigns(accessToken, accountId);
       console.log(`📊 Found ${campaigns.length} total campaigns`);
-      
+
       // Step 2: Filter for active campaigns
       const activeCampaigns = campaigns.filter(c => c.status === 'ACTIVE');
       console.log(`✅ Found ${activeCampaigns.length} active campaigns`);
-      
+
       const activeFormsInCampaigns: Array<{
         campaignId: string;
         campaignName: string;
@@ -349,37 +346,37 @@ class MetaAdsAPI {
         adsetId: string;
         adsetName: string;
       }> = [];
-      
+
       // Step 3: For each active campaign, get its adsets and find leadgen forms
       for (const campaign of activeCampaigns) {
         try {
           console.log(`🔍 Checking campaign: ${campaign.campaignName} (${campaign.campaignId})`);
-          
+
           // Get adsets for this campaign
           const adSetsResponse = await fetch(
             `https://graph.facebook.com/v18.0/${campaign.campaignId}/adsets?fields=id,name,leadgen_form_id&access_token=${accessToken}`
           );
-          
+
           if (adSetsResponse.ok) {
             const adSetsData = await adSetsResponse.json();
             const adsets = adSetsData.data || [];
-            
+
             console.log(`📋 Found ${adsets.length} adsets in campaign ${campaign.campaignName}`);
-            
+
             // Check each adset for leadgen forms
             for (const adset of adsets) {
               if (adset.leadgen_form_id) {
                 console.log(`🎯 Found leadgen form ${adset.leadgen_form_id} in adset ${adset.name}`);
-                
+
                 // Get form details
                 try {
                   const formResponse = await fetch(
                     `https://graph.facebook.com/v18.0/${adset.leadgen_form_id}?fields=id,name,status&access_token=${accessToken}`
                   );
-                  
+
                   if (formResponse.ok) {
                     const formData = await formResponse.json();
-                    
+
                     activeFormsInCampaigns.push({
                       campaignId: campaign.campaignId,
                       campaignName: campaign.campaignName,
@@ -390,7 +387,7 @@ class MetaAdsAPI {
                       adsetId: adset.id,
                       adsetName: adset.name
                     });
-                    
+
                     console.log(`✅ Added form: ${formData.name} (${adset.leadgen_form_id})`);
                   }
                 } catch (formError) {
@@ -403,10 +400,10 @@ class MetaAdsAPI {
           console.error(`❌ Error processing campaign ${campaign.campaignId}:`, campaignError);
         }
       }
-      
+
       console.log(`🎉 Found ${activeFormsInCampaigns.length} active forms in campaigns`);
       return activeFormsInCampaigns;
-      
+
     } catch (error) {
       console.error('❌ Error fetching active forms in campaigns:', error);
       return [];
@@ -417,8 +414,8 @@ class MetaAdsAPI {
    * Generate a random state parameter for OAuth2
    */
   private generateState(): string {
-    return Math.random().toString(36).substring(2, 15) + 
-           Math.random().toString(36).substring(2, 15);
+    return Math.random().toString(36).substring(2, 15) +
+      Math.random().toString(36).substring(2, 15);
   }
 }
 

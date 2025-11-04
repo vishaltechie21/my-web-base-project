@@ -28,15 +28,15 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
       try {
         setLoading(true)
         setError(null)
-        
+
         const response = await LeadSourceStatsService.getLeadSourceStats(organizationId)
         const categorizedStats = LeadSourceStatsService.categorizeLeadSources(response.stats)
-        
+
         // Debug: Show categorization details in console
         LeadSourceStatsService.debugLeadCategorization(organizationId)
         console.log('📊 Raw stats before categorization:', response.stats)
         console.log('📊 Categorized stats:', categorizedStats)
-        
+
         setStats(categorizedStats)
       } catch (err) {
         setError('Failed to fetch lead source statistics')
@@ -145,17 +145,16 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
       <div>
         <h2 className="text-2xl font-bold text-neutral-800">Lead Source Statistics</h2>
       </div>
-      
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {stats.map((stat) => (
           <div
             key={stat.source}
             onClick={() => handleCardClick(stat.source)}
-            className={`bg-theme-secondary rounded-lg p-6 border transition-all duration-200 cursor-pointer ${
-              activeFilter === stat.source 
-                ? 'border-primary shadow-lg ring-2 ring-primary-200' 
+            className={`bg-theme-secondary rounded-lg p-6 border transition-all duration-200 cursor-pointer ${activeFilter === stat.source
+                ? 'border-primary shadow-lg ring-2 ring-primary-200'
                 : 'border-neutral-200 hover:shadow-lg hover:border-primary-200'
-            }`}
+              }`}
           >
             <div className="flex items-center justify-between mb-4">
               <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${getSourceColor(stat.source)}`}>
@@ -166,10 +165,10 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
                 <div className="text-sm text-neutral-500">leads</div>
               </div>
             </div>
-            
+
             <div className="space-y-2">
               <h3 className="font-semibold text-neutral-800 text-lg">{stat.source}</h3>
-              
+
               {/* Show individual website sources for Website card */}
               {stat.source === 'Website' && stat.subSources && stat.subSources.length > 0 && (
                 <div className="space-y-1">

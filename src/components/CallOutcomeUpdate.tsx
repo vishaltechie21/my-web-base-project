@@ -20,7 +20,7 @@ export default function CallOutcomeUpdate({ call, onUpdate, onClose }: CallOutco
       setError(null);
 
       const success = await tataTeleAPI.updateCallOutcome(call.id, { outcome: outcome!, notes });
-      
+
       if (success) {
         onUpdate();
         onClose();
@@ -56,7 +56,7 @@ export default function CallOutcomeUpdate({ call, onUpdate, onClose }: CallOutco
             <i className="fas fa-times"></i>
           </button>
         </div>
-        
+
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">Call Outcome</label>
@@ -79,7 +79,7 @@ export default function CallOutcomeUpdate({ call, onUpdate, onClose }: CallOutco
               ))}
             </div>
           </div>
-          
+
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-1">Notes</label>
             <textarea
@@ -98,7 +98,7 @@ export default function CallOutcomeUpdate({ call, onUpdate, onClose }: CallOutco
             {error}
           </div>
         )}
-        
+
         <div className="flex justify-end space-x-3 mt-6">
           <button
             onClick={onClose}

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { WebsiteManagementService } from '../../services/websiteManagementService';
 import { supabase } from '../../../supabase/lib/supabase';
-import type { Database } from '../../../supabase/types/database.types';
 import { API_BASE_URL } from '../../api';
 
 interface AssignmentRule {
@@ -112,10 +111,10 @@ export default function WebsiteConfigModal({
         console.error('Database error:', error);
         throw error;
       }
-      
+
       console.log(`Loaded ${rulesData?.length || 0} rules for organization ${orgUser.id}`);
       console.log('Rules:', rulesData);
-      
+
       setRules(rulesData || []);
     } catch (err) {
       console.error('Error loading rules:', err);
@@ -279,7 +278,7 @@ export default function WebsiteConfigModal({
         for (const form of formFieldsResult.forms) {
           const formName = (form.name || form.id || '').toLowerCase();
           const formAction = (form.action || '').toLowerCase();
-          
+
           // Check for contact form patterns
           if (formName.includes('contact') || formAction.includes('contact')) {
             return 'Contact Us';
@@ -302,7 +301,7 @@ export default function WebsiteConfigModal({
           }
         }
       }
-      
+
       // Fallback: check URL pathname from the website URL
       try {
         const url = new URL(websiteUrl);
@@ -314,7 +313,7 @@ export default function WebsiteConfigModal({
       } catch {
         // Invalid URL, use default
       }
-      
+
       // Default subsource
       return 'Contact Us';
     };

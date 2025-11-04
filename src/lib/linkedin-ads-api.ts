@@ -1,6 +1,3 @@
-// LinkedIn Ads API Integration Service
-// This service handles OAuth2 authentication and API calls to LinkedIn Ads
-
 export interface LinkedInAdsAccount {
   accountId: string;
   accountName: string;
@@ -53,10 +50,10 @@ class LinkedInAdsAPI {
     // These should be environment variables in production
     // this.clientId = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID || '';
     // this.clientSecret = import.meta.env.VITE_LINKEDIN_ADS_CLIENT_SECRET || '';
-    this.clientId ="86natxejsim78s";
+    this.clientId = "86natxejsim78s";
     this.clientSecret = "WPL_AP1.7ptDw34jR2VN4GPl.VF7wlA==";
     this.redirectUri = `http://localhost:5173/integrations/linkedin-ads/callback`;
-    
+
     // Check if required credentials are present
     if (!this.clientId || !this.clientSecret) {
       console.error('LinkedIn Ads API credentials not configured');
@@ -90,10 +87,10 @@ class LinkedInAdsAPI {
     // Mock implementation for testing - LinkedIn token endpoint has CORS restrictions
     // In production, this should be handled by a backend server
     console.log('Mock: Exchanging code for tokens', { code: code.substring(0, 10) + '...' });
-    
+
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 1000));
-    
+
     // Return mock tokens
     return {
       access_token: `mock_linkedin_token_${Date.now()}`,
@@ -108,10 +105,10 @@ class LinkedInAdsAPI {
   async getAccounts(accessToken: string): Promise<LinkedInAdsAccount[]> {
     // Mock implementation for testing - LinkedIn API requires proper authentication
     console.log('Mock: Fetching LinkedIn ad accounts', { accessToken: accessToken.substring(0, 10) + '...' });
-    
+
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 500));
-    
+
     // Return mock accounts
     return [
       {
@@ -174,7 +171,7 @@ class LinkedInAdsAPI {
     // For now, return mock data since lead form submissions require
     // proper lead form setup in LinkedIn Campaign Manager
     // In production, you would query the leads endpoint
-    
+
     const mockLeads: LinkedInAdsLead[] = [
       {
         leadId: `li_lead_${Date.now()}_1`,
@@ -252,10 +249,9 @@ class LinkedInAdsAPI {
    * Generate a random state parameter for OAuth2
    */
   private generateState(): string {
-    return Math.random().toString(36).substring(2, 15) + 
-           Math.random().toString(36).substring(2, 15);
+    return Math.random().toString(36).substring(2, 15) +
+      Math.random().toString(36).substring(2, 15);
   }
 }
 
 export const linkedinAdsAPI = new LinkedInAdsAPI();
-

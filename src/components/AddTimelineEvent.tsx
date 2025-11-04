@@ -11,13 +11,13 @@ interface AddTimelineEventProps {
   className?: string
 }
 
-export default function AddTimelineEvent({ 
-  leadId, 
-  eventType, 
-  eventSubtype, 
-  onSave, 
-  onCancel, 
-  className = '' 
+export default function AddTimelineEvent({
+  leadId,
+  eventType,
+  eventSubtype,
+  onSave,
+  onCancel,
+  className: _className = ''
 }: AddTimelineEventProps) {
   const { data: profile } = useProfile()
   const [formData, setFormData] = useState<CreateTimelineEventData>({
@@ -75,11 +75,11 @@ export default function AddTimelineEvent({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
-    
+
     try {
       // Set default title if not provided
       const title = formData.title || getDefaultTitle(eventType, eventSubtype)
-      
+
       await onSave({
         ...formData,
         title,
@@ -106,7 +106,7 @@ export default function AddTimelineEvent({
     <div className="fixed inset-0 z-50 overflow-y-auto">
       {/* Background blur overlay */}
       <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm" onClick={onCancel}></div>
-      
+
       {/* Modal container */}
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative bg-white rounded-lg border border-gray-200 p-6 w-full max-w-md shadow-xl">
@@ -122,123 +122,123 @@ export default function AddTimelineEvent({
             </button>
           </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Title */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Title
-          </label>
-          <input
-            type="text"
-            value={formData.title}
-            onChange={(e) => handleInputChange('title', e.target.value)}
-            placeholder={getDefaultTitle(eventType, eventSubtype)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            required
-          />
-        </div>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Title */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Title
+              </label>
+              <input
+                type="text"
+                value={formData.title}
+                onChange={(e) => handleInputChange('title', e.target.value)}
+                placeholder={getDefaultTitle(eventType, eventSubtype)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                required
+              />
+            </div>
 
-        {/* Description */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Description
-          </label>
-          <textarea
-            value={formData.description}
-            onChange={(e) => handleInputChange('description', e.target.value)}
-            placeholder="Add details about this activity..."
-            rows={3}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
-        </div>
+            {/* Description */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Description
+              </label>
+              <textarea
+                value={formData.description}
+                onChange={(e) => handleInputChange('description', e.target.value)}
+                placeholder="Add details about this activity..."
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
 
-        {/* Duration (for calls and meetings) */}
-        {(eventType === 'call' || eventType === 'meeting') && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Duration (minutes)
-            </label>
-            <input
-              type="number"
-              value={formData.duration ? Math.floor(formData.duration / 60) : ''}
-              onChange={(e) => handleInputChange('duration', e.target.value ? parseInt(e.target.value) * 60 : undefined)}
-              placeholder="Enter duration in minutes"
-              min="0"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-          </div>
-        )}
+            {/* Duration (for calls and meetings) */}
+            {(eventType === 'call' || eventType === 'meeting') && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Duration (minutes)
+                </label>
+                <input
+                  type="number"
+                  value={formData.duration ? Math.floor(formData.duration / 60) : ''}
+                  onChange={(e) => handleInputChange('duration', e.target.value ? parseInt(e.target.value) * 60 : undefined)}
+                  placeholder="Enter duration in minutes"
+                  min="0"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+            )}
 
-        {/* Outcome */}
-        {outcomeOptions.length > 0 && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Outcome
-            </label>
-            <select
-              value={formData.outcome || ''}
-              onChange={(e) => handleInputChange('outcome', e.target.value || undefined)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="">Select outcome...</option>
-              {outcomeOptions.map((outcome) => (
-                <option key={outcome} value={outcome}>
-                  {outcome.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+            {/* Outcome */}
+            {outcomeOptions.length > 0 && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Outcome
+                </label>
+                <select
+                  value={formData.outcome || ''}
+                  onChange={(e) => handleInputChange('outcome', e.target.value || undefined)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">Select outcome...</option>
+                  {outcomeOptions.map((outcome) => (
+                    <option key={outcome} value={outcome}>
+                      {outcome.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-        {/* Priority */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Priority
-          </label>
-          <select
-            value={formData.priority}
-            onChange={(e) => handleInputChange('priority', e.target.value as 'low' | 'normal' | 'high' | 'urgent')}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          >
-            <option value="low">Low</option>
-            <option value="normal">Normal</option>
-            <option value="high">High</option>
-            <option value="urgent">Urgent</option>
-          </select>
-        </div>
+            {/* Priority */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Priority
+              </label>
+              <select
+                value={formData.priority}
+                onChange={(e) => handleInputChange('priority', e.target.value as 'low' | 'normal' | 'high' | 'urgent')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="low">Low</option>
+                <option value="normal">Normal</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
 
-        {/* Private Note */}
-        <div className="flex items-center">
-          <input
-            type="checkbox"
-            id="is_private"
-            checked={formData.is_private}
-            onChange={(e) => handleInputChange('is_private', e.target.checked)}
-            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-          />
-          <label htmlFor="is_private" className="ml-2 block text-sm text-gray-700">
-            Private note (only visible to you)
-          </label>
-        </div>
+            {/* Private Note */}
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="is_private"
+                checked={formData.is_private}
+                onChange={(e) => handleInputChange('is_private', e.target.checked)}
+                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+              />
+              <label htmlFor="is_private" className="ml-2 block text-sm text-gray-700">
+                Private note (only visible to you)
+              </label>
+            </div>
 
-        {/* Action Buttons */}
-        <div className="flex justify-end space-x-3 pt-4">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? 'Saving...' : 'Save Activity'}
-          </button>
-        </div>
-      </form>
+            {/* Action Buttons */}
+            <div className="flex justify-end space-x-3 pt-4">
+              <button
+                type="button"
+                onClick={onCancel}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSubmitting ? 'Saving...' : 'Save Activity'}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </div>

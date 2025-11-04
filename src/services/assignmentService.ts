@@ -14,37 +14,37 @@ interface AgentWithLoad {
 }
 
 export class AssignmentService {
-  
+
   // Main assignment method - supports multiple algorithms
   static async assignLeadToRule(
-    lead: Lead, 
-    organizationId: string, 
+    lead: Lead,
+    organizationId: string,
     ruleId?: string
   ): Promise<string | null> {
-    
+
     try {
       // Get assignment method from rule if ruleId is provided
       let assignmentMethod: AssignmentMethod = 'round_robin';
-      
+
       if (ruleId) {
         const { data: ruleData, error: ruleError } = await supabase
           .from('assignment_rules')
           .select('assignment_method')
           .eq('id', ruleId)
           .single();
-          
+
         if (ruleError) {
           console.error('Error getting rule assignment method:', ruleError);
         } else if (ruleData?.assignment_method) {
           assignmentMethod = ruleData.assignment_method as AssignmentMethod;
         }
       }
-      
+
       // Get available agents
-      const agents = ruleId 
+      const agents = ruleId
         ? await this.getRuleAgents(ruleId)
         : await this.getOrganizationAgents(organizationId);
-      
+
       if (!agents || agents.length === 0) {
         console.log('No agents available for assignment');
         return null;
@@ -76,10 +76,10 @@ export class AssignmentService {
         const randomIndex = Math.floor(Math.random() * agents.length);
         return agents[randomIndex].agent_id;
       }
-      
+
       // Sort agents by their current assignment_order to maintain consistent order
       const sortedAgents = [...agents].sort((a, b) => (a.assignment_order || 0) - (b.assignment_order || 0));
-      
+
       // Get the agent with the highest assignment_order (last assigned)
       const { data: lastAssignedAgent, error: orderError } = await supabase
         .from('assignment_rule_agents')
@@ -94,13 +94,13 @@ export class AssignmentService {
       }
 
       let nextAgentIndex = 0; // Default to first agent
-      
+
       if (lastAssignedAgent?.[0]) {
         // Find the index of the last assigned agent in our sorted list
-        const lastAgentIndex = sortedAgents.findIndex(agent => 
+        const lastAgentIndex = sortedAgents.findIndex(agent =>
           agent.agent_id === lastAssignedAgent[0].agent_id
         );
-        
+
         if (lastAgentIndex !== -1) {
           // Move to next agent in sequence
           nextAgentIndex = (lastAgentIndex + 1) % sortedAgents.length;
@@ -108,7 +108,7 @@ export class AssignmentService {
       }
 
       const selectedAgent = sortedAgents[nextAgentIndex];
-      
+
       if (!selectedAgent) {
         console.error('No agent found at calculated index');
         return null;
@@ -117,7 +117,7 @@ export class AssignmentService {
       // Update assignment_order for the selected agent to mark it as last assigned
       // We use a timestamp-based approach to avoid race conditions
       const newOrder = Date.now();
-      
+
       const { error: updateError } = await supabase
         .from('assignment_rule_agents')
         .update({ assignment_order: newOrder })
@@ -141,7 +141,7 @@ export class AssignmentService {
   private static async assignLoadBased(agents: AgentWithLoad[], ruleId?: string): Promise<string | null> {
     try {
       console.log('⚖️ Load-Based Assignment: Calculating agent loads...');
-      
+
       if (!agents || agents.length === 0) {
         console.log('No agents available for load-based assignment');
         return null;
@@ -178,7 +178,7 @@ export class AssignmentService {
       });
 
       const leastLoadedAgent = agentsWithLoads[0];
-      
+
       if (!leastLoadedAgent) {
         console.error('No agent found after load calculation');
         return null;
@@ -198,7 +198,7 @@ export class AssignmentService {
     try {
       console.log('⭐ Performance-Based Assignment: Not yet implemented');
       console.log('🔧 Fallback to Round Robin');
-      
+
       // TODO: Implement performance-based assignment
       // For now, fall back to Round Robin
       return await this.assignRoundRobin(agents, ruleId);

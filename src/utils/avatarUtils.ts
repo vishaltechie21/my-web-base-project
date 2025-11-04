@@ -1,4 +1,3 @@
-// Avatar generation utilities
 export interface AvatarConfig {
   size?: number
   fontSize?: number
@@ -9,7 +8,7 @@ export interface AvatarConfig {
 // Predefined color schemes for avatars
 const avatarColors = [
   'bg-error',
-  'bg-primary', 
+  'bg-primary',
   'bg-success',
   'bg-warning',
   'bg-primary',
@@ -29,14 +28,14 @@ const avatarColors = [
  */
 export function getInitials(name: string): string {
   if (!name || typeof name !== 'string') return 'U'
-  
+
   const words = name.trim().split(/\s+/)
   if (words.length === 0) return 'U'
-  
+
   if (words.length === 1) {
     return words[0].charAt(0).toUpperCase()
   }
-  
+
   return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase()
 }
 
@@ -47,12 +46,12 @@ export function getInitials(name: string): string {
  */
 export function getAvatarColor(name: string): string {
   if (!name || typeof name !== 'string') return avatarColors[0]
-  
+
   let hash = 0
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash)
   }
-  
+
   const index = Math.abs(hash) % avatarColors.length
   return avatarColors[index]
 }
@@ -72,7 +71,7 @@ export function generateAvatarConfig(name: string, config: AvatarConfig = {}): {
 } {
   const initials = getInitials(name)
   const backgroundColor = getAvatarColor(name)
-  
+
   return {
     initials,
     backgroundColor,
