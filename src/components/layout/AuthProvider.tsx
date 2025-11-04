@@ -69,6 +69,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setSession(validSession)
                 // Update localStorage with fresh data
                 localStorage.setItem('user_session', JSON.stringify(validSession))
+                // Dispatch custom event to notify components of session update
+                setTimeout(() => {
+                  window.dispatchEvent(new CustomEvent('sessionUpdated'))
+                }, 0)
               }
             }
           } catch (e) {
@@ -177,6 +181,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setSession(newSession)
           localStorage.setItem('user_session', JSON.stringify(newSession))
 
+          // Dispatch custom event to notify components of session update
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('sessionUpdated'))
+          }, 0)
+
           return { role: userData.role }
         } catch (err) {
           console.error('Login error:', err)
@@ -186,6 +195,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async signOut() {
         setSession(null)
         localStorage.removeItem('user_session')
+        // Dispatch custom event to notify components of session update
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('sessionUpdated'))
+        }, 0)
       },
     }
   }, [session, loading])
