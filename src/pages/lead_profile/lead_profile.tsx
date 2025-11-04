@@ -1057,7 +1057,10 @@ export default function LeadProfile() {
                             </div>
                             <div>
                                 <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-                                    {lead.is_deal ? 'Deal Profile' : 'Lead Profile'}
+                                    {(() => {
+                                        const name = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '');
+                                        return name.trim() || (lead.is_deal ? 'Deal Profile' : 'Lead Profile');
+                                    })()}
                                 </h1>
                                 <p className="text-neutral-600 text-lg">
                                     {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
