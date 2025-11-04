@@ -1925,9 +1925,20 @@ export default function LeadProfile() {
                     {/* Description - standalone container after Social Media & Communication */}
                     {(isEditing || lead.description) && (
                         <div className="bg-background-secondary rounded-lg shadow-lg border p-4 overflow-hidden max-w-full">
-                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                                <i className="fas fa-align-left mr-3 text-primary"></i>
-                                Description
+                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <i className="fas fa-align-left mr-3 text-primary"></i>
+                                    Description
+                                </div>
+                                {!isEditing && !editingFields.has('description') && (
+                                    <button
+                                        onClick={() => handleStartIndividualEdit('description')}
+                                        className="px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                                        title="Edit Description"
+                                    >
+                                        <i className="fas fa-edit text-sm"></i>
+                                    </button>
+                                )}
                             </h2>
                             {isEditing ? (
                                 <div>
@@ -1943,7 +1954,7 @@ export default function LeadProfile() {
                                     {editingFields.has('description') ? (
                                         <div className="relative">
                                             <textarea
-                                                value={individualFieldValues.description || lead.description || ''}
+                                                value={individualFieldValues.description !== undefined ? individualFieldValues.description : (lead.description || '')}
                                                 onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, description: e.target.value }))}
                                                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
                                                 placeholder="Enter additional notes or details about the lead..."
@@ -1952,14 +1963,14 @@ export default function LeadProfile() {
                                             <div className="absolute top-2 right-2 flex items-center gap-1.5">
                                                 <button
                                                     onClick={() => handleIndividualFieldSave('description')}
-                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white"
+                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm"
                                                     title="Save"
                                                 >
                                                     <i className="fas fa-check text-sm"></i>
                                                 </button>
                                                 <button
                                                     onClick={() => handleCancelIndividualEdit('description')}
-                                                    className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white"
+                                                    className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm"
                                                     title="Cancel"
                                                 >
                                                     <i className="fas fa-times text-sm"></i>
@@ -1967,17 +1978,10 @@ export default function LeadProfile() {
                                             </div>
                                         </div>
                                     ) : (
-                                        <div className="group relative overflow-hidden w-full">
+                                        <div className="relative overflow-hidden w-full">
                                             <p className="text-lg font-semibold text-neutral-900 whitespace-pre-wrap break-all max-w-full">
                                                 {lead.description || '-'}
                                             </p>
-                                            <button
-                                                onClick={() => handleStartIndividualEdit('description')}
-                                                className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 bg-white"
-                                                title="Edit"
-                                            >
-                                                <i className="fas fa-edit text-sm"></i>
-                                            </button>
                                         </div>
                                     )}
                                 </div>
