@@ -3,6 +3,8 @@ export type CrmRole = 'administrator' | 'organization' | 'manager' | 'agent'
 export type OrganizationPermission =
   | 'delete_managers'
   | 'delete_agents'
+  | 'add_managers'
+  | 'add_agents'
 
 export type CRMFeature =
   | 'leads'              // Lead Management Module
@@ -21,6 +23,7 @@ export interface CrmUserProfile {
   role: CrmRole
   permissions: OrganizationPermission[] | null
   features: CRMFeature[] | null
+  lead_statuses?: string[] | null
   parent_id: string | null
   organization_id: string | null
   organization_token: string | null
