@@ -393,7 +393,7 @@ export class MetaFormsService {
             .or(`form_name.eq.${formData.form_name},industry.eq.${formData.form_name}`)
             .is('assigned_to', null); // Only assign unassigned leads
 
-          let existingLeads = existingLeadsByName;
+          const existingLeads = existingLeadsByName;
           const leadsError = leadsErrorByName;
 
           if (leadsError) {
