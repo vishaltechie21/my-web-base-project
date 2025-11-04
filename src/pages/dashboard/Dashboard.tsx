@@ -1798,11 +1798,11 @@ function UserManagementSection({ user }: { user: CrmUserProfile | null }) {
       })
 
       if (success) {
-        alert('Agent request submitted successfully! Administrator approval required.')
+        alert('Agent created successfully! The agent can now access the system.')
         setFormData({ name: '', email: '' })
         setShowCreateForm(false)
       } else {
-        alert('Failed to create agent request. Please try again.')
+        alert('Failed to create agent. Please try again.')
       }
     } catch (error) {
       console.error('Error creating agent:', error)
@@ -1904,8 +1904,8 @@ function UserManagementSection({ user }: { user: CrmUserProfile | null }) {
         <div className="flex items-start space-x-2">
           <i className="fas fa-info-circle text-info mt-0.5"></i>
           <div className="text-sm text-info-dark">
-            <p className="font-medium">Administrator Approval Required</p>
-            <p className="text-xs mt-1">New agents require administrator approval before activation</p>
+            <p className="font-medium">Agent Creation</p>
+            <p className="text-xs mt-1">New agents will be created with active status and can access the system immediately</p>
           </div>
         </div>
       </div>

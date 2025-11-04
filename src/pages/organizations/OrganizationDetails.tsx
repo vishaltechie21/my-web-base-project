@@ -7,7 +7,7 @@ import type { Database } from '../../../supabase/types/database.types'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
 type Lead = Database['public']['Tables']['leads']['Row']
-import { hashPassword } from '../../utils/hash'
+
 import { UserService } from '../../services/userService'
 
 export default function OrganizationDetails() {
