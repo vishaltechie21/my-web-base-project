@@ -6,7 +6,7 @@ import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../../t
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { sendUserCreationNotification, sendUserApprovalNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
-import { hashPassword } from '../../utils/hash'
+
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
 import Swal from 'sweetalert2'
