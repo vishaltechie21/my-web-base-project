@@ -159,7 +159,7 @@ export async function notifyOrganizationLeadAssignment(assignmentData: LeadAssig
 export async function sendLeadAssignmentNotifications(assignmentData: LeadAssignmentData): Promise<void> {
   // Send notification to the assigned user
   await notifyLeadAssignment(assignmentData)
-  
+
   // Send notification to the organization (if different from assigned user)
   if (assignmentData.organizationId && assignmentData.organizationId !== assignmentData.assignedToUserId) {
     await notifyOrganizationLeadAssignment(assignmentData)

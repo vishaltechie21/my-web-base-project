@@ -1,12 +1,3 @@
-/**
- * Time formatting utilities for consistent display across the CRM
- */
-
-/**
- * Formats a timestamp to 12-hour format with date
- * @param timestamp - ISO timestamp string
- * @returns Formatted date and time string (e.g., "10/24/2025, 4:33 PM")
- */
 export const formatDateTime = (timestamp: string): string => {
   return new Date(timestamp).toLocaleString('en-US', {
     year: 'numeric',
@@ -70,6 +61,6 @@ export const getRelativeTime = (date: Date): string => {
   if (diffMins < 60) return `${diffMins}m ago`;
   if (diffHours < 24) return `${diffHours}h ago`;
   if (diffDays < 7) return `${diffDays}d ago`;
-  
+
   return formatDate(date.toISOString());
 };

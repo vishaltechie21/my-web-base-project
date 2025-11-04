@@ -1,10 +1,10 @@
 export type CrmRole = 'administrator' | 'organization' | 'manager' | 'agent'
 
-export type OrganizationPermission = 
+export type OrganizationPermission =
   | 'delete_managers'
   | 'delete_agents'
 
-export type CRMFeature = 
+export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
   | 'calling'            // Call Management Module
@@ -31,5 +31,3 @@ export interface CrmUserProfile {
   created_at: string
   updated_at: string
 }
-
-
