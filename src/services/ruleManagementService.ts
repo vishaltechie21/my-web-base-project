@@ -2,7 +2,7 @@ import { supabase } from '../../supabase/lib/supabase';
 import type { AssignmentMethod, AssignmentRule } from '../types/assignment';
 
 export class RuleManagementService {
-  
+
   // Get all rules for an organization
   static async getOrganizationRules(organizationId: string): Promise<AssignmentRule[]> {
     try {
@@ -36,8 +36,8 @@ export class RuleManagementService {
 
   // Create a new custom rule
   static async createCustomRule(
-    organizationId: string, 
-    ruleName: string, 
+    organizationId: string,
+    ruleName: string,
     description: string,
     agentIds: string[],
     assignmentMethod: AssignmentMethod = 'round_robin'
@@ -90,10 +90,10 @@ export class RuleManagementService {
 
   // Update rule details
   static async updateRule(
-    ruleId: string, 
-    updates: { 
-      rule_name?: string; 
-      description?: string; 
+    ruleId: string,
+    updates: {
+      rule_name?: string;
+      description?: string;
       is_active?: boolean;
       assignment_method?: AssignmentMethod;
     }
@@ -220,7 +220,7 @@ export class RuleManagementService {
     try {
       // Get all agents
       const allAgents = await this.getAvailableAgents(organizationId);
-      
+
       // Get agents already in this rule
       const { data: existingAgents } = await supabase
         .from('assignment_rule_agents')
@@ -228,7 +228,7 @@ export class RuleManagementService {
         .eq('rule_id', ruleId);
 
       const existingAgentIds = existingAgents?.map(a => a.agent_id) || [];
-      
+
       // Return agents not in this rule
       return allAgents.filter(agent => !existingAgentIds.includes(agent.id));
     } catch (error) {
@@ -268,7 +268,7 @@ export class RuleManagementService {
   }
 
   // Get available assignment algorithms
-  static getAvailableAlgorithms(): Array<{value: AssignmentMethod, label: string, description: string, implemented: boolean}> {
+  static getAvailableAlgorithms(): Array<{ value: AssignmentMethod, label: string, description: string, implemented: boolean }> {
     return [
       {
         value: 'round_robin',
@@ -339,7 +339,7 @@ export class RuleManagementService {
   static async getManagersWithAgentCounts(organizationId: string): Promise<any[]> {
     try {
       const managers = await this.getManagers(organizationId);
-      
+
       const managersWithCounts = await Promise.all(
         managers.map(async (manager) => {
           const agents = await this.getAgentsUnderManager(manager.id);
@@ -363,7 +363,7 @@ export class RuleManagementService {
     try {
       // Get all agents in the organization
       const allAgents = await this.getAvailableAgents(organizationId);
-      
+
       if (selectedManagers.length === 0) {
         return allAgents;
       }
@@ -372,9 +372,9 @@ export class RuleManagementService {
       const agentsUnderManagers = await Promise.all(
         selectedManagers.map(managerId => this.getAgentsUnderManager(managerId))
       );
-      
+
       const agentsUnderManagersIds = agentsUnderManagers.flat().map(agent => agent.id);
-      
+
       // Filter out agents that are under selected managers
       return allAgents.filter(agent => !agentsUnderManagersIds.includes(agent.id));
     } catch (error) {
@@ -394,13 +394,13 @@ export class RuleManagementService {
       const agentsUnderManagers = await Promise.all(
         selectedManagers.map(managerId => this.getAgentsUnderManager(managerId))
       );
-      
+
       const managerAgentIds = agentsUnderManagers.flat().map(agent => agent.id);
-      
+
       // Combine with individual agents and remove duplicates
       const allAgentIds = [...managerAgentIds, ...selectedIndividualAgents];
       const uniqueAgentIds = [...new Set(allAgentIds)];
-      
+
       return uniqueAgentIds;
     } catch (error) {
       console.error('Error in expandManagerSelections:', error);
@@ -458,7 +458,7 @@ export class RuleManagementService {
   static async getLeadsForManager(managerId: string): Promise<any[]> {
     try {
       const agentIds = await this.getManagerAgents(managerId);
-      
+
       if (agentIds.length === 0) {
         return [];
       }
@@ -484,7 +484,7 @@ export class RuleManagementService {
   static async canManagerSeeLead(managerId: string, leadId: string): Promise<boolean> {
     try {
       const agentIds = await this.getManagerAgents(managerId);
-      
+
       if (agentIds.length === 0) {
         return false;
       }
@@ -510,7 +510,7 @@ export class RuleManagementService {
   static async getManagerAgentPerformance(managerId: string): Promise<any> {
     try {
       const agentIds = await this.getManagerAgents(managerId);
-      
+
       if (agentIds.length === 0) {
         return {
           totalAgents: 0,

@@ -1,8 +1,3 @@
-/**
- * Service for fetching dynamic filter options from the database
- * This ensures filter options are always up-to-date with actual data
- */
-
 import { supabase } from '../../supabase/lib/supabase'
 
 export interface FilterOptions {
@@ -143,25 +138,25 @@ export class FilterOptionsService {
           // Administrators can see all users
           query = query.in('role', ['organization', 'manager', 'agent'])
           break
-          
+
         case 'organization':
           // Organizations can only see their own managers and agents
           query = query
             .in('role', ['manager', 'agent'])
             .eq('organization_id', userContext.organizationId)
           break
-          
+
         case 'manager':
           // Managers can only see their own agents
           query = query
             .eq('role', 'agent')
             .eq('parent_id', userContext.userId)
           break
-          
+
         case 'agent':
           // Agents shouldn't see any users for assignment (they can't assign leads)
           return []
-          
+
         default:
           return []
       }

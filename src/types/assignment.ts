@@ -1,9 +1,3 @@
-/**
- * Assignment System Types
- * Defines all interfaces and types for the assignment functionality
- */
-
-// Assignment algorithm types
 export type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based';
 
 // Assignment rule interface
