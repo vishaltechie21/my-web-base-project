@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
@@ -16,6 +16,8 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const notificationRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
 
   // Load notifications
   useEffect(() => {
@@ -23,6 +25,35 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       loadNotifications();
     }
   }, [user?.id]);
+
+  // Handle clicks outside the notification popup
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (!isOpen) return;
+
+      const target = event.target as Node;
+      
+      // Check if click is outside both the notification button and the popup
+      if (
+        notificationRef.current &&
+        popupRef.current &&
+        !notificationRef.current.contains(target) &&
+        !popupRef.current.contains(target)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    // Add event listener when popup is open
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    // Cleanup event listener
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen]);
 
   const loadNotifications = async () => {
     if (!user?.id) return;
@@ -148,7 +179,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
   };
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={`relative ${className}`} ref={notificationRef}>
       {/* Notification Bell Icon - Enhanced */}
       <button
         onClick={() => setIsOpen(!isOpen)}
@@ -174,7 +205,11 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
             onClick={() => setIsOpen(false)}
           />
 
-          <div className="fixed right-4 top-20 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden">
+          <div 
+            ref={popupRef}
+            className="fixed right-4 top-20 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
             {/* Header - Dashboard style */}
             <div className="bg-gradient-to-r from-primary to-primary-dark p-4">
               <div className="flex items-center justify-between">
