@@ -69,7 +69,7 @@ export class TaskService {
     taskType?: TaskType
   ): Promise<TaskWithDetails[]> {
     try {
-      let query = supabase
+      const query = supabase
         .from('timeline_events')
         .select(`
           *,
@@ -148,7 +148,7 @@ export class TaskService {
             query = query.eq('organization_id', organizationId)
           }
           break
-        case 'manager':
+        case 'manager': {
           // Get tasks created by agents under this manager
           const { data: teamMembers } = await supabase
             .from('users')
@@ -164,6 +164,7 @@ export class TaskService {
             return []
           }
           break
+        }
         case 'agent':
           query = query.eq('agent_id', userId)
           break

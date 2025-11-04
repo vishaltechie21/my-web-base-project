@@ -79,7 +79,7 @@ export default function CompletedCalls() {
       return { ...prev, searchTerm: debouncedSearchTerm };
     });
     setCurrentPage(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [debouncedSearchTerm]);
   
   const [callLimit, setCallLimit] = useState(5);

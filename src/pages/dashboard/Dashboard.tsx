@@ -1,7 +1,7 @@
 import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
-import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardData, DashboardTask, PipelineStage } from '../../services/dashboardService'
+import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
 import type { Database } from '../../../supabase/types/database.types'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
@@ -231,7 +231,7 @@ export default function Dashboard() {
     )
   }
 
-  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers, systemAnalytics, systemActivity, leadActivities, pipelineAnalytics } = dashboardData
+  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers} = dashboardData
 
   return (
     <div className="mx-auto w-full max-w-7xl">

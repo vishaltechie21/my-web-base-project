@@ -49,7 +49,6 @@ const io = new SocketIOServer(server, {
 
 // Global monitoring variables
 let errorCount = 0;
-let leadProcessedCount = 0;
 
 // Middleware
 app.use(cors());
