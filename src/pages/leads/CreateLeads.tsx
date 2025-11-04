@@ -889,7 +889,7 @@ const LeadForm: React.FC = () => {
                   <select
                     value={form.salutation}
                     onChange={(e) => updateField('salutation', e.target.value)}
-                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
                   >
                     <option value=""></option>
                     <option>Mr.</option>
@@ -1127,7 +1127,7 @@ const LeadForm: React.FC = () => {
                 <select
                   value={form.leadSource}
                   onChange={(e) => updateField('leadSource', e.target.value)}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.leadSource ? 'border-error focus:ring-error/20' : ''}`}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer ${errors.leadSource ? 'border-error focus:ring-error/20' : ''}`}
                   aria-invalid={!!errors.leadSource}
                   aria-describedby={errors.leadSource ? 'leadsource-error' : undefined}
                   required
@@ -1149,7 +1149,7 @@ const LeadForm: React.FC = () => {
                 <select
                   value={form.status}
                   onChange={(e) => updateField('status', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
                 >
                   {leadStatusOptions.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
@@ -1162,7 +1162,7 @@ const LeadForm: React.FC = () => {
                 <select
                   value={form.industry}
                   onChange={(e) => updateField('industry', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
                 >
                   {industryOptions.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
@@ -1175,7 +1175,7 @@ const LeadForm: React.FC = () => {
                 <select
                   value={form.priority}
                   onChange={(e) => updateField('priority', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
                 >
                   {priorityOptions.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
@@ -1218,9 +1218,9 @@ const LeadForm: React.FC = () => {
                     id="private"
                     checked={form.private}
                     onChange={(e) => setForm(prev => ({ ...prev, private: e.target.checked }))}
-                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded"
+                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
                   />
-                  <label htmlFor="private" className="ml-2 block text-sm text-neutral-900">
+                  <label htmlFor="private" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
                     Private
                   </label>
                 </div>
@@ -1231,9 +1231,9 @@ const LeadForm: React.FC = () => {
                     id="emailOptOut"
                     checked={form.emailOptOut}
                     onChange={(e) => setForm(prev => ({ ...prev, emailOptOut: e.target.checked }))}
-                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded"
+                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
                   />
-                  <label htmlFor="emailOptOut" className="ml-2 block text-sm text-neutral-900">
+                  <label htmlFor="emailOptOut" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
                     Email Opt Out
                   </label>
                 </div>
@@ -1263,7 +1263,7 @@ const LeadForm: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting || profileLoading || phoneDuplicate !== null || emailDuplicate !== null || checkingPhoneDuplicate || checkingEmailDuplicate}
-                className="bg-error text-white px-4 py-2 rounded hover:bg-error-dark transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="bg-error text-white px-4 py-2 rounded hover:bg-error-dark transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? 'Saving...' : 'Save Lead'}
               </button>
@@ -1271,7 +1271,7 @@ const LeadForm: React.FC = () => {
                 type="button"
                 onClick={handleFormReset}
                 disabled={isSubmitting}
-                className="px-4 py-2 rounded border bg-white hover:bg-neutral-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 rounded border bg-white hover:bg-neutral-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Cancel
               </button>
