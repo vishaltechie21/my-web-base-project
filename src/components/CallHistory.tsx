@@ -35,50 +35,50 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
       setError(null);
 
       const logs = await tataTeleAPI.getCallLogs(user!.organization_token!, 500);
-      
+
       console.log(`📞 [CallHistory] Loaded ${logs.length} total calls for lead ${leadId}`);
-      
+
       // Normalize lead phone numbers
       const normalizedLeadPhone = normalizePhoneNumber(leadPhone);
       const normalizedLeadMobile = normalizePhoneNumber(leadMobile);
-      
+
       console.log(`📞 [CallHistory] Normalized lead phone: ${normalizedLeadPhone}, mobile: ${normalizedLeadMobile}`);
-      
+
       // Filter calls that match this lead
       const leadCalls = logs.filter(call => {
         // First check: if call is linked by lead_id
         if (call.lead_id === leadId) {
           return true;
         }
-        
+
         // Second check: if call phone numbers match lead phone numbers
         if (normalizedLeadPhone || normalizedLeadMobile) {
           const callCaller = normalizePhoneNumber(call.caller_number);
           const callCalled = normalizePhoneNumber(call.called_number);
-          
+
           // Check if any of the phone numbers match
           const matchesPhone = normalizedLeadPhone && (
-            callCaller.includes(normalizedLeadPhone) || 
+            callCaller.includes(normalizedLeadPhone) ||
             normalizedLeadPhone.includes(callCaller) ||
-            callCalled.includes(normalizedLeadPhone) || 
+            callCalled.includes(normalizedLeadPhone) ||
             normalizedLeadPhone.includes(callCalled)
           );
-          
+
           const matchesMobile = normalizedLeadMobile && (
-            callCaller.includes(normalizedLeadMobile) || 
+            callCaller.includes(normalizedLeadMobile) ||
             normalizedLeadMobile.includes(callCaller) ||
-            callCalled.includes(normalizedLeadMobile) || 
+            callCalled.includes(normalizedLeadMobile) ||
             normalizedLeadMobile.includes(callCalled)
           );
-          
+
           return matchesPhone || matchesMobile;
         }
-        
+
         return false;
       });
-      
+
       console.log(`📞 [CallHistory] Found ${leadCalls.length} matching calls for lead`);
-      
+
       setCallLogs(leadCalls);
     } catch (err) {
       console.error('Error loading call history:', err);
@@ -172,7 +172,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                   </span>
                 </div>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
                   <span className="text-neutral-500">Duration:</span>

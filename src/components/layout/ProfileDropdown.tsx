@@ -32,7 +32,7 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
 
   async function handleLogoutClick() {
     setIsOpen(false)
-    
+
     const result = await Swal.fire({
       title: 'Sign Out',
       text: "Are you sure you want to sign out? You'll need to log in again to access your account.",
@@ -55,60 +55,60 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
   return (
     <>
       <div className="relative" ref={dropdownRef}>
-      {/* Profile Button */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200 cursor-pointer"
-        aria-label="Profile menu"
-      >
-        <Avatar name={userData?.name || 'User'} size="sm" />
-        <div className="hidden sm:block text-left">
-          <div className="text-sm font-semibold text-neutral-800">{userData?.name || 'User'}</div>
-          <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role as Database["public"]["Enums"]["crm_role"])}</div>
-        </div>
-        <i className={`fa-solid fa-chevron-down text-neutral-400 text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
-      </button>
+        {/* Profile Button */}
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200 cursor-pointer"
+          aria-label="Profile menu"
+        >
+          <Avatar name={userData?.name || 'User'} size="sm" />
+          <div className="hidden sm:block text-left">
+            <div className="text-sm font-semibold text-neutral-800">{userData?.name || 'User'}</div>
+            <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role as Database["public"]["Enums"]["crm_role"])}</div>
+          </div>
+          <i className={`fa-solid fa-chevron-down text-neutral-400 text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
+        </button>
 
-      {/* Dropdown Menu */}
-      {isOpen && (
-        <div className="absolute right-0 top-12 w-64 bg-white rounded-lg shadow-lg border border-neutral-200 z-[9999] overflow-hidden">
-          {/* Profile Header */}
-          <div className="px-4 py-3 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
-            <div className="flex items-center gap-3">
-              <Avatar name={userData?.name || 'User'} size="lg" />
-              <div>
-                <div className="text-sm font-semibold text-neutral-900">{userData?.name || 'User'}</div>
-                <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role as Database["public"]["Enums"]["crm_role"])}</div>
+        {/* Dropdown Menu */}
+        {isOpen && (
+          <div className="absolute right-0 top-12 w-64 bg-white rounded-lg shadow-lg border border-neutral-200 z-[9999] overflow-hidden">
+            {/* Profile Header */}
+            <div className="px-4 py-3 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
+              <div className="flex items-center gap-3">
+                <Avatar name={userData?.name || 'User'} size="lg" />
+                <div>
+                  <div className="text-sm font-semibold text-neutral-900">{userData?.name || 'User'}</div>
+                  <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role as Database["public"]["Enums"]["crm_role"])}</div>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Menu Items */}
-          <div className="py-2">
-            <button
-              onClick={() => {
-                setIsOpen(false)
-                navigate('/profile')
-              }}
-              className="flex w-full items-center gap-3 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
-            >
-              <i className="fa-solid fa-user-cog text-neutral-400 w-4" aria-hidden></i>
-              <span>Profile Settings</span>
-            </button>
-            
-            <div className="border-t border-neutral-200 my-1"></div>
-            
-            <button
-              onClick={handleLogoutClick}
-              className="flex w-full items-center gap-3 px-4 py-2 text-sm text-error hover:bg-error-light transition-colors duration-200 cursor-pointer"
-            >
-              <i className="fa-solid fa-right-from-bracket text-error w-4" aria-hidden></i>
-              <span>Sign out</span>
-            </button>
+            {/* Menu Items */}
+            <div className="py-2">
+              <button
+                onClick={() => {
+                  setIsOpen(false)
+                  navigate('/profile')
+                }}
+                className="flex w-full items-center gap-3 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
+              >
+                <i className="fa-solid fa-user-cog text-neutral-400 w-4" aria-hidden></i>
+                <span>Profile Settings</span>
+              </button>
+
+              <div className="border-t border-neutral-200 my-1"></div>
+
+              <button
+                onClick={handleLogoutClick}
+                className="flex w-full items-center gap-3 px-4 py-2 text-sm text-error hover:bg-error-light transition-colors duration-200 cursor-pointer"
+              >
+                <i className="fa-solid fa-right-from-bracket text-error w-4" aria-hidden></i>
+                <span>Sign out</span>
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
     </>
   )
 }

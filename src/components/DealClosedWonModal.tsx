@@ -174,7 +174,7 @@ export default function DealClosedWonModal({
             if (backdrop) {
               backdrop.style.zIndex = '10000'
             }
-            
+
             // Add custom styles for celebratory popup
             const style = document.createElement('style')
             style.textContent = `
@@ -348,4 +348,3 @@ export default function DealClosedWonModal({
     </div>
   )
 }
-

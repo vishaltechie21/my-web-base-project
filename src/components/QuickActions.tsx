@@ -8,10 +8,9 @@ interface QuickActionsProps {
   className?: string
 }
 
-export default function QuickActions({ leadId, onActionClick, className = '' }: QuickActionsProps) {
-  const [isExpanded, setIsExpanded] = useState(false)
+export default function QuickActions({ leadId: _leadId, onActionClick, className = '' }: QuickActionsProps) {
   const { data: profile } = useProfile()
-  
+
   // Check if user can reassign leads (not agents)
   const canReassignLead = profile?.role !== 'agent'
 
@@ -47,8 +46,7 @@ export default function QuickActions({ leadId, onActionClick, className = '' }: 
     }
   ]
 
-  const primaryActions = quickActions
-  const secondaryActions: QuickActionItem[] = []
+  // Note: primaryActions and secondaryActions removed - were not being used
 
   return (
     <div className={`bg-white rounded-lg ${className}`}>

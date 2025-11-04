@@ -53,7 +53,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
               <i className="fas fa-times"></i>
             </button>
           </div>
-          
+
           <div className="p-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Left Column - Basic Information */}
@@ -71,14 +71,14 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                         <p className="text-sm text-neutral-900 capitalize">{call.call_type}</p>
                       </div>
                     </div>
-                    
+
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-1">Phone Number</label>
                       <p className="text-sm text-neutral-900 font-mono">
                         {call.call_type === 'inbound' ? call.caller_number : call.called_number}
                       </p>
                     </div>
-                    
+
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-1">Status</label>
                       <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${tataTeleAPI.getCallStatusColor(call.call_status)}`}>
@@ -86,19 +86,19 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                         {call.call_status}
                       </span>
                     </div>
-                    
+
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-1">Duration</label>
                       <p className="text-sm text-neutral-900 font-mono">{tataTeleAPI.formatCallDuration(call.call_duration)}</p>
                     </div>
-                    
+
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-1">Start Time</label>
                       <p className="text-sm text-neutral-900">
                         {call.call_start_time ? formatDateTime(call.call_start_time) : 'N/A'}
                       </p>
                     </div>
-                    
+
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-1">End Time</label>
                       <p className="text-sm text-neutral-900">
@@ -163,8 +163,8 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                       Call Recording
                     </h4>
                     <div className="bg-neutral-50 rounded-lg p-4">
-                      <audio 
-                        controls 
+                      <audio
+                        controls
                         className="w-full"
                         preload="metadata"
                       >
@@ -177,9 +177,9 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                         <p className="text-xs text-neutral-500">
                           Duration: {tataTeleAPI.formatCallDuration(call.call_duration)}
                         </p>
-                        <a 
-                          href={call.recording_url} 
-                          target="_blank" 
+                        <a
+                          href={call.recording_url}
+                          target="_blank"
                           rel="noopener noreferrer"
                           className="text-primary hover:text-primary-dark text-sm flex items-center"
                         >
@@ -224,7 +224,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                         </p>
                       </div>
                     )}
-                    
+
                     {call.notes && (
                       <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-1">Notes</label>
@@ -257,7 +257,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                 </div>
               </div>
             </div>
-            
+
             {/* Action Buttons */}
             <div className="flex justify-end space-x-3 mt-8 pt-6 border-t border-neutral-200">
               <button

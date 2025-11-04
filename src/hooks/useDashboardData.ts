@@ -21,10 +21,10 @@ export function useDashboardData() {
       try {
         setLoading(true)
         setError(null)
-        
+
         const service = new DashboardService(user)
         const data = await service.getDashboardData()
-        
+
         if (mounted) {
           setDashboardData(data)
         }

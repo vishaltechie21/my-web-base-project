@@ -10,10 +10,9 @@ function NavItem({ to, icon, label, onClick, collapsed, end }: { to: string; ico
       end={end}
       onClick={onClick}
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 cursor-pointer ${
-          isActive 
-            ? 'border-primary/30 bg-primary/10 text-primary shadow-sm' 
-            : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary'
+        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 cursor-pointer ${isActive
+          ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
+          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary'
         }`
       }
       title={label}
@@ -56,15 +55,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [rulesOpen, setRulesOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
   const [orgOpen, setOrgOpen] = useState(false)
-  
+
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
-  
+
   // Role-based sections (not feature-dependent)
   const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'organization'
   const showManagerOrgSection = profile?.role === 'manager'
-  
+
   // Feature-based access
   const hasLeadsFeature = hasFeature('leads')
   const hasDealsFeature = hasFeature('deals')
@@ -73,25 +72,25 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const hasIntegrationsFeature = hasFeature('integrations')
   const hasAssignmentRulesFeature = hasFeature('assignment_rules')
   const hasTeamManagementFeature = hasFeature('team_management')
-  
+
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {
-    try { 
-      sessionStorage.removeItem('activitiesLeadId') 
+    try {
+      sessionStorage.removeItem('activitiesLeadId')
     } catch {
       // Session storage not available
     }
     onNavigate?.()
   }
   const handleOpenClosedActivities = () => {
-    try { 
-      sessionStorage.removeItem('activitiesLeadId') 
+    try {
+      sessionStorage.removeItem('activitiesLeadId')
     } catch {
       // Session storage not available
     }
     onNavigate?.()
   }
-  
+
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col">
       {/* Dashboard - Always visible */}
@@ -104,12 +103,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Lead Management Section */}
       {hasLeadsFeature && (
         <div>
-          <SectionHeader 
-            title="Lead Management" 
-            icon={<i className="fas fa-users"></i>} 
-            isOpen={leadsOpen} 
-            onClick={() => setLeadsOpen(!leadsOpen)} 
-            collapsed={collapsed} 
+          <SectionHeader
+            title="Lead Management"
+            icon={<i className="fas fa-users"></i>}
+            isOpen={leadsOpen}
+            onClick={() => setLeadsOpen(!leadsOpen)}
+            collapsed={collapsed}
           />
           {!collapsed && leadsOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -128,12 +127,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Deals Management Section */}
       {hasDealsFeature && (
         <div>
-          <SectionHeader 
-            title="Deals Management" 
-            icon={<i className="fas fa-handshake"></i>} 
-            isOpen={dealsOpen} 
-            onClick={() => setDealsOpen(!dealsOpen)} 
-            collapsed={collapsed} 
+          <SectionHeader
+            title="Deals Management"
+            icon={<i className="fas fa-handshake"></i>}
+            isOpen={dealsOpen}
+            onClick={() => setDealsOpen(!dealsOpen)}
+            collapsed={collapsed}
           />
           {!collapsed && dealsOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -148,12 +147,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Call Management Section */}
       {hasCallingFeature && (
         <div>
-          <SectionHeader 
-            title="Call Management" 
-            icon={<i className="fas fa-phone"></i>} 
-            isOpen={callsOpen} 
-            onClick={() => setCallsOpen(!callsOpen)} 
-            collapsed={collapsed} 
+          <SectionHeader
+            title="Call Management"
+            icon={<i className="fas fa-phone"></i>}
+            isOpen={callsOpen}
+            onClick={() => setCallsOpen(!callsOpen)}
+            collapsed={collapsed}
           />
           {!collapsed && callsOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -168,12 +167,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Task Management Section */}
       {hasTasksFeature && (
         <div>
-          <SectionHeader 
-            title="Task Management" 
-            icon={<i className="fas fa-tasks"></i>} 
-            isOpen={tasksOpen} 
-            onClick={() => setTasksOpen(!tasksOpen)} 
-            collapsed={collapsed} 
+          <SectionHeader
+            title="Task Management"
+            icon={<i className="fas fa-tasks"></i>}
+            isOpen={tasksOpen}
+            onClick={() => setTasksOpen(!tasksOpen)}
+            collapsed={collapsed}
           />
           {!collapsed && tasksOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -187,12 +186,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Platform Integrations Section */}
       {hasIntegrationsFeature && profile?.role === 'organization' && (
         <div>
-          <SectionHeader 
-            title="Platform Integrations" 
-            icon={<i className="fas fa-plug"></i>} 
-            isOpen={integrationsOpen} 
-            onClick={() => setIntegrationsOpen(!integrationsOpen)} 
-            collapsed={collapsed} 
+          <SectionHeader
+            title="Platform Integrations"
+            icon={<i className="fas fa-plug"></i>}
+            isOpen={integrationsOpen}
+            onClick={() => setIntegrationsOpen(!integrationsOpen)}
+            collapsed={collapsed}
           />
           {!collapsed && integrationsOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -208,12 +207,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Rules Management Section */}
       {hasAssignmentRulesFeature && profile?.role === 'organization' && (
         <div>
-          <SectionHeader 
-            title="Rules Management" 
-            icon={<i className="fas fa-sitemap"></i>} 
-            isOpen={rulesOpen} 
-            onClick={() => setRulesOpen(!rulesOpen)} 
-            collapsed={collapsed} 
+          <SectionHeader
+            title="Rules Management"
+            icon={<i className="fas fa-sitemap"></i>}
+            isOpen={rulesOpen}
+            onClick={() => setRulesOpen(!rulesOpen)}
+            collapsed={collapsed}
           />
           {!collapsed && rulesOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -226,12 +225,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Team Management Section */}
       {hasTeamManagementFeature && (showTeamSection || showManagerOrgSection) && (
         <div>
-          <SectionHeader 
-            title="Team Management" 
-            icon={<i className="fas fa-users-cog"></i>} 
-            isOpen={teamOpen} 
-            onClick={() => setTeamOpen(!teamOpen)} 
-            collapsed={collapsed} 
+          <SectionHeader
+            title="Team Management"
+            icon={<i className="fas fa-users-cog"></i>}
+            isOpen={teamOpen}
+            onClick={() => setTeamOpen(!teamOpen)}
+            collapsed={collapsed}
           />
           {!collapsed && teamOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -249,12 +248,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Organizations Section - Only shown to administrators */}
       {showOrgSection && (
         <div>
-          <SectionHeader 
-            title="Organizations" 
-            icon={<i className="fas fa-building"></i>} 
-            isOpen={orgOpen} 
-            onClick={() => setOrgOpen(!orgOpen)} 
-            collapsed={collapsed} 
+          <SectionHeader
+            title="Organizations"
+            icon={<i className="fas fa-building"></i>}
+            isOpen={orgOpen}
+            onClick={() => setOrgOpen(!orgOpen)}
+            collapsed={collapsed}
           />
           {!collapsed && orgOpen && (
             <div className="mt-2 space-y-2 pl-6">

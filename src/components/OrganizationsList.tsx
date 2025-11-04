@@ -29,11 +29,10 @@ export function OrganizationsList({ members }: OrganizationsListProps) {
                 <span className="text-xs text-primary font-medium">
                   Organization
                 </span>
-                <div className={`w-2 h-2 rounded-full ${
-                  member.status === 'active' ? 'bg-success' : 
-                  member.status === 'inactive' ? 'bg-neutral-400' : 
-                  'bg-error'
-                }`}></div>
+                <div className={`w-2 h-2 rounded-full ${member.status === 'active' ? 'bg-success' :
+                    member.status === 'inactive' ? 'bg-neutral-400' :
+                      'bg-error'
+                  }`}></div>
                 <span className="text-xs text-neutral-500 capitalize">{member.status}</span>
               </div>
               <div className="text-xs text-neutral-400 mt-1">
