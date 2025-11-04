@@ -1,8 +1,3 @@
-/**
- * Custom hook for managing dynamic filter options
- * Fetches filter options from the database and provides them to filter components
- */
-
 import { useState, useEffect, useCallback } from 'react'
 import { FilterOptionsService, type FilterOptions, type UserContext } from '../services/filterOptionsService'
 

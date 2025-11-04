@@ -33,17 +33,6 @@ export function Timeline({ leadId }: TimelineProps) {
     }
   };
 
-  const handleAddNote = async (eventId: string, content: string) => {
-    try {
-      await addNote({
-        event_id: eventId,
-        content,
-        is_private: false
-      });
-    } catch (error) {
-      console.error('Failed to add note:', error);
-    }
-  };
 
   if (loading) {
     return (

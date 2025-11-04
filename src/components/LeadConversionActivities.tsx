@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 
 interface LeadConversionActivity {

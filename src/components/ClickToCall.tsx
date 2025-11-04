@@ -11,7 +11,7 @@ interface ClickToCallProps {
   className?: string;
 }
 
-export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAgentId, className = '' }: ClickToCallProps) {
+export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '' }: ClickToCallProps) {
   const { data: user } = useProfile();
   const [isCalling, setIsCalling] = useState(false);
   const [error, setError] = useState<string | null>(null);

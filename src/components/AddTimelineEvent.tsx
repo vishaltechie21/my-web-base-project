@@ -17,7 +17,7 @@ export default function AddTimelineEvent({
   eventSubtype, 
   onSave, 
   onCancel, 
-  className = '' 
+  className: _className = '' 
 }: AddTimelineEventProps) {
   const { data: profile } = useProfile()
   const [formData, setFormData] = useState<CreateTimelineEventData>({

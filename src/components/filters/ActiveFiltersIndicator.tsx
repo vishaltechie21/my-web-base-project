@@ -1,8 +1,3 @@
-/**
- * Active Filters Indicator Component
- * Shows a banner with active filter summary
- */
-
 import React from 'react'
 
 interface ActiveFiltersIndicatorProps {
@@ -57,4 +52,3 @@ export default function ActiveFiltersIndicator({
     </div>
   )
 }
-

@@ -74,11 +74,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
   const [showAvailableAgents, setShowAvailableAgents] = useState(false);
-  
+
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
-  
+
   // Local search input state (doesn't trigger fetch)
   const [searchInput, setSearchInput] = useState('');
 
@@ -225,7 +225,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               query = query.in('call_type', filter.value)
             }
           }
-          
+
           // Caller number filter (text) - handle both include and exclude
           else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
             if (filter.operator === 'exclude') {
@@ -234,7 +234,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               query = query.ilike('caller_number', `%${filter.value}%`);
             }
           }
-          
+
           // Called number filter (text) - handle both include and exclude
           else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
             if (filter.operator === 'exclude') {
@@ -243,7 +243,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               query = query.ilike('called_number', `%${filter.value}%`);
             }
           }
-          
+
           // Date range filter - handle both include and exclude
           else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
             if (filter.operator === 'exclude') {
@@ -458,14 +458,14 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
     ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
-        if (f.type === 'multiselect') {
-          return Array.isArray(f.value) && f.value.length > 0;
-        }
-        if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-          return f.value.from || f.value.to;
-        }
-        return f.value;
-      }).length
+      if (f.type === 'multiselect') {
+        return Array.isArray(f.value) && f.value.length > 0;
+      }
+      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+        return f.value.from || f.value.to;
+      }
+      return f.value;
+    }).length
     : 0;
 
   // Pagination functions
@@ -612,11 +612,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 {/* Filter Toggle Button */}
                 <button
                   onClick={() => setShowZohoFilters(!showZohoFilters)}
-                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                    showZohoFilters
+                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                       ? 'bg-primary text-white shadow-lg'
                       : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
-                  }`}
+                    }`}
                 >
                   <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
                   {showZohoFilters ? 'Hide' : 'Show'} Filters
@@ -645,473 +644,469 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 </button>
               </div>
             </div>
-      </div>
-
-      {/* Active Filters Indicator */}
-      <ActiveFiltersIndicator
-        filterCount={activeZohoFiltersCount}
-        onClear={handleClearZohoFilters}
-        onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
-        filtersVisible={showZohoFilters}
-      />
-
-      {/* Advanced Filters */}
-      {showFilters && (
-        <div className="mb-6">
-          <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-            <h3 className="text-lg font-semibold text-neutral-900 mb-4">
-              <i className="fas fa-filter mr-2"></i>
-              Advanced Filters
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {/* Date Range */}
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Date Range</label>
-                <div className="flex gap-2">
-                  <input
-                    type="date"
-                    value={filters.dateRange.start}
-                    onChange={(e) => handleFilterChange('dateRange', { ...filters.dateRange, start: e.target.value })}
-                    className="flex-1 px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                  <input
-                    type="date"
-                    value={filters.dateRange.end}
-                    onChange={(e) => handleFilterChange('dateRange', { ...filters.dateRange, end: e.target.value })}
-                    className="flex-1 px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-              </div>
-
-              {/* Call Type */}
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Call Type</label>
-                <select
-                  value={filters.callType}
-                  onChange={(e) => handleFilterChange('callType', e.target.value)}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="all">All Types</option>
-                  <option value="inbound">Inbound</option>
-                  <option value="outbound">Outbound</option>
-                </select>
-              </div>
-
-              {/* Call Status */}
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Call Status</label>
-                <select
-                  value={filters.callStatus}
-                  onChange={(e) => handleFilterChange('callStatus', e.target.value)}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="all">All Status</option>
-                  <option value="completed">Completed</option>
-                  <option value="missed">Missed</option>
-                  <option value="failed">Failed</option>
-                  <option value="no_answer">No Answer</option>
-                </select>
-              </div>
-
-              {/* Agent Filter */}
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Agent</label>
-                <select
-                  value={filters.agentId}
-                  onChange={(e) => handleFilterChange('agentId', e.target.value)}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="">All Agents</option>
-                  {availableAgents.map(agent => (
-                    <option key={agent.agent_id} value={agent.agent_id}>
-                      {agent.agent_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Reset Button */}
-              <div className="flex items-end">
-                <button
-                  onClick={resetFilters}
-                  className="w-full px-4 py-2 bg-neutral-500 text-white rounded-md hover:bg-neutral-600 transition-colors"
-                >
-                  <i className="fas fa-undo mr-2"></i>
-                  Reset Filters
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
-      )}
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div
-          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
-            activeCard === 'total-calls'
-              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-              : 'hover:shadow-xl hover:border-primary-200'
-          }`}
-          onClick={() => {
-            setActiveCard('total-calls');
-            // Show all calls - reset status filter
-            handleFilterChange('callStatus', 'all');
-          }}
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-phone text-xl text-primary"></i>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-neutral-600">Total Calls</p>
-              <p className="text-2xl font-bold text-neutral-900">{stats.totalCalls}</p>
-            </div>
-          </div>
-        </div>
+          {/* Active Filters Indicator */}
+          <ActiveFiltersIndicator
+            filterCount={activeZohoFiltersCount}
+            onClear={handleClearZohoFilters}
+            onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
+            filtersVisible={showZohoFilters}
+          />
 
-        <div
-          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
-            activeCard === 'completed-calls'
-              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-              : 'hover:shadow-xl hover:border-primary-200'
-          }`}
-          onClick={() => {
-            setActiveCard('completed-calls');
-            // Navigate to completed calls page
-            navigate('/calls/completed');
-          }}
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-check-circle text-xl text-success"></i>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-neutral-600">Completed Calls</p>
-              <p className="text-2xl font-bold text-neutral-900">{stats.completedCalls}</p>
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
-            activeCard === 'missed-calls'
-              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-              : 'hover:shadow-xl hover:border-primary-200'
-          }`}
-          onClick={() => {
-            setActiveCard('missed-calls');
-            // Navigate to missed calls page
-            navigate('/calls/missed');
-          }}
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-phone-slash text-xl text-error"></i>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
-              <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
-            activeCard === 'available-agents'
-              ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-              : 'hover:shadow-xl hover:border-primary-200'
-          }`}
-          onClick={() => {
-            setActiveCard('available-agents');
-            // Toggle showing available agents
-            setShowAvailableAgents(!showAvailableAgents);
-          }}
-        >
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
-              <i className="fas fa-users text-xl text-info"></i>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-neutral-600">Available Agents</p>
-              <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* Error Message */}
-      {error && (
-        <div className="bg-error/10 border border-error/20 text-error px-4 py-3 rounded-lg mb-6">
-          <i className="fas fa-exclamation-triangle mr-2"></i>
-          {error}
-        </div>
-      )}
-
-      {/* Available Agents Section - Show when toggled */}
-      {showAvailableAgents && (
-        <div className="mb-8">
-          <div className="bg-background-secondary rounded-lg shadow-lg border">
-            <div className="px-6 py-4 border-b border-neutral-200 flex justify-between items-center">
-              <h2 className="text-lg font-semibold text-neutral-900">
-                <i className="fas fa-users mr-2"></i>
-                Available Agents ({availableAgents.length})
-              </h2>
-              <button
-                onClick={() => setShowAvailableAgents(false)}
-                className="text-neutral-500 hover:text-neutral-700"
-              >
-                <i className="fas fa-times"></i>
-              </button>
-            </div>
-            <div className="p-6">
-              {availableAgents.length === 0 ? (
-                <div className="text-center text-neutral-500 py-8">
-                  <i className="fas fa-users text-4xl mb-4 block"></i>
-                  No available agents
-                </div>
-              ) : (
+          {/* Advanced Filters */}
+          {showFilters && (
+            <div className="mb-6">
+              <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                <h3 className="text-lg font-semibold text-neutral-900 mb-4">
+                  <i className="fas fa-filter mr-2"></i>
+                  Advanced Filters
+                </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {availableAgents.map((agent) => (
-                    <div key={agent.agent_id} className="flex items-center justify-between p-4 bg-neutral-50 rounded-lg hover:bg-neutral-100 transition-colors">
-                      <div className="flex items-center">
-                        <div className="flex-shrink-0">
-                          <i className="fas fa-user text-success mr-3"></i>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-neutral-900">{agent.agent_name}</p>
-                          <p className="text-xs text-neutral-500">{agent.agent_phone}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center">
-                        <div className="w-2 h-2 bg-success rounded-full mr-2"></div>
-                        <span className="text-xs text-success">Available</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-8">
-          {/* Recent Calls Table */}
-          <div>
-            <div className="bg-background-secondary rounded-lg shadow-lg border">
-              <div className="px-6 py-4 border-b border-neutral-200">
-                <div className="flex justify-between items-center">
+                  {/* Date Range */}
                   <div>
-                    <h2 className="text-lg font-semibold text-neutral-900">Recent Calls</h2>
-                    <p className="text-sm text-neutral-500 mt-1">
-                      View {startIndex}-{endIndex} of total {totalCallsCount} calls
-                    </p>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">Date Range</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="date"
+                        value={filters.dateRange.start}
+                        onChange={(e) => handleFilterChange('dateRange', { ...filters.dateRange, start: e.target.value })}
+                        className="flex-1 px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
+                      <input
+                        type="date"
+                        value={filters.dateRange.end}
+                        onChange={(e) => handleFilterChange('dateRange', { ...filters.dateRange, end: e.target.value })}
+                        className="flex-1 px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
+                    </div>
                   </div>
-                  <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                    <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                      <i className="fas fa-list-ul text-primary"></i>
-                      Show:
-                    </label>
+
+                  {/* Call Type */}
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">Call Type</label>
                     <select
-                      value={callLimit}
-                      onChange={(e) => {
-                        setCallLimit(Number(e.target.value));
-                        setCurrentPage(1); // Reset to first page when limit changes
-                      }}
-                      className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                      value={filters.callType}
+                      onChange={(e) => handleFilterChange('callType', e.target.value)}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
                     >
-                      <option value={5}>5 calls</option>
-                      <option value={10}>10 calls</option>
-                      <option value={20}>20 calls</option>
-                      <option value={50}>50 calls</option>
-                      <option value={100}>100 calls</option>
+                      <option value="all">All Types</option>
+                      <option value="inbound">Inbound</option>
+                      <option value="outbound">Outbound</option>
                     </select>
                   </div>
+
+                  {/* Call Status */}
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">Call Status</label>
+                    <select
+                      value={filters.callStatus}
+                      onChange={(e) => handleFilterChange('callStatus', e.target.value)}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                      <option value="all">All Status</option>
+                      <option value="completed">Completed</option>
+                      <option value="missed">Missed</option>
+                      <option value="failed">Failed</option>
+                      <option value="no_answer">No Answer</option>
+                    </select>
+                  </div>
+
+                  {/* Agent Filter */}
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">Agent</label>
+                    <select
+                      value={filters.agentId}
+                      onChange={(e) => handleFilterChange('agentId', e.target.value)}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                      <option value="">All Agents</option>
+                      {availableAgents.map(agent => (
+                        <option key={agent.agent_id} value={agent.agent_id}>
+                          {agent.agent_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Reset Button */}
+                  <div className="flex items-end">
+                    <button
+                      onClick={resetFilters}
+                      className="w-full px-4 py-2 bg-neutral-500 text-white rounded-md hover:bg-neutral-600 transition-colors"
+                    >
+                      <i className="fas fa-undo mr-2"></i>
+                      Reset Filters
+                    </button>
+                  </div>
                 </div>
               </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-neutral-200">
-                  <thead className="bg-neutral-100">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                        Call Details
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                        Date
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                        Time
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                        Duration
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                        Agent
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                        Recording
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-background-secondary divide-y divide-neutral-200">
-                    {callLogs.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} className="px-6 py-12 text-center text-neutral-500">
-                          <i className="fas fa-phone-slash text-4xl mb-4 block"></i>
-                          No calls found
-                        </td>
-                      </tr>
-                    ) : (
-                      callLogs.map((call) => {
-                        const callTime = formatCallTime(call.created_at);
-                        return (
-                          <tr
-                            key={call.id}
-                            className="hover:bg-neutral-50 cursor-pointer"
-                            onClick={() => handleCallDetails(call)}
-                          >
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              <div className="flex items-center">
-                                <i className="fas fa-phone text-primary mr-3"></i>
-                                <div>
-                                  <div className="text-sm font-medium text-neutral-900">
-                                    {call.caller_number}
-                                  </div>
-                                  <div className="text-xs text-neutral-500">
-                                    → {call.called_number}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              <div className="text-sm text-neutral-900">{callTime.date}</div>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              <div className="text-sm text-neutral-900">{callTime.time}</div>
-                              <div className="text-xs text-neutral-400">{callTime.relative}</div>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${call.call_status === 'completed'
-                                ? 'bg-success/10 text-success'
-                                : call.call_status === 'missed'
-                                  ? 'bg-error/10 text-error'
-                                  : 'bg-warning/10 text-warning'
-                                }`}>
-                                <i className={`fas ${call.call_status === 'completed'
-                                  ? 'fa-check-circle'
-                                  : call.call_status === 'missed'
-                                    ? 'fa-times-circle'
-                                    : 'fa-clock'
-                                  } mr-1`}></i>
-                                {call.call_status}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                              {formatDuration(call.call_duration)}
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                              {call.tata_agent_name || call.users?.name || 'Unknown'}
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              {call.recording_url ? (
-                                <i className="fas fa-volume-up text-success"></i>
-                              ) : (
-                                <i className="fas fa-volume-mute text-neutral-400"></i>
-                              )}
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleUpdateOutcome(call);
-                                }}
-                                className="text-warning hover:text-warning/80"
-                              >
-                                <i className="fas fa-edit mr-1"></i>
-                                Update
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
+            </div>
+          )}
+
+          {/* Stats Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'total-calls'
+                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                  : 'hover:shadow-xl hover:border-primary-200'
+                }`}
+              onClick={() => {
+                setActiveCard('total-calls');
+                // Show all calls - reset status filter
+                handleFilterChange('callStatus', 'all');
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-phone text-xl text-primary"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Total Calls</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.totalCalls}</p>
+                </div>
               </div>
+            </div>
 
-              {/* Pagination Controls */}
-              {totalPages > 1 && (
-                <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={goToFirstPage}
-                        disabled={currentPage === 1}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <i className="fas fa-angle-double-left mr-1"></i>
-                        First
-                      </button>
-                      <button
-                        onClick={goToPreviousPage}
-                        disabled={currentPage === 1}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <i className="fas fa-angle-left mr-1"></i>
-                        Previous
-                      </button>
+            <div
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'completed-calls'
+                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                  : 'hover:shadow-xl hover:border-primary-200'
+                }`}
+              onClick={() => {
+                setActiveCard('completed-calls');
+                // Navigate to completed calls page
+                navigate('/calls/completed');
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-check-circle text-xl text-success"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Completed Calls</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.completedCalls}</p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'missed-calls'
+                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                  : 'hover:shadow-xl hover:border-primary-200'
+                }`}
+              onClick={() => {
+                setActiveCard('missed-calls');
+                // Navigate to missed calls page
+                navigate('/calls/missed');
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-phone-slash text-xl text-error"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
+                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                  : 'hover:shadow-xl hover:border-primary-200'
+                }`}
+              onClick={() => {
+                setActiveCard('available-agents');
+                // Toggle showing available agents
+                setShowAvailableAgents(!showAvailableAgents);
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-users text-xl text-info"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Available Agents</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Error Message */}
+          {error && (
+            <div className="bg-error/10 border border-error/20 text-error px-4 py-3 rounded-lg mb-6">
+              <i className="fas fa-exclamation-triangle mr-2"></i>
+              {error}
+            </div>
+          )}
+
+          {/* Available Agents Section - Show when toggled */}
+          {showAvailableAgents && (
+            <div className="mb-8">
+              <div className="bg-background-secondary rounded-lg shadow-lg border">
+                <div className="px-6 py-4 border-b border-neutral-200 flex justify-between items-center">
+                  <h2 className="text-lg font-semibold text-neutral-900">
+                    <i className="fas fa-users mr-2"></i>
+                    Available Agents ({availableAgents.length})
+                  </h2>
+                  <button
+                    onClick={() => setShowAvailableAgents(false)}
+                    className="text-neutral-500 hover:text-neutral-700"
+                  >
+                    <i className="fas fa-times"></i>
+                  </button>
+                </div>
+                <div className="p-6">
+                  {availableAgents.length === 0 ? (
+                    <div className="text-center text-neutral-500 py-8">
+                      <i className="fas fa-users text-4xl mb-4 block"></i>
+                      No available agents
                     </div>
-
-                    <div className="flex items-center space-x-2">
-                      <span className="text-sm text-neutral-600">
-                        Page {currentPage} of {totalPages}
-                      </span>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {availableAgents.map((agent) => (
+                        <div key={agent.agent_id} className="flex items-center justify-between p-4 bg-neutral-50 rounded-lg hover:bg-neutral-100 transition-colors">
+                          <div className="flex items-center">
+                            <div className="flex-shrink-0">
+                              <i className="fas fa-user text-success mr-3"></i>
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-neutral-900">{agent.agent_name}</p>
+                              <p className="text-xs text-neutral-500">{agent.agent_phone}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center">
+                            <div className="w-2 h-2 bg-success rounded-full mr-2"></div>
+                            <span className="text-xs text-success">Available</span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={goToNextPage}
-                        disabled={currentPage === totalPages}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          <div className="grid grid-cols-1 gap-8">
+            {/* Recent Calls Table */}
+            <div>
+              <div className="bg-background-secondary rounded-lg shadow-lg border">
+                <div className="px-6 py-4 border-b border-neutral-200">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h2 className="text-lg font-semibold text-neutral-900">Recent Calls</h2>
+                      <p className="text-sm text-neutral-500 mt-1">
+                        View {startIndex}-{endIndex} of total {totalCallsCount} calls
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                        <i className="fas fa-list-ul text-primary"></i>
+                        Show:
+                      </label>
+                      <select
+                        value={callLimit}
+                        onChange={(e) => {
+                          setCallLimit(Number(e.target.value));
+                          setCurrentPage(1); // Reset to first page when limit changes
+                        }}
+                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                       >
-                        Next
-                        <i className="fas fa-angle-right ml-1"></i>
-                      </button>
-                      <button
-                        onClick={goToLastPage}
-                        disabled={currentPage === totalPages}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Last
-                        <i className="fas fa-angle-double-right ml-1"></i>
-                      </button>
+                        <option value={5}>5 calls</option>
+                        <option value={10}>10 calls</option>
+                        <option value={20}>20 calls</option>
+                        <option value={50}>50 calls</option>
+                        <option value={100}>100 calls</option>
+                      </select>
                     </div>
                   </div>
                 </div>
-              )}
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-neutral-200">
+                    <thead className="bg-neutral-100">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Call Details
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Date
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Time
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Status
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Duration
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Agent
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Recording
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-background-secondary divide-y divide-neutral-200">
+                      {callLogs.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="px-6 py-12 text-center text-neutral-500">
+                            <i className="fas fa-phone-slash text-4xl mb-4 block"></i>
+                            No calls found
+                          </td>
+                        </tr>
+                      ) : (
+                        callLogs.map((call) => {
+                          const callTime = formatCallTime(call.created_at);
+                          return (
+                            <tr
+                              key={call.id}
+                              className="hover:bg-neutral-50 cursor-pointer"
+                              onClick={() => handleCallDetails(call)}
+                            >
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="flex items-center">
+                                  <i className="fas fa-phone text-primary mr-3"></i>
+                                  <div>
+                                    <div className="text-sm font-medium text-neutral-900">
+                                      {call.caller_number}
+                                    </div>
+                                    <div className="text-xs text-neutral-500">
+                                      → {call.called_number}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="text-sm text-neutral-900">{callTime.date}</div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="text-sm text-neutral-900">{callTime.time}</div>
+                                <div className="text-xs text-neutral-400">{callTime.relative}</div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${call.call_status === 'completed'
+                                  ? 'bg-success/10 text-success'
+                                  : call.call_status === 'missed'
+                                    ? 'bg-error/10 text-error'
+                                    : 'bg-warning/10 text-warning'
+                                  }`}>
+                                  <i className={`fas ${call.call_status === 'completed'
+                                    ? 'fa-check-circle'
+                                    : call.call_status === 'missed'
+                                      ? 'fa-times-circle'
+                                      : 'fa-clock'
+                                    } mr-1`}></i>
+                                  {call.call_status}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                {formatDuration(call.call_duration)}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                {call.tata_agent_name || call.users?.name || 'Unknown'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                {call.recording_url ? (
+                                  <i className="fas fa-volume-up text-success"></i>
+                                ) : (
+                                  <i className="fas fa-volume-mute text-neutral-400"></i>
+                                )}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleUpdateOutcome(call);
+                                  }}
+                                  className="text-warning hover:text-warning/80"
+                                >
+                                  <i className="fas fa-edit mr-1"></i>
+                                  Update
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination Controls */}
+                {totalPages > 1 && (
+                  <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={goToFirstPage}
+                          disabled={currentPage === 1}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <i className="fas fa-angle-double-left mr-1"></i>
+                          First
+                        </button>
+                        <button
+                          onClick={goToPreviousPage}
+                          disabled={currentPage === 1}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <i className="fas fa-angle-left mr-1"></i>
+                          Previous
+                        </button>
+                      </div>
+
+                      <div className="flex items-center space-x-2">
+                        <span className="text-sm text-neutral-600">
+                          Page {currentPage} of {totalPages}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={goToNextPage}
+                          disabled={currentPage === totalPages}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Next
+                          <i className="fas fa-angle-right ml-1"></i>
+                        </button>
+                        <button
+                          onClick={goToLastPage}
+                          disabled={currentPage === totalPages}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Last
+                          <i className="fas fa-angle-double-right ml-1"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
 
-      {/* Call Outcome Update Modal */}
-      {showOutcomeModal && selectedCall && (
-        <CallOutcomeUpdate
-          call={selectedCall}
-          onClose={() => setShowOutcomeModal(false)}
-          onUpdate={async () => {
-            await loadCallData();
-            setShowOutcomeModal(false);
-          }}
-        />
-      )}
+          {/* Call Outcome Update Modal */}
+          {showOutcomeModal && selectedCall && (
+            <CallOutcomeUpdate
+              call={selectedCall}
+              onClose={() => setShowOutcomeModal(false)}
+              onUpdate={async () => {
+                await loadCallData();
+                setShowOutcomeModal(false);
+              }}
+            />
+          )}
         </div>
       </div>
       {/* End Main Content */}

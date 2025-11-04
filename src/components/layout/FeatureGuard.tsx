@@ -42,12 +42,12 @@ interface MultiFeatureGuardProps {
   redirectTo?: string
 }
 
-export function MultiFeatureGuard({ 
-  features, 
-  requireAll = false, 
-  children, 
-  fallback, 
-  redirectTo = '/dashboard' 
+export function MultiFeatureGuard({
+  features,
+  requireAll = false,
+  children,
+  fallback,
+  redirectTo = '/dashboard'
 }: MultiFeatureGuardProps) {
   const { hasFeature, isLoading } = useFeatures()
 
@@ -75,4 +75,3 @@ export function MultiFeatureGuard({
 
   return <>{children}</>
 }
-

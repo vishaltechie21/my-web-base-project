@@ -1,6 +1,3 @@
-// Google Ads API Integration Service
-// This service handles OAuth2 authentication and API calls to Google Ads
-
 export interface GoogleAdsAccount {
   customerId: string;
   descriptiveName: string;

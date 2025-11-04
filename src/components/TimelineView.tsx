@@ -16,11 +16,10 @@ interface TimelineViewProps {
 type TimelineTab = 'history' | 'description-history'
 
 export default function TimelineView({ leadId, className = '' }: TimelineViewProps) {
-  const { data: profile } = useProfile()
   const [showAddEvent, setShowAddEvent] = useState(false)
-  const [selectedEventType, setSelectedEventType] = useState<TimelineEventType>('call')
-  const [selectedEventSubtype, setSelectedEventSubtype] = useState<TimelineEventSubtype | undefined>('outbound_call')
-  const [showAbsoluteTime, setShowAbsoluteTime] = useState(true) // Changed to true by default
+  const [selectedEventType] = useState<TimelineEventType>('call')
+  const [selectedEventSubtype] = useState<TimelineEventSubtype | undefined>('outbound_call')
+  const [showAbsoluteTime] = useState(true) // Changed to true by default
   const [activeTab, setActiveTab] = useState<TimelineTab>('history')
   const [highlightedEventId, setHighlightedEventId] = useState<string | null>(null)
 
@@ -30,7 +29,6 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     loading,
     error,
     createEvent,
-    addNote,
     refreshEvents
   } = useTimeline(leadId)
 
@@ -78,15 +76,15 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     await refreshEvents()
   }
 
-  // Handle clearing timeline
-  const handleClearTimeline = async () => {
-    if (confirm('Are you sure you want to clear all timeline events for this lead?')) {
-      const success = await clearTimelineEvents(leadId)
-      if (success) {
-        await refreshEvents()
-      }
-    }
-  }
+  // Note: handleClearTimeline function removed - was not being used
+  // const handleClearTimeline = async () => {
+  //   if (confirm('Are you sure you want to clear all timeline events for this lead?')) {
+  //     const success = await clearTimelineEvents(leadId)
+  //     if (success) {
+  //       await refreshEvents()
+  //     }
+  //   }
+  // }
 
   // Handle viewing interaction - switch to Interaction tab and highlight the event
   const handleViewInteraction = (eventId: string) => {

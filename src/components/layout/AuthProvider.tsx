@@ -27,11 +27,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         // Check for saved session in localStorage
         const savedSession = localStorage.getItem('user_session')
-        
+
         if (savedSession) {
           try {
             const parsed = JSON.parse(savedSession) as UnifiedSession
-            
+
             // Validate session by checking if user still exists in database
             const { data: userData, error: userError } = await supabase
               .from('users')
@@ -39,7 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               .eq('id', parsed.user_id)
               .eq('email', parsed.email)
               .single()
-            
+
             if (userError || !userData) {
               // User not found or invalid - clear session
               console.warn('User not found in database, clearing session')
@@ -64,7 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 status: userData.status,
                 permissions: userData.permissions || []
               }
-              
+
               if (isMounted) {
                 setSession(validSession)
                 // Update localStorage with fresh data
@@ -143,7 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .select('id, email, name, password_hash, role, status, permissions')
             .eq('email', email)
             .single()
-          
+
           if (userError || !userData) {
             return { error: 'User not found' }
           }
@@ -158,7 +158,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           // Verify password using our hash utility
           const isValid = await verifyPassword(password, userData.password_hash)
-          
+
           if (!isValid) {
             return { error: 'Invalid password' }
           }
@@ -172,11 +172,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             status: userData.status,
             permissions: userData.permissions || []
           }
-          
+
           // Update state and store in localStorage
           setSession(newSession)
           localStorage.setItem('user_session', JSON.stringify(newSession))
-          
+
           return { role: userData.role }
         } catch (err) {
           console.error('Login error:', err)

@@ -32,12 +32,12 @@ interface RuleSelectionModalProps {
   platformIcon: string;
 }
 
-export default function RuleSelectionModal({ 
-  isOpen, 
-  onClose, 
-  onRuleSelected, 
+export default function RuleSelectionModal({
+  isOpen,
+  onClose,
+  onRuleSelected,
   platformName,
-  platformIcon 
+  platformIcon
 }: RuleSelectionModalProps) {
   const { data: profile } = useProfile();
   const [rules, setRules] = useState<AssignmentRule[]>([]);
@@ -53,7 +53,7 @@ export default function RuleSelectionModal({
 
   const fetchRules = async () => {
     if (!profile?.organization_id) return;
-    
+
     try {
       setRulesLoading(true);
       const rulesData = await RuleManagementService.getOrganizationRules(profile.organization_id);
@@ -168,7 +168,7 @@ export default function RuleSelectionModal({
                 <h3 className="text-lg font-semibold text-neutral-900">Assignment Method</h3>
                 <span className="text-sm text-neutral-500">Optional</span>
               </div>
-              
+
               {rulesLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
@@ -199,18 +199,16 @@ export default function RuleSelectionModal({
                   ) : (
                     <>
                       {/* Skip Option */}
-                      <div 
-                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
-                          selectedRuleId === ''
+                      <div
+                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${selectedRuleId === ''
                             ? 'border-primary bg-primary-50'
                             : 'border-neutral-200 hover:bg-neutral-50 hover:border-primary-200'
-                        }`}
+                          }`}
                         onClick={() => handleRuleSelect('')}
                       >
                         <div className="flex items-start space-x-3">
-                          <div className={`mt-1 h-4 w-4 rounded-full border-2 flex items-center justify-center ${
-                            selectedRuleId === '' ? 'border-primary bg-primary' : 'border-neutral-300'
-                          }`}>
+                          <div className={`mt-1 h-4 w-4 rounded-full border-2 flex items-center justify-center ${selectedRuleId === '' ? 'border-primary bg-primary' : 'border-neutral-300'
+                            }`}>
                             {selectedRuleId === '' && <div className="h-2 w-2 bg-white rounded-full"></div>}
                           </div>
                           <div className="flex-1">
@@ -233,29 +231,26 @@ export default function RuleSelectionModal({
 
                       {/* Rule Options */}
                       {rules.map((rule) => (
-                        <div 
-                          key={rule.id} 
-                          className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
-                            selectedRuleId === rule.id
+                        <div
+                          key={rule.id}
+                          className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${selectedRuleId === rule.id
                               ? 'border-primary bg-primary-50'
                               : 'border-neutral-200 hover:bg-neutral-50 hover:border-primary-200'
-                          }`}
+                            }`}
                           onClick={() => handleRuleSelect(rule.id)}
                         >
                           <div className="flex items-start space-x-3">
-                            <div className={`mt-1 h-4 w-4 rounded-full border-2 flex items-center justify-center ${
-                              selectedRuleId === rule.id ? 'border-primary bg-primary' : 'border-neutral-300'
-                            }`}>
+                            <div className={`mt-1 h-4 w-4 rounded-full border-2 flex items-center justify-center ${selectedRuleId === rule.id ? 'border-primary bg-primary' : 'border-neutral-300'
+                              }`}>
                               {selectedRuleId === rule.id && <div className="h-2 w-2 bg-white rounded-full"></div>}
                             </div>
                             <div className="flex-1">
                               <div className="flex items-center justify-between mb-1">
                                 <h4 className="font-semibold text-neutral-900">{rule.rule_name}</h4>
-                                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                  rule.is_default
+                                <span className={`px-2 py-1 rounded-full text-xs font-medium ${rule.is_default
                                     ? 'bg-warning text-white'
                                     : 'bg-primary text-white'
-                                }`}>
+                                  }`}>
                                   {rule.is_default ? 'Default' : 'Custom'}
                                 </span>
                               </div>
@@ -266,7 +261,7 @@ export default function RuleSelectionModal({
                                   {rule.assignment_rule_agents.length} agent{rule.assignment_rule_agents.length !== 1 ? 's' : ''}
                                   {rule.assignment_rule_agents.length > 0 && (
                                     <> • {rule.assignment_rule_agents.slice(0, 2).map(agent => agent.users.name).join(', ')}
-                                    {rule.assignment_rule_agents.length > 2 && ` +${rule.assignment_rule_agents.length - 2} more`}</>
+                                      {rule.assignment_rule_agents.length > 2 && ` +${rule.assignment_rule_agents.length - 2} more`}</>
                                   )}
                                 </span>
                               </div>
@@ -302,11 +297,10 @@ export default function RuleSelectionModal({
                 type="button"
                 onClick={handleConfirm}
                 disabled={loading}
-                className={`px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
-                  selectedRuleId 
-                    ? 'text-white bg-primary hover:bg-primary-dark shadow-md hover:shadow-lg' 
+                className={`px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${selectedRuleId
+                    ? 'text-white bg-primary hover:bg-primary-dark shadow-md hover:shadow-lg'
                     : 'text-primary bg-white border border-primary hover:bg-primary-50 hover:border-primary-dark hover:text-primary-dark'
-                } ${loading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                  } ${loading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 {loading ? (
                   <>

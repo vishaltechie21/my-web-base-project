@@ -123,7 +123,6 @@ export default function CreateTaskModal({
   const handleTaskTypeSelect = (taskType: TaskType) => {
     if (asPage) {
       // Navigate to the form route
-      const searchParams = new URLSearchParams(location.search)
       navigate(`/activities/new/${taskType}?leadId=${leadId}`, { replace: true })
     } else {
       setSelectedTaskType(taskType)

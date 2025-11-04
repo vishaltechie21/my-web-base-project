@@ -125,15 +125,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     }
   };
 
-  const getPriorityColor = (priority: Notification['priority']) => {
-    switch (priority) {
-      case 'urgent': return 'text-error';
-      case 'high': return 'text-warning';
-      case 'normal': return 'text-primary';
-      case 'low': return 'text-neutral-600';
-      default: return 'text-primary';
-    }
-  };
+  // Note: getPriorityColor function removed - was not being used
 
   const getPriorityBadgeStyle = (priority: Notification['priority']) => {
     switch (priority) {
