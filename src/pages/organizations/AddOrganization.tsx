@@ -6,8 +6,9 @@ import type { Database } from '../../../supabase/types/database.types'
 import type { OrganizationPermission, CRMFeature } from '../../types/user'
 import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
-import { sendUserCreationNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
+import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
+import { UserService } from '../../services/userService'
 import { FaUserShield } from 'react-icons/fa'
 
 type OrganizationForm = {
@@ -133,9 +134,6 @@ export default function AddOrganization() {
     setResponseMsg({ type: 'info', text: 'Creating organization…' })
     try {
       setCreatedSummary(null)
-      // Direct DB inserts to public.users without auth users
-      // 1) Insert Organization with pre-generated UUID and set organization_id to itself
-      const organizationId = crypto.randomUUID()
       // Get actor ID from custom session
       const savedSession = localStorage.getItem('user_session')
       let actorId = null
@@ -149,26 +147,20 @@ export default function AddOrganization() {
           console.error('Error parsing session:', e)
         }
       }
-      const { error: saErr } = await supabase
-        .from('users')
-        .insert({
-          id: organizationId,
-          name: organization.name,
-          email: organization.email,
-          role: 'organization',
-          parent_id: actorId,
-          organization_id: organizationId,
-          status: 'active',
-          permissions: organization.permissions,
-          features: organization.features,
-        })
-      if (saErr) throw new Error(saErr.message)
-      // update organization with password hash
-      {
-        const orgPlain = organization.password || generateTempPassword()
-        const orgHash = await hashPassword(orgPlain)
-        await supabase.from('users').update({ password_hash: orgHash }).eq('id', organizationId)
+      // Create organization using backend API (secure password hashing on backend)
+      const orgResult = await UserService.createOrganization({
+        name: organization.name,
+        email: organization.email,
+        password: organization.password,
+        permissions: organization.permissions,
+        features: organization.features
+      })
+
+      if (!orgResult.success || !orgResult.organization) {
+        throw new Error(orgResult.error || 'Failed to create organization')
       }
+
+      const organizationId = orgResult.organization.id
 
       // Send welcome email and initialize rules asynchronously in background (non-blocking)
       Promise.resolve().then(async () => {
@@ -201,25 +193,19 @@ export default function AddOrganization() {
       // 2) Create managers
       const createdManagers: Array<{ email: string; usersCreated: number }> = []
       for (const s of managers) {
-        const subId = crypto.randomUUID()
-        const { error: subErr } = await supabase
-          .from('users')
-          .insert({
-            id: subId,
-            name: s.name,
-            email: s.email,
-            role: 'manager',
-            parent_id: organizationId,
-            organization_id: organizationId,
-            status: 'active',
-          })
-        if (subErr) throw new Error(subErr.message ?? 'Failed to create manager')
-        // update manager with password hash
-        {
-          const subPlain = s.password || generateTempPassword()
-          const subHash = await hashPassword(subPlain)
-          await supabase.from('users').update({ password_hash: subHash }).eq('id', subId)
+        // Create manager using backend API (secure password hashing on backend)
+        const managerResult = await UserService.createManager({
+          name: s.name,
+          email: s.email,
+          password: s.password,
+          organizationId
+        })
+
+        if (!managerResult.success || !managerResult.manager) {
+          throw new Error(managerResult.error || 'Failed to create manager')
         }
+
+        const subId = managerResult.manager.id
 
         // 3) Create users under manager (only from plannedUsers with complete information)
         let usersCreated = 0
@@ -232,21 +218,18 @@ export default function AddOrganization() {
               continue
             }
             
-            const { error: userErr } = await supabase.from('users').insert({
-              id: crypto.randomUUID(),
+            // Create agent using backend API (secure password hashing on backend)
+            const agentPassword = u.password && u.password.trim().length >= 6 ? u.password : undefined
+            const agentResult = await UserService.createAgent({
               name: u.name,
               email: u.email,
-              role: 'agent',
-              parent_id: subId,
-              organization_id: organizationId,
-              status: 'active',
+              password: agentPassword,
+              managerId: subId,
+              organizationId
             })
-            if (userErr) throw new Error(userErr.message)
-            // update user with password hash
-            {
-              const plain = u.password && u.password.trim().length >= 6 ? u.password : generateTempPassword()
-              const hash = await hashPassword(plain)
-              await supabase.from('users').update({ password_hash: hash }).eq('email', u.email)
+
+            if (!agentResult.success || !agentResult.agent) {
+              throw new Error(agentResult.error || 'Failed to create agent')
             }
             usersCreated++
           }

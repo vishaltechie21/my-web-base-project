@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { TaskService } from '../services/taskService'
 import { useProfile } from '../hooks/useProfile'
 import type { TaskType, TaskPriority, CreateTaskData } from '../types/timeline'
@@ -23,7 +23,6 @@ export default function CreateTaskModal({
 }: CreateTaskModalProps) {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
-  const location = useLocation()
   const [step, setStep] = useState<'type' | 'form'>('type')
   const [selectedTaskType, setSelectedTaskType] = useState<TaskType | null>(initialTaskType || null)
   const [isSubmitting, setIsSubmitting] = useState(false)

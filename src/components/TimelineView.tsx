@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import TimelineEventComponent from './TimelineEvent'
 import AddTimelineEvent from './AddTimelineEvent'
-import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome, TimelineNote } from '../types/timeline'
+import type { CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome, TimelineNote } from '../types/timeline'
 import type { CreateTimelineEventData as ServiceCreateTimelineEventData } from '../services/timelineService'
 import type { Json } from '../../supabase/types/database.types'
 import { useTimeline } from '../hooks/useTimeline'

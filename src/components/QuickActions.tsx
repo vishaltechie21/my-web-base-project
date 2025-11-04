@@ -1,4 +1,3 @@
-import React, { useState } from 'react'
 import type { TimelineEventType, TimelineEventSubtype } from '../types/timeline'
 import { useProfile } from '../hooks/useProfile'
 
@@ -21,32 +20,6 @@ export default function QuickActions({ leadId: _leadId, onActionClick, className
     label: string
     color: string
   }
-
-  const quickActions: QuickActionItem[] = [
-    {
-      type: 'call',
-      subtype: 'outbound_call',
-      icon: 'fas fa-phone',
-      label: 'Call',
-      color: 'bg-primary text-white hover:bg-primary-dark'
-    },
-    {
-      type: 'email',
-      subtype: 'email_sent',
-      icon: 'fas fa-envelope',
-      label: 'Email',
-      color: 'bg-success text-white hover:bg-success-dark'
-    },
-    {
-      type: 'task',
-      subtype: 'task_created',
-      icon: 'fas fa-tasks',
-      label: 'Task',
-      color: 'bg-primary text-white hover:bg-primary-dark'
-    }
-  ]
-
-  // Note: primaryActions and secondaryActions removed - were not being used
 
   return (
     <div className={`bg-white rounded-lg ${className}`}>

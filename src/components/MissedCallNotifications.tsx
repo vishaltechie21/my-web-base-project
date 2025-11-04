@@ -78,15 +78,19 @@ export default function MissedCallNotifications() {
         return;
       }
 
-      setMissedCalls(data?.map(call => ({
-        id: call.id,
-        caller_number: call.caller_number || 'Unknown',
-        call_time: call.call_start_time || '',
-        call_id: call.smartflo_call_id,
-        lead_name: (call.leads as any)?.full_name,
-        agent_name: (call.agent as any)?.name,
-        tata_agent_name: call.tata_agent_name
-      })) || []);
+      setMissedCalls(data?.map(call => {
+        const leads = call.leads as { full_name?: string } | null;
+        const agent = call.agent as { name?: string } | null;
+        return {
+          id: call.id,
+          caller_number: call.caller_number || 'Unknown',
+          call_time: call.call_start_time || '',
+          call_id: call.smartflo_call_id,
+          lead_name: leads?.full_name,
+          agent_name: agent?.name,
+          tata_agent_name: call.tata_agent_name
+        };
+      }) || []);
     } catch (err) {
       console.error('Error loading missed calls:', err);
     } finally {

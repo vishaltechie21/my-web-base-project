@@ -24,6 +24,7 @@ interface ZohoStyleFilterPanelProps {
   onApplyFilters: (filters: ZohoFilterData) => void
   onClearFilters: () => void
   activeFilterCount?: number
+  isCollapsed?: boolean
 }
 
 export default function ZohoStyleFilterPanel({
@@ -33,7 +34,8 @@ export default function ZohoStyleFilterPanel({
   organizationId,
   onApplyFilters,
   onClearFilters,
-  activeFilterCount: _activeFilterCount = 0
+  activeFilterCount: _activeFilterCount = 0,
+  isCollapsed = false
 }: ZohoStyleFilterPanelProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -999,6 +1001,26 @@ export default function ZohoStyleFilterPanel({
     }
     return f.active && f.value
   }).length
+
+  // Collapsed view - just show icon with notification badge
+  if (isCollapsed) {
+    return (
+      <div className="h-full flex flex-col bg-white shadow-sm">
+        <div className="flex items-center justify-center pt-6">
+          <div className="relative">
+            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
+              <i className="fas fa-filter text-primary text-xl"></i>
+            </div>
+            {activeFiltersCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-error text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center border-2 border-white shadow-sm">
+                {activeFiltersCount}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="h-full flex flex-col bg-white shadow-sm">
