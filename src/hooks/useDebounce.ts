@@ -62,11 +62,11 @@ export function useFilterPerformance() {
   const endFiltering = useCallback((startTime: number, resultCount: number) => {
     const endTime = performance.now()
     const duration = endTime - startTime
-    
+
     setFilterTime(duration)
     setLastFilterCount(resultCount)
     setIsFiltering(false)
-    
+
     return duration
   }, [])
 

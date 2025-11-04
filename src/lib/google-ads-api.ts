@@ -51,7 +51,7 @@ class GoogleAdsAPI {
     this.clientId = import.meta.env.VITE_GOOGLE_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_GOOGLE_ADS_CLIENT_SECRET || '';
     this.redirectUri = `${window.location.origin}/integrations/google-ads/callback`;
-    
+
     // Check if required credentials are present
     if (!this.clientId || !this.clientSecret) {
       console.error('Google Ads API credentials not configured');
@@ -150,7 +150,7 @@ class GoogleAdsAPI {
     }
 
     const data = await response.json();
-    const customerIds = data.resourceNames?.map((name: string) => 
+    const customerIds = data.resourceNames?.map((name: string) =>
       name.replace('customers/', '')
     ) || [];
 
@@ -263,7 +263,7 @@ class GoogleAdsAPI {
       campaignName: result.campaign.name,
       status: result.campaign.status,
       campaignType: result.campaign.advertisingChannelType,
-      budgetAmount: result.campaignBudget?.amountMicros ? 
+      budgetAmount: result.campaignBudget?.amountMicros ?
         result.campaignBudget.amountMicros / 1000000 : 0,
       budgetType: result.campaignBudget?.type || 'UNSPECIFIED',
       startDate: result.campaign.startDate || '',
@@ -503,7 +503,7 @@ class GoogleAdsAPI {
 
       // 7. Create leads from real campaign data
       console.log('\n7️⃣ Creating leads from real campaign data...');
-      
+
       // Get campaign data for lead creation
       const campaignDataResponse = await fetch(`https://googleads.googleapis.com/${this.apiVersion}/customers/${customerId}/googleAds:search`, {
         method: 'POST',
@@ -522,9 +522,9 @@ class GoogleAdsAPI {
       if (campaignDataResponse.ok) {
         const campaignData = await campaignDataResponse.json();
         const campaigns = campaignData.results || [];
-        
+
         console.log('📊 Creating leads from', campaigns.length, 'campaigns...');
-        
+
         leads = campaigns.map((campaign: { campaign?: { id?: { toString: () => string }; name?: string; status?: string }; campaignBudget?: { currencyCode?: string; amountMicros?: number } }, index: number) => {
           const lead: GoogleAdsLead = {
             leadId: `ga_real_${campaign.campaign?.id || 'unknown'}_${index}`,
@@ -548,7 +548,7 @@ class GoogleAdsAPI {
             device: 'UNKNOWN',
             createdTime: new Date().toISOString(),
           };
-          
+
           console.log(`✅ Created lead ${index + 1}:`, {
             leadId: lead.leadId,
             campaignId: lead.campaignId,
@@ -556,7 +556,7 @@ class GoogleAdsAPI {
             status: campaign.campaign?.status || 'Unknown',
             budget: campaign.campaignBudget?.amountMicros ? (campaign.campaignBudget.amountMicros / 1000000) : 'Unknown'
           });
-          
+
           return lead;
         });
       } else {
@@ -566,7 +566,7 @@ class GoogleAdsAPI {
 
       console.log('\n🎉 Successfully fetched', leads.length, 'real leads from Google Ads account!');
       console.log('📋 Final leads data:', JSON.stringify(leads, null, 2));
-      
+
       return leads;
     } catch (error) {
       console.error('❌ Error fetching leads from Google Ads API:', error);
@@ -580,8 +580,8 @@ class GoogleAdsAPI {
    * Generate a random state parameter for OAuth2
    */
   private generateState(): string {
-    return Math.random().toString(36).substring(2, 15) + 
-           Math.random().toString(36).substring(2, 15);
+    return Math.random().toString(36).substring(2, 15) +
+      Math.random().toString(36).substring(2, 15);
   }
 }
 

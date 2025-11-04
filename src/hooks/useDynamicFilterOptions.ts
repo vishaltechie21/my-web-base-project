@@ -20,10 +20,10 @@ export function useDynamicFilterOptions(userContext: UserContext) {
     try {
       setLoading(true)
       setError(null)
-      
+
       // Create cache key based on user context
       const cacheKey = `${userContext.userRole}-${userContext.userId}-${userContext.organizationId || 'no-org'}`
-      
+
       // Check cache first
       const cached = optionsCache.get(cacheKey)
       if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
@@ -31,12 +31,12 @@ export function useDynamicFilterOptions(userContext: UserContext) {
         setLoading(false)
         return
       }
-      
+
       const options = await FilterOptionsService.getAllFilterOptions(userContext)
-      
+
       // Cache the results
       optionsCache.set(cacheKey, { data: options, timestamp: Date.now() })
-      
+
       setFilterOptions(options)
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch filter options'
