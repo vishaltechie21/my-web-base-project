@@ -370,12 +370,33 @@ export default function LeadProfile() {
         })
     }
 
+    // Helper function to count characters in text
+    const countCharacters = (text: string | null | undefined): number => {
+        if (!text) return 0
+        return text.length
+    }
+
     // Handle individual field save
     const handleIndividualFieldSave = async (fieldName: keyof LeadRow) => {
         if (!lead) return
 
         const newValue = individualFieldValues[fieldName]?.trim() || null
         const oldValue = lead[fieldName]
+
+        // Validate character count for description field (min 60 characters)
+        if (fieldName === 'description' && newValue) {
+            const charCount = countCharacters(newValue)
+            if (charCount < 60) {
+                await Swal.fire({
+                    title: 'Character Limit Too Short',
+                    text: `Description must contain at least 60 characters. Current character count: ${charCount}`,
+                    icon: 'warning',
+                    confirmButtonText: 'OK',
+                    confirmButtonColor: '#6366f1'
+                })
+                return
+            }
+        }
 
         // Skip if value hasn't changed
         if (oldValue === newValue) {
@@ -680,6 +701,21 @@ export default function LeadProfile() {
 
     const handleSaveLead = async () => {
         if (!lead) return
+
+        // Validate character count for description field (min 60 characters)
+        if (formData.description) {
+            const charCount = countCharacters(formData.description)
+            if (charCount < 60) {
+                await Swal.fire({
+                    title: 'Character Limit Too Short',
+                    text: `Description must contain at least 60 characters. Current character count: ${charCount}`,
+                    icon: 'warning',
+                    confirmButtonText: 'OK',
+                    confirmButtonColor: '#6366f1'
+                })
+                return
+            }
+        }
 
         try {
             const oldData = { ...lead }
@@ -1058,8 +1094,23 @@ export default function LeadProfile() {
                             <div>
                                 <h1 className="text-4xl font-bold text-neutral-800 mb-2">
                                     {(() => {
-                                        const name = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '');
-                                        return name.trim() || (lead.is_deal ? 'Deal Profile' : 'Lead Profile');
+                                        const fullName = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '');
+                                        const name = fullName.trim() || (lead.is_deal ? 'Deal Profile' : 'Lead Profile');
+                                        
+                                        // Truncate to 15 characters (including spaces) and add ellipsis
+                                        const maxLength = 15
+                                        const truncatedName = name.length > maxLength ? name.substring(0, maxLength) + '...' : name
+                                        
+                                        // Only show tooltip if name is longer than 15 characters
+                                        if (name.length > maxLength) {
+                                            return (
+                                                <Tooltip content={name} maxLength={maxLength}>
+                                                    <span className="cursor-help">{truncatedName}</span>
+                                                </Tooltip>
+                                            )
+                                        }
+                                        
+                                        return <span>{name}</span>
                                     })()}
                                 </h1>
                                 <p className="text-neutral-600 text-lg">
@@ -1124,16 +1175,6 @@ export default function LeadProfile() {
                                 className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                                 <i className="fas fa-exchange-alt"></i>
                                 Convert to Deal
-                            </button>
-                        )}
-
-                        {/* Edit button placed after Convert to Deal */}
-                        {!isEditing && (
-                            <button
-                                onClick={handleEditLead}
-                                className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
-                                <i className="fas fa-edit"></i>
-                                Edit
                             </button>
                         )}
                         {/* Assign Agent button - Only show when no agent is assigned and user has permission */}
@@ -1479,38 +1520,46 @@ export default function LeadProfile() {
             {/* Action Toolbar */}
             <div className="mb-6">
                 <div className="bg-white rounded-lg shadow-sm border border-neutral-200 px-4 py-3">
-                    <div className="flex items-center gap-2 overflow-x-auto">
+                    <div className="flex items-center gap-2 overflow-x-auto justify-between">
                         {!isEditing && (
                             <>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={handleCreateTask}
+                                        className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                        <i className="fas fa-plus"></i>
+                                        Create Task
+                                    </button>
+                                    <button
+                                        onClick={handleOpenTasks}
+                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                        <i className="fas fa-folder-open"></i>
+                                        Open Tasks
+                                        {taskCounts.open > 0 && (
+                                            <span className="ml-1 bg-error text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                                {taskCounts.open}
+                                            </span>
+                                        )}
+                                    </button>
+                                    <button
+                                        onClick={handleClosedTasks}
+                                        className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                        <i className="fas fa-check-circle"></i>
+                                        Closed Tasks
+                                        {taskCounts.closed > 0 && (
+                                            <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                                {taskCounts.closed}
+                                            </span>
+                                        )}
+                                    </button>
+                                </div>
+                                {/* Edit button placed after Closed Tasks in right corner */}
                                 <button
-                                    onClick={handleCreateTask}
-                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                    <i className="fas fa-plus"></i>
-                                    Create Task
+                                    onClick={handleEditLead}
+                                    className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
+                                    <i className="fas fa-edit"></i>
+                                    Edit
                                 </button>
-                                <button
-                                    onClick={handleOpenTasks}
-                                    className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                    <i className="fas fa-folder-open"></i>
-                                    Open Tasks
-                                    {taskCounts.open > 0 && (
-                                        <span className="ml-1 bg-error text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
-                                            {taskCounts.open}
-                                        </span>
-                                    )}
-                                </button>
-                                <button
-                                    onClick={handleClosedTasks}
-                                    className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                    <i className="fas fa-check-circle"></i>
-                                    Closed Tasks
-                                    {taskCounts.closed > 0 && (
-                                        <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
-                                            {taskCounts.closed}
-                                        </span>
-                                    )}
-                                </button>
-                                {/* Edit moved to top action row */}
                             </>
                         )}
                     </div>
@@ -1947,10 +1996,25 @@ export default function LeadProfile() {
                                 <div>
                                     <textarea
                                         value={formData.description ?? lead.description ?? ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                                        onChange={(e) => {
+                                            setFormData(prev => ({ ...prev, description: e.target.value }))
+                                        }}
                                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
-                                        placeholder="Enter additional notes or details about the lead..."
+                                        placeholder="Enter additional notes or details about the lead... (Minimum 60 characters)"
                                     />
+                                    <div className="mt-2 flex items-center justify-between text-sm">
+                                        <span className="text-neutral-500">
+                                            Character count: <span className={`font-semibold ${
+                                                countCharacters(formData.description ?? lead.description ?? '') < 60 ? 'text-error' : 
+                                                'text-neutral-700'
+                                            }`}>
+                                                {countCharacters(formData.description ?? lead.description ?? '')}
+                                            </span>
+                                        </span>
+                                        {countCharacters(formData.description ?? lead.description ?? '') < 60 && countCharacters(formData.description ?? lead.description ?? '') > 0 && (
+                                            <span className="text-error text-xs font-medium">Minimum 60 characters required</span>
+                                        )}
+                                    </div>
                                 </div>
                             ) : (
                                 <div>
@@ -1958,15 +2022,18 @@ export default function LeadProfile() {
                                         <div className="relative">
                                             <textarea
                                                 value={individualFieldValues.description !== undefined ? individualFieldValues.description : (lead.description || '')}
-                                                onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, description: e.target.value }))}
+                                                onChange={(e) => {
+                                                    setIndividualFieldValues(prev => ({ ...prev, description: e.target.value }))
+                                                }}
                                                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
-                                                placeholder="Enter additional notes or details about the lead..."
+                                                placeholder="Enter additional notes or details about the lead... (Minimum 60 characters)"
                                                 autoFocus
                                             />
                                             <div className="absolute top-2 right-2 flex items-center gap-1.5">
                                                 <button
                                                     onClick={() => handleIndividualFieldSave('description')}
-                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm"
+                                                    disabled={countCharacters(individualFieldValues.description ?? lead.description ?? '') < 60}
+                                                    className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                                                     title="Save"
                                                 >
                                                     <i className="fas fa-check text-sm"></i>
@@ -1978,6 +2045,19 @@ export default function LeadProfile() {
                                                 >
                                                     <i className="fas fa-times text-sm"></i>
                                                 </button>
+                                            </div>
+                                            <div className="mt-2 flex items-center justify-between text-sm">
+                                                <span className="text-neutral-500">
+                                                    Character count: <span className={`font-semibold ${
+                                                        countCharacters(individualFieldValues.description ?? lead.description ?? '') < 60 ? 'text-error' : 
+                                                        'text-neutral-700'
+                                                    }`}>
+                                                        {countCharacters(individualFieldValues.description ?? lead.description ?? '')}
+                                                    </span>
+                                                </span>
+                                                {countCharacters(individualFieldValues.description ?? lead.description ?? '') < 60 && countCharacters(individualFieldValues.description ?? lead.description ?? '') > 0 && (
+                                                    <span className="text-error text-xs font-medium">Minimum 60 characters required</span>
+                                                )}
                                             </div>
                                         </div>
                                     ) : (
