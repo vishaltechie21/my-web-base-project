@@ -376,11 +376,6 @@ const LeadForm: React.FC = () => {
     []
   );
 
-  const currencyOptions = useMemo(
-    () => ['USD', 'EUR', 'GBP', 'AUD', 'INR', 'CAD', 'JPY', 'CNY'],
-    []
-  );
-
   /**
    * Updates a specific form field value
    * @param key - The field key to update
@@ -540,7 +535,27 @@ const LeadForm: React.FC = () => {
     }
 
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    const isValid = Object.keys(newErrors).length === 0;
+    
+    // Scroll to first error if validation failed
+    if (!isValid) {
+      setTimeout(() => {
+        const firstErrorKey = Object.keys(newErrors)[0];
+        if (firstErrorKey) {
+          // Try to find the error field by ID or name
+          const errorElement = document.getElementById(firstErrorKey) || 
+                              document.querySelector(`[name="${firstErrorKey}"]`) ||
+                              document.querySelector(`input[aria-describedby*="${firstErrorKey}"]`) ||
+                              document.querySelector(`select[aria-describedby*="${firstErrorKey}"]`);
+          if (errorElement) {
+            errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            (errorElement as HTMLElement).focus();
+          }
+        }
+      }, 100);
+    }
+    
+    return isValid;
   };
 
   /**
@@ -560,12 +575,19 @@ const LeadForm: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
 
+    // Validate form first
     if (!validate()) {
       return;
     }
 
     // Early return if duplicates are already detected from blur handlers
     if (phoneDuplicate || emailDuplicate) {
+      await Swal.fire({
+        title: 'Duplicate Lead Detected',
+        text: 'A lead with this phone number or email already exists. Please check the form and correct the duplicate field.',
+        icon: 'warning',
+        confirmButtonText: 'OK'
+      });
       return;
     }
 
@@ -573,6 +595,12 @@ const LeadForm: React.FC = () => {
     if (!me?.id) {
       setErrors({
         company: 'Please log in to create leads. Your session may have expired.'
+      });
+      await Swal.fire({
+        title: 'Session Expired',
+        text: 'Please log in to create leads. Your session may have expired.',
+        icon: 'error',
+        confirmButtonText: 'OK'
       });
       return;
     }
@@ -583,123 +611,201 @@ const LeadForm: React.FC = () => {
       setErrors({
         company: 'Your account is not associated with an organization. Please contact your administrator.'
       });
+      await Swal.fire({
+        title: 'Organization Required',
+        text: 'Your account is not associated with an organization. Please contact your administrator.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      });
       return;
     }
 
     setIsSubmitting(true);
     setErrors({});
 
-    const payload: LeadInsert = {
-      id: form.id || `zcrm_${Date.now()}`,
-      title: form.title || null,
-      first_name: form.firstName || null,
-      last_name: form.lastName,
-      full_name: form.fullName || `${form.firstName} ${form.lastName}`.trim(),
-      company: form.company,
-      street: form.street || null,
-      city: form.city || null,
-      state: form.state || null,
-      postal_code: form.postalCode || null,
-      country: form.country || null,
-      fax: form.fax || null,
-      phone: form.phone || null,
-      activity_time: form.activityTime || null,
-      date_of_birth: form.dateOfBirth || null,
-      email: form.email || null,
-      priority: (form.priority as Database['public']['Enums']['crm_lead_priority']) || 'Normal',
-      private: form.private,
-      web_page: form.webPage || null,
-      email_opt_out: form.emailOptOut,
-      salutation: form.salutation || null,
-      lead_source: form.leadSource || null,
-      status: form.status || 'Not Contacted',
-      industry: form.industry || null,
-      skype_id: form.skypeId || null,
-      secondary_email: form.secondaryEmail || null,
-      twitter: form.twitter || null,
-      mobile: form.mobile || null,
-      website: form.website || null,
-      description: form.description || null,
-      organization_id: me?.role === 'organization' ? me.id : me?.organization_id || null,
-      // Automatically assign lead to agent if the creator is an agent
-      assigned_to: me?.role === 'agent' ? me.id : null,
-    };
-
     try {
-      const { data: insertedLead, error } = await supabase.from('leads').insert(payload).select().single();
+      // Quick duplicate check before submission (in case blur handlers didn't catch it)
+      const organizationId = me.role === 'organization' ? me.id : me.organization_id;
+      if (organizationId && (form.phone.trim() || form.email.trim())) {
+        const duplicateCheck = await checkDuplicateLead(
+          form.phone.trim() || null,
+          form.email.trim() || null,
+          organizationId
+        );
 
-      if (error) {
-        setErrors({ company: error.message });
-        return;
-      }
-
-      // Send notification for new lead creation
-      if (insertedLead && me) {
-        const organizationId = me.role === 'organization' ? me.id : me.organization_id;
-        if (organizationId) {
-          const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
-
-          await sendNewLeadNotification({
-            leadId: insertedLead.id,
-            leadName: leadName,
-            leadSource: insertedLead.lead_source || 'Manual Entry',
-            organizationId: organizationId,
-            organizationName: me.role === 'organization' ? me.name : undefined,
-            leadEmail: insertedLead.email,
-            leadPhone: insertedLead.phone,
-            leadCompany: insertedLead.company,
-            createdByUserId: me.id,
-            createdByUserName: me.name
-          });
-
-          // Create timeline event for lead creation
-          try {
-            // Check if lead was auto-assigned to the creating agent
-            const isAutoAssigned = insertedLead.assigned_to === me.id && me.role === 'agent';
-            const assignmentNote = isAutoAssigned 
-              ? ` and automatically assigned to ${me.name}` 
-              : '';
-            await createAutoTimelineEvent({
-              leadId: insertedLead.id,
-              eventType: 'assignment',
-              eventSubtype: insertedLead.assigned_to ? 'lead_assigned' : undefined,
-              title: insertedLead.assigned_to ? 'Lead Created & Assigned' : 'Lead Created',
-              description: `New lead "${leadName}" was created${assignmentNote}${insertedLead.company ? ` from ${insertedLead.company}` : ''}${insertedLead.lead_source ? ` via ${insertedLead.lead_source}` : ''}`,
-              metadata: {
-                created_by: me.name,
-                assigned_to: insertedLead.assigned_to || null,
-                auto_assigned: isAutoAssigned,
-                lead_source: insertedLead.lead_source || 'Manual Entry',
-                company: insertedLead.company || null,
-                email: insertedLead.email || null,
-                phone: insertedLead.phone || null
-              }
-            });
-          } catch (timelineError) {
-            console.error('Error creating timeline event for new lead:', timelineError);
-            // Don't block lead creation if timeline event fails
+        if (duplicateCheck.isDuplicate) {
+          setIsSubmitting(false);
+          if (duplicateCheck.duplicateType === 'phone') {
+            setPhoneDuplicate(duplicateCheck.duplicateLead);
+          } else if (duplicateCheck.duplicateType === 'email') {
+            setEmailDuplicate(duplicateCheck.duplicateLead);
+          } else {
+            setPhoneDuplicate(duplicateCheck.duplicateLead);
+            setEmailDuplicate(duplicateCheck.duplicateLead);
           }
+          await Swal.fire({
+            title: 'Duplicate Lead Detected',
+            text: 'A lead with this phone number or email already exists. Please check the form and correct the duplicate field.',
+            icon: 'warning',
+            confirmButtonText: 'OK'
+          });
+          return;
         }
       }
 
-      // Success: reset form and clear errors
+      const payload: LeadInsert = {
+        id: form.id || `zcrm_${Date.now()}`,
+        title: form.title || null,
+        first_name: form.firstName || null,
+        last_name: form.lastName,
+        full_name: form.fullName || `${form.firstName} ${form.lastName}`.trim(),
+        company: form.company,
+        street: form.street || null,
+        city: form.city || null,
+        state: form.state || null,
+        postal_code: form.postalCode || null,
+        country: form.country || null,
+        fax: form.fax || null,
+        phone: form.phone || null,
+        activity_time: form.activityTime || null,
+        date_of_birth: form.dateOfBirth || null,
+        email: form.email || null,
+        priority: (form.priority as Database['public']['Enums']['crm_lead_priority']) || 'Normal',
+        private: form.private,
+        web_page: form.webPage || null,
+        email_opt_out: form.emailOptOut,
+        salutation: form.salutation || null,
+        lead_source: form.leadSource || null,
+        status: form.status || 'Not Contacted',
+        industry: form.industry || null,
+        skype_id: form.skypeId || null,
+        secondary_email: form.secondaryEmail || null,
+        twitter: form.twitter || null,
+        mobile: form.mobile || null,
+        website: form.website || null,
+        description: form.description || null,
+        organization_id: organizationId || null,
+        // Automatically assign lead to agent if the creator is an agent
+        assigned_to: me?.role === 'agent' ? me.id : null,
+      };
+
+      const { data: insertedLead, error } = await supabase.from('leads').insert(payload).select().single();
+
+      if (error) {
+        console.error('Error creating lead:', error);
+        setIsSubmitting(false);
+        setErrors({ company: error.message });
+        
+        // Show error alert
+        await Swal.fire({
+          title: 'Error Creating Lead',
+          text: error.message || 'Failed to create lead. Please try again.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        });
+        return;
+      }
+
+      if (!insertedLead) {
+        setIsSubmitting(false);
+        setErrors({ company: 'Lead was created but no data was returned. Please refresh the page.' });
+        await Swal.fire({
+          title: 'Warning',
+          text: 'Lead was created but no data was returned. Please refresh the page.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        });
+        return;
+      }
+
+      // Success: reset form and clear errors immediately for instant feedback
       setForm(defaultState);
       setErrors({});
+      setPhoneDuplicate(null);
+      setEmailDuplicate(null);
 
-      // Show success popup
-      await Swal.fire({
+      // Reset submitting state immediately
+      setIsSubmitting(false);
+
+      // Show success popup (non-blocking - don't await)
+      // Using void to explicitly ignore the promise
+      void Swal.fire({
         title: 'Success!',
         text: 'Lead created successfully',
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
       });
+
+      // Send notification and create timeline event asynchronously in background (non-blocking)
+      if (insertedLead && me) {
+        const orgId = me.role === 'organization' ? me.id : me.organization_id;
+        if (orgId) {
+          const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
+
+          // Send notification asynchronously without blocking
+          sendNewLeadNotification({
+            leadId: insertedLead.id,
+            leadName: leadName,
+            leadSource: insertedLead.lead_source || 'Manual Entry',
+            organizationId: orgId,
+            organizationName: me.role === 'organization' ? me.name : undefined,
+            leadEmail: insertedLead.email,
+            leadPhone: insertedLead.phone,
+            leadCompany: insertedLead.company,
+            createdByUserId: me.id,
+            createdByUserName: me.name
+          }).catch((notificationError) => {
+            console.error('Error sending new lead notification:', notificationError);
+            // Don't show error to user - lead creation was successful
+          });
+
+          // Create timeline event asynchronously without blocking
+          Promise.resolve().then(async () => {
+            try {
+              // Check if lead was auto-assigned to the creating agent
+              const isAutoAssigned = insertedLead.assigned_to === me.id && me.role === 'agent';
+              const assignmentNote = isAutoAssigned 
+                ? ` and automatically assigned to ${me.name}` 
+                : '';
+              await createAutoTimelineEvent({
+                leadId: insertedLead.id,
+                eventType: 'assignment',
+                eventSubtype: insertedLead.assigned_to ? 'lead_assigned' : undefined,
+                title: insertedLead.assigned_to ? 'Lead Created & Assigned' : 'Lead Created',
+                description: `New lead "${leadName}" was created${assignmentNote}${insertedLead.company ? ` from ${insertedLead.company}` : ''}${insertedLead.lead_source ? ` via ${insertedLead.lead_source}` : ''}`,
+                metadata: {
+                  created_by: me.name,
+                  assigned_to: insertedLead.assigned_to || null,
+                  auto_assigned: isAutoAssigned,
+                  lead_source: insertedLead.lead_source || 'Manual Entry',
+                  company: insertedLead.company || null,
+                  email: insertedLead.email || null,
+                  phone: insertedLead.phone || null
+                }
+              });
+            } catch (timelineError) {
+              console.error('Error creating timeline event for new lead:', timelineError);
+              // Don't block lead creation if timeline event fails
+            }
+          }).catch((timelineError) => {
+            console.error('Error in timeline event promise:', timelineError);
+          });
+        }
+      }
     } catch (error) {
       // Handle unexpected errors
+      console.error('Unexpected error creating lead:', error);
       const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred';
-      setErrors({ company: errorMessage });
-    } finally {
       setIsSubmitting(false);
+      setErrors({ company: errorMessage });
+      
+      await Swal.fire({
+        title: 'Error',
+        text: errorMessage,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      });
     }
   };
 
@@ -783,7 +889,7 @@ const LeadForm: React.FC = () => {
                   <select
                     value={form.salutation}
                     onChange={(e) => updateField('salutation', e.target.value)}
-                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
                   >
                     <option value=""></option>
                     <option>Mr.</option>
@@ -1017,11 +1123,11 @@ const LeadForm: React.FC = () => {
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Lead Source *</label>
+                <label className="block text-sm font-medium text-neutral-700">Lead Source<span className="text-error"> *</span></label>
                 <select
                   value={form.leadSource}
                   onChange={(e) => updateField('leadSource', e.target.value)}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.leadSource ? 'border-error focus:ring-error/20' : ''}`}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer ${errors.leadSource ? 'border-error focus:ring-error/20' : ''}`}
                   aria-invalid={!!errors.leadSource}
                   aria-describedby={errors.leadSource ? 'leadsource-error' : undefined}
                   required
@@ -1043,7 +1149,7 @@ const LeadForm: React.FC = () => {
                 <select
                   value={form.status}
                   onChange={(e) => updateField('status', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
                 >
                   {leadStatusOptions.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
@@ -1056,7 +1162,7 @@ const LeadForm: React.FC = () => {
                 <select
                   value={form.industry}
                   onChange={(e) => updateField('industry', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
                 >
                   {industryOptions.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
@@ -1069,7 +1175,7 @@ const LeadForm: React.FC = () => {
                 <select
                   value={form.priority}
                   onChange={(e) => updateField('priority', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
                 >
                   {priorityOptions.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
@@ -1112,9 +1218,9 @@ const LeadForm: React.FC = () => {
                     id="private"
                     checked={form.private}
                     onChange={(e) => setForm(prev => ({ ...prev, private: e.target.checked }))}
-                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded"
+                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
                   />
-                  <label htmlFor="private" className="ml-2 block text-sm text-neutral-900">
+                  <label htmlFor="private" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
                     Private
                   </label>
                 </div>
@@ -1125,9 +1231,9 @@ const LeadForm: React.FC = () => {
                     id="emailOptOut"
                     checked={form.emailOptOut}
                     onChange={(e) => setForm(prev => ({ ...prev, emailOptOut: e.target.checked }))}
-                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded"
+                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
                   />
-                  <label htmlFor="emailOptOut" className="ml-2 block text-sm text-neutral-900">
+                  <label htmlFor="emailOptOut" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
                     Email Opt Out
                   </label>
                 </div>
@@ -1157,7 +1263,7 @@ const LeadForm: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting || profileLoading || phoneDuplicate !== null || emailDuplicate !== null || checkingPhoneDuplicate || checkingEmailDuplicate}
-                className="bg-error text-white px-4 py-2 rounded hover:bg-error-dark transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="bg-error text-white px-4 py-2 rounded hover:bg-error-dark transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? 'Saving...' : 'Save Lead'}
               </button>
@@ -1165,7 +1271,7 @@ const LeadForm: React.FC = () => {
                 type="button"
                 onClick={handleFormReset}
                 disabled={isSubmitting}
-                className="px-4 py-2 rounded border bg-white hover:bg-neutral-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 rounded border bg-white hover:bg-neutral-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Cancel
               </button>

@@ -1,6 +1,7 @@
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { Database } from '../../supabase/types/database.types'
+import { UserService } from './userService'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -386,46 +387,50 @@ export class ManagerService {
   }
 
   /**
-   * Create a new agent (requires administrator approval)
+   * Create a new agent using backend API (secure password hashing on backend)
+   * Creates agent with default 'active' status
    */
   async createAgent(agentData: UserCreationData): Promise<boolean> {
     if (!this.user || this.user.role !== 'manager') {
       throw new Error('Unauthorized: Manager role required')
     }
 
-    // Create the user with pending status
-    const { error: createError } = await supabase
-      .from('users')
-      .insert({
+    try {
+      // Use backend API - password hashing happens on backend
+      // Agent will be created with 'active' status by default
+      const result = await UserService.createAgent({
         name: agentData.name,
         email: agentData.email,
-        role: 'agent',
-        parent_id: this.user.id,
-        organization_id: agentData.organizationId,
-        status: 'pending', // Requires administrator approval
-        created_by: this.user.id
+        password: undefined, // Backend will auto-generate if not provided
+        managerId: this.user.id,
+        organizationId: agentData.organizationId
       })
 
-    if (createError) {
-      console.error('Error creating agent:', createError)
+      if (!result.success || !result.agent) {
+        console.error('Error creating agent:', result.error)
+        return false
+      }
+
+      // Create notification for administrators about new agent
+      await this.createNotification({
+        userId: null, // Will be sent to all administrators
+        title: 'New Agent Created',
+        body: `${agentData.name} has been created as a new agent by ${this.user.name}`,
+        type: 'user_created',
+        priority: 'normal',
+        metadata: {
+          createdBy: this.user.id,
+          agentName: agentData.name,
+          agentEmail: agentData.email,
+          agentId: result.agent.id
+        }
+      })
+
+      return true
+    } catch (error) {
+      console.error('Error creating agent:', error)
       return false
     }
-
-    // Create notification for administrators
-    await this.createNotification({
-      userId: null, // Will be sent to all administrators
-      title: 'New Agent Request',
-      body: `${agentData.name} has been requested as a new agent by ${this.user.name}`,
-      type: 'user_created',
-      priority: 'high',
-      metadata: {
-        requestedBy: this.user.id,
-        agentName: agentData.name,
-        agentEmail: agentData.email
-      }
-    })
-
-    return true
   }
 
   /**

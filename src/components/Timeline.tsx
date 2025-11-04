@@ -8,7 +8,7 @@ interface TimelineProps {
 }
 
 export function Timeline({ leadId }: TimelineProps) {
-  const { events, loading, error, createEvent, addNote } = useTimeline(leadId);
+  const { events, loading, error, createEvent } = useTimeline(leadId);
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [newEvent, setNewEvent] = useState<Partial<CreateTimelineEventData>>({});
 

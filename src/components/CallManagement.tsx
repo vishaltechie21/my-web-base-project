@@ -45,7 +45,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
-  const [showCallModal, setShowCallModal] = useState(false);
   const [initiatingCall, setInitiatingCall] = useState(false);
   const [showOutcomeModal, setShowOutcomeModal] = useState(false);
 
@@ -69,7 +68,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     callsByDay: {},
     callsByAgent: {}
   });
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, _setShowFilters] = useState(false);
   const [callLimit, setCallLimit] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
@@ -390,7 +389,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       // Calculate calls by agent
       const callsByAgent: { [key: string]: number } = {};
       allCalls?.forEach(call => {
-        const agentName = (call.users as any)?.name || 'Unknown';
+        const users = call.users as { name?: string } | null;
+        const agentName = users?.name || 'Unknown';
         callsByAgent[agentName] = (callsByAgent[agentName] || 0) + 1;
       });
 
@@ -522,7 +522,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       if (result.success) {
         console.log('Call initiated successfully:', result);
-        setShowCallModal(false);
         // Refresh call logs
         await loadCallData();
       } else {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import TimelineEventComponent from './TimelineEvent'
 import AddTimelineEvent from './AddTimelineEvent'
-import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome, TimelineNote } from '../types/timeline'
+import type { CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome, TimelineNote } from '../types/timeline'
 import type { CreateTimelineEventData as ServiceCreateTimelineEventData } from '../services/timelineService'
 import type { Json } from '../../supabase/types/database.types'
 import { useTimeline } from '../hooks/useTimeline'
@@ -200,7 +200,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
       {/* REMOVED: Quick Actions - Moved to Top */}
 
       {/* Timeline Content */}
-      <div className="p-6">
+      <div className="p-6 overflow-hidden">
         {filteredEvents.length === 0 ? (
           <div className="text-center py-12">
             <div className="mx-auto w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-4">

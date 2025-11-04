@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { createLeadUpdateTimelineEvent } from '../utils/timelineUtils'
+import type { Database } from '../../supabase/types/database.types'
+
+type LeadRow = Database['public']['Tables']['leads']['Row']
 
 interface StatusChangeModalProps {
   isOpen: boolean
@@ -10,7 +13,7 @@ interface StatusChangeModalProps {
   oldStatus: string
   newStatus: string
   leadId: string
-  lead: any
+  lead: LeadRow
 }
 
 const MIN_DESCRIPTION_LENGTH = 100

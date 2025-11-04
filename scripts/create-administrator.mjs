@@ -12,9 +12,36 @@ function parseArgs(argv) {
   return args
 }
 
-// Simple SHA-256 hashing (matches client-side hash utility)
+// Production-ready PBKDF2 password hashing (matches client-side implementation)
+const PBKDF2_ITERATIONS = 100000; // Industry standard
+const SALT_LENGTH = 16; // 16 bytes = 128 bits
+const KEY_LENGTH = 32; // 32 bytes = 256 bits for SHA-256
+
+/**
+ * Generates a cryptographically secure random salt
+ */
+function generateSalt() {
+  return crypto.randomBytes(SALT_LENGTH).toString('hex');
+}
+
+/**
+ * Hashes a password using PBKDF2 with SHA-256
+ * Returns format: "salt:hash" where both are hex-encoded
+ * Matches the client-side implementation in src/utils/hash.ts
+ */
 function hashPassword(plain) {
-  return crypto.createHash('sha256').update(plain).digest('hex')
+  const salt = generateSalt();
+  const hash = crypto.pbkdf2Sync(
+    plain,
+    Buffer.from(salt, 'hex'),
+    PBKDF2_ITERATIONS,
+    KEY_LENGTH,
+    'sha256'
+  );
+  const hashHex = hash.toString('hex');
+  
+  // Return format: "salt:hash"
+  return `${salt}:${hashHex}`;
 }
 
 // Function to prompt user for input

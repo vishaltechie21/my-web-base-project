@@ -18,11 +18,6 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Only show for administrators and organizations
-  if (userRole !== 'administrator' && userRole !== 'organization') {
-    return null
-  }
-
   useEffect(() => {
     const fetchStats = async () => {
       try {
@@ -91,6 +86,10 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
     if (onCardClick) {
       onCardClick(source)
     }
+  }
+
+  if (userRole !== 'administrator' && userRole !== 'organization') {
+    return null
   }
 
   if (loading) {

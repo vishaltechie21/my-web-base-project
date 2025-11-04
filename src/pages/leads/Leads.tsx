@@ -10,7 +10,6 @@ import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
-import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
@@ -64,6 +63,8 @@ export default function Leads() {
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterHovered, setIsFilterHovered] = useState(false)
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -440,6 +441,7 @@ export default function Leads() {
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
     setCurrentPage(1) // Reset to first page when filters change
+    setIsFilterCollapsed(true) // Collapse filter panel after applying
   }
 
   const handleClearZohoFilters = () => {
@@ -458,7 +460,9 @@ export default function Leads() {
         row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
         row.description?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
 
-      const matchesStatus = statusFilter === 'all' || row.status === statusFilter
+      const matchesStatus = statusFilter === 'all' || 
+        row.status === statusFilter ||
+        (statusFilter === 'Other' && (row.status === 'Unqualified' || row.status === 'Junk Lead'))
 
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
@@ -683,12 +687,35 @@ export default function Leads() {
   }
 
   const handleAssignLead = (lead: LeadRow) => {
+    // Prevent assignment of junk or unqualified leads
+    if (lead.status === 'Junk Lead' || lead.status === 'Unqualified') {
+      Swal.fire({
+        title: 'Cannot Assign',
+        text: 'Junk and unqualified leads cannot be assigned or reassigned.',
+        icon: 'warning',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
     setAssigningLead(lead)
     setShowAssignModal(true)
   }
 
   const handleAssignLeadToUser = async (userId: string, userName: string) => {
     if (!assigningLead) return
+
+    // Prevent assignment of junk or unqualified leads
+    if (assigningLead.status === 'Junk Lead' || assigningLead.status === 'Unqualified') {
+      await Swal.fire({
+        title: 'Cannot Assign',
+        text: 'Junk and unqualified leads cannot be assigned or reassigned.',
+        icon: 'warning',
+        confirmButtonText: 'OK'
+      })
+      setShowAssignModal(false)
+      setAssigningLead(null)
+      return
+    }
 
     console.log('Starting lead assignment:', {
       leadId: assigningLead.id,
@@ -717,16 +744,24 @@ export default function Leads() {
 
         return
       }
-      // Get user details for notification
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('id, name, role')
-        .eq('id', userId)
-        .single()
+      // Get user details for notification and state update
+      // First try to find in assignableUsers to avoid extra query
+      let userData = assignableUsers.find(u => u.id === userId)
+      
+      // If not found in assignableUsers, fetch from database
+      if (!userData) {
+        const { data: fetchedUserData, error: userError } = await supabase
+          .from('users')
+          .select('id, name, email, role')
+          .eq('id', userId)
+          .single()
 
-      if (userError) {
-        console.error('Error fetching user data:', userError)
-        throw userError
+        if (userError) {
+          console.error('Error fetching user data:', userError)
+          throw userError
+        }
+        
+        userData = fetchedUserData
       }
 
       console.log('User data fetched:', userData)
@@ -767,57 +802,29 @@ export default function Leads() {
 
       console.log('Lead updated successfully')
 
-      // Send notification for lead assignment (non-blocking)
-      if (userData && profile) {
-        const leadName = assigningLead.full_name || `${assigningLead.first_name || ''} ${assigningLead.last_name || ''}`.trim() || 'Unknown Lead'
-
-        console.log('Sending notification:', {
-          leadId: assigningLead.id,
-          leadName,
-          assignedToUserId: userId,
-          assignedToUserName: userData.name,
-          assignedToUserRole: userData.role,
-          assignedByUserId: profile.id,
-          assignedByUserName: profile.name,
-          organizationId: assigningLead.organization_id || undefined
-        })
-
-        try {
-          await sendLeadAssignmentNotifications({
-            leadId: assigningLead.id,
-            leadName: leadName,
-            assignedToUserId: userId,
-            assignedToUserName: userData.name,
-            assignedToUserRole: userData.role,
-            assignedByUserId: profile.id,
-            assignedByUserName: profile.name,
-            organizationId: assigningLead.organization_id || undefined
-          })
-          console.log('✅ Lead assignment notification sent successfully')
-        } catch (notificationError) {
-          console.error('❌ Notification failed but assignment succeeded:', notificationError)
-          // Don't throw - assignment was successful
-        }
-      }
-
-      // Update local state
+      // Update local state immediately with assigned user information
       setRows(prevRows =>
         prevRows.map(row =>
           row.id === assigningLead.id
-            ? { ...row, assigned_to: userId }
+            ? { 
+                ...row, 
+                assigned_to: userId,
+                assigned_user: userData ? {
+                  name: userData.name,
+                  email: userData.email || ''
+                } : null
+              }
             : row
         )
       )
 
       console.log('Local state updated, closing modal')
 
-      // Close modal first
+      // Close modal first for immediate feedback
       setShowAssignModal(false)
       setAssigningLead(null)
 
-      console.log('Modal closed, showing success message')
-
-      // Show success message
+      // Show success message immediately
       await Swal.fire({
         title: 'Success!',
         text: `Lead assigned to ${userName}`,
@@ -825,6 +832,26 @@ export default function Leads() {
         timer: 2000,
         showConfirmButton: false
       })
+
+      // Send notification for lead assignment (non-blocking, after UI update)
+      if (userData && profile) {
+        const leadName = assigningLead.full_name || `${assigningLead.first_name || ''} ${assigningLead.last_name || ''}`.trim() || 'Unknown Lead'
+
+        // Send notification asynchronously without blocking UI
+        sendLeadAssignmentNotifications({
+          leadId: assigningLead.id,
+          leadName: leadName,
+          assignedToUserId: userId,
+          assignedToUserName: userData.name,
+          assignedToUserRole: userData.role,
+          assignedByUserId: profile.id,
+          assignedByUserName: profile.name,
+          organizationId: assigningLead.organization_id || undefined
+        }).catch((notificationError) => {
+          console.error('❌ Notification failed but assignment succeeded:', notificationError)
+          // Don't show error to user - assignment was successful
+        })
+      }
     } catch (error) {
       console.error('Error assigning lead:', error)
 
@@ -921,7 +948,11 @@ export default function Leads() {
     <div className="flex h-screen overflow-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
-        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5">
+        <div 
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          onMouseEnter={() => setIsFilterHovered(true)}
+          onMouseLeave={() => setIsFilterHovered(false)}
+        >
           <ZohoStyleFilterPanel
             entityType="leads"
             userRole={profile?.role || 'agent'}
@@ -930,6 +961,7 @@ export default function Leads() {
             onApplyFilters={handleApplyZohoFilters}
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
+            isCollapsed={isFilterCollapsed && !isFilterHovered}
           />
         </div>
       )}
@@ -1043,17 +1075,6 @@ export default function Leads() {
               </div>
             </div>
 
-            {/* Active Filters Indicator */}
-            <ActiveFiltersIndicator
-              filterCount={activeZohoFiltersCount}
-              onClear={() => {
-                handleClearZohoFilters()
-                handleClearAdvancedFilters()
-              }}
-              onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
-              filtersVisible={showZohoFilters}
-            />
-
             {/* Agent Info Card */}
             {viewMode === 'agent' && selectedAgent && (
               <div className="inline-flex items-center bg-white rounded-lg shadow-lg border p-3 mb-6">
@@ -1072,7 +1093,7 @@ export default function Leads() {
 
             {/* Stats Cards - Show for all roles except administrators */}
             {profile?.role !== 'administrator' && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-4 mb-6">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
                 <div 
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1154,39 +1175,22 @@ export default function Leads() {
                 </div>
 
                 <div 
-                  onClick={() => setStatusFilter('Unqualified')}
+                  onClick={() => setStatusFilter('Other')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Unqualified' 
+                    statusFilter === 'Other' 
                       ? 'border-2 border-primary bg-primary-50' 
                       : 'border hover:border-primary'
                   }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-error-light rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-times-circle text-error text-lg"></i>
+                      <i className="fas fa-ellipsis-h text-error text-lg"></i>
                     </div>
                     <div>
-                      <p className="text-xs font-medium text-neutral-600">Unqualified</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Unqualified').length}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div 
-                  onClick={() => setStatusFilter('Junk Lead')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Junk Lead' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-error-light rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-ban text-error text-lg"></i>
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">Junk Lead</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Junk Lead').length}</p>
+                      <p className="text-xs font-medium text-neutral-600">Other</p>
+                      <p className="text-xl font-bold text-neutral-900">
+                        {rows.filter(r => r.status === 'Unqualified' || r.status === 'Junk Lead').length}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -1492,13 +1496,10 @@ export default function Leads() {
                                 {row.status ?? 'Not Contacted'}
                               </span>
                             </td>
-                            <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px]">
-                              <span 
-                                className="cursor-help block line-clamp-2" 
-                                title={row.description ?? '-'}
-                              >
-                                {row.description ? truncateText(row.description, 50) : '-'}
-                              </span>
+                            <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px] max-w-[300px]">
+                              <div className="whitespace-normal break-words">
+                                {row.description ?? '-'}
+                              </div>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
                               <div className="flex items-center">
@@ -1544,9 +1545,9 @@ export default function Leads() {
                                             e.stopPropagation()
                                             handleAssignLead(row)
                                           }}
-                                          className="bg-warning text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer"
-                                          title="Reassign Lead"
-                                          disabled={viewMode === 'agent'}
+                                          className="bg-warning text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                          title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot reassign junk or unqualified leads' : 'Reassign Lead'}
+                                          disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                         >
                                           <i className="fas fa-user-edit mr-2"></i>
                                           Reassign
@@ -1559,8 +1560,8 @@ export default function Leads() {
                                           handleAssignLead(row)
                                         }}
                                         className="bg-primary text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                        title="Assign Lead"
-                                        disabled={viewMode === 'agent'}
+                                        title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead'}
+                                        disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                       >
                                         <i className="fas fa-user-plus mr-2"></i>
                                         Assign

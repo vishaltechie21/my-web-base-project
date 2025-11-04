@@ -349,8 +349,8 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
   return (
     <div ref={eventRef} className={`relative ${className}`}>
-      {/* Timeline Line */}
-      <div className="absolute left-6 top-12 w-0.5 h-full bg-gray-200"></div>
+      {/* Timeline Line - Only extends to bottom of event content, accounting for padding */}
+      <div className="absolute left-6 top-12 w-0.5 bottom-6 bg-gray-200"></div>
 
       {/* Event Content */}
       <div className="flex items-start space-x-4 pb-6">
