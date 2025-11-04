@@ -160,28 +160,33 @@ export default function AddOrganization() {
 
       const organizationId = orgResult.organization.id
 
-      // Send welcome email to the new organization
-      try {
-        await sendOrganizationWelcomeNotification({
-          organizationId: organizationId,
-          organizationName: organization.name,
-          organizationEmail: organization.email,
-          createdByUserId: actorId || '',
-          createdByUserName: actorName || 'Administrator'
-        })
-      } catch (notificationError) {
-        console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
-        // Don't throw - organization creation was successful
-      }
+      // Send welcome email and initialize rules asynchronously in background (non-blocking)
+      Promise.resolve().then(async () => {
+        // Send welcome email to the new organization
+        try {
+          await sendOrganizationWelcomeNotification({
+            organizationId: organizationId,
+            organizationName: organization.name,
+            organizationEmail: organization.email,
+            createdByUserId: actorId || '',
+            createdByUserName: actorName || 'Administrator'
+          })
+        } catch (notificationError) {
+          console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
+          // Don't throw - organization creation was successful
+        }
 
-      // Initialize default assignment rules for the new organization
-      try {
-        await DefaultRulesService.initializeDefaultRules(organizationId)
-        console.log(`✅ Default rules initialized for organization: ${organization.name}`)
-      } catch (rulesError) {
-        console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
-        // Don't throw - organization creation was successful
-      }
+        // Initialize default assignment rules for the new organization
+        try {
+          await DefaultRulesService.initializeDefaultRules(organizationId)
+          console.log(`✅ Default rules initialized for organization: ${organization.name}`)
+        } catch (rulesError) {
+          console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
+          // Don't throw - organization creation was successful
+        }
+      }).catch((error) => {
+        console.error('Error in background organization setup:', error)
+      })
 
       // 2) Create managers
       const createdManagers: Array<{ email: string; usersCreated: number }> = []
@@ -233,14 +238,18 @@ export default function AddOrganization() {
       setCreatedSummary({ organizationId, managers: createdManagers })
       setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
       
-      // Redirect to organizations page after a brief delay to show success message
-      setTimeout(() => {
-        navigate('/organizations')
-      }, 1500)
+      // Reset submitting state immediately for instant feedback
+      setSubmitting(false)
       
+      // Reset form state
       setStep(1)
       setOrganization({ name: '', email: '', password: '', permissions: [], features: [] })
       setManagers([])
+      
+      // Redirect to organizations page after a brief delay to show success message
+      setTimeout(() => {
+        navigate('/organizations')
+      }, 1000)
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Something went wrong.'
       setResponseMsg({ type: 'error', text: msg })
@@ -403,7 +412,7 @@ export default function AddOrganization() {
               <button
                 onClick={() => setStep(2)}
                 disabled={!canContinueFromStep1()}
-                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
                 Continue to Features
@@ -445,7 +454,7 @@ export default function AddOrganization() {
                             }))
                           }
                         }}
-                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
                       />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -483,7 +492,7 @@ export default function AddOrganization() {
               <button
                 onClick={() => setStep(3)}
                 disabled={!canContinueFromStep2()}
-                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
                 Continue to Permissions
@@ -525,7 +534,7 @@ export default function AddOrganization() {
                             }))
                           }
                         }}
-                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                        className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
                       />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -560,7 +569,7 @@ export default function AddOrganization() {
               <button
                 onClick={() => setStep(4)}
                 disabled={!canContinueFromStep3()}
-                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
                 Continue to Team Structure
@@ -600,7 +609,7 @@ export default function AddOrganization() {
                   <p className="text-neutral-500 mb-4">Add Managers to create your team structure</p>
                   <button
                     onClick={addManagerRow}
-                    className="px-6 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-colors duration-200"
+                    className="px-6 py-3 bg-primary text-white font-semibold rounded-xl hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
                   >
                     <i className="fas fa-plus mr-2"></i>
                     Add First Manager
@@ -622,7 +631,7 @@ export default function AddOrganization() {
                     </div>
                     <button
                       onClick={() => removeManagerRow(s.id)}
-                      className="px-3 py-2 bg-error text-white text-sm font-semibold rounded-lg hover:bg-error-dark transition-colors duration-200"
+                      className="px-3 py-2 bg-error text-white text-sm font-semibold rounded-lg hover:bg-error-dark transition-colors duration-200 cursor-pointer"
                     >
                       <i className="fas fa-trash"></i>
                     </button>
@@ -705,7 +714,7 @@ export default function AddOrganization() {
                 <button
                   onClick={() => setStep(5)}
                   disabled={!canContinueFromStep4()}
-                  className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                  className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
                 >
                   <i className="fas fa-arrow-right mr-2"></i>
                   Review & Create
@@ -843,7 +852,7 @@ export default function AddOrganization() {
               <button
                 onClick={handleSubmit}
                 disabled={submitting || actorRole !== 'administrator'}
-                className="px-8 py-3 bg-gradient-success text-white font-semibold rounded-xl hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg"
+                className="px-8 py-3 bg-gradient-success text-white font-semibold rounded-xl hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
               >
                 {submitting ? (
                   <>
@@ -981,7 +990,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                 </div>
                 <button
                   type="button"
-                  className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200"
+                  className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200 cursor-pointer"
                   onClick={() => removeRow(u.id)}
                 >
                   <i className="fas fa-trash"></i>
