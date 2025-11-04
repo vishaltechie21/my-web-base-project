@@ -26,7 +26,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
   const loadNotifications = async () => {
     if (!user?.id) return;
-    
+
     setLoading(true);
     try {
       const notificationList = await NotificationService.getNotifications(user.id);
@@ -44,9 +44,9 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     if (!notification.read) {
       try {
         await NotificationService.markAsRead(notification.id);
-        setNotifications(prev => 
-          prev.map(n => 
-            n.id === notification.id 
+        setNotifications(prev =>
+          prev.map(n =>
+            n.id === notification.id
               ? { ...n, read: true, read_at: new Date().toISOString() }
               : n
           )
@@ -56,7 +56,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         console.error('Failed to mark notification as read:', error);
       }
     }
-    
+
     // Navigate to lead profile if notification has a lead_id
     if (notification.lead_id) {
       setIsOpen(false); // Close notification dropdown
@@ -66,10 +66,10 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
   const handleMarkAllAsRead = async () => {
     if (!user?.id || unreadCount === 0) return;
-    
+
     try {
       await NotificationService.markAllAsRead(user.id);
-      setNotifications(prev => 
+      setNotifications(prev =>
         prev.map(n => ({
           ...n,
           read: true,
@@ -89,35 +89,35 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         currentTime: new Date().toISOString(),
         localTime: new Date().toString()
       });
-      
+
       // Ensure the timestamp is treated as UTC
       // Supabase might return timestamps without 'Z' suffix
       let utcString = dateString;
       if (!utcString.endsWith('Z') && !utcString.includes('+') && !utcString.includes('-', 10)) {
         utcString = utcString + 'Z';
       }
-      
+
       console.log('🔍 DEBUG UTC string:', utcString);
-      
+
       // Parse the date string as ISO format (UTC)
       const date = parseISO(utcString);
-      
+
       console.log('🔍 DEBUG parsed date:', {
         parsed: date.toString(),
         parsedISO: date.toISOString(),
         timezoneOffset: date.getTimezoneOffset()
       });
-      
+
       // Get the time difference in a human-readable format
       const timeAgo = formatDistanceToNow(date, { addSuffix: true });
-      
+
       console.log('🔍 DEBUG timeAgo result:', timeAgo);
-      
+
       // Customize the output to match the existing format
       if (timeAgo.includes('less than a minute')) {
         return 'Just now';
       }
-      
+
       return timeAgo;
     } catch (error) {
       console.error('Error formatting date:', error);
@@ -156,7 +156,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         aria-label="Notifications"
       >
         <i className="fa-solid fa-bell text-xl" aria-hidden></i>
-        
+
         {/* Unread Count Badge - Enhanced */}
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 bg-error text-white text-xs rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center font-bold shadow-lg">
@@ -169,11 +169,11 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       {isOpen && (
         <>
           {/* Backdrop */}
-          <div 
-            className="fixed inset-0 z-[9998]" 
+          <div
+            className="fixed inset-0 z-[9998]"
             onClick={() => setIsOpen(false)}
           />
-          
+
           <div className="fixed right-4 top-20 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden">
             {/* Header - Dashboard style */}
             <div className="bg-gradient-to-r from-primary to-primary-dark p-4">
@@ -220,9 +220,8 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                     <div
                       key={notification.id}
                       onClick={() => handleNotificationClick(notification)}
-                      className={`p-4 hover:bg-neutral-100 cursor-pointer transition-colors duration-150 ${
-                        !notification.read ? 'bg-primary-50/50' : 'bg-white'
-                      } ${notification.lead_id ? 'hover:bg-primary-50' : ''}`}
+                      className={`p-4 hover:bg-neutral-100 cursor-pointer transition-colors duration-150 ${!notification.read ? 'bg-primary-50/50' : 'bg-white'
+                        } ${notification.lead_id ? 'hover:bg-primary-50' : ''}`}
                       title={notification.lead_id ? 'Click to view lead details' : undefined}
                     >
                       <div className="flex items-start gap-3">
@@ -230,7 +229,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                         <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 border-2 ${getPriorityBadgeStyle(notification.priority)}`}>
                           <i className={`fa-solid ${getPriorityIcon(notification.priority)} text-base`}></i>
                         </div>
-                        
+
                         {/* Content */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2 mb-1">
@@ -241,25 +240,25 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                               <div className="w-2.5 h-2.5 bg-primary rounded-full flex-shrink-0 mt-1.5"></div>
                             )}
                           </div>
-                          
+
                           <p className="text-sm text-neutral-700 line-clamp-2 mb-2 leading-relaxed">
                             {notification.body}
                           </p>
-                          
+
                           {/* Footer */}
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs text-neutral-600 font-medium">
                               <i className="fa-regular fa-clock mr-1 text-neutral-500"></i>
                               {formatTimeAgo(notification.created_at)}
                             </span>
-                            
+
                             {notification.channels.includes('push') && (
                               <span className="text-xs bg-success-light text-success px-2 py-1 rounded-full font-semibold border border-success">
                                 <i className="fa-solid fa-paper-plane mr-1"></i>
                                 Push
                               </span>
                             )}
-                            
+
                             <span className={`text-xs px-2 py-1 rounded-full font-semibold border ${getPriorityBadgeStyle(notification.priority)}`}>
                               {notification.priority}
                             </span>
@@ -278,11 +277,10 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                 <button
                   onClick={handleMarkAllAsRead}
                   disabled={unreadCount === 0}
-                  className={`w-full text-center text-sm font-semibold transition-colors cursor-pointer ${
-                    unreadCount === 0
+                  className={`w-full text-center text-sm font-semibold transition-colors cursor-pointer ${unreadCount === 0
                       ? 'text-neutral-400 cursor-not-allowed'
                       : 'text-primary hover:text-primary-dark'
-                  }`}
+                    }`}
                 >
                   <i className="fa-solid fa-check-double mr-2"></i>
                   Mark all as read

@@ -15,4 +15,3 @@ export function usePermissions(): PermissionsContextValue {
   if (!ctx) throw new Error('usePermissions must be used within PermissionProvider')
   return ctx
 }
-

@@ -15,7 +15,7 @@ const sizeConfig = {
 
 export default function Avatar({ name, size = 'md', className = '' }: AvatarProps) {
   const config = generateAvatarConfig(name, sizeConfig[size])
-  
+
   return (
     <div
       className={`${config.backgroundColor} ${config.textColor} rounded-full flex items-center justify-center font-semibold shadow-sm ${className}`}

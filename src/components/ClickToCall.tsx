@@ -20,15 +20,15 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
   const handleCall = async () => {
     // Use inherited token if organization_token is not available
     const orgToken = user?.organization_token || user?.organization_token_inherited;
-    
-    console.log(`🔑 [ClickToCall] User data:`, { 
-      hasUser: !!user, 
+
+    console.log(`🔑 [ClickToCall] User data:`, {
+      hasUser: !!user,
       hasOrgToken: !!user?.organization_token,
       hasInheritedToken: !!user?.organization_token_inherited,
       orgToken: orgToken || 'NOT FOUND',
       userRole: user?.role
     });
-    
+
     if (!orgToken) {
       setError('Organization token not found');
       return;
@@ -51,15 +51,15 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       console.log(`📊 [ClickToCall] Looking for assigned agent: ${assignedAgentId}`);
       console.log(`🔍 [ClickToCall] Available agent IDs:`, availableAgents.map(a => a.agent_id));
       console.log(`🔍 [ClickToCall] Match check:`, availableAgents.some(a => a.agent_id === assignedAgentId));
-      
+
       // Find the assigned agent
       const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
-      
+
       if (!assignedAgent) {
         setError('The assigned agent is not available. Please try again later or assign a different agent.');
         return;
       }
-      
+
       console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name}`);
       console.log(`🚀 [ClickToCall] Initiating call with agent: ${assignedAgent.agent_name} (ID: ${assignedAgent.agent_id})`);
 
@@ -72,7 +72,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
 
       if (result.success) {
         setSuccess(`Call initiated successfully! Call ID: ${result.callId}`);
-        
+
         // Create timeline event for the call
         try {
           await createCallTimelineEvent(
@@ -85,7 +85,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         } catch (timelineError) {
           console.error('⚠️ Failed to create timeline event (call still initiated):', timelineError);
         }
-        
+
         // Clear success message after 5 seconds
         setTimeout(() => setSuccess(null), 5000);
       } else {
@@ -104,11 +104,10 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       <button
         onClick={handleCall}
         disabled={isCalling || !phoneNumber}
-        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${
-          isCalling || !phoneNumber
+        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${isCalling || !phoneNumber
             ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed shadow-none'
             : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'
-        }`}
+          }`}
         title={isCalling ? 'Calling...' : 'Call Now'}
       >
         {isCalling ? (

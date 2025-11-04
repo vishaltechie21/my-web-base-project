@@ -104,7 +104,7 @@ export default function StatusChangeModal({
       // Update lead with new status and description
       const { error } = await supabase
         .from('leads')
-        .update({ 
+        .update({
           status: newStatus,
           description: newDescription
         })
@@ -114,10 +114,10 @@ export default function StatusChangeModal({
 
       // Store old data for timeline event
       const oldData = { ...lead }
-      
+
       // Update local state
-      const updatedLead = { 
-        ...lead, 
+      const updatedLead = {
+        ...lead,
         status: newStatus,
         description: newDescription
       }
@@ -125,7 +125,7 @@ export default function StatusChangeModal({
       // Create timeline event for status change with description
       const oldDataForTimeline = { ...oldData, description: oldDescription }
       const newDataForTimeline = { ...updatedLead, description: newDescription }
-      
+
       await createLeadUpdateTimelineEvent(
         leadId,
         oldDataForTimeline,
@@ -208,7 +208,7 @@ export default function StatusChangeModal({
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
-          backgroundColor: 'var(--color-background-overlay)', 
+          backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
         aria-hidden="true"
@@ -241,14 +241,14 @@ export default function StatusChangeModal({
                   <span className="text-sm">{oldStatus || 'Not Contacted'}</span>
                 </div>
               </div>
-              
+
               {/* Arrow Icon */}
               <div className="flex-shrink-0 pt-6">
                 <div className="w-10 h-10 rounded-full bg-primary-light flex items-center justify-center">
                   <i className="fas fa-arrow-right text-primary text-lg"></i>
                 </div>
               </div>
-              
+
               {/* New Status Badge */}
               <div className="flex-1 text-right">
                 <p className="text-xs font-medium text-neutral-600 mb-2">To</p>
@@ -273,11 +273,10 @@ export default function StatusChangeModal({
                 onChange={handleDescriptionChange}
                 placeholder="Provide a detailed explanation for this status change. Describe what happened, why the status changed, and any relevant context..."
                 rows={6}
-                className={`w-full px-4 py-3 pr-12 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none text-sm text-neutral-900 placeholder-neutral-400 transition-all duration-200 ${
-                  characterCount < MIN_DESCRIPTION_LENGTH 
-                    ? 'border-neutral-300' 
+                className={`w-full px-4 py-3 pr-12 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none text-sm text-neutral-900 placeholder-neutral-400 transition-all duration-200 ${characterCount < MIN_DESCRIPTION_LENGTH
+                    ? 'border-neutral-300'
                     : 'border-success-light'
-                }`}
+                  }`}
               />
               <div className="absolute right-3 top-3">
                 {characterCount >= MIN_DESCRIPTION_LENGTH ? (
@@ -287,7 +286,7 @@ export default function StatusChangeModal({
                 )}
               </div>
             </div>
-            
+
             {/* Character Counter and Validation */}
             <div className="mt-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -305,21 +304,19 @@ export default function StatusChangeModal({
                   </>
                 )}
               </div>
-              <div className={`text-xs font-semibold px-2 py-1 rounded ${
-                characterCount >= MIN_DESCRIPTION_LENGTH 
-                  ? 'bg-success-light text-success-dark' 
+              <div className={`text-xs font-semibold px-2 py-1 rounded ${characterCount >= MIN_DESCRIPTION_LENGTH
+                  ? 'bg-success-light text-success-dark'
                   : 'bg-error-light text-error-dark'
-              }`}>
+                }`}>
                 {characterCount} / {MIN_DESCRIPTION_LENGTH}
               </div>
             </div>
-            
+
             {/* Progress Bar */}
             <div className="mt-2 h-1.5 bg-neutral-200 rounded-full overflow-hidden">
-              <div 
-                className={`h-full transition-all duration-300 ${
-                  characterCount >= MIN_DESCRIPTION_LENGTH ? 'bg-success' : 'bg-error'
-                }`}
+              <div
+                className={`h-full transition-all duration-300 ${characterCount >= MIN_DESCRIPTION_LENGTH ? 'bg-success' : 'bg-error'
+                  }`}
                 style={{ width: `${Math.min(100, (characterCount / MIN_DESCRIPTION_LENGTH) * 100)}%` }}
               ></div>
             </div>
@@ -358,4 +355,3 @@ export default function StatusChangeModal({
     </div>
   )
 }
-

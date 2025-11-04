@@ -110,7 +110,7 @@ export default function DealSiteVisitModal({
       const oldVisitors = currentLead?.number_of_visitor || null
 
       // Format date to YYYY-MM-DD
-      const formattedDate = preferredDate.includes('-') ? preferredDate : 
+      const formattedDate = preferredDate.includes('-') ? preferredDate :
         new Date(preferredDate).toISOString().split('T')[0]
 
       // Update deal stage and site visit details
@@ -438,4 +438,3 @@ export default function DealSiteVisitModal({
     </div>
   )
 }
-

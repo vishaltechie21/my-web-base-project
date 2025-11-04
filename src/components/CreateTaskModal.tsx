@@ -13,10 +13,10 @@ interface CreateTaskModalProps {
   initialTaskType?: TaskType
 }
 
-export default function CreateTaskModal({ 
-  isOpen, 
-  onClose, 
-  onTaskCreated, 
+export default function CreateTaskModal({
+  isOpen,
+  onClose,
+  onTaskCreated,
   leadId,
   asPage = false,
   initialTaskType
@@ -27,7 +27,7 @@ export default function CreateTaskModal({
   const [step, setStep] = useState<'type' | 'form'>('type')
   const [selectedTaskType, setSelectedTaskType] = useState<TaskType | null>(initialTaskType || null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  
+
   // Sync step with URL/initialTaskType prop when in page mode
   useEffect(() => {
     if (asPage) {
@@ -48,7 +48,7 @@ export default function CreateTaskModal({
       }
     }
   }, [initialTaskType, asPage])
-  
+
   // Form data
   const [formData, setFormData] = useState({
     task_subject: '',
@@ -78,7 +78,7 @@ export default function CreateTaskModal({
   // Handle escape key (only for modal, not page)
   useEffect(() => {
     if (asPage) return
-    
+
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose()
@@ -139,7 +139,7 @@ export default function CreateTaskModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!selectedTaskType || !profile) return
 
     setIsSubmitting(true)
@@ -203,168 +203,168 @@ export default function CreateTaskModal({
           </div>
         </div>
 
-          {/* Content */}
-          <div className="p-6">
-            {step === 'type' ? (
-              // Step 1: Task Type Selection
-              <div className="space-y-3">
-                {taskTypes.map((taskType) => (
-                  <button
-                    key={taskType.type}
-                    onClick={() => handleTaskTypeSelect(taskType.type)}
-                    className={`w-full p-4 rounded-lg border-2 border-transparent ${taskType.color} text-white transition-all duration-200 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500`}
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center border-2 border-white">
-                        <i className={`${taskType.icon} text-xl text-neutral-900`} />
-                      </div>
-                      <div className="text-left">
-                        <h4 className="font-semibold text-lg">{taskType.title}</h4>
-                        <p className="text-sm opacity-90">{taskType.description}</p>
-                      </div>
-                      <div className="ml-auto">
-                        <i className="fas fa-chevron-right text-lg opacity-70" />
-                      </div>
+        {/* Content */}
+        <div className="p-6">
+          {step === 'type' ? (
+            // Step 1: Task Type Selection
+            <div className="space-y-3">
+              {taskTypes.map((taskType) => (
+                <button
+                  key={taskType.type}
+                  onClick={() => handleTaskTypeSelect(taskType.type)}
+                  className={`w-full p-4 rounded-lg border-2 border-transparent ${taskType.color} text-white transition-all duration-200 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center border-2 border-white">
+                      <i className={`${taskType.icon} text-xl text-neutral-900`} />
                     </div>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              // Step 2: Task Form
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Task Subject */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Task Subject <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.task_subject}
-                    onChange={(e) => handleInputChange('task_subject', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="Enter task subject"
-                    required
-                  />
-                </div>
-
-                {/* Task Type (readonly) */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Task Type
-                  </label>
-                  <div className="flex items-center gap-3 px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg">
-                    <i className={taskTypes.find(t => t.type === selectedTaskType)?.icon + ' text-gray-600'} />
-                    <span className="capitalize font-medium text-gray-700">
-                      {selectedTaskType}
-                    </span>
+                    <div className="text-left">
+                      <h4 className="font-semibold text-lg">{taskType.title}</h4>
+                      <p className="text-sm opacity-90">{taskType.description}</p>
+                    </div>
+                    <div className="ml-auto">
+                      <i className="fas fa-chevron-right text-lg opacity-70" />
+                    </div>
                   </div>
-                </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            // Step 2: Task Form
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Task Subject */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Task Subject <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.task_subject}
+                  onChange={(e) => handleInputChange('task_subject', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter task subject"
+                  required
+                />
+              </div>
 
-                {/* Task Priority */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Task Priority
-                  </label>
-                  <select
-                    value={formData.task_priority}
-                    onChange={(e) => handleInputChange('task_priority', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  >
-                    <option value="low">Low</option>
-                    <option value="normal">Normal</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
+              {/* Task Type (readonly) */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Task Type
+                </label>
+                <div className="flex items-center gap-3 px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg">
+                  <i className={taskTypes.find(t => t.type === selectedTaskType)?.icon + ' text-gray-600'} />
+                  <span className="capitalize font-medium text-gray-700">
+                    {selectedTaskType}
+                  </span>
                 </div>
+              </div>
 
-                {/* Meeting Date and Time (only for meeting tasks) */}
-                {selectedTaskType === 'meeting' && (
-                  <>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Meeting Date <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="date"
-                        value={formData.meeting_date}
-                        onChange={(e) => handleInputChange('meeting_date', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Meeting Time <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="time"
-                        value={formData.meeting_time}
-                        onChange={(e) => handleInputChange('meeting_time', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        required
-                      />
-                    </div>
-                  </>
-                )}
+              {/* Task Priority */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Task Priority
+                </label>
+                <select
+                  value={formData.task_priority}
+                  onChange={(e) => handleInputChange('task_priority', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="low">Low</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
 
-                {/* Due Date (optional for all tasks) */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Due Date (Optional)
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.due_date}
-                    onChange={(e) => handleInputChange('due_date', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                </div>
+              {/* Meeting Date and Time (only for meeting tasks) */}
+              {selectedTaskType === 'meeting' && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Meeting Date <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={formData.meeting_date}
+                      onChange={(e) => handleInputChange('meeting_date', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Meeting Time <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="time"
+                      value={formData.meeting_time}
+                      onChange={(e) => handleInputChange('meeting_time', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      required
+                    />
+                  </div>
+                </>
+              )}
 
-                {/* Description */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Description
-                  </label>
-                  <textarea
-                    value={formData.description}
-                    onChange={(e) => handleInputChange('description', e.target.value)}
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                    placeholder="Enter task description..."
-                  />
-                </div>
+              {/* Due Date (optional for all tasks) */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Due Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={formData.due_date}
+                  onChange={(e) => handleInputChange('due_date', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
 
-                {/* Actions */}
-                <div className="flex gap-3 pt-4">
-                  <button
-                    type="button"
-                    onClick={handleBackOrCancel}
-                    className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting || !formData.task_subject.trim()}
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <i className="fas fa-spinner fa-spin" />
-                        Creating...
-                      </>
-                    ) : (
-                      <>
-                        <i className="fas fa-plus" />
-                        Create Task
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
+              {/* Description */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Description
+                </label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) => handleInputChange('description', e.target.value)}
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                  placeholder="Enter task description..."
+                />
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={handleBackOrCancel}
+                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !formData.task_subject.trim()}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin" />
+                      Creating...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-plus" />
+                      Create Task
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
+      </div>
     )
   }
 
@@ -372,11 +372,11 @@ export default function CreateTaskModal({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       {/* Background blur overlay */}
-      <div 
-        className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300" 
+      <div
+        className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300"
         onClick={handleBackOrCancel}
       />
-      
+
       {/* Modal container */}
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md transform transition-all">

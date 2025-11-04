@@ -13,14 +13,14 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
   // Load permissions when user changes
   useEffect(() => {
     let mounted = true
-    
+
     async function loadPermissions() {
       if (!user) {
         setPermissions([])
         setPermissionsLoading(false)
         return
       }
-      
+
       setPermissionsLoading(true)
       try {
         const userPermissions = await getUserPermissions(user)
@@ -38,9 +38,9 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
         }
       }
     }
-    
+
     loadPermissions()
-    
+
     return () => {
       mounted = false
     }

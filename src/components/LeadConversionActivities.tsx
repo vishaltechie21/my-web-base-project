@@ -20,12 +20,12 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
       // Parse the timestamp as ISO format (UTC)
       const date = parseISO(timestamp);
       const timeAgo = formatDistanceToNow(date, { addSuffix: true });
-      
+
       // Customize the output to match the existing format
       if (timeAgo.includes('less than a minute')) {
         return 'Just now';
       }
-      
+
       return timeAgo;
     } catch (error) {
       console.error('Error formatting timestamp:', error);
@@ -58,10 +58,10 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
   const qualifiedCount = statusCounts['Qualified'] || 0
   const contactedCount = statusCounts['Contacted'] || 0
   const attemptedCount = statusCounts['Attempted to Contact'] || 0
-  
+
   // Calculate conversion percentage
   const conversionPercentage = totalActivities > 0 ? Math.round((qualifiedCount / totalActivities) * 100) : 0
-  
+
   // Mock additional metrics (you can replace with real data later)
   const totalCalls = contactedCount + attemptedCount
   const totalEmails = Math.floor(totalActivities * 0.6) // Assume 60% of activities involve emails
@@ -128,7 +128,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
             Recent Activities
           </h3>
         </div>
-        
+
         <div className="p-3">
           {activities.length === 0 ? (
             <div className="text-center py-4">
@@ -156,7 +156,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
                       </div>
                     </div>
                   </div>
-                  
+
                   <div className="text-right ml-2">
                     <p className={`text-xs font-medium ${getStatusColor(activity.status)}`}>
                       {activity.description}
@@ -167,10 +167,10 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
                   </div>
                 </div>
               ))}
-              
+
               {/* View All Link */}
               <div className="text-center pt-2">
-                <button 
+                <button
                   onClick={() => navigate?.('/leads')}
                   className="text-xs text-primary hover:text-primary-dark font-medium transition-colors duration-200"
                 >

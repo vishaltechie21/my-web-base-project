@@ -201,8 +201,8 @@ export default function RuleSelectionModal({
                       {/* Skip Option */}
                       <div
                         className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${selectedRuleId === ''
-                            ? 'border-primary bg-primary-50'
-                            : 'border-neutral-200 hover:bg-neutral-50 hover:border-primary-200'
+                          ? 'border-primary bg-primary-50'
+                          : 'border-neutral-200 hover:bg-neutral-50 hover:border-primary-200'
                           }`}
                         onClick={() => handleRuleSelect('')}
                       >
@@ -234,8 +234,8 @@ export default function RuleSelectionModal({
                         <div
                           key={rule.id}
                           className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${selectedRuleId === rule.id
-                              ? 'border-primary bg-primary-50'
-                              : 'border-neutral-200 hover:bg-neutral-50 hover:border-primary-200'
+                            ? 'border-primary bg-primary-50'
+                            : 'border-neutral-200 hover:bg-neutral-50 hover:border-primary-200'
                             }`}
                           onClick={() => handleRuleSelect(rule.id)}
                         >
@@ -248,8 +248,8 @@ export default function RuleSelectionModal({
                               <div className="flex items-center justify-between mb-1">
                                 <h4 className="font-semibold text-neutral-900">{rule.rule_name}</h4>
                                 <span className={`px-2 py-1 rounded-full text-xs font-medium ${rule.is_default
-                                    ? 'bg-warning text-white'
-                                    : 'bg-primary text-white'
+                                  ? 'bg-warning text-white'
+                                  : 'bg-primary text-white'
                                   }`}>
                                   {rule.is_default ? 'Default' : 'Custom'}
                                 </span>
@@ -298,8 +298,8 @@ export default function RuleSelectionModal({
                 onClick={handleConfirm}
                 disabled={loading}
                 className={`px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${selectedRuleId
-                    ? 'text-white bg-primary hover:bg-primary-dark shadow-md hover:shadow-lg'
-                    : 'text-primary bg-white border border-primary hover:bg-primary-50 hover:border-primary-dark hover:text-primary-dark'
+                  ? 'text-white bg-primary hover:bg-primary-dark shadow-md hover:shadow-lg'
+                  : 'text-primary bg-white border border-primary hover:bg-primary-50 hover:border-primary-dark hover:text-primary-dark'
                   } ${loading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 {loading ? (

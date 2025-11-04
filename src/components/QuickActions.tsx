@@ -10,7 +10,7 @@ interface QuickActionsProps {
 
 export default function QuickActions({ leadId: _leadId, onActionClick, className = '' }: QuickActionsProps) {
   const { data: profile } = useProfile()
-  
+
   // Check if user can reassign leads (not agents)
   const canReassignLead = profile?.role !== 'agent'
 

@@ -1,12 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import TimelineEventComponent from './TimelineEvent'
 import AddTimelineEvent from './AddTimelineEvent'
 import type { TimelineEvent, CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, TimelineEventOutcome, TimelineNote } from '../types/timeline'
 import type { CreateTimelineEventData as ServiceCreateTimelineEventData } from '../services/timelineService'
 import type { Json } from '../../supabase/types/database.types'
-import { useProfile } from '../hooks/useProfile'
 import { useTimeline } from '../hooks/useTimeline'
-import { clearTimelineEvents } from '../utils/timelineUtils'
 
 interface TimelineViewProps {
   leadId: string
@@ -75,16 +73,6 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     // Note was already added via database function, just refresh the timeline
     await refreshEvents()
   }
-
-  // Note: handleClearTimeline function removed - was not being used
-  // const handleClearTimeline = async () => {
-  //   if (confirm('Are you sure you want to clear all timeline events for this lead?')) {
-  //     const success = await clearTimelineEvents(leadId)
-  //     if (success) {
-  //       await refreshEvents()
-  //     }
-  //   }
-  // }
 
   // Handle viewing interaction - switch to Interaction tab and highlight the event
   const handleViewInteraction = (eventId: string) => {
@@ -188,21 +176,19 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
         <div className="flex space-x-1 border-b border-gray-200">
           <button
             onClick={() => setActiveTab('history')}
-            className={`px-4 py-2 text-sm font-medium transition-colors ${
-              activeTab === 'history'
+            className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === 'history'
                 ? 'text-primary border-b-2 border-primary'
                 : 'text-gray-600 hover:text-gray-900'
-            }`}
+              }`}
           >
             History
           </button>
           <button
             onClick={() => setActiveTab('description-history')}
-            className={`px-4 py-2 text-sm font-medium transition-colors ${
-              activeTab === 'description-history'
+            className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === 'description-history'
                 ? 'text-primary border-b-2 border-primary'
                 : 'text-gray-600 hover:text-gray-900'
-            }`}
+              }`}
           >
             Interaction
           </button>

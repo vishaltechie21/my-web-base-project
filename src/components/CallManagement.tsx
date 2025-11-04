@@ -613,8 +613,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <button
                   onClick={() => setShowZohoFilters(!showZohoFilters)}
                   className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                      ? 'bg-primary text-white shadow-lg'
-                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                    ? 'bg-primary text-white shadow-lg'
+                    : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
                     }`}
                 >
                   <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
@@ -748,8 +748,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             <div
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'total-calls'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
                 }`}
               onClick={() => {
                 setActiveCard('total-calls');
@@ -770,8 +770,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
             <div
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'completed-calls'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
                 }`}
               onClick={() => {
                 setActiveCard('completed-calls');
@@ -792,8 +792,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
             <div
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'missed-calls'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
                 }`}
               onClick={() => {
                 setActiveCard('missed-calls');
@@ -814,8 +814,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
             <div
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
                 }`}
               onClick={() => {
                 setActiveCard('available-agents');

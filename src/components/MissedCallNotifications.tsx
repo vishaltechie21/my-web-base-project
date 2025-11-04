@@ -29,11 +29,11 @@ export default function MissedCallNotifications() {
   const loadMissedCalls = async () => {
     try {
       setLoading(true);
-      
+
       // Get missed calls from the last 24 hours
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
-      
+
       // Determine the organization ID based on user role
       let orgId: string | undefined;
       if (user?.role === 'organization') {

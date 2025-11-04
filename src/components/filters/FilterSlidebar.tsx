@@ -1065,8 +1065,8 @@ export default function ZohoStyleFilterPanel({
                       <button
                         onClick={() => updateFieldFilter(filter.id, { operator: 'include' })}
                         className={`px-3 py-1 text-xs font-medium rounded-md transition-colors duration-150 ${filter.operator === 'include'
-                            ? 'bg-success text-white'
-                            : 'text-neutral-600 hover:text-neutral-800'
+                          ? 'bg-success text-white'
+                          : 'text-neutral-600 hover:text-neutral-800'
                           }`}
                       >
                         Include
@@ -1074,8 +1074,8 @@ export default function ZohoStyleFilterPanel({
                       <button
                         onClick={() => updateFieldFilter(filter.id, { operator: 'exclude' })}
                         className={`px-3 py-1 text-xs font-medium rounded-md transition-colors duration-150 ${filter.operator === 'exclude'
-                            ? 'bg-error text-white'
-                            : 'text-neutral-600 hover:text-neutral-800'
+                          ? 'bg-error text-white'
+                          : 'text-neutral-600 hover:text-neutral-800'
                           }`}
                       >
                         Exclude
