@@ -1,7 +1,9 @@
 import { io, Socket } from 'socket.io-client';
+import { API_BASE_URL } from '../api';
 
-// Socket.IO connection configuration
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3002';
+// Socket.IO connection configuration - uses the same base URL as the API
+// This ensures socket works in both local and production environments
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || API_BASE_URL;
 
 /**
  * Simple Socket.IO connection service
