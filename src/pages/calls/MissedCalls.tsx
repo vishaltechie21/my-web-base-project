@@ -5,7 +5,6 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
-import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
 interface CallLog {
@@ -65,9 +64,14 @@ export default function MissedCalls() {
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false);
   
   // Local search input state (doesn't trigger fetch)
   const [searchInput, setSearchInput] = useState('');
+
+  // Use view-specific entity type for filter storage
+  const entityTypeForFilters = 'calls-missed';
 
   useEffect(() => {
     if (authLoading || profileLoading) return;
@@ -241,6 +245,7 @@ export default function MissedCalls() {
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
+    setIsFilterCollapsed(true); // Collapse filter panel after applying
   };
 
   const handleClearZohoFilters = () => {
@@ -289,15 +294,20 @@ export default function MissedCalls() {
     <div className="flex h-screen overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
-        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5">
+        <div 
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
+          onMouseEnter={() => setIsFilterHovered(true)}
+          onMouseLeave={() => setIsFilterHovered(false)}
+        >
           <ZohoStyleFilterPanel
-            entityType="calls"
+            entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
             userRole={user?.role || 'agent'}
             userId={user?.id || ''}
             organizationId={user?.organization_id || undefined}
             onApplyFilters={handleApplyZohoFilters}
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
+            isCollapsed={isFilterCollapsed && !isFilterHovered}
           />
         </div>
       )}
@@ -376,17 +386,6 @@ export default function MissedCalls() {
               </div>
             )}
           </div>
-
-
-          {/* Active Filters Indicator */}
-          {activeZohoFiltersCount > 0 && (
-            <ActiveFiltersIndicator
-              filterCount={activeZohoFiltersCount}
-              onClear={handleClearZohoFilters}
-              onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
-              filtersVisible={showZohoFilters}
-            />
-          )}
 
           {/* Stats Card */}
           <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
