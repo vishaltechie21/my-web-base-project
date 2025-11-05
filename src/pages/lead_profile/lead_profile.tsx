@@ -140,8 +140,6 @@ export default function LeadProfile() {
     // Deal reassignment state
     const [showReassignModal, setShowReassignModal] = useState(false)
 
-    // Lead Owner Details collapse state
-    const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)
     const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, phone?: string }[]>([])
     const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false)
     const [selectedNewAgent, setSelectedNewAgent] = useState<{ id: string, name: string, email: string, role: string, phone?: string } | null>(null)
@@ -1549,83 +1547,6 @@ export default function LeadProfile() {
                             )
                         })}
                     </div>
-                </div>
-            )}
-
-            {/* Lead Owner Information - Collapsible Design */}
-            {assignedUser && assignedUser.name && (
-                <div className="relative overflow-hidden rounded-2xl border border-neutral-200 shadow-lg mb-6 hover:shadow-xl transition-all duration-300">
-                    {/* Header Section with Blue Gradient - Always Visible */}
-                    <button
-                        onClick={() => setIsLeadOwnerExpanded(!isLeadOwnerExpanded)}
-                        className="w-full px-6 py-5 text-left cursor-pointer hover:opacity-95 transition-opacity duration-200"
-                        style={{ 
-                            background: 'linear-gradient(135deg, var(--color-primary-700) 0%, var(--color-primary-600) 50%, var(--color-primary) 100%)'
-                        }}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-4 flex-1 min-w-0">
-                                {/* Avatar with Theme Colors */}
-                                <div className="relative">
-                                    <div className="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center border-2 border-primary-300 shadow-lg">
-                                        <span className="text-primary font-bold text-lg">
-                                            {assignedUser.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
-                                        </span>
-                                    </div>
-                                    <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-success rounded-full border-2 border-primary-300 flex items-center justify-center shadow-md">
-                                        <i className="fas fa-check text-white text-xs"></i>
-                                    </div>
-                                </div>
-
-                                {/* Name and Role */}
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-center space-x-2">
-                                        <h3 className="text-xl font-bold text-white truncate drop-shadow-sm">
-                                            {assignedUser.name}
-                                            <span className="text-base font-medium ml-2 opacity-90">(Lead Owner)</span>
-                                        </h3>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            {/* Expand/Collapse Icon */}
-                            <div className="flex-shrink-0 ml-4">
-                                <i className={`fas fa-chevron-${isLeadOwnerExpanded ? 'up' : 'down'} text-white text-lg transition-transform duration-200`}></i>
-                            </div>
-                        </div>
-                    </button>
-
-                    {/* Contact Information Section - Collapsible */}
-                    {isLeadOwnerExpanded && (
-                        <div className="px-6 py-4 bg-white border-t border-neutral-200 transition-all duration-300 ease-in-out">
-                            <div className="flex flex-wrap items-center gap-3">
-                                {/* Email Badge */}
-                                {assignedUser.email && (
-                                    <a
-                                        href={`mailto:${assignedUser.email}`}
-                                        className="group inline-flex items-center space-x-2 px-4 py-2.5 bg-info-light/50 hover:bg-info-light border border-info/20 rounded-xl text-sm font-semibold text-info-dark transition-all duration-200 hover:shadow-md hover:scale-105"
-                                        title={assignedUser.email}
-                                    >
-                                        <div className="w-8 h-8 bg-info/10 rounded-lg flex items-center justify-center group-hover:bg-info/20 transition-colors">
-                                            <i className="fas fa-envelope text-info text-xs"></i>
-                                        </div>
-                                        <span className="truncate max-w-[200px]">{assignedUser.email}</span>
-                                        <i className="fas fa-external-link-alt text-info/60 text-xs opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                                    </a>
-                                )}
-
-                                {/* Phone Badge */}
-                                {assignedUser.phone && (
-                                    <div className="inline-flex items-center space-x-2 px-4 py-2.5 bg-success-light/50 border border-success/20 rounded-xl text-sm font-semibold text-success-dark">
-                                        <div className="w-8 h-8 bg-success/10 rounded-lg flex items-center justify-center">
-                                            <i className="fas fa-phone text-success text-xs"></i>
-                                        </div>
-                                        <span className="truncate max-w-[150px]">{assignedUser.phone}</span>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
                 </div>
             )}
 
