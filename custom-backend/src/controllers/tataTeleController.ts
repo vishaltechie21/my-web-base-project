@@ -53,13 +53,33 @@ export class TataTeleController {
       const payload: TataTeleWebhookPayload = req.body;
       
       // Validate required fields
-      if (!payload.uuid || !payload.direction) {
-        console.error("❌ Invalid webhook payload - Missing required fields:");
-        console.error("   - uuid:", payload.uuid ? '✅ Present' : '❌ Missing');
-        console.error("   - direction:", payload.direction ? `✅ Present (${payload.direction})` : '❌ Missing');
+      if (!payload.uuid) {
+        console.error("❌ Invalid webhook payload - Missing required field: uuid");
         console.error("   - Full payload:", JSON.stringify(payload, null, 2));
-        res.status(400).json({ error: 'Invalid webhook payload', details: { uuid: !!payload.uuid, direction: !!payload.direction } });
+        res.status(400).json({ error: 'Invalid webhook payload', details: { uuid: false } });
         return;
+      }
+
+      // Auto-detect direction if missing (for inbound calls)
+      if (!payload.direction) {
+        console.log('⚠️ Direction field missing, attempting auto-detection...');
+        
+        // Check if it's an inbound call by looking for clues:
+        // 1. If there's no "Dialer" or "outbound" in any field
+        // 2. If there's agent information but no campaign info
+        // 3. If call_to_number matches organization's number (we'll handle this in service)
+        
+        // For now, default to 'inbound' if direction is missing and it's not obviously outbound
+        const hasDialerIndication = JSON.stringify(payload).toLowerCase().includes('dialer') || 
+                                   JSON.stringify(payload).toLowerCase().includes('outbound');
+        
+        if (!hasDialerIndication) {
+          (payload as any).direction = 'inbound';
+          console.log('✅ Auto-detected as inbound call (direction field was missing)');
+        } else {
+          (payload as any).direction = 'outbound';
+          console.log('✅ Auto-detected as outbound call (direction field was missing)');
+        }
       }
 
       console.log('✅ Payload validation passed');
