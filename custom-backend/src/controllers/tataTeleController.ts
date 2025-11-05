@@ -20,7 +20,17 @@ export class TataTeleController {
   static async handleWebhookByToken(req: Request, res: Response): Promise<void> {
     try {
       const { organizationToken } = req.params;
-      console.log('📞 Received Tata Tele webhook for organization:', organizationToken);
+      
+      // Enhanced logging for debugging
+      console.log('\n📞 ========== TATA TELE WEBHOOK RECEIVED ==========');
+      console.log('📅 Timestamp:', new Date().toISOString());
+      console.log('🔑 Organization Token:', organizationToken);
+      console.log('📦 Request Method:', req.method);
+      console.log('🌐 Request URL:', req.url);
+      console.log('📋 Content-Type:', req.headers['content-type']);
+      console.log('📊 Request Body Type:', typeof req.body);
+      console.log('📊 Request Body:', JSON.stringify(req.body, null, 2));
+      console.log('📊 Request Body Keys:', Object.keys(req.body || {}));
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -32,30 +42,43 @@ export class TataTeleController {
 
       if (orgError || !organization) {
         console.error("❌ Organization not found for token:", organizationToken);
+        console.error("❌ Organization Error:", orgError);
         res.status(404).json({ error: 'Organization not found' });
         return;
       }
 
-      console.log("🏢 Organization found:", organization.name);
+      console.log("🏢 Organization found:", organization.name, `(ID: ${organization.id})`);
 
       // Process the webhook payload
       const payload: TataTeleWebhookPayload = req.body;
       
       // Validate required fields
       if (!payload.uuid || !payload.direction) {
-        console.error("❌ Invalid webhook payload:", payload);
-        res.status(400).json({ error: 'Invalid webhook payload' });
+        console.error("❌ Invalid webhook payload - Missing required fields:");
+        console.error("   - uuid:", payload.uuid ? '✅ Present' : '❌ Missing');
+        console.error("   - direction:", payload.direction ? `✅ Present (${payload.direction})` : '❌ Missing');
+        console.error("   - Full payload:", JSON.stringify(payload, null, 2));
+        res.status(400).json({ error: 'Invalid webhook payload', details: { uuid: !!payload.uuid, direction: !!payload.direction } });
         return;
       }
+
+      console.log('✅ Payload validation passed');
+      console.log('📞 Call Direction:', payload.direction);
+      console.log('🆔 Call UUID:', payload.uuid);
+      console.log('📞 Caller Number:', payload.caller_id_number);
+      console.log('📞 Called Number:', payload.call_to_number);
+      console.log('📊 Call Status:', payload.call_status);
 
       // Process the webhook
       await TataTeleService.processWebhook(payload, organization.id);
 
       console.log('✅ Successfully processed Tata Tele webhook');
+      console.log('📞 ========== WEBHOOK PROCESSING COMPLETE ==========\n');
       res.status(200).json({ success: true, message: 'Webhook processed successfully' });
 
     } catch (error) {
       console.error('💥 Tata Tele webhook error:', error);
+      console.error('💥 Error Stack:', error instanceof Error ? error.stack : 'No stack trace');
       res.status(500).json({ error: 'Internal server error' });
     }
   }
