@@ -17,6 +17,7 @@ import DealClosedWonModal from '../../components/DealClosedWonModal'
 import DealClosedLostModal from '../../components/DealClosedLostModal'
 import DealSiteVisitModal from '../../components/DealSiteVisitModal'
 import StatusChangeModal from '../../components/StatusChangeModal'
+import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -145,6 +146,10 @@ export default function LeadProfile() {
     // Status change modal state
     const [showStatusChangeModal, setShowStatusChangeModal] = useState(false)
     const [pendingStatusChange, setPendingStatusChange] = useState<{ oldStatus: string; newStatus: string } | null>(null)
+    
+    // Organization statuses state
+    const [organizationStatuses, setOrganizationStatuses] = useState<string[]>([])
+    const [loadingStatuses, setLoadingStatuses] = useState(false)
 
     useEffect(() => {
         if (!id) {
@@ -166,6 +171,24 @@ export default function LeadProfile() {
                     setError(error.message)
                 } else {
                     setLead(data)
+                    
+                    // Fetch organization statuses if lead has organization_id and is not a deal
+                    if (data?.organization_id && !data.is_deal) {
+                        setLoadingStatuses(true)
+                        try {
+                            const statuses = await OrganizationLeadStatusService.getOrganizationStatuses(data.organization_id)
+                            setOrganizationStatuses(statuses)
+                        } catch (err) {
+                            console.error('Error fetching organization statuses:', err)
+                            // Fallback to legacy statuses
+                            setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
+                        } finally {
+                            setLoadingStatuses(false)
+                        }
+                    } else {
+                        // For leads without organization_id or deals, use legacy statuses
+                        setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
+                    }
                     
                     // Fetch assigned user details if lead has assigned_to
                     if (data.assigned_to) {
@@ -265,33 +288,11 @@ export default function LeadProfile() {
     }
 
     const getStatusColor = (status: string | null) => {
-        switch (status) {
-            case 'Qualified':
-                return 'bg-success-light text-success-dark border-success-light'
-            case 'Contacted':
-                return 'bg-primary-100 text-primary-dark border-primary-100'
-            case 'Attempted to Contact':
-                return 'bg-warning-light text-warning-dark border-warning-light'
-            case 'Not Contacted':
-                return 'bg-neutral-50 text-neutral-700 border-neutral-200'
-            default:
-                return 'bg-error-light text-error-dark border-error-light'
-        }
+        return OrganizationLeadStatusService.getStatusColor(status)
     }
 
     const getStatusIcon = (status: string | null) => {
-        switch (status) {
-            case 'Qualified':
-                return 'fa-check-circle'
-            case 'Contacted':
-                return 'fa-phone'
-            case 'Attempted to Contact':
-                return 'fa-clock'
-            case 'Not Contacted':
-                return 'fa-user-clock'
-            default:
-                return 'fa-exclamation-triangle'
-        }
+        return OrganizationLeadStatusService.getStatusIcon(status)
     }
 
     const formatDate = (dateString: string) => {
@@ -1043,16 +1044,19 @@ export default function LeadProfile() {
         <div className="mx-auto w-full max-w-7xl">
             {/* Header */}
             <div className="mb-8">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center">
+                <div className="flex items-start justify-between">
+                    <div className="flex items-start">
+                        {/* Back Button - Left aligned */}
                         <button
                             onClick={() => navigate(-1)}
-                            className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                            className="mr-4 mt-1 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
                         </button>
-                        <div className="flex items-center">
-                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                        
+                        {/* Lead Icon and Information */}
+                        <div className="flex items-start">
+                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
                                 <i className={`fas ${lead.is_deal ? 'fa-handshake' : 'fa-user-circle'} text-white text-xl`}></i>
                             </div>
                             <div>
@@ -1065,6 +1069,50 @@ export default function LeadProfile() {
                                 <p className="text-neutral-600 text-lg">
                                     {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
                                 </p>
+                                {/* Lead Owner Information */}
+                                {assignedUser && assignedUser.name && (
+                                    <div className="mt-3 space-y-1.5">
+                                        <div className="flex items-center text-sm text-neutral-600">
+                                            <i className="fas fa-user-tie mr-2 text-primary"></i>
+                                            <span className="font-medium text-neutral-700 mr-2">FULL NAME:</span>
+                                            <span className="text-neutral-800">{assignedUser.name}</span>
+                                        </div>
+                                        {assignedUser.email && (
+                                            <div className="flex items-center text-sm text-neutral-600">
+                                                <i className="fas fa-envelope mr-2 text-info"></i>
+                                                <span className="font-medium text-neutral-700 mr-2">EMAIL:</span>
+                                                <a
+                                                    href={`mailto:${assignedUser.email}`}
+                                                    className="text-info hover:text-info-dark hover:underline"
+                                                    title={assignedUser.email}
+                                                >
+                                                    {assignedUser.email}
+                                                </a>
+                                            </div>
+                                        )}
+                                        {assignedUser.phone && (
+                                            <div className="flex items-center text-sm text-neutral-600">
+                                                <i className="fas fa-phone mr-2 text-success"></i>
+                                                <span className="font-medium text-neutral-700 mr-2">PHONE:</span>
+                                                <span className="text-neutral-800">{assignedUser.phone}</span>
+                                            </div>
+                                        )}
+                                        {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
+                                        {(profile?.role === 'organization' || profile?.role === 'manager') &&
+                                         !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                                            <div className="mt-2">
+                                                <button
+                                                    onClick={() => setShowReassignModal(true)}
+                                                    className="px-3 py-1 text-xs font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-1.5 cursor-pointer"
+                                                    title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
+                                                >
+                                                    <i className="fas fa-user-edit text-xs"></i>
+                                                    Reassign
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -1160,17 +1208,35 @@ export default function LeadProfile() {
                                             return;
                                         }
                                         
-                                        // Define status progression order (forward-only flow)
-                                        const statusOrder: Record<string, number> = {
-                                            'Not Contacted': 0,
-                                            'Attempted to Contact': 1,
-                                            'Contacted': 2,
-                                            'Unqualified': 3,
-                                            'Junk Lead': 3
-                                        };
+                                        // Validate that the new status is allowed for this organization
+                                        const isAllowed = organizationStatuses.length > 0 
+                                            ? organizationStatuses.includes(newStatus)
+                                            : true; // Allow if no statuses loaded yet (fallback)
                                         
-                                        const currentStatusOrder = statusOrder[oldStatus || 'Not Contacted'] || 0;
-                                        const newStatusOrder = statusOrder[newStatus] || 0;
+                                        if (!isAllowed) {
+                                            await Swal.fire({
+                                                title: 'Status Not Allowed',
+                                                text: `The status "${newStatus}" is not configured for this organization.`,
+                                                icon: 'error',
+                                                confirmButtonText: 'OK'
+                                            });
+                                            e.target.value = oldStatus || 'Not Contacted';
+                                            return;
+                                        }
+                                        
+                                        // Define status progression order (forward-only flow)
+                                        // Use organization statuses to build order, or fallback to legacy
+                                        const statusList = organizationStatuses.length > 0 
+                                            ? organizationStatuses 
+                                            : OrganizationLeadStatusService.LEGACY_STATUSES;
+                                        
+                                        const statusOrder: Record<string, number> = {};
+                                        statusList.forEach((status, index) => {
+                                            statusOrder[status] = index;
+                                        });
+                                        
+                                        const currentStatusOrder = statusOrder[oldStatus || 'Not Contacted'] ?? 0;
+                                        const newStatusOrder = statusOrder[newStatus] ?? statusList.length;
                                         
                                         // Prevent backward status changes - only allow forward progression
                                         if (newStatusOrder < currentStatusOrder) {
@@ -1191,7 +1257,7 @@ export default function LeadProfile() {
                                                 `,
                                                 icon: 'warning',
                                                 confirmButtonText: 'OK',
-                                                confirmButtonColor: '#6366f1',
+                                                confirmButtonColor: 'var(--color-primary)',
                                                 customClass: {
                                                     popup: 'rounded-lg shadow-2xl border-0',
                                                     title: 'text-2xl font-semibold text-neutral-800 px-6 pt-6 pb-4',
@@ -1224,26 +1290,21 @@ export default function LeadProfile() {
                                     }}
                                 >
                                     {(() => {
-                                        // Define status progression order
-                                        const statusOrder: Record<string, number> = {
-                                            'Not Contacted': 0,        // Stage 0: Starting point
-                                            'Attempted to Contact': 1, // Stage 1: Tried but not successful
-                                            'Contacted': 2,            // Stage 2: Successfully contacted
-                                            'Unqualified': 3,         // Stage 3: End-state (not viable)
-                                            'Junk Lead': 3            // Stage 3: End-state (not viable) - SAME level as Unqualified
-                                        };
+                                        // Use organization-specific statuses or fallback to legacy
+                                        const statusList = organizationStatuses.length > 0 
+                                            ? organizationStatuses 
+                                            : OrganizationLeadStatusService.LEGACY_STATUSES;
                                         
-                                        const currentStatusOrder = statusOrder[lead.status || 'Not Contacted'] || 0;
-                                        const statusOptions = [
-                                            'Not Contacted',
-                                            'Attempted to Contact',
-                                            'Contacted',
-                                            'Unqualified',
-                                            'Junk Lead'
-                                        ];
+                                        // Build status order map for progression logic
+                                        const statusOrder: Record<string, number> = {};
+                                        statusList.forEach((status, index) => {
+                                            statusOrder[status] = index;
+                                        });
                                         
-                                        return statusOptions.map(status => {
-                                            const statusOrderValue = statusOrder[status] || 0;
+                                        const currentStatusOrder = statusOrder[lead.status || 'Not Contacted'] ?? 0;
+                                        
+                                        return statusList.map(status => {
+                                            const statusOrderValue = statusOrder[status] ?? statusList.length;
                                             // Disable options that are "backward" (lower number) than current status
                                             // This prevents going backward in the progression
                                             const isDisabled = statusOrderValue < currentStatusOrder;
@@ -1444,14 +1505,14 @@ export default function LeadProfile() {
 
             {/* Tab Navigation */}
             <div className="mb-4">
-                <div className="border-b border-gray-200">
+                <div className="border-b border-neutral-200">
                     <nav className="-mb-px flex space-x-8">
                         <button
                             onClick={() => setActiveTab('overview')}
                             className={`py-2 px-1 border-b-2 font-medium text-sm ${
                                 activeTab === 'overview'
                                     ? 'border-primary text-primary cursor-pointer'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 cursor-pointer'
+                                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
                             }`}
                         >
                             <i className="fas fa-user mr-2"></i>
@@ -1465,7 +1526,7 @@ export default function LeadProfile() {
                                     ? 'border-primary text-primary cursor-pointer'
                                     : isEditing
                                         ? 'border-transparent text-neutral-400 cursor-not-allowed'
-                                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 cursor-pointer'
+                                        : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
                             }`}
                             title={isEditing ? 'Timeline is disabled while editing' : 'View timeline'}
                         >
@@ -1815,88 +1876,6 @@ export default function LeadProfile() {
                                     {lead.country && renderEditableCard('Country', lead.country, 'country', 'fa-flag', 'primary', 'text')}
                                 </div>
                             )}
-                        </div>
-                    )}
-
-                    {/* Assigned Agent Information - Show if lead has assigned user - Positioned after Address Information */}
-                    {assignedUser && (
-                        <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                            <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center justify-between">
-                                <div className="flex items-center">
-                                    <i className="fas fa-user-tie mr-3 text-primary"></i>
-                                    Assigned Agent
-                                </div>
-                                {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
-                                {(profile?.role === 'organization' || profile?.role === 'manager') &&
-                                 !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                                    <button
-                                        onClick={() => setShowReassignModal(true)}
-                                        className="px-3 py-1.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
-                                        title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
-                                    >
-                                        <i className="fas fa-user-edit"></i>
-                                        Reassign
-                                    </button>
-                                )}
-                            </h2>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {/* Lead Owner Card */}
-                                {assignedUser.name && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-user text-primary mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Lead Owner</h3>
-                                        </div>
-                                        <Tooltip
-                                            content={assignedUser.name}
-                                            className="w-full"
-                                            maxLength={20}
-                                        >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none">
-                                                {assignedUser.name}
-                                            </p>
-                                        </Tooltip>
-                                    </div>
-                                )}
-
-                                {/* Agent Email Card */}
-                                {assignedUser.email && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-envelope text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Email</h3>
-                                        </div>
-                                        <div className="w-full overflow-hidden">
-                                            <p className="text-lg font-semibold truncate">
-                                                <a
-                                                    href={`mailto:${assignedUser.email}`}
-                                                    className="text-info hover:text-info-dark hover:underline cursor-pointer"
-                                                    title={assignedUser.email}
-                                                >
-                                                    {assignedUser.email}
-                                                </a>
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Agent Phone Card */}
-                                {assignedUser.phone && (
-                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-phone text-success mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
-                                        </div>
-                                        <div className="flex items-center justify-between">
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                {assignedUser.phone}
-                                            </p>
-                                            <i className="fas fa-phone-volume text-success ml-2"></i>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
                         </div>
                     )}
 

@@ -6,7 +6,6 @@ import TaskDetailsModal from '../../components/TaskDetailsModal'
 import CreateTaskModal from '../../components/CreateTaskModal'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
-import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { TaskWithDetails, TaskType, TaskStatus, TaskPriority } from '../../types/timeline'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
 
@@ -24,6 +23,8 @@ export default function Activities() {
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterHovered, setIsFilterHovered] = useState(false)
 
   // Debounce search input
   const debouncedSearchTerm = useDebounce(searchInput, 300)
@@ -37,6 +38,22 @@ export default function Activities() {
   
   // Check if we're creating a new task
   const isCreateTaskPage = location.pathname === '/activities/new' || location.pathname.startsWith('/activities/new/')
+
+  // Use view-specific entity type for filter storage (open vs closed tasks)
+  const entityTypeForFilters = useMemo(() => {
+    if (isClosedTasksPage) return 'activities-closed'
+    return 'activities'
+  }, [isClosedTasksPage])
+
+  // Reset filters and filter visibility when switching between open and closed tasks
+  useEffect(() => {
+    if (!isTaskDetailPage && !isCreateTaskPage) {
+      setZohoFilters(null)
+      setSearchInput('')
+      setShowZohoFilters(false) // Reset filter visibility when switching views
+      setIsFilterCollapsed(false) // Reset collapse state
+    }
+  }, [isClosedTasksPage, isTaskDetailPage, isCreateTaskPage])
   const searchLeadId = searchParams.get('leadId') || ''
   const storedLeadId = useMemo(() => {
     if (searchLeadId) return ''
@@ -295,6 +312,7 @@ export default function Activities() {
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
+    setIsFilterCollapsed(true) // Collapse filter panel after applying
   }
 
   const handleClearZohoFilters = () => {
@@ -485,15 +503,20 @@ export default function Activities() {
     <div className="flex h-screen overflow-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
-        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5">
+        <div 
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          onMouseEnter={() => setIsFilterHovered(true)}
+          onMouseLeave={() => setIsFilterHovered(false)}
+        >
           <ZohoStyleFilterPanel
-            entityType="activities"
+            entityType={entityTypeForFilters as 'activities' | 'activities-closed' | 'leads' | 'calls' | 'deals'}
             userRole={user?.role || 'agent'}
             userId={user?.id || ''}
             organizationId={user?.organization_id || undefined}
             onApplyFilters={handleApplyZohoFilters}
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
+            isCollapsed={isFilterCollapsed && !isFilterHovered}
           />
         </div>
       )}
@@ -528,13 +551,6 @@ export default function Activities() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  {/* Active Filters Indicator */}
-                  <ActiveFiltersIndicator
-                    filterCount={activeZohoFiltersCount}
-                    onClear={() => handleClearZohoFilters()}
-                    onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
-                    filtersVisible={showZohoFilters}
-                  />
                   {/* Search Bar */}
                   <div className="relative flex-1 max-w-md">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">

@@ -2,12 +2,16 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
-import { usePermissions } from '../../components/layout/permissions-context'
 import Swal from 'sweetalert2'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
+import { hasPermission } from '../../utils/permissions'
+import { hashPassword } from '../../utils/hash'
+import { usePermissions } from '../../components/layout/permissions-context'
+
+
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -35,7 +39,7 @@ function StatCard({ title, value, icon, isDate = false }: {
 export default function MyOrganization() {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
-  const { hasPermission } = usePermissions()
+  const { hasPermission: hasPermissionSync } = usePermissions()
   
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [managers, setManagers] = useState<CrmUserProfile[]>([])
@@ -180,6 +184,19 @@ export default function MyOrganization() {
     if (!organization) return
 
     try {
+      // Check if user has permission to add managers
+      if (profile && profile.role !== 'administrator') {
+        if (!hasPermissionSync('add_managers')) {
+          await Swal.fire({
+            title: 'Permission Denied',
+            text: 'You do not have permission to add managers to this organization.',
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+          return
+        }
+      }
+
       // Use backend API - password hashing happens on backend
       const result = await UserService.createManager({
         name: managerData.name,
@@ -342,6 +359,21 @@ export default function MyOrganization() {
         managerId: selectedManagerForAgent.id,
         organizationId: organization.id
       })
+      // Check if user has permission to add agents
+      if (profile && profile.role !== 'administrator') {
+        const hasAddAgentPermission = await hasPermission(organization, 'add_agents')
+        if (!hasAddAgentPermission) {
+          await Swal.fire({
+            title: 'Permission Denied',
+            text: 'You do not have permission to add agents to this organization.',
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+          return
+        }
+      }
+      // Hash the password using a simple hash function
+      const hashedPassword = await hashPassword(agentData.password)
 
       if (!result.success || !result.agent) {
         throw new Error(result.error || 'Failed to create agent')
@@ -1015,7 +1047,12 @@ export default function MyOrganization() {
           </h2>
           <button 
             onClick={() => setShowAddManagerModal(true)}
-            className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer"
+            disabled={profile?.role !== 'administrator' && !hasPermissionSync('add_managers')}
+            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
+              profile?.role === 'administrator' || hasPermissionSync('add_managers')
+                ? 'bg-success text-white hover:bg-success-dark cursor-pointer'
+                : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
+            }`}
           >
             <i className="fas fa-plus mr-2"></i>
             Add Manager
@@ -1075,7 +1112,12 @@ export default function MyOrganization() {
                         setSelectedManagerForAgent(manager)
                         setShowAddAgentModal(true)
                       }}
-                      className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success-light/80 transition-colors cursor-pointer"
+                      disabled={profile?.role !== 'administrator' && !hasPermissionSync('add_agents')}
+                      className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors ${
+                        profile?.role === 'administrator' || hasPermissionSync('add_agents')
+                          ? 'text-success bg-success-light hover:bg-success-light/80 cursor-pointer'
+                          : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
+                      }`}
                     >
                       <i className="fas fa-plus mr-1"></i>
                       Add Agent
@@ -1087,7 +1129,7 @@ export default function MyOrganization() {
                       <i className="fas fa-edit mr-1"></i>
                       Edit
                     </button>
-                    {hasPermission('delete_managers') && (
+                    {hasPermissionSync('delete_managers') && (
                       <button 
                         onClick={() => handleDeleteManager(manager)}
                         className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
@@ -1198,7 +1240,7 @@ export default function MyOrganization() {
                           Assign Lead
                         </button>
                       )}
-                      {hasPermission('delete_agents') && (
+                      {hasPermissionSync('delete_agents') && (
                         <button 
                           onClick={(e) => {
                             e.stopPropagation()
