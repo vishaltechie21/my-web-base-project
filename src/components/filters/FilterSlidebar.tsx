@@ -17,7 +17,7 @@ export interface ZohoFilterData {
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'activities' | 'deals'
+  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost'
   userRole: string
   userId: string
   organizationId?: string
@@ -44,6 +44,15 @@ export default function ZohoStyleFilterPanel({
   const [subsources, setSubsources] = useState<string[]>([])
   const [formNames, setFormNames] = useState<string[]>([])
 
+  // Normalize entity type for filter logic (variant types use same filters as their base types)
+  const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' 
+    ? 'deals' 
+    : entityType === 'activities-closed' 
+    ? 'activities' 
+    : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
+    ? 'calls'
+    : entityType
+
   // Load saved filters on mount
   useEffect(() => {
     const savedFilters = localStorage.getItem(`filters-${entityType}`)
@@ -59,7 +68,7 @@ export default function ZohoStyleFilterPanel({
 
   // Fetch organizations for admin users in leads, deals, and activities pages
   useEffect(() => {
-    if (userRole === 'administrator' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities')) {
+    if (userRole === 'administrator' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities')) {
       const fetchOrganizations = async () => {
         try {
           const { data, error } = await supabase
@@ -81,7 +90,7 @@ export default function ZohoStyleFilterPanel({
 
   // Fetch agents and managers for organization users in leads, deals, and activities pages
   useEffect(() => {
-    if (userRole === 'organization' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && organizationId) {
+    if (userRole === 'organization' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && organizationId) {
       const fetchAgentsAndManagers = async () => {
         try {
           // Fetch managers for this organization
@@ -132,7 +141,7 @@ export default function ZohoStyleFilterPanel({
 
   // Fetch agents for manager users in leads, deals, and activities pages
   useEffect(() => {
-    if (userRole === 'manager' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && userId) {
+    if (userRole === 'manager' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && userId) {
       const fetchManagerAgents = async () => {
         try {
           // Fetch agents under this manager
@@ -163,7 +172,7 @@ export default function ZohoStyleFilterPanel({
 
   // Fetch agents for calls page - only agents who have calls in call_logs table
   useEffect(() => {
-    if (entityType === 'calls' && organizationId) {
+    if (normalizedEntityType === 'calls' && organizationId) {
       const fetchCallsAgents = async () => {
         try {
           // Get unique agent IDs from call_logs - agents from call management table only
@@ -218,7 +227,7 @@ export default function ZohoStyleFilterPanel({
 
   // Fetch subsources for leads page
   useEffect(() => {
-    if (entityType === 'leads') {
+    if (normalizedEntityType === 'leads') {
       const fetchSubsources = async () => {
         try {
           const { data, error } = await supabase
@@ -252,7 +261,7 @@ export default function ZohoStyleFilterPanel({
 
   // Fetch form names for leads page
   useEffect(() => {
-    if (entityType === 'leads') {
+    if (normalizedEntityType === 'leads') {
       const fetchFormNames = async () => {
         try {
           const { data, error } = await supabase
@@ -281,7 +290,7 @@ export default function ZohoStyleFilterPanel({
 
   // Field-based filters - relevant to each page
   const getFieldFilters = (): FieldFilter[] => {
-    if (entityType === 'leads') {
+    if (normalizedEntityType === 'leads') {
       const baseFilters: FieldFilter[] = [
         {
           id: 'full_name',
@@ -449,7 +458,7 @@ export default function ZohoStyleFilterPanel({
       }
 
       return baseFilters
-    } else if (entityType === 'calls') {
+    } else if (normalizedEntityType === 'calls') {
       return [
         {
           id: 'call_type',
@@ -489,7 +498,7 @@ export default function ZohoStyleFilterPanel({
           active: false
         }
       ]
-    } else if (entityType === 'deals') {
+    } else if (normalizedEntityType === 'deals') {
       const baseFilters: FieldFilter[] = [
         {
           id: 'full_name',
@@ -627,7 +636,7 @@ export default function ZohoStyleFilterPanel({
       }
 
       return baseFilters
-    } else if (entityType === 'activities') {
+    } else if (normalizedEntityType === 'activities') {
       const baseFilters: FieldFilter[] = [
         {
           id: 'task_subject',
@@ -783,39 +792,39 @@ export default function ZohoStyleFilterPanel({
 
   // Update fieldFilters when organizations are loaded for admin
   useEffect(() => {
-    if (userRole === 'administrator' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && organizations.length > 0) {
+    if (userRole === 'administrator' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && organizations.length > 0) {
       setFieldFilters(getFieldFilters())
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [organizations, userRole, entityType])
+  }, [organizations, userRole, normalizedEntityType])
 
   // Update fieldFilters when agents or managers are loaded for organization users
   useEffect(() => {
-    if (userRole === 'organization' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && (agents.length > 0 || managers.length > 0)) {
+    if (userRole === 'organization' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && (agents.length > 0 || managers.length > 0)) {
       setFieldFilters(getFieldFilters())
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agents, managers, userRole, entityType])
+  }, [agents, managers, userRole, normalizedEntityType])
 
   // Update fieldFilters when agents are loaded for manager users
   useEffect(() => {
-    if (userRole === 'manager' && (entityType === 'leads' || entityType === 'deals' || entityType === 'activities') && agents.length > 0) {
+    if (userRole === 'manager' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && agents.length > 0) {
       setFieldFilters(getFieldFilters())
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agents, userRole, entityType])
+  }, [agents, userRole, normalizedEntityType])
 
   // Update fieldFilters when subsources or formNames are loaded
   useEffect(() => {
-    if (entityType === 'leads' && (subsources.length > 0 || formNames.length > 0)) {
+    if (normalizedEntityType === 'leads' && (subsources.length > 0 || formNames.length > 0)) {
       setFieldFilters(getFieldFilters())
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subsources, formNames, entityType])
+  }, [subsources, formNames, normalizedEntityType])
 
   // Update fieldFilters when agents are loaded for calls
   useEffect(() => {
-    if (entityType === 'calls') {
+    if (normalizedEntityType === 'calls') {
       // Always update fieldFilters for calls when agents change
       // This ensures options are populated even if agents array changes
       const newFilters = getFieldFilters()
@@ -1029,7 +1038,7 @@ export default function ZohoStyleFilterPanel({
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-bold text-neutral-800 flex items-center">
             <i className="fas fa-filter text-primary mr-2"></i>
-            Filter {entityType.charAt(0).toUpperCase() + entityType.slice(1)}
+            Filter {normalizedEntityType.charAt(0).toUpperCase() + normalizedEntityType.slice(1)}
           </h2>
           {activeFiltersCount > 0 && (
             <span className="bg-primary text-white text-xs px-3 py-1 rounded-full font-semibold">
