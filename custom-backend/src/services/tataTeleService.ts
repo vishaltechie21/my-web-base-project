@@ -454,7 +454,25 @@ export class TataTeleService {
       console.log('📊 Call data:', JSON.stringify(payload, null, 2));
 
       // Determine call type
-      const callType = payload.direction === 'inbound' ? 'inbound' : 'outbound';
+      // Handle different direction formats from Tata Tele
+      let callType: 'inbound' | 'outbound' = 'outbound';
+      
+      if (payload.direction) {
+        const directionLower = payload.direction.toLowerCase();
+        if (directionLower.includes('inbound') || directionLower === 'inbound') {
+          callType = 'inbound';
+        } else if (directionLower.includes('outbound') || directionLower.includes('dialer') || directionLower === 'outbound') {
+          callType = 'outbound';
+        }
+      } else {
+        // If direction is missing, try to detect from payload structure
+        // Inbound calls typically don't have "Dialer" in direction field
+        const payloadStr = JSON.stringify(payload).toLowerCase();
+        if (!payloadStr.includes('dialer') && !payloadStr.includes('outbound')) {
+          callType = 'inbound';
+          console.log('📞 Auto-detected call type as inbound (no direction field)');
+        }
+      }
       
       // Determine call status
       let callStatus: CallLog['call_status'] = 'initiated';
