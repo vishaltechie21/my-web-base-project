@@ -9,6 +9,8 @@ import { sendUserCreationNotification, sendUserApprovalNotification, sendOrganiz
 
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
+import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import { hasPermission } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 
 export default function Organizations() {
@@ -25,9 +27,11 @@ export default function Organizations() {
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
   const [showPermissionModal, setShowPermissionModal] = useState(false)
   const [showFeatureModal, setShowFeatureModal] = useState(false)
+  const [showStatusModal, setShowStatusModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [selectedOrganization, setSelectedOrganization] = useState<string | null>(null)
   const [selectedOrganizationForFeatures, setSelectedOrganizationForFeatures] = useState<string | null>(null)
+  const [selectedOrganizationForStatus, setSelectedOrganizationForStatus] = useState<string | null>(null)
   const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
 
   // Fetch organizations data
@@ -115,6 +119,23 @@ export default function Organizations() {
   // Create Manager - Using Backend API (secure password hashing on backend)
   const handleCreateManager = async (managerData: { name: string; email: string; password: string }, organizationId: string) => {
     try {
+      // Check if user has permission to add managers
+      if (me && me.role !== 'administrator') {
+        const org = organizations.find(o => o.id === organizationId)
+        if (org) {
+          const hasAddManagerPermission = await hasPermission(org, 'add_managers')
+          if (!hasAddManagerPermission) {
+            await Swal.fire({
+              title: 'Permission Denied',
+              text: 'You do not have permission to add managers to this organization.',
+              icon: 'error',
+              confirmButtonText: 'OK'
+            })
+            return
+          }
+        }
+      }
+
       // Use backend API - password hashing happens on backend
       const result = await UserService.createManager({
         name: managerData.name,
@@ -151,7 +172,6 @@ export default function Organizations() {
       })
     }
   }
-
 
   // Create Organization - Using Backend API (secure password hashing on backend)
   const handleCreateOrganization = async (orgData: { name: string; email: string; password: string }) => {
@@ -224,6 +244,23 @@ export default function Organizations() {
   // Create Agent - Using Backend API (secure password hashing on backend)
   const handleCreateUser = async (userData: { name: string; email: string; password: string }, managerId: string, organizationId: string) => {
     try {
+      // Check if user has permission to add agents
+      if (me && me.role !== 'administrator') {
+        const org = organizations.find(o => o.id === organizationId)
+        if (org) {
+          const hasAddAgentPermission = await hasPermission(org, 'add_agents')
+          if (!hasAddAgentPermission) {
+            await Swal.fire({
+              title: 'Permission Denied',
+              text: 'You do not have permission to add agents to this organization.',
+              icon: 'error',
+              confirmButtonText: 'OK'
+            })
+            return
+          }
+        }
+      }
+
       // Use backend API - password hashing happens on backend
       const result = await UserService.createAgent({
         name: userData.name,
@@ -515,6 +552,34 @@ export default function Organizations() {
       await Swal.fire({
         title: 'Error!',
         text: e instanceof Error ? e.message : 'Failed to update features',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  const handleUpdateStatuses = async (organizationId: string, statuses: string[]) => {
+    try {
+      await OrganizationLeadStatusService.saveOrganizationStatuses(organizationId, statuses)
+
+      // Refresh organizations list to get updated data
+      await fetchOrganizations()
+
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Lead statuses have been updated successfully.',
+        icon: 'success',
+        timer: 2000,
+        showConfirmButton: false
+      })
+
+      setShowStatusModal(false)
+      setSelectedOrganizationForStatus(null)
+    } catch (e) {
+      console.error('Error updating statuses:', e)
+      await Swal.fire({
+        title: 'Error!',
+        text: e instanceof Error ? e.message : 'Failed to update statuses',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -939,6 +1004,10 @@ export default function Organizations() {
                 setSelectedOrganizationForFeatures(org.id)
                 setShowFeatureModal(true)
               }}
+              onManageStatuses={() => {
+                setSelectedOrganizationForStatus(org.id)
+                setShowStatusModal(true)
+              }}
             />
           ))}
         </div>
@@ -992,6 +1061,17 @@ export default function Organizations() {
         />
       )}
 
+      {showStatusModal && selectedOrganizationForStatus && (
+        <StatusManagementModal
+          organization={organizations.find(org => org.id === selectedOrganizationForStatus)!}
+          onClose={() => {
+            setShowStatusModal(false)
+            setSelectedOrganizationForStatus(null)
+          }}
+          onUpdateStatuses={handleUpdateStatuses}
+        />
+      )}
+
       {/* Edit Organization Modal */}
       {showEditModal && editingOrganization && (
         <EditOrganizationModal
@@ -1032,7 +1112,8 @@ function OrganizationBox({
   onToggleStatus,
   onDeleteOrganization,
   onManagePermissions,
-  onManageFeatures
+  onManageFeatures,
+  onManageStatuses
 }: {
   org: CrmUserProfile
   managers: CrmUserProfile[]
@@ -1049,6 +1130,7 @@ function OrganizationBox({
   onDeleteOrganization: () => void
   onManagePermissions: () => void
   onManageFeatures: () => void
+  onManageStatuses: () => void
 }) {
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showAllFeatures, setShowAllFeatures] = useState(false)
@@ -1193,6 +1275,13 @@ function OrganizationBox({
           >
             <i className="fas fa-check-square mr-1"></i>
             Features
+          </button>
+          <button
+            onClick={() => onManageStatuses()}
+            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+          >
+            <i className="fas fa-tags mr-1"></i>
+            Status
           </button>
           <button
             onClick={() => onEditOrganization()}
@@ -1867,6 +1956,135 @@ function FeatureManagementModal({
             className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer"
           >
             Save Features
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Status Management Modal Component
+function StatusManagementModal({
+  organization,
+  onClose,
+  onUpdateStatuses
+}: {
+  organization: CrmUserProfile
+  onClose: () => void
+  onUpdateStatuses: (organizationId: string, statuses: string[]) => void
+}) {
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([])
+  const [loading, setLoading] = useState(true)
+
+  // Load current statuses
+  useEffect(() => {
+    const loadStatuses = async () => {
+      try {
+        const statuses = await OrganizationLeadStatusService.getOrganizationStatuses(organization.id)
+        setSelectedStatuses(statuses.filter(s => !OrganizationLeadStatusService.getDefaultStatuses().includes(s)))
+        setLoading(false)
+      } catch (err) {
+        console.error('Error loading statuses:', err)
+        setLoading(false)
+      }
+    }
+    loadStatuses()
+  }, [organization.id])
+
+  const handleStatusToggle = (status: string) => {
+    setSelectedStatuses(prev =>
+      prev.includes(status)
+        ? prev.filter(s => s !== status)
+        : [...prev, status]
+    )
+  }
+
+  const handleSave = async () => {
+    await onUpdateStatuses(organization.id, selectedStatuses)
+    onClose()
+  }
+
+  if (loading) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="absolute inset-0 backdrop-blur-sm transition-opacity" style={{ backgroundColor: 'var(--color-background-overlay)', backdropFilter: 'blur(4px)' }} onClick={onClose} aria-hidden="true" />
+        <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full p-6">
+          <p className="text-center text-neutral-600">Loading statuses...</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white flex-shrink-0">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">Manage Lead Statuses</h2>
+              <p className="text-primary-light">{organization.name}</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-200 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
+          <div className="space-y-4">
+            {OrganizationLeadStatusService.getAvailableStatusOptions().map((statusMeta) => {
+              const isSelected = selectedStatuses.includes(statusMeta.status)
+              return (
+                <div key={statusMeta.status} className="flex items-start space-x-3 p-4 border border-neutral-200 rounded-lg">
+                  <input
+                    type="checkbox"
+                    id={`status-${statusMeta.status}`}
+                    checked={isSelected}
+                    onChange={() => handleStatusToggle(statusMeta.status)}
+                    className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded"
+                  />
+                  <div className="flex-1">
+                    <label htmlFor={`status-${statusMeta.status}`} className="text-sm font-medium text-neutral-900 cursor-pointer">
+                      {statusMeta.status}
+                    </label>
+                    <p className="text-sm text-neutral-500 mt-1 capitalize">{statusMeta.category.replace(/_/g, ' ')}</p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-neutral-600 text-white text-sm font-medium rounded-md hover:bg-neutral-700 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors cursor-pointer"
+          >
+            Save Statuses
           </button>
         </div>
       </div>

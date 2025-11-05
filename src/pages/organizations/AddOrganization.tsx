@@ -7,6 +7,7 @@ import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../..
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
+import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { FaUserShield } from 'react-icons/fa'
 
 type OrganizationForm = {
@@ -15,6 +16,7 @@ type OrganizationForm = {
   password: string
   permissions: OrganizationPermission[]
   features: CRMFeature[]
+  leadStatuses: string[]
 }
 
 type ManagerPlan = {
@@ -41,7 +43,8 @@ export default function AddOrganization() {
     email: '',
     password: '',
     permissions: [],
-    features: []
+    features: [],
+    leadStatuses: []
   })
   const [managers, setManagers] = useState<ManagerPlan[]>([])
   const [submitting, setSubmitting] = useState(false)
@@ -50,6 +53,7 @@ export default function AddOrganization() {
   const [createdSummary, setCreatedSummary] = useState<{ organizationId: string; managers: Array<{ email: string; usersCreated: number }> } | null>(null)
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)
+  const [showStatusOptions, setShowStatusOptions] = useState(false)
 
   // Load current actor role; only Administrator can create bundles
   useEffect(() => {
@@ -188,6 +192,20 @@ export default function AddOrganization() {
         console.error('Error in background organization setup:', error)
       })
 
+      // Save organization lead statuses
+      try {
+        if (organization.leadStatuses.length > 0) {
+          await OrganizationLeadStatusService.saveOrganizationStatuses(
+            organizationId,
+            organization.leadStatuses
+          )
+          console.log(`✅ Lead statuses saved for organization: ${organization.name}`)
+        }
+      } catch (statusError) {
+        console.error('❌ Lead statuses save failed but organization creation succeeded:', statusError)
+        // Don't throw - organization creation was successful
+      }
+
       // 2) Create managers
       const createdManagers: Array<{ email: string; usersCreated: number }> = []
       for (const s of managers) {
@@ -243,7 +261,7 @@ export default function AddOrganization() {
       
       // Reset form state
       setStep(1)
-      setOrganization({ name: '', email: '', password: '', permissions: [], features: [] })
+      setOrganization({ name: '', email: '', password: '', permissions: [], features: [], leadStatuses: [] })
       setManagers([])
       
       // Redirect to organizations page after a brief delay to show success message
@@ -556,6 +574,110 @@ export default function AddOrganization() {
                   </label>
                 </div>
               ))}
+            </div>
+
+            {/* Lead Status Configuration - Collapsible Checkbox */}
+            <div className="mt-6">
+              <div className="group">
+                <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
+                  <div className="flex-shrink-0 mt-1">
+                    <input
+                      type="checkbox"
+                      checked={showStatusOptions}
+                      onChange={(e) => {
+                        setShowStatusOptions(e.target.checked)
+                        if (!e.target.checked) {
+                          // If unchecking, clear all selected statuses
+                          setOrganization(prev => ({
+                            ...prev,
+                            leadStatuses: []
+                          }))
+                        }
+                      }}
+                      className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center space-x-2">
+                        <i className="fas fa-tags text-primary"></i>
+                        <div className="text-sm font-semibold text-neutral-800">
+                          Status
+                        </div>
+                      </div>
+                      <div className={`px-2 py-1 rounded-full text-xs font-medium ${organization.leadStatuses.length > 0
+                          ? 'bg-success-light text-success-dark'
+                          : 'bg-neutral-100 text-neutral-500'
+                        }`}>
+                        {organization.leadStatuses.length > 0 ? `${organization.leadStatuses.length} Selected` : 'Not Selected'}
+                      </div>
+                    </div>
+                    <div className="text-xs text-neutral-500">
+                      Select additional lead statuses for this organization (defaults are always included)
+                    </div>
+                  </div>
+                </label>
+              </div>
+
+              {/* Expanded Status Options - Single Column with Scroll */}
+              {showStatusOptions && (
+                <div className="mt-4 ml-9 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+                  <div className="mb-3">
+                    <p className="text-xs font-semibold text-neutral-700 mb-2">
+                      Default Statuses (Always Included):
+                    </p>
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {OrganizationLeadStatusService.getDefaultStatuses().map((status) => {
+                        const metadata = OrganizationLeadStatusService.getStatusMetadata(status)
+                        return (
+                          <div
+                            key={status}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border ${metadata?.color || 'bg-neutral-50 text-neutral-700 border-neutral-200'} opacity-75 cursor-not-allowed`}
+                          >
+                            <i className={`fas ${metadata?.icon || 'fa-circle'} text-xs`}></i>
+                            <span className="text-xs font-semibold">{status}</span>
+                            <i className="fas fa-lock text-xs"></i>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                  
+                  <div className="max-h-[180px] overflow-y-auto space-y-2 pr-2">
+                    {OrganizationLeadStatusService.getAvailableStatusOptions().map((statusMeta) => {
+                      const isSelected = organization.leadStatuses.includes(statusMeta.status)
+                      return (
+                        <label
+                          key={statusMeta.status}
+                          className="flex items-center gap-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setOrganization(prev => ({
+                                  ...prev,
+                                  leadStatuses: [...prev.leadStatuses, statusMeta.status]
+                                }))
+                              } else {
+                                setOrganization(prev => ({
+                                  ...prev,
+                                  leadStatuses: prev.leadStatuses.filter(s => s !== statusMeta.status)
+                                }))
+                              }
+                            }}
+                            className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                          />
+                          <i className={`fas ${statusMeta.icon} text-primary text-sm`}></i>
+                          <span className="text-sm font-semibold text-neutral-800 flex-1">{statusMeta.status}</span>
+                          <span className="text-xs text-neutral-500 capitalize">{statusMeta.category.replace(/_/g, ' ')}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-8 flex justify-between">

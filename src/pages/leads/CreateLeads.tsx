@@ -5,6 +5,7 @@ import { useProfile } from '../../hooks/useProfile';
 import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
+import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService';
 import Swal from 'sweetalert2';
 
 type LeadFormState = {
@@ -324,16 +325,10 @@ const LeadForm: React.FC = () => {
     []
   );
 
+  // Only allow default statuses (Not Contacted, Contacted) when creating new leads
+  // Other statuses can be changed later from lead profile
   const leadStatusOptions = useMemo(
-    () => [
-      'Not Contacted',
-      'Attempted to Contact',
-      'Contacted',
-      'Qualified',
-      'Unqualified',
-      'Junk Lead',
-      'Lost Lead',
-    ],
+    () => OrganizationLeadStatusService.getDefaultStatuses(),
     []
   );
 

@@ -5,7 +5,6 @@ import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
-import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
 
 type DealRow = Database['public']['Tables']['leads']['Row'] & {
@@ -28,6 +27,8 @@ export default function Deals() {
   // Filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterHovered, setIsFilterHovered] = useState(false)
   
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -38,6 +39,22 @@ export default function Deals() {
     if (location.pathname === '/deals/lost') return 'lost'
     return 'all'
   }, [location.pathname])
+
+  // Use view-specific entity type for filter storage
+  const entityTypeForFilters = useMemo(() => {
+    if (viewType === 'won') return 'deals-won'
+    if (viewType === 'lost') return 'deals-lost'
+    return 'deals'
+  }, [viewType])
+
+  // Reset filters and filter visibility when view type changes
+  useEffect(() => {
+    setZohoFilters(null)
+    setSearchTerm('')
+    setCurrentPage(1)
+    setShowZohoFilters(false) // Reset filter visibility when switching views
+    setIsFilterCollapsed(false) // Reset collapse state
+  }, [viewType])
 
   // Get stage filter based on view type
   const stageFilterValue = useMemo(() => {
@@ -213,6 +230,7 @@ export default function Deals() {
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
     setCurrentPage(1) // Reset to first page when filters change
+    setIsFilterCollapsed(true) // Collapse filter panel after applying
   }
 
   const handleClearZohoFilters = () => {
@@ -256,15 +274,20 @@ export default function Deals() {
     <div className="flex h-screen overflow-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
-        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5">
+        <div 
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          onMouseEnter={() => setIsFilterHovered(true)}
+          onMouseLeave={() => setIsFilterHovered(false)}
+        >
           <ZohoStyleFilterPanel
-            entityType="deals"
+            entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
             organizationId={profile?.organization_id || undefined}
             onApplyFilters={handleApplyZohoFilters}
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
+            isCollapsed={isFilterCollapsed && !isFilterHovered}
           />
         </div>
       )}
@@ -338,14 +361,6 @@ export default function Deals() {
                 </button>
               </div>
             </div>
-
-            {/* Active Filters Indicator */}
-            <ActiveFiltersIndicator
-              filterCount={activeZohoFiltersCount}
-              onClear={() => handleClearZohoFilters()}
-              onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
-              filtersVisible={showZohoFilters}
-            />
           </div>
           {/* End Header */}
         </div>

@@ -8,7 +8,6 @@ import type { TataTeleCallLog, TataTeleAgent } from '../lib/tata-tele-api';
 import CallOutcomeUpdate from './CallOutcomeUpdate';
 import { formatCallTime } from '../utils/timeFormat';
 import ZohoStyleFilterPanel from './filters/FilterSlidebar';
-import ActiveFiltersIndicator from './filters/ActiveFiltersIndicator';
 import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
 
 interface CallManagementProps {
@@ -77,6 +76,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false);
+
+  // Use view-specific entity type for filter storage
+  const entityTypeForFilters = 'calls-all';
 
   // Local search input state (doesn't trigger fetch)
   const [searchInput, setSearchInput] = useState('');
@@ -531,6 +535,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
+    setIsFilterCollapsed(true); // Collapse filter panel after applying
   };
 
   const handleClearZohoFilters = () => {
@@ -643,15 +648,20 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     <div className="flex h-screen overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
-        <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5">
+        <div 
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
+          onMouseEnter={() => setIsFilterHovered(true)}
+          onMouseLeave={() => setIsFilterHovered(false)}
+        >
           <ZohoStyleFilterPanel
-            entityType="calls"
+            entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
             userRole={user?.role || 'agent'}
             userId={user?.id || ''}
             organizationId={user?.organization_id || undefined}
             onApplyFilters={handleApplyZohoFilters}
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
+            isCollapsed={isFilterCollapsed && !isFilterHovered}
           />
         </div>
       )}
@@ -727,14 +737,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               </div>
             </div>
           </div>
-
-          {/* Active Filters Indicator */}
-          <ActiveFiltersIndicator
-            filterCount={activeZohoFiltersCount}
-            onClear={handleClearZohoFilters}
-            onToggleFilters={() => setShowZohoFilters(!showZohoFilters)}
-            filtersVisible={showZohoFilters}
-          />
 
           {/* Advanced Filters */}
           {showFilters && (
