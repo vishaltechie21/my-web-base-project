@@ -462,7 +462,7 @@ export default function Leads() {
 
       const matchesStatus = statusFilter === 'all' || 
         row.status === statusFilter ||
-        (statusFilter === 'Other' && (row.status === 'Unqualified' || row.status === 'Junk Lead'))
+        (statusFilter === 'Other' && (row.status === 'Unqualified' || row.status === 'Junk Lead' || row.status === 'Attempted to Contact'))
 
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
@@ -1093,7 +1093,7 @@ export default function Leads() {
 
             {/* Stats Cards - Show for all roles except administrators */}
             {profile?.role !== 'administrator' && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
                 <div 
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1137,25 +1137,6 @@ export default function Leads() {
                 </div>
 
                 <div 
-                  onClick={() => setStatusFilter('Attempted to Contact')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Attempted to Contact' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-clock text-warning text-lg"></i>
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">Attempted to Contact</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Attempted to Contact').length}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div 
                   onClick={() => setStatusFilter('Not Contacted')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
                     statusFilter === 'Not Contacted' 
@@ -1189,7 +1170,7 @@ export default function Leads() {
                     <div>
                       <p className="text-xs font-medium text-neutral-600">Other</p>
                       <p className="text-xl font-bold text-neutral-900">
-                        {rows.filter(r => r.status === 'Unqualified' || r.status === 'Junk Lead').length}
+                        {rows.filter(r => r.status === 'Unqualified' || r.status === 'Junk Lead' || r.status === 'Attempted to Contact').length}
                       </p>
                     </div>
                   </div>
