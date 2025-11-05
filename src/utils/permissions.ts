@@ -4,7 +4,9 @@ import { supabase } from '../../supabase/lib/supabase'
 // Permission descriptions for UI
 export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   delete_managers: 'Delete managers from the organization',
-  delete_agents: 'Delete agents from the organization'
+  delete_agents: 'Delete agents from the organization',
+  add_managers: 'Add managers to the organization',
+  add_agents: 'Add agents to the organization'
 }
 
 // Cache for organization permissions to avoid repeated DB calls
@@ -143,6 +145,8 @@ export function canPerformAction(user: CrmUserProfile | null, action: Organizati
 // Get available permissions for Organization
 export function getAvailablePermissions(): OrganizationPermission[] {
   return [
+    'add_managers',
+    'add_agents',
     'delete_managers',
     'delete_agents'
   ]
