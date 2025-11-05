@@ -819,68 +819,138 @@ function TeamMembersList({ members, navigate }: {
   )
 }
 
-function RecentLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string }>, navigate?: (path: string) => void }) {
+function RecentLeadsList({ leads, navigate, showMoreButton = false }: { 
+  leads: Array<{ 
+    id: string; 
+    full_name: string | null; 
+    email: string | null; 
+    status: string | null; 
+    created_at: string;
+    lead_source?: string | null;
+    subsource?: string | null;
+    assigned_user?: { id: string; name: string; email: string } | null;
+  }>, 
+  navigate?: (path: string) => void;
+  showMoreButton?: boolean;
+}) {
   const handleLeadClick = (leadId: string) => {
     if (navigate) {
       navigate(`/leads/profile/${leadId}`)
     }
   }
 
+  const handleShowMore = () => {
+    if (navigate) {
+      navigate('/leads')
+    }
+  }
+
   return (
-    <div className="overflow-hidden rounded-lg border border-neutral-200">
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-neutral-200">
-          <thead className="bg-neutral-50">
-            <tr>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Company</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
-            </tr>
-          </thead>
-          <tbody className="bg-background-secondary divide-y divide-neutral-100">
-            {leads.map((lead, index) => (
-              <tr
-                key={lead.id}
-                className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
-                onClick={() => handleLeadClick(lead.id)}
-              >
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="flex items-center">
-                    <div className="w-8 h-8 bg-neutral-400 rounded-full flex items-center justify-center mr-3">
-                      <span className="text-white text-xs font-bold">
-                        {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-neutral-800">{lead.full_name || 'N/A'}</div>
-                      {lead.email && (
-                        <div className="text-xs text-neutral-500">{lead.email}</div>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600 font-medium">
-                  {lead.company || 'N/A'}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${lead.status === 'Qualified' ? 'bg-success-light text-success-dark' :
-                    lead.status === 'Contacted' ? 'bg-info-light text-info' :
-                      lead.status === 'Unqualified' ? 'bg-error-light text-error-dark' :
-                        lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800' :
-                          'bg-neutral-100 text-neutral-800'
-                    }`}>
-                    {lead.status || 'Not Contacted'}
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                  {new Date(lead.created_at).toLocaleDateString()}
-                </td>
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-lg border border-neutral-200 bg-background-secondary shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-neutral-200">
+            <thead className="bg-neutral-50">
+              <tr>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Source</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Subsource</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Assigned Agent</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="bg-background-secondary divide-y divide-neutral-100">
+              {leads.length > 0 ? (
+                leads.map((lead, index) => (
+                  <tr
+                    key={lead.id}
+                    className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
+                    onClick={() => handleLeadClick(lead.id)}
+                  >
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center mr-3 shadow-sm">
+                          <span className="text-white text-xs font-bold">
+                            {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
+                          </span>
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold text-neutral-800">{lead.full_name || 'N/A'}</div>
+                          {lead.email && (
+                            <div className="text-xs text-neutral-500">{lead.email}</div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="inline-flex px-2.5 py-1 text-xs font-medium rounded-md bg-info-light text-info-dark border border-info">
+                        {lead.lead_source || 'N/A'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="text-sm text-neutral-600 font-medium">
+                        {lead.subsource || 'N/A'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {lead.assigned_user ? (
+                        <div className="flex items-center">
+                          <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
+                            <span className="text-primary text-xs font-bold">
+                              {lead.assigned_user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                            </span>
+                          </div>
+                          <div>
+                            <div className="text-sm font-medium text-neutral-800">{lead.assigned_user.name}</div>
+                            <div className="text-xs text-neutral-500">{lead.assigned_user.email}</div>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-sm text-neutral-400 italic">Unassigned</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${lead.status === 'Qualified' ? 'bg-success-light text-success-dark border border-success/20' :
+                        lead.status === 'Contacted' ? 'bg-info-light text-info border border-info/20' :
+                          lead.status === 'Unqualified' ? 'bg-error-light text-error-dark border border-error/20' :
+                            lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800 border border-neutral-200' :
+                              'bg-neutral-100 text-neutral-800 border border-neutral-200'
+                        }`}>
+                        {lead.status || 'Not Contacted'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                      {new Date(lead.created_at).toLocaleDateString('en-US', { 
+                        month: 'short', 
+                        day: 'numeric', 
+                        year: 'numeric' 
+                      })}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-neutral-500">
+                    No recent leads found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
+      {showMoreButton && leads.length > 0 && (
+        <div className="flex justify-end">
+          <button
+            onClick={handleShowMore}
+            className="flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium shadow-sm"
+          >
+            <i className="fas fa-arrow-right mr-2"></i>
+            Show More
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -1187,14 +1257,26 @@ function getRoleSpecificSections(
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                    </svg>
+                    <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
                     Recent Leads
                   </h2>
+                  <p className="text-sm text-neutral-600 mt-1">Latest 10 leads from your organization</p>
                 </div>
-                <div className="p-6">
-                  <RecentLeadsList leads={recentLeads.map(lead => ({ id: lead.id, full_name: lead.full_name, company: lead.company, email: lead.email, status: lead.status, created_at: lead.created_at }))} navigate={navigate} />
+                <div>
+                  <RecentLeadsList 
+                    leads={recentLeads.map(lead => ({ 
+                      id: lead.id, 
+                      full_name: lead.full_name, 
+                      email: lead.email, 
+                      status: lead.status, 
+                      created_at: lead.created_at,
+                      lead_source: lead.lead_source,
+                      subsource: lead.subsource,
+                      assigned_user: (lead as any).assigned_user || null
+                    }))} 
+                    navigate={navigate}
+                    showMoreButton={true}
+                  />
                 </div>
               </div>
             </div>
