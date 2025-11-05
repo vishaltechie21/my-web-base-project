@@ -1250,22 +1250,29 @@ export default function Leads() {
 
             {/* Results Summary */}
             {(filteredRows.length !== rows.length || leadSourceFilter !== 'all' || activeZohoFiltersCount > 0) && (
-              <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
+              <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex items-center">
-                    <i className="fas fa-info-circle text-info mr-2"></i>
-                    <span className="text-info font-medium">
-                      {leadSourceFilter !== 'all' ? (
-                        <>
-                          Showing {filteredRows.length} leads from <span className="font-semibold">{leadSourceFilter}</span> source
-                          {filteredRows.length !== rows.length && (
-                            <> (filtered from {rows.length} total leads)</>
-                          )}
-                        </>
-                      ) : (
-                        <>Showing {filteredRows.length} of {rows.length} leads</>
-                      )}
-                    </span>
+                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-filter text-white text-sm"></i>
+                    </div>
+                    <div>
+                      <span className="text-primary font-semibold text-sm block">
+                        Filters Active
+                      </span>
+                      <span className="text-primary font-medium text-sm">
+                        {leadSourceFilter !== 'all' ? (
+                          <>
+                            Showing {filteredRows.length} leads from <span className="font-semibold">{leadSourceFilter}</span> source
+                            {filteredRows.length !== rows.length && (
+                              <> (filtered from {rows.length} total leads)</>
+                            )}
+                          </>
+                        ) : (
+                          <>Showing {filteredRows.length} of {rows.length} leads</>
+                        )}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center space-x-2">
                     <button
@@ -1277,7 +1284,7 @@ export default function Leads() {
                     </button>
                     <button
                       onClick={handleClearAdvancedFilters}
-                      className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200 cursor-pointer"
+                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                     >
                       <i className="fas fa-times mr-1"></i>
                       Clear Filters

@@ -1120,50 +1120,6 @@ export default function LeadProfile() {
                                 <p className="text-neutral-600 text-lg">
                                     {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
                                 </p>
-                                {/* Lead Owner Information */}
-                                {assignedUser && assignedUser.name && (
-                                    <div className="mt-3 space-y-1.5">
-                                        <div className="flex items-center text-sm text-neutral-600">
-                                            <i className="fas fa-user-tie mr-2 text-primary"></i>
-                                            <span className="font-medium text-neutral-700 mr-2">FULL NAME:</span>
-                                            <span className="text-neutral-800">{assignedUser.name}</span>
-                                        </div>
-                                        {assignedUser.email && (
-                                            <div className="flex items-center text-sm text-neutral-600">
-                                                <i className="fas fa-envelope mr-2 text-info"></i>
-                                                <span className="font-medium text-neutral-700 mr-2">EMAIL:</span>
-                                                <a
-                                                    href={`mailto:${assignedUser.email}`}
-                                                    className="text-info hover:text-info-dark hover:underline"
-                                                    title={assignedUser.email}
-                                                >
-                                                    {assignedUser.email}
-                                                </a>
-                                            </div>
-                                        )}
-                                        {assignedUser.phone && (
-                                            <div className="flex items-center text-sm text-neutral-600">
-                                                <i className="fas fa-phone mr-2 text-success"></i>
-                                                <span className="font-medium text-neutral-700 mr-2">PHONE:</span>
-                                                <span className="text-neutral-800">{assignedUser.phone}</span>
-                                            </div>
-                                        )}
-                                        {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
-                                        {(profile?.role === 'organization' || profile?.role === 'manager') &&
-                                         !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                                            <div className="mt-2">
-                                                <button
-                                                    onClick={() => setShowReassignModal(true)}
-                                                    className="px-3 py-1 text-xs font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-1.5 cursor-pointer"
-                                                    title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
-                                                >
-                                                    <i className="fas fa-user-edit text-xs"></i>
-                                                    Reassign
-                                                </button>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
                             </div>
                         </div>
                     </div>
@@ -1370,6 +1326,57 @@ export default function LeadProfile() {
                     </div>
                 </div>
             </div>
+
+            {/* Lead Owner Information Container */}
+            {assignedUser && assignedUser.name && (
+                <div className="mb-6 bg-background-secondary p-6 rounded-lg border border-neutral-200 shadow-sm relative">
+                    <div className="flex items-center justify-between mb-6">
+                        <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                            <i className="fas fa-user-tie w-5 h-5 mr-2 text-primary"></i>
+                            Lead Owner Information
+                        </h2>
+                        {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
+                        {(profile?.role === 'organization' || profile?.role === 'manager') &&
+                         !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                            <button
+                                onClick={() => setShowReassignModal(true)}
+                                className="px-4 py-2 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
+                                title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
+                            >
+                                <i className="fas fa-user-edit"></i>
+                                Reassign
+                            </button>
+                        )}
+                    </div>
+                    <div className="space-y-4">
+                        <div className="flex items-center text-base text-neutral-600">
+                            <i className="fas fa-user-tie mr-3 text-primary text-lg"></i>
+                            <span className="font-semibold text-neutral-700 mr-3 text-base">FULL NAME:</span>
+                            <span className="text-neutral-800 text-base">{assignedUser.name}</span>
+                        </div>
+                        {assignedUser.email && (
+                            <div className="flex items-center text-base text-neutral-600">
+                                <i className="fas fa-envelope mr-3 text-info text-lg"></i>
+                                <span className="font-semibold text-neutral-700 mr-3 text-base">EMAIL:</span>
+                                <a
+                                    href={`mailto:${assignedUser.email}`}
+                                    className="text-info hover:text-info-dark hover:underline text-base"
+                                    title={assignedUser.email}
+                                >
+                                    {assignedUser.email}
+                                </a>
+                            </div>
+                        )}
+                        {assignedUser.phone && (
+                            <div className="flex items-center text-base text-neutral-600">
+                                <i className="fas fa-phone mr-3 text-success text-lg"></i>
+                                <span className="font-semibold text-neutral-700 mr-3 text-base">PHONE:</span>
+                                <span className="text-neutral-800 text-base">{assignedUser.phone}</span>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
 
             {/* Deal Stage Navigation Bar - Only show if is_deal */}
             {lead.is_deal && (
