@@ -327,7 +327,20 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     try {
       console.log('📊 Loading statistics data (all calls)...');
 
-      // Build query for statistics - get ALL calls without pagination
+      // First, get ALL-TIME total calls count (no filters except organization_id)
+      // This is for the "Total Calls" card which should show all-time received calls
+      const { count: allTimeTotalCalls, error: allTimeError } = await supabase
+        .from('call_logs')
+        .select('*', { count: 'exact', head: true })
+        .eq('organization_id', user?.organization_id || user?.id);
+
+      if (allTimeError) {
+        console.error('❌ All-time total calls query error:', allTimeError);
+      }
+
+      console.log('📊 All-time total calls:', allTimeTotalCalls || 0);
+
+      // Build query for filtered statistics - get calls with filters for completed/missed calculations
       let statsQuery = supabase
         .from('call_logs')
         .select(`
@@ -339,7 +352,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         .eq('organization_id', user?.organization_id || user?.id);
 
       // Apply same filters as paginated query EXCEPT callStatus
-      // We want stats to always show total counts regardless of status filter
+      // We use filtered data for calculating completed/missed calls breakdown
       if (filters.dateRange.start) {
         statsQuery = statsQuery.gte('created_at', filters.dateRange.start);
       }
@@ -349,8 +362,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       if (filters.callType !== 'all') {
         statsQuery = statsQuery.eq('call_type', filters.callType);
       }
-      // NOTE: We intentionally don't apply callStatus filter to stats
-      // This ensures the cards always show total counts, not filtered counts
+
+      // Don't apply call status filter to stats - we want to calculate completed/missed from filtered data
       if (filters.agentId) {
         statsQuery = statsQuery.eq('agent_id', filters.agentId);
       }
@@ -361,6 +374,75 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         statsQuery = statsQuery.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
       }
 
+      // Apply Zoho filters to match the paginated query
+      if (zohoFilters && zohoFilters.fieldFilters) {
+        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+          if (!filter.active) return;
+
+          // Call type filter (multiselect) - handle both include and exclude
+          if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
+            if (filter.operator === 'exclude') {
+              // Get all call types except the excluded ones
+              const allCallTypes = ['inbound', 'outbound']
+              const excludedTypes = filter.value
+              const includedTypes = allCallTypes.filter(t => !excludedTypes.includes(t))
+              if (includedTypes.length > 0) {
+                statsQuery = statsQuery.in('call_type', includedTypes)
+              } else {
+                // If all types are excluded, return no results
+                statsQuery = statsQuery.eq('id', 'no-matching-calls-exclude-all')
+              }
+            } else {
+              statsQuery = statsQuery.in('call_type', filter.value)
+            }
+          }
+
+          // Caller number filter (text) - handle both include and exclude
+          else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
+            if (filter.operator === 'exclude') {
+              statsQuery = statsQuery.not('caller_number', 'ilike', `%${filter.value}%`);
+            } else {
+              statsQuery = statsQuery.ilike('caller_number', `%${filter.value}%`);
+            }
+          }
+
+          // Called number filter (text) - handle both include and exclude
+          else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
+            if (filter.operator === 'exclude') {
+              statsQuery = statsQuery.not('called_number', 'ilike', `%${filter.value}%`);
+            } else {
+              statsQuery = statsQuery.ilike('called_number', `%${filter.value}%`);
+            }
+          }
+
+          // Date range filter - handle both include and exclude
+          else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+            if (filter.operator === 'exclude') {
+              // For exclude, we want calls outside the date range
+              // Use OR condition: created_at < from OR created_at > to
+              if (typeof filter.value.from === 'string' && filter.value.from && typeof filter.value.to === 'string' && filter.value.to) {
+                // Exclude date range: before from date OR after to date
+                statsQuery = statsQuery.or(`created_at.lt.${filter.value.from},created_at.gt.${filter.value.to}T23:59:59`)
+              } else if (typeof filter.value.from === 'string' && filter.value.from) {
+                // Only from date specified: exclude everything on or after this date
+                statsQuery = statsQuery.lt('created_at', filter.value.from)
+              } else if (typeof filter.value.to === 'string' && filter.value.to) {
+                // Only to date specified: exclude everything on or before this date
+                statsQuery = statsQuery.gt('created_at', filter.value.to + 'T23:59:59')
+              }
+            } else {
+              // For include, use standard date range filtering
+              if (typeof filter.value.from === 'string' && filter.value.from) {
+                statsQuery = statsQuery.gte('created_at', filter.value.from)
+              }
+              if (typeof filter.value.to === 'string' && filter.value.to) {
+                statsQuery = statsQuery.lte('created_at', filter.value.to + 'T23:59:59')
+              }
+            }
+          }
+        });
+      }
+
       const { data: allCalls, error } = await statsQuery;
 
       if (error) {
@@ -368,10 +450,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         return;
       }
 
-      console.log('📊 Statistics data loaded:', allCalls?.length || 0, 'total calls');
+      console.log('📊 Filtered statistics data loaded:', allCalls?.length || 0, 'calls');
 
-      // Calculate statistics from ALL calls
-      const totalCalls = allCalls?.length || 0;
+      // Use all-time total calls count for the "Total Calls" card
+      // This shows all calls ever received, regardless of filters
+      const totalCalls = allTimeTotalCalls || 0;
 
       // Calculate completed and missed calls
       let completedCalls = 0;

@@ -372,6 +372,14 @@ const LeadForm: React.FC = () => {
   );
 
   /**
+   * Helper function to count characters in text
+   */
+  const countCharacters = (text: string | null | undefined): number => {
+    if (!text) return 0;
+    return text.length;
+  };
+
+  /**
    * Updates a specific form field value
    * @param key - The field key to update
    * @param value - The new value for the field
@@ -569,6 +577,21 @@ const LeadForm: React.FC = () => {
    */
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
+
+    // Validate character count for description field (min 60 characters)
+    if (form.description) {
+      const charCount = countCharacters(form.description);
+      if (charCount < 60) {
+        await Swal.fire({
+          title: 'Character Limit Too Short',
+          text: `Description must contain at least 60 characters. Current character count: ${charCount}`,
+          icon: 'warning',
+          confirmButtonText: 'OK',
+          confirmButtonColor: '#6366f1'
+        });
+        return;
+      }
+    }
 
     // Validate form first
     if (!validate()) {
@@ -1249,9 +1272,22 @@ const LeadForm: React.FC = () => {
                 value={form.description}
                 onChange={(e) => updateField('description', e.target.value)}
                 rows={4}
-                placeholder="Enter additional notes or details about the lead..."
+                placeholder="Enter additional notes or details about the lead... (Minimum 60 characters)"
                 className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-y"
               />
+              <div className="mt-2 flex items-center justify-between text-sm">
+                <span className="text-neutral-500">
+                  Character count: <span className={`font-semibold ${
+                    countCharacters(form.description) < 60 ? 'text-error' : 
+                    'text-neutral-700'
+                  }`}>
+                    {countCharacters(form.description)}
+                  </span>
+                </span>
+                {countCharacters(form.description) < 60 && countCharacters(form.description) > 0 && (
+                  <span className="text-error text-xs font-medium">Minimum 60 characters required</span>
+                )}
+              </div>
             </div>
 
             <div className="mt-6 flex items-center gap-3">
