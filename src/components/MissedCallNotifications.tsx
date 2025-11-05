@@ -30,10 +30,6 @@ export default function MissedCallNotifications() {
     try {
       setLoading(true);
 
-      // Get missed calls from the last 24 hours
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-
       // Determine the organization ID based on user role
       let orgId: string | undefined;
       if (user?.role === 'organization') {
@@ -49,7 +45,7 @@ export default function MissedCallNotifications() {
         return;
       }
 
-      // Build query based on user role
+      // Build query based on user role - get latest 5 missed calls (no date filter)
       let query = supabase
         .from('call_logs')
         .select(`
@@ -63,7 +59,6 @@ export default function MissedCallNotifications() {
         `)
         .eq('organization_id', orgId)
         .in('call_status', ['missed', 'no_answer'])
-        .gte('call_start_time', yesterday.toISOString())
         .order('call_start_time', { ascending: false });
 
       // If agent, only show their missed calls
@@ -113,57 +108,77 @@ export default function MissedCallNotifications() {
     );
   }
 
+  const handleShowMore = () => {
+    navigate('/calls/missed');
+  };
+
   return (
     <div className="bg-white rounded-lg shadow-lg border p-4">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-neutral-800 flex items-center">
-          <i className="fas fa-phone-slash text-error mr-2"></i>
-          Missed Calls
-        </h3>
-        <span className="text-sm text-neutral-500">{missedCalls.length} missed</span>
+      <div className="mb-4">
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-lg font-semibold text-neutral-800 flex items-center">
+            <i className="fas fa-phone-slash text-error mr-2"></i>
+            Missed Calls
+          </h3>
+          <span className="text-sm text-neutral-500">{missedCalls.length} missed</span>
+        </div>
+        <p className="text-sm text-neutral-600">Latest 5 missed calls</p>
       </div>
 
       {missedCalls.length === 0 ? (
         <div className="text-center py-8 text-neutral-500">
           <i className="fas fa-check-circle text-3xl mb-2 text-success"></i>
-          <p>No missed calls in the last 24 hours</p>
+          <p>No missed calls</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {missedCalls.map((call) => (
-            <div key={call.id} className="flex items-center justify-between p-3 bg-error-light rounded-lg border border-error-light">
-              <div className="flex items-center flex-1">
-                <div className="w-10 h-10 bg-error rounded-full flex items-center justify-center mr-3">
-                  <i className="fas fa-phone-slash text-white text-sm"></i>
+        <div className="space-y-4">
+          <div className="space-y-3">
+            {missedCalls.map((call) => (
+              <div key={call.id} className="flex items-center justify-between p-3 bg-error-light rounded-lg border border-error-light">
+                <div className="flex items-center flex-1">
+                  <div className="w-10 h-10 bg-error rounded-full flex items-center justify-center mr-3">
+                    <i className="fas fa-phone-slash text-white text-sm"></i>
+                  </div>
+                  <div className="flex-1 mr-3">
+                    <div className="text-sm font-medium text-error-dark">
+                      {call.lead_name || call.caller_number}
+                    </div>
+                    <div className="text-xs text-error mt-1">
+                      {formatDateTime(call.call_time)}
+                    </div>
+                  </div>
+                  {(call.agent_name || call.tata_agent_name) && (
+                    <div className="text-sm text-error-dark flex items-center font-medium mr-3">
+                      <i className="fas fa-user mr-1"></i>
+                      Agent: {call.agent_name || call.tata_agent_name}
+                    </div>
+                  )}
                 </div>
-                <div className="flex-1 mr-3">
-                  <div className="text-sm font-medium text-error-dark">
-                    {call.lead_name || call.caller_number}
-                  </div>
-                  <div className="text-xs text-error mt-1">
-                    {formatDateTime(call.call_time)}
-                  </div>
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => {
+                      // Navigate to call details page
+                      navigate(`/calls/${call.id}`);
+                    }}
+                    className="text-error hover:text-error-dark text-sm cursor-pointer"
+                  >
+                    <i className="fas fa-eye"></i>
+                  </button>
                 </div>
-                {(call.agent_name || call.tata_agent_name) && (
-                  <div className="text-sm text-error-dark flex items-center font-medium mr-3">
-                    <i className="fas fa-user mr-1"></i>
-                    Agent: {call.agent_name || call.tata_agent_name}
-                  </div>
-                )}
               </div>
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => {
-                    // Navigate to call details page
-                    navigate(`/calls/${call.id}`);
-                  }}
-                  className="text-error hover:text-error-dark text-sm cursor-pointer"
-                >
-                  <i className="fas fa-eye"></i>
-                </button>
-              </div>
+            ))}
+          </div>
+          {missedCalls.length > 0 && (
+            <div className="flex justify-end pt-2">
+              <button
+                onClick={handleShowMore}
+                className="flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium shadow-sm"
+              >
+                <i className="fas fa-arrow-right mr-2"></i>
+                Show More
+              </button>
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>

@@ -720,6 +720,32 @@ export class DashboardService {
       return []
     }
 
+    // For organization role, fetch leads with assigned_user data
+    if (this.user?.role === 'organization') {
+      let query = supabase
+        .from('leads')
+        .select(`
+          *,
+          assigned_user:assigned_to(
+            id,
+            name,
+            email
+          )
+        `)
+        .eq('organization_id', this.user.id)
+        .order('created_at', { ascending: false })
+        .limit(10)
+
+      const { data: leadsData, error } = await query
+
+      if (error || !leadsData) {
+        return []
+      }
+
+      return leadsData
+    }
+
+    // For other roles, use the standard query
     const leadsQuery = await this.buildLeadsQuery()
     const { data: leadsData, error } = await leadsQuery
 
