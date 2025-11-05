@@ -5,6 +5,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
+import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
@@ -289,12 +290,70 @@ export default function CompletedCalls() {
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
-    setIsFilterCollapsed(true); // Collapse filter panel after applying
+    setShowZohoFilters(false); // Hide filter sidebar after applying
   };
 
   const handleClearZohoFilters = () => {
     setZohoFilters(null);
+    setSearchInput('');
+    setFilters(prev => ({ ...prev, searchTerm: '' }));
+    // Clear Zoho filters from localStorage
+    try {
+      localStorage.removeItem('filters-calls-completed');
+    } catch (error) {
+      console.error('Failed to clear saved filters from localStorage:', error);
+    }
     setCurrentPage(1);
+  };
+
+  const handleClearAllFilters = () => {
+    resetFilters();
+    handleClearZohoFilters();
+  };
+
+  const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+    try {
+      const data = callLogs.map(call => ({
+        'Call ID': call.smartflo_call_id || '',
+        'Call Type': call.call_type || '',
+        'Caller Number': call.caller_number || '',
+        'Called Number': call.called_number || '',
+        'Call Status': call.call_status || '',
+        'Duration': formatDuration(call.call_duration),
+        'Start Time': call.call_start_time ? new Date(call.call_start_time).toLocaleString() : '',
+        'End Time': call.call_end_time ? new Date(call.call_end_time).toLocaleString() : '',
+        'Outcome': call.call_outcome || '',
+        'Agent': call.tata_agent_name || '',
+        'Created': new Date(call.created_at).toLocaleDateString()
+      }));
+
+      if (format === 'csv') {
+        const csvContent = [
+          Object.keys(data[0] || {}).join(','),
+          ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
+        ].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `completed-calls-${new Date().toISOString().split('T')[0]}.csv`;
+        link.click();
+      } else if (format === 'json') {
+        const jsonContent = JSON.stringify(data, null, 2);
+        const blob = new Blob([jsonContent], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `completed-calls-${new Date().toISOString().split('T')[0]}.json`;
+        link.click();
+      }
+    } catch (error) {
+      console.error('Export failed:', error);
+      await Swal.fire({
+        title: 'Export Failed',
+        text: 'Failed to export filtered results. Please try again.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      });
+    }
   };
 
   // Count active Zoho filters
@@ -390,17 +449,19 @@ export default function CompletedCalls() {
                 </div>
 
                 <button
-                  onClick={() => setShowZohoFilters(!showZohoFilters)}
-                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                    showZohoFilters
-                      ? 'bg-primary text-white shadow-lg'
-                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
-                  }`}
+                  onClick={() => {
+                    if (activeZohoFiltersCount > 0) {
+                      setShowZohoFilters(true);
+                    } else {
+                      setShowZohoFilters(!showZohoFilters);
+                    }
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
-                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
-                  {showZohoFilters ? 'Hide' : 'Show'} Filters
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  Show Filters
                   {activeZohoFiltersCount > 0 && (
-                    <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full font-bold">
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                       {activeZohoFiltersCount}
                     </span>
                   )}
@@ -421,6 +482,36 @@ export default function CompletedCalls() {
                 <div className="flex items-center">
                   <i className="fas fa-exclamation-triangle text-error mr-2"></i>
                   <span className="text-error font-medium">Error: {error}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Results Summary */}
+            {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
+              <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex items-center">
+                    <i className="fas fa-info-circle text-info mr-2"></i>
+                    <span className="text-info font-medium">
+                      Showing {totalCallsCount} completed calls
+                    </span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handleExportFilteredResults('csv')}
+                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                    >
+                      <i className="fas fa-download mr-1"></i>
+                      Export Results
+                    </button>
+                    <button
+                      onClick={handleClearAllFilters}
+                      className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200 cursor-pointer"
+                    >
+                      <i className="fas fa-times mr-1"></i>
+                      Clear Filters
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
