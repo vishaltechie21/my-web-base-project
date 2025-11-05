@@ -419,6 +419,13 @@ export default function Leads() {
     setLeadSourceFilter('all') // Clear lead source filter
     setSearchTerm('') // Clear search term
     setStatusFilter('all') // Clear status filter
+    setZohoFilters(null) // Clear Zoho filters
+    // Clear Zoho filters from localStorage
+    try {
+      localStorage.removeItem('filters-leads')
+    } catch (error) {
+      console.error('Failed to clear saved filters from localStorage:', error)
+    }
     FilterUtils.clearSavedFilters()
     setCurrentPage(1)
   }
@@ -441,7 +448,7 @@ export default function Leads() {
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
     setCurrentPage(1) // Reset to first page when filters change
-    setIsFilterCollapsed(true) // Collapse filter panel after applying
+    setShowZohoFilters(false) // Hide filter sidebar after applying
   }
 
   const handleClearZohoFilters = () => {
@@ -1057,17 +1064,19 @@ export default function Leads() {
 
                 {/* Filter Toggle Button */}
                 <button
-                  onClick={() => setShowZohoFilters(!showZohoFilters)}
-                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${
-                    showZohoFilters
-                      ? 'bg-primary text-white shadow-lg'
-                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
-                  }`}
+                  onClick={() => {
+                    if (activeZohoFiltersCount > 0) {
+                      setShowZohoFilters(true);
+                    } else {
+                      setShowZohoFilters(!showZohoFilters);
+                    }
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
-                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`}></i>
-                  {showZohoFilters ? 'Hide' : 'Show'} Filters
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  Show Filters
                   {activeZohoFiltersCount > 0 && (
-                    <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full font-bold">
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                       {activeZohoFiltersCount}
                     </span>
                   )}
@@ -1240,7 +1249,7 @@ export default function Leads() {
             </div>
 
             {/* Results Summary */}
-            {(filteredRows.length !== rows.length || leadSourceFilter !== 'all') && (
+            {(filteredRows.length !== rows.length || leadSourceFilter !== 'all' || activeZohoFiltersCount > 0) && (
               <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex items-center">

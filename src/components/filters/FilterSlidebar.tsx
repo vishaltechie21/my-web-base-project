@@ -53,13 +53,55 @@ export default function ZohoStyleFilterPanel({
     ? 'calls'
     : entityType
 
+  // Function to merge saved filters with new filter structure
+  const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
+    const savedFilters = localStorage.getItem(`filters-${entityType}`)
+    if (!savedFilters) return newFilters
+
+    try {
+      const parsed = JSON.parse(savedFilters)
+      if (!parsed.fieldFilters) return newFilters
+
+      // Map saved filters by ID
+      const savedFiltersMap = new Map<string, FieldFilter>(
+        parsed.fieldFilters.map((f: FieldFilter) => [f.id, f])
+      )
+
+      // Merge saved values into new filter structure
+      return newFilters.map(newFilter => {
+        const savedFilter = savedFiltersMap.get(newFilter.id)
+        if (savedFilter) {
+          // Preserve saved values, but update options if they exist
+          return {
+            ...newFilter,
+            active: savedFilter.active,
+            value: savedFilter.value,
+            operator: savedFilter.operator || newFilter.operator,
+            // Update options if they're different (for dynamic options like agents, organizations)
+            options: newFilter.options && newFilter.options.length > 0 
+              ? newFilter.options 
+              : savedFilter.options || newFilter.options
+          }
+        }
+        return newFilter
+      })
+    } catch (error) {
+      console.error('Failed to load saved filters:', error)
+      return newFilters
+    }
+  }
+
   // Load saved filters on mount
   useEffect(() => {
     const savedFilters = localStorage.getItem(`filters-${entityType}`)
     if (savedFilters) {
       try {
         const parsed = JSON.parse(savedFilters)
-        if (parsed.fieldFilters) setFieldFilters(parsed.fieldFilters)
+        if (parsed.fieldFilters) {
+          const newFilters = getFieldFilters()
+          const mergedFilters = mergeSavedFilters(newFilters)
+          setFieldFilters(mergedFilters)
+        }
       } catch (error) {
         console.error('Failed to load saved filters:', error)
       }
@@ -793,7 +835,9 @@ export default function ZohoStyleFilterPanel({
   // Update fieldFilters when organizations are loaded for admin
   useEffect(() => {
     if (userRole === 'administrator' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && organizations.length > 0) {
-      setFieldFilters(getFieldFilters())
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizations, userRole, normalizedEntityType])
@@ -801,7 +845,9 @@ export default function ZohoStyleFilterPanel({
   // Update fieldFilters when agents or managers are loaded for organization users
   useEffect(() => {
     if (userRole === 'organization' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && (agents.length > 0 || managers.length > 0)) {
-      setFieldFilters(getFieldFilters())
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, managers, userRole, normalizedEntityType])
@@ -809,7 +855,9 @@ export default function ZohoStyleFilterPanel({
   // Update fieldFilters when agents are loaded for manager users
   useEffect(() => {
     if (userRole === 'manager' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && agents.length > 0) {
-      setFieldFilters(getFieldFilters())
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, userRole, normalizedEntityType])
@@ -817,7 +865,9 @@ export default function ZohoStyleFilterPanel({
   // Update fieldFilters when subsources or formNames are loaded
   useEffect(() => {
     if (normalizedEntityType === 'leads' && (subsources.length > 0 || formNames.length > 0)) {
-      setFieldFilters(getFieldFilters())
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subsources, formNames, normalizedEntityType])
@@ -828,25 +878,8 @@ export default function ZohoStyleFilterPanel({
       // Always update fieldFilters for calls when agents change
       // This ensures options are populated even if agents array changes
       const newFilters = getFieldFilters()
-      setFieldFilters(prevFilters => {
-        // Preserve existing values when updating
-        return newFilters.map(newFilter => {
-          const existingFilter = prevFilters.find(f => f.id === newFilter.id)
-          if (existingFilter && existingFilter.type === 'multiselect') {
-            // Preserve existing selections if they're still valid options
-            const preservedValue = Array.isArray(existingFilter.value)
-              ? existingFilter.value.filter(v => newFilter.options?.includes(v))
-              : []
-            return {
-              ...newFilter,
-              value: preservedValue.length > 0 ? preservedValue : newFilter.value,
-              active: existingFilter.active && preservedValue.length > 0,
-              operator: existingFilter.operator
-            }
-          }
-          return existingFilter || newFilter
-        })
-      })
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
@@ -1014,14 +1047,14 @@ export default function ZohoStyleFilterPanel({
   // Collapsed view - just show icon with notification badge
   if (isCollapsed) {
     return (
-      <div className="h-full flex flex-col bg-white shadow-sm">
+      <div className="h-full flex flex-col bg-background-secondary shadow-sm">
         <div className="flex items-center justify-center pt-6">
           <div className="relative">
             <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
               <i className="fas fa-filter text-primary text-xl"></i>
             </div>
             {activeFiltersCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-error text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center border-2 border-white shadow-sm">
+              <span className="absolute -top-1 -right-1 bg-error text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center border-2 border-background-secondary shadow-sm">
                 {activeFiltersCount}
               </span>
             )}
@@ -1032,7 +1065,7 @@ export default function ZohoStyleFilterPanel({
   }
 
   return (
-    <div className="h-full flex flex-col bg-white shadow-sm">
+    <div className="h-full flex flex-col bg-background-secondary shadow-sm">
       {/* Header */}
       <div className="p-4 border-b border-neutral-200">
         <div className="flex items-center justify-between mb-3">
@@ -1143,7 +1176,7 @@ export default function ZohoStyleFilterPanel({
                             return (
                               <label
                                 key={option}
-                                className="flex items-center p-2 hover:bg-white rounded-md cursor-pointer transition-colors duration-150"
+                                className="flex items-center p-2 hover:bg-background-secondary rounded-md cursor-pointer transition-colors duration-150"
                               >
                                 <input
                                   type="checkbox"
@@ -1251,7 +1284,7 @@ export default function ZohoStyleFilterPanel({
       </div>
 
       {/* Footer Actions */}
-      <div className="p-4 border-t border-neutral-200 bg-white space-y-2">
+      <div className="p-4 border-t border-neutral-200 bg-background-secondary space-y-2">
         {activeFiltersCount > 0 && (
           <div className="bg-info/10 border border-info/20 rounded-lg p-2 mb-2">
             <div className="flex items-center justify-between text-xs">
