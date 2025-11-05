@@ -7,9 +7,6 @@ import { normalizeUrl, urlsMatch } from "../utils/urlUtils.js";
 
 export class WebsiteLeadController {
 
-  /**
-   * Create website lead using organization token
-   */
   static async createWebsiteLeadByToken(req: Request, res: Response): Promise<void> {
     try {
       const { organizationToken } = req.params;
@@ -22,7 +19,6 @@ export class WebsiteLeadController {
         areaInYards,
         location,
         lead_source,
-        // Additional fields for better lead tracking
         subsource,
         project_interested,
         date,
@@ -254,10 +250,11 @@ export class WebsiteLeadController {
       }
 
       // Assign lead to rule if website configuration was found
+      let assignedUserId: string | null = null;
       if (websiteRuleId && data) {
         console.log("🎯 Attempting to assign lead to rule:", websiteRuleId);
         try {
-          const assignedUserId = await AssignmentService.assignLeadToRule(
+          assignedUserId = await AssignmentService.assignLeadToRule(
             data,
             organization.id,
             websiteRuleId
@@ -276,6 +273,8 @@ export class WebsiteLeadController {
               console.error("❌ Failed to update lead with assigned user:", updateError);
             } else {
               console.log("✅ Successfully updated lead with assigned user:", assignedUserId);
+              // Update data object to reflect assignment
+              data.assigned_to = assignedUserId;
             }
           } else {
             console.log("⚠️ Assignment service returned null - no agent available for rule:", websiteRuleId);
@@ -309,6 +308,47 @@ export class WebsiteLeadController {
           leadPhone: data.phone,
           leadCompany: data.company
         });
+
+        // Create timeline event for lead creation
+        try {
+          const finalAssignedTo = data.assigned_to || assignedUserId || null;
+          const timelineEventData = {
+            lead_id: data.id,
+            event_type: 'assignment' as const,
+            event_subtype: 'lead_assigned' as const,
+            title: finalAssignedTo ? 'Lead Created & Assigned' : 'Lead Created',
+            description: `New lead "${leadName}" was created from website${finalAssignedTo ? ` and assigned to agent` : ''}${data.company ? ` from ${data.company}` : ''}${data.lead_source ? ` via ${data.lead_source}` : ''}`,
+            metadata: {
+              created_via: 'website',
+              assigned_to: finalAssignedTo,
+              lead_source: data.lead_source || 'Website',
+              company: data.company || null,
+              email: data.email || null,
+              phone: data.phone || null,
+              web_page: data.web_page || null
+            },
+            priority: 'normal' as const,
+            is_private: false,
+            event_date: new Date().toISOString(),
+            // Use assigned_to if available, otherwise use organization.id as agent_id
+            agent_id: finalAssignedTo || organization.id,
+            organization_id: organization.id
+          };
+
+          const { error: timelineError } = await supabase
+            .from('timeline_events')
+            .insert(timelineEventData);
+
+          if (timelineError) {
+            console.error('❌ Failed to create timeline event for website lead:', timelineError);
+            // Don't fail the request if timeline creation fails
+          } else {
+            console.log('✅ Timeline event created for website lead:', data.id);
+          }
+        } catch (timelineErr) {
+          console.error('❌ Error creating timeline event:', timelineErr);
+          // Don't fail the request if timeline creation fails
+        }
       }
 
       res.json(data);
@@ -483,6 +523,49 @@ export class WebsiteLeadController {
         console.error("❌ Supabase insert error:", error);
         res.status(500).json({ error: error.message });
         return;
+      }
+
+      // Create timeline event if organization_id is present
+      if (data && data.organization_id) {
+        try {
+          const leadName = data.full_name || `${data.first_name || ''} ${data.last_name || ''}`.trim() || 'Unknown Lead';
+          const timelineEventData = {
+            lead_id: data.id,
+            event_type: 'assignment' as const,
+            event_subtype: 'lead_assigned' as const,
+            title: data.assigned_to ? 'Lead Created & Assigned' : 'Lead Created',
+            description: `New lead "${leadName}" was created from website${data.assigned_to ? ` and assigned to agent` : ''}${data.company ? ` from ${data.company}` : ''}${data.lead_source ? ` via ${data.lead_source}` : ''}`,
+            metadata: {
+              created_via: 'website',
+              assigned_to: data.assigned_to || null,
+              lead_source: data.lead_source || 'Website',
+              company: data.company || null,
+              email: data.email || null,
+              phone: data.phone || null,
+              web_page: data.web_page || null
+            },
+            priority: 'normal' as const,
+            is_private: false,
+            event_date: new Date().toISOString(),
+            // Use assigned_to if available, otherwise use organization_id as agent_id
+            agent_id: data.assigned_to || data.organization_id,
+            organization_id: data.organization_id
+          };
+
+          const { error: timelineError } = await supabase
+            .from('timeline_events')
+            .insert(timelineEventData);
+
+          if (timelineError) {
+            console.error('❌ Failed to create timeline event for website lead:', timelineError);
+            // Don't fail the request if timeline creation fails
+          } else {
+            console.log('✅ Timeline event created for website lead:', data.id);
+          }
+        } catch (timelineErr) {
+          console.error('❌ Error creating timeline event:', timelineErr);
+          // Don't fail the request if timeline creation fails
+        }
       }
 
       res.json(data);

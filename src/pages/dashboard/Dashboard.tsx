@@ -335,10 +335,12 @@ export default function Dashboard() {
               </div>
             </div>
           )}
-          {/* Missed Call Notifications */}
-          <div className="h-full">
-            <MissedCallNotifications />
-          </div>
+          {/* Missed Call Notifications - Only for Organization and Agent roles (not for Manager) */}
+          {(user?.role === 'organization' || user?.role === 'agent') && (
+            <div className="h-full">
+              <MissedCallNotifications />
+            </div>
+          )}
         </div>
       )}
 
@@ -1231,20 +1233,9 @@ function getRoleSpecificSections(
               </div>
             )}
 
-            {/* View Leads Assigned by Organization */}
+            {/* Missed Call Notifications */}
             <div className="h-full">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <i className="fas fa-eye text-primary mr-2"></i>
-                    Assigned leads to agents
-                  </h2>
-                  <p className="text-sm text-neutral-600 mt-1">View leads assigned to your team</p>
-                </div>
-                <div className="flex-1">
-                  <AssignedLeadsSection user={user!} />
-                </div>
-              </div>
+              <MissedCallNotifications />
             </div>
           </div>
 
