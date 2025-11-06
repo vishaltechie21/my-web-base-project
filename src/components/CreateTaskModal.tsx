@@ -27,6 +27,18 @@ export default function CreateTaskModal({
   const [selectedTaskType, setSelectedTaskType] = useState<TaskType | null>(initialTaskType || null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  // Prevent organization users from creating tasks
+  useEffect(() => {
+    if (profile?.role === 'organization') {
+      // Redirect organization users away from task creation
+      if (asPage) {
+        navigate(-1)
+      } else {
+        onClose()
+      }
+    }
+  }, [profile, asPage, onClose, navigate])
+
   // Sync step with URL/initialTaskType prop when in page mode
   useEffect(() => {
     if (asPage) {
@@ -142,6 +154,12 @@ export default function CreateTaskModal({
     e.preventDefault()
 
     if (!selectedTaskType || !profile) return
+
+    // Prevent organization users from creating tasks
+    if (profile.role === 'organization') {
+      alert('Organization users do not have permission to create tasks')
+      return
+    }
 
     setIsSubmitting(true)
 

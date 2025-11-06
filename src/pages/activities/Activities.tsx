@@ -447,12 +447,33 @@ export default function Activities() {
 
   // Render task creation page if on /activities/new route
   if (isCreateTaskPage) {
+    // Block organization users from creating tasks
+    if (user?.role === 'organization') {
+      return (
+        <div className="mx-auto w-full max-w-7xl p-6">
+          <div className="bg-white rounded-lg shadow-lg border border-neutral-200 p-6">
+            <div className="text-center">
+              <i className="fas fa-ban text-error text-4xl mb-4"></i>
+              <h2 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h2>
+              <p className="text-neutral-600 mb-4">Organization users do not have permission to create tasks.</p>
+              <button
+                onClick={handleBackClick}
+                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
+              >
+                Go Back
+              </button>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
     if (!leadId) {
       // If no leadId, show error or redirect
       return (
         <div className="mx-auto w-full max-w-7xl p-6">
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 p-6">
-            <p className="text-red-600">Lead ID is required to create a task.</p>
+            <p className="text-error">Lead ID is required to create a task.</p>
             <button
               onClick={handleBackClick}
               className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark"

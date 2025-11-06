@@ -1605,12 +1605,14 @@ export default function LeadProfile() {
                         {!isEditing && (
                             <>
                                 <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={handleCreateTask}
-                                        className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                        <i className="fas fa-plus"></i>
-                                        Create Task
-                                    </button>
+                                    {profile?.role !== 'organization' && (
+                                        <button
+                                            onClick={handleCreateTask}
+                                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            <i className="fas fa-plus"></i>
+                                            Create Task
+                                        </button>
+                                    )}
                                     <button
                                         onClick={handleOpenTasks}
                                         className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
