@@ -409,7 +409,7 @@ export default function Deals() {
                   className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
                   <i className="fas fa-filter mr-2 text-primary"></i>
-                  Show Filters
+                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
                   {activeZohoFiltersCount > 0 && (
                     <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                       {activeZohoFiltersCount}

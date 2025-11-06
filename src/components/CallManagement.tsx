@@ -771,30 +771,32 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
                   <i className="fas fa-filter mr-2 text-primary"></i>
-                  Show Filters
+                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
                   {activeZohoFiltersCount > 0 && (
                     <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                       {activeZohoFiltersCount}
                     </span>
                   )}
                 </button>
-                <button
-                  onClick={handleMakeCallClick}
-                  disabled={initiatingCall || availableAgents.length === 0}
-                  className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {initiatingCall ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Initiating...
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-phone mr-2"></i>
-                      Make Call
-                    </>
-                  )}
-                </button>
+                {user?.role === 'agent' && (
+                  <button
+                    onClick={handleMakeCallClick}
+                    disabled={initiatingCall || availableAgents.length === 0}
+                    className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {initiatingCall ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin mr-2"></i>
+                        Initiating...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-phone mr-2"></i>
+                        Make Call
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>

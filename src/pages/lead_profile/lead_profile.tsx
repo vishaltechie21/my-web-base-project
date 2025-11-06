@@ -1126,19 +1126,21 @@ export default function LeadProfile() {
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
 
-                        <button
-                            onClick={() => {
-                                const phoneNumber = lead.phone || lead.mobile;
-                                if (phoneNumber) {
-                                    setShowCallModal(true);
-                                } else {
-                                    alert('No phone number available for this lead');
-                                }
-                            }}
-                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                            <i className="fas fa-phone"></i>
-                            Call
-                        </button>
+                        {profile?.role === 'agent' && (
+                            <button
+                                onClick={() => {
+                                    const phoneNumber = lead.phone || lead.mobile;
+                                    if (phoneNumber) {
+                                        setShowCallModal(true);
+                                    } else {
+                                        alert('No phone number available for this lead');
+                                    }
+                                }}
+                                className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                <i className="fas fa-phone"></i>
+                                Call
+                            </button>
+                        )}
                         <button
                             onClick={async () => {
                                 const phoneNumber = lead.phone || lead.mobile;
@@ -1373,6 +1375,20 @@ export default function LeadProfile() {
                                 <i className="fas fa-phone mr-3 text-success text-lg"></i>
                                 <span className="font-semibold text-neutral-700 mr-3 text-base">PHONE:</span>
                                 <span className="text-neutral-800 text-base">{assignedUser.phone}</span>
+                            </div>
+                        )}
+                        {lead.lead_source && (
+                            <div className="flex items-center text-base text-neutral-600">
+                                <i className="fas fa-external-link-alt mr-3 text-primary text-lg"></i>
+                                <span className="font-semibold text-neutral-700 mr-3 text-base">LEAD SOURCE:</span>
+                                <span className="text-neutral-800 text-base">{lead.lead_source}</span>
+                            </div>
+                        )}
+                        {lead.status && (
+                            <div className="flex items-center text-base text-neutral-600">
+                                <i className={`fas ${getStatusIcon(lead.status)} mr-3 text-lg ${getStatusColor(lead.status).split(' ').find(c => c.startsWith('text-')) || 'text-neutral-700'}`}></i>
+                                <span className="font-semibold text-neutral-700 mr-3 text-base">LEAD STATUS:</span>
+                                <span className={`text-base font-semibold ${getStatusColor(lead.status).split(' ').find(c => c.startsWith('text-')) || 'text-neutral-700'}`}>{lead.status}</span>
                             </div>
                         )}
                     </div>
@@ -1618,27 +1634,17 @@ export default function LeadProfile() {
                                         )}
                                     </button>
                                 </div>
-                                {/* Edit and Assign/Reassign buttons placed after Closed Tasks in right corner */}
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={handleEditLead}
-                                        className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
-                                        <i className="fas fa-edit"></i>
-                                        Edit
-                                    </button>
-                                    {/* Assign/Reassign button - Only visible to Organization and Manager */}
-                                    {(profile?.role === 'organization' || profile?.role === 'manager') &&
-                                        !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                                            <button
-                                                onClick={() => setShowReassignModal(true)}
-                                                className="whitespace-nowrap px-4 py-2 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
-                                                title={assignedUser ? `Reassign ${lead.is_deal ? 'deal' : 'lead'}` : `Assign ${lead.is_deal ? 'deal' : 'lead'}`}
-                                            >
-                                                <i className={`fas ${assignedUser ? 'fa-user-edit' : 'fa-user-plus'}`}></i>
-                                                {assignedUser ? 'Reassign' : 'Assign'}
-                                            </button>
-                                        )}
-                                </div>
+                                {/* Edit button placed after Closed Tasks in right corner - Only show on Overview tab */}
+                                {activeTab === 'overview' && (
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={handleEditLead}
+                                            className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
+                                            <i className="fas fa-edit"></i>
+                                            Edit
+                                        </button>
+                                    </div>
+                                )}
                             </>
                         )}
                     </div>
