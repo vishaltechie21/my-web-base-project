@@ -574,10 +574,6 @@ const LeadForm: React.FC = () => {
   const validate = (): boolean => {
     const newErrors: FormErrors = {};
 
-    if (!form.company.trim()) {
-      newErrors.company = 'Company is required';
-    }
-
     if (!form.firstName.trim()) {
       newErrors.firstName = 'First name is required';
     }
@@ -600,11 +596,14 @@ const LeadForm: React.FC = () => {
       }
     }
 
-    // Alternate Number validation (mobile field): require exactly 12 digits for +91 (country code + 10 digit number)
-    if (form.mobile.trim()) {
-      const mobileDigits = form.mobile.trim().replace(/\D/g, ''); // Remove non-digits
+    // Alternate Number validation (mobile field): optional, but if provided, must be valid
+    // Only validate if mobile has more than just the '+91' prefix (i.e., user has entered digits)
+    const mobileValue = form.mobile.trim();
+    const mobileDigits = mobileValue.replace(/\D/g, ''); // Remove non-digits
+    // Check if mobile has actual digits beyond the country code (more than 2 digits means user entered a number)
+    if (mobileValue && mobileDigits.length > 2) {
       // If mobile starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
-      if (form.mobile.trim().startsWith('+91')) {
+      if (mobileValue.startsWith('+91')) {
         if (mobileDigits.length !== 12) {
           newErrors.mobile = 'Alternate number must be exactly 10 digits after +91 (e.g., +919876543210)';
         }
@@ -621,23 +620,21 @@ const LeadForm: React.FC = () => {
       newErrors.phone = 'Provide email or mobile';
     }
 
+    // Description validation: if description is provided, it must have at least 20 characters
+    if (form.description && countCharacters(form.description) < 20) {
+      newErrors.description = `Description must contain at least 20 characters. Current character count: ${countCharacters(form.description)}`;
+    }
+
     setErrors(newErrors);
     const isValid = Object.keys(newErrors).length === 0;
     
-    // Scroll to first error if validation failed
+    // If validation failed, scroll to the form to show all errors (no popup, all errors shown inline)
     if (!isValid) {
       setTimeout(() => {
-        const firstErrorKey = Object.keys(newErrors)[0];
-        if (firstErrorKey) {
-          // Try to find the error field by ID or name
-          const errorElement = document.getElementById(firstErrorKey) || 
-                              document.querySelector(`[name="${firstErrorKey}"]`) ||
-                              document.querySelector(`input[aria-describedby*="${firstErrorKey}"]`) ||
-                              document.querySelector(`select[aria-describedby*="${firstErrorKey}"]`);
-          if (errorElement) {
-            errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            (errorElement as HTMLElement).focus();
-          }
+        // Scroll to the form container to ensure all validation errors are visible
+        const formElement = document.getElementById('lead-form');
+        if (formElement) {
+          formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       }, 100);
     }
@@ -662,22 +659,7 @@ const LeadForm: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
 
-    // Validate character count for description field (min 20 characters)
-    if (form.description) {
-      const charCount = countCharacters(form.description);
-      if (charCount < 20) {
-        await Swal.fire({
-          title: 'Character Limit Too Short',
-          text: `Description must contain at least 20 characters. Current character count: ${charCount}`,
-          icon: 'warning',
-          confirmButtonText: 'OK',
-          confirmButtonColor: '#6366f1'
-        });
-        return;
-      }
-    }
-
-    // Validate form first
+    // Validate form first (includes description validation)
     if (!validate()) {
       return;
     }
@@ -1300,7 +1282,7 @@ const LeadForm: React.FC = () => {
                 </select>
               </div>
 
-              <div>
+              <div className="relative pb-32">
                 <label className="block text-sm font-medium text-neutral-700">Industry</label>
                 <select
                   value={form.industry}
@@ -1395,11 +1377,14 @@ const LeadForm: React.FC = () => {
                 Description
               </label>
               <textarea
+                id="description"
                 value={form.description}
                 onChange={(e) => updateField('description', e.target.value)}
                 rows={4}
                 placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
-                className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-y"
+                className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-y ${errors.description ? 'border-error focus:ring-error/20' : ''}`}
+                aria-invalid={!!errors.description}
+                aria-describedby={errors.description ? 'description-error' : undefined}
               />
               <div className="mt-2 flex items-center justify-between text-sm">
                 <span className="text-neutral-500">
@@ -1410,10 +1395,15 @@ const LeadForm: React.FC = () => {
                     {countCharacters(form.description)}
                   </span>
                 </span>
-                {countCharacters(form.description) < 20 && countCharacters(form.description) > 0 && (
+                {countCharacters(form.description) < 20 && countCharacters(form.description) > 0 && !errors.description && (
                   <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
                 )}
               </div>
+              {errors.description && (
+                <p id="description-error" className="text-xs text-error mt-1" role="alert">
+                  {errors.description}
+                </p>
+              )}
             </div>
 
             <div className="mt-6 flex items-center gap-3">

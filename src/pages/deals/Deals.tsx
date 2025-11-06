@@ -227,6 +227,39 @@ export default function Deals() {
       }).length
     : 0
 
+  // Get active filter names for display
+  const activeFilterNames = useMemo(() => {
+    const filterNames: string[] = []
+    
+    // Add search term if active
+    if (searchTerm && searchTerm.trim()) {
+      filterNames.push('Search')
+    }
+    
+    // Add Zoho filter names
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
+        let isActive = false
+        
+        if (f.type === 'multiselect') {
+          isActive = Array.isArray(f.value) && f.value.length > 0
+        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          isActive = Boolean(f.value.from || f.value.to)
+        } else if (f.type === 'number') {
+          isActive = typeof f.value === 'number' && f.value > 0
+        } else {
+          isActive = Boolean(f.value)
+        }
+        
+        if (isActive) {
+          filterNames.push(f.label)
+        }
+      })
+    }
+    
+    return filterNames
+  }, [searchTerm, zohoFilters])
+
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -343,6 +376,7 @@ export default function Deals() {
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
             isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowZohoFilters(false)}
           />
         </div>
       )}
@@ -432,7 +466,7 @@ export default function Deals() {
                 </div>
                 <div>
                   <span className="text-primary font-semibold text-sm block">
-                    Filters Active
+                    Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                   </span>
                   <span className="text-primary font-medium text-sm">
                     Showing {filteredRows.length} of {rows.length} deals
