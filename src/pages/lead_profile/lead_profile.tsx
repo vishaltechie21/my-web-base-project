@@ -140,6 +140,9 @@ export default function LeadProfile() {
     // Deal reassignment state
     const [showReassignModal, setShowReassignModal] = useState(false)
 
+    // Lead Owner Details collapse state
+    const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)
+
     const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, phone?: string }[]>([])
     const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false)
     const [selectedNewAgent, setSelectedNewAgent] = useState<{ id: string, name: string, email: string, role: string, phone?: string } | null>(null)
@@ -1330,68 +1333,92 @@ export default function LeadProfile() {
                 </div>
             </div>
 
-            {/* Lead Owner Information Container */}
+            {/* Lead Owner Information - Collapsible Design */}
             {assignedUser && assignedUser.name && (
-                <div className="mb-6 bg-background-secondary p-6 rounded-lg border border-neutral-200 shadow-sm relative">
-                    <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                            <i className="fas fa-user-tie w-5 h-5 mr-2 text-primary"></i>
-                            Lead Owner Information
-                        </h2>
-                        {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
-                        {(profile?.role === 'organization' || profile?.role === 'manager') &&
-                         !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                            <button
-                                onClick={() => setShowReassignModal(true)}
-                                className="px-4 py-2 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
-                                title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
-                            >
-                                <i className="fas fa-user-edit"></i>
-                                Reassign
-                            </button>
-                        )}
-                    </div>
-                    <div className="space-y-4">
-                        <div className="flex items-center text-base text-neutral-600">
-                            <i className="fas fa-user-tie mr-3 text-primary text-lg"></i>
-                            <span className="font-semibold text-neutral-700 mr-3 text-base">FULL NAME:</span>
-                            <span className="text-neutral-800 text-base">{assignedUser.name}</span>
+                <div className="relative overflow-hidden rounded-2xl border border-neutral-200 shadow-lg mb-6 hover:shadow-xl transition-all duration-300">
+                    {/* Header Section with Blue Gradient - Always Visible */}
+                    <button
+                        onClick={() => setIsLeadOwnerExpanded(!isLeadOwnerExpanded)}
+                        className="w-full px-6 py-5 text-left cursor-pointer hover:opacity-95 transition-opacity duration-200"
+                        style={{ 
+                            background: 'linear-gradient(135deg, var(--color-primary-700) 0%, var(--color-primary-600) 50%, var(--color-primary) 100%)'
+                        }}
+                    >
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-4 flex-1 min-w-0">
+                                {/* Avatar with Theme Colors */}
+                                <div className="relative">
+                                    <div className="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center border-2 border-primary-300 shadow-lg">
+                                        <span className="text-primary font-bold text-lg">
+                                            {assignedUser.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
+                                        </span>
+                                    </div>
+                                    <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-success rounded-full border-2 border-primary-300 flex items-center justify-center shadow-md">
+                                        <i className="fas fa-check text-white text-xs"></i>
+                                    </div>
+                                </div>
+                                {/* Name and Role */}
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-center space-x-2">
+                                        <h3 className="text-xl font-bold text-white truncate drop-shadow-sm">
+                                            {assignedUser.name}
+                                            <span className="text-base font-medium ml-2 opacity-90">(Lead Owner)</span>
+                                        </h3>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {/* Expand/Collapse Icon */}
+                            <div className="flex-shrink-0 ml-4">
+                                <i className={`fas fa-chevron-${isLeadOwnerExpanded ? 'up' : 'down'} text-white text-lg transition-transform duration-200`}></i>
+                            </div>
                         </div>
-                        {assignedUser.email && (
-                            <div className="flex items-center text-base text-neutral-600">
-                                <i className="fas fa-envelope mr-3 text-info text-lg"></i>
-                                <span className="font-semibold text-neutral-700 mr-3 text-base">EMAIL:</span>
-                                <a
-                                    href={`mailto:${assignedUser.email}`}
-                                    className="text-info hover:text-info-dark hover:underline text-base"
-                                    title={assignedUser.email}
-                                >
-                                    {assignedUser.email}
-                                </a>
+                    </button>
+
+                    {/* Contact Information Section - Collapsible */}
+                    {isLeadOwnerExpanded && (
+                        <div className="px-6 py-4 bg-white border-t border-neutral-200 transition-all duration-300 ease-in-out">
+                            <div className="flex flex-wrap items-center gap-3">
+                                {/* Email Badge */}
+                                {assignedUser.email && (
+                                    <a
+                                        href={`mailto:${assignedUser.email}`}
+                                        className="group inline-flex items-center space-x-2 px-4 py-2.5 bg-info-light/50 hover:bg-info-light border border-info/20 rounded-xl text-sm font-semibold text-info-dark transition-all duration-200 hover:shadow-md hover:scale-105"
+                                        title={assignedUser.email}
+                                    >
+                                        <div className="w-8 h-8 bg-info/10 rounded-lg flex items-center justify-center group-hover:bg-info/20 transition-colors">
+                                            <i className="fas fa-envelope text-info text-xs"></i>
+                                        </div>
+                                        <span className="truncate max-w-[200px]">{assignedUser.email}</span>
+                                        <i className="fas fa-external-link-alt text-info/60 text-xs opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                                    </a>
+                                )}
+
+                                {/* Phone Badge */}
+                                {assignedUser.phone && (
+                                    <div className="inline-flex items-center space-x-2 px-4 py-2.5 bg-success-light/50 border border-success/20 rounded-xl text-sm font-semibold text-success-dark">
+                                        <div className="w-8 h-8 bg-success/10 rounded-lg flex items-center justify-center">
+                                            <i className="fas fa-phone text-success text-xs"></i>
+                                        </div>
+                                        <span className="truncate max-w-[150px]">{assignedUser.phone}</span>
+                                    </div>
+                                )}
+
+                                {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
+                                {(profile?.role === 'organization' || profile?.role === 'manager') &&
+                                 !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                                    <button
+                                        onClick={() => setShowReassignModal(true)}
+                                        className="ml-auto px-4 py-2.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-xl hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
+                                        title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
+                                    >
+                                        <i className="fas fa-user-edit"></i>
+                                        Reassign
+                                    </button>
+                                )}
                             </div>
-                        )}
-                        {assignedUser.phone && (
-                            <div className="flex items-center text-base text-neutral-600">
-                                <i className="fas fa-phone mr-3 text-success text-lg"></i>
-                                <span className="font-semibold text-neutral-700 mr-3 text-base">PHONE:</span>
-                                <span className="text-neutral-800 text-base">{assignedUser.phone}</span>
-                            </div>
-                        )}
-                        {lead.lead_source && (
-                            <div className="flex items-center text-base text-neutral-600">
-                                <i className="fas fa-external-link-alt mr-3 text-primary text-lg"></i>
-                                <span className="font-semibold text-neutral-700 mr-3 text-base">LEAD SOURCE:</span>
-                                <span className="text-neutral-800 text-base">{lead.lead_source}</span>
-                            </div>
-                        )}
-                        {lead.status && (
-                            <div className="flex items-center text-base text-neutral-600">
-                                <i className={`fas ${getStatusIcon(lead.status)} mr-3 text-lg ${getStatusColor(lead.status).split(' ').find(c => c.startsWith('text-')) || 'text-neutral-700'}`}></i>
-                                <span className="font-semibold text-neutral-700 mr-3 text-base">LEAD STATUS:</span>
-                                <span className={`text-base font-semibold ${getStatusColor(lead.status).split(' ').find(c => c.startsWith('text-')) || 'text-neutral-700'}`}>{lead.status}</span>
-                            </div>
-                        )}
-                    </div>
+                        </div>
+                    )}
                 </div>
             )}
 
@@ -1639,6 +1666,7 @@ export default function LeadProfile() {
                                 {/* Edit button placed after Closed Tasks in right corner - Only show on Overview tab */}
                                 {activeTab === 'overview' && (
                                     <div className="flex items-center gap-2">
+                                        {/* Edit button */}
                                         <button
                                             onClick={handleEditLead}
                                             className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
@@ -1772,14 +1800,16 @@ export default function LeadProfile() {
                                                         </p>
                                                     </Tooltip>
                                                 </div>
-                                                <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
-                                                    <ClickToCall
-                                                        leadId={lead.id}
-                                                        phoneNumber={lead.phone}
-                                                        leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                        assignedAgentId={lead.assigned_to}
-                                                    />
-                                                </div>
+                                                {profile?.role === 'agent' && (
+                                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
+                                                        <ClickToCall
+                                                            leadId={lead.id}
+                                                            phoneNumber={lead.phone}
+                                                            leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                            assignedAgentId={lead.assigned_to}
+                                                        />
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
 
@@ -1834,12 +1864,14 @@ export default function LeadProfile() {
                                                             </Tooltip>
                                                         </div>
                                                         <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2 flex items-center gap-2">
-                                                            <ClickToCall
-                                                                leadId={lead.id}
-                                                                phoneNumber={lead.mobile}
-                                                                leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                                assignedAgentId={lead.assigned_to}
-                                                            />
+                                                            {profile?.role === 'agent' && (
+                                                                <ClickToCall
+                                                                    leadId={lead.id}
+                                                                    phoneNumber={lead.mobile}
+                                                                    leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                                    assignedAgentId={lead.assigned_to}
+                                                                />
+                                                            )}
                                                             <button
                                                                 onClick={() => handleStartIndividualEdit('mobile')}
                                                                 className="px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
