@@ -437,7 +437,7 @@ export class MetaFormsController {
    */
   static async setFormAssignmentRule(req: Request, res: Response): Promise<void> {
     try {
-      const { formId } = req.params;
+      let { formId } = req.params;
       const { rule_id, assign_existing } = req.body;
 
       if (!formId) {
@@ -448,7 +448,16 @@ export class MetaFormsController {
         return;
       }
 
+      // Decode URL encoding and trim whitespace
+      formId = decodeURIComponent(formId).trim();
+      
       console.log('🔄 Setting assignment rule for form:', formId, 'to rule:', rule_id);
+      console.log('📋 FormId details:', { 
+        original: req.params.formId, 
+        decoded: formId, 
+        length: formId.length,
+        isUUID: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(formId)
+      });
       console.log('📋 Assign existing leads:', assign_existing !== false); // Default to true
 
       const form = await MetaFormsService.setFormAssignmentRule(

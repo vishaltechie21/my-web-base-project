@@ -579,6 +579,13 @@ export default function CreateAssignmentRule() {
                       const isExcluded = excludedAgents.includes(agent.id);
                       const isChecked = !isExcluded;
                       
+                      // Find manager name for this agent
+                      const agentManagerId = agent.parent_id;
+                      const agentManager = agentManagerId 
+                        ? availableManagers.find(m => m.id === agentManagerId)
+                        : null;
+                      const managerName = agentManager?.name || null;
+                      
                       const inclusionMethod = isFromManager && isIndividual 
                         ? { label: 'Manager & Individual', color: 'bg-primary text-white', icon: 'fa-users' }
                         : isFromManager 
@@ -619,9 +626,15 @@ export default function CreateAssignmentRule() {
                                 {agent.name}
                               </h4>
                             </div>
-                            <p className={`text-xs truncate mb-2 ${isChecked ? 'text-neutral-500' : 'text-neutral-400'}`}>
+                            <p className={`text-xs truncate mb-1 ${isChecked ? 'text-neutral-500' : 'text-neutral-400'}`}>
                               {agent.email}
                             </p>
+                            {managerName && (
+                              <p className={`text-xs truncate mb-2 ${isChecked ? 'text-neutral-600' : 'text-neutral-400'}`}>
+                                <i className="fas fa-user-tie mr-1.5 text-primary"></i>
+                                Manager: <span className="font-medium">{managerName}</span>
+                              </p>
+                            )}
                             <div className="flex items-center space-x-2">
                               <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium shadow-sm ${
                                 isChecked ? inclusionMethod.color : 'bg-neutral-200 text-neutral-500'
