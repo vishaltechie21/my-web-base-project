@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 
 export interface FieldFilter {
@@ -25,6 +25,7 @@ interface ZohoStyleFilterPanelProps {
   onClearFilters: () => void
   activeFilterCount?: number
   isCollapsed?: boolean
+  onClose?: () => void
 }
 
 export default function ZohoStyleFilterPanel({
@@ -35,7 +36,8 @@ export default function ZohoStyleFilterPanel({
   onApplyFilters,
   onClearFilters,
   activeFilterCount: _activeFilterCount = 0,
-  isCollapsed = false
+  isCollapsed = false,
+  onClose
 }: ZohoStyleFilterPanelProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -43,6 +45,7 @@ export default function ZohoStyleFilterPanel({
   const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
   const [subsources, setSubsources] = useState<string[]>([])
   const [formNames, setFormNames] = useState<string[]>([])
+  const sidebarRef = useRef<HTMLDivElement>(null)
 
   // Normalize entity type for filter logic (variant types use same filters as their base types)
   const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' 
@@ -1028,7 +1031,53 @@ export default function ZohoStyleFilterPanel({
     }
 
     onClearFilters()
+    
+    // Close the sidebar when resetting filters
+    if (onClose) {
+      onClose()
+    }
   }
+
+  // Click outside detection to close sidebar
+  useEffect(() => {
+    if (!onClose || isCollapsed) return
+
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node
+      
+      // Check if click is inside the sidebar component
+      if (sidebarRef.current && sidebarRef.current.contains(target)) {
+        return
+      }
+      
+      // Check if click is inside the wrapper div (parent of sidebar)
+      // The wrapper div is a sibling of the main content, so we need to check parent elements
+      let element = target as HTMLElement | null
+      while (element) {
+        // Check if this element is the wrapper div (has the width classes that indicate it's the filter sidebar wrapper)
+        if (element.classList.contains('w-80') || element.classList.contains('w-20')) {
+          // Check if it's likely the filter sidebar wrapper by checking if it contains our sidebar
+          if (sidebarRef.current && element.contains(sidebarRef.current)) {
+            return
+          }
+        }
+        element = element.parentElement
+      }
+      
+      // Click is outside both the sidebar and its wrapper, so close it
+      onClose()
+    }
+
+    // Add event listener after a small delay to avoid immediate closure
+    const timeoutId = setTimeout(() => {
+      document.addEventListener('mousedown', handleClickOutside)
+    }, 100)
+
+    return () => {
+      clearTimeout(timeoutId)
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [onClose, isCollapsed])
 
   // Count active filters
   const activeFiltersCount = fieldFilters.filter(f => {
@@ -1047,7 +1096,7 @@ export default function ZohoStyleFilterPanel({
   // Collapsed view - just show icon with notification badge
   if (isCollapsed) {
     return (
-      <div className="h-full flex flex-col bg-background-secondary shadow-sm">
+      <div ref={sidebarRef} className="h-full flex flex-col bg-background-secondary shadow-sm">
         <div className="flex items-center justify-center pt-6">
           <div className="relative">
             <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -1065,7 +1114,7 @@ export default function ZohoStyleFilterPanel({
   }
 
   return (
-    <div className="h-full flex flex-col bg-background-secondary shadow-sm">
+    <div ref={sidebarRef} className="h-full flex flex-col bg-background-secondary shadow-sm">
       {/* Header */}
       <div className="p-4 border-b border-neutral-200">
         <div className="flex items-center justify-between mb-3">
@@ -1090,7 +1139,7 @@ export default function ZohoStyleFilterPanel({
             placeholder="Search filters..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+            className="w-full pl-9 pr-4 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200"
           />
         </div>
       </div>
