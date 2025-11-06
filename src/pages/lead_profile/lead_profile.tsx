@@ -1636,41 +1636,18 @@ export default function LeadProfile() {
                                         )}
                                     </button>
                                 </div>
-<<<<<<< HEAD
-                                {/* Edit and Assign/Reassign buttons placed after Closed Tasks in right corner */}
+                                {/* Edit button placed after Closed Tasks in right corner */}
                                 <div className="flex items-center gap-2">
                                     {/* Edit button only shown on Overview tab */}
                                     {activeTab === 'overview' && (
-=======
-                                {/* Edit button placed after Closed Tasks in right corner - Only show on Overview tab */}
-                                {activeTab === 'overview' && (
-                                    <div className="flex items-center gap-2">
->>>>>>> aa2d3093a6d410d6fe0e69d11eb54422f55ac641
                                         <button
                                             onClick={handleEditLead}
                                             className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
                                             <i className="fas fa-edit"></i>
                                             Edit
                                         </button>
-<<<<<<< HEAD
                                     )}
-                                    {/* Assign/Reassign button - Only visible to Organization and Manager */}
-                                    {(profile?.role === 'organization' || profile?.role === 'manager') &&
-                                        !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                                            <button
-                                                onClick={() => setShowReassignModal(true)}
-                                                className="whitespace-nowrap px-4 py-2 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
-                                                title={assignedUser ? `Reassign ${lead.is_deal ? 'deal' : 'lead'}` : `Assign ${lead.is_deal ? 'deal' : 'lead'}`}
-                                            >
-                                                <i className={`fas ${assignedUser ? 'fa-user-edit' : 'fa-user-plus'}`}></i>
-                                                {assignedUser ? 'Reassign' : 'Assign'}
-                                            </button>
-                                        )}
                                 </div>
-=======
-                                    </div>
-                                )}
->>>>>>> aa2d3093a6d410d6fe0e69d11eb54422f55ac641
                             </>
                         )}
                     </div>

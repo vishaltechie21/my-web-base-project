@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -281,7 +281,7 @@ const defaultState: LeadFormState = {
   postalCode: '',
   country: '',
   fax: '',
-  phone: '',
+  phone: '+91',
   activityTime: '',
   dateOfBirth: '',
   email: '',
@@ -296,7 +296,7 @@ const defaultState: LeadFormState = {
   skypeId: '',
   secondaryEmail: '',
   twitter: '',
-  mobile: '',
+  mobile: '+91',
   website: '',
   description: '',
 };
@@ -372,6 +372,23 @@ const LeadForm: React.FC = () => {
   );
 
   /**
+   * Auto-generate full name from first name and last name
+   */
+  useEffect(() => {
+    const firstName = form.firstName.trim();
+    const lastName = form.lastName.trim();
+    
+    if (firstName || lastName) {
+      const generatedFullName = lastName 
+        ? `${firstName} ${lastName}`.trim() 
+        : firstName.trim();
+      setForm((prev) => ({ ...prev, fullName: generatedFullName }));
+    } else {
+      setForm((prev) => ({ ...prev, fullName: '' }));
+    }
+  }, [form.firstName, form.lastName]);
+
+  /**
    * Helper function to count characters in text
    */
   const countCharacters = (text: string | null | undefined): number => {
@@ -397,36 +414,39 @@ const LeadForm: React.FC = () => {
   };
 
   /**
-   * Handles phone number input with max 13 digit limit
+   * Handles phone number input - only digits (without +91 prefix which is fixed in UI)
    */
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
     const value = e.target.value;
     
-    // Remove all non-digit characters except + at the start
-    const digitsOnly = value.replace(/[^\d+]/g, '');
+    // Extract only digits from the input
+    const digitsOnly = value.replace(/\D/g, '');
     
-    // Allow + only at the start
-    let cleanedValue = '';
-    if (digitsOnly.startsWith('+')) {
-      cleanedValue = '+' + digitsOnly.substring(1).replace(/\D/g, '');
-    } else {
-      cleanedValue = digitsOnly.replace(/\D/g, '');
-    }
+    // Limit to 10 digits maximum (for Indian phone numbers)
+    const limitedDigits = digitsOnly.substring(0, 10);
     
-    // Count only digits (ignore +)
-    const digitCount = cleanedValue.replace(/\D/g, '').length;
+    // Always prepend +91 to the digits before updating state
+    const phoneValue = limitedDigits ? '+91' + limitedDigits : '+91';
     
-    // Limit to 13 digits maximum
-    if (digitCount > 13) {
-      // Truncate to 13 digits
-      if (cleanedValue.startsWith('+')) {
-        cleanedValue = '+' + cleanedValue.substring(1).replace(/\D/g, '').substring(0, 13);
-      } else {
-        cleanedValue = cleanedValue.replace(/\D/g, '').substring(0, 13);
-      }
-    }
+    updateField('phone', phoneValue);
+  };
+
+  /**
+   * Handles mobile number input - only digits (without +91 prefix which is fixed in UI)
+   */
+  const handleMobileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const value = e.target.value;
     
-    updateField('phone', cleanedValue);
+    // Extract only digits from the input
+    const digitsOnly = value.replace(/\D/g, '');
+    
+    // Limit to 10 digits maximum (for Indian mobile numbers)
+    const limitedDigits = digitsOnly.substring(0, 10);
+    
+    // Always prepend +91 to the digits before updating state
+    const mobileValue = limitedDigits ? '+91' + limitedDigits : '+91';
+    
+    updateField('mobile', mobileValue);
   };
 
   /**
@@ -535,17 +555,12 @@ const LeadForm: React.FC = () => {
   const validate = (): boolean => {
     const newErrors: FormErrors = {};
 
-<<<<<<< HEAD
     if (!form.company.trim()) {
       newErrors.company = 'Company is required';
     }
 
     if (!form.firstName.trim()) {
       newErrors.firstName = 'First name is required';
-=======
-    if (!form.lastName.trim()) {
-      newErrors.lastName = 'Last name is required';
->>>>>>> aa2d3093a6d410d6fe0e69d11eb54422f55ac641
     }
 
     // Require Lead Source to be selected
@@ -553,24 +568,36 @@ const LeadForm: React.FC = () => {
       newErrors.leadSource = 'Lead Source is required';
     }
 
-    // Phone validation: require between 10 and 13 digits
+    // Phone validation: require exactly 12 digits for +91 (country code + 10 digit number)
     if (form.phone.trim()) {
       const phoneDigits = form.phone.trim().replace(/\D/g, ''); // Remove non-digits
-      if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+      // If phone starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
+      if (form.phone.trim().startsWith('+91')) {
+        if (phoneDigits.length !== 12) {
+          newErrors.phone = 'Phone number must be exactly 10 digits after +91 (e.g., +919876543210)';
+        }
+      } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
         newErrors.phone = 'Phone number must be between 10 and 13 digits';
       }
     }
 
-    // Mobile validation: require between 10 and 12 digits
+    // Mobile validation: require exactly 12 digits for +91 (country code + 10 digit number)
     if (form.mobile.trim()) {
       const mobileDigits = form.mobile.trim().replace(/\D/g, ''); // Remove non-digits
-      if (mobileDigits.length < 10 || mobileDigits.length > 12) {
+      // If mobile starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
+      if (form.mobile.trim().startsWith('+91')) {
+        if (mobileDigits.length !== 12) {
+          newErrors.mobile = 'Mobile number must be exactly 10 digits after +91 (e.g., +919876543210)';
+        }
+      } else if (mobileDigits.length < 10 || mobileDigits.length > 12) {
         newErrors.mobile = 'Mobile number must be between 10 and 12 digits';
       }
     }
 
-    // Require at least one of email or phone
-    if (!form.email.trim() && !form.phone.trim()) {
+    // Require at least one of email or phone (phone must have exactly 12 digits for +91)
+    const phoneDigitsForValidation = form.phone.trim().replace(/\D/g, '');
+    const isValidPhone = form.phone.trim() && form.phone.trim().startsWith('+91') && phoneDigitsForValidation.length === 12;
+    if (!form.email.trim() && !isValidPhone) {
       newErrors.email = 'Provide email or phone';
       newErrors.phone = 'Provide email or phone';
     }
@@ -713,15 +740,9 @@ const LeadForm: React.FC = () => {
         id: form.id || `zcrm_${Date.now()}`,
         title: form.title || null,
         first_name: form.firstName || null,
-<<<<<<< HEAD
         last_name: form.lastName || null,
         full_name: form.fullName || (form.lastName ? `${form.firstName} ${form.lastName}`.trim() : form.firstName.trim()) || null,
         company: form.company,
-=======
-        last_name: form.lastName,
-        full_name: form.fullName || `${form.firstName} ${form.lastName}`.trim(),
-        company: form.company || null,
->>>>>>> aa2d3093a6d410d6fe0e69d11eb54422f55ac641
         street: form.street || null,
         city: form.city || null,
         state: form.state || null,
@@ -999,9 +1020,10 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.fullName}
-                  onChange={(e) => updateField('fullName', e.target.value)}
+                  readOnly
+                  disabled
                   placeholder="Auto-generated from first + last name"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-neutral-100 text-neutral-600 placeholder-neutral-400 cursor-not-allowed"
                 />
               </div>
               </div>
@@ -1036,16 +1058,21 @@ const LeadForm: React.FC = () => {
 
               <div>
                 <label className="block text-sm font-medium text-neutral-700">Phone<span className="text-error"> *</span></label>
-                <input
-                  type="tel"
-                  value={form.phone}
-                  onChange={handlePhoneChange}
-                  onBlur={handlePhoneBlur}
-                  maxLength={14}
-                  placeholder="e.g., +1234567890123 or 1234567890123"
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.phone || phoneDuplicate ? 'border-error focus:ring-error/20' : ''}`}
-                  disabled={checkingPhoneDuplicate}
-                />
+                <div className="mt-1 flex rounded-lg shadow-sm">
+                  <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    value={form.phone.startsWith('+91') ? form.phone.substring(3) : form.phone.replace(/\D/g, '')}
+                    onChange={handlePhoneChange}
+                    onBlur={handlePhoneBlur}
+                    maxLength={10}
+                    placeholder="9876543210"
+                    className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.phone || phoneDuplicate ? 'border-error focus:ring-error/20' : ''}`}
+                    disabled={checkingPhoneDuplicate}
+                  />
+                </div>
                 {checkingPhoneDuplicate && (
                   <p className="text-xs text-neutral-500 mt-1">Checking for duplicates...</p>
                 )}
@@ -1058,13 +1085,19 @@ const LeadForm: React.FC = () => {
 
               <div>
                 <label className="block text-sm font-medium text-neutral-700">Mobile</label>
-                <input
-                  type="tel"
-                  value={form.mobile}
-                  onChange={(e) => updateField('mobile', e.target.value)}
-                  placeholder="e.g., +1234567890123"
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.mobile ? 'border-error focus:ring-error/20' : ''}`}
-                />
+                <div className="mt-1 flex rounded-lg shadow-sm">
+                  <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    value={form.mobile.startsWith('+91') ? form.mobile.substring(3) : form.mobile.replace(/\D/g, '')}
+                    onChange={handleMobileChange}
+                    maxLength={10}
+                    placeholder="9876543210"
+                    className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.mobile ? 'border-error focus:ring-error/20' : ''}`}
+                  />
+                </div>
                 {errors.mobile && <p className="text-xs text-error mt-1">{errors.mobile}</p>}
               </div>
 
