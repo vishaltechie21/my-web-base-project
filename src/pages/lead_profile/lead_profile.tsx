@@ -1648,12 +1648,15 @@ export default function LeadProfile() {
                                 </div>
                                 {/* Edit and Assign/Reassign buttons placed after Closed Tasks in right corner */}
                                 <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={handleEditLead}
-                                        className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
-                                        <i className="fas fa-edit"></i>
-                                        Edit
-                                    </button>
+                                    {/* Edit button only shown on Overview tab */}
+                                    {activeTab === 'overview' && (
+                                        <button
+                                            onClick={handleEditLead}
+                                            className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
+                                            <i className="fas fa-edit"></i>
+                                            Edit
+                                        </button>
+                                    )}
                                     {/* Assign/Reassign button - Only visible to Organization and Manager */}
                                     {(profile?.role === 'organization' || profile?.role === 'manager') &&
                                         !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
