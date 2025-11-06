@@ -67,7 +67,8 @@ export default function CreateTaskModal({
     task_priority: 'normal' as TaskPriority,
     meeting_date: '',
     meeting_time: '',
-    due_date: ''
+    due_date: '',
+    due_time: ''
   })
 
   // Reset form when modal opens/closes (only for modal mode, not page mode)
@@ -81,7 +82,8 @@ export default function CreateTaskModal({
         task_priority: 'normal',
         meeting_date: '',
         meeting_time: '',
-        due_date: ''
+        due_date: '',
+        due_time: ''
       })
     }
   }, [isOpen, asPage])
@@ -171,6 +173,7 @@ export default function CreateTaskModal({
         meeting_date: formData.meeting_date || undefined,
         meeting_time: formData.meeting_time || undefined,
         due_date: formData.due_date || undefined,
+        due_time: formData.due_time || undefined,
         agent_id: profile.id,
         organization_id: profile.organization_id || profile.id
       }
@@ -333,6 +336,19 @@ export default function CreateTaskModal({
                   type="date"
                   value={formData.due_date}
                   onChange={(e) => handleInputChange('due_date', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* Due Time (optional for all tasks) */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Due Time
+                </label>
+                <input
+                  type="time"
+                  value={formData.due_time}
+                  onChange={(e) => handleInputChange('due_time', e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
@@ -538,6 +554,19 @@ export default function CreateTaskModal({
                     type="date"
                     value={formData.due_date}
                     onChange={(e) => handleInputChange('due_date', e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                </div>
+
+                {/* Due Time*/}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Due Time 
+                  </label>
+                  <input
+                    type="time"
+                    value={formData.due_time}
+                    onChange={(e) => handleInputChange('due_time', e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
                 </div>

@@ -17,6 +17,11 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
+  // Only show call button to agents
+  if (user?.role !== 'agent') {
+    return null;
+  }
+
   const handleCall = async () => {
     // Use inherited token if organization_token is not available
     const orgToken = user?.organization_token || user?.organization_token_inherited;

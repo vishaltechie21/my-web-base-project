@@ -502,10 +502,6 @@ const LeadForm: React.FC = () => {
   const validate = (): boolean => {
     const newErrors: FormErrors = {};
 
-    if (!form.company.trim()) {
-      newErrors.company = 'Company is required';
-    }
-
     if (!form.lastName.trim()) {
       newErrors.lastName = 'Last name is required';
     }
@@ -677,7 +673,7 @@ const LeadForm: React.FC = () => {
         first_name: form.firstName || null,
         last_name: form.lastName,
         full_name: form.fullName || `${form.firstName} ${form.lastName}`.trim(),
-        company: form.company,
+        company: form.company || null,
         street: form.street || null,
         city: form.city || null,
         state: form.state || null,
@@ -879,7 +875,7 @@ const LeadForm: React.FC = () => {
 
                 <div>
                   <label htmlFor="company" className="block text-sm font-medium text-neutral-700">
-                    Company<span className="text-error" aria-label="required"> *</span>
+                    Company
                   </label>
                   <input
                     id="company"
@@ -889,7 +885,6 @@ const LeadForm: React.FC = () => {
                     className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.company ? 'border-error focus:ring-error/20' : ''}`}
                     aria-invalid={!!errors.company}
                     aria-describedby={errors.company ? 'company-error' : undefined}
-                    required
                   />
                   {errors.company && (
                     <p id="company-error" className="text-xs text-error mt-1" role="alert">
