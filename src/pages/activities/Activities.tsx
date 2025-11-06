@@ -486,23 +486,21 @@ export default function Activities() {
     }
 
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <CreateTaskModal
-          isOpen={true}
-          onClose={handleBackClick}
-          onTaskCreated={handleTaskCreated}
-          leadId={leadId}
-          asPage={true}
-          initialTaskType={taskType as TaskType | undefined}
-        />
-      </div>
+      <CreateTaskModal
+        isOpen={true}
+        onClose={handleBackClick}
+        onTaskCreated={handleTaskCreated}
+        leadId={leadId}
+        asPage={true}
+        initialTaskType={taskType as TaskType | undefined}
+      />
     )
   }
 
   // Render task detail page if taskId exists
   if (isTaskDetailPage) {
     if (taskLoading || !selectedTask) {
-      return (
+      return ( 
         <div className="mx-auto w-full max-w-7xl">
           <div className="animate-pulse">
             <div className="mb-8">
