@@ -106,6 +106,9 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
   const checkPlatforms = async () => {
     if (!user?.id) return;
 
+    // Use organization_id if user is an agent/manager, otherwise use user.id (for organization users)
+    const organizationId = user.organization_id || user.id;
+
     try {
       // Check Tata Tele - try with calling_platform filter first
       let tataConfig = null;
@@ -115,7 +118,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         const result = await supabase
           .from('organization_tata_tele_config')
           .select('id, calling_platform')
-          .eq('organization_id', user.id)
+          .eq('organization_id', organizationId)
           .eq('is_active', true)
           .eq('calling_platform', 'tata_tele')
           .maybeSingle();
@@ -139,7 +142,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           const result = await supabase
             .from('organization_tata_tele_config')
             .select('id')
-            .eq('organization_id', user.id)
+            .eq('organization_id', organizationId)
             .eq('is_active', true)
             .maybeSingle();
           
@@ -171,7 +174,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       const callerDeskResult = await supabase
         .from('organization_tata_tele_config')
         .select('id, calling_platform, integration_key, is_active')
-        .eq('organization_id', user.id)
+        .eq('organization_id', organizationId)
         .eq('is_active', true)
         .eq('calling_platform', 'callerdesk')
         .maybeSingle();
@@ -196,7 +199,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         const fallbackResult = await supabase
           .from('organization_tata_tele_config')
           .select('id, integration_key, is_active')
-          .eq('organization_id', user.id)
+          .eq('organization_id', organizationId)
           .eq('is_active', true)
           .not('integration_key', 'is', null)
           .maybeSingle();
@@ -221,7 +224,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         const debugResult = await supabase
           .from('organization_tata_tele_config')
           .select('id, calling_platform, integration_key, is_active, organization_id')
-          .eq('organization_id', user.id);
+          .eq('organization_id', organizationId);
         
         // Log database errors from debug query
         if (debugResult.error) {
@@ -332,6 +335,9 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       
       // Always log the status for debugging
       console.log('🔍 [ClickToCall] Platform check result:', {
+        userId: user.id,
+        userRole: user.role,
+        organizationId: organizationId,
         tataTeleConfigured: !tataError && !!tataConfig,
         callerDeskConfigured: isCallerDeskConfigured,
         hasCallerDeskConfig: !!callerDeskConfig,

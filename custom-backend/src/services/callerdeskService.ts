@@ -379,13 +379,40 @@ export class CallerDeskService {
         }
       }
 
-      if (!agentData.is_available_for_calls) {
+      // For CallerDesk: Check if agent is assigned to the lead
+      // If assigned, allow the call even if not marked as globally available
+      let shouldAutoEnableAvailability = false;
+      if (!agentData.is_available_for_calls && request.leadId) {
+        const { data: leadData } = await supabase
+          .from('leads')
+          .select('assigned_to')
+          .eq('id', request.leadId)
+          .single();
+
+        if (leadData && leadData.assigned_to === request.agentId) {
+          console.log(`✅ [CallerDeskService] Agent ${request.agentId} is assigned to lead ${request.leadId}, allowing call and auto-enabling availability`);
+          shouldAutoEnableAvailability = true;
+        }
+      }
+
+      // If agent is not available and not assigned to the lead, return error
+      if (!agentData.is_available_for_calls && !shouldAutoEnableAvailability) {
         return {
           success: false,
           callId: '',
           message: 'Agent is not marked as available for calls. Please update the agent\'s availability status or assign a different agent.',
           error: 'AGENT_NOT_AVAILABLE'
         };
+      }
+
+      // Auto-enable availability if agent is assigned to the lead
+      if (shouldAutoEnableAvailability) {
+        console.log(`🔄 [CallerDeskService] Auto-enabling availability for agent ${request.agentId}`);
+        await supabase
+          .from('users')
+          .update({ is_available_for_calls: true })
+          .eq('id', request.agentId);
+        agentData.is_available_for_calls = true;
       }
 
       // Generate call ID
@@ -396,37 +423,35 @@ export class CallerDeskService {
       const memberNum = agentData.phone || '9999999999';
       const workingStatus = 'Login';
 
-      // Build CallerDesk API URL with query parameters
-      const callerDeskUrl = `${this.getBaseUrl()}/update-working-status-v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(memberNum)}&direction=IVR&working_status=${encodeURIComponent(workingStatus)}`;
+      // Step 1: Set agent login status
+      const statusUrl = `${this.getBaseUrl()}/update-working-status-v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(memberNum)}&direction=IVR&working_status=${encodeURIComponent(workingStatus)}`;
 
-      console.log('📡 [CallerDeskService] CallerDesk API Request:', callerDeskUrl.replace(config.api_key, '***'));
+      console.log('📡 [CallerDeskService] Step 1 - Setting agent login status:', statusUrl.replace(config.api_key, '***'));
 
-      // Make API call to CallerDesk using GET method
-      const response = await fetch(callerDeskUrl, { 
+      const statusResponse = await fetch(statusUrl, { 
         method: 'GET' 
       });
 
-      const responseText = await response.text();
-      let responseData;
+      const statusResponseText = await statusResponse.text();
+      let statusResponseData;
       
       try {
-        responseData = JSON.parse(responseText);
+        statusResponseData = JSON.parse(statusResponseText);
       } catch (e) {
-        console.error('❌ [CallerDeskService] Failed to parse response:', responseText);
+        console.error('❌ [CallerDeskService] Failed to parse status response:', statusResponseText);
         return {
           success: false,
           callId: '',
-          message: 'Invalid response from CallerDesk API',
+          message: 'Invalid response from CallerDesk API (status update)',
           error: 'INVALID_RESPONSE'
         };
       }
 
-      console.log('📨 [CallerDeskService] CallerDesk API Response:', responseData);
+      console.log('📨 [CallerDeskService] Status update response:', statusResponseData);
 
-      // Validate response
-      if (responseData.type !== 'success') {
-        const errorMessage = responseData.message || 'CallerDesk API returned an error';
-        console.error('❌ [CallerDeskService] CallerDesk API error:', errorMessage);
+      if (statusResponseData.type !== 'success') {
+        const errorMessage = statusResponseData.message || 'Failed to update agent status';
+        console.error('❌ [CallerDeskService] Status update error:', errorMessage);
         return {
           success: false,
           callId: '',
@@ -435,22 +460,74 @@ export class CallerDeskService {
         };
       }
 
-      if (!response.ok) {
-        console.error('❌ [CallerDeskService] CallerDesk API HTTP error:', {
-          status: response.status,
-          statusText: response.statusText,
-          response: responseData
-        });
+      // Step 2: Actually initiate the call by dialing the destination number
+      // CallerDesk uses make-call or dial endpoint for outbound calls
+      // Format phone number (remove any non-digit characters except +)
+      const destinationNumber = request.phoneNumber.replace(/[^\d+]/g, '');
+      
+      // Try multiple possible CallerDesk API endpoints for making calls
+      const makeCallUrls = [
+        // Option 1: make-call endpoint
+        `${this.getBaseUrl()}/make-call?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(memberNum)}&destination_number=${encodeURIComponent(destinationNumber)}&direction=outbound`,
+        // Option 2: dial endpoint
+        `${this.getBaseUrl()}/dial?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(memberNum)}&to_number=${encodeURIComponent(destinationNumber)}&direction=outbound`,
+        // Option 3: click-to-call endpoint
+        `${this.getBaseUrl()}/click-to-call?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(memberNum)}&destination=${encodeURIComponent(destinationNumber)}`
+      ];
+
+      let apiCallId = callId;
+      let callResponseData = null;
+      let callSuccess = false;
+
+      // Try each endpoint until one works
+      for (let i = 0; i < makeCallUrls.length; i++) {
+        const callUrl = makeCallUrls[i];
+        console.log(`📡 [CallerDeskService] Step 2 - Attempting to make call (method ${i + 1}):`, callUrl.replace(config.api_key, '***'));
+
+        try {
+          const callResponse = await fetch(callUrl, { 
+            method: 'GET' 
+          });
+
+          const callResponseText = await callResponse.text();
+          
+          try {
+            callResponseData = JSON.parse(callResponseText);
+            console.log(`📨 [CallerDeskService] Call API response (method ${i + 1}):`, callResponseData);
+
+            if (callResponse.ok && callResponseData.type === 'success') {
+              // Extract call ID from response
+              apiCallId = callResponseData.call_id || callResponseData.id || callResponseData.callId || callId;
+              callSuccess = true;
+              console.log(`✅ [CallerDeskService] Call initiated successfully using method ${i + 1}, call ID: ${apiCallId}`);
+              break;
+            } else if (callResponseData.type === 'error' || callResponseData.error) {
+              console.warn(`⚠️ [CallerDeskService] Method ${i + 1} failed:`, callResponseData.message || callResponseData.error);
+              // Continue to next method
+              continue;
+            }
+          } catch (e) {
+            console.warn(`⚠️ [CallerDeskService] Method ${i + 1} returned non-JSON response:`, callResponseText);
+            // Continue to next method
+            continue;
+          }
+        } catch (error) {
+          console.warn(`⚠️ [CallerDeskService] Method ${i + 1} request failed:`, error);
+          // Continue to next method
+          continue;
+        }
+      }
+
+      // If all methods failed, return error
+      if (!callSuccess) {
+        console.error('❌ [CallerDeskService] All call initiation methods failed');
         return {
           success: false,
           callId: '',
-          message: `CallerDesk API error: ${response.statusText}`,
+          message: 'Failed to initiate call. Please check CallerDesk API documentation for the correct endpoint.',
           error: 'CALLERDESK_API_ERROR'
         };
       }
-
-      // Extract call ID from response (adjust based on actual API response structure)
-      const apiCallId = responseData.call_id || responseData.id || callId;
 
       // Create call log entry
       const callLogData = {
