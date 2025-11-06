@@ -293,7 +293,7 @@ const defaultState: LeadFormState = {
   leadSource: '',
   status: 'Not Contacted',
   industry: '',
-  skypeId: '',
+  skypeId: '+91',
   secondaryEmail: '',
   twitter: '',
   mobile: '+91',
@@ -306,6 +306,7 @@ const defaultState: LeadFormState = {
  * Handles form validation, data submission, and error states.
  */
 const LeadForm: React.FC = () => {
+  const navigate = useNavigate();
   const [form, setForm] = useState<LeadFormState>(defaultState);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -450,6 +451,24 @@ const LeadForm: React.FC = () => {
   };
 
   /**
+   * Handles WhatsApp number input - only digits (without +91 prefix which is fixed in UI)
+   */
+  const handleWhatsAppChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const value = e.target.value;
+    
+    // Extract only digits from the input
+    const digitsOnly = value.replace(/\D/g, '');
+    
+    // Limit to 10 digits maximum (for Indian WhatsApp numbers)
+    const limitedDigits = digitsOnly.substring(0, 10);
+    
+    // Always prepend +91 to the digits before updating state
+    const whatsappValue = limitedDigits ? '+91' + limitedDigits : '+91';
+    
+    updateField('skypeId', whatsappValue);
+  };
+
+  /**
    * Checks for duplicate phone when user leaves the phone field
    */
   const handlePhoneBlur = async (): Promise<void> => {
@@ -568,38 +587,38 @@ const LeadForm: React.FC = () => {
       newErrors.leadSource = 'Lead Source is required';
     }
 
-    // Phone validation: require exactly 12 digits for +91 (country code + 10 digit number)
+    // Mobile validation (phone field): require exactly 12 digits for +91 (country code + 10 digit number)
     if (form.phone.trim()) {
       const phoneDigits = form.phone.trim().replace(/\D/g, ''); // Remove non-digits
       // If phone starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
       if (form.phone.trim().startsWith('+91')) {
         if (phoneDigits.length !== 12) {
-          newErrors.phone = 'Phone number must be exactly 10 digits after +91 (e.g., +919876543210)';
+          newErrors.phone = 'Mobile number must be exactly 10 digits after +91 (e.g., +919876543210)';
         }
       } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
-        newErrors.phone = 'Phone number must be between 10 and 13 digits';
+        newErrors.phone = 'Mobile number must be between 10 and 13 digits';
       }
     }
 
-    // Mobile validation: require exactly 12 digits for +91 (country code + 10 digit number)
+    // Alternate Number validation (mobile field): require exactly 12 digits for +91 (country code + 10 digit number)
     if (form.mobile.trim()) {
       const mobileDigits = form.mobile.trim().replace(/\D/g, ''); // Remove non-digits
       // If mobile starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
       if (form.mobile.trim().startsWith('+91')) {
         if (mobileDigits.length !== 12) {
-          newErrors.mobile = 'Mobile number must be exactly 10 digits after +91 (e.g., +919876543210)';
+          newErrors.mobile = 'Alternate number must be exactly 10 digits after +91 (e.g., +919876543210)';
         }
       } else if (mobileDigits.length < 10 || mobileDigits.length > 12) {
-        newErrors.mobile = 'Mobile number must be between 10 and 12 digits';
+        newErrors.mobile = 'Alternate number must be between 10 and 12 digits';
       }
     }
 
-    // Require at least one of email or phone (phone must have exactly 12 digits for +91)
+    // Require at least one of email or mobile (mobile must have exactly 12 digits for +91)
     const phoneDigitsForValidation = form.phone.trim().replace(/\D/g, '');
     const isValidPhone = form.phone.trim() && form.phone.trim().startsWith('+91') && phoneDigitsForValidation.length === 12;
     if (!form.email.trim() && !isValidPhone) {
-      newErrors.email = 'Provide email or phone';
-      newErrors.phone = 'Provide email or phone';
+      newErrors.email = 'Provide email or mobile';
+      newErrors.phone = 'Provide email or mobile';
     }
 
     setErrors(newErrors);
@@ -810,15 +829,17 @@ const LeadForm: React.FC = () => {
       // Reset submitting state immediately
       setIsSubmitting(false);
 
-      // Show success popup (non-blocking - don't await)
-      // Using void to explicitly ignore the promise
-      void Swal.fire({
+      // Show success popup and then redirect
+      await Swal.fire({
         title: 'Success!',
         text: 'Lead created successfully',
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
       });
+
+      // Redirect to leads page after success message
+      navigate('/leads?status=all');
 
       // Send notification and create timeline event asynchronously in background (non-blocking)
       if (insertedLead && me) {
@@ -856,7 +877,7 @@ const LeadForm: React.FC = () => {
                 eventType: 'assignment',
                 eventSubtype: insertedLead.assigned_to ? 'lead_assigned' : undefined,
                 title: insertedLead.assigned_to ? 'Lead Created & Assigned' : 'Lead Created',
-                description: `New lead "${leadName}" was created${assignmentNote}${insertedLead.company ? ` from ${insertedLead.company}` : ''}${insertedLead.lead_source ? ` via ${insertedLead.lead_source}` : ''}`,
+                description: `New lead "${leadName}" was created${assignmentNote}${insertedLead.lead_source ? ` via ${insertedLead.lead_source}` : ''}`,
                 metadata: {
                   created_by: me.name,
                   assigned_to: insertedLead.assigned_to || null,
@@ -1057,7 +1078,7 @@ const LeadForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Phone<span className="text-error"> *</span></label>
+                <label className="block text-sm font-medium text-neutral-700">Mobile<span className="text-error"> *</span></label>
                 <div className="mt-1 flex rounded-lg shadow-sm">
                   <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
                     +91
@@ -1084,7 +1105,7 @@ const LeadForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Mobile</label>
+                <label className="block text-sm font-medium text-neutral-700">Alternate Number</label>
                 <div className="mt-1 flex rounded-lg shadow-sm">
                   <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
                     +91
@@ -1146,14 +1167,20 @@ const LeadForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Skype ID</label>
-                <input
-                  type="text"
-                  value={form.skypeId}
-                  onChange={(e) => updateField('skypeId', e.target.value)}
-                  placeholder="e.g., live:username"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                />
+                <label className="block text-sm font-medium text-neutral-700">WhatsApp Number</label>
+                <div className="mt-1 flex rounded-lg shadow-sm">
+                  <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    value={form.skypeId.startsWith('+91') ? form.skypeId.substring(3) : form.skypeId.replace(/\D/g, '')}
+                    onChange={handleWhatsAppChange}
+                    maxLength={10}
+                    placeholder="9876543210"
+                    className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  />
+                </div>
               </div>
 
               <div>
@@ -1231,11 +1258,11 @@ const LeadForm: React.FC = () => {
               </div>
             </div>
 
-            {/* Business Information Section */}
+            {/* Lead Information Section */}
             <div className="my-6 border-t border-neutral-200"></div>
             <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-briefcase text-primary mr-2"></i>
-              Business Information
+              Lead Information
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
               <div>
