@@ -26,6 +26,7 @@ export class TataTeleService {
         .select('*')
         .eq('organization_id', organizationId)
         .eq('is_active', true)
+        .eq('calling_platform', 'tata_tele')
         .single();
 
       if (error) {

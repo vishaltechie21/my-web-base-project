@@ -32,7 +32,8 @@ export default function CallingPlatforms() {
         .from('organization_tata_tele_config')
         .select('*')
         .eq('organization_id', user?.id)
-        .single();
+        .eq('calling_platform', 'tata_tele')
+        .maybeSingle();
 
       if (error && error.code !== 'PGRST116') {
         throw error;

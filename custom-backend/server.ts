@@ -1,6 +1,14 @@
 import dotenv from "dotenv";
 dotenv.config({ path: '../.env' }); 
 
+// Temporary check for CallerDesk environment variables
+console.log("🔍 CallerDesk Environment Variables Check:");
+console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
+console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
+console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
+console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
+console.log("Env mode:", process.env.NODE_ENV || "development");
+
 import express from 'express';
 import cors from 'cors';
 import http from 'http';
@@ -20,6 +28,7 @@ import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js'
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
+import callerdeskRoutes from './src/routes/callerdesk.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
@@ -111,6 +120,7 @@ app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/users', userRoutes);
 app.use('/', tataTeleRoutes);
+app.use('/', callerdeskRoutes);
 
 // Meta Configuration Routes
 app.post('/api/meta/set-organization', async (req, res) => {

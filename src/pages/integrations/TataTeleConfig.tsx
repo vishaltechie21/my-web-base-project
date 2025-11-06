@@ -46,7 +46,8 @@ export default function TataTeleConfig() {
         .from('organization_tata_tele_config')
         .select('*')
         .eq('organization_id', user?.id)
-        .single();
+        .eq('calling_platform', 'tata_tele')
+        .maybeSingle();
 
       if (error && error.code !== 'PGRST116') {
         throw error;
@@ -85,6 +86,7 @@ export default function TataTeleConfig() {
 
       const configData = {
         organization_id: user?.id,
+        calling_platform: 'tata_tele',
         smartflo_api_key: formData.smartflo_api_key,
         smartflo_api_secret: formData.smartflo_api_secret,
         smartflo_account_id: formData.smartflo_account_id,
@@ -94,15 +96,16 @@ export default function TataTeleConfig() {
       };
 
       if (config) {
-        // Update existing config
+        // Update existing config (ensure we only update Tata Tele configs)
         const { error } = await supabase
           .from('organization_tata_tele_config')
           .update(configData)
-          .eq('id', config.id);
+          .eq('id', config.id)
+          .eq('calling_platform', 'tata_tele');
 
         if (error) throw error;
       } else {
-        // Create new config
+        // Create new config (calling_platform is already set in configData)
         const { error } = await supabase
           .from('organization_tata_tele_config')
           .insert(configData);
