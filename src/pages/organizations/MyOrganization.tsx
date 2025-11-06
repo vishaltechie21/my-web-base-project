@@ -266,48 +266,68 @@ export default function MyOrganization() {
     if (!selectedAgent) return
 
     try {
-      console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
+      // Find the lead in the current list for immediate UI update
+      const leadToAssign = leads.find(lead => lead.id === leadId)
       
-      // STEP 1: Get the lead details and check for duplicate assignment
-      const { data: leadData, error: leadError } = await supabase
-        .from('leads')
-        .select('*')
-        .eq('id', leadId)
-        .single()
-
-      if (leadError) throw leadError
-
-      // Check for duplicate assignment
-      if (leadData.assigned_to === selectedAgent.id) {
-        // Close modal first
-        setShowLeadAssignmentModal(false)
-        setSelectedAgent(null)
-        
-        // Then show the warning
-        await Swal.fire({
-          title: 'Already Assigned',
-          text: `This lead is already assigned to ${selectedAgent.name}`,
-          icon: 'info',
-          confirmButtonText: 'OK'
-        })
-        
-        return
-      }
-
-      const { error } = await supabase
+      // Optimize: Update the database immediately without fetching first
+      const { data: updatedLead, error } = await supabase
         .from('leads')
         .update({ assigned_to: selectedAgent.id })
         .eq('id', leadId)
+        .select('id, assigned_to, full_name, first_name, last_name')
+        .single()
 
-      console.log('Assignment result:', error)
+      if (error) {
+        // Check if it's a duplicate assignment error
+        if (error.code === '23505' || error.message.includes('duplicate')) {
+          setShowLeadAssignmentModal(false)
+          setSelectedAgent(null)
+          await Swal.fire({
+            title: 'Already Assigned',
+            text: `This lead is already assigned to ${selectedAgent.name}`,
+            icon: 'info',
+            confirmButtonText: 'OK'
+          })
+          return
+        }
+        throw error
+      }
 
-      if (error) throw error
+      // Immediately update UI for better UX (optimistic update)
+      // Remove the assigned lead from the list
+      setLeads(prevLeads => prevLeads.filter(lead => lead.id !== leadId))
+      
+      // Update the lead count for this agent
+      setAgentLeadCounts(prev => ({
+        ...prev,
+        [selectedAgent.id]: (prev[selectedAgent.id] || 0) + 1
+      }))
 
-      // Send notification for lead assignment
-      if (leadData && profile) {
-        const leadName = leadData.full_name || `${leadData.first_name || ''} ${leadData.last_name || ''}`.trim() || 'Unknown Lead'
+      // Close modal immediately for better UX (before showing success)
+      setShowLeadAssignmentModal(false)
+      setSelectedAgent(null)
+
+      // Show success message (don't wait for notifications)
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Lead has been assigned successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK',
+        timer: 2000,
+        timerProgressBar: true
+      })
+
+      // Send notifications asynchronously (non-blocking) after UI update
+      if (updatedLead && profile) {
+        const leadName = leadToAssign?.full_name || 
+                        leadToAssign?.first_name || 
+                        leadToAssign?.last_name || 
+                        updatedLead.full_name || 
+                        `${updatedLead.first_name || ''} ${updatedLead.last_name || ''}`.trim() || 
+                        'Unknown Lead'
         
-        await sendLeadAssignmentNotifications({
+        // Fire and forget - don't await to avoid blocking
+        sendLeadAssignmentNotifications({
           leadId: leadId,
           leadName: leadName,
           assignedToUserId: selectedAgent.id,
@@ -316,25 +336,11 @@ export default function MyOrganization() {
           assignedByUserId: profile.id,
           assignedByUserName: profile.name,
           organizationId: organization?.id
+        }).catch(err => {
+          // Log error but don't show to user since assignment already succeeded
+          console.error('Failed to send notification (assignment succeeded):', err)
         })
       }
-
-      // Update the lead count for this agent
-      setAgentLeadCounts(prev => ({
-        ...prev,
-        [selectedAgent.id]: (prev[selectedAgent.id] || 0) + 1
-      }))
-
-      await Swal.fire({
-        title: 'Success!',
-        text: 'Lead has been assigned successfully.',
-        icon: 'success',
-        confirmButtonText: 'OK'
-      })
-
-      setShowLeadAssignmentModal(false)
-      setSelectedAgent(null)
-      setLeads([])
     } catch (err) {
       console.error('Error assigning lead:', err)
       await Swal.fire({
