@@ -214,9 +214,28 @@ export class TaskService {
   static async updateTask(
     taskId: string,
     updates: Partial<TaskMetadata>,
-    description?: string
+    description?: string,
+    currentUserId?: string
   ): Promise<boolean> {
     try {
+      // Check permissions if currentUserId is provided
+      if (currentUserId) {
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('role')
+          .eq('id', currentUserId)
+          .single()
+
+        if (userError || !userData) {
+          throw new Error('Failed to verify user permissions')
+        }
+
+        // Check if user is organization - organizations cannot update/close tasks
+        if (userData.role === 'organization') {
+          throw new Error('Organization users do not have permission to update or close tasks')
+        }
+      }
+
       // Get current task data
       const { data: currentTask, error: fetchError } = await supabase
         .from('timeline_events')
