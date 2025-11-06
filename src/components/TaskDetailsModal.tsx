@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { TaskService } from '../services/taskService'
+import { useProfile } from '../hooks/useProfile'
 import type { TaskWithDetails, TaskStatus, TaskPriority, TaskMetadata } from '../types/timeline'
 
 interface TaskDetailsModalProps {
@@ -19,6 +20,7 @@ export default function TaskDetailsModal({
   asPage = false,
   showBackButton = true
 }: TaskDetailsModalProps) {
+  const { data: profile } = useProfile()
   const [isEditing, setIsEditing] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formData, setFormData] = useState({
@@ -26,6 +28,9 @@ export default function TaskDetailsModal({
     task_status: 'open' as TaskStatus,
     task_priority: 'normal' as TaskPriority
   })
+
+  // Check if user can edit (not organization)
+  const canEditTask = profile?.role !== 'organization'
 
   // Initialize form data when task changes
   useEffect(() => {
@@ -74,6 +79,12 @@ export default function TaskDetailsModal({
   const handleSave = async () => {
     if (!task) return
 
+    // Prevent organization users from updating tasks
+    if (profile?.role === 'organization') {
+      alert('Organization users do not have permission to update tasks')
+      return
+    }
+
     setIsSubmitting(true)
 
     try {
@@ -93,7 +104,8 @@ export default function TaskDetailsModal({
       await TaskService.updateTask(
         task.id,
         updates,
-        descriptionChanged ? formData.description : undefined
+        descriptionChanged ? formData.description : undefined,
+        profile?.id
       )
 
       onTaskUpdated()
@@ -232,7 +244,7 @@ export default function TaskDetailsModal({
             </div>
 
             <div className="flex items-center gap-2">
-              {!isEditing && (
+              {!isEditing && canEditTask && (
                 <button
                   onClick={() => setIsEditing(true)}
                   className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors flex items-center gap-2"
@@ -248,7 +260,7 @@ export default function TaskDetailsModal({
         {/* Edit button in top right when header is hidden */}
         {!showBackButton && (
           <div className="flex items-center justify-end p-6 border-b border-neutral-200">
-            {!isEditing && (
+            {!isEditing && canEditTask && (
               <button
                 onClick={() => setIsEditing(true)}
                 className="px-4 py-2 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors flex items-center gap-2"
@@ -268,7 +280,7 @@ export default function TaskDetailsModal({
               <label className="block text-sm font-semibold text-neutral-700 mb-3">
                 Status
               </label>
-              {isEditing ? (
+              {isEditing && canEditTask ? (
                 <select
                   value={formData.task_status}
                   onChange={(e) => handleInputChange('task_status', e.target.value)}
@@ -290,7 +302,7 @@ export default function TaskDetailsModal({
               <label className="block text-sm font-semibold text-neutral-700 mb-3">
                 Priority
               </label>
-              {isEditing ? (
+              {isEditing && canEditTask ? (
                 <select
                   value={formData.task_priority}
                   onChange={(e) => handleInputChange('task_priority', e.target.value)}
@@ -359,7 +371,7 @@ export default function TaskDetailsModal({
             <label className="block text-sm font-semibold text-neutral-700 mb-3">
               Description
             </label>
-            {isEditing ? (
+            {isEditing && canEditTask ? (
               <textarea
                 value={formData.description}
                 onChange={(e) => handleInputChange('description', e.target.value)}
@@ -504,7 +516,7 @@ export default function TaskDetailsModal({
             </div>
 
             <div className="flex items-center gap-2">
-              {!isEditing && (
+              {!isEditing && canEditTask && (
                 <button
                   onClick={() => setIsEditing(true)}
                   className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors flex items-center gap-2"
@@ -524,7 +536,7 @@ export default function TaskDetailsModal({
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
                   Status
                 </label>
-                {isEditing ? (
+                {isEditing && canEditTask ? (
                   <select
                     value={formData.task_status}
                     onChange={(e) => handleInputChange('task_status', e.target.value)}
@@ -546,7 +558,7 @@ export default function TaskDetailsModal({
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
                   Priority
                 </label>
-                {isEditing ? (
+                {isEditing && canEditTask ? (
                   <select
                     value={formData.task_priority}
                     onChange={(e) => handleInputChange('task_priority', e.target.value)}
@@ -615,7 +627,7 @@ export default function TaskDetailsModal({
               <label className="block text-sm font-semibold text-neutral-700 mb-3">
                 Description
               </label>
-              {isEditing ? (
+              {isEditing && canEditTask ? (
                 <textarea
                   value={formData.description}
                   onChange={(e) => handleInputChange('description', e.target.value)}
