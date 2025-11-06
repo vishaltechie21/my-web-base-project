@@ -21,6 +21,7 @@ export class TaskService {
         meeting_date: taskData.meeting_date,
         meeting_time: taskData.meeting_time,
         due_date: taskData.due_date,
+        due_time: taskData.due_time,
         assigned_to: taskData.assigned_to
       }
 
