@@ -25,6 +25,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
   const [showTooltip, setShowTooltip] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 });
+  const [messagePosition, setMessagePosition] = useState({ top: 0, left: 0 });
   
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -57,6 +58,35 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       });
     }
   }, [showTooltip]);
+
+  // Update error/success message position
+  useEffect(() => {
+    const updateMessagePosition = () => {
+      if ((error || success) && buttonRef.current) {
+        const rect = buttonRef.current.getBoundingClientRect();
+        // Position above the button to avoid clipping
+        setMessagePosition({
+          top: rect.top + window.scrollY - 8,
+          left: rect.left + window.scrollX + rect.width / 2
+        });
+      }
+    };
+
+    // Use requestAnimationFrame to ensure DOM is ready
+    if (error || success) {
+      const timeoutId = setTimeout(() => {
+        updateMessagePosition();
+      }, 0);
+
+      window.addEventListener('scroll', updateMessagePosition, true);
+      window.addEventListener('resize', updateMessagePosition);
+      return () => {
+        clearTimeout(timeoutId);
+        window.removeEventListener('scroll', updateMessagePosition, true);
+        window.removeEventListener('resize', updateMessagePosition);
+      };
+    }
+  }, [error, success]);
 
   // Close menu when clicking outside
   useEffect(() => {
@@ -382,23 +412,20 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           agentId: assignedAgent.agent_id
         });
       } else {
-        // Get available agents for CallerDesk
-        const availableAgents = await callerdeskAPI.getAvailableAgents(orgToken);
-        const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
-
-        if (!assignedAgent) {
-          setError('The assigned agent is not available. Please try again later or assign a different agent.');
-          return;
-        }
-
+        // For CallerDesk, we'll try to initiate the call directly
+        // The backend will validate if the agent exists and is available
+        // This allows for more flexible agent availability checking
+        console.log('📞 [ClickToCall] Initiating CallerDesk call with agent:', assignedAgentId);
+        
         result = await callerdeskAPI.initiateCall({
           organizationToken: orgToken,
           leadId,
           phoneNumber,
-          agentId: assignedAgent.agent_id
+          agentId: assignedAgentId
         });
       }
 
+      // Handle result
       if (result.success) {
         setSuccess(`Call initiated successfully via ${platform === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'}! Call ID: ${result.callId}`);
 
@@ -417,7 +444,17 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
 
         setTimeout(() => setSuccess(null), 5000);
       } else {
-        setError(result.message || 'Failed to initiate call');
+        // Show the backend error message if available
+        const errorMessage = result.message || result.error || 'Failed to initiate call';
+        setError(errorMessage);
+        
+        // Log detailed error for debugging
+        console.error('❌ [ClickToCall] Call initiation failed:', {
+          platform,
+          error: result.error,
+          message: result.message,
+          result
+        });
       }
     } catch (err) {
       console.error('Error initiating call:', err);
@@ -448,25 +485,37 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           )}
         </button>
 
-        {/* Error/Success messages */}
-        {(error || success) && (
-          <div className="absolute top-12 left-1/2 transform -translate-x-1/2 z-[99999] min-w-[200px]">
-            {error && (
-              <div className="text-xs text-error bg-error-light p-2 rounded shadow-lg">
-                <i className="fas fa-exclamation-triangle mr-1"></i>
-                {error}
-              </div>
-            )}
-
-            {success && (
-              <div className="text-xs text-success bg-success-light p-2 rounded shadow-lg">
-                <i className="fas fa-check-circle mr-1"></i>
-                {success}
-              </div>
-            )}
-          </div>
-        )}
       </div>
+
+      {/* Error/Success messages - Using Portal */}
+      {(error || success) && typeof window !== 'undefined' && createPortal(
+        <div
+          className="fixed z-[99999] min-w-[200px] max-w-[300px] pointer-events-none"
+          style={{
+            top: `${messagePosition.top}px`,
+            left: `${messagePosition.left}px`,
+            transform: 'translate(-50%, -100%)',
+            marginTop: '-8px',
+          }}
+        >
+          {error && (
+            <div className="text-xs text-error bg-error-light p-2 rounded shadow-lg border border-error/20">
+              <i className="fas fa-exclamation-triangle mr-1"></i>
+              {error}
+              <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-error-light"></div>
+            </div>
+          )}
+
+          {success && (
+            <div className="text-xs text-success bg-success-light p-2 rounded shadow-lg border border-success/20">
+              <i className="fas fa-check-circle mr-1"></i>
+              {success}
+              <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-success-light"></div>
+            </div>
+          )}
+        </div>,
+        document.body
+      )}
 
       {/* Platform Selection Menu - Using Portal */}
       {showMenu && createPortal(

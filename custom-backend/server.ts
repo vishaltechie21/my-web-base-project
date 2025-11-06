@@ -29,6 +29,8 @@ import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
 import callerdeskRoutes from './src/routes/callerdesk.js';
+import { CallerDeskService } from './src/services/callerdeskService.js';
+import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
@@ -55,7 +57,21 @@ let errorCount = 0;
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+
+// Debug middleware for CallerDesk webhook (only log for specific route)
+app.use('/callerdesk/webhook', (req, res, next) => {
+  console.log('🔍 [Server] CallerDesk webhook request received');
+  console.log('🔍 [Server] Method:', req.method);
+  console.log('🔍 [Server] URL:', req.url);
+  console.log('🔍 [Server] Content-Type:', req.headers['content-type']);
+  next();
+});
+
+// JSON body parser - MUST be before routes to parse CallerDesk webhook payloads
+// This enables Express to automatically parse JSON payloads from POST requests
+app.use(express.json({
+  limit: '10mb' // Set reasonable limit for webhook payloads
+}));
 app.use(express.urlencoded({ extended: true })); 
 
 
@@ -100,6 +116,91 @@ app.get('/webhook', (req, res) => {
 
 app.post('/webhook', (req, res) => {
   FacebookLeadAdsWebhook.handleWebhook(req, res);
+});
+
+// CallerDesk Tokenized Webhook Route
+// POST /callerdesk/webhook/:token
+// Secure webhook endpoint that validates token before processing
+// Webhook URL: https://rushclick-crm-cymc.onrender.com/callerdesk/webhook/249785e1feb2e24ce12d58d46cb63a608dda
+app.post('/callerdesk/webhook/:token', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const expectedToken = '249785e1feb2e24ce12d58d46cb63a608dda';
+
+    // Enhanced logging for debugging
+    console.log('\n📞 ========== CALLERDESK WEBHOOK RECEIVED ==========');
+    console.log('📅 Timestamp:', new Date().toISOString());
+    console.log('🔑 Token:', token);
+    console.log('📦 Request Method:', req.method);
+    console.log('🌐 Request URL:', req.url);
+    console.log('📋 Content-Type:', req.headers['content-type']);
+    console.log('📊 Request Body Type:', typeof req.body);
+    console.log('📊 Request Body:', JSON.stringify(req.body, null, 2));
+
+    // ✅ Token validation for security
+    if (token !== expectedToken) {
+      console.warn('🚫 [Server] Invalid webhook token:', token);
+      return res.status(403).send('Forbidden: Invalid webhook token');
+    }
+
+    console.log('✅ [Server] Token validated successfully');
+
+    // Log the entire request body as formatted JSON
+    console.log('📨 [Server] Payload:', JSON.stringify(req.body, null, 2));
+
+    // Validate that we have a body (should be parsed by express.json() middleware)
+    // Allow empty body or object
+    if (req.body === undefined || req.body === null) {
+      console.warn('⚠️ [Server] Request body is undefined or null');
+      // Some webhooks might send empty bodies, so we'll allow it but log it
+      req.body = {};
+    }
+
+    if (typeof req.body !== 'object' || Array.isArray(req.body)) {
+      console.error('❌ [Server] Invalid request body type:', typeof req.body);
+      return res.status(400).send('Bad Request: Invalid JSON payload');
+    }
+
+    // Find organization by integration key (token) to get the actual organization ID
+    const { data: config, error: configError } = await supabase
+      .from('organization_tata_tele_config')
+      .select('organization_id')
+      .eq('integration_key', token)
+      .eq('is_active', true)
+      .eq('calling_platform', 'callerdesk')
+      .maybeSingle();
+
+    if (configError) {
+      console.error('❌ [Server] Error finding organization config:', configError);
+      return res.status(500).send('Error processing webhook: Failed to find organization');
+    }
+
+    // Use the organization ID from config
+    const organizationId = config?.organization_id || null;
+
+    if (!organizationId) {
+      console.error('❌ [Server] No active CallerDesk configuration found for integration key');
+      return res.status(404).send('Error processing webhook: Organization configuration not found');
+    }
+
+    console.log('🏢 [Server] Processing webhook for organization ID:', organizationId);
+
+    // Process with CallerDeskService
+    await CallerDeskService.processWebhook(req.body, organizationId);
+
+    console.log('✅ [Server] Webhook processed successfully');
+    console.log('==========================================\n');
+    return res.status(200).send('Webhook received successfully');
+
+  } catch (error) {
+    console.error('❌ [Server] Error processing webhook:', error);
+    console.error('❌ [Server] Error details:', {
+      message: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    console.log('==========================================\n');
+    return res.status(500).send('Error processing webhook');
+  }
 });
 
 // Routes
@@ -549,13 +650,28 @@ app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
   }
 });
 
-
+// Global error handler for JSON parsing and other errors (must be after all routes)
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  // Handle JSON parsing errors
+  if (err instanceof SyntaxError && 'body' in err) {
+    console.error('❌ [Server] JSON parsing error:', err.message);
+    console.error('❌ [Server] Request URL:', req.url);
+    console.error('❌ [Server] Content-Type:', req.headers['content-type']);
+    return res.status(400).send('Bad Request: Invalid JSON payload');
+  }
+  
+  // Handle other errors
+  console.error('❌ [Server] Unhandled error:', err);
+  res.status(500).send('Internal server error');
+});
 
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
-  console.log(`RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
-  console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
-  console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  console.log(`🚀 RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
+  console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  console.log(`📞 CallerDesk Webhook: http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/249785e1feb2e24ce12d58d46cb63a608dda`);
+  console.log(`🌐 Production Webhook URL: https://rushclick-crm-cymc.onrender.com/callerdesk/webhook/249785e1feb2e24ce12d58d46cb63a608dda`);
   
   // Start keep-alive service for Render free tier (with delay to avoid 502 errors)
   if (process.env.NODE_ENV === 'production') {

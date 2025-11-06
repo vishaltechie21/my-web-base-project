@@ -346,11 +346,44 @@ export class CallerDeskService {
         };
       }
 
-      if (!agentData.is_available_for_calls || agentData.current_call_id) {
+      // Check if agent has a current call that might be stale
+      if (agentData.current_call_id) {
+        // Check if the call is actually still active
+        const { data: callLog } = await supabase
+          .from('call_logs')
+          .select('call_status, call_end_time, created_at')
+          .eq('smartflo_call_id', agentData.current_call_id)
+          .eq('calling_platform', 'callerdesk')
+          .single();
+
+        const isStale = !callLog || 
+          (callLog.call_status && ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status)) ||
+          callLog.call_end_time ||
+          (callLog.created_at && (Date.now() - new Date(callLog.created_at).getTime() > 5 * 60 * 1000));
+
+        if (isStale) {
+          // Clear stale current_call_id
+          console.log(`🧹 [CallerDeskService] Clearing stale current_call_id for agent ${agentData.id}`);
+          await supabase
+            .from('users')
+            .update({ current_call_id: null })
+            .eq('id', agentData.id);
+          agentData.current_call_id = null;
+        } else {
+          return {
+            success: false,
+            callId: '',
+            message: `Agent is currently on another call. Please wait for the call to end or assign a different agent.`,
+            error: 'AGENT_BUSY'
+          };
+        }
+      }
+
+      if (!agentData.is_available_for_calls) {
         return {
           success: false,
           callId: '',
-          message: 'Agent is not available for calls',
+          message: 'Agent is not marked as available for calls. Please update the agent\'s availability status or assign a different agent.',
           error: 'AGENT_NOT_AVAILABLE'
         };
       }
