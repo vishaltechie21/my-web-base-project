@@ -1100,9 +1100,8 @@ export default function Leads() {
               </div>
             )}
 
-            {/* Stats Cards - Show for all roles except administrators */}
-            {profile?.role !== 'administrator' && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+            {/* Stats Cards - Show for all roles including administrators */}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
                 <div 
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1117,7 +1116,7 @@ export default function Leads() {
                     </div>
                     <div>
                       <p className="text-xs font-medium text-neutral-600">
-                        {profile?.role === 'organization' ? 'Total Leads' :
+                        {profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
                           profile?.role === 'manager' ? 'Agent Leads' :
                             'My Leads'}
                       </p>
@@ -1200,7 +1199,6 @@ export default function Leads() {
                   </div>
                 </div>
               </div>
-            )}
 
             {/* Bulk Action Bar */}
             {selectedLeads.size > 0 && (
