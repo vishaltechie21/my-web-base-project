@@ -535,12 +535,17 @@ const LeadForm: React.FC = () => {
   const validate = (): boolean => {
     const newErrors: FormErrors = {};
 
+<<<<<<< HEAD
     if (!form.company.trim()) {
       newErrors.company = 'Company is required';
     }
 
     if (!form.firstName.trim()) {
       newErrors.firstName = 'First name is required';
+=======
+    if (!form.lastName.trim()) {
+      newErrors.lastName = 'Last name is required';
+>>>>>>> aa2d3093a6d410d6fe0e69d11eb54422f55ac641
     }
 
     // Require Lead Source to be selected
@@ -708,9 +713,15 @@ const LeadForm: React.FC = () => {
         id: form.id || `zcrm_${Date.now()}`,
         title: form.title || null,
         first_name: form.firstName || null,
+<<<<<<< HEAD
         last_name: form.lastName || null,
         full_name: form.fullName || (form.lastName ? `${form.firstName} ${form.lastName}`.trim() : form.firstName.trim()) || null,
         company: form.company,
+=======
+        last_name: form.lastName,
+        full_name: form.fullName || `${form.firstName} ${form.lastName}`.trim(),
+        company: form.company || null,
+>>>>>>> aa2d3093a6d410d6fe0e69d11eb54422f55ac641
         street: form.street || null,
         city: form.city || null,
         state: form.state || null,
@@ -913,7 +924,7 @@ const LeadForm: React.FC = () => {
 
                 <div>
                   <label htmlFor="company" className="block text-sm font-medium text-neutral-700">
-                    Company<span className="text-error" aria-label="required"> *</span>
+                    Company
                   </label>
                   <input
                     id="company"
@@ -924,7 +935,6 @@ const LeadForm: React.FC = () => {
                     className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.company ? 'border-error focus:ring-error/20' : ''}`}
                     aria-invalid={!!errors.company}
                     aria-describedby={errors.company ? 'company-error' : undefined}
-                    required
                   />
                   {errors.company && (
                     <p id="company-error" className="text-xs text-error mt-1" role="alert">

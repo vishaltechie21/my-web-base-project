@@ -137,6 +137,7 @@ export interface TaskMetadata {
   meeting_date?: string // ISO string for meeting tasks
   meeting_time?: string // Time in HH:MM format
   due_date?: string // ISO string
+  due_time?: string // Time in HH:MM format
   assigned_to?: string // User ID
   completed_at?: string // ISO string when task is closed
 }
@@ -150,6 +151,7 @@ export interface CreateTaskData {
   meeting_date?: string
   meeting_time?: string
   due_date?: string
+  due_time?: string
   assigned_to?: string
   agent_id: string
   organization_id: string
