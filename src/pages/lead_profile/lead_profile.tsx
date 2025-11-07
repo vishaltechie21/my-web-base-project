@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
@@ -118,10 +118,13 @@ export default function LeadProfile() {
     const [error, setError] = useState<string | null>(null)
     const [isEditing, setIsEditing] = useState(false)
     const [formData, setFormData] = useState<Partial<LeadRow>>({})
+    const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>({})
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     // State for individually editing fields
     const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
     const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
+    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
+    const activeEditingFieldRef = useRef<keyof LeadRow | null>(null)
     const [showCallModal, setShowCallModal] = useState(false)
 
     // Task-related state
@@ -309,6 +312,36 @@ export default function LeadProfile() {
         })
     }
 
+    // Check if there are unsaved changes
+    const hasUnsavedChanges = useCallback(() => {
+        if (!isEditing || !lead) return false
+        
+        // Compare formData with originalFormData
+        const keysToCheck: (keyof LeadRow)[] = [
+            'salutation', 'first_name', 'last_name', 'full_name', 'company',
+            'email', 'secondary_email', 'mobile', 'date_of_birth', 'fax',
+            'website', 'web_page', 'street', 'city', 'state', 'postal_code',
+            'country', 'twitter', 'skype_id', 'email_opt_out', 'priority',
+            'currency', 'private', 'description', 'title', 'industry',
+            'status', 'date', 'time', 'project_interested', 'number_of_visitor', 'message'
+        ]
+        
+        for (const key of keysToCheck) {
+            const currentValue = formData[key]
+            const originalValue = originalFormData[key]
+            
+            // Handle null/undefined comparison
+            if (currentValue !== originalValue) {
+                // Additional check for empty strings vs null/undefined
+                if (String(currentValue || '').trim() !== String(originalValue || '').trim()) {
+                    return true
+                }
+            }
+        }
+        
+        return false
+    }, [isEditing, formData, originalFormData, lead])
+
     const handleEditLead = () => {
         if (isEditing) {
             // Save changes
@@ -317,6 +350,8 @@ export default function LeadProfile() {
             // Cancel any individual field edits when entering global edit mode
             setEditingFields(new Set())
             setIndividualFieldValues({})
+            // Save original form data for comparison
+            setOriginalFormData({ ...formData })
             // Enter edit mode
             setIsEditing(true)
             // Ensure Timeline is disabled while editing
@@ -327,10 +362,441 @@ export default function LeadProfile() {
     const handleCancelEdit = () => {
         setIsEditing(false)
         setFormData(lead || {})
+        setOriginalFormData({})
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())
         setIndividualFieldValues({})
     }
+
+
+    // Track if there are unsaved changes (memoized)
+    const unsavedChanges = hasUnsavedChanges()
+    const navigateRef = useRef(navigate)
+    const handleIndividualFieldSaveRef = useRef<((fieldName: keyof LeadRow) => Promise<void>) | null>(null)
+    const handleCancelIndividualEditRef = useRef<((fieldName: keyof LeadRow) => void) | null>(null)
+    const handleSaveLeadRef = useRef<(() => Promise<void>) | null>(null)
+    const handleCancelEditRef = useRef<(() => void) | null>(null)
+    const bypassInterceptorRef = useRef(false)
+
+    // Update navigate ref when navigate changes
+    useEffect(() => {
+        navigateRef.current = navigate
+    }, [navigate])
+
+    // Handle browser navigation (refresh, close tab, etc.)
+    useEffect(() => {
+        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+            if (isEditing && unsavedChanges) {
+                e.preventDefault()
+                e.returnValue = '' // Required for Chrome
+                return '' // Required for some browsers
+            }
+        }
+
+        window.addEventListener('beforeunload', handleBeforeUnload)
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload)
+        }
+    }, [isEditing, unsavedChanges])
+
+    // Check if current editing field has unsaved changes
+    const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof LeadRow): boolean => {
+        if (!lead || !editingFields.has(fieldName)) return false
+        
+        const currentValue = individualFieldValues[fieldName]?.trim() || ''
+        const originalValue = originalFieldValues[fieldName]?.trim() || ''
+        
+        // Compare values (handle null/undefined)
+        return String(currentValue) !== String(originalValue)
+    }, [lead, editingFields, individualFieldValues, originalFieldValues])
+
+    // Intercept navigation clicks (React Router NavLink and regular links) and top action buttons
+    useEffect(() => {
+        if (!isEditing || !unsavedChanges) return
+
+        const handleLinkClick = async (e: MouseEvent) => {
+            const target = e.target as HTMLElement
+            
+            // Check if click is on SweetAlert dialog
+            if (target.closest('.swal2-container')) {
+                return
+            }
+            
+            // Check if click is on top action buttons (WhatsApp, Email, Convert to Deal, Contacted, etc.)
+            const topActionButton = target.closest('button[data-top-action-button], select[data-top-action-button]')
+            if (topActionButton) {
+                // Store the button element for later execution
+                const buttonElement = topActionButton as HTMLElement
+                const buttonType = buttonElement.tagName
+                
+                // Prevent the default action
+                e.preventDefault()
+                e.stopPropagation()
+                e.stopImmediatePropagation()
+                
+                // Show confirmation dialog
+                try {
+                    const result = await Swal.fire({
+                        title: 'Unsaved Changes',
+                        text: 'You have unsaved changes. Do you want to save or discard them before leaving?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        showDenyButton: true,
+                        confirmButtonText: 'Save Changes',
+                        denyButtonText: 'Discard Changes',
+                        cancelButtonText: 'Cancel',
+                        confirmButtonColor: '#6366f1',
+                        denyButtonColor: '#ef4444',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        didOpen: () => {
+                            const container = document.querySelector('.swal2-container') as HTMLElement
+                            if (container) {
+                                container.style.zIndex = '10000'
+                            }
+                        }
+                    })
+                    
+                    if (result.isConfirmed) {
+                        // Save changes
+                        await handleSaveLead()
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    } else if (result.isDenied) {
+                        // Discard changes
+                        handleCancelEdit()
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    }
+                    // If cancelled, do nothing - stay in edit mode, don't trigger button action
+                } catch (error) {
+                    console.error('Error handling top action button confirmation:', error)
+                }
+                return // Exit early since we've handled the top action button
+            }
+            
+            // Find the closest anchor tag (React Router NavLink renders as <a>)
+            const link = target.closest('a[href]') as HTMLAnchorElement | null
+            
+            if (!link) return
+            
+            // Get the href
+            const href = link.getAttribute('href')
+            if (!href) return
+            
+            // Skip non-navigation links
+            if (href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('http://') || href.startsWith('https://')) {
+                // Allow external links to work normally
+                if (href.startsWith('http://') || href.startsWith('https://')) {
+                    return
+                }
+                return
+            }
+            
+            // Don't intercept if it's the current page
+            const currentPath = window.location.pathname
+            if (currentPath === href) return
+            
+            // Prevent default navigation
+            e.preventDefault()
+            e.stopPropagation()
+            e.stopImmediatePropagation()
+            
+            // Show confirmation dialog
+            try {
+                const result = await Swal.fire({
+                    title: 'Unsaved Changes',
+                    text: 'You have unsaved changes. Do you want to save or discard them before leaving?',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    showDenyButton: true,
+                    confirmButtonText: 'Save Changes',
+                    denyButtonText: 'Discard Changes',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#6366f1',
+                    denyButtonColor: '#ef4444',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        const container = document.querySelector('.swal2-container') as HTMLElement
+                        if (container) {
+                            container.style.zIndex = '10000'
+                        }
+                    }
+                })
+                
+                if (result.isConfirmed) {
+                    // Save changes using ref
+                    if (handleSaveLeadRef.current) {
+                        await handleSaveLeadRef.current()
+                    }
+                    // Small delay to ensure state is updated
+                    setTimeout(() => {
+                        navigateRef.current(href)
+                    }, 100)
+                } else if (result.isDenied) {
+                    // Discard changes using ref
+                    if (handleCancelEditRef.current) {
+                        handleCancelEditRef.current()
+                    }
+                    // Small delay to ensure state is updated
+                    setTimeout(() => {
+                        navigateRef.current(href)
+                    }, 100)
+                }
+                // If cancelled, do nothing - stay on page
+            } catch (error) {
+                console.error('Error handling navigation confirmation:', error)
+            }
+        }
+
+        // Add event listener to document to catch all link clicks
+        // Use capture phase to intercept before React Router handles it
+        document.addEventListener('click', handleLinkClick, true)
+        
+        return () => {
+            document.removeEventListener('click', handleLinkClick, true)
+        }
+    }, [isEditing, unsavedChanges])
+
+    // Intercept clicks outside individual editing fields
+    useEffect(() => {
+        // Only intercept if we have editing fields with unsaved changes
+        const editingFieldsArray = Array.from(editingFields)
+        if (editingFieldsArray.length === 0) return
+
+        // Check if any editing field has unsaved changes
+        const fieldWithChanges = editingFieldsArray.find(field => hasUnsavedIndividualFieldChanges(field))
+        if (!fieldWithChanges) return
+
+        const handleOutsideClick = async (e: MouseEvent) => {
+            // If bypass flag is set, allow all clicks (used when programmatically triggering button clicks)
+            if (bypassInterceptorRef.current) {
+                return
+            }
+            
+            const target = e.target as HTMLElement
+            
+            // Check if click is on a save or cancel button (using data attributes)
+            if (target.closest('button[data-field-save]') || target.closest('button[data-field-cancel]')) {
+                return // Allow save/cancel buttons to work
+            }
+            
+            // Check if click is within the editing field container (the div with save/cancel buttons)
+            const editingContainer = target.closest('[data-field-edit-controls]')
+            if (editingContainer) {
+                return // Allow clicks within the editing container
+            }
+            
+            // Check if click is on the input field itself (within editing container)
+            const clickedInput = target.closest('input, textarea, select')
+            if (clickedInput) {
+                const parentContainer = clickedInput.closest('[data-field-edit-container]')
+                if (parentContainer) {
+                    return // This is the editing field's input, allow it
+                }
+            }
+            
+            // Check if click is on a navigation link (let navigation blocking handle it if in global edit mode)
+            const link = target.closest('a[href]')
+            if (link && isEditing) {
+                // Let global navigation blocking handle it
+                return
+            }
+            
+            // Check if click is on SweetAlert dialog
+            if (target.closest('.swal2-container')) {
+                return
+            }
+            
+            // Check if click is on top action buttons (WhatsApp, Email, Convert to Deal, Contacted, etc.)
+            const topActionButton = target.closest('button[data-top-action-button], select[data-top-action-button]')
+            if (topActionButton) {
+                // Store the button element for later execution
+                const buttonElement = topActionButton as HTMLElement
+                const buttonType = buttonElement.tagName
+                
+                // Prevent the default action
+                e.preventDefault()
+                e.stopPropagation()
+                e.stopImmediatePropagation()
+                
+                // Show confirmation dialog
+                try {
+                    const result = await Swal.fire({
+                        title: 'Unsaved Changes',
+                        text: `You have unsaved changes in this field. Do you want to save or discard them?`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        showDenyButton: true,
+                        confirmButtonText: 'Save Changes',
+                        denyButtonText: 'Discard Changes',
+                        cancelButtonText: 'Cancel',
+                        confirmButtonColor: '#6366f1',
+                        denyButtonColor: '#ef4444',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        didOpen: () => {
+                            const container = document.querySelector('.swal2-container') as HTMLElement
+                            if (container) {
+                                container.style.zIndex = '10000'
+                            }
+                        }
+                    })
+                    
+                    if (result.isConfirmed) {
+                        // Save the field using ref
+                        if (handleIndividualFieldSaveRef.current) {
+                            await handleIndividualFieldSaveRef.current(fieldWithChanges)
+                        }
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    } else if (result.isDenied) {
+                        // Discard changes using ref
+                        if (handleCancelIndividualEditRef.current) {
+                            handleCancelIndividualEditRef.current(fieldWithChanges)
+                        }
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    }
+                    // If cancelled, do nothing - stay in edit mode, don't trigger button action
+                } catch (error) {
+                    console.error('Error handling individual field confirmation:', error)
+                }
+                return // Exit early since we've handled the top action button
+            }
+            
+            // For all other clicks, show confirmation if there are unsaved changes
+            e.preventDefault()
+            e.stopPropagation()
+            e.stopImmediatePropagation()
+            
+            // Show confirmation dialog
+            try {
+                const result = await Swal.fire({
+                    title: 'Unsaved Changes',
+                    text: `You have unsaved changes in this field. Do you want to save or discard them?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    showDenyButton: true,
+                    confirmButtonText: 'Save Changes',
+                    denyButtonText: 'Discard Changes',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#6366f1',
+                    denyButtonColor: '#ef4444',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        const container = document.querySelector('.swal2-container') as HTMLElement
+                        if (container) {
+                            container.style.zIndex = '10000'
+                        }
+                    }
+                })
+                
+                if (result.isConfirmed) {
+                    // Save the field using ref
+                    if (handleIndividualFieldSaveRef.current) {
+                        await handleIndividualFieldSaveRef.current(fieldWithChanges)
+                    }
+                } else if (result.isDenied) {
+                    // Discard changes using ref
+                    if (handleCancelIndividualEditRef.current) {
+                        handleCancelIndividualEditRef.current(fieldWithChanges)
+                    }
+                }
+                // If cancelled, do nothing - stay in edit mode
+            } catch (error) {
+                console.error('Error handling individual field confirmation:', error)
+            }
+        }
+
+        // Add event listener with a small delay to avoid immediate triggering
+        const timeoutId = setTimeout(() => {
+            document.addEventListener('click', handleOutsideClick, true)
+        }, 200)
+        
+        return () => {
+            clearTimeout(timeoutId)
+            document.removeEventListener('click', handleOutsideClick, true)
+        }
+    }, [editingFields, individualFieldValues, hasUnsavedIndividualFieldChanges, isEditing])
 
     // Handle individual field edit start
     const handleStartIndividualEdit = (fieldName: keyof LeadRow) => {
@@ -354,15 +820,26 @@ export default function LeadProfile() {
             currentValue = currentValue.substring(1)
         }
 
+        const valueString = currentValue?.toString() || ''
+        
+        // Store original value for comparison
+        setOriginalFieldValues(prev => ({
+            ...prev,
+            [fieldName]: valueString
+        }))
+        
         setEditingFields(prev => new Set(prev).add(fieldName))
         setIndividualFieldValues(prev => ({
             ...prev,
-            [fieldName]: currentValue?.toString() || ''
+            [fieldName]: valueString
         }))
+        
+        // Track active editing field
+        activeEditingFieldRef.current = fieldName
     }
 
     // Handle individual field edit cancel
-    const handleCancelIndividualEdit = (fieldName: keyof LeadRow) => {
+    const handleCancelIndividualEdit = useCallback((fieldName: keyof LeadRow) => {
         setEditingFields(prev => {
             const newSet = new Set(prev)
             newSet.delete(fieldName)
@@ -373,7 +850,22 @@ export default function LeadProfile() {
             delete newValues[fieldName]
             return newValues
         })
-    }
+        setOriginalFieldValues(prev => {
+            const newValues = { ...prev }
+            delete newValues[fieldName]
+            return newValues
+        })
+        
+        // Clear active editing field
+        if (activeEditingFieldRef.current === fieldName) {
+            activeEditingFieldRef.current = null
+        }
+    }, [])
+
+    // Update function refs when they're defined
+    useEffect(() => {
+        handleCancelIndividualEditRef.current = handleCancelIndividualEdit
+    }, [handleCancelIndividualEdit])
 
     // Helper function to count characters in text
     const countCharacters = (text: string | null | undefined): number => {
@@ -382,19 +874,19 @@ export default function LeadProfile() {
     }
 
     // Handle individual field save
-    const handleIndividualFieldSave = async (fieldName: keyof LeadRow) => {
+    const handleIndividualFieldSave = useCallback(async (fieldName: keyof LeadRow) => {
         if (!lead) return
 
         const newValue = individualFieldValues[fieldName]?.trim() || null
         const oldValue = lead[fieldName]
 
-        // Validate character count for description field (min 60 characters)
+        // Validate character count for description field (min 20 characters)
         if (fieldName === 'description' && newValue) {
             const charCount = countCharacters(newValue)
-            if (charCount < 60) {
+            if (charCount < 20) {
                 await Swal.fire({
                     title: 'Character Limit Too Short',
-                    text: `Description must contain at least 60 characters. Current character count: ${charCount}`,
+                    text: `Description must contain at least 20 characters. Current character count: ${charCount}`,
                     icon: 'warning',
                     confirmButtonText: 'OK',
                     confirmButtonColor: '#6366f1'
@@ -454,6 +946,11 @@ export default function LeadProfile() {
 
             // Exit individual edit mode
             handleCancelIndividualEdit(fieldName)
+            
+            // Clear active editing field
+            if (activeEditingFieldRef.current === fieldName) {
+                activeEditingFieldRef.current = null
+            }
 
             await Swal.fire({
                 title: 'Success!',
@@ -470,7 +967,12 @@ export default function LeadProfile() {
                 icon: 'error'
             })
         }
-    }
+    }, [lead, individualFieldValues, handleCancelIndividualEdit])
+
+    // Update function refs
+    useEffect(() => {
+        handleIndividualFieldSaveRef.current = handleIndividualFieldSave
+    }, [handleIndividualFieldSave])
 
     const handleStageChange = async (newStage: string) => {
         if (!lead) return
@@ -707,13 +1209,13 @@ export default function LeadProfile() {
     const handleSaveLead = async () => {
         if (!lead) return
 
-        // Validate character count for description field (min 60 characters)
+        // Validate character count for description field (min 20 characters)
         if (formData.description) {
             const charCount = countCharacters(formData.description)
-            if (charCount < 60) {
+            if (charCount < 20) {
                 await Swal.fire({
                     title: 'Character Limit Too Short',
-                    text: `Description must contain at least 60 characters. Current character count: ${charCount}`,
+                    text: `Description must contain at least 20 characters. Current character count: ${charCount}`,
                     icon: 'warning',
                     confirmButtonText: 'OK',
                     confirmButtonColor: '#6366f1'
@@ -772,6 +1274,8 @@ export default function LeadProfile() {
             if (data && data[0]) {
                 setLead(data[0])
                 setFormData(data[0])
+                // Reset original form data after successful save
+                setOriginalFormData(data[0])
             }
             setIsEditing(false)
 
@@ -795,6 +1299,12 @@ export default function LeadProfile() {
             })
         }
     }
+
+    // Update function refs when they're defined (runs on every render to keep refs up to date)
+    useEffect(() => {
+        handleSaveLeadRef.current = handleSaveLead
+        handleCancelEditRef.current = handleCancelEdit
+    })
 
     // Helper function to render editable field
     const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
@@ -826,7 +1336,7 @@ export default function LeadProfile() {
         // Individual edit mode - show input with save/cancel buttons in top right
         if (editingFields.has(fieldName)) {
             return (
-                <div className="relative">
+                <div className="relative" data-field-edit-container={fieldName}>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
                         type={type}
@@ -834,12 +1344,14 @@ export default function LeadProfile() {
                         onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, [fieldName]: e.target.value }))}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                         autoFocus
+                        data-field-input={fieldName}
                     />
-                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
                         <button
                             onClick={() => handleIndividualFieldSave(fieldName)}
                             className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Save"
+                            data-field-save={fieldName}
                         >
                             <i className="fas fa-check text-sm"></i>
                         </button>
@@ -847,6 +1359,7 @@ export default function LeadProfile() {
                             onClick={() => handleCancelIndividualEdit(fieldName)}
                             className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Cancel"
+                            data-field-cancel={fieldName}
                         >
                             <i className="fas fa-times text-sm"></i>
                         </button>
@@ -971,7 +1484,7 @@ export default function LeadProfile() {
                 : individualFieldValues[fieldName] || ''
 
             return (
-                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`}>
+                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`} data-field-edit-container={fieldName}>
                     <div className="flex items-center mb-2">
                         <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
                         <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
@@ -979,6 +1492,7 @@ export default function LeadProfile() {
                     <input
                         type={type}
                         value={inputValue}
+                        data-field-input={fieldName}
                         onChange={(e) => {
                             let val = e.target.value
                             // For Twitter, remove @ prefix if user types it
@@ -990,11 +1504,12 @@ export default function LeadProfile() {
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                         autoFocus
                     />
-                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
                         <button
                             onClick={() => handleIndividualFieldSave(fieldName)}
                             className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Save"
+                            data-field-save={fieldName}
                         >
                             <i className="fas fa-check text-sm"></i>
                         </button>
@@ -1002,6 +1517,7 @@ export default function LeadProfile() {
                             onClick={() => handleCancelIndividualEdit(fieldName)}
                             className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Cancel"
+                            data-field-cancel={fieldName}
                         >
                             <i className="fas fa-times text-sm"></i>
                         </button>
@@ -1131,6 +1647,7 @@ export default function LeadProfile() {
 
                         {profile?.role === 'agent' && (
                             <button
+                                data-top-action-button="call"
                                 onClick={() => {
                                     const phoneNumber = lead.phone || lead.mobile;
                                     if (phoneNumber) {
@@ -1145,6 +1662,7 @@ export default function LeadProfile() {
                             </button>
                         )}
                         <button
+                            data-top-action-button="whatsapp"
                             onClick={async () => {
                                 const phoneNumber = lead.phone || lead.mobile;
                                 if (phoneNumber) {
@@ -1163,6 +1681,7 @@ export default function LeadProfile() {
                             WhatsApp
                         </button>
                         <button
+                            data-top-action-button="email"
                             onClick={async () => {
                                 if (lead.email) {
                                     await createEmailTimelineEvent(
@@ -1181,6 +1700,7 @@ export default function LeadProfile() {
                         </button>
                         {!lead.is_deal && lead.status === 'Contacted' && (
                             <button
+                                data-top-action-button="convert"
                                 onClick={() => setShowConvertModal(true)}
                                 className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                                 <i className="fas fa-exchange-alt"></i>
@@ -1191,6 +1711,7 @@ export default function LeadProfile() {
                         {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') &&
                             !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
                                 <button
+                                    data-top-action-button="assign"
                                     onClick={() => setShowReassignModal(true)}
                                     className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
                                     <i className="fas fa-user-plus"></i>
@@ -1829,11 +2350,12 @@ export default function LeadProfile() {
                                                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                                                             autoFocus
                                                         />
-                                                        <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                                        <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls="mobile">
                                                             <button
                                                                 onClick={() => handleIndividualFieldSave('mobile')}
                                                                 className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                                                                 title="Save"
+                                                                data-field-save="mobile"
                                                             >
                                                                 <i className="fas fa-check text-sm"></i>
                                                             </button>
@@ -1841,6 +2363,7 @@ export default function LeadProfile() {
                                                                 onClick={() => handleCancelIndividualEdit('mobile')}
                                                                 className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                                                                 title="Cancel"
+                                                                data-field-cancel="mobile"
                                                             >
                                                                 <i className="fas fa-times text-sm"></i>
                                                             </button>
@@ -2037,18 +2560,18 @@ export default function LeadProfile() {
                                                 setFormData(prev => ({ ...prev, description: e.target.value }))
                                             }}
                                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
-                                            placeholder="Enter additional notes or details about the lead... (Minimum 60 characters)"
+                                            placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
                                         />
                                         <div className="mt-2 flex items-center justify-between text-sm">
                                             <span className="text-neutral-500">
-                                                Character count: <span className={`font-semibold ${countCharacters(formData.description ?? lead.description ?? '') < 60 ? 'text-error' :
+                                                Character count: <span className={`font-semibold ${countCharacters(formData.description ?? lead.description ?? '') < 20 ? 'text-error' :
                                                     'text-neutral-700'
                                                     }`}>
                                                     {countCharacters(formData.description ?? lead.description ?? '')}
                                                 </span>
                                             </span>
-                                            {countCharacters(formData.description ?? lead.description ?? '') < 60 && countCharacters(formData.description ?? lead.description ?? '') > 0 && (
-                                                <span className="text-error text-xs font-medium">Minimum 60 characters required</span>
+                                            {countCharacters(formData.description ?? lead.description ?? '') < 20 && countCharacters(formData.description ?? lead.description ?? '') > 0 && (
+                                                <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
                                             )}
                                         </div>
                                     </div>
@@ -2062,15 +2585,16 @@ export default function LeadProfile() {
                                                         setIndividualFieldValues(prev => ({ ...prev, description: e.target.value }))
                                                     }}
                                                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
-                                                    placeholder="Enter additional notes or details about the lead... (Minimum 60 characters)"
+                                                    placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
                                                     autoFocus
                                                 />
-                                                <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                                <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls="description">
                                                     <button
                                                         onClick={() => handleIndividualFieldSave('description')}
-                                                        disabled={countCharacters(individualFieldValues.description ?? lead.description ?? '') < 60}
+                                                        disabled={countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20}
                                                         className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                                                         title="Save"
+                                                        data-field-save="description"
                                                     >
                                                         <i className="fas fa-check text-sm"></i>
                                                     </button>
@@ -2078,20 +2602,21 @@ export default function LeadProfile() {
                                                         onClick={() => handleCancelIndividualEdit('description')}
                                                         className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm"
                                                         title="Cancel"
+                                                        data-field-cancel="description"
                                                     >
                                                         <i className="fas fa-times text-sm"></i>
                                                     </button>
                                                 </div>
                                                 <div className="mt-2 flex items-center justify-between text-sm">
                                                     <span className="text-neutral-500">
-                                                        Character count: <span className={`font-semibold ${countCharacters(individualFieldValues.description ?? lead.description ?? '') < 60 ? 'text-error' :
+                                                        Character count: <span className={`font-semibold ${countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20 ? 'text-error' :
                                                             'text-neutral-700'
                                                             }`}>
                                                             {countCharacters(individualFieldValues.description ?? lead.description ?? '')}
                                                         </span>
                                                     </span>
-                                                    {countCharacters(individualFieldValues.description ?? lead.description ?? '') < 60 && countCharacters(individualFieldValues.description ?? lead.description ?? '') > 0 && (
-                                                        <span className="text-error text-xs font-medium">Minimum 60 characters required</span>
+                                                    {countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20 && countCharacters(individualFieldValues.description ?? lead.description ?? '') > 0 && (
+                                                        <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
                                                     )}
                                                 </div>
                                             </div>
