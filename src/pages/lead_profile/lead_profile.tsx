@@ -2123,7 +2123,7 @@ export default function LeadProfile() {
 
                                 {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
                                 {(profile?.role === 'organization' || profile?.role === 'manager') &&
-                                 !(lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                                 !(lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) &&
                                  !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
                                     <button
                                         onClick={() => setShowReassignModal(true)}
