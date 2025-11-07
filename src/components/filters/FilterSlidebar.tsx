@@ -17,7 +17,7 @@ export interface ZohoFilterData {
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost'
+  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen'
   userRole: string
   userId: string
   organizationId?: string
@@ -48,7 +48,7 @@ export default function ZohoStyleFilterPanel({
   const sidebarRef = useRef<HTMLDivElement>(null)
 
   // Normalize entity type for filter logic (variant types use same filters as their base types)
-  const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' 
+  const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
     ? 'deals' 
     : entityType === 'activities-closed' 
     ? 'activities' 
