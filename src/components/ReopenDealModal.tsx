@@ -85,8 +85,9 @@ export default function ReopenDealModal({
             return
         }
 
-        // Validation: Description required only for agents/managers, not for organization
-        if (userRole !== 'organization' && !reopenDescription.trim()) {
+        // Validation: Description required for agents/managers, and for organization when there isn't a pending request
+        const needsDescription = userRole !== 'organization' || (userRole === 'organization' && !latestReopenRequest)
+        if (needsDescription && !reopenDescription.trim()) {
             await Swal.fire({
                 title: 'Description Required!',
                 text: 'Please provide a reason for reopening the deal.',
@@ -435,7 +436,7 @@ export default function ReopenDealModal({
                 <div className="p-6 space-y-6">
                     {/* Description/Reason Field */}
                     {userRole === 'organization' ? (
-                        // Organization view: Show read-only request details if available, otherwise no description field
+                        // Organization view: Show read-only request details if available, otherwise require description input
                         latestReopenRequest ? (
                             <div>
                                 <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -459,7 +460,24 @@ export default function ReopenDealModal({
                                     This request was submitted by {latestReopenRequest.requested_by}. You can change the stage below if needed.
                                 </p>
                             </div>
-                        ) : null // No description field for organization when there's no pending request
+                        ) : (
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                                    Reason for Reopening <span className="text-error">*</span>
+                                </label>
+                                <textarea
+                                    value={reopenDescription}
+                                    onChange={(e) => setReopenDescription(e.target.value)}
+                                    placeholder="Enter reason for reopening the deal..."
+                                    rows={4}
+                                    className="w-full px-3 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none"
+                                    required
+                                />
+                                <p className="mt-1 text-xs text-neutral-500">
+                                    Please provide a brief explanation for why this deal should be reopened.
+                                </p>
+                            </div>
+                        )
                     ) : (
                         // Agent/Manager view: Show pending request if exists, otherwise editable form
                         latestReopenRequest ? (
@@ -548,7 +566,12 @@ export default function ReopenDealModal({
                     </button>
                     <button
                         onClick={handleSubmit}
-                        disabled={isReopening || (userRole !== 'organization' && latestReopenRequest !== null) || (userRole !== 'organization' && !reopenDescription.trim()) || !reopenSelectedStage}
+                        disabled={
+                            isReopening ||
+                            (userRole !== 'organization' && latestReopenRequest !== null) ||
+                            ((userRole !== 'organization' || (userRole === 'organization' && !latestReopenRequest)) && !reopenDescription.trim()) ||
+                            !reopenSelectedStage
+                        }
                         className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                     >
                         {isReopening ? (
