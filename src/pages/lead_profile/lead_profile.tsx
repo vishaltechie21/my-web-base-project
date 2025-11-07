@@ -374,6 +374,8 @@ export default function LeadProfile() {
     const navigateRef = useRef(navigate)
     const handleIndividualFieldSaveRef = useRef<((fieldName: keyof LeadRow) => Promise<void>) | null>(null)
     const handleCancelIndividualEditRef = useRef<((fieldName: keyof LeadRow) => void) | null>(null)
+    const handleSaveLeadRef = useRef<(() => Promise<void>) | null>(null)
+    const handleCancelEditRef = useRef<(() => void) | null>(null)
     const bypassInterceptorRef = useRef(false)
 
     // Update navigate ref when navigate changes
@@ -408,13 +410,111 @@ export default function LeadProfile() {
         return String(currentValue) !== String(originalValue)
     }, [lead, editingFields, individualFieldValues, originalFieldValues])
 
-    // Intercept navigation clicks (React Router NavLink and regular links)
+    // Intercept navigation clicks (React Router NavLink and regular links) and top action buttons
     useEffect(() => {
         if (!isEditing || !unsavedChanges) return
 
         const handleLinkClick = async (e: MouseEvent) => {
+            const target = e.target as HTMLElement
+            
+            // Check if click is on SweetAlert dialog
+            if (target.closest('.swal2-container')) {
+                return
+            }
+            
+            // Check if click is on top action buttons (WhatsApp, Email, Convert to Deal, Contacted, etc.)
+            const topActionButton = target.closest('button[data-top-action-button], select[data-top-action-button]')
+            if (topActionButton) {
+                // Store the button element for later execution
+                const buttonElement = topActionButton as HTMLElement
+                const buttonType = buttonElement.tagName
+                
+                // Prevent the default action
+                e.preventDefault()
+                e.stopPropagation()
+                e.stopImmediatePropagation()
+                
+                // Show confirmation dialog
+                try {
+                    const result = await Swal.fire({
+                        title: 'Unsaved Changes',
+                        text: 'You have unsaved changes. Do you want to save or discard them before leaving?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        showDenyButton: true,
+                        confirmButtonText: 'Save Changes',
+                        denyButtonText: 'Discard Changes',
+                        cancelButtonText: 'Cancel',
+                        confirmButtonColor: '#6366f1',
+                        denyButtonColor: '#ef4444',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        didOpen: () => {
+                            const container = document.querySelector('.swal2-container') as HTMLElement
+                            if (container) {
+                                container.style.zIndex = '10000'
+                            }
+                        }
+                    })
+                    
+                    if (result.isConfirmed) {
+                        // Save changes
+                        await handleSaveLead()
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    } else if (result.isDenied) {
+                        // Discard changes
+                        handleCancelEdit()
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    }
+                    // If cancelled, do nothing - stay in edit mode, don't trigger button action
+                } catch (error) {
+                    console.error('Error handling top action button confirmation:', error)
+                }
+                return // Exit early since we've handled the top action button
+            }
+            
             // Find the closest anchor tag (React Router NavLink renders as <a>)
-            const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null
+            const link = target.closest('a[href]') as HTMLAnchorElement | null
             
             if (!link) return
             
@@ -464,15 +564,19 @@ export default function LeadProfile() {
                 })
                 
                 if (result.isConfirmed) {
-                    // Save changes
-                    await handleSaveLead()
+                    // Save changes using ref
+                    if (handleSaveLeadRef.current) {
+                        await handleSaveLeadRef.current()
+                    }
                     // Small delay to ensure state is updated
                     setTimeout(() => {
                         navigateRef.current(href)
                     }, 100)
                 } else if (result.isDenied) {
-                    // Discard changes
-                    handleCancelEdit()
+                    // Discard changes using ref
+                    if (handleCancelEditRef.current) {
+                        handleCancelEditRef.current()
+                    }
                     // Small delay to ensure state is updated
                     setTimeout(() => {
                         navigateRef.current(href)
@@ -1195,6 +1299,12 @@ export default function LeadProfile() {
             })
         }
     }
+
+    // Update function refs when they're defined (runs on every render to keep refs up to date)
+    useEffect(() => {
+        handleSaveLeadRef.current = handleSaveLead
+        handleCancelEditRef.current = handleCancelEdit
+    })
 
     // Helper function to render editable field
     const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
