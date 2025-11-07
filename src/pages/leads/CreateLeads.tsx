@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -312,6 +312,7 @@ const LeadForm: React.FC = () => {
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isBlockingActive, setIsBlockingActive] = useState(true);
   const { data: me, loading: profileLoading } = useProfile();
   const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
@@ -380,62 +381,27 @@ const LeadForm: React.FC = () => {
   }, [navigate]);
 
   /**
-   * Check if form has unsaved changes
-   */
-  const hasUnsavedChanges = useCallback((): boolean => {
-    // If form was successfully submitted, no unsaved changes
-    if (formSubmitted) {
-      return false;
-    }
-
-    // Compare current form state with default state
-    // Normalize values for comparison (trim strings, handle empty strings)
-    const normalizeValue = (value: string | boolean): string => {
-      if (typeof value === 'boolean') {
-        return value.toString();
-      }
-      return (value || '').trim();
-    };
-
-    for (const key in form) {
-      const formKey = key as keyof LeadFormState;
-      const currentValue = normalizeValue(form[formKey] as string | boolean);
-      const defaultValue = normalizeValue(defaultState[formKey] as string | boolean);
-      
-      if (currentValue !== defaultValue) {
-        return true;
-      }
-    }
-
-    return false;
-  }, [form, formSubmitted]);
-
-  // Track if there are unsaved changes (memoized)
-  const unsavedChanges = hasUnsavedChanges();
-
-  /**
    * Handle browser navigation (refresh, close tab, etc.)
    */
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (unsavedChanges) {
-        e.preventDefault();
-        e.returnValue = ''; // Required for Chrome
-        return ''; // Required for some browsers
-      }
+      if (!isBlockingActive) return;
+      e.preventDefault();
+      e.returnValue = ''; // Required for Chrome
+      return ''; // Required for some browsers
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, [unsavedChanges]);
+  }, [isBlockingActive]);
 
   /**
    * Intercept navigation clicks (React Router NavLink and regular links)
    */
   useEffect(() => {
-    if (!unsavedChanges) return;
+    if (!isBlockingActive) return;
 
     const handleLinkClick = async (e: MouseEvent) => {
       // Find the closest anchor tag (React Router NavLink renders as <a>)
@@ -470,8 +436,8 @@ const LeadForm: React.FC = () => {
       // Show confirmation dialog
       try {
         const result = await Swal.fire({
-          title: 'Unsaved Changes',
-          text: 'You have unsaved changes in the form. Do you want to save or discard them before leaving?',
+          title: 'Leave This Page?',
+          text: 'Please save the lead or cancel before leaving this page.',
           icon: 'warning',
           showCancelButton: true,
           showDenyButton: true,
@@ -513,6 +479,7 @@ const LeadForm: React.FC = () => {
           setPhoneDuplicate(null);
           setEmailDuplicate(null);
           setFormSubmitted(false);
+          setIsBlockingActive(false);
           // Small delay to ensure state is updated
           setTimeout(() => {
             navigateRef.current(href);
@@ -531,7 +498,7 @@ const LeadForm: React.FC = () => {
     return () => {
       document.removeEventListener('click', handleLinkClick, true);
     };
-  }, [unsavedChanges]);
+  }, [isBlockingActive, defaultState]);
 
   /**
    * Auto-generate full name from first name and last name
@@ -569,6 +536,10 @@ const LeadForm: React.FC = () => {
     // Reset formSubmitted flag when user makes changes (in case form was previously submitted)
     if (formSubmitted) {
       setFormSubmitted(false);
+    }
+
+    if (!isBlockingActive) {
+      setIsBlockingActive(true);
     }
     
     // Clear duplicate errors when user changes phone or email
@@ -824,6 +795,8 @@ const LeadForm: React.FC = () => {
     setErrors({});
     setPhoneDuplicate(null);
     setEmailDuplicate(null);
+    setFormSubmitted(false);
+    setIsBlockingActive(false);
   };
 
   /**
@@ -982,6 +955,7 @@ const LeadForm: React.FC = () => {
       setPhoneDuplicate(null);
       setEmailDuplicate(null);
       setFormSubmitted(true); // Mark form as submitted to prevent navigation blocking
+      setIsBlockingActive(false);
 
       // Reset submitting state immediately
       setIsSubmitting(false);
