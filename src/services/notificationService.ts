@@ -8,32 +8,70 @@ export class NotificationService {
    * This will automatically trigger push notifications
    */
   static async createNotification(request: CreateNotificationRequest): Promise<Notification> {
-    const { data, error } = await supabase
-      .from('notification')
-      .insert({
+    try {
+      // Validate required fields
+      if (!request.user_id) {
+        throw new Error('user_id is required for notification');
+      }
+      if (!request.title || !request.body) {
+        throw new Error('title and body are required for notification');
+      }
+
+      console.log('📧 NotificationService: Creating notification:', {
         user_id: request.user_id,
         title: request.title,
-        body: request.body,
         type: request.type,
-        priority: request.priority || 'normal',
-        channels: request.channels || ['in_app', 'push', 'email'],
-        send_at: request.send_at || null,
-        lead_id: request.lead_id || null,
-        organization_id: request.organization_id || null,
-        action_type: request.action_type || null,
-        metadata: request.metadata || {}
-      })
-      .select()
-      .single();
+        organization_id: request.organization_id,
+        lead_id: request.lead_id
+      });
 
-    if (error) {
-      throw new Error(`Failed to create notification: ${error.message}`);
+      const { data, error } = await supabase
+        .from('notification')
+        .insert({
+          user_id: request.user_id,
+          title: request.title,
+          body: request.body,
+          type: request.type,
+          priority: request.priority || 'normal',
+          channels: request.channels || ['in_app', 'push', 'email'],
+          send_at: request.send_at || null,
+          lead_id: request.lead_id || null,
+          organization_id: request.organization_id || null,
+          action_type: request.action_type || null,
+          metadata: request.metadata || {}
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error('❌ NotificationService: Database error:', {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code
+        });
+        throw new Error(`Failed to create notification: ${error.message}`);
+      }
+
+      if (!data) {
+        throw new Error('Notification was not created - no data returned');
+      }
+
+      console.log('✅ NotificationService: Notification created in database:', data.id);
+
+      // Automatically trigger push notification
+      try {
+        await this.triggerPushNotification(data as Notification);
+      } catch (pushError) {
+        console.error('⚠️ NotificationService: Push notification failed (but notification was saved):', pushError);
+        // Don't throw - notification is saved even if push fails
+      }
+
+      return data as Notification;
+    } catch (error) {
+      console.error('❌ NotificationService: Error in createNotification:', error);
+      throw error;
     }
-
-    // Automatically trigger push notification
-    await this.triggerPushNotification(data as Notification);
-
-    return data as Notification;
   }
 
   /**

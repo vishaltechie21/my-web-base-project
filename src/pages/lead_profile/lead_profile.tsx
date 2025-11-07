@@ -18,6 +18,8 @@ import DealClosedLostModal from '../../components/DealClosedLostModal'
 import DealSiteVisitModal from '../../components/DealSiteVisitModal'
 import StatusChangeModal from '../../components/StatusChangeModal'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import { timelineService } from '../../services/timelineService'
+import ReopenDealModal, { type ReopenRequest } from '../../components/ReopenDealModal'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -139,6 +141,15 @@ export default function LeadProfile() {
 
     // Deal reassignment state
     const [showReassignModal, setShowReassignModal] = useState(false)
+
+    // Deal reopen state
+    const [showReopenDealModal, setShowReopenDealModal] = useState(false)
+    const [latestReopenRequest, setLatestReopenRequest] = useState<ReopenRequest | null>(null)
+
+    // Clear reopen request when lead changes (to avoid showing pending status from different deals)
+    useEffect(() => {
+        setLatestReopenRequest(null)
+    }, [lead?.id])
 
     // Lead Owner Details collapse state
     const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)
@@ -798,6 +809,7 @@ export default function LeadProfile() {
 
     // Helper function to render editable field
     const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
+        // Individual field edit buttons are always enabled (not disabled for closed deals)
         // Phone field is always non-editable
         if (fieldName === 'phone') {
             return (
@@ -1128,75 +1140,175 @@ export default function LeadProfile() {
                         </div>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
+                        {/* Check if deal is closed - Only disable buttons for closed deals, not for leads or open deals */}
+                        {(() => {
+                            const isDealClosed = lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost');
+                            const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost';
+                            
+                            return (
+                                <>
+                                    {/* Reopen Deal Button - Show only when deal is Closed Lost (not Closed Won) */}
+                                    {isDealClosedLost && (
+                                        <>
+                                            {profile?.role === 'organization' ? (
+                                                <button
+                                                    onClick={async () => {
+                                                        setLatestReopenRequest(null)
+                                                        // Fetch latest reopen request when organization opens modal
+                                                        try {
+                                                            const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                                            const reopenRequest = events.find(
+                                                                (e) => 
+                                                                    e.lead_id === lead.id &&
+                                                                    e.title === 'Deal Reopen Request' && 
+                                                                    e.metadata && 
+                                                                    typeof e.metadata === 'object' &&
+                                                                    'request_type' in e.metadata &&
+                                                                    e.metadata.request_type === 'reopen_deal' &&
+                                                                    'status' in e.metadata &&
+                                                                    e.metadata.status === 'pending'
+                                                            )
+                                                            
+                                                            if (reopenRequest && reopenRequest.metadata && typeof reopenRequest.metadata === 'object') {
+                                                                const metadata = reopenRequest.metadata as Record<string, unknown>
+                                                                setLatestReopenRequest({
+                                                                    reason: (metadata.reason as string) || '',
+                                                                    requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                                                    requested_by: (metadata.requested_by as string) || 'Unknown',
+                                                                    requested_by_id: (metadata.requested_by_id as string) || '',
+                                                                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                                                })
+                                                            } else {
+                                                                // No pending request found, allow organization to reopen directly
+                                                                setLatestReopenRequest(null)
+                                                            }
+                                                        } catch (error) {
+                                                            console.error('Error fetching reopen request:', error)
+                                                            setLatestReopenRequest(null)
+                                                        }
+                                                        setShowReopenDealModal(true)
+                                                    }}
+                                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                    <i className="fas fa-redo"></i>
+                                                    Reopen Deal
+                                                </button>
+                                            ) : (profile?.role === 'agent' || profile?.role === 'manager') ? (
+                                                <button
+                                                    onClick={async () => {
+                                                        setLatestReopenRequest(null)
+                                                        // Fetch pending reopen request for current lead when agent/manager opens modal
+                                                        try {
+                                                            const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                                            const pendingRequest = events.find(
+                                                                (e) => 
+                                                                    e.lead_id === lead.id &&
+                                                                    e.title === 'Deal Reopen Request' && 
+                                                                    e.metadata && 
+                                                                    typeof e.metadata === 'object' &&
+                                                                    'request_type' in e.metadata &&
+                                                                    e.metadata.request_type === 'reopen_deal' &&
+                                                                    'status' in e.metadata &&
+                                                                    e.metadata.status === 'pending'
+                                                            )
 
-                        {profile?.role === 'agent' && (
-                            <button
-                                onClick={() => {
-                                    const phoneNumber = lead.phone || lead.mobile;
-                                    if (phoneNumber) {
-                                        setShowCallModal(true);
-                                    } else {
-                                        alert('No phone number available for this lead');
-                                    }
-                                }}
-                                className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                <i className="fas fa-phone"></i>
-                                Call
-                            </button>
-                        )}
-                        <button
-                            onClick={async () => {
-                                const phoneNumber = lead.phone || lead.mobile;
-                                if (phoneNumber) {
-                                    await createWhatsAppTimelineEvent(
-                                        lead.id,
-                                        phoneNumber,
-                                        'message_sent'
-                                    );
-                                    navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
-                                } else {
-                                    alert('No phone number available for this lead');
-                                }
-                            }}
-                            className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                            <i className="fab fa-whatsapp"></i>
-                            WhatsApp
-                        </button>
-                        <button
-                            onClick={async () => {
-                                if (lead.email) {
-                                    await createEmailTimelineEvent(
-                                        lead.id,
-                                        lead.email,
-                                        'email_sent'
-                                    );
-                                    window.open(`mailto:${lead.email}`, '_blank');
-                                } else {
-                                    alert('No email address available for this lead');
-                                }
-                            }}
-                            className="whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                            <i className="fas fa-envelope"></i>
-                            Send Email
-                        </button>
-                        {!lead.is_deal && lead.status === 'Contacted' && (
-                            <button
-                                onClick={() => setShowConvertModal(true)}
-                                className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                <i className="fas fa-exchange-alt"></i>
-                                Convert to Deal
-                            </button>
-                        )}
-                        {/* Assign Agent button - Only show when no agent is assigned and user has permission */}
-                        {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') &&
-                            !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                                <button
-                                    onClick={() => setShowReassignModal(true)}
-                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                    <i className="fas fa-user-plus"></i>
-                                    Assign Agent
-                                </button>
-                            )}
+                                                            if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                                                                const metadata = pendingRequest.metadata as Record<string, unknown>
+                                                                setLatestReopenRequest({
+                                                                    reason: (metadata.reason as string) || '',
+                                                                    requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                                                    requested_by: (metadata.requested_by as string) || 'Unknown',
+                                                                    requested_by_id: (metadata.requested_by_id as string) || '',
+                                                                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                                                })
+                                                            } else {
+                                                                // No pending request found, allow creating new request
+                                                                setLatestReopenRequest(null)
+                                                            }
+                                                        } catch (error) {
+                                                            console.error('Error fetching pending reopen request:', error)
+                                                            setLatestReopenRequest(null)
+                                                        }
+                                                        setShowReopenDealModal(true)
+                                                    }}
+                                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                    <i className="fas fa-paper-plane"></i>
+                                                    Request to Reopen
+                                                </button>
+                                            ) : null}
+                                        </>
+                                    )}
+
+                                    {/* Communication buttons - Always enabled, even for closed deals */}
+                                    {profile?.role === 'agent' && (
+                                        <button
+                                            onClick={() => {
+                                                const phoneNumber = lead.phone || lead.mobile;
+                                                if (phoneNumber) {
+                                                    setShowCallModal(true);
+                                                } else {
+                                                    alert('No phone number available for this lead');
+                                                }
+                                            }}
+                                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            <i className="fas fa-phone"></i>
+                                            Call
+                                        </button>
+                                    )}
+                                    <button
+                                        onClick={async () => {
+                                            const phoneNumber = lead.phone || lead.mobile;
+                                            if (phoneNumber) {
+                                                await createWhatsAppTimelineEvent(
+                                                    lead.id,
+                                                    phoneNumber,
+                                                    'message_sent'
+                                                );
+                                                navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
+                                            } else {
+                                                alert('No phone number available for this lead');
+                                            }
+                                        }}
+                                        className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                        <i className="fab fa-whatsapp"></i>
+                                        WhatsApp
+                                    </button>
+                                    <button
+                                        onClick={async () => {
+                                            if (lead.email) {
+                                                await createEmailTimelineEvent(
+                                                    lead.id,
+                                                    lead.email,
+                                                    'email_sent'
+                                                );
+                                                window.open(`mailto:${lead.email}`, '_blank');
+                                            } else {
+                                                alert('No email address available for this lead');
+                                            }
+                                        }}
+                                        className="whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                        <i className="fas fa-envelope"></i>
+                                        Send Email
+                                    </button>
+                                    {!lead.is_deal && lead.status === 'Contacted' && (
+                                        <button
+                                            onClick={() => setShowConvertModal(true)}
+                                            className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            <i className="fas fa-exchange-alt"></i>
+                                            Convert to Deal
+                                        </button>
+                                    )}
+                                    {/* Assign Agent button - Only show when no agent is assigned and user has permission */}
+                                    {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') && !isDealClosed && (
+                                        <button
+                                            onClick={() => setShowReassignModal(true)}
+                                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            <i className="fas fa-user-plus"></i>
+                                            Assign Agent
+                                        </button>
+                                    )}
+                                </>
+                            );
+                        })()}
                         {/* Only show lead status dropdown for leads, not deals - deals use deal_stage instead */}
                         {!lead.is_deal && (
                             <div className="relative inline-block">
@@ -1406,7 +1518,7 @@ export default function LeadProfile() {
 
                                 {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
                                 {(profile?.role === 'organization' || profile?.role === 'manager') &&
-                                 !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                                 !(lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
                                     <button
                                         onClick={() => setShowReassignModal(true)}
                                         className="ml-auto px-4 py-2.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-xl hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
@@ -1625,48 +1737,61 @@ export default function LeadProfile() {
                 </div>
             </div>
 
-            {/* Action Toolbar */}
-            <div className="mb-6">
-                <div className="bg-white rounded-lg shadow-sm border border-neutral-200 px-4 py-3">
-                    <div className="flex items-center gap-2 overflow-x-auto justify-between">
-                        {!isEditing && (
-                            <>
-                                <div className="flex items-center gap-2">
-                                    {profile?.role !== 'organization' && (
-                                        <button
-                                            onClick={handleCreateTask}
-                                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                            <i className="fas fa-plus"></i>
-                                            Create Task
-                                        </button>
-                                    )}
-                                    <button
-                                        onClick={handleOpenTasks}
-                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                        <i className="fas fa-folder-open"></i>
-                                        Open Tasks
-                                        {taskCounts.open > 0 && (
-                                            <span className="ml-1 bg-error text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
-                                                {taskCounts.open}
-                                            </span>
-                                        )}
-                                    </button>
-                                    <button
-                                        onClick={handleClosedTasks}
-                                        className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                        <i className="fas fa-check-circle"></i>
-                                        Closed Tasks
-                                        {taskCounts.closed > 0 && (
-                                            <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
-                                                {taskCounts.closed}
-                                            </span>
-                                        )}
-                                    </button>
-                                </div>
-                                {/* Edit button placed after Closed Tasks in right corner - Only show on Overview tab */}
-                                {activeTab === 'overview' && (
+            {/* Action Toolbar - Only show if there are buttons to display */}
+            {!isEditing && (() => {
+                const isDealClosed = lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost');
+                
+                // Check if there are any buttons to show
+                const hasTaskButtons = !isDealClosed; // Task buttons show when deal is not closed
+                const hasEditButton = activeTab === 'overview' && !isDealClosed; // Edit button shows on overview tab when deal is not closed
+                
+                // Only render toolbar if there are buttons to display
+                if (!hasTaskButtons && !hasEditButton) {
+                    return null;
+                }
+                
+                return (
+                    <div className="mb-6">
+                        <div className="bg-white rounded-lg shadow-sm border border-neutral-200 px-4 py-3">
+                            <div className="flex items-center gap-2 overflow-x-auto justify-between">
+                                {/* Task buttons - Hide completely when deal is closed */}
+                                {hasTaskButtons && (
                                     <div className="flex items-center gap-2">
-                                        {/* Edit button */}
+                                        {profile?.role !== 'organization' && (
+                                            <button
+                                                onClick={handleCreateTask}
+                                                className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                <i className="fas fa-plus"></i>
+                                                Create Task
+                                            </button>
+                                        )}
+                                        <button
+                                            onClick={handleOpenTasks}
+                                            className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            <i className="fas fa-folder-open"></i>
+                                            Open Tasks
+                                            {taskCounts.open > 0 && (
+                                                <span className="ml-1 bg-error text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                                    {taskCounts.open}
+                                                </span>
+                                            )}
+                                        </button>
+                                        <button
+                                            onClick={handleClosedTasks}
+                                            className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            <i className="fas fa-check-circle"></i>
+                                            Closed Tasks
+                                            {taskCounts.closed > 0 && (
+                                                <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                                    {taskCounts.closed}
+                                                </span>
+                                            )}
+                                        </button>
+                                    </div>
+                                )}
+                                {/* Edit button - Hide only when deal is closed, otherwise show (enabled) */}
+                                {hasEditButton && (
+                                    <div className="flex items-center gap-2">
                                         <button
                                             onClick={handleEditLead}
                                             className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
@@ -1675,11 +1800,11 @@ export default function LeadProfile() {
                                         </button>
                                     </div>
                                 )}
-                            </>
-                        )}
+                            </div>
+                        </div>
                     </div>
-                </div>
-            </div>
+                );
+            })()}
 
             {/* Tab Content */}
             {activeTab === 'overview' ? (
@@ -2989,6 +3114,33 @@ export default function LeadProfile() {
                         project_interested: lead.project_interested,
                         number_of_visitor: lead.number_of_visitor
                     }}
+                />
+            )}
+
+            {/* Reopen Deal Modal */}
+            {showReopenDealModal && lead && (
+                <ReopenDealModal
+                    isOpen={showReopenDealModal}
+                    onClose={() => {
+                        setShowReopenDealModal(false)
+                        setLatestReopenRequest(null)
+                    }}
+                    onSuccess={async () => {
+                        // Refresh the lead data
+                        const { data } = await supabase
+                            .from('leads')
+                            .select('*')
+                            .eq('id', lead.id)
+                            .single()
+
+                        if (data) {
+                            setLead(data)
+                        }
+                    }}
+                    lead={lead}
+                    userRole={profile?.role}
+                    latestReopenRequest={latestReopenRequest}
+                    onLatestRequestChange={setLatestReopenRequest}
                 />
             )}
 
