@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -307,9 +307,11 @@ const defaultState: LeadFormState = {
  */
 const LeadForm: React.FC = () => {
   const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
   const [form, setForm] = useState<LeadFormState>(defaultState);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formSubmitted, setFormSubmitted] = useState(false);
   const { data: me, loading: profileLoading } = useProfile();
   const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
@@ -372,6 +374,165 @@ const LeadForm: React.FC = () => {
     []
   );
 
+  // Update navigate ref when navigate changes
+  useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
+
+  /**
+   * Check if form has unsaved changes
+   */
+  const hasUnsavedChanges = useCallback((): boolean => {
+    // If form was successfully submitted, no unsaved changes
+    if (formSubmitted) {
+      return false;
+    }
+
+    // Compare current form state with default state
+    // Normalize values for comparison (trim strings, handle empty strings)
+    const normalizeValue = (value: string | boolean): string => {
+      if (typeof value === 'boolean') {
+        return value.toString();
+      }
+      return (value || '').trim();
+    };
+
+    for (const key in form) {
+      const formKey = key as keyof LeadFormState;
+      const currentValue = normalizeValue(form[formKey] as string | boolean);
+      const defaultValue = normalizeValue(defaultState[formKey] as string | boolean);
+      
+      if (currentValue !== defaultValue) {
+        return true;
+      }
+    }
+
+    return false;
+  }, [form, formSubmitted]);
+
+  // Track if there are unsaved changes (memoized)
+  const unsavedChanges = hasUnsavedChanges();
+
+  /**
+   * Handle browser navigation (refresh, close tab, etc.)
+   */
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (unsavedChanges) {
+        e.preventDefault();
+        e.returnValue = ''; // Required for Chrome
+        return ''; // Required for some browsers
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [unsavedChanges]);
+
+  /**
+   * Intercept navigation clicks (React Router NavLink and regular links)
+   */
+  useEffect(() => {
+    if (!unsavedChanges) return;
+
+    const handleLinkClick = async (e: MouseEvent) => {
+      // Find the closest anchor tag (React Router NavLink renders as <a>)
+      const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
+      
+      if (!link) return;
+      
+      // Get the href
+      const href = link.getAttribute('href');
+      if (!href) return;
+      
+      // Skip non-navigation links
+      if (href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('http://') || href.startsWith('https://')) {
+        // Allow external links to work normally
+        if (href.startsWith('http://') || href.startsWith('https://')) {
+          return;
+        }
+        return;
+      }
+      
+      // Don't intercept if it's the current page
+      const currentPath = window.location.pathname;
+      if (currentPath === href || href === window.location.pathname + window.location.search) {
+        return;
+      }
+      
+      // Prevent default navigation
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      
+      // Show confirmation dialog
+      try {
+        const result = await Swal.fire({
+          title: 'Unsaved Changes',
+          text: 'You have unsaved changes in the form. Do you want to save or discard them before leaving?',
+          icon: 'warning',
+          showCancelButton: true,
+          showDenyButton: true,
+          confirmButtonText: 'Save Lead',
+          denyButtonText: 'Discard Changes',
+          cancelButtonText: 'Cancel',
+          confirmButtonColor: '#6366f1',
+          denyButtonColor: '#ef4444',
+          allowOutsideClick: false,
+          allowEscapeKey: false,
+          didOpen: () => {
+            const container = document.querySelector('.swal2-container') as HTMLElement;
+            if (container) {
+              container.style.zIndex = '10000';
+            }
+          }
+        });
+        
+        if (result.isConfirmed) {
+          // Try to submit the form programmatically
+          const formElement = document.getElementById('lead-form') as HTMLFormElement;
+          if (formElement) {
+            // Create a submit event and dispatch it
+            // This will trigger the handleSubmit function
+            const submitButton = formElement.querySelector('button[type="submit"]') as HTMLButtonElement;
+            if (submitButton) {
+              submitButton.click();
+            } else {
+              // Fallback: directly call form submit (but this won't trigger React's onSubmit)
+              formElement.requestSubmit();
+            }
+            // Note: If form submission is successful, it will navigate automatically
+            // If form submission fails (validation errors), user stays on page
+          }
+        } else if (result.isDenied) {
+          // Discard changes - reset form to default state
+          setForm(defaultState);
+          setErrors({});
+          setPhoneDuplicate(null);
+          setEmailDuplicate(null);
+          setFormSubmitted(false);
+          // Small delay to ensure state is updated
+          setTimeout(() => {
+            navigateRef.current(href);
+          }, 100);
+        }
+        // If cancelled, do nothing - stay on page
+      } catch (error) {
+        console.error('Error handling navigation confirmation:', error);
+      }
+    };
+
+    // Add event listener to document to catch all link clicks
+    // Use capture phase to intercept before React Router handles it
+    document.addEventListener('click', handleLinkClick, true);
+    
+    return () => {
+      document.removeEventListener('click', handleLinkClick, true);
+    };
+  }, [unsavedChanges]);
+
   /**
    * Auto-generate full name from first name and last name
    */
@@ -404,6 +565,11 @@ const LeadForm: React.FC = () => {
    */
   const updateField = (key: keyof LeadFormState, value: string): void => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    
+    // Reset formSubmitted flag when user makes changes (in case form was previously submitted)
+    if (formSubmitted) {
+      setFormSubmitted(false);
+    }
     
     // Clear duplicate errors when user changes phone or email
     if (key === 'phone') {
@@ -807,6 +973,7 @@ const LeadForm: React.FC = () => {
       setErrors({});
       setPhoneDuplicate(null);
       setEmailDuplicate(null);
+      setFormSubmitted(true); // Mark form as submitted to prevent navigation blocking
 
       // Reset submitting state immediately
       setIsSubmitting(false);
@@ -1343,7 +1510,12 @@ const LeadForm: React.FC = () => {
                     type="checkbox"
                     id="private"
                     checked={form.private}
-                    onChange={(e) => setForm(prev => ({ ...prev, private: e.target.checked }))}
+                    onChange={(e) => {
+                      setForm(prev => ({ ...prev, private: e.target.checked }));
+                      if (formSubmitted) {
+                        setFormSubmitted(false);
+                      }
+                    }}
                     className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
                   />
                   <label htmlFor="private" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
@@ -1356,7 +1528,12 @@ const LeadForm: React.FC = () => {
                     type="checkbox"
                     id="emailOptOut"
                     checked={form.emailOptOut}
-                    onChange={(e) => setForm(prev => ({ ...prev, emailOptOut: e.target.checked }))}
+                    onChange={(e) => {
+                      setForm(prev => ({ ...prev, emailOptOut: e.target.checked }));
+                      if (formSubmitted) {
+                        setFormSubmitted(false);
+                      }
+                    }}
                     className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
                   />
                   <label htmlFor="emailOptOut" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
