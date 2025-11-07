@@ -1320,6 +1320,28 @@ export default function LeadProfile() {
 
         // Global edit mode - show input field
         if (isEditing) {
+            // Special handling for mobile field - only digits, max 13
+            if (fieldName === 'mobile') {
+                return (
+                    <div>
+                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                        <input
+                            type="tel"
+                            value={formData[fieldName] as string || ''}
+                            onChange={(e) => {
+                                // Only allow digits, limit to 13 digits
+                                const value = e.target.value
+                                const digitsOnly = value.replace(/\D/g, '')
+                                const limitedDigits = digitsOnly.substring(0, 13)
+                                setFormData(prev => ({ ...prev, [fieldName]: limitedDigits }))
+                            }}
+                            maxLength={13}
+                            placeholder="Enter mobile number"
+                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                        />
+                    </div>
+                )
+            }
             return (
                 <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
@@ -1335,6 +1357,48 @@ export default function LeadProfile() {
 
         // Individual edit mode - show input with save/cancel buttons in top right
         if (editingFields.has(fieldName)) {
+            // Special handling for mobile field - only digits, max 13
+            if (fieldName === 'mobile') {
+                return (
+                    <div className="relative" data-field-edit-container={fieldName}>
+                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                        <input
+                            type="tel"
+                            value={individualFieldValues[fieldName] || ''}
+                            onChange={(e) => {
+                                // Only allow digits, limit to 13 digits
+                                const value = e.target.value
+                                const digitsOnly = value.replace(/\D/g, '')
+                                const limitedDigits = digitsOnly.substring(0, 13)
+                                setIndividualFieldValues(prev => ({ ...prev, [fieldName]: limitedDigits }))
+                            }}
+                            maxLength={13}
+                            placeholder="Enter mobile number"
+                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                            autoFocus
+                            data-field-input={fieldName}
+                        />
+                        <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
+                            <button
+                                onClick={() => handleIndividualFieldSave(fieldName)}
+                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                title="Save"
+                                data-field-save={fieldName}
+                            >
+                                <i className="fas fa-check text-sm"></i>
+                            </button>
+                            <button
+                                onClick={() => handleCancelIndividualEdit(fieldName)}
+                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                title="Cancel"
+                                data-field-cancel={fieldName}
+                            >
+                                <i className="fas fa-times text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                )
+            }
             return (
                 <div className="relative" data-field-edit-container={fieldName}>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
@@ -2346,7 +2410,15 @@ export default function LeadProfile() {
                                                         <input
                                                             type="tel"
                                                             value={individualFieldValues.mobile || ''}
-                                                            onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, mobile: e.target.value }))}
+                                                            onChange={(e) => {
+                                                                // Only allow digits, limit to 13 digits
+                                                                const value = e.target.value
+                                                                const digitsOnly = value.replace(/\D/g, '')
+                                                                const limitedDigits = digitsOnly.substring(0, 13)
+                                                                setIndividualFieldValues(prev => ({ ...prev, mobile: limitedDigits }))
+                                                            }}
+                                                            maxLength={13}
+                                                            placeholder="Enter mobile number"
                                                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                                                             autoFocus
                                                         />
@@ -2520,15 +2592,15 @@ export default function LeadProfile() {
                                 {isEditing ? (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {renderEditableField('Twitter', lead.twitter, 'twitter')}
-                                        {renderEditableField('Skype ID', lead.skype_id, 'skype_id')}
+                                        {renderEditableField('WhatsApp No', lead.skype_id, 'skype_id')}
                                     </div>
                                 ) : (
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                         {/* Twitter Card */}
                                         {lead.twitter && renderEditableCard('Twitter', lead.twitter, 'twitter', 'fab fa-twitter', 'primary', 'text')}
 
-                                        {/* Skype ID Card */}
-                                        {lead.skype_id && renderEditableCard('Skype ID', lead.skype_id, 'skype_id', 'fab fa-skype', 'info', 'text')}
+                                        {/* WhatsApp No Card */}
+                                        {lead.skype_id && renderEditableCard('WhatsApp No', lead.skype_id, 'skype_id', 'fab fa-whatsapp', 'success', 'text')}
                                     </div>
                                 )}
                             </div>

@@ -604,11 +604,11 @@ const LeadForm: React.FC = () => {
   const handleMobileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
     const value = e.target.value;
     
-    // Extract only digits from the input
+    // Extract only digits from the input (reject any alphabets or special characters)
     const digitsOnly = value.replace(/\D/g, '');
     
-    // Limit to 10 digits maximum (for Indian mobile numbers)
-    const limitedDigits = digitsOnly.substring(0, 10);
+    // Limit to 13 digits maximum (excluding the +91 prefix which is fixed)
+    const limitedDigits = digitsOnly.substring(0, 13);
     
     // Always prepend +91 to the digits before updating state
     const mobileValue = limitedDigits ? '+91' + limitedDigits : '+91';
@@ -768,20 +768,28 @@ const LeadForm: React.FC = () => {
     const mobileDigits = mobileValue.replace(/\D/g, ''); // Remove non-digits
     // Check if mobile has actual digits beyond the country code (more than 2 digits means user entered a number)
     if (mobileValue && mobileDigits.length > 2) {
-      // If mobile starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
+      // If mobile starts with +91, ensure it has at most 15 digits total (91 country code + up to 13 digits)
+      // Allow 10 to 13 digits after +91 prefix (total 12 to 15 digits including country code)
       if (mobileValue.startsWith('+91')) {
-        if (mobileDigits.length !== 12) {
-          newErrors.mobile = 'Alternate number must be exactly 10 digits after +91 (e.g., +919876543210)';
+        const digitsAfterPrefix = mobileDigits.length - 2; // Subtract 91 from total
+        if (digitsAfterPrefix < 10 || digitsAfterPrefix > 13) {
+          newErrors.mobile = 'Mobile number must be between 10 and 13 digits after +91';
         }
-      } else if (mobileDigits.length < 10 || mobileDigits.length > 12) {
-        newErrors.mobile = 'Alternate number must be between 10 and 12 digits';
+      } else if (mobileDigits.length < 10 || mobileDigits.length > 13) {
+        newErrors.mobile = 'Mobile number must be between 10 and 13 digits';
       }
     }
 
-    // Require at least one of email or mobile (mobile must have exactly 12 digits for +91)
+    // Require at least one of email or mobile (mobile/phone must have valid digits)
     const phoneDigitsForValidation = form.phone.trim().replace(/\D/g, '');
-    const isValidPhone = form.phone.trim() && form.phone.trim().startsWith('+91') && phoneDigitsForValidation.length === 12;
-    if (!form.email.trim() && !isValidPhone) {
+    const phoneDigitsAfterPrefix = phoneDigitsForValidation.length > 2 ? phoneDigitsForValidation.length - 2 : 0; // Subtract 91
+    const isValidPhone = form.phone.trim() && form.phone.trim().startsWith('+91') && phoneDigitsAfterPrefix >= 10 && phoneDigitsAfterPrefix <= 13;
+    
+    const mobileDigitsForValidation = form.mobile.trim().replace(/\D/g, '');
+    const mobileDigitsAfterPrefix = mobileDigitsForValidation.length > 2 ? mobileDigitsForValidation.length - 2 : 0; // Subtract 91
+    const isValidMobile = form.mobile.trim() && form.mobile.trim().startsWith('+91') && mobileDigitsAfterPrefix >= 10 && mobileDigitsAfterPrefix <= 13;
+    
+    if (!form.email.trim() && !isValidPhone && !isValidMobile) {
       newErrors.email = 'Provide email or mobile';
       newErrors.phone = 'Provide email or mobile';
     }
@@ -1263,8 +1271,8 @@ const LeadForm: React.FC = () => {
                     type="tel"
                     value={form.mobile.startsWith('+91') ? form.mobile.substring(3) : form.mobile.replace(/\D/g, '')}
                     onChange={handleMobileChange}
-                    maxLength={10}
-                    placeholder="9876543210"
+                    maxLength={13}
+                    placeholder="Enter mobile number"
                     className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.mobile ? 'border-error focus:ring-error/20' : ''}`}
                   />
                 </div>
@@ -1316,7 +1324,7 @@ const LeadForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">WhatsApp Number</label>
+                <label className="block text-sm font-medium text-neutral-700">WhatsApp No</label>
                 <div className="mt-1 flex rounded-lg shadow-sm">
                   <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
                     +91
