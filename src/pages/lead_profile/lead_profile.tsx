@@ -154,6 +154,51 @@ export default function LeadProfile() {
         setLatestReopenRequest(null)
     }, [lead?.id])
 
+    // Fetch pending reopen request when lead loads and deal is closed lost
+    useEffect(() => {
+        const fetchPendingRequest = async () => {
+            if (!lead?.id) return
+            const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost'
+            
+            if (isDealClosedLost) {
+                try {
+                    const events = await timelineService.getLeadTimelineEvents(lead.id)
+                    const pendingRequest = events.find(
+                        (e) => 
+                            e.lead_id === lead.id &&
+                            e.title === 'Deal Reopen Request' && 
+                            e.metadata && 
+                            typeof e.metadata === 'object' &&
+                            'request_type' in e.metadata &&
+                            e.metadata.request_type === 'reopen_deal' &&
+                            'status' in e.metadata &&
+                            e.metadata.status === 'pending'
+                    )
+
+                    if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                        const metadata = pendingRequest.metadata as Record<string, unknown>
+                        setLatestReopenRequest({
+                            reason: (metadata.reason as string) || '',
+                            requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                            requested_by: (metadata.requested_by as string) || 'Unknown',
+                            requested_by_id: (metadata.requested_by_id as string) || '',
+                            requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                        })
+                    } else {
+                        setLatestReopenRequest(null)
+                    }
+                } catch (error) {
+                    console.error('Error fetching pending reopen request:', error)
+                    setLatestReopenRequest(null)
+                }
+            } else {
+                setLatestReopenRequest(null)
+            }
+        }
+
+        fetchPendingRequest()
+    }, [lead?.id, lead?.is_deal, lead?.deal_stage])
+
     // Lead Owner Details collapse state
     const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)
 
@@ -1709,47 +1754,86 @@ export default function LeadProfile() {
                                                     Reopen Deal
                                                 </button>
                                             ) : (profile?.role === 'agent' || profile?.role === 'manager') ? (
-                                                <button
-                                                    onClick={async () => {
-                                                        setLatestReopenRequest(null)
-                                                        // Fetch pending reopen request for current lead when agent/manager opens modal
-                                                        try {
-                                                            const events = await timelineService.getLeadTimelineEvents(lead.id)
-                                                            const pendingRequest = events.find(
-                                                                (e) => 
-                                                                    e.lead_id === lead.id &&
-                                                                    e.title === 'Deal Reopen Request' && 
-                                                                    e.metadata && 
-                                                                    typeof e.metadata === 'object' &&
-                                                                    'request_type' in e.metadata &&
-                                                                    e.metadata.request_type === 'reopen_deal' &&
-                                                                    'status' in e.metadata &&
-                                                                    e.metadata.status === 'pending'
-                                                            )
+                                                latestReopenRequest ? (
+                                                    <button
+                                                        onClick={async () => {
+                                                            // Fetch latest pending request when opening modal
+                                                            try {
+                                                                const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                                                const pendingRequest = events.find(
+                                                                    (e) => 
+                                                                        e.lead_id === lead.id &&
+                                                                        e.title === 'Deal Reopen Request' && 
+                                                                        e.metadata && 
+                                                                        typeof e.metadata === 'object' &&
+                                                                        'request_type' in e.metadata &&
+                                                                        e.metadata.request_type === 'reopen_deal' &&
+                                                                        'status' in e.metadata &&
+                                                                        e.metadata.status === 'pending'
+                                                                )
 
-                                                            if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
-                                                                const metadata = pendingRequest.metadata as Record<string, unknown>
-                                                                setLatestReopenRequest({
-                                                                    reason: (metadata.reason as string) || '',
-                                                                    requested_stage: (metadata.requested_stage as string) || 'Qualified',
-                                                                    requested_by: (metadata.requested_by as string) || 'Unknown',
-                                                                    requested_by_id: (metadata.requested_by_id as string) || '',
-                                                                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
-                                                                })
-                                                            } else {
-                                                                // No pending request found, allow creating new request
+                                                                if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                                                                    const metadata = pendingRequest.metadata as Record<string, unknown>
+                                                                    setLatestReopenRequest({
+                                                                        reason: (metadata.reason as string) || '',
+                                                                        requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                                                        requested_by: (metadata.requested_by as string) || 'Unknown',
+                                                                        requested_by_id: (metadata.requested_by_id as string) || '',
+                                                                        requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                                                    })
+                                                                }
+                                                            } catch (error) {
+                                                                console.error('Error fetching pending reopen request:', error)
+                                                            }
+                                                            setShowReopenDealModal(true)
+                                                        }}
+                                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                        <i className="fas fa-clock"></i>
+                                                        Requested
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        onClick={async () => {
+                                                            setLatestReopenRequest(null)
+                                                            // Fetch pending reopen request for current lead when agent/manager opens modal
+                                                            try {
+                                                                const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                                                const pendingRequest = events.find(
+                                                                    (e) => 
+                                                                        e.lead_id === lead.id &&
+                                                                        e.title === 'Deal Reopen Request' && 
+                                                                        e.metadata && 
+                                                                        typeof e.metadata === 'object' &&
+                                                                        'request_type' in e.metadata &&
+                                                                        e.metadata.request_type === 'reopen_deal' &&
+                                                                        'status' in e.metadata &&
+                                                                        e.metadata.status === 'pending'
+                                                                )
+
+                                                                if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                                                                    const metadata = pendingRequest.metadata as Record<string, unknown>
+                                                                    setLatestReopenRequest({
+                                                                        reason: (metadata.reason as string) || '',
+                                                                        requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                                                        requested_by: (metadata.requested_by as string) || 'Unknown',
+                                                                        requested_by_id: (metadata.requested_by_id as string) || '',
+                                                                        requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                                                    })
+                                                                } else {
+                                                                    // No pending request found, allow creating new request
+                                                                    setLatestReopenRequest(null)
+                                                                }
+                                                            } catch (error) {
+                                                                console.error('Error fetching pending reopen request:', error)
                                                                 setLatestReopenRequest(null)
                                                             }
-                                                        } catch (error) {
-                                                            console.error('Error fetching pending reopen request:', error)
-                                                            setLatestReopenRequest(null)
-                                                        }
-                                                        setShowReopenDealModal(true)
-                                                    }}
-                                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                                    <i className="fas fa-paper-plane"></i>
-                                                    Request to Reopen
-                                                </button>
+                                                            setShowReopenDealModal(true)
+                                                        }}
+                                                        className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                        <i className="fas fa-paper-plane"></i>
+                                                        Request to Reopen
+                                                    </button>
+                                                )
                                             ) : null}
                                         </>
                                     )}
@@ -3646,9 +3730,44 @@ export default function LeadProfile() {
             {showReopenDealModal && lead && (
                 <ReopenDealModal
                     isOpen={showReopenDealModal}
-                    onClose={() => {
+                    onClose={async () => {
                         setShowReopenDealModal(false)
-                        setLatestReopenRequest(null)
+                        // Refetch pending request to update button state after modal closes
+                        const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost'
+                        if (isDealClosedLost && lead.id) {
+                            try {
+                                const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                const pendingRequest = events.find(
+                                    (e) => 
+                                        e.lead_id === lead.id &&
+                                        e.title === 'Deal Reopen Request' && 
+                                        e.metadata && 
+                                        typeof e.metadata === 'object' &&
+                                        'request_type' in e.metadata &&
+                                        e.metadata.request_type === 'reopen_deal' &&
+                                        'status' in e.metadata &&
+                                        e.metadata.status === 'pending'
+                                )
+
+                                if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                                    const metadata = pendingRequest.metadata as Record<string, unknown>
+                                    setLatestReopenRequest({
+                                        reason: (metadata.reason as string) || '',
+                                        requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                        requested_by: (metadata.requested_by as string) || 'Unknown',
+                                        requested_by_id: (metadata.requested_by_id as string) || '',
+                                        requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                    })
+                                } else {
+                                    setLatestReopenRequest(null)
+                                }
+                            } catch (error) {
+                                console.error('Error fetching pending reopen request:', error)
+                                setLatestReopenRequest(null)
+                            }
+                        } else {
+                            setLatestReopenRequest(null)
+                        }
                     }}
                     onSuccess={async () => {
                         // Refresh the lead data
@@ -3660,6 +3779,42 @@ export default function LeadProfile() {
 
                         if (data) {
                             setLead(data)
+                        }
+                        // Refetch pending request after deal is reopened (should be null now)
+                        const isDealClosedLost = data?.is_deal === true && data?.deal_stage === 'Closed Lost'
+                        if (isDealClosedLost && lead.id) {
+                            try {
+                                const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                const pendingRequest = events.find(
+                                    (e) => 
+                                        e.lead_id === lead.id &&
+                                        e.title === 'Deal Reopen Request' && 
+                                        e.metadata && 
+                                        typeof e.metadata === 'object' &&
+                                        'request_type' in e.metadata &&
+                                        e.metadata.request_type === 'reopen_deal' &&
+                                        'status' in e.metadata &&
+                                        e.metadata.status === 'pending'
+                                )
+
+                                if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                                    const metadata = pendingRequest.metadata as Record<string, unknown>
+                                    setLatestReopenRequest({
+                                        reason: (metadata.reason as string) || '',
+                                        requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                        requested_by: (metadata.requested_by as string) || 'Unknown',
+                                        requested_by_id: (metadata.requested_by_id as string) || '',
+                                        requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                    })
+                                } else {
+                                    setLatestReopenRequest(null)
+                                }
+                            } catch (error) {
+                                console.error('Error fetching pending reopen request:', error)
+                                setLatestReopenRequest(null)
+                            }
+                        } else {
+                            setLatestReopenRequest(null)
                         }
                     }}
                     lead={lead}
