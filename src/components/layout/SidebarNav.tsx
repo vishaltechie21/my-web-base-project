@@ -1,21 +1,54 @@
 import { NavLink } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from './FeatureProvider'
+import Swal from 'sweetalert2'
 
-function NavItem({ to, icon, label, onClick, collapsed, end }: { to: string; icon: React.ReactNode; label: string; onClick?: () => void; collapsed?: boolean; end?: boolean }) {
+type DisabledAttemptHandler = () => void
+
+function NavItem({
+  to,
+  icon,
+  label,
+  onClick,
+  collapsed,
+  end,
+  disabled = false,
+  onDisabledAttempt
+}: {
+  to: string
+  icon: React.ReactNode
+  label: string
+  onClick?: () => void
+  collapsed?: boolean
+  end?: boolean
+  disabled?: boolean
+  onDisabledAttempt?: DisabledAttemptHandler
+}) {
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (disabled) {
+      event.preventDefault()
+      event.stopPropagation()
+      onDisabledAttempt?.()
+      return
+    }
+    onClick?.()
+  }
+
   return (
     <NavLink
       to={to}
       end={end}
-      onClick={onClick}
+      onClick={handleClick}
+      tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 cursor-pointer ${isActive
+        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${isActive
           ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
           : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary'
         }`
       }
       title={label}
+      aria-disabled={disabled}
     >
       <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-neutral-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
@@ -23,13 +56,39 @@ function NavItem({ to, icon, label, onClick, collapsed, end }: { to: string; ico
   )
 }
 
-function SectionHeader({ title, icon, isOpen, onClick, collapsed }: { title: string; icon: React.ReactNode; isOpen: boolean; onClick: () => void; collapsed: boolean }) {
+function SectionHeader({
+  title,
+  icon,
+  isOpen,
+  onClick,
+  collapsed,
+  disabled = false,
+  onDisabledAttempt
+}: {
+  title: string
+  icon: React.ReactNode
+  isOpen: boolean
+  onClick: () => void
+  collapsed: boolean
+  disabled?: boolean
+  onDisabledAttempt?: DisabledAttemptHandler
+}) {
+  const handleClick = () => {
+    if (disabled) {
+      onDisabledAttempt?.()
+      return
+    }
+    onClick()
+  }
+
   return (
     <button
       type="button"
-      className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-200 cursor-pointer`}
-      onClick={onClick}
+      className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/20'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      onClick={handleClick}
       aria-expanded={isOpen}
+      aria-disabled={disabled}
+      tabIndex={disabled ? -1 : undefined}
       title={title}
     >
       <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
@@ -55,6 +114,49 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [rulesOpen, setRulesOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
   const [orgOpen, setOrgOpen] = useState(false)
+
+  const defaultGuardMessage = 'Please save or cancel your changes before navigating away.'
+  const [navigationGuard, setNavigationGuard] = useState<{ disabled: boolean; message: string }>({
+    disabled: false,
+    message: defaultGuardMessage
+  })
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string }>
+      const disabled = Boolean(customEvent.detail?.disabled)
+      const messageFromDetail = customEvent.detail?.message?.trim()
+
+      setNavigationGuard({
+        disabled,
+        message: messageFromDetail && messageFromDetail.length > 0 ? messageFromDetail : defaultGuardMessage
+      })
+    }
+
+    window.addEventListener('lead-profile-edit-state-change', handler as EventListener)
+
+    return () => {
+      window.removeEventListener('lead-profile-edit-state-change', handler as EventListener)
+    }
+  }, [defaultGuardMessage])
+
+  const handleDisabledNavigationAttempt: DisabledAttemptHandler = () => {
+    if (!navigationGuard.disabled) {
+      return
+    }
+
+    void Swal.fire({
+      title: 'Finish Editing',
+      text: navigationGuard.message || defaultGuardMessage,
+      icon: 'info',
+      confirmButtonText: 'OK'
+    })
+  }
+
+  const guardProps = {
+    disabled: navigationGuard.disabled,
+    onDisabledAttempt: handleDisabledNavigationAttempt
+  }
 
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
@@ -96,7 +198,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Dashboard - Always visible */}
       <div>
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem to="/dashboard" icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} />
+          <NavItem to="/dashboard" icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
         </div>
       </div>
 
@@ -109,15 +211,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={leadsOpen}
             onClick={() => setLeadsOpen(!leadsOpen)}
             collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
           />
           {!collapsed && leadsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/leads?status=all" end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/leads?status=all" end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               {profile?.role !== 'administrator' && (
-                <NavItem to="/leads/create-leads" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} />
+                <NavItem to="/leads/create-leads" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
               {profile?.role === 'organization' && (
-                <NavItem to="/leads/import" icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} />
+                <NavItem to="/leads/import" icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
             </div>
           )}
@@ -133,12 +237,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={dealsOpen}
             onClick={() => setDealsOpen(!dealsOpen)}
             collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
           />
           {!collapsed && dealsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/deals" icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/deals/won" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/deals/lost" icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/deals" icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/deals/won" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/deals/lost" icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
         </div>
@@ -153,12 +259,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={callsOpen}
             onClick={() => setCallsOpen(!callsOpen)}
             collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
           />
           {!collapsed && callsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/calls" icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/calls/completed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Completed Calls" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/calls/missed" icon={<i className="fas fa-phone-slash" aria-hidden></i>} label="Missed Calls" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/calls" icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/calls/completed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Completed Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/calls/missed" icon={<i className="fas fa-phone-slash" aria-hidden></i>} label="Missed Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
         </div>
@@ -173,11 +281,13 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={tasksOpen}
             onClick={() => setTasksOpen(!tasksOpen)}
             collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
           />
           {!collapsed && tasksOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} />
-              <NavItem to="/activities/closed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} />
+              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/activities/closed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />
             </div>
           )}
         </div>
@@ -192,13 +302,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={integrationsOpen}
             onClick={() => setIntegrationsOpen(!integrationsOpen)}
             collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
           />
           {!collapsed && integrationsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/integrations/ad-platforms" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/integrations/calling" icon={<i className="fas fa-phone-alt" aria-hidden></i>} label="Calling Platform" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/integrations/website" icon={<i className="fas fa-globe" aria-hidden></i>} label="Website" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/integrations/webhook" icon={<i className="fas fa-code" aria-hidden></i>} label="Webhook" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/integrations/ad-platforms" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/integrations/calling" icon={<i className="fas fa-phone-alt" aria-hidden></i>} label="Calling Platform" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/integrations/website" icon={<i className="fas fa-globe" aria-hidden></i>} label="Website" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/integrations/webhook" icon={<i className="fas fa-code" aria-hidden></i>} label="Webhook" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
         </div>
@@ -213,10 +325,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={rulesOpen}
             onClick={() => setRulesOpen(!rulesOpen)}
             collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
           />
           {!collapsed && rulesOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/lead-management" icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} />
+              <NavItem to="/lead-management" icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} {...guardProps} />
             </div>
           )}
         </div>
@@ -231,14 +345,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={teamOpen}
             onClick={() => setTeamOpen(!teamOpen)}
             collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
           />
           {!collapsed && teamOpen && (
             <div className="mt-2 space-y-2 pl-6">
               {showTeamSection && (
-                <NavItem to="/my-organization" icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} />
+                <NavItem to="/my-organization" icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
               {showManagerOrgSection && (
-                <NavItem to="/manager/my-team" icon={<i className="fas fa-users" aria-hidden></i>} label="My Team" onClick={onNavigate} collapsed={collapsed} />
+                <NavItem to="/manager/my-team" icon={<i className="fas fa-users" aria-hidden></i>} label="My Team" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
             </div>
           )}
@@ -254,13 +370,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={orgOpen}
             onClick={() => setOrgOpen(!orgOpen)}
             collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
           />
           {!collapsed && orgOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/organizations" icon={<i className="fas fa-building" aria-hidden></i>} label="All Organizations" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/organizations/new" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/organizations/tokens" icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/organizations/analytics" icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Organization Analytics" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to="/organizations" icon={<i className="fas fa-building" aria-hidden></i>} label="All Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/organizations/new" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/organizations/tokens" icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/organizations/analytics" icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Organization Analytics" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
         </div>

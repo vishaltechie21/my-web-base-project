@@ -382,8 +382,6 @@ export default function LeadProfile() {
 
     // Track if there are unsaved changes (memoized)
     const unsavedChanges = hasUnsavedChanges()
-    const hasActiveIndividualEdit = editingFields.size > 0
-    const isInteractionBlocked = isEditing || hasActiveIndividualEdit
     const navigateRef = useRef(navigate)
     const handleIndividualFieldSaveRef = useRef<((fieldName: keyof LeadRow) => Promise<void>) | null>(null)
     const handleCancelIndividualEditRef = useRef<((fieldName: keyof LeadRow) => void) | null>(null)
@@ -425,7 +423,7 @@ export default function LeadProfile() {
 
     // Intercept navigation clicks (React Router NavLink and regular links) and top action buttons
     useEffect(() => {
-        if (!isInteractionBlocked) return
+        if (!isEditing || !unsavedChanges) return
 
         const handleLinkClick = async (e: MouseEvent) => {
             const target = e.target as HTMLElement
@@ -434,10 +432,6 @@ export default function LeadProfile() {
             if (target.closest('.swal2-container')) {
                 return
             }
-
-            const editingFieldsArray = Array.from(editingFields)
-            const activeIndividualField = editingFieldsArray[0]
-            const isIndividualEditingOnly = !isEditing && Boolean(activeIndividualField)
             
             // Check if click is on top action buttons (WhatsApp, Email, Convert to Deal, Contacted, etc.)
             const topActionButton = target.closest('button[data-top-action-button], select[data-top-action-button]')
@@ -476,13 +470,7 @@ export default function LeadProfile() {
                     
                     if (result.isConfirmed) {
                         // Save changes
-                        if (isEditing) {
-                            if (handleSaveLeadRef.current) {
-                                await handleSaveLeadRef.current()
-                            }
-                        } else if (isIndividualEditingOnly && activeIndividualField && handleIndividualFieldSaveRef.current) {
-                            await handleIndividualFieldSaveRef.current(activeIndividualField)
-                        }
+                        await handleSaveLead()
                         // Small delay to ensure state is updated, then trigger the button action
                         setTimeout(() => {
                             // Set bypass flag to allow the click through
@@ -506,13 +494,7 @@ export default function LeadProfile() {
                         }, 100)
                     } else if (result.isDenied) {
                         // Discard changes
-                        if (isEditing) {
-                            if (handleCancelEditRef.current) {
-                                handleCancelEditRef.current()
-                            }
-                        } else if (isIndividualEditingOnly && activeIndividualField && handleCancelIndividualEditRef.current) {
-                            handleCancelIndividualEditRef.current(activeIndividualField)
-                        }
+                        handleCancelEdit()
                         // Small delay to ensure state is updated, then trigger the button action
                         setTimeout(() => {
                             // Set bypass flag to allow the click through
@@ -593,13 +575,9 @@ export default function LeadProfile() {
                 })
                 
                 if (result.isConfirmed) {
-                    // Save changes
-                    if (isEditing) {
+                    // Save changes using ref
                         if (handleSaveLeadRef.current) {
                             await handleSaveLeadRef.current()
-                        }
-                    } else if (isIndividualEditingOnly && activeIndividualField && handleIndividualFieldSaveRef.current) {
-                        await handleIndividualFieldSaveRef.current(activeIndividualField)
                     }
                     // Small delay to ensure state is updated
                     setTimeout(() => {
@@ -607,12 +585,8 @@ export default function LeadProfile() {
                     }, 100)
                 } else if (result.isDenied) {
                     // Discard changes using ref
-                    if (isEditing) {
                         if (handleCancelEditRef.current) {
                             handleCancelEditRef.current()
-                        }
-                    } else if (isIndividualEditingOnly && activeIndividualField && handleCancelIndividualEditRef.current) {
-                        handleCancelIndividualEditRef.current(activeIndividualField)
                     }
                     // Small delay to ensure state is updated
                     setTimeout(() => {
@@ -632,7 +606,7 @@ export default function LeadProfile() {
         return () => {
             document.removeEventListener('click', handleLinkClick, true)
         }
-    }, [isInteractionBlocked, editingFields])
+    }, [isEditing, unsavedChanges])
 
     // Intercept clicks outside individual editing fields
     useEffect(() => {
@@ -640,8 +614,9 @@ export default function LeadProfile() {
         const editingFieldsArray = Array.from(editingFields)
         if (editingFieldsArray.length === 0) return
 
-        // Prefer fields with actual changes, otherwise use the first active field
-        const fieldWithChanges = editingFieldsArray.find(field => hasUnsavedIndividualFieldChanges(field)) ?? editingFieldsArray[0]
+        // Check if any editing field has unsaved changes
+        const fieldWithChanges = editingFieldsArray.find(field => hasUnsavedIndividualFieldChanges(field))
+        if (!fieldWithChanges) return
 
         const handleOutsideClick = async (e: MouseEvent) => {
             // If bypass flag is set, allow all clicks (used when programmatically triggering button clicks)
@@ -650,11 +625,6 @@ export default function LeadProfile() {
             }
             
             const target = e.target as HTMLElement
-            
-            // Let top action button handler manage confirmation
-            if (target.closest('button[data-top-action-button], select[data-top-action-button]')) {
-                return
-            }
 
             // Check if click is on a save or cancel button (using data attributes)
             if (target.closest('button[data-field-save]') || target.closest('button[data-field-cancel]')) {
@@ -1362,28 +1332,6 @@ export default function LeadProfile() {
 
         // Global edit mode - show input field
         if (isEditing) {
-            // Special handling for mobile field - only digits, max 13
-            if (fieldName === 'mobile') {
-                return (
-                    <div>
-                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                        <input
-                            type="tel"
-                            value={formData[fieldName] as string || ''}
-                            onChange={(e) => {
-                                // Only allow digits, limit to 13 digits
-                                const value = e.target.value
-                                const digitsOnly = value.replace(/\D/g, '')
-                                const limitedDigits = digitsOnly.substring(0, 13)
-                                setFormData(prev => ({ ...prev, [fieldName]: limitedDigits }))
-                            }}
-                            maxLength={13}
-                            placeholder="Enter mobile number"
-                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                        />
-                    </div>
-                )
-            }
             return (
                 <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
@@ -1399,48 +1347,6 @@ export default function LeadProfile() {
 
         // Individual edit mode - show input with save/cancel buttons in top right
         if (editingFields.has(fieldName)) {
-            // Special handling for mobile field - only digits, max 13
-            if (fieldName === 'mobile') {
-                return (
-                    <div className="relative" data-field-edit-container={fieldName}>
-                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                        <input
-                            type="tel"
-                            value={individualFieldValues[fieldName] || ''}
-                            onChange={(e) => {
-                                // Only allow digits, limit to 13 digits
-                                const value = e.target.value
-                                const digitsOnly = value.replace(/\D/g, '')
-                                const limitedDigits = digitsOnly.substring(0, 13)
-                                setIndividualFieldValues(prev => ({ ...prev, [fieldName]: limitedDigits }))
-                            }}
-                            maxLength={13}
-                            placeholder="Enter mobile number"
-                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                            autoFocus
-                            data-field-input={fieldName}
-                        />
-                        <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
-                            <button
-                                onClick={() => handleIndividualFieldSave(fieldName)}
-                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                title="Save"
-                                data-field-save={fieldName}
-                            >
-                                <i className="fas fa-check text-sm"></i>
-                            </button>
-                            <button
-                                onClick={() => handleCancelIndividualEdit(fieldName)}
-                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                title="Cancel"
-                                data-field-cancel={fieldName}
-                            >
-                                <i className="fas fa-times text-sm"></i>
-                            </button>
-                        </div>
-                    </div>
-                )
-            }
             return (
                 <div className="relative" data-field-edit-container={fieldName}>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
@@ -1664,6 +1570,39 @@ export default function LeadProfile() {
     }
 
 
+    const isInlineFieldEditing = editingFields.size > 0
+    const isGlobalEditing = isEditing
+    const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing
+
+    useEffect(() => {
+        const message = areTopActionsTemporarilyDisabled
+            ? (isInlineFieldEditing
+                ? 'Please save or cancel the field you are editing before navigating away.'
+                : 'Please save or cancel your changes before navigating away.')
+            : ''
+
+        window.dispatchEvent(
+            new CustomEvent('lead-profile-edit-state-change', {
+                detail: {
+                    disabled: areTopActionsTemporarilyDisabled,
+                    message
+                }
+            })
+        )
+    }, [areTopActionsTemporarilyDisabled, isInlineFieldEditing, isGlobalEditing])
+
+    useEffect(() => {
+        return () => {
+            window.dispatchEvent(
+                new CustomEvent('lead-profile-edit-state-change', {
+                    detail: {
+                        disabled: false
+                    }
+                })
+            )
+        }
+    }, [])
+
     if (loading) {
         return (
             <div className="mx-auto w-full max-w-7xl">
@@ -1701,6 +1640,27 @@ export default function LeadProfile() {
         lead.website,
         lead.web_page,
     ].filter(Boolean).length
+
+    const showEditingInProgressWarning = () => {
+        const message = isInlineFieldEditing
+            ? 'Please save or cancel the field you are editing before using these actions.'
+            : 'Please save or cancel your changes before using these actions.'
+
+        void Swal.fire({
+            title: 'Finish Editing',
+            text: message,
+            icon: 'info',
+            confirmButtonText: 'OK'
+        })
+    }
+
+    const shouldBlockTopAction = () => {
+        if (areTopActionsTemporarilyDisabled) {
+            showEditingInProgressWarning()
+            return true
+        }
+        return false
+    }
 
     return (
         <div className="mx-auto w-full max-w-7xl">
@@ -1763,6 +1723,9 @@ export default function LeadProfile() {
                                             {profile?.role === 'organization' ? (
                                                 <button
                                                     onClick={async () => {
+                                                        if (shouldBlockTopAction()) {
+                                                            return
+                                                        }
                                                         setLatestReopenRequest(null)
                                                         // Fetch latest reopen request when organization opens modal
                                                         try {
@@ -1798,13 +1761,18 @@ export default function LeadProfile() {
                                                         }
                                                         setShowReopenDealModal(true)
                                                     }}
-                                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                    className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                                    aria-disabled={areTopActionsTemporarilyDisabled}
+                                                >
                                                     <i className="fas fa-redo"></i>
                                                     Reopen Deal
                                                 </button>
                                             ) : (profile?.role === 'agent' || profile?.role === 'manager') ? (
                                                 <button
                                                     onClick={async () => {
+                                                        if (shouldBlockTopAction()) {
+                                                            return
+                                                        }
                                                         setLatestReopenRequest(null)
                                                         // Fetch pending reopen request for current lead when agent/manager opens modal
                                                         try {
@@ -1840,7 +1808,9 @@ export default function LeadProfile() {
                                                         }
                                                         setShowReopenDealModal(true)
                                                     }}
-                                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                    className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                                    aria-disabled={areTopActionsTemporarilyDisabled}
+                                                >
                                                     <i className="fas fa-paper-plane"></i>
                                                     Request to Reopen
                                                 </button>
@@ -1852,157 +1822,117 @@ export default function LeadProfile() {
                                     {profile?.role === 'agent' && (
                                         <button
                                             data-top-action-button="call"
-                                onClick={() => {
-<<<<<<< HEAD
-                                    const phoneNumber = lead.phone || lead.mobile;
-                                    if (phoneNumber) {
-                                        setShowCallModal(true);
-                                    } else {
-                                        alert('No phone number available for this lead');
-                                    }
-                                }}
-                                className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${isInteractionBlocked ? 'opacity-60 cursor-not-allowed' : ''}`}>
-                                <i className="fas fa-phone"></i>
-                                Call
-                            </button>
-                        )}
-                        <button
-                            data-top-action-button="whatsapp"
-                            onClick={async () => {
-                                const phoneNumber = lead.phone || lead.mobile;
-                                if (phoneNumber) {
-                                    await createWhatsAppTimelineEvent(
-                                        lead.id,
-                                        phoneNumber,
-                                        'message_sent'
-                                    );
-                                    navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
-                                } else {
-                                    alert('No phone number available for this lead');
-                                }
-                            }}
-                            className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${isInteractionBlocked ? 'opacity-60 cursor-not-allowed' : ''}`}>
-                            <i className="fab fa-whatsapp"></i>
-                            WhatsApp
-                        </button>
-                        <button
-                            data-top-action-button="email"
-                            onClick={async () => {
-                                if (lead.email) {
-                                    await createEmailTimelineEvent(
-                                        lead.id,
-                                        lead.email,
-                                        'email_sent'
-                                    );
-                                    window.open(`mailto:${lead.email}`, '_blank');
-                                } else {
-                                    alert('No email address available for this lead');
-                                }
-                            }}
-                            className={`whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${isInteractionBlocked ? 'opacity-60 cursor-not-allowed' : ''}`}>
-                            <i className="fas fa-envelope"></i>
-                            Send Email
-                        </button>
-                        {!lead.is_deal && lead.status === 'Contacted' && (
-                            <button
-                                data-top-action-button="convert"
-                                onClick={() => setShowConvertModal(true)}
-                                className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${isInteractionBlocked ? 'opacity-60 cursor-not-allowed' : ''}`}>
-                                <i className="fas fa-exchange-alt"></i>
-                                Convert to Deal
-                            </button>
-                        )}
-                        {/* Assign Agent button - Only show when no agent is assigned and user has permission */}
-                        {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') &&
-                            !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                                <button
-                                    data-top-action-button="assign"
-                                    onClick={() => setShowReassignModal(true)}
-                                    className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${isInteractionBlocked ? 'opacity-60 cursor-not-allowed' : ''}`}>
-                                    <i className="fas fa-user-plus"></i>
-                                    Assign Agent
-                                </button>
-                            )}
-=======
-                                                const phoneNumber = lead.phone || lead.mobile;
+                                            onClick={() => {
+                                                if (shouldBlockTopAction()) {
+                                                    return
+                                                }
+                                                const phoneNumber = lead.phone || lead.mobile
                                                 if (phoneNumber) {
-                                                    setShowCallModal(true);
+                                                    setShowCallModal(true)
                                                 } else {
-                                                    alert('No phone number available for this lead');
+                                                    alert('No phone number available for this lead')
                                                 }
                                             }}
-                                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                        >
                                             <i className="fas fa-phone"></i>
                                             Call
                                         </button>
                                     )}
                                     <button
                                         data-top-action-button="whatsapp"
-                            onClick={async () => {
-                                            const phoneNumber = lead.phone || lead.mobile;
+                                        onClick={async () => {
+                                            if (shouldBlockTopAction()) {
+                                                return
+                                            }
+                                            const phoneNumber = lead.phone || lead.mobile
                                             if (phoneNumber) {
                                                 await createWhatsAppTimelineEvent(
                                                     lead.id,
                                                     phoneNumber,
                                                     'message_sent'
-                                                );
-                                                navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
+                                                )
+                                                navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`)
                                             } else {
-                                                alert('No phone number available for this lead');
+                                                alert('No phone number available for this lead')
                                             }
                                         }}
-                                        className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                        className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                        aria-disabled={areTopActionsTemporarilyDisabled}
+                                    >
                                         <i className="fab fa-whatsapp"></i>
                                         WhatsApp
                                     </button>
                                     <button
                                         data-top-action-button="email"
-                            onClick={async () => {
+                                        onClick={async () => {
+                                            if (shouldBlockTopAction()) {
+                                                return
+                                            }
                                             if (lead.email) {
                                                 await createEmailTimelineEvent(
                                                     lead.id,
                                                     lead.email,
                                                     'email_sent'
-                                                );
-                                                window.open(`mailto:${lead.email}`, '_blank');
+                                                )
+                                                window.open(`mailto:${lead.email}`, '_blank')
                                             } else {
-                                                alert('No email address available for this lead');
+                                                alert('No email address available for this lead')
                                             }
                                         }}
-                                        className="whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                        className={`whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                        aria-disabled={areTopActionsTemporarilyDisabled}
+                                    >
                                         <i className="fas fa-envelope"></i>
                                         Send Email
                                     </button>
                                     {!lead.is_deal && lead.status === 'Contacted' && (
                                         <button
                                             data-top-action-button="convert"
-                                onClick={() => setShowConvertModal(true)}
-                                            className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            onClick={() => {
+                                                if (shouldBlockTopAction()) {
+                                                    return
+                                                }
+                                                setShowConvertModal(true)
+                                            }}
+                                            className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                        >
                                             <i className="fas fa-exchange-alt"></i>
                                             Convert to Deal
                                         </button>
                                     )}
                                     {/* Assign Agent button - Only show when no agent is assigned and user has permission */}
                                     {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') && !isDealClosed && (
-                                        <button
-                                            data-top-action-button="assign"
-                                    onClick={() => setShowReassignModal(true)}
-                                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                            <i className="fas fa-user-plus"></i>
-                                            Assign Agent
-                                        </button>
-                                    )}
+                                            <button
+                                                data-top-action-button="assign"
+                                            onClick={() => {
+                                                if (shouldBlockTopAction()) {
+                                                    return
+                                                }
+                                                setShowReassignModal(true)
+                                            }}
+                                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                        >
+                                                <i className="fas fa-user-plus"></i>
+                                                Assign Agent
+                                            </button>
+                                        )}
                                 </>
                             );
                         })()}
->>>>>>> 099fa215ff7f623c405c4637da15324e2a9e81f3
                         {/* Only show lead status dropdown for leads, not deals - deals use deal_stage instead */}
                         {!lead.is_deal && (
                             <div className="relative inline-block">
                                 <select
-                                    data-top-action-button="status"
                                     value={lead.status || 'Not Contacted'}
                                     onChange={async (e) => {
+                                        if (shouldBlockTopAction()) {
+                                            e.target.value = lead.status || 'Not Contacted'
+                                            return
+                                        }
                                         const newStatus = e.target.value;
                                         const oldStatus = lead.status;
 
@@ -2084,15 +2014,13 @@ export default function LeadProfile() {
                                         });
                                         setShowStatusChangeModal(true);
                                     }}
-                                    className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${isInteractionBlocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                                    style={
-                                        {
+                                    className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                    style={{
                                             backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
                                             backgroundPosition: 'right 0.5rem center',
                                             backgroundRepeat: 'no-repeat',
                                             backgroundSize: '1.2em 1.2em'
-                                        }
-                                    }
+                                    }}
                                 >
                                     {(() => {
                                         // Use organization-specific statuses or fallback to legacy
@@ -2640,15 +2568,7 @@ export default function LeadProfile() {
                                                         <input
                                                             type="tel"
                                                             value={individualFieldValues.mobile || ''}
-                                                            onChange={(e) => {
-                                                                // Only allow digits, limit to 13 digits
-                                                                const value = e.target.value
-                                                                const digitsOnly = value.replace(/\D/g, '')
-                                                                const limitedDigits = digitsOnly.substring(0, 13)
-                                                                setIndividualFieldValues(prev => ({ ...prev, mobile: limitedDigits }))
-                                                            }}
-                                                            maxLength={13}
-                                                            placeholder="Enter mobile number"
+                                                            onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, mobile: e.target.value }))}
                                                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                                                             autoFocus
                                                         />
@@ -2822,15 +2742,15 @@ export default function LeadProfile() {
                                 {isEditing ? (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {renderEditableField('Twitter', lead.twitter, 'twitter')}
-                                        {renderEditableField('WhatsApp No', lead.skype_id, 'skype_id')}
+                                        {renderEditableField('Skype ID', lead.skype_id, 'skype_id')}
                                     </div>
                                 ) : (
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                         {/* Twitter Card */}
                                         {lead.twitter && renderEditableCard('Twitter', lead.twitter, 'twitter', 'fab fa-twitter', 'primary', 'text')}
 
-                                        {/* WhatsApp No Card */}
-                                        {lead.skype_id && renderEditableCard('WhatsApp No', lead.skype_id, 'skype_id', 'fab fa-whatsapp', 'success', 'text')}
+                                        {/* Skype ID Card */}
+                                        {lead.skype_id && renderEditableCard('Skype ID', lead.skype_id, 'skype_id', 'fab fa-skype', 'info', 'text')}
                                     </div>
                                 )}
                             </div>
