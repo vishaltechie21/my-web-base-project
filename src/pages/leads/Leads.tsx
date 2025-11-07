@@ -1293,20 +1293,20 @@ export default function Leads() {
 
             {/* Results Summary */}
             {(filteredRows.length !== rows.length || leadSourceFilter !== 'all' || activeZohoFiltersCount > 0) && (
-              <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+              <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex items-center">
-                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-filter text-white text-sm"></i>
+                    <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
+                      <i className="fas fa-filter text-white text-base"></i>
                     </div>
                     <div>
-                      <span className="text-primary font-semibold text-sm block">
+                      <span className="text-primary font-bold text-base block mb-1">
                         Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
-                      <span className="text-primary font-medium text-sm">
+                      <span className="text-primary font-semibold text-sm">
                         {leadSourceFilter !== 'all' ? (
                           <>
-                            Showing {filteredRows.length} leads from <span className="font-semibold">{leadSourceFilter}</span> source
+                            Showing {filteredRows.length} leads from <span className="font-bold">{leadSourceFilter}</span> source
                             {filteredRows.length !== rows.length && (
                               <> (filtered from {rows.length} total leads)</>
                             )}

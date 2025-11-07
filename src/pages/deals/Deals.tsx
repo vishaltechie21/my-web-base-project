@@ -595,7 +595,7 @@ export default function Deals() {
                     Stage
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-dollar-sign mr-2"></i>
+                    <i className="fas fa-indian-rupee-sign mr-2"></i>
                     Deal Value
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
