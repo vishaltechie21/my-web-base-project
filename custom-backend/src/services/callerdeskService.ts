@@ -408,14 +408,24 @@ export class CallerDeskService {
 
       // Get agent details from users table
       console.log(`🔍 [CallerDeskService] Fetching agent details for agentId: ${request.agentId}`);
-      const { data: agentData, error: agentError } = await supabase
+      let agentExtension: string | null = null;
+      let agentDataQuery = await supabase
         .from('users')
         .select('id, name, phone, is_available_for_calls, current_call_id, extension')
         .eq('id', request.agentId)
         .single();
 
-      if (agentError || !agentData) {
-        console.error('❌ [CallerDeskService] Agent not found:', agentError);
+      if (agentDataQuery.error && agentDataQuery.error.code === '42703') {
+        console.warn('⚠️ [CallerDeskService] Extension column not found on users table, retrying without it');
+        agentDataQuery = await supabase
+          .from('users')
+          .select('id, name, phone, is_available_for_calls, current_call_id')
+          .eq('id', request.agentId)
+          .single();
+      }
+
+      if (agentDataQuery.error || !agentDataQuery.data) {
+        console.error('❌ [CallerDeskService] Agent not found:', agentDataQuery.error);
         return {
           success: false,
           callId: '',
@@ -424,11 +434,21 @@ export class CallerDeskService {
         };
       }
 
+      const agentData = agentDataQuery.data as {
+        id: string;
+        name: string;
+        phone: string | null;
+        is_available_for_calls: boolean;
+        current_call_id: string | null;
+        extension?: string | null;
+      };
+      agentExtension = agentData.extension ?? null;
+
       console.log(`✅ [CallerDeskService] Agent found:`, {
         id: agentData.id,
         name: agentData.name,
         phone: agentData.phone,
-        extension: agentData.extension || null,
+        extension: agentExtension || null,
         is_available_for_calls: agentData.is_available_for_calls
       });
 
@@ -507,20 +527,43 @@ export class CallerDeskService {
       // Prepare agent details for CallerDesk API
       const memberName = agentData.name.replace(/\s+/g, '').toLowerCase();
 
-      // Normalize agent phone number
-      let normalizedFrom = agentData.phone?.trim() || '';
-      if (normalizedFrom.startsWith('+91')) normalizedFrom = normalizedFrom.replace('+91', '');
-      if (normalizedFrom.startsWith('0')) normalizedFrom = normalizedFrom.slice(1);
+      // Normalize agent phone number or use provided agentNumber
+      const providedAgentNumber = request.agentNumber?.trim() || '';
+      let normalizedFrom = providedAgentNumber || agentData.phone?.trim() || '';
       normalizedFrom = normalizedFrom.replace(/\s+/g, '');
-      const normalizedFromDigits = normalizedFrom.replace(/[^\d]/g, '');
 
-      // Normalize lead phone number
-      let normalizedTo = request.phoneNumber?.trim() || '';
-      normalizedTo = normalizedTo.replace(/^\+91/, '');
-      if (normalizedTo.startsWith('0')) normalizedTo = normalizedTo.slice(1);
-      normalizedTo = normalizedTo.replace(/[^\d]/g, '');
+      let extensionValue = '';
+      if (normalizedFrom.startsWith('*')) {
+        extensionValue = normalizedFrom;
+      }
 
-      const fromValue = (agentData.extension && String(agentData.extension).trim()) || normalizedFromDigits;
+      if (!extensionValue) {
+        if (normalizedFrom.startsWith('+91')) normalizedFrom = normalizedFrom.replace('+91', '');
+        if (normalizedFrom.startsWith('0')) normalizedFrom = normalizedFrom.slice(1);
+      }
+
+      let normalizedFromDigits = '';
+      if (!extensionValue) {
+        normalizedFromDigits = normalizedFrom.replace(/[^\d]/g, '');
+        if (normalizedFromDigits.length > 10) {
+          normalizedFromDigits = normalizedFromDigits.slice(-10);
+        }
+        if (normalizedFromDigits.length !== 10) {
+          console.error(`❌ [CallerDeskService] Invalid agent number. Expected 10 digits or extension, got ${normalizedFromDigits.length}: ${normalizedFrom}`);
+          return {
+            success: false,
+            callId: '',
+            message: `Agent number must be a 10-digit mobile number (without +91/0) or an extension starting with *. Current value: ${normalizedFrom}`,
+            error: 'AGENT_NUMBER_INVALID'
+          };
+        }
+      }
+
+      if (!extensionValue) {
+        extensionValue = agentData.extension ? String(agentData.extension).trim() : '';
+      }
+
+      const fromValue = extensionValue || normalizedFromDigits;
 
       if (!fromValue) {
         console.error('❌ [CallerDeskService] No valid agent number or extension available for CallerDesk');
@@ -532,8 +575,18 @@ export class CallerDeskService {
         };
       }
 
-      if (!normalizedTo) {
-        console.error('❌ [CallerDeskService] Lead phone number is invalid for CallerDesk:', request.phoneNumber);
+      // Normalize lead/customer phone number
+      const providedCustomerNumber = request.customerNumber?.trim() || '';
+      let normalizedTo = providedCustomerNumber || request.phoneNumber?.trim() || '';
+      normalizedTo = normalizedTo.replace(/\s+/g, '');
+      if (normalizedTo.startsWith('+91')) normalizedTo = normalizedTo.replace('+91', '');
+      if (normalizedTo.startsWith('0')) normalizedTo = normalizedTo.slice(1);
+      normalizedTo = normalizedTo.replace(/[^\d]/g, '');
+      if (normalizedTo.length > 10) {
+        normalizedTo = normalizedTo.slice(-10);
+      }
+      if (normalizedTo.length !== 10) {
+        console.error('❌ [CallerDeskService] Lead phone number is invalid for CallerDesk:', normalizedTo);
         return {
           success: false,
           callId: '',
@@ -542,12 +595,15 @@ export class CallerDeskService {
         };
       }
 
+      const callFromDid = (request.callFromDid ?? '1').toString().trim() || '1';
+
       const callerDeskRequest = {
         from: fromValue,
         to: normalizedTo,
         integration_key: config.integration_key,
         login_id: config.login_id || '0',
-        account_id: config.account_id
+        account_id: config.account_id,
+        call_from_did: callFromDid
       };
 
       console.log('📦 [CallerDeskService] CallerDesk request payload:', callerDeskRequest);
@@ -559,12 +615,12 @@ export class CallerDeskService {
         fromValue,
         normalizedFromDigits,
         originalPhone: agentData.phone,
-        extension: agentData.extension || null,
+        extension: extensionValue || agentData.extension || null,
         workingStatus: workingStatus
       });
 
-      // Step 1: Set agent login status
-      const statusMemberNum = normalizedFromDigits || fromValue;
+      // Step 1: Set agent login status using the exact identifier we will dial with
+      const statusMemberNum = fromValue;
       const statusUrl = `${this.getBaseUrl()}/update-working-status-v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(statusMemberNum)}&direction=IVR&working_status=${encodeURIComponent(workingStatus)}`;
 
       console.log('📡 [CallerDeskService] Step 1 - Setting agent login status:', statusUrl.replace(config.api_key, '***'));
@@ -634,14 +690,14 @@ export class CallerDeskService {
       
       // CallerDesk click_to_call_v2 endpoint with required parameters
       // Parameters: calling_party_a (agent), calling_party_b (customer), deskphone (virtual number), authcode
-      const makeCallUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}`;
+      const makeCallUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`;
       
       // Fallback endpoints to try if click_to_call_v2 doesn't work
       const fallbackUrls = [
         // Alternative endpoint format (with hyphens)
-        `${baseUrl}/click-to-call-v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}`,
+        `${baseUrl}/click-to-call-v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`,
         // Legacy format with member_name
-        `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(agentNumber)}&destination_number=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}`
+        `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(agentNumber)}&destination_number=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`
       ];
       
       const makeCallUrls = [makeCallUrl, ...fallbackUrls];

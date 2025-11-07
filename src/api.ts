@@ -1,16 +1,32 @@
-// For localhost development (unused for now, but kept for future use)
-const _LOCALHOST_API_BASE_URL = 'http://localhost:3002';
+// Local backend URL used during development
+const LOCALHOST_API_BASE_URL = 'http://localhost:3002';
 
-
-
-// For production (Render) - Currently using Render for personal use
+// Render production deployment URL
 export const PRODUCTION_API_BASE_URL = 'https://rushclick-crm-cymc.onrender.com';
 
-// For production (AWS)
-// const AWS_API_BASE_URL = 'https://api.rushclickmedia.com';
+// Optional override via Vite environment variables (e.g. VITE_API_BASE_URL)
+const ENV_API_BASE_URL = typeof import.meta !== 'undefined' && import.meta.env
+  ? import.meta.env.VITE_API_BASE_URL as string | undefined
+  : undefined;
 
-// Use Render URL as default base URL (for personal use)
-export const API_BASE_URL = PRODUCTION_API_BASE_URL; // Using Render deployment
+function resolveApiBaseUrl(): string {
+  if (ENV_API_BASE_URL && ENV_API_BASE_URL.trim().length > 0) {
+    return ENV_API_BASE_URL.trim();
+  }
 
-// To switch back to localhost for development, uncomment the line below:
-// export const API_BASE_URL = typeof window !== 'undefined' && window.location.hostname.includes('localhost') ? _LOCALHOST_API_BASE_URL : PRODUCTION_API_BASE_URL;
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1';
+
+    if (isLocalHost) {
+      return LOCALHOST_API_BASE_URL;
+    }
+  }
+
+  return PRODUCTION_API_BASE_URL;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
+
+// ✅ CallerDesk external API base URL
+export const CALLERDESK_API_BASE_URL = 'https://app.callerdesk.io/api';

@@ -49,6 +49,9 @@ export interface CallInitiationRequest {
   leadId?: string;
   phoneNumber: string;
   agentId: string;
+  agentNumber?: string;
+  customerNumber?: string;
+  callFromDid?: string;
   campaignId?: string;
   campaignName?: string;
 }

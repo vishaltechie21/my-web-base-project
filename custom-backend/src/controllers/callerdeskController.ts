@@ -259,6 +259,9 @@ export class CallerDeskController {
         leadId,
         phoneNumber,
         agentId,
+        agentNumber,
+        customerNumber,
+        callFromDid,
         campaignId,
         campaignName
       } = req.body;
@@ -280,6 +283,9 @@ export class CallerDeskController {
         leadId,
         phoneNumber,
         agentId,
+        agentNumber,
+        customerNumber,
+        callFromDid,
         campaignId,
         campaignName
       };
