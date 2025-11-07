@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { API_BASE_URL } from '../../api';
+import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '../../api';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { callerdeskAPI } from '../../lib/callerdesk-api';
@@ -632,11 +632,45 @@ export default function CallerDeskConfig() {
                 </div>
               </div>
 
-              {/* Webhook URL with Token (Recommended) */}
+              {/* Webhook URL with Integration Key (Recommended for CallerDesk) */}
               <div>
                 <p className="font-semibold mb-1 flex items-center gap-2">
-                  Webhook URL (Recommended):
+                  Webhook URL (Integration Key - Recommended):
                   <span className="text-xs bg-success/20 text-success px-2 py-0.5 rounded">Secure</span>
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="bg-white px-3 py-2 rounded text-xs flex-1 break-all">
+                    {API_BASE_URL}/callerdesk/webhook/{formData.integration_key || 'YOUR_INTEGRATION_KEY'}
+                  </code>
+                  <button
+                    onClick={async () => {
+                      const webhookUrl = `${API_BASE_URL}/callerdesk/webhook/${formData.integration_key || ''}`;
+                      try {
+                        await navigator.clipboard.writeText(webhookUrl);
+                        setSuccess('Webhook URL copied to clipboard!');
+                        setTimeout(() => setSuccess(null), 3000);
+                      } catch (_err) {
+                        setError('Failed to copy webhook URL');
+                      }
+                    }}
+                    disabled={!formData.integration_key}
+                    className="bg-primary text-white px-3 py-2 rounded text-xs hover:bg-primary-dark transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                    title="Copy Webhook URL"
+                  >
+                    <i className="fas fa-copy"></i>
+                    Copy
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Use this URL in your CallerDesk dashboard webhook settings. Production URL: <code className="bg-gray-100 px-1 rounded">{PRODUCTION_API_BASE_URL}/callerdesk/webhook/{formData.integration_key || 'YOUR_INTEGRATION_KEY'}</code>
+                </p>
+              </div>
+
+              {/* Webhook URL with Token (Alternative) */}
+              <div>
+                <p className="font-semibold mb-1 flex items-center gap-2">
+                  Webhook URL (Organization Token - Alternative):
+                  <span className="text-xs bg-info/20 text-info px-2 py-0.5 rounded">Alternative</span>
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="bg-white px-3 py-2 rounded text-xs flex-1 break-all">

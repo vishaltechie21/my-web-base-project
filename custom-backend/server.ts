@@ -667,11 +667,17 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
+  // Get production URL from environment or use default
+  const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://rushclick-crm-cymc.onrender.com';
+  const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
+  
   console.log(`🚀 RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
-  console.log(`📞 CallerDesk Webhook: http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/249785e1feb2e24ce12d58d46cb63a608dda`);
-  console.log(`🌐 Production Webhook URL: https://rushclick-crm-cymc.onrender.com/callerdesk/webhook/249785e1feb2e24ce12d58d46cb63a608dda`);
+  console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
+  console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
+  console.log(`🌐 Production Webhook URL: ${PRODUCTION_URL}/callerdesk/webhook/${INTEGRATION_KEY}`);
+  console.log(`🌐 Production Webhook URL (Integration Key): ${PRODUCTION_URL}/webhooks/callerdesk/${INTEGRATION_KEY}`);
   
   // Start keep-alive service for Render free tier (with delay to avoid 502 errors)
   if (process.env.NODE_ENV === 'production') {

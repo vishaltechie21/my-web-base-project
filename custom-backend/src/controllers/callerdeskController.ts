@@ -286,6 +286,7 @@ export class CallerDeskController {
 
       const result = await CallerDeskService.initiateOutboundCall(request);
 
+      // Always return the result, even if it failed, so the frontend can display the error message
       if (result.success) {
         res.status(200).json(result);
       } else {

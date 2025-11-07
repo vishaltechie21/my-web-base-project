@@ -83,8 +83,9 @@ class CallerDeskAPI {
       },
     });
 
-    if (!response.ok) {
-      const errorData = await response.json();
+    // Don't throw on 400 errors - return the response so we can handle error messages
+    if (!response.ok && response.status >= 500) {
+      const errorData = await response.json().catch(() => ({}));
       throw new Error(errorData.message || 'API request failed');
     }
     return response;
@@ -103,13 +104,25 @@ class CallerDeskAPI {
       });
 
       const data = await response.json();
+      
+      // If the response indicates failure, return it directly (don't throw)
+      if (!response.ok || !data.success) {
+        console.error('❌ [CallerDeskAPI] Call initiation failed:', data);
+        return {
+          success: false,
+          callId: data.callId || '',
+          message: data.message || 'Failed to initiate call',
+          error: data.error
+        };
+      }
+      
       return data;
     } catch (error) {
       console.error('💥 [CallerDeskAPI] Initiate call error:', error);
       return {
         success: false,
         callId: '',
-        message: 'Failed to initiate call'
+        message: error instanceof Error ? error.message : 'Failed to initiate call'
       };
     }
   }

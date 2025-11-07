@@ -18,8 +18,17 @@ export class CallerDeskService {
   
   /**
    * Get CallerDesk API base URL
+   * Can be configured via CALLERDESK_API_BASE_URL environment variable
+   * Default: https://app.callerdesk.io/api
    */
   static getBaseUrl(): string {
+    // Allow override via environment variable
+    const envUrl = process.env.CALLERDESK_API_BASE_URL;
+    if (envUrl) {
+      console.log(`🔧 [CallerDeskService] Using custom API base URL from environment: ${envUrl}`);
+      return envUrl;
+    }
+    // Default CallerDesk API URL
     return 'https://app.callerdesk.io/api';
   }
 
@@ -28,26 +37,66 @@ export class CallerDeskService {
    */
   static async getOrganizationConfig(organizationId: string): Promise<CallerDeskConfig | null> {
     try {
-      const { data, error } = await supabase
+      console.log(`🔍 [CallerDeskService] Fetching config for organization_id: ${organizationId}`);
+      
+      // Try with calling_platform filter first
+      let { data, error } = await supabase
         .from('organization_tata_tele_config')
         .select('*')
         .eq('organization_id', organizationId)
         .eq('is_active', true)
         .eq('calling_platform', 'callerdesk')
         .maybeSingle();
+      
+      // If that fails with PGRST205 (column doesn't exist), try without calling_platform filter
+      if (error && error.code === 'PGRST205') {
+        console.log('⚠️ [CallerDeskService] calling_platform column not found, trying fallback query');
+        const fallbackResult = await supabase
+          .from('organization_tata_tele_config')
+          .select('*')
+          .eq('organization_id', organizationId)
+          .eq('is_active', true)
+          .not('integration_key', 'is', null)
+          .maybeSingle();
+        
+        data = fallbackResult.data;
+        error = fallbackResult.error;
+      }
 
       if (error) {
         // Handle table not found or no rows gracefully
         if (error.code === 'PGRST205' || error.code === 'PGRST116') {
+          console.log(`ℹ️ [CallerDeskService] No CallerDesk config found (code: ${error.code})`);
           return null;
         }
-        console.error('Error fetching CallerDesk config:', error);
+        
+        // Handle network/connection errors
+        if (error.message && error.message.includes('fetch failed')) {
+          console.error('❌ [CallerDeskService] Database connection error (fetch failed). This might be a network issue or Supabase configuration problem.');
+          console.error('   Error details:', {
+            message: error.message,
+            details: error.details,
+            hint: error.hint
+          });
+          // Return null instead of throwing to allow graceful degradation
+          return null;
+        }
+        
+        console.error('❌ [CallerDeskService] Error fetching CallerDesk config:', {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint
+        });
         return null;
       }
 
       if (!data) {
+        console.log(`ℹ️ [CallerDeskService] No CallerDesk config found for organization_id: ${organizationId}`);
         return null;
       }
+
+      console.log(`✅ [CallerDeskService] Found CallerDesk config for organization_id: ${organizationId}`);
 
       // Map unified table fields to CallerDeskConfig interface
       return {
@@ -59,8 +108,23 @@ export class CallerDeskService {
         phone_number: data.smartflo_phone_number, // Map smartflo_phone_number to phone_number
         is_active: data.is_active
       };
-    } catch (error) {
-      console.error('Error in getOrganizationConfig:', error);
+    } catch (error: any) {
+      // Handle unexpected errors (network issues, timeouts, etc.)
+      console.error('💥 [CallerDeskService] Unexpected error in getOrganizationConfig:', {
+        message: error?.message || 'Unknown error',
+        stack: error?.stack,
+        name: error?.name,
+        cause: error?.cause
+      });
+      
+      // If it's a network error, log it but don't crash
+      if (error?.message?.includes('fetch failed') || error?.name === 'TypeError') {
+        console.error('   This appears to be a network/connection issue. Please check:');
+        console.error('   1. Supabase URL is correct in environment variables');
+        console.error('   2. Network connectivity to Supabase');
+        console.error('   3. Supabase service is running and accessible');
+      }
+      
       return null;
     }
   }
@@ -318,26 +382,40 @@ export class CallerDeskService {
       }
 
       // Get CallerDesk configuration
+      console.log(`🔍 [CallerDeskService] Getting CallerDesk config for organization: ${organization.id}`);
       const config = await this.getOrganizationConfig(organization.id);
       if (!config) {
-        console.error('❌ [CallerDeskService] CallerDesk configuration not found');
+        console.error('❌ [CallerDeskService] CallerDesk configuration not found for organization:', organization.id);
+        console.error('   Please ensure:');
+        console.error('   1. CallerDesk is configured in /integrations/callerdesk');
+        console.error('   2. Configuration has is_active = true');
+        console.error('   3. calling_platform is set to "callerdesk"');
+        console.error('   4. Database connection is working properly');
         return {
           success: false,
           callId: '',
-          message: 'CallerDesk configuration not found',
+          message: 'CallerDesk configuration not found. Please configure CallerDesk in the integrations page and ensure the database connection is working.',
           error: 'CONFIG_NOT_FOUND'
         };
       }
+      
+      console.log('✅ [CallerDeskService] CallerDesk config found:', {
+        has_api_key: !!config.api_key,
+        has_integration_key: !!config.integration_key,
+        account_id: config.account_id,
+        is_active: config.is_active
+      });
 
-      // Get agent details
+      // Get agent details from users table
+      console.log(`🔍 [CallerDeskService] Fetching agent details for agentId: ${request.agentId}`);
       const { data: agentData, error: agentError } = await supabase
         .from('users')
-        .select('id, name, phone, is_available_for_calls, current_call_id')
+        .select('id, name, phone, is_available_for_calls, current_call_id, extension')
         .eq('id', request.agentId)
         .single();
 
       if (agentError || !agentData) {
-        console.error('❌ [CallerDeskService] Agent not found');
+        console.error('❌ [CallerDeskService] Agent not found:', agentError);
         return {
           success: false,
           callId: '',
@@ -345,6 +423,14 @@ export class CallerDeskService {
           error: 'AGENT_NOT_FOUND'
         };
       }
+
+      console.log(`✅ [CallerDeskService] Agent found:`, {
+        id: agentData.id,
+        name: agentData.name,
+        phone: agentData.phone,
+        extension: agentData.extension || null,
+        is_available_for_calls: agentData.is_available_for_calls
+      });
 
       // Check if agent has a current call that might be stale
       if (agentData.current_call_id) {
@@ -420,11 +506,66 @@ export class CallerDeskService {
 
       // Prepare agent details for CallerDesk API
       const memberName = agentData.name.replace(/\s+/g, '').toLowerCase();
-      const memberNum = agentData.phone || '9999999999';
+
+      // Normalize agent phone number
+      let normalizedFrom = agentData.phone?.trim() || '';
+      if (normalizedFrom.startsWith('+91')) normalizedFrom = normalizedFrom.replace('+91', '');
+      if (normalizedFrom.startsWith('0')) normalizedFrom = normalizedFrom.slice(1);
+      normalizedFrom = normalizedFrom.replace(/\s+/g, '');
+      const normalizedFromDigits = normalizedFrom.replace(/[^\d]/g, '');
+
+      // Normalize lead phone number
+      let normalizedTo = request.phoneNumber?.trim() || '';
+      normalizedTo = normalizedTo.replace(/^\+91/, '');
+      if (normalizedTo.startsWith('0')) normalizedTo = normalizedTo.slice(1);
+      normalizedTo = normalizedTo.replace(/[^\d]/g, '');
+
+      const fromValue = (agentData.extension && String(agentData.extension).trim()) || normalizedFromDigits;
+
+      if (!fromValue) {
+        console.error('❌ [CallerDeskService] No valid agent number or extension available for CallerDesk');
+        return {
+          success: false,
+          callId: '',
+          message: 'Agent number or extension is not configured correctly for CallerDesk.',
+          error: 'AGENT_NUMBER_MISSING'
+        };
+      }
+
+      if (!normalizedTo) {
+        console.error('❌ [CallerDeskService] Lead phone number is invalid for CallerDesk:', request.phoneNumber);
+        return {
+          success: false,
+          callId: '',
+          message: 'Lead phone number is invalid. Please provide a valid 10-digit mobile number.',
+          error: 'LEAD_NUMBER_INVALID'
+        };
+      }
+
+      const callerDeskRequest = {
+        from: fromValue,
+        to: normalizedTo,
+        integration_key: config.integration_key,
+        login_id: config.login_id || '0',
+        account_id: config.account_id
+      };
+
+      console.log('📦 [CallerDeskService] CallerDesk request payload:', callerDeskRequest);
+
       const workingStatus = 'Login';
 
+      console.log(`📞 [CallerDeskService] Agent details for CallerDesk:`, {
+        memberName: memberName,
+        fromValue,
+        normalizedFromDigits,
+        originalPhone: agentData.phone,
+        extension: agentData.extension || null,
+        workingStatus: workingStatus
+      });
+
       // Step 1: Set agent login status
-      const statusUrl = `${this.getBaseUrl()}/update-working-status-v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(memberNum)}&direction=IVR&working_status=${encodeURIComponent(workingStatus)}`;
+      const statusMemberNum = normalizedFromDigits || fromValue;
+      const statusUrl = `${this.getBaseUrl()}/update-working-status-v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(statusMemberNum)}&direction=IVR&working_status=${encodeURIComponent(workingStatus)}`;
 
       console.log('📡 [CallerDeskService] Step 1 - Setting agent login status:', statusUrl.replace(config.api_key, '***'));
 
@@ -452,28 +593,58 @@ export class CallerDeskService {
       if (statusResponseData.type !== 'success') {
         const errorMessage = statusResponseData.message || 'Failed to update agent status';
         console.error('❌ [CallerDeskService] Status update error:', errorMessage);
+        console.error('   Agent details used:', {
+          memberName: memberName,
+          memberNum: statusMemberNum,
+          originalPhone: agentData.phone
+        });
+        
+        // Provide more helpful error messages
+        let userFriendlyMessage = errorMessage;
+        if (errorMessage.toLowerCase().includes('agent number') || errorMessage.toLowerCase().includes('not available in account')) {
+          userFriendlyMessage = `Agent number (${fromValue}) is not registered in CallerDesk. Please register this number or extension in your CallerDesk account, or update the agent's CallerDesk details in the system.`;
+        }
+        
         return {
           success: false,
           callId: '',
-          message: errorMessage,
+          message: userFriendlyMessage,
           error: 'CALLERDESK_API_ERROR'
         };
       }
 
       // Step 2: Actually initiate the call by dialing the destination number
-      // CallerDesk uses make-call or dial endpoint for outbound calls
-      // Format phone number (remove any non-digit characters except +)
-      const destinationNumber = request.phoneNumber.replace(/[^\d+]/g, '');
+      // CallerDesk uses click_to_call_v2 endpoint for outbound calls
+      // Format phone numbers (remove any non-digit characters except +)
+      const destinationNumber = normalizedTo;
+      const agentNumber = fromValue;
+      const deskphone = config.phone_number?.replace(/[^\d+]/g, '') || '';
       
-      // Try multiple possible CallerDesk API endpoints for making calls
-      const makeCallUrls = [
-        // Option 1: make-call endpoint
-        `${this.getBaseUrl()}/make-call?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(memberNum)}&destination_number=${encodeURIComponent(destinationNumber)}&direction=outbound`,
-        // Option 2: dial endpoint
-        `${this.getBaseUrl()}/dial?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(memberNum)}&to_number=${encodeURIComponent(destinationNumber)}&direction=outbound`,
-        // Option 3: click-to-call endpoint
-        `${this.getBaseUrl()}/click-to-call?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(memberNum)}&destination=${encodeURIComponent(destinationNumber)}`
+      const baseUrl = this.getBaseUrl();
+      console.log(`🌐 [CallerDeskService] Using CallerDesk API base URL: ${baseUrl}`);
+      console.log(`📞 [CallerDeskService] Call parameters:`, {
+        agentNumber: agentNumber,
+        destinationNumber: destinationNumber,
+        deskphone: deskphone || 'NOT SET - Please configure phone_number in CallerDesk config'
+      });
+      
+      if (!deskphone) {
+        console.warn('⚠️ [CallerDeskService] deskphone (virtual number) is not configured. This may cause the call to fail.');
+      }
+      
+      // CallerDesk click_to_call_v2 endpoint with required parameters
+      // Parameters: calling_party_a (agent), calling_party_b (customer), deskphone (virtual number), authcode
+      const makeCallUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}`;
+      
+      // Fallback endpoints to try if click_to_call_v2 doesn't work
+      const fallbackUrls = [
+        // Alternative endpoint format (with hyphens)
+        `${baseUrl}/click-to-call-v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}`,
+        // Legacy format with member_name
+        `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(agentNumber)}&destination_number=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}`
       ];
+      
+      const makeCallUrls = [makeCallUrl, ...fallbackUrls];
 
       let apiCallId = callId;
       let callResponseData = null;
@@ -521,10 +692,13 @@ export class CallerDeskService {
       // If all methods failed, return error
       if (!callSuccess) {
         console.error('❌ [CallerDeskService] All call initiation methods failed');
+        console.error(`   Base URL used: ${baseUrl}`);
+        console.error(`   Endpoints tried: ${makeCallUrls.length}`);
+        console.error(`   Last response:`, callResponseData);
         return {
           success: false,
           callId: '',
-          message: 'Failed to initiate call. Please check CallerDesk API documentation for the correct endpoint.',
+          message: `Failed to initiate call. All ${makeCallUrls.length} endpoint attempts failed. Please check: 1) CallerDesk API base URL (currently: ${baseUrl}), 2) API credentials, 3) deskphone (virtual number) is configured, 4) CallerDesk API documentation for correct endpoint.`,
           error: 'CALLERDESK_API_ERROR'
         };
       }
