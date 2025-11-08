@@ -31,6 +31,8 @@ export default function TaskDetailsModal({
     task_status: 'open' as TaskStatus,
     task_priority: 'normal' as TaskPriority
   })
+  const guardMessage = 'Please save or cancel your changes before leaving the task.'
+  const shouldGuardNavigation = Boolean(isOpen && isEditing && profile?.role === 'agent')
 
   // Check if user can edit (not organization)
   const canEditTask = profile?.role !== 'organization'
@@ -46,6 +48,28 @@ export default function TaskDetailsModal({
       setIsEditing(false)
     }
   }, [task])
+
+  useEffect(() => {
+    const detail = shouldGuardNavigation
+      ? { disabled: true, message: guardMessage }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+  }, [shouldGuardNavigation, guardMessage])
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [])
 
   // Handle escape key (only for modal, not page)
   useEffect(() => {
