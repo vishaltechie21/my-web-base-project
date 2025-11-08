@@ -125,7 +125,15 @@ export class LeadSourceStatsService {
         category = 'Website'
       } else {
         // Check if it should be grouped into Manual category
-        if (source === 'cold call' || source === 'external referral' || source === 'manual' || source === 'web research') {
+        const isManualSource =
+          source === 'cold call' ||
+          source === 'external referral' ||
+          source === 'manual' ||
+          source === 'manual entry' ||
+          source === 'web research' ||
+          source.includes('manual')
+
+        if (isManualSource) {
           category = 'Manual'
           // Track the individual source counts for Manual subcategories
           manualSources[stat.source] = (manualSources[stat.source] || 0) + stat.count

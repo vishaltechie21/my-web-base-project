@@ -232,32 +232,49 @@ export default function LeadProfile() {
 
                 if (error) {
                     setError(error.message)
-                } else {
-                    if (data?.is_deal) {
-                        const subsourceValue = data?.subsource?.toLowerCase().trim()
+                } else if (data) {
+                    let leadRecord = data
+                    const subsourceValue = leadRecord.subsource?.toLowerCase().trim()
+                    const isSiteVisitSubsource =
+                        subsourceValue === 'site visit' ||
+                        subsourceValue === 'site visite'
+
+                    if (isSiteVisitSubsource) {
+                        const updatePayload: Partial<LeadRow> = {}
+
+                        if (!leadRecord.is_deal) {
+                            updatePayload.is_deal = true
+                        }
+
                         const needsSiteVisitStage =
-                            subsourceValue === 'site visit' &&
-                            (!data.deal_stage || data.deal_stage === 'Qualified')
+                            !leadRecord.deal_stage || leadRecord.deal_stage === 'Qualified'
 
                         if (needsSiteVisitStage) {
-                            try {
-                                const { error: stageError } = await supabase
-                                    .from('leads')
-                                    .update({ deal_stage: 'Site Visit' })
-                                    .eq('id', data.id)
+                            updatePayload.deal_stage = 'Site Visit'
+                        }
 
-                                if (!stageError) {
-                                    data.deal_stage = 'Site Visit'
+                        if (Object.keys(updatePayload).length > 0) {
+                            try {
+                                const { error: updateError } = await supabase
+                                    .from('leads')
+                                    .update(updatePayload)
+                                    .eq('id', leadRecord.id)
+
+                                if (!updateError) {
+                                    leadRecord = {
+                                        ...leadRecord,
+                                        ...updatePayload
+                                    }
                                 } else {
-                                    console.error('Error updating deal stage to Site Visit:', stageError)
+                                    console.error('Error updating site visit lead defaults:', updateError)
                                 }
-                            } catch (stageException) {
-                                console.error('Exception updating deal stage to Site Visit:', stageException)
+                            } catch (updateException) {
+                                console.error('Exception updating site visit lead defaults:', updateException)
                             }
                         }
                     }
 
-                    setLead(data)
+                    setLead(leadRecord)
 
                     // Fetch organization statuses if lead has organization_id and is not a deal
                     if (data?.organization_id && !data.is_deal) {
