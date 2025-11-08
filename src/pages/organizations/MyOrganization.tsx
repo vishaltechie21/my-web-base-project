@@ -2050,7 +2050,6 @@ function AddManagerModal({
     { name: '', email: '', password: '' }
   ])
   const [loading, setLoading] = useState(false)
-<<<<<<< Updated upstream
   const [formError, setFormError] = useState<string | null>(null)
 
   const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string) => {
@@ -2075,8 +2074,11 @@ function AddManagerModal({
       }
       return prevAgents.filter((_, agentIndex) => agentIndex !== index)
     })
-=======
-  const hasChanges = Boolean(formData.name || formData.email || formData.password)
+  }
+
+  const hasChanges =
+    Boolean(formData.name || formData.email || formData.password) ||
+    agents.some(agent => agent.name || agent.email || agent.password)
 
   const handleClose = async () => {
     if (loading) {
@@ -2110,7 +2112,6 @@ function AddManagerModal({
     if (result.isConfirmed) {
       onClose()
     }
->>>>>>> Stashed changes
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
