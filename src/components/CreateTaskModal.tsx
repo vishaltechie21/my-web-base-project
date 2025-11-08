@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { TaskService } from '../services/taskService'
 import { useProfile } from '../hooks/useProfile'
 import type { TaskType, TaskPriority, CreateTaskData } from '../types/timeline'
+import Swal from 'sweetalert2'
 
 interface CreateTaskModalProps {
   isOpen: boolean
@@ -26,6 +27,10 @@ export default function CreateTaskModal({
   const [step, setStep] = useState<'type' | 'form'>('type')
   const [selectedTaskType, setSelectedTaskType] = useState<TaskType | null>(initialTaskType || null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const guardMessage = 'Please save or cancel the task before leaving this page.'
+
+  const shouldGuardNavigation =
+    Boolean(asPage && isOpen && profile?.role === 'agent' && step === 'form')
 
   // Prevent organization users from creating tasks
   useEffect(() => {
@@ -87,6 +92,30 @@ export default function CreateTaskModal({
       })
     }
   }, [isOpen, asPage])
+
+  useEffect(() => {
+    if (!asPage) return
+
+    const detail = shouldGuardNavigation
+      ? { disabled: true, message: guardMessage }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+  }, [asPage, shouldGuardNavigation, guardMessage])
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [])
 
   // Handle escape key (only for modal, not page)
   useEffect(() => {
@@ -179,6 +208,11 @@ export default function CreateTaskModal({
       }
 
       await TaskService.createTask(taskData)
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
       onTaskCreated()
       if (asPage) {
         navigate(`/leads/profile/${leadId}`)
@@ -193,8 +227,43 @@ export default function CreateTaskModal({
   }
 
   // New unified back/cancel handler
-  const handleBackOrCancel = () => {
-    navigate(-1)
+  const handleBackOrCancel = async () => {
+    if (isSubmitting) {
+      await Swal.fire({
+        title: 'Please wait',
+        text: 'We are still creating the task. This will only take a moment.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (shouldGuardNavigation) {
+      const result = await Swal.fire({
+        title: 'Discard Task?',
+        text: 'Your task details will be lost if you leave this page.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--color-error)',
+        cancelButtonColor: 'var(--color-gray-500)',
+        confirmButtonText: 'Discard Task',
+        cancelButtonText: 'Continue Editing',
+        reverseButtons: true,
+        focusCancel: true
+      })
+
+      if (!result.isConfirmed) {
+        return
+      }
+    }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail: { disabled: false }
+      })
+    )
+
+    onClose()
   }
 
   if (!isOpen) return null
