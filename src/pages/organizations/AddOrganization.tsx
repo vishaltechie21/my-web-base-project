@@ -74,23 +74,35 @@ export default function AddOrganization() {
       }
     })()
   }, [])
-  const totalUsers = managers.reduce((acc, s) => acc + (s.usersCount || 0), 0)
+  const totalUsers = managers.reduce((acc, manager) => {
+    const validAgents = plannedUsers.filter(
+      (user) =>
+        user.managerId === manager.id &&
+        user.name.trim().length > 1 &&
+        user.email.includes('@') &&
+        !!user.password &&
+        user.password.trim().length >= 8
+    )
+    return acc + validAgents.length
+  }, 0)
 
   function addManagerRow(): void {
+    const managerId = crypto.randomUUID()
     setManagers((prev) => [
       ...prev,
       {
-        id: crypto.randomUUID(),
+        id: managerId,
         name: '',
         email: '',
         password: '',
-        usersCount: undefined,
+        usersCount: 1,
       },
     ])
   }
 
   function removeManagerRow(id: string): void {
     setManagers((prev) => prev.filter((s) => s.id !== id))
+    setPlannedUsers((prev) => prev.filter((u) => u.managerId !== id))
   }
 
   function canContinueFromStep1(): boolean {
@@ -105,34 +117,61 @@ export default function AddOrganization() {
     return organization.permissions.length > 0
   }
 
-  function canContinueFromStep4(): boolean {
-    if (managers.length === 0) return false
-    
-    // Check all managers have valid details
-    const managersValid = managers.every((s) => 
-      s.name.trim().length > 1 && 
-      emailRegex.test(s.email) && 
-      s.password.length >= 8
-    )
-    if (!managersValid) return false
-    
-    // Check that all planned agents have complete information
-    // For each manager, ensure that if agents are planned (usersCount > 0), all have name and email
+  function validateTeamStructure(): { valid: boolean; message: string | null } {
+    if (managers.length === 0) {
+      return { valid: false, message: 'Add at least one manager before continuing.' }
+    }
+
     for (const manager of managers) {
-      const managerAgents = plannedUsers.filter(u => u.managerId === manager.id)
-      
-      // If agents are planned, validate they have complete info
-      if (managerAgents.length > 0) {
-        const allAgentsValid = managerAgents.every(agent => 
-          agent.name.trim().length > 1 && 
-          emailRegex.test(agent.email)
-        )
-        if (!allAgentsValid) return false
+      const name = manager.name.trim()
+      const email = manager.email.trim()
+      const label = name || email || 'this manager'
+
+      if (name.length <= 1) {
+        return { valid: false, message: `Enter a name for ${label}.` }
+      }
+      if (!email.includes('@')) {
+        return { valid: false, message: `Enter a valid email for ${label}.` }
+      }
+      if (manager.password.length < 8) {
+        return { valid: false, message: `Use a password with at least 8 characters for ${label}.` }
+      }
+      if (typeof manager.usersCount !== 'number' || manager.usersCount < 1) {
+        return { valid: false, message: `Set the number of agents to at least 1 for ${label}.` }
+      }
+
+      const managerAgents = plannedUsers.filter((user) => user.managerId === manager.id)
+      const filledAgents = managerAgents.filter(
+        (agent) =>
+          agent.name.trim().length > 0 ||
+          agent.email.trim().length > 0 ||
+          (agent.password?.trim().length ?? 0) > 0
+      )
+
+      if (filledAgents.length === 0) {
+        return { valid: false, message: `Add at least one agent for ${label}.` }
+      }
+
+      const incompleteAgent = filledAgents.find(
+        (agent) =>
+          agent.name.trim().length <= 1 ||
+          !agent.email.includes('@') ||
+          !agent.password ||
+          agent.password.trim().length < 8
+      )
+
+      if (incompleteAgent) {
+        return {
+          valid: false,
+          message: `Provide name, valid email, and password (8+ chars) for every agent planned under ${label}.`
+        }
       }
     }
-    
-    return true
+
+    return { valid: true, message: null }
   }
+
+  const teamValidation = step === 4 ? validateTeamStructure() : { valid: true, message: null }
 
   async function handleSubmit(): Promise<void> {
     setSubmitting(true)
@@ -154,8 +193,8 @@ export default function AddOrganization() {
       }
       // Create organization using backend API (secure password hashing on backend)
       const orgResult = await UserService.createOrganization({
-        name: organization.name,
-        email: organization.email,
+        name: organization.name.trim(),
+        email: organization.email.trim(),
         password: organization.password,
         permissions: organization.permissions,
         features: organization.features
@@ -212,49 +251,54 @@ export default function AddOrganization() {
       // 2) Create managers
       const createdManagers: Array<{ email: string; usersCreated: number }> = []
       for (const s of managers) {
-        // Create manager using backend API (secure password hashing on backend)
+        const managerLabel = s.email.trim() || s.name.trim() || 'this manager'
+
+        const managerAgents = plannedUsers.filter((u) => u.managerId === s.id)
+        const filledAgents = managerAgents.filter(
+          (u) =>
+            u.name.trim().length > 0 ||
+            u.email.trim().length > 0 ||
+            (u.password?.trim().length ?? 0) > 0
+        )
+
+        if (filledAgents.length === 0) {
+          throw new Error(`Add at least one agent for ${managerLabel}.`)
+        }
+
+        const sanitizedAgents = filledAgents.map((u) => ({
+          name: u.name.trim(),
+          email: u.email.trim(),
+          password: u.password ? u.password.trim() : ''
+        }))
+
+        const allAgentsValid = sanitizedAgents.every(
+          (agent) =>
+            agent.name.length > 1 &&
+            agent.email.includes('@') &&
+            agent.password.length >= 8
+        )
+
+        if (!allAgentsValid) {
+          throw new Error(
+            `Provide name, valid email, and password (8+ chars) for every agent planned under ${managerLabel}.`
+          )
+        }
+
         const managerResult = await UserService.createManager({
-          name: s.name,
-          email: s.email,
+          name: s.name.trim(),
+          email: s.email.trim(),
           password: s.password,
-          organizationId
+          organizationId,
+          initialAgents: sanitizedAgents
         })
 
         if (!managerResult.success || !managerResult.manager) {
           throw new Error(managerResult.error || 'Failed to create manager')
         }
 
-        const subId = managerResult.manager.id
+        const createdAgentCount = managerResult.agents?.length ?? sanitizedAgents.length
 
-        // 3) Create users under manager (only from plannedUsers with complete information)
-        let usersCreated = 0
-        const explicit = plannedUsers.filter((u) => u.managerId === s.id)
-        if (explicit.length > 0) {
-          for (const u of explicit) {
-            // Only create agent if name and email are provided
-            if (!u.name.trim() || !emailRegex.test(u.email)) {
-              console.warn('Skipping agent creation: incomplete information for', u.email)
-              continue
-            }
-            
-            // Create agent using backend API (secure password hashing on backend)
-            const agentPassword = u.password && u.password.trim().length >= 6 ? u.password : undefined
-            const agentResult = await UserService.createAgent({
-              name: u.name,
-              email: u.email,
-              password: agentPassword,
-              managerId: subId,
-              organizationId
-            })
-
-            if (!agentResult.success || !agentResult.agent) {
-              throw new Error(agentResult.error || 'Failed to create agent')
-            }
-            usersCreated++
-          }
-        }
-        // Removed auto-creation logic - agents must be explicitly added with complete information
-        createdManagers.push({ email: s.email, usersCreated })
+        createdManagers.push({ email: s.email, usersCreated: createdAgentCount })
       }
       setCreatedSummary({ organizationId, managers: createdManagers })
       setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
@@ -266,6 +310,7 @@ export default function AddOrganization() {
       setStep(1)
       setOrganization({ name: '', email: '', password: '', permissions: [], features: [], leadStatuses: [] })
       setManagers([])
+      setPlannedUsers([])
       
       // Redirect to organizations page after a brief delay to show success message
       setTimeout(() => {
@@ -808,11 +853,16 @@ export default function AddOrganization() {
                       <label className="block text-sm font-semibold text-neutral-600">Agents to Create</label>
                       <input
                         type="number"
-                        min="0"
+                        min="1"
                         value={s.usersCount ?? ''}
                         onChange={(e) => {
                           const value = e.target.value.trim()
-                          updateManager(s.id, { usersCount: value === '' ? undefined : parseInt(value) || 0 })
+                          if (value === '') {
+                            updateManager(s.id, { usersCount: undefined })
+                            return
+                          }
+                          const parsed = Number.parseInt(value, 10)
+                          updateManager(s.id, { usersCount: Number.isNaN(parsed) ? undefined : Math.max(1, parsed) })
                         }}
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                       />
@@ -820,7 +870,7 @@ export default function AddOrganization() {
                   </div>
 
                   <PlannedUsersEditor
-                    desiredCount={s.usersCount ?? 0}
+                    desiredCount={Math.max(1, s.usersCount ?? 1)}
                     subId={s.id}
                     onChange={(list) => setPlannedUsers((prev) => {
                       const others = prev.filter(u => u.managerId !== s.id)
@@ -846,7 +896,7 @@ export default function AddOrganization() {
                 </button>
                 <button
                   onClick={() => setStep(5)}
-                  disabled={!canContinueFromStep4()}
+                  disabled={!teamValidation.valid}
                   className="px-8 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg cursor-pointer"
                 >
                   <i className="fas fa-arrow-right mr-2"></i>
@@ -1045,7 +1095,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     const filled = rows.filter((r) => (r.name?.trim() || r.email?.trim()))
     const blanks = rows.filter((r) => !(r.name?.trim() || r.email?.trim()))
     const target = [...filled, ...blanks]
-    const limit = Math.max(0, desiredCount)
+    const limit = Math.max(1, desiredCount)
     if (limit > target.length) {
       const toAdd = limit - target.length
       for (let i = 0; i < toAdd; i++) {
@@ -1066,7 +1116,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
   }, [desiredCount, existing, onChange, subId])
 
   function addUserRow(): void {
-    const limit = Math.max(0, desiredCount)
+    const limit = Math.max(1, desiredCount)
     const current = (existing ?? []).length
     if (current >= limit) return
     onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '' }])
@@ -1089,7 +1139,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
           </div>
           <div>
             <div className="text-sm font-semibold text-neutral-800">Planned Agents</div>
-            <div className="text-xs text-neutral-500">Optional: Pre-create agent accounts</div>
+            <div className="text-xs text-neutral-500">Minimum 1 agent required for every manager</div>
           </div>
         </div>
         {/* <button
@@ -1107,8 +1157,8 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 mx-auto mb-3">
             <i className="fas fa-users text-neutral-300"></i>
           </div>
-          <div className="text-sm font-medium text-neutral-800 mb-1">No planned agents added</div>
-          <div className="text-xs text-neutral-500">Add agents to pre-create accounts for this Manager</div>
+          <div className="text-sm font-medium text-neutral-800 mb-1">Add at least one agent</div>
+          <div className="text-xs text-neutral-500">Each manager must have at least one agent planned before continuing</div>
         </div>
       ) : (
         <div className="space-y-3">

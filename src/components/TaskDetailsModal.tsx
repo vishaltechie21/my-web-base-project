@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { TaskService } from '../services/taskService'
 import { useProfile } from '../hooks/useProfile'
 import type { TaskWithDetails, TaskStatus, TaskPriority, TaskMetadata } from '../types/timeline'
+import Swal from 'sweetalert2'
 
 interface TaskDetailsModalProps {
   isOpen: boolean
@@ -21,6 +23,7 @@ export default function TaskDetailsModal({
   showBackButton = true
 }: TaskDetailsModalProps) {
   const { data: profile } = useProfile()
+  const navigate = useNavigate()
   const [isEditing, setIsEditing] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formData, setFormData] = useState({
@@ -144,7 +147,26 @@ export default function TaskDetailsModal({
       }
     } catch (error) {
       console.error('Error updating task:', error)
-      alert('Failed to update task. Please try again.')
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to update task. Please try again.'
+
+      await Swal.fire({
+        title: 'Update Failed',
+        text: errorMessage,
+        icon: 'error',
+        confirmButtonText: 'Got it',
+        confirmButtonColor: '#1F2937',
+        didOpen: () => {
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10010'
+          }
+          const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement
+          if (backdrop) {
+            backdrop.style.zIndex = '10009'
+          }
+        }
+      })
     } finally {
       setIsSubmitting(false)
     }
@@ -213,6 +235,54 @@ export default function TaskDetailsModal({
     }
   }
 
+  const formatRoleLabel = (role?: string | null) => {
+    if (!role) return ''
+    return role.charAt(0).toUpperCase() + role.slice(1)
+  }
+
+  const formatNameWithRole = (name?: string | null, role?: string | null) => {
+    if (!name || !name.trim()) return ''
+    const roleLabel = formatRoleLabel(role)
+    return roleLabel ? `${name} (${roleLabel})` : name
+  }
+
+  const renderDetailItem = (
+    label: string,
+    value: string,
+    action?: { label: string; onClick: () => void }
+  ) => (
+    <div className="space-y-1">
+      <span className="text-neutral-600 text-xs uppercase tracking-wide">{label}</span>
+      <div className="flex items-center gap-3">
+        <div className="font-medium text-neutral-900 text-base">{value}</div>
+        {action && (
+          <button
+            type="button"
+            onClick={action.onClick}
+            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-primary border border-primary rounded-lg hover:bg-primary/10 transition-colors duration-200"
+          >
+            <i className="fas fa-external-link-alt text-[10px]"></i>
+            {action.label}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+
+  const handleViewLead = (leadId: string | null) => {
+    if (!leadId) {
+      return
+    }
+
+    if (!asPage) {
+      onClose()
+      setTimeout(() => navigate(`/leads/profile/${leadId}`), 80)
+      return
+    }
+
+    navigate(`/leads/profile/${leadId}`)
+  }
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
@@ -232,6 +302,73 @@ export default function TaskDetailsModal({
   }
 
   if (!isOpen || !task) return null
+
+  const renderLeadAssignmentSection = () => {
+    const assignedAgentDisplay =
+      formatNameWithRole(task.assigned_agent_name, task.assigned_agent_role) ||
+      (task.assigned_agent_id ? 'Assigned agent details unavailable' : 'Not assigned yet')
+
+    const leadDisplay =
+      task.lead_name && task.lead_name.trim().length > 0 ? task.lead_name : 'Lead unavailable'
+    const createdByDisplay = formatNameWithRole(task.creator_name, task.creator_role) || 'Unknown'
+    const createdOnDisplay = formatDateTime(task.created_at)
+    const closedByDisplay =
+      task.task_metadata.task_status === 'closed'
+        ? formatNameWithRole(task.task_metadata.completed_by_name ?? null, task.task_metadata.completed_by_role ?? null) ||
+          'Agent details unavailable'
+        : 'Task not closed yet'
+
+    return (
+      <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-5">
+        <h4 className="text-sm font-semibold text-neutral-900 mb-4 flex items-center gap-2">
+          <i className="fas fa-id-badge text-neutral-600"></i>
+          Lead & Assignment
+        </h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          {renderDetailItem(
+            'Lead',
+            leadDisplay,
+            task.lead_id
+              ? {
+                  label: 'View Lead',
+                  onClick: () => handleViewLead(task.lead_id)
+                }
+              : undefined
+          )}
+          {renderDetailItem('Lead Owner', assignedAgentDisplay)}
+          {renderDetailItem('Created on', createdOnDisplay)}
+          {renderDetailItem('Created by', createdByDisplay)}
+          {renderDetailItem('Closed by', closedByDisplay)}
+        </div>
+      </div>
+    )
+  }
+
+  const renderTaskInformationSection = () => {
+    if (task.task_metadata.task_status !== 'closed') {
+      return null
+    }
+
+    const closedByDisplay =
+      formatNameWithRole(task.task_metadata.completed_by_name ?? null, task.task_metadata.completed_by_role ?? null) ||
+      'Agent details unavailable'
+    const completionDate = task.task_metadata.completed_at
+      ? formatDateTime(task.task_metadata.completed_at)
+      : 'Completion date unavailable'
+
+    return (
+      <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-5">
+        <h4 className="text-sm font-semibold text-neutral-900 mb-4 flex items-center gap-2">
+          <i className="fas fa-info-circle text-neutral-600"></i>
+          Task Information
+        </h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          {renderDetailItem('Completed on', completionDate)}
+          {renderDetailItem('Closed by', closedByDisplay)}
+        </div>
+      </div>
+    )
+  }
 
   const hasChanges =
     formData.description !== (task.description || '') ||
@@ -390,6 +527,8 @@ export default function TaskDetailsModal({
             </div>
           )}
 
+          {renderLeadAssignmentSection()}
+
           {/* Description Section */}
           <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
             <label className="block text-sm font-semibold text-neutral-700 mb-3">
@@ -414,43 +553,7 @@ export default function TaskDetailsModal({
             )}
           </div>
 
-          {/* Task Information Section */}
-          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-5">
-            <h4 className="text-sm font-semibold text-neutral-900 mb-4 flex items-center gap-2">
-              <i className="fas fa-info-circle text-neutral-600"></i>
-              Task Information
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <div className="space-y-1">
-                <span className="text-neutral-600 text-xs uppercase tracking-wide">Created by</span>
-                <div className="font-medium text-neutral-900 text-base">
-                  {task.creator_name} ({task.creator_role.charAt(0).toUpperCase() + task.creator_role.slice(1)})
-                </div>
-              </div>
-              <div className="space-y-1">
-                <span className="text-neutral-600 text-xs uppercase tracking-wide">Created on</span>
-                <div className="font-medium text-neutral-900 text-base">
-                  {formatDateTime(task.created_at)}
-                </div>
-              </div>
-              {task.task_metadata.completed_at && (
-                <div className="space-y-1">
-                  <span className="text-neutral-600 text-xs uppercase tracking-wide">Completed on</span>
-                  <div className="font-medium text-neutral-900 text-base">
-                    {formatDateTime(task.task_metadata.completed_at)}
-                  </div>
-                </div>
-              )}
-              {task.lead_name && (
-                <div className="space-y-1">
-                  <span className="text-neutral-600 text-xs uppercase tracking-wide">Lead</span>
-                  <div className="font-medium text-neutral-900 text-base">
-                    {task.lead_name}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+          {renderTaskInformationSection()}
         </div>
 
         {/* Footer */}
@@ -646,6 +749,8 @@ export default function TaskDetailsModal({
               </div>
             )}
 
+          {renderLeadAssignmentSection()}
+
             {/* Description Section */}
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
               <label className="block text-sm font-semibold text-neutral-700 mb-3">
@@ -670,43 +775,7 @@ export default function TaskDetailsModal({
               )}
             </div>
 
-            {/* Task Information Section */}
-            <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-5">
-              <h4 className="text-sm font-semibold text-neutral-900 mb-4 flex items-center gap-2">
-                <i className="fas fa-info-circle text-neutral-600"></i>
-                Task Information
-              </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div className="space-y-1">
-                  <span className="text-neutral-600 text-xs uppercase tracking-wide">Created by</span>
-                  <div className="font-medium text-neutral-900 text-base">
-                    {task.creator_name} ({task.creator_role.charAt(0).toUpperCase() + task.creator_role.slice(1)})
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <span className="text-neutral-600 text-xs uppercase tracking-wide">Created on</span>
-                  <div className="font-medium text-neutral-900 text-base">
-                    {formatDateTime(task.created_at)}
-                  </div>
-                </div>
-                {task.task_metadata.completed_at && (
-                  <div className="space-y-1">
-                    <span className="text-neutral-600 text-xs uppercase tracking-wide">Completed on</span>
-                    <div className="font-medium text-neutral-900 text-base">
-                      {formatDateTime(task.task_metadata.completed_at)}
-                    </div>
-                  </div>
-                )}
-                {task.lead_name && (
-                  <div className="space-y-1">
-                    <span className="text-neutral-600 text-xs uppercase tracking-wide">Lead</span>
-                    <div className="font-medium text-neutral-900 text-base">
-                      {task.lead_name}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+            {renderTaskInformationSection()}
           </div>
 
           {/* Footer */}
