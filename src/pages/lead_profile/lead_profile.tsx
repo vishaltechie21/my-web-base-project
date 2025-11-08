@@ -124,7 +124,7 @@ export default function LeadProfile() {
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     // State for individually editing fields
     const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
-    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
+    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>({})
     const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
     const activeEditingFieldRef = useRef<keyof LeadRow | null>(null)
     const [showCallModal, setShowCallModal] = useState(false)
@@ -1044,11 +1044,43 @@ export default function LeadProfile() {
         return text.length
     }
 
+    const extractWhatsappDigits = (value: string | null | undefined): string => {
+        if (!value) return ''
+        const digitsOnly = value.replace(/\D/g, '')
+        if (digitsOnly.length <= 2) {
+            return ''
+        }
+        if (digitsOnly.startsWith('91') && digitsOnly.length > 10) {
+            return digitsOnly.slice(2, 12)
+        }
+        return digitsOnly.slice(0, 10)
+    }
+
+    const sanitizeWhatsappInputDigits = (value: string): string => {
+        if (!value) return ''
+        return value.replace(/\D/g, '').slice(0, 10)
+    }
+
+    const buildWhatsappValue = (digits: string): string | null => {
+        const trimmed = digits.trim()
+        if (!trimmed) return null
+        return `+91${trimmed}`
+    }
+
     // Handle individual field save
     const handleIndividualFieldSave = useCallback(async (fieldName: keyof LeadRow) => {
         if (!lead) return
 
-        const newValue = individualFieldValues[fieldName]?.trim() || null
+        let newValueRaw = individualFieldValues[fieldName]
+        if (fieldName === 'skype_id') {
+            const digits = extractWhatsappDigits(newValueRaw ?? '')
+            newValueRaw = buildWhatsappValue(digits)
+        }
+
+        const newValue =
+            typeof newValueRaw === 'string'
+                ? (newValueRaw.trim() === '' ? null : newValueRaw.trim())
+                : newValueRaw ?? null
         const oldValue = lead[fieldName]
 
         // Validate character count for description field (min 20 characters)
@@ -1401,6 +1433,9 @@ export default function LeadProfile() {
         try {
             const oldData = { ...lead }
 
+            const whatsappDigits = extractWhatsappDigits(formData.skype_id ?? '')
+            const normalizedWhatsapp = buildWhatsappValue(whatsappDigits)  // returns string | null
+
             const { data, error } = await supabase  // Add data to destructuring
                 .from('leads')
                 .update({
@@ -1428,7 +1463,7 @@ export default function LeadProfile() {
                     postal_code: formData.postal_code,
                     country: formData.country,
                     twitter: formData.twitter,
-                    skype_id: formData.skype_id,
+                    skype_id: normalizedWhatsapp,
                     email_opt_out: formData.email_opt_out,
                     priority: formData.priority,
                     currency: formData.currency,
@@ -1495,6 +1530,36 @@ export default function LeadProfile() {
 
         // Global edit mode - show input field
         if (isEditing) {
+            if (fieldName === 'skype_id') {
+                const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
+                const digits = extractWhatsappDigits(currentValue)
+
+                return (
+                    <div>
+                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                        <div className="flex rounded-lg shadow-sm">
+                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                                +91
+                            </span>
+                            <input
+                                type="tel"
+                                value={digits}
+                                onChange={(e) => {
+                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                    setFormData(prev => ({
+                                        ...prev,
+                                        [fieldName]: buildWhatsappValue(nextDigits)
+                                    }))
+                                }}
+                                maxLength={10}
+                                placeholder="9876543210"
+                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                            />
+                        </div>
+                        <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
+                    </div>
+                )
+            }
             return (
                 <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
@@ -1510,6 +1575,55 @@ export default function LeadProfile() {
 
         // Individual edit mode - show input with save/cancel buttons in top right
         if (editingFields.has(fieldName)) {
+            if (fieldName === 'skype_id') {
+                const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
+                const digits = extractWhatsappDigits(currentValue || '')
+
+                return (
+                    <div className="relative" data-field-edit-container={fieldName}>
+                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                        <div className="flex rounded-lg shadow-sm">
+                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                                +91
+                            </span>
+                            <input
+                                type="tel"
+                                value={digits}
+                                onChange={(e) => {
+                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                    setIndividualFieldValues(prev => ({
+                                        ...prev,
+                                        [fieldName]: buildWhatsappValue(nextDigits)
+                                    }))
+                                }}
+                                maxLength={10}
+                                placeholder="9876543210"
+                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                                autoFocus
+                                data-field-input={fieldName}
+                            />
+                        </div>
+                        <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
+                            <button
+                                onClick={() => handleIndividualFieldSave(fieldName)}
+                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                title="Save"
+                                data-field-save={fieldName}
+                            >
+                                <i className="fas fa-check text-sm"></i>
+                            </button>
+                            <button
+                                onClick={() => handleCancelIndividualEdit(fieldName)}
+                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                title="Cancel"
+                                data-field-cancel={fieldName}
+                            >
+                                <i className="fas fa-times text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                )
+            }
             return (
                 <div className="relative" data-field-edit-container={fieldName}>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
@@ -3033,7 +3147,7 @@ export default function LeadProfile() {
                                         {editingFields.has('description') ? (
                                             <div className="relative">
                                                 <textarea
-                                                    value={individualFieldValues.description !== undefined ? individualFieldValues.description : (lead.description || '')}
+                                                    value={individualFieldValues.description !== undefined ? (individualFieldValues.description ?? '') : (lead.description || '')}
                                                     onChange={(e) => {
                                                         setIndividualFieldValues(prev => ({ ...prev, description: e.target.value }))
                                                     }}
@@ -3280,24 +3394,60 @@ export default function LeadProfile() {
                                             </div>
                                         )}
 
-                                        {/* Priority - Special handling for dropdown */}
+                                        {/* Priority - Read-only */}
                                         <div>
                                             <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
-                                            <select
-                                                value={formData.priority || 'Normal'}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, priority: e.target.value as 'High' | 'Normal' | 'Urgent' }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                            >
-                                                <option value="Normal">Normal</option>
-                                                <option value="High">High</option>
-                                                <option value="Urgent">Urgent</option>
-                                            </select>
+                                            <div className="relative">
+                                                <select
+                                                    value={formData.priority ?? lead.priority ?? 'Normal'}
+                                                    disabled
+                                                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed appearance-none"
+                                                    aria-readonly="true"
+                                                >
+                                                    <option value="Normal">Normal</option>
+                                                    <option value="High">High</option>
+                                                    <option value="Urgent">Urgent</option>
+                                                </select>
+                                                <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-neutral-400">
+                                                    <i className="fas fa-lock"></i>
+                                                </div>
+                                            </div>
+                                            <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                                <i className="fas fa-lock mr-1"></i>
+                                                Read-only
+                                            </p>
                                         </div>
 
-                                        {/* Website / Web Page */}
+                                        {/* Website / Web Page - Read-only */}
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            {renderEditableField('Website', lead.website, 'website', 'text')}
-                                            {renderEditableField('Web Page', lead.web_page, 'web_page', 'text')}
+                                            <div>
+                                                <label className="block text-sm font-medium text-neutral-600 mb-1">Website</label>
+                                                <input
+                                                    type="text"
+                                                    value={formData.website ?? lead.website ?? ''}
+                                                    readOnly
+                                                    disabled
+                                                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed"
+                                                />
+                                                <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                                    <i className="fas fa-lock mr-1"></i>
+                                                    Read-only
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-medium text-neutral-600 mb-1">Web Page</label>
+                                                <input
+                                                    type="text"
+                                                    value={formData.web_page ?? lead.web_page ?? ''}
+                                                    readOnly
+                                                    disabled
+                                                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed"
+                                                />
+                                                <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                                    <i className="fas fa-lock mr-1"></i>
+                                                    Read-only
+                                                </p>
+                                            </div>
                                         </div>
                                     </div>
                                 ) : (

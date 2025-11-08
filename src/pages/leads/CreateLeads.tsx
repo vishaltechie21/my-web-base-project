@@ -630,7 +630,7 @@ const LeadForm: React.FC = () => {
     const limitedDigits = digitsOnly.substring(0, 10);
     
     // Always prepend +91 to the digits before updating state
-    const whatsappValue = limitedDigits ? '+91' + limitedDigits : '+91';
+    const whatsappValue = limitedDigits ? '+91' + limitedDigits : '';
     
     updateField('skypeId', whatsappValue);
   };
