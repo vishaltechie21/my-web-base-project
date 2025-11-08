@@ -650,6 +650,48 @@ export default function OrganizationDetails() {
   // Delete Agent
   const handleDeleteAgent = async (agent: CrmUserProfile) => {
     try {
+      // Ensure the manager retains at least one agent
+      if (agent.parent_id) {
+        const { count: managerAgentCount, error: managerAgentError } = await supabase
+          .from('users')
+          .select('id', { count: 'exact', head: true })
+          .eq('parent_id', agent.parent_id)
+          .eq('role', 'agent')
+
+        if (managerAgentError) {
+          throw new Error(`Failed to verify manager\'s agents: ${managerAgentError.message}`)
+        }
+
+        if ((managerAgentCount ?? 0) <= 1) {
+          const createAgentPrompt = await Swal.fire({
+            title: 'Create New Agent',
+            text: 'Each manager must have at least one agent. Please create a new agent before deleting the existing one.',
+            icon: 'info',
+            showCancelButton: true,
+            confirmButtonColor: 'var(--color-primary)',
+            cancelButtonColor: 'var(--color-gray-500)',
+            confirmButtonText: 'Create Agent',
+            cancelButtonText: 'Cancel',
+            reverseButtons: true,
+            focusConfirm: true
+          })
+
+          if (createAgentPrompt.isConfirmed) {
+            const managerRecord =
+              selectedManager?.id === agent.parent_id
+                ? selectedManager
+                : managers.find(manager => manager.id === agent.parent_id)
+
+            if (managerRecord) {
+              setSelectedManagerForAgent(managerRecord)
+              setShowAddAgentModal(true)
+            }
+          }
+
+          return
+        }
+      }
+
       // Check if this agent has leads
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
