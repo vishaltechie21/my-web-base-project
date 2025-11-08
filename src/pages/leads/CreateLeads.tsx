@@ -1,11 +1,10 @@
-import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
-import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService';
 import Swal from 'sweetalert2';
 
 type LeadFormState = {
@@ -312,6 +311,7 @@ const LeadForm: React.FC = () => {
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isBlockingActive, setIsBlockingActive] = useState(true);
   const { data: me, loading: profileLoading } = useProfile();
   const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
@@ -330,10 +330,6 @@ const LeadForm: React.FC = () => {
 
   // Only allow default statuses (Not Contacted, Contacted) when creating new leads
   // Other statuses can be changed later from lead profile
-  const leadStatusOptions = useMemo(
-    () => OrganizationLeadStatusService.getDefaultStatuses(),
-    []
-  );
 
   const industryOptions = useMemo(
     () => [
@@ -374,70 +370,125 @@ const LeadForm: React.FC = () => {
     []
   );
 
+  const attemptNavigation = useCallback(
+    async (targetPath: string) => {
+      if (!isBlockingActive) {
+        setIsBlockingActive(false);
+        navigateRef.current(targetPath);
+        return;
+      }
+
+      try {
+        const result = await Swal.fire({
+          title: 'Leave This Page?',
+          text: 'Please save the lead or cancel before leaving this page.',
+          icon: 'warning',
+          showCancelButton: true,
+          showDenyButton: true,
+          confirmButtonText: 'Save Lead',
+          denyButtonText: 'Discard Changes',
+          cancelButtonText: 'Cancel',
+          confirmButtonColor: '#6366f1',
+          denyButtonColor: '#ef4444',
+          allowOutsideClick: false,
+          allowEscapeKey: false,
+          didOpen: () => {
+            const container = document.querySelector('.swal2-container') as HTMLElement;
+            if (container) {
+              container.style.zIndex = '10000';
+            }
+          }
+        });
+
+        if (result.isConfirmed) {
+          const formElement = document.getElementById('lead-form') as HTMLFormElement | null;
+          if (formElement) {
+            const submitButton = formElement.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+            if (submitButton) {
+              submitButton.click();
+            } else {
+              formElement.requestSubmit();
+            }
+          }
+        } else if (result.isDenied) {
+          setForm(defaultState);
+          setErrors({});
+          setPhoneDuplicate(null);
+          setEmailDuplicate(null);
+          setFormSubmitted(false);
+          setIsBlockingActive(false);
+          setTimeout(() => {
+            navigateRef.current(targetPath);
+          }, 100);
+        }
+      } catch (error) {
+        console.error('Error handling navigation confirmation:', error);
+      }
+    },
+    [
+      isBlockingActive,
+      setForm,
+      setErrors,
+      setPhoneDuplicate,
+      setEmailDuplicate,
+      setFormSubmitted,
+      setIsBlockingActive,
+      defaultState
+    ]
+  );
+
   // Update navigate ref when navigate changes
   useEffect(() => {
     navigateRef.current = navigate;
   }, [navigate]);
 
-  /**
-   * Check if form has unsaved changes
-   */
-  const hasUnsavedChanges = useCallback((): boolean => {
-    // If form was successfully submitted, no unsaved changes
-    if (formSubmitted) {
-      return false;
-    }
+  useEffect(() => {
+    const message = 'Please save or cancel the lead before navigating away.';
+    const detail = isBlockingActive
+      ? { disabled: true, message }
+      : { disabled: false };
 
-    // Compare current form state with default state
-    // Normalize values for comparison (trim strings, handle empty strings)
-    const normalizeValue = (value: string | boolean): string => {
-      if (typeof value === 'boolean') {
-        return value.toString();
-      }
-      return (value || '').trim();
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    );
+  }, [isBlockingActive]);
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      );
     };
-
-    for (const key in form) {
-      const formKey = key as keyof LeadFormState;
-      const currentValue = normalizeValue(form[formKey] as string | boolean);
-      const defaultValue = normalizeValue(defaultState[formKey] as string | boolean);
-      
-      if (currentValue !== defaultValue) {
-        return true;
-      }
-    }
-
-    return false;
-  }, [form, formSubmitted]);
-
-  // Track if there are unsaved changes (memoized)
-  const unsavedChanges = hasUnsavedChanges();
+  }, []);
 
   /**
    * Handle browser navigation (refresh, close tab, etc.)
    */
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (unsavedChanges) {
-        e.preventDefault();
-        e.returnValue = ''; // Required for Chrome
-        return ''; // Required for some browsers
-      }
+      if (!isBlockingActive) return;
+      e.preventDefault();
+      e.returnValue = ''; // Required for Chrome
+      return ''; // Required for some browsers
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, [unsavedChanges]);
+  }, [isBlockingActive]);
 
   /**
    * Intercept navigation clicks (React Router NavLink and regular links)
    */
   useEffect(() => {
-    if (!unsavedChanges) return;
+    if (!isBlockingActive) return;
 
-    const handleLinkClick = async (e: MouseEvent) => {
+    const handleLinkClick = (e: MouseEvent) => {
       // Find the closest anchor tag (React Router NavLink renders as <a>)
       const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
       
@@ -467,61 +518,7 @@ const LeadForm: React.FC = () => {
       e.stopPropagation();
       e.stopImmediatePropagation();
       
-      // Show confirmation dialog
-      try {
-        const result = await Swal.fire({
-          title: 'Unsaved Changes',
-          text: 'You have unsaved changes in the form. Do you want to save or discard them before leaving?',
-          icon: 'warning',
-          showCancelButton: true,
-          showDenyButton: true,
-          confirmButtonText: 'Save Lead',
-          denyButtonText: 'Discard Changes',
-          cancelButtonText: 'Cancel',
-          confirmButtonColor: '#6366f1',
-          denyButtonColor: '#ef4444',
-          allowOutsideClick: false,
-          allowEscapeKey: false,
-          didOpen: () => {
-            const container = document.querySelector('.swal2-container') as HTMLElement;
-            if (container) {
-              container.style.zIndex = '10000';
-            }
-          }
-        });
-        
-        if (result.isConfirmed) {
-          // Try to submit the form programmatically
-          const formElement = document.getElementById('lead-form') as HTMLFormElement;
-          if (formElement) {
-            // Create a submit event and dispatch it
-            // This will trigger the handleSubmit function
-            const submitButton = formElement.querySelector('button[type="submit"]') as HTMLButtonElement;
-            if (submitButton) {
-              submitButton.click();
-            } else {
-              // Fallback: directly call form submit (but this won't trigger React's onSubmit)
-              formElement.requestSubmit();
-            }
-            // Note: If form submission is successful, it will navigate automatically
-            // If form submission fails (validation errors), user stays on page
-          }
-        } else if (result.isDenied) {
-          // Discard changes - reset form to default state
-          setForm(defaultState);
-          setErrors({});
-          setPhoneDuplicate(null);
-          setEmailDuplicate(null);
-          setFormSubmitted(false);
-          // Small delay to ensure state is updated
-          setTimeout(() => {
-            navigateRef.current(href);
-          }, 100);
-        }
-        // If cancelled, do nothing - stay on page
-      } catch (error) {
-        console.error('Error handling navigation confirmation:', error);
-      }
+      void attemptNavigation(href);
     };
 
     // Add event listener to document to catch all link clicks
@@ -531,7 +528,7 @@ const LeadForm: React.FC = () => {
     return () => {
       document.removeEventListener('click', handleLinkClick, true);
     };
-  }, [unsavedChanges]);
+  }, [isBlockingActive, attemptNavigation]);
 
   /**
    * Auto-generate full name from first name and last name
@@ -570,6 +567,10 @@ const LeadForm: React.FC = () => {
     if (formSubmitted) {
       setFormSubmitted(false);
     }
+
+    if (!isBlockingActive) {
+      setIsBlockingActive(true);
+    }
     
     // Clear duplicate errors when user changes phone or email
     if (key === 'phone') {
@@ -604,11 +605,11 @@ const LeadForm: React.FC = () => {
   const handleMobileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
     const value = e.target.value;
     
-    // Extract only digits from the input
+    // Extract only digits from the input (reject any alphabets or special characters)
     const digitsOnly = value.replace(/\D/g, '');
     
-    // Limit to 10 digits maximum (for Indian mobile numbers)
-    const limitedDigits = digitsOnly.substring(0, 10);
+    // Limit to 13 digits maximum (excluding the +91 prefix which is fixed)
+    const limitedDigits = digitsOnly.substring(0, 13);
     
     // Always prepend +91 to the digits before updating state
     const mobileValue = limitedDigits ? '+91' + limitedDigits : '+91';
@@ -768,20 +769,28 @@ const LeadForm: React.FC = () => {
     const mobileDigits = mobileValue.replace(/\D/g, ''); // Remove non-digits
     // Check if mobile has actual digits beyond the country code (more than 2 digits means user entered a number)
     if (mobileValue && mobileDigits.length > 2) {
-      // If mobile starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
+      // If mobile starts with +91, ensure it has at most 15 digits total (91 country code + up to 13 digits)
+      // Allow 10 to 13 digits after +91 prefix (total 12 to 15 digits including country code)
       if (mobileValue.startsWith('+91')) {
-        if (mobileDigits.length !== 12) {
-          newErrors.mobile = 'Alternate number must be exactly 10 digits after +91 (e.g., +919876543210)';
+        const digitsAfterPrefix = mobileDigits.length - 2; // Subtract 91 from total
+        if (digitsAfterPrefix < 10 || digitsAfterPrefix > 13) {
+          newErrors.mobile = 'Mobile number must be between 10 and 13 digits after +91';
         }
-      } else if (mobileDigits.length < 10 || mobileDigits.length > 12) {
-        newErrors.mobile = 'Alternate number must be between 10 and 12 digits';
+      } else if (mobileDigits.length < 10 || mobileDigits.length > 13) {
+        newErrors.mobile = 'Mobile number must be between 10 and 13 digits';
       }
     }
 
-    // Require at least one of email or mobile (mobile must have exactly 12 digits for +91)
+    // Require at least one of email or mobile (mobile/phone must have valid digits)
     const phoneDigitsForValidation = form.phone.trim().replace(/\D/g, '');
-    const isValidPhone = form.phone.trim() && form.phone.trim().startsWith('+91') && phoneDigitsForValidation.length === 12;
-    if (!form.email.trim() && !isValidPhone) {
+    const phoneDigitsAfterPrefix = phoneDigitsForValidation.length > 2 ? phoneDigitsForValidation.length - 2 : 0; // Subtract 91
+    const isValidPhone = form.phone.trim() && form.phone.trim().startsWith('+91') && phoneDigitsAfterPrefix >= 10 && phoneDigitsAfterPrefix <= 13;
+    
+    const mobileDigitsForValidation = form.mobile.trim().replace(/\D/g, '');
+    const mobileDigitsAfterPrefix = mobileDigitsForValidation.length > 2 ? mobileDigitsForValidation.length - 2 : 0; // Subtract 91
+    const isValidMobile = form.mobile.trim() && form.mobile.trim().startsWith('+91') && mobileDigitsAfterPrefix >= 10 && mobileDigitsAfterPrefix <= 13;
+    
+    if (!form.email.trim() && !isValidPhone && !isValidMobile) {
       newErrors.email = 'Provide email or mobile';
       newErrors.phone = 'Provide email or mobile';
     }
@@ -816,6 +825,8 @@ const LeadForm: React.FC = () => {
     setErrors({});
     setPhoneDuplicate(null);
     setEmailDuplicate(null);
+    setFormSubmitted(false);
+    setIsBlockingActive(false);
   };
 
   /**
@@ -974,6 +985,7 @@ const LeadForm: React.FC = () => {
       setPhoneDuplicate(null);
       setEmailDuplicate(null);
       setFormSubmitted(true); // Mark form as submitted to prevent navigation blocking
+      setIsBlockingActive(false);
 
       // Reset submitting state immediately
       setIsSubmitting(false);
@@ -1069,6 +1081,14 @@ const LeadForm: React.FC = () => {
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center">
+              <button
+                type="button"
+                onClick={() => void attemptNavigation('/leads?status=all')}
+                className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                title="Back to Leads"
+              >
+                <i className="fas fa-arrow-left text-xl"></i>
+              </button>
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                 <i className="fas fa-user-plus text-white text-xl"></i>
               </div>
@@ -1263,8 +1283,8 @@ const LeadForm: React.FC = () => {
                     type="tel"
                     value={form.mobile.startsWith('+91') ? form.mobile.substring(3) : form.mobile.replace(/\D/g, '')}
                     onChange={handleMobileChange}
-                    maxLength={10}
-                    placeholder="9876543210"
+                    maxLength={13}
+                    placeholder="Enter mobile number"
                     className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.mobile ? 'border-error focus:ring-error/20' : ''}`}
                   />
                 </div>
@@ -1316,7 +1336,7 @@ const LeadForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">WhatsApp Number</label>
+                <label className="block text-sm font-medium text-neutral-700">WhatsApp No.</label>
                 <div className="mt-1 flex rounded-lg shadow-sm">
                   <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
                     +91
@@ -1434,19 +1454,6 @@ const LeadForm: React.FC = () => {
                     {errors.leadSource}
                   </p>
                 )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700">Status</label>
-                <select
-                  value={form.status}
-                  onChange={(e) => updateField('status', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
-                >
-                  {leadStatusOptions.map((opt) => (
-                    <option key={opt} value={opt}>{opt}</option>
-                  ))}
-                </select>
               </div>
 
               <div className="relative pb-32">
