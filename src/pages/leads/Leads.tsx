@@ -459,6 +459,9 @@ export default function Leads() {
   // Enhanced filtering logic that combines basic and advanced filters with performance tracking
   const filteredRows = useMemo(() => {
     const result = rows.filter(row => {
+      const leadSourceLower = row.lead_source?.toLowerCase() || ''
+      const adPlatformValue = row.ad_platform || ''
+
       // Apply basic filters (existing logic) - use debounced search term
       const matchesSearch = !debouncedSearchTerm ||
         (row.full_name && row.full_name.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
@@ -474,42 +477,46 @@ export default function Leads() {
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
       const matchesLeadSource = leadSourceFilter === 'all' ||
-        (leadSourceFilter === 'Website' && row.ad_platform === 'website') ||
+        (leadSourceFilter === 'Website' && adPlatformValue === 'website') ||
         (leadSourceFilter === 'Google' && (
-          row.lead_source?.toLowerCase().includes('google') ||
-          row.lead_source?.toLowerCase().includes('ads')
+          leadSourceLower.includes('google') ||
+          leadSourceLower.includes('ads')
         )) ||
         (leadSourceFilter === 'Meta' && (
-          row.lead_source?.toLowerCase().includes('facebook') ||
-          row.lead_source?.toLowerCase().includes('meta')
+          leadSourceLower.includes('facebook') ||
+          leadSourceLower.includes('meta')
         )) ||
         (leadSourceFilter === 'Manual' && (
-          row.lead_source?.toLowerCase() === 'manual' ||
-          row.lead_source?.toLowerCase() === 'cold call' ||
-          row.lead_source?.toLowerCase() === 'external referral' ||
-          row.lead_source?.toLowerCase() === 'web research'
+          leadSourceLower === 'manual' ||
+          leadSourceLower === 'manual entry' ||
+          leadSourceLower === 'cold call' ||
+          leadSourceLower === 'external referral' ||
+          leadSourceLower === 'web research' ||
+          leadSourceLower.includes('manual')
         )) ||
         (leadSourceFilter === 'Import Lead' && (
-          row.lead_source?.toLowerCase().includes('import') ||
-          row.lead_source?.toLowerCase().includes('upload') ||
-          row.lead_source?.toLowerCase().includes('excel') ||
-          row.lead_source?.toLowerCase().includes('csv')
+          leadSourceLower.includes('import') ||
+          leadSourceLower.includes('upload') ||
+          leadSourceLower.includes('excel') ||
+          leadSourceLower.includes('csv')
         )) ||
         (leadSourceFilter === 'Other' && (
           // Other includes all leads that don't match the above categories
-          row.ad_platform !== 'website' &&
-          !row.lead_source?.toLowerCase().includes('google') &&
-          !row.lead_source?.toLowerCase().includes('ads') &&
-          !row.lead_source?.toLowerCase().includes('facebook') &&
-          !row.lead_source?.toLowerCase().includes('meta') &&
-          row.lead_source?.toLowerCase() !== 'manual' &&
-          row.lead_source?.toLowerCase() !== 'cold call' &&
-          row.lead_source?.toLowerCase() !== 'external referral' &&
-          row.lead_source?.toLowerCase() !== 'web research' &&
-          !row.lead_source?.toLowerCase().includes('import') &&
-          !row.lead_source?.toLowerCase().includes('upload') &&
-          !row.lead_source?.toLowerCase().includes('excel') &&
-          !row.lead_source?.toLowerCase().includes('csv')
+          adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('google') &&
+          !leadSourceLower.includes('ads') &&
+          !leadSourceLower.includes('facebook') &&
+          !leadSourceLower.includes('meta') &&
+          leadSourceLower !== 'manual' &&
+          leadSourceLower !== 'manual entry' &&
+          leadSourceLower !== 'cold call' &&
+          leadSourceLower !== 'external referral' &&
+          leadSourceLower !== 'web research' &&
+          !leadSourceLower.includes('manual') &&
+          !leadSourceLower.includes('import') &&
+          !leadSourceLower.includes('upload') &&
+          !leadSourceLower.includes('excel') &&
+          !leadSourceLower.includes('csv')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource

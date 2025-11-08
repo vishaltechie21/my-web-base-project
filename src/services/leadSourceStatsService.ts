@@ -131,7 +131,7 @@ export class LeadSourceStatsService {
           source === 'manual' ||
           source === 'manual entry' ||
           source === 'web research' ||
-          source === 'manual entry'
+          source.includes('manual')
 
         if (isManualSource) {
           category = 'Manual'
