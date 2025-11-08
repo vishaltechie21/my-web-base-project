@@ -567,26 +567,17 @@ export default function ProfileSettings() {
                     <div className="text-sm text-neutral-500">
                       Member since {new Date(profile.created_at).toLocaleDateString()}
                     </div>
-                    <div className="flex items-center space-x-3">
-                      {profile.role === 'organization' && (
-                        <button
-                          type="button"
-                          onClick={handleDownloadClick}
-                          disabled={downloading}
-                          className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
-                        >
-                          <i className="fas fa-download"></i>
-                          <span>Download Leads & Deals</span>
-                        </button>
-                      )}
+                    {profile.role === 'organization' && (
                       <button
-                        type="submit"
-                        disabled={true}
-                        className="px-6 py-2 bg-neutral-300 text-neutral-500 rounded-lg cursor-not-allowed transition-colors duration-200"
+                        type="button"
+                        onClick={handleDownloadClick}
+                        disabled={downloading}
+                        className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
                       >
-                        Save Changes
+                        <i className="fas fa-download"></i>
+                        <span>Download Leads & Deals</span>
                       </button>
-                    </div>
+                    )}
                   </div>
                 </form>
               </div>

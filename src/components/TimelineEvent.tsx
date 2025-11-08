@@ -23,6 +23,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [editNoteContent, setEditNoteContent] = useState('')
   const [isUpdatingNote, setIsUpdatingNote] = useState(false)
+  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({})
 
   // Check if current user can edit a note (only the author can edit)
   const canEditNote = (note: TimelineNote) => {
@@ -213,6 +214,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
           leadId: event.lead_id
         }
       }))
+      setExpandedNotes(prev => ({ ...prev, [noteId]: true }))
 
       // Notify parent component about the new note
       if (onNoteAdded) {
@@ -241,6 +243,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
     setEditingNoteId(note.id)
     setEditNoteContent(note.content)
+    setExpandedNotes(prev => ({ ...prev, [note.id]: true }))
   }
 
   const handleUpdateNote = async (noteId: string) => {
@@ -292,6 +295,13 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   const handleCancelEdit = () => {
     setEditingNoteId(null)
     setEditNoteContent('')
+  }
+
+  const toggleNoteVisibility = (noteId: string) => {
+    setExpandedNotes(prev => ({
+      ...prev,
+      [noteId]: !prev[noteId]
+    }))
   }
 
   const formatNoteDate = (dateString: string) => {
@@ -505,7 +515,32 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                       </div>
                     ) : (
                       // Display mode
-                      <p className="text-sm text-gray-700 leading-relaxed">{note.content}</p>
+                      <>
+                        {expandedNotes[note.id] ? (
+                          <div className="mt-2 space-y-2">
+                            <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
+                              {note.content}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => toggleNoteVisibility(note.id)}
+                              className="text-xs font-medium text-primary hover:text-primary-dark inline-flex items-center"
+                            >
+                              <i className="fas fa-eye-slash mr-1"></i>
+                              Hide Note
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => toggleNoteVisibility(note.id)}
+                            className="text-xs font-medium text-primary hover:text-primary-dark inline-flex items-center mt-2"
+                          >
+                            <i className="fas fa-eye mr-1"></i>
+                            View Note
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 ))}
