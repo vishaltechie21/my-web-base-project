@@ -1813,31 +1813,12 @@ export default function LeadProfile() {
                                                     Reopen Deal
                                                 </button>
                                             ) : (profile?.role === 'agent' || profile?.role === 'manager') ? (
-<<<<<<< HEAD
-                                                <button
-                                                    onClick={async () => {
-                                                        if (shouldBlockTopAction()) {
-                                                            return
-                                                        }
-                                                        setLatestReopenRequest(null)
-                                                        // Fetch pending reopen request for current lead when agent/manager opens modal
-                                                        try {
-                                                            const events = await timelineService.getLeadTimelineEvents(lead.id)
-                                                            const pendingRequest = events.find(
-                                                                (e) => 
-                                                                    e.lead_id === lead.id &&
-                                                                    e.title === 'Deal Reopen Request' && 
-                                                                    e.metadata && 
-                                                                    typeof e.metadata === 'object' &&
-                                                                    'request_type' in e.metadata &&
-                                                                    e.metadata.request_type === 'reopen_deal' &&
-                                                                    'status' in e.metadata &&
-                                                                    e.metadata.status === 'pending'
-                                                            )
-=======
                                                 latestReopenRequest ? (
                                                     <button
                                                         onClick={async () => {
+                                                            if (shouldBlockTopAction()) {
+                                                                return
+                                                            }
                                                             // Fetch latest pending request when opening modal
                                                             try {
                                                                 const events = await timelineService.getLeadTimelineEvents(lead.id)
@@ -1852,7 +1833,6 @@ export default function LeadProfile() {
                                                                         'status' in e.metadata &&
                                                                         e.metadata.status === 'pending'
                                                                 )
->>>>>>> 58cdd2e4d4f9a259e1cb94c43cab605ec37be786
 
                                                                 if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
                                                                     const metadata = pendingRequest.metadata as Record<string, unknown>
@@ -1869,13 +1849,17 @@ export default function LeadProfile() {
                                                             }
                                                             setShowReopenDealModal(true)
                                                         }}
-                                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer"
+                                                    >
                                                         <i className="fas fa-clock"></i>
                                                         Requested
                                                     </button>
                                                 ) : (
                                                     <button
                                                         onClick={async () => {
+                                                            if (shouldBlockTopAction()) {
+                                                                return
+                                                            }
                                                             setLatestReopenRequest(null)
                                                             // Fetch pending reopen request for current lead when agent/manager opens modal
                                                             try {
@@ -1909,28 +1893,15 @@ export default function LeadProfile() {
                                                                 console.error('Error fetching pending reopen request:', error)
                                                                 setLatestReopenRequest(null)
                                                             }
-<<<<<<< HEAD
-                                                        } catch (error) {
-                                                            console.error('Error fetching pending reopen request:', error)
-                                                            setLatestReopenRequest(null)
-                                                        }
-                                                        setShowReopenDealModal(true)
-                                                    }}
-                                                    className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
-                                                    aria-disabled={areTopActionsTemporarilyDisabled}
-                                                >
-                                                    <i className="fas fa-paper-plane"></i>
-                                                    Request to Reopen
-                                                </button>
-=======
                                                             setShowReopenDealModal(true)
                                                         }}
-                                                        className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                        className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                                        aria-disabled={areTopActionsTemporarilyDisabled}
+                                                    >
                                                         <i className="fas fa-paper-plane"></i>
                                                         Request to Reopen
                                                     </button>
                                                 )
->>>>>>> 58cdd2e4d4f9a259e1cb94c43cab605ec37be786
                                             ) : null}
                                         </>
                                     )}
