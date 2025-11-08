@@ -10,6 +10,8 @@ import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { FaUserShield, FaEye, FaEyeSlash } from 'react-icons/fa'
 
+const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
 type OrganizationForm = {
   name: string
   email: string
@@ -92,7 +94,7 @@ export default function AddOrganization() {
   }
 
   function canContinueFromStep1(): boolean {
-    return organization.name.trim().length > 1 && organization.email.includes('@') && organization.password.length >= 8
+    return organization.name.trim().length > 1 && emailRegex.test(organization.email) && organization.password.length >= 8;
   }
 
   function canContinueFromStep2(): boolean {
@@ -109,7 +111,7 @@ export default function AddOrganization() {
     // Check all managers have valid details
     const managersValid = managers.every((s) => 
       s.name.trim().length > 1 && 
-      s.email.includes('@') && 
+      emailRegex.test(s.email) && 
       s.password.length >= 8
     )
     if (!managersValid) return false
@@ -123,7 +125,7 @@ export default function AddOrganization() {
       if (managerAgents.length > 0) {
         const allAgentsValid = managerAgents.every(agent => 
           agent.name.trim().length > 1 && 
-          agent.email.includes('@')
+          emailRegex.test(agent.email)
         )
         if (!allAgentsValid) return false
       }
@@ -230,7 +232,7 @@ export default function AddOrganization() {
         if (explicit.length > 0) {
           for (const u of explicit) {
             // Only create agent if name and email are provided
-            if (!u.name.trim() || !u.email.includes('@')) {
+            if (!u.name.trim() || !emailRegex.test(u.email)) {
               console.warn('Skipping agent creation: incomplete information for', u.email)
               continue
             }
