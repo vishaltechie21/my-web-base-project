@@ -23,12 +23,44 @@ export default function CreateAssignmentRule() {
   const [loading, setLoading] = useState(false);
   const [managersLoading, setManagersLoading] = useState(true);
   const [ruleLoading, setRuleLoading] = useState(false);
+  const [isBlockingActive, setIsBlockingActive] = useState(true);
   
   // State for tracking actual agent counts and selected agents list
   const [totalAgentCount, setTotalAgentCount] = useState(0);
   const [agentsFromManagers, setAgentsFromManagers] = useState<Agent[]>([]);
   const [allSelectedAgents, setAllSelectedAgents] = useState<Agent[]>([]);
   const [excludedAgents, setExcludedAgents] = useState<string[]>([]); // Agents excluded even if under manager
+
+  const navigateWithGuardRelease = useCallback(
+    (path: string) => {
+      setIsBlockingActive(false);
+      navigate(path);
+    },
+    [navigate]
+  );
+
+  useEffect(() => {
+    const message = 'Please save or cancel the assignment rule before navigating away.';
+    const detail = isBlockingActive
+      ? { disabled: true, message }
+      : { disabled: false };
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    );
+  }, [isBlockingActive]);
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      );
+    };
+  }, []);
 
   const loadRuleData = useCallback(async () => {
     if (!ruleId || !profile?.organization_id) return;
@@ -46,7 +78,7 @@ export default function CreateAssignmentRule() {
           icon: 'error',
           confirmButtonText: 'OK'
         });
-        navigate('/lead-management');
+        navigateWithGuardRelease('/lead-management');
       }
     } catch (error) {
       console.error('Error loading rule:', error);
@@ -56,11 +88,11 @@ export default function CreateAssignmentRule() {
         icon: 'error',
         confirmButtonText: 'OK'
       });
-      navigate('/lead-management');
+      navigateWithGuardRelease('/lead-management');
     } finally {
       setRuleLoading(false);
     }
-  }, [ruleId, profile?.organization_id, navigate]);
+  }, [ruleId, profile?.organization_id, navigateWithGuardRelease]);
 
   const fetchManagers = useCallback(async () => {
     if (!profile?.organization_id) return;
@@ -318,7 +350,7 @@ export default function CreateAssignmentRule() {
         });
       }
 
-      navigate('/lead-management');
+      navigateWithGuardRelease('/lead-management');
     } catch (error) {
       await Swal.fire({
         title: 'Error!',
@@ -332,7 +364,7 @@ export default function CreateAssignmentRule() {
   };
 
   const handleCancel = () => {
-    navigate('/lead-management');
+    navigateWithGuardRelease('/lead-management');
   };
 
   if (ruleLoading) {
@@ -356,7 +388,7 @@ export default function CreateAssignmentRule() {
         <div className="flex items-center mb-4">
           {/* button for the back navigation */}
           <button
-            onClick={() => navigate('/lead-management')}
+            onClick={() => navigateWithGuardRelease('/lead-management')}
             className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
           >
             <i className="fas fa-arrow-left text-xl"></i>

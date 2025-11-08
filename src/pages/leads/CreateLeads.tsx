@@ -1,11 +1,10 @@
-import React, { useMemo, useState, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
-import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService';
 import Swal from 'sweetalert2';
 
 type LeadFormState = {
@@ -331,10 +330,6 @@ const LeadForm: React.FC = () => {
 
   // Only allow default statuses (Not Contacted, Contacted) when creating new leads
   // Other statuses can be changed later from lead profile
-  const leadStatusOptions = useMemo(
-    () => OrganizationLeadStatusService.getDefaultStatuses(),
-    []
-  );
 
   const industryOptions = useMemo(
     () => [
@@ -375,10 +370,100 @@ const LeadForm: React.FC = () => {
     []
   );
 
+  const attemptNavigation = useCallback(
+    async (targetPath: string) => {
+      if (!isBlockingActive) {
+        setIsBlockingActive(false);
+        navigateRef.current(targetPath);
+        return;
+      }
+
+      try {
+        const result = await Swal.fire({
+          title: 'Leave This Page?',
+          text: 'Please save the lead or cancel before leaving this page.',
+          icon: 'warning',
+          showCancelButton: true,
+          showDenyButton: true,
+          confirmButtonText: 'Save Lead',
+          denyButtonText: 'Discard Changes',
+          cancelButtonText: 'Cancel',
+          confirmButtonColor: '#6366f1',
+          denyButtonColor: '#ef4444',
+          allowOutsideClick: false,
+          allowEscapeKey: false,
+          didOpen: () => {
+            const container = document.querySelector('.swal2-container') as HTMLElement;
+            if (container) {
+              container.style.zIndex = '10000';
+            }
+          }
+        });
+
+        if (result.isConfirmed) {
+          const formElement = document.getElementById('lead-form') as HTMLFormElement | null;
+          if (formElement) {
+            const submitButton = formElement.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+            if (submitButton) {
+              submitButton.click();
+            } else {
+              formElement.requestSubmit();
+            }
+          }
+        } else if (result.isDenied) {
+          setForm(defaultState);
+          setErrors({});
+          setPhoneDuplicate(null);
+          setEmailDuplicate(null);
+          setFormSubmitted(false);
+          setIsBlockingActive(false);
+          setTimeout(() => {
+            navigateRef.current(targetPath);
+          }, 100);
+        }
+      } catch (error) {
+        console.error('Error handling navigation confirmation:', error);
+      }
+    },
+    [
+      isBlockingActive,
+      setForm,
+      setErrors,
+      setPhoneDuplicate,
+      setEmailDuplicate,
+      setFormSubmitted,
+      setIsBlockingActive,
+      defaultState
+    ]
+  );
+
   // Update navigate ref when navigate changes
   useEffect(() => {
     navigateRef.current = navigate;
   }, [navigate]);
+
+  useEffect(() => {
+    const message = 'Please save or cancel the lead before navigating away.';
+    const detail = isBlockingActive
+      ? { disabled: true, message }
+      : { disabled: false };
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    );
+  }, [isBlockingActive]);
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      );
+    };
+  }, []);
 
   /**
    * Handle browser navigation (refresh, close tab, etc.)
@@ -403,7 +488,7 @@ const LeadForm: React.FC = () => {
   useEffect(() => {
     if (!isBlockingActive) return;
 
-    const handleLinkClick = async (e: MouseEvent) => {
+    const handleLinkClick = (e: MouseEvent) => {
       // Find the closest anchor tag (React Router NavLink renders as <a>)
       const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
       
@@ -433,62 +518,7 @@ const LeadForm: React.FC = () => {
       e.stopPropagation();
       e.stopImmediatePropagation();
       
-      // Show confirmation dialog
-      try {
-        const result = await Swal.fire({
-          title: 'Leave This Page?',
-          text: 'Please save the lead or cancel before leaving this page.',
-          icon: 'warning',
-          showCancelButton: true,
-          showDenyButton: true,
-          confirmButtonText: 'Save Lead',
-          denyButtonText: 'Discard Changes',
-          cancelButtonText: 'Cancel',
-          confirmButtonColor: '#6366f1',
-          denyButtonColor: '#ef4444',
-          allowOutsideClick: false,
-          allowEscapeKey: false,
-          didOpen: () => {
-            const container = document.querySelector('.swal2-container') as HTMLElement;
-            if (container) {
-              container.style.zIndex = '10000';
-            }
-          }
-        });
-        
-        if (result.isConfirmed) {
-          // Try to submit the form programmatically
-          const formElement = document.getElementById('lead-form') as HTMLFormElement;
-          if (formElement) {
-            // Create a submit event and dispatch it
-            // This will trigger the handleSubmit function
-            const submitButton = formElement.querySelector('button[type="submit"]') as HTMLButtonElement;
-            if (submitButton) {
-              submitButton.click();
-            } else {
-              // Fallback: directly call form submit (but this won't trigger React's onSubmit)
-              formElement.requestSubmit();
-            }
-            // Note: If form submission is successful, it will navigate automatically
-            // If form submission fails (validation errors), user stays on page
-          }
-        } else if (result.isDenied) {
-          // Discard changes - reset form to default state
-          setForm(defaultState);
-          setErrors({});
-          setPhoneDuplicate(null);
-          setEmailDuplicate(null);
-          setFormSubmitted(false);
-          setIsBlockingActive(false);
-          // Small delay to ensure state is updated
-          setTimeout(() => {
-            navigateRef.current(href);
-          }, 100);
-        }
-        // If cancelled, do nothing - stay on page
-      } catch (error) {
-        console.error('Error handling navigation confirmation:', error);
-      }
+      void attemptNavigation(href);
     };
 
     // Add event listener to document to catch all link clicks
@@ -498,7 +528,7 @@ const LeadForm: React.FC = () => {
     return () => {
       document.removeEventListener('click', handleLinkClick, true);
     };
-  }, [isBlockingActive, defaultState]);
+  }, [isBlockingActive, attemptNavigation]);
 
   /**
    * Auto-generate full name from first name and last name
@@ -1051,6 +1081,14 @@ const LeadForm: React.FC = () => {
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center">
+              <button
+                type="button"
+                onClick={() => void attemptNavigation('/leads?status=all')}
+                className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                title="Back to Leads"
+              >
+                <i className="fas fa-arrow-left text-xl"></i>
+              </button>
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                 <i className="fas fa-user-plus text-white text-xl"></i>
               </div>
@@ -1298,7 +1336,7 @@ const LeadForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">WhatsApp No</label>
+                <label className="block text-sm font-medium text-neutral-700">WhatsApp No.</label>
                 <div className="mt-1 flex rounded-lg shadow-sm">
                   <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
                     +91
@@ -1416,19 +1454,6 @@ const LeadForm: React.FC = () => {
                     {errors.leadSource}
                   </p>
                 )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700">Status</label>
-                <select
-                  value={form.status}
-                  onChange={(e) => updateField('status', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
-                >
-                  {leadStatusOptions.map((opt) => (
-                    <option key={opt} value={opt}>{opt}</option>
-                  ))}
-                </select>
               </div>
 
               <div className="relative pb-32">

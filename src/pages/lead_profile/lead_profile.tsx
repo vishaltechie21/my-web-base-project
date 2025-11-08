@@ -233,6 +233,30 @@ export default function LeadProfile() {
                 if (error) {
                     setError(error.message)
                 } else {
+                    if (data?.is_deal) {
+                        const subsourceValue = data?.subsource?.toLowerCase().trim()
+                        const needsSiteVisitStage =
+                            subsourceValue === 'site visit' &&
+                            (!data.deal_stage || data.deal_stage === 'Qualified')
+
+                        if (needsSiteVisitStage) {
+                            try {
+                                const { error: stageError } = await supabase
+                                    .from('leads')
+                                    .update({ deal_stage: 'Site Visit' })
+                                    .eq('id', data.id)
+
+                                if (!stageError) {
+                                    data.deal_stage = 'Site Visit'
+                                } else {
+                                    console.error('Error updating deal stage to Site Visit:', stageError)
+                                }
+                            } catch (stageException) {
+                                console.error('Exception updating deal stage to Site Visit:', stageException)
+                            }
+                        }
+                    }
+
                     setLead(data)
 
                     // Fetch organization statuses if lead has organization_id and is not a deal
@@ -1618,6 +1642,13 @@ export default function LeadProfile() {
     const isInlineFieldEditing = editingFields.size > 0
     const isGlobalEditing = isEditing
     const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing
+    const canEditLeadStatus = profile?.role === 'agent'
+    const hasSiteVisitData = Boolean(
+        lead?.date ||
+        lead?.time ||
+        lead?.project_interested ||
+        lead?.number_of_visitor
+    )
 
     useEffect(() => {
         const message = areTopActionsTemporarilyDisabled
@@ -2017,6 +2048,11 @@ export default function LeadProfile() {
                                 <select
                                     value={lead.status || 'Not Contacted'}
                                     onChange={async (e) => {
+                                        if (!canEditLeadStatus) {
+                                            e.preventDefault()
+                                            e.target.value = lead.status || 'Not Contacted'
+                                            return
+                                        }
                                         if (shouldBlockTopAction()) {
                                             e.target.value = lead.status || 'Not Contacted'
                                             return
@@ -2102,13 +2138,16 @@ export default function LeadProfile() {
                                         });
                                         setShowStatusChangeModal(true);
                                     }}
-                                    className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                    className={`appearance-none pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                                     style={{
                                             backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
                                             backgroundPosition: 'right 0.5rem center',
                                             backgroundRepeat: 'no-repeat',
                                             backgroundSize: '1.2em 1.2em'
                                     }}
+                                    disabled={!canEditLeadStatus || areTopActionsTemporarilyDisabled}
+                                    aria-disabled={!canEditLeadStatus || areTopActionsTemporarilyDisabled}
+                                    title={!canEditLeadStatus ? 'Only agents can update lead status' : undefined}
                                 >
                                     {(() => {
                                         // Use organization-specific statuses or fallback to legacy
@@ -2830,15 +2869,15 @@ export default function LeadProfile() {
                                 {isEditing ? (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {renderEditableField('Twitter', lead.twitter, 'twitter')}
-                                        {renderEditableField('Skype ID', lead.skype_id, 'skype_id')}
+                                        {renderEditableField('WhatsApp No.', lead.skype_id, 'skype_id')}
                                     </div>
                                 ) : (
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                         {/* Twitter Card */}
                                         {lead.twitter && renderEditableCard('Twitter', lead.twitter, 'twitter', 'fab fa-twitter', 'primary', 'text')}
 
-                                        {/* Skype ID Card */}
-                                        {lead.skype_id && renderEditableCard('Skype ID', lead.skype_id, 'skype_id', 'fab fa-skype', 'info', 'text')}
+                                        {/* WhatsApp No. Card */}
+                                        {lead.skype_id && renderEditableCard('WhatsApp No.', lead.skype_id, 'skype_id', 'fab fa-whatsapp', 'success', 'text')}
                                     </div>
                                 )}
                             </div>
@@ -2942,99 +2981,14 @@ export default function LeadProfile() {
                             </div>
                         )}
 
-                        {/* Site Visit Information - Show if there's site visit data OR if editing */}
-                        {(isEditing || lead.date || lead.time || lead.project_interested || lead.number_of_visitor) && (
+                        {/* Site Visit Information - Hide while editing */}
+                        {hasSiteVisitData && !isEditing && (
                             <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                                 <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                     <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
                                     Site Visit
                                 </h2>
 
-                                {isEditing ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        {/* Visit Date */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-neutral-600 mb-1">
-                                                Visit Date
-                                            </label>
-                                            <input
-                                                type="date"
-                                                value={formData.date ?? lead.date ?? ''}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, date: e.target.value }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                            />
-                                        </div>
-
-                                        {/* Visit Time */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-neutral-600 mb-1">
-                                                Visit Time
-                                            </label>
-                                            <select
-                                                value={formData.time ?? lead.time ?? ''}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, time: e.target.value }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                                                style={{
-                                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                                    backgroundPosition: 'right 0.5rem center',
-                                                    backgroundRepeat: 'no-repeat',
-                                                    backgroundSize: '1.2em 1.2em'
-                                                }}
-                                            >
-                                                <option value="">Select time</option>
-                                                {[
-                                                    '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM',
-                                                    '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM',
-                                                    '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM',
-                                                    '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM',
-                                                    '05:00 PM', '05:30 PM', '06:00 PM'
-                                                ].map((time) => (
-                                                    <option key={time} value={time}>
-                                                        {time}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-
-                                        {/* Number of Visitors */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-neutral-600 mb-1">
-                                                Number of Visitors
-                                            </label>
-                                            <select
-                                                value={formData.number_of_visitor?.toString() ?? lead.number_of_visitor?.toString() ?? '1'}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, number_of_visitor: e.target.value ? parseInt(e.target.value, 10) : null }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                                                style={{
-                                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                                    backgroundPosition: 'right 0.5rem center',
-                                                    backgroundRepeat: 'no-repeat',
-                                                    backgroundSize: '1.2em 1.2em'
-                                                }}
-                                            >
-                                                {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
-                                                    <option key={num} value={num.toString()}>
-                                                        {num} {num === 1 ? 'Visitor' : 'Visitors'}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-
-                                        {/* Preferred Site */}
-                                        <div className="md:col-span-2">
-                                            <label className="block text-sm font-medium text-neutral-600 mb-1">
-                                                Preferred Site
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={formData.project_interested ?? lead.project_interested ?? ''}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, project_interested: e.target.value }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                                placeholder="Enter preferred site/property name"
-                                            />
-                                        </div>
-                                    </div>
-                                ) : (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {/* Visit Date Display */}
                                         {lead.date && (
@@ -3076,7 +3030,6 @@ export default function LeadProfile() {
                                             </div>
                                         )}
                                     </div>
-                                )}
                             </div>
                         )}
 

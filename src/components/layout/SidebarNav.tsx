@@ -193,6 +193,19 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     onNavigate?.()
   }
 
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'rules' | 'team' | 'org'
+
+  const toggleSection = (section: SectionKey) => {
+    setLeadsOpen((prev) => (section === 'leads' ? !prev : false))
+    setDealsOpen((prev) => (section === 'deals' ? !prev : false))
+    setCallsOpen((prev) => (section === 'calls' ? !prev : false))
+    setTasksOpen((prev) => (section === 'tasks' ? !prev : false))
+    setIntegrationsOpen((prev) => (section === 'integrations' ? !prev : false))
+    setRulesOpen((prev) => (section === 'rules' ? !prev : false))
+    setTeamOpen((prev) => (section === 'team' ? !prev : false))
+    setOrgOpen((prev) => (section === 'org' ? !prev : false))
+  }
+
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col">
       {/* Dashboard - Always visible */}
@@ -209,7 +222,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             title="Lead Management"
             icon={<i className="fas fa-users"></i>}
             isOpen={leadsOpen}
-            onClick={() => setLeadsOpen(!leadsOpen)}
+            onClick={() => toggleSection('leads')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -235,7 +248,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             title="Deals Management"
             icon={<i className="fas fa-handshake"></i>}
             isOpen={dealsOpen}
-            onClick={() => setDealsOpen(!dealsOpen)}
+            onClick={() => toggleSection('deals')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -257,7 +270,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             title="Call Management"
             icon={<i className="fas fa-phone"></i>}
             isOpen={callsOpen}
-            onClick={() => setCallsOpen(!callsOpen)}
+            onClick={() => toggleSection('calls')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -279,7 +292,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             title="Task Management"
             icon={<i className="fas fa-tasks"></i>}
             isOpen={tasksOpen}
-            onClick={() => setTasksOpen(!tasksOpen)}
+            onClick={() => toggleSection('tasks')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -300,7 +313,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             title="Platform Integrations"
             icon={<i className="fas fa-plug"></i>}
             isOpen={integrationsOpen}
-            onClick={() => setIntegrationsOpen(!integrationsOpen)}
+            onClick={() => toggleSection('integrations')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -323,7 +336,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             title="Rules Management"
             icon={<i className="fas fa-sitemap"></i>}
             isOpen={rulesOpen}
-            onClick={() => setRulesOpen(!rulesOpen)}
+            onClick={() => toggleSection('rules')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -343,7 +356,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             title="Team Management"
             icon={<i className="fas fa-users-cog"></i>}
             isOpen={teamOpen}
-            onClick={() => setTeamOpen(!teamOpen)}
+            onClick={() => toggleSection('team')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -368,7 +381,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             title="Organizations"
             icon={<i className="fas fa-building"></i>}
             isOpen={orgOpen}
-            onClick={() => setOrgOpen(!orgOpen)}
+            onClick={() => toggleSection('org')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
