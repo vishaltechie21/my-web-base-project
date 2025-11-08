@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { useProfile } from '../../hooks/useProfile';
@@ -24,6 +24,7 @@ export default function CreateAssignmentRule() {
   const [managersLoading, setManagersLoading] = useState(true);
   const [ruleLoading, setRuleLoading] = useState(false);
   const [isBlockingActive, setIsBlockingActive] = useState(true);
+  const formRef = useRef<HTMLFormElement>(null);
   
   // State for tracking actual agent counts and selected agents list
   const [totalAgentCount, setTotalAgentCount] = useState(0);
@@ -39,6 +40,56 @@ export default function CreateAssignmentRule() {
     [navigate]
   );
 
+  const attemptNavigation = useCallback(
+    async (targetPath: string) => {
+      if (!isBlockingActive) {
+        navigateWithGuardRelease(targetPath);
+        return;
+      }
+
+      try {
+        const result = await Swal.fire({
+          title: 'Leave This Page?',
+          text: 'Please save the assignment rule or cancel before leaving this page.',
+          icon: 'warning',
+          showCancelButton: true,
+          showDenyButton: true,
+          confirmButtonText: 'Save Rule',
+          denyButtonText: 'Discard Changes',
+          cancelButtonText: 'Stay',
+          confirmButtonColor: '#6366f1',
+          denyButtonColor: '#ef4444',
+          allowOutsideClick: false,
+          allowEscapeKey: false,
+          didOpen: () => {
+            const container = document.querySelector('.swal2-container') as HTMLElement;
+            if (container) {
+              container.style.zIndex = '10000';
+            }
+          }
+        });
+
+        if (result.isConfirmed) {
+          const formElement = formRef.current;
+          if (formElement) {
+            const submitButton = formElement.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+            if (submitButton) {
+              submitButton.click();
+            } else {
+              formElement.requestSubmit();
+            }
+          }
+        } else if (result.isDenied) {
+          setIsBlockingActive(false);
+          navigateWithGuardRelease(targetPath);
+        }
+      } catch (error) {
+        console.error('Error handling navigation confirmation:', error);
+      }
+    },
+    [isBlockingActive, navigateWithGuardRelease]
+  );
+
   useEffect(() => {
     const message = 'Please save or cancel the assignment rule before navigating away.';
     const detail = isBlockingActive
@@ -51,6 +102,50 @@ export default function CreateAssignmentRule() {
       })
     );
   }, [isBlockingActive]);
+
+  useEffect(() => {
+    if (!isBlockingActive) {
+      return;
+    }
+
+    const handleLinkClick = (e: MouseEvent) => {
+      const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
+      if (!link) return;
+
+      const href = link.getAttribute('href');
+      if (!href) return;
+
+      if (
+        href.startsWith('#') ||
+        href.startsWith('mailto:') ||
+        href.startsWith('tel:') ||
+        href.startsWith('http://') ||
+        href.startsWith('https://')
+      ) {
+        if (href.startsWith('http://') || href.startsWith('https://')) {
+          return;
+        }
+        return;
+      }
+
+      const currentPath = window.location.pathname + window.location.search;
+      if (currentPath === href) {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      void attemptNavigation(href);
+    };
+
+    document.addEventListener('click', handleLinkClick, true);
+
+    return () => {
+      document.removeEventListener('click', handleLinkClick, true);
+    };
+  }, [isBlockingActive, attemptNavigation]);
 
   useEffect(() => {
     return () => {
@@ -208,6 +303,7 @@ export default function CreateAssignmentRule() {
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+    setIsBlockingActive(true);
   };
 
   const handleManagerToggle = async (managerId: string) => {
@@ -219,6 +315,7 @@ export default function CreateAssignmentRule() {
         : [...prev, managerId];
       return newSelection;
     });
+    setIsBlockingActive(true);
 
     // If deselecting a manager, clean up excluded agents that belong to that manager
     if (isDeselecting && profile?.organization_id) {
@@ -235,6 +332,7 @@ export default function CreateAssignmentRule() {
         : [...prev, agentId];
       return newSelection;
     });
+    setIsBlockingActive(true);
   };
 
   // Handle agent toggle from preview section
@@ -253,6 +351,7 @@ export default function CreateAssignmentRule() {
         handleIndividualAgentToggle(agentId);
       }
     }
+    setIsBlockingActive(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -364,7 +463,7 @@ export default function CreateAssignmentRule() {
   };
 
   const handleCancel = () => {
-    navigateWithGuardRelease('/lead-management');
+    void attemptNavigation('/lead-management');
   };
 
   if (ruleLoading) {
@@ -388,7 +487,7 @@ export default function CreateAssignmentRule() {
         <div className="flex items-center mb-4">
           {/* button for the back navigation */}
           <button
-            onClick={() => navigateWithGuardRelease('/lead-management')}
+            onClick={() => void attemptNavigation('/lead-management')}
             className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
           >
             <i className="fas fa-arrow-left text-xl"></i>
@@ -408,7 +507,7 @@ export default function CreateAssignmentRule() {
       </div>
 
       {/* Form Content */}
-      <form onSubmit={handleSubmit}>
+      <form id="assignment-rule-form" ref={formRef} onSubmit={handleSubmit}>
         <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 mb-8">
           <div className="px-8 py-6">
             <div className="space-y-6">

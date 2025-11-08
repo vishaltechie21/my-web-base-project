@@ -8,7 +8,9 @@ import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
-import { FaUserShield } from 'react-icons/fa'
+import { FaUserShield, FaEye, FaEyeSlash } from 'react-icons/fa'
+
+const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 type OrganizationForm = {
   name: string
@@ -54,6 +56,7 @@ export default function AddOrganization() {
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   // Load current actor role; only Administrator can create bundles
   useEffect(() => {
@@ -91,7 +94,7 @@ export default function AddOrganization() {
   }
 
   function canContinueFromStep1(): boolean {
-    return organization.name.trim().length > 1 && organization.email.includes('@') && organization.password.length >= 8
+    return organization.name.trim().length > 1 && emailRegex.test(organization.email) && organization.password.length >= 8;
   }
 
   function canContinueFromStep2(): boolean {
@@ -108,7 +111,7 @@ export default function AddOrganization() {
     // Check all managers have valid details
     const managersValid = managers.every((s) => 
       s.name.trim().length > 1 && 
-      s.email.includes('@') && 
+      emailRegex.test(s.email) && 
       s.password.length >= 8
     )
     if (!managersValid) return false
@@ -122,7 +125,7 @@ export default function AddOrganization() {
       if (managerAgents.length > 0) {
         const allAgentsValid = managerAgents.every(agent => 
           agent.name.trim().length > 1 && 
-          agent.email.includes('@')
+          emailRegex.test(agent.email)
         )
         if (!allAgentsValid) return false
       }
@@ -229,7 +232,7 @@ export default function AddOrganization() {
         if (explicit.length > 0) {
           for (const u of explicit) {
             // Only create agent if name and email are provided
-            if (!u.name.trim() || !u.email.includes('@')) {
+            if (!u.name.trim() || !emailRegex.test(u.email)) {
               console.warn('Skipping agent creation: incomplete information for', u.email)
               continue
             }
@@ -413,15 +416,23 @@ export default function AddOrganization() {
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-neutral-600">Password</label>
-                <input
-                  type="password"
-                  placeholder="Set a secure password"
-                  value={organization.password}
-                  onChange={(e) => setOrganization((p) => ({ ...p, password: e.target.value }))}
-                  autoComplete='new-password'
-                
-                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Set a secure password"
+                    value={organization.password}
+                    onChange={(e) => setOrganization((p) => ({ ...p, password: e.target.value }))}
+                    autoComplete='new-password'
+                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 pr-12 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-700 focus:outline-none cursor-pointer flex items-center justify-center"
+                  >
+                    {showPassword ? <FaEyeSlash className="w-5 h-5" /> : <FaEye className="w-5 h-5" />}
+                  </button>
+                </div>
                 <p className="text-xs text-neutral-500">Minimum 8 characters required</p>
               </div>
             </div>

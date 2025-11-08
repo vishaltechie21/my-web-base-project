@@ -128,11 +128,72 @@ export default function LeadProfile() {
     const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
     const activeEditingFieldRef = useRef<keyof LeadRow | null>(null)
     const [showCallModal, setShowCallModal] = useState(false)
+    const [isTimelineNoteEditing, setIsTimelineNoteEditing] = useState(false)
+    const [activeTimelineEventId, setActiveTimelineEventId] = useState<string | null>(null)
+    const [timelineGuardMessage, setTimelineGuardMessage] = useState('Please save or cancel the timeline note before continuing.')
 
     // Task-related state
     const [showTaskListModal, setShowTaskListModal] = useState(false)
     const [taskListStatus, setTaskListStatus] = useState<'open' | 'closed'>('open')
     const [taskCounts, setTaskCounts] = useState({ open: 0, closed: 0 })
+
+    // Computed editing flags
+    const isInlineFieldEditing = editingFields.size > 0
+    const isGlobalEditing = isEditing
+    const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing || isTimelineNoteEditing
+
+    const showEditingInProgressWarning = () => {
+        const message = isTimelineNoteEditing
+            ? timelineGuardMessage
+            : isInlineFieldEditing
+                ? 'Please save or cancel the field you are editing before continuing.'
+                : 'Please save or cancel your changes before continuing.'
+
+        void Swal.fire({
+            title: 'Finish Editing',
+            text: message,
+            icon: 'info',
+            confirmButtonText: 'OK'
+        })
+    }
+
+    const shouldBlockTopAction = () => {
+        if (areTopActionsTemporarilyDisabled) {
+            showEditingInProgressWarning()
+            return true
+        }
+        return false
+    }
+
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string; eventId?: string | null }>
+            const disabled = Boolean(customEvent.detail?.disabled)
+            const messageFromDetail = customEvent.detail?.message?.trim()
+            setIsTimelineNoteEditing(disabled)
+            const eventId = typeof customEvent.detail?.eventId === 'string' ? customEvent.detail?.eventId : null
+            setActiveTimelineEventId(disabled ? eventId : null)
+            if (messageFromDetail && messageFromDetail.length > 0) {
+                setTimelineGuardMessage(messageFromDetail)
+            } else if (!disabled) {
+                setTimelineGuardMessage('Please save or cancel the timeline note before continuing.')
+            }
+        }
+
+        window.addEventListener('timeline-note-edit-state-change', handler as EventListener)
+
+        return () => {
+            window.removeEventListener('timeline-note-edit-state-change', handler as EventListener)
+        }
+    }, [])
+
+    const canEditLeadStatus = profile?.role === 'agent'
+    const hasSiteVisitData = Boolean(
+        lead?.date ||
+        lead?.time ||
+        lead?.project_interested ||
+        lead?.number_of_visitor
+    )
 
     // Deal conversion state
     const [showConvertModal, setShowConvertModal] = useState(false)
@@ -346,10 +407,16 @@ export default function LeadProfile() {
 
     // Task-related handlers
     const handleCreateTask = () => {
+        if (shouldBlockTopAction()) {
+            return
+        }
         navigate(`/activities/new?leadId=${lead?.id}`)
     }
 
     const handleOpenTasks = () => {
+        if (shouldBlockTopAction()) {
+            return
+        }
         if (lead?.id) {
             try { sessionStorage.setItem('activitiesLeadId', lead.id) } catch { }
             navigate(`/activities?leadId=${lead.id}`)
@@ -360,6 +427,9 @@ export default function LeadProfile() {
     }
 
     const handleClosedTasks = () => {
+        if (shouldBlockTopAction()) {
+            return
+        }
         if (lead?.id) {
             try { sessionStorage.setItem('activitiesLeadId', lead.id) } catch { }
             navigate(`/activities/closed?leadId=${lead.id}`)
@@ -899,6 +969,10 @@ export default function LeadProfile() {
     const handleStartIndividualEdit = (fieldName: keyof LeadRow) => {
         if (!lead || isEditing) return // Don't allow individual edits when global edit is active
         if (fieldName === 'phone') return // Phone field is always non-editable
+        if (editingFields.size > 0 && !editingFields.has(fieldName)) {
+            showEditingInProgressWarning()
+            return
+        }
 
         let currentValue = lead[fieldName] as string | null | undefined
 
@@ -1072,6 +1146,9 @@ export default function LeadProfile() {
     }, [handleIndividualFieldSave])
 
     const handleStageChange = async (newStage: string) => {
+        if (shouldBlockTopAction()) {
+            return
+        }
         if (!lead) return
 
         // Prevent changing stage if deal is already closed
@@ -1654,35 +1731,28 @@ export default function LeadProfile() {
             </div>
         )
     }
-
-
-    const isInlineFieldEditing = editingFields.size > 0
-    const isGlobalEditing = isEditing
-    const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing
-    const canEditLeadStatus = profile?.role === 'agent'
-    const hasSiteVisitData = Boolean(
-        lead?.date ||
-        lead?.time ||
-        lead?.project_interested ||
-        lead?.number_of_visitor
-    )
-
     useEffect(() => {
         const message = areTopActionsTemporarilyDisabled
-            ? (isInlineFieldEditing
-                ? 'Please save or cancel the field you are editing before navigating away.'
-                : 'Please save or cancel your changes before navigating away.')
+            ? (isTimelineNoteEditing
+                ? timelineGuardMessage
+                : isInlineFieldEditing
+                    ? 'Please save or cancel the field you are editing before navigating away.'
+                    : 'Please save or cancel your changes before navigating away.')
             : ''
+        const source = isTimelineNoteEditing ? 'timeline' : 'lead'
+        const timelineEventId = isTimelineNoteEditing ? activeTimelineEventId : null
 
         window.dispatchEvent(
             new CustomEvent('lead-profile-edit-state-change', {
                 detail: {
                     disabled: areTopActionsTemporarilyDisabled,
-                    message
+                    message,
+                    source,
+                    timelineEventId
                 }
             })
         )
-    }, [areTopActionsTemporarilyDisabled, isInlineFieldEditing, isGlobalEditing])
+    }, [areTopActionsTemporarilyDisabled, isInlineFieldEditing, isGlobalEditing, isTimelineNoteEditing, timelineGuardMessage, activeTimelineEventId])
 
     useEffect(() => {
         return () => {
@@ -1734,27 +1804,6 @@ export default function LeadProfile() {
         lead.web_page,
     ].filter(Boolean).length
 
-    const showEditingInProgressWarning = () => {
-        const message = isInlineFieldEditing
-            ? 'Please save or cancel the field you are editing before using these actions.'
-            : 'Please save or cancel your changes before using these actions.'
-
-        void Swal.fire({
-            title: 'Finish Editing',
-            text: message,
-            icon: 'info',
-            confirmButtonText: 'OK'
-        })
-    }
-
-    const shouldBlockTopAction = () => {
-        if (areTopActionsTemporarilyDisabled) {
-            showEditingInProgressWarning()
-            return true
-        }
-        return false
-    }
-
     return (
         <div className="mx-auto w-full max-w-7xl">
             {/* Header */}
@@ -1763,8 +1812,14 @@ export default function LeadProfile() {
                     <div className="flex items-start">
                         {/* Back Button - Left aligned */}
                         <button
-                            onClick={() => navigate(-1)}
-                            className="mr-4 mt-1 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                            onClick={() => {
+                                if (shouldBlockTopAction()) {
+                                    return
+                                }
+                                navigate(-1)
+                            }}
+                            className={`mr-4 mt-1 p-2 rounded-lg transition-colors duration-200 ${areTopActionsTemporarilyDisabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 cursor-pointer'}`}
+                            aria-disabled={areTopActionsTemporarilyDisabled}
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
                         </button>
@@ -1969,8 +2024,9 @@ export default function LeadProfile() {
                                                     alert('No phone number available for this lead')
                                                 }
                                             }}
-                                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                            disabled={areTopActionsTemporarilyDisabled}
                                             aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary-dark cursor-pointer'}`}
                                         >
                                             <i className="fas fa-phone"></i>
                                             Call
@@ -1994,8 +2050,9 @@ export default function LeadProfile() {
                                                 alert('No phone number available for this lead')
                                             }
                                         }}
-                                        className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                        disabled={areTopActionsTemporarilyDisabled}
                                         aria-disabled={areTopActionsTemporarilyDisabled}
+                                        className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
                                     >
                                         <i className="fab fa-whatsapp"></i>
                                         WhatsApp
@@ -2017,8 +2074,9 @@ export default function LeadProfile() {
                                                 alert('No email address available for this lead')
                                             }
                                         }}
-                                        className={`whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                        disabled={areTopActionsTemporarilyDisabled}
                                         aria-disabled={areTopActionsTemporarilyDisabled}
+                                        className={`whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-info-dark cursor-pointer'}`}
                                     >
                                         <i className="fas fa-envelope"></i>
                                         Send Email
@@ -2032,8 +2090,9 @@ export default function LeadProfile() {
                                                 }
                                                 setShowConvertModal(true)
                                             }}
-                                            className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                            disabled={areTopActionsTemporarilyDisabled}
                                             aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
                                         >
                                             <i className="fas fa-exchange-alt"></i>
                                             Convert to Deal
@@ -2282,8 +2341,15 @@ export default function LeadProfile() {
                                 {(profile?.role === 'organization' || profile?.role === 'manager') &&
                                  !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
                                     <button
-                                        onClick={() => setShowReassignModal(true)}
-                                        className="ml-auto px-4 py-2.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-xl hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
+                                        onClick={() => {
+                                            if (shouldBlockTopAction()) {
+                                                return
+                                            }
+                                            setShowReassignModal(true)
+                                        }}
+                                        disabled={areTopActionsTemporarilyDisabled}
+                                        aria-disabled={areTopActionsTemporarilyDisabled}
+                                        className={`ml-auto px-4 py-2.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-xl transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary/20 cursor-pointer'}`}
                                         title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
                                     >
                                         <i className="fas fa-user-edit"></i>
@@ -2381,6 +2447,9 @@ export default function LeadProfile() {
                                 <div key={stage} className="flex items-center">
                                     <button
                                         onClick={() => {
+                                            if (shouldBlockTopAction()) {
+                                                return
+                                            }
                                             // Prevent any changes if deal is already closed
                                             if (isDealClosed) {
                                                 return
@@ -2398,9 +2467,10 @@ export default function LeadProfile() {
                                                 handleStageChange(stage)
                                             }
                                         }}
-                                        disabled={isDealClosed}
-                                        className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${isDealClosed
-                                            ? '!cursor-not-allowed opacity-90' // Reduced opacity but keep colors visible
+                                        disabled={isDealClosed || areTopActionsTemporarilyDisabled}
+                                        aria-disabled={isDealClosed || areTopActionsTemporarilyDisabled}
+                                        className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${(isDealClosed || areTopActionsTemporarilyDisabled)
+                                            ? '!cursor-not-allowed opacity-60'
                                             : 'cursor-pointer'
                                             } ${
                                             // Highlight active/closed stage
@@ -2482,15 +2552,19 @@ export default function LeadProfile() {
                             Overview
                         </button>
                         <button
-                            onClick={() => { if (!isEditing) setActiveTab('timeline') }}
-                            disabled={isEditing}
+                            onClick={() => {
+                                if (shouldBlockTopAction()) {
+                                    return
+                                }
+                                setActiveTab('timeline')
+                            }}
                             className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'timeline'
                                 ? 'border-primary text-primary cursor-pointer'
-                                : isEditing
-                                    ? 'border-transparent text-neutral-400 cursor-not-allowed'
+                                : areTopActionsTemporarilyDisabled
+                                    ? 'border-transparent text-neutral-400 hover:text-neutral-500 cursor-pointer'
                                     : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
                                 }`}
-                            title={isEditing ? 'Timeline is disabled while editing' : 'View timeline'}
+                            title={areTopActionsTemporarilyDisabled ? 'Finish editing to view the timeline' : 'View timeline'}
                         >
                             <i className="fas fa-history mr-2"></i>
                             Timeline
@@ -2522,14 +2596,18 @@ export default function LeadProfile() {
                                         {profile?.role !== 'organization' && (
                                             <button
                                                 onClick={handleCreateTask}
-                                                className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                                disabled={areTopActionsTemporarilyDisabled}
+                                                aria-disabled={areTopActionsTemporarilyDisabled}
+                                                className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary-dark cursor-pointer'}`}>
                                                 <i className="fas fa-plus"></i>
                                                 Create Task
                                             </button>
                                         )}
                                         <button
                                             onClick={handleOpenTasks}
-                                            className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            disabled={areTopActionsTemporarilyDisabled}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-warning-dark cursor-pointer'}`}>
                                             <i className="fas fa-folder-open"></i>
                                             Open Tasks
                                             {taskCounts.open > 0 && (
@@ -2540,7 +2618,9 @@ export default function LeadProfile() {
                                         </button>
                                         <button
                                             onClick={handleClosedTasks}
-                                            className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
+                                            disabled={areTopActionsTemporarilyDisabled}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-error-dark cursor-pointer'}`}>
                                             <i className="fas fa-check-circle"></i>
                                             Closed Tasks
                                             {taskCounts.closed > 0 && (
@@ -2555,8 +2635,15 @@ export default function LeadProfile() {
                                 {hasEditButton && (
                                     <div className="flex items-center gap-2">
                                         <button
-                                            onClick={handleEditLead}
-                                            className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
+                                            onClick={() => {
+                                                if (areTopActionsTemporarilyDisabled) {
+                                                    return
+                                                }
+                                                handleEditLead()
+                                            }}
+                                            disabled={areTopActionsTemporarilyDisabled}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-neutral-200 cursor-pointer'}`}>
                                             <i className="fas fa-edit"></i>
                                             Edit
                                         </button>
