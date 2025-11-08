@@ -13,6 +13,13 @@ interface CreateManagerRequest {
   email: string;
   password?: string;
   organizationId: string;
+  initialAgents: InitialAgentRequest[];
+}
+
+interface InitialAgentRequest {
+  name: string;
+  email: string;
+  password: string;
 }
 
 interface CreateAgentRequest {
@@ -46,6 +53,14 @@ interface UserCreationResponse {
     role: string;
     status: string;
   };
+  agents?: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    status: string;
+    tempPassword?: string;
+  }>;
   tempPassword?: string;
   message?: string;
   error?: string;

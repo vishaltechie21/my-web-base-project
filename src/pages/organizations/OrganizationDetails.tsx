@@ -166,10 +166,44 @@ export default function OrganizationDetails() {
   }
 
   // Create Manager - Using Backend API (secure password hashing on backend)
-  const handleCreateManager = async (managerData: { name: string; email: string; password: string }) => {
+  const handleCreateManager = async (managerData: {
+    name: string
+    email: string
+    password: string
+    agents: Array<{ name: string; email: string; password: string }>
+  }) => {
     if (!organization) return
 
     try {
+      const sanitizedAgents = managerData.agents
+        .map(agent => ({
+          name: agent.name.trim(),
+          email: agent.email.trim(),
+          password: agent.password.trim()
+        }))
+        .filter(agent => agent.name && agent.email)
+
+      if (sanitizedAgents.length === 0) {
+        await Swal.fire({
+          title: 'Add Agents',
+          text: 'Please add at least one agent when creating a manager.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      const invalidPassword = sanitizedAgents.find(agent => agent.password.length < 8)
+      if (invalidPassword) {
+        await Swal.fire({
+          title: 'Add Agent Password',
+          text: 'Agent passwords must be at least 8 characters long.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
       // Check if user has permission to add managers
       if (profile && profile.role !== 'administrator') {
         const hasAddManagerPermission = await hasPermission(organization, 'add_managers')
@@ -189,7 +223,12 @@ export default function OrganizationDetails() {
         name: managerData.name,
         email: managerData.email,
         password: managerData.password,
-        organizationId: organization.id
+        organizationId: organization.id,
+        initialAgents: sanitizedAgents.map(agent => ({
+          name: agent.name,
+          email: agent.email,
+          password: agent.password
+        }))
       })
 
       if (!result.success || !result.manager) {
@@ -223,9 +262,20 @@ export default function OrganizationDetails() {
       await fetchOrganizationDetails()
 
       // Success message (show temp password if auto-generated)
-      const successMessage = result.tempPassword
+      const managerMessage = result.tempPassword
         ? `Manager created successfully! Temporary password: ${result.tempPassword}`
         : 'Manager has been created successfully.'
+
+      const agentMessages = (result.agents ?? []).map(createdAgent => {
+        if (createdAgent.tempPassword) {
+          return `Agent "${createdAgent.name}" created with temporary password: ${createdAgent.tempPassword}`
+        }
+        return `Agent "${createdAgent.name}" has been created successfully.`
+      })
+
+      const successMessage = agentMessages.length > 0
+        ? [managerMessage, ...agentMessages].join('\n')
+        : managerMessage
 
       await Swal.fire({
         title: 'Success!',
@@ -1420,7 +1470,7 @@ function EditManagerModal({
       />
       
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-hidden transform transition-all">
         {/* Header */}
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -1547,7 +1597,7 @@ function EditAgentModal({
       />
       
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-hidden transform transition-all">
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -1707,7 +1757,7 @@ function AddAgentModal({
       />
       
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-hidden transform transition-all">
         {/* Header */}
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -1794,21 +1844,85 @@ function AddManagerModal({
   onCreateManager
 }: {
   onClose: () => void
-  onCreateManager: (data: { name: string; email: string; password: string }) => void
+  onCreateManager: (data: {
+    name: string
+    email: string
+    password: string
+    agents: Array<{ name: string; email: string; password: string }>
+  }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: ''
   })
+  const [agents, setAgents] = useState<Array<{ name: string; email: string; password: string }>>([
+    { name: '', email: '', password: '' }
+  ])
   const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string) => {
+    setAgents(prevAgents =>
+      prevAgents.map((agent, agentIndex) => {
+        if (agentIndex !== index) {
+          return agent
+        }
+        return { ...agent, [field]: value }
+      })
+    )
+  }
+
+  const handleAddAgent = () => {
+    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '' }])
+  }
+
+  const handleRemoveAgent = (index: number) => {
+    setAgents(prevAgents => {
+      if (prevAgents.length === 1) {
+        return prevAgents
+      }
+      return prevAgents.filter((_, agentIndex) => agentIndex !== index)
+    })
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    const sanitizedAgents = agents
+      .map(agent => ({
+        name: agent.name.trim(),
+        email: agent.email.trim(),
+        password: agent.password.trim()
+      }))
+      .filter(agent => agent.name && agent.email)
+      .map(agent => ({
+        name: agent.name,
+        email: agent.email,
+        password: agent.password
+      }))
+
+    if (sanitizedAgents.length === 0) {
+      setFormError('Please add at least one agent before creating a manager.')
+      return
+    }
+
+    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    if (invalidAgent) {
+      setFormError('Agent passwords must be at least 8 characters long.')
+      return
+    }
+
+    setFormError(null)
     setLoading(true)
 
     try {
-      await onCreateManager(formData)
+      await onCreateManager({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        agents: sanitizedAgents
+      })
     } finally {
       setLoading(false)
     }
@@ -1847,48 +1961,126 @@ function AddManagerModal({
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Name
-            </label>
-            <input
-              type="text"
-              value={formData.name}
-              onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-              required
-            />
-          </div>
+        <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
+          <div className="p-6 space-y-4 overflow-y-auto">
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Name
+              </label>
+              <input
+                type="text"
+                value={formData.name}
+                onChange={(e) => handleInputChange('name', e.target.value)}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                required
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Email
-            </label>
-            <input
-              type="email"
-              value={formData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-              required
-            />
-          </div>
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Email
+              </label>
+              <input
+                type="email"
+                value={formData.email}
+                onChange={(e) => handleInputChange('email', e.target.value)}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                required
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Password
-            </label>
-            <input
-              type="password"
-              value={formData.password}
-              onChange={(e) => handleInputChange("password", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-              required
-            />
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Password
+              </label>
+              <input
+                type="password"
+                value={formData.password}
+                onChange={(e) => handleInputChange('password', e.target.value)}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                required
+              />
+            </div>
+
+            <div className="space-y-4 pb-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-neutral-800">Agents</h3>
+                <button
+                  type="button"
+                  onClick={handleAddAgent}
+                  className="inline-flex items-center px-3 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors"
+                >
+                  <i className="fas fa-plus mr-2"></i>
+                  Add Agent
+                </button>
+              </div>
+
+              {agents.map((agent, index) => (
+                <div key={`agent-${index}`} className="border border-neutral-200 rounded-lg p-4 space-y-3 bg-background-secondary">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-semibold text-neutral-700">Agent {index + 1}</h4>
+                    {agents.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveAgent(index)}
+                        className="text-sm text-error hover:text-error-dark transition-colors"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">
+                      Name
+                    </label>
+                    <input
+                      type="text"
+                      value={agent.name}
+                      onChange={(event) => handleAgentChange(index, 'name', event.target.value)}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      value={agent.email}
+                      onChange={(event) => handleAgentChange(index, 'email', event.target.value)}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">
+                    Password
+                    </label>
+                    <input
+                      type="password"
+                      value={agent.password}
+                      onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                    placeholder="At least 8 characters"
+                    minLength={8}
+                    required
+                    />
+                  </div>
+                </div>
+              ))}
+
+              {formError && (
+                <p className="text-sm text-error">{formError}</p>
+              )}
+            </div>
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end space-x-3 pt-4">
+          <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t border-neutral-200">
             <button
               type="button"
               onClick={onClose}
@@ -1901,7 +2093,7 @@ function AddManagerModal({
               disabled={loading}
               className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
             >
-              {loading ? "Creating..." : "Create Manager"}
+              {loading ? 'Creating...' : 'Create Manager'}
             </button>
           </div>
         </form>

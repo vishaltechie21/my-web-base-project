@@ -16,6 +16,13 @@ interface CreateManagerRequest {
   email: string;
   password?: string;
   organizationId: string;
+  initialAgents?: InitialAgentRequest[];
+}
+
+interface InitialAgentRequest {
+  name: string;
+  email: string;
+  password: string;
 }
 
 interface CreateAgentRequest {
@@ -160,7 +167,8 @@ export class UserController {
         name,
         email,
         password,
-        organizationId
+        organizationId,
+        initialAgents
       }: CreateManagerRequest = req.body;
 
       // Validate required fields
@@ -178,6 +186,79 @@ export class UserController {
         res.status(400).json({
           success: false,
           error: 'Invalid email format'
+        });
+        return;
+      }
+
+      const agentsPayload = Array.isArray(initialAgents) ? initialAgents : [];
+
+      if (agentsPayload.length === 0) {
+        res.status(400).json({
+          success: false,
+          error: 'At least one agent is required when creating a manager'
+        });
+        return;
+      }
+
+      const trimmedAgents = agentsPayload.map(agent => ({
+        name: agent?.name?.trim() ?? '',
+        email: agent?.email?.trim() ?? '',
+        password: agent?.password?.trim() ?? ''
+      }));
+
+      const invalidAgent = trimmedAgents.find(agentCandidate => {
+        return !agentCandidate.name || !agentCandidate.email;
+      });
+
+      if (invalidAgent) {
+        res.status(400).json({
+          success: false,
+          error: 'Each agent must include a name and email address'
+        });
+        return;
+      }
+
+      const weakPasswordAgent = trimmedAgents.find(agentCandidate => agentCandidate.password.length < 8);
+      if (weakPasswordAgent) {
+        res.status(400).json({
+          success: false,
+          error: 'Agent passwords must be at least 8 characters long'
+        });
+        return;
+      }
+
+      const duplicateAgentEmail = (() => {
+        const seen = new Set<string>();
+        for (const agentCandidate of trimmedAgents) {
+          const lowerEmail = agentCandidate.email.toLowerCase();
+          if (seen.has(lowerEmail)) {
+            return true;
+          }
+          seen.add(lowerEmail);
+        }
+        return false;
+      })();
+
+      if (duplicateAgentEmail) {
+        res.status(400).json({
+          success: false,
+          error: 'Duplicate agent email addresses are not allowed'
+        });
+        return;
+      }
+
+      if (trimmedAgents.some(agentCandidate => !emailRegex.test(agentCandidate.email))) {
+        res.status(400).json({
+          success: false,
+          error: 'One or more agent email addresses are invalid'
+        });
+        return;
+      }
+
+      if (trimmedAgents.some(agentCandidate => agentCandidate.email.toLowerCase() === email.toLowerCase())) {
+        res.status(400).json({
+          success: false,
+          error: 'Manager and agent email addresses must be unique'
         });
         return;
       }
@@ -226,6 +307,21 @@ export class UserController {
         return;
       }
 
+      const agentEmails = trimmedAgents.map(agentCandidate => agentCandidate.email.toLowerCase());
+
+      const { data: existingAgents } = await supabase
+        .from('users')
+        .select('email')
+        .in('email', agentEmails);
+
+      if (existingAgents && existingAgents.length > 0) {
+        res.status(409).json({
+          success: false,
+          error: 'One or more agent email addresses already exist'
+        });
+        return;
+      }
+
       // Generate password if not provided
       const plainPassword = password || generateTempPassword();
       
@@ -258,6 +354,68 @@ export class UserController {
         return;
       }
 
+      const createdAgents: Array<{
+        id: string;
+        name: string;
+        email: string;
+        role: string;
+        status: string;
+        tempPassword?: string;
+      }> = [];
+      const createdAgentIds: string[] = [];
+
+      for (const agentCandidate of trimmedAgents) {
+        const agentPlainPassword = agentCandidate.password;
+        const agentPasswordHash = hashPassword(agentPlainPassword);
+
+        const { data: insertedAgent, error: insertAgentError } = await supabase
+          .from('users')
+          .insert({
+            name: agentCandidate.name,
+            email: agentCandidate.email,
+            password_hash: agentPasswordHash,
+            role: 'agent',
+            parent_id: insertedManager.id,
+            organization_id: organizationId,
+            status: 'active',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+          .select()
+          .single();
+
+        if (insertAgentError || !insertedAgent) {
+          console.error('Error creating agent while creating manager:', insertAgentError);
+
+          if (createdAgentIds.length > 0) {
+            await supabase
+              .from('users')
+              .delete()
+              .in('id', createdAgentIds);
+          }
+
+          await supabase
+            .from('users')
+            .delete()
+            .eq('id', insertedManager.id);
+
+          res.status(500).json({
+            success: false,
+            error: insertAgentError?.message || 'Failed to create required agent for manager'
+          });
+          return;
+        }
+
+        createdAgentIds.push(insertedAgent.id);
+        createdAgents.push({
+          id: insertedAgent.id,
+          name: insertedAgent.name,
+          email: insertedAgent.email,
+          role: insertedAgent.role,
+          status: insertedAgent.status
+        });
+      }
+
       res.status(201).json({
         success: true,
         manager: {
@@ -268,6 +426,7 @@ export class UserController {
           status: insertedManager.status,
         },
         tempPassword: !password ? plainPassword : undefined,
+        agents: createdAgents,
         message: 'Manager created successfully'
       });
 
