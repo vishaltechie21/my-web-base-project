@@ -1517,21 +1517,36 @@ function PipelineAnalyticsControls({
 
   const currentYear = new Date().getFullYear()
   const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
+  const endYears = years.filter(year => year >= dateRange.startYear)
+
+  const isEndMonthDisabled = (monthIndex: number) =>
+    dateRange.endYear === dateRange.startYear && monthIndex < dateRange.startMonth
+
+  const ensureEndNotBeforeStart = (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => {
+    const start = new Date(range.startYear, range.startMonth, 1).getTime()
+    const end = new Date(range.endYear, range.endMonth, 1).getTime()
+
+    if (end < start) {
+      return { ...range, endYear: range.startYear, endMonth: range.startMonth }
+    }
+
+    return range
+  }
 
   const handleStartYearChange = (year: number) => {
-    onDateRangeChange({ ...dateRange, startYear: year })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startYear: year }))
   }
 
   const handleStartMonthChange = (month: number) => {
-    onDateRangeChange({ ...dateRange, startMonth: month })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startMonth: month }))
   }
 
   const handleEndYearChange = (year: number) => {
-    onDateRangeChange({ ...dateRange, endYear: year })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endYear: year }))
   }
 
   const handleEndMonthChange = (month: number) => {
-    onDateRangeChange({ ...dateRange, endMonth: month })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endMonth: month }))
   }
 
   return (
@@ -1567,7 +1582,7 @@ function PipelineAnalyticsControls({
           disabled={loading}
           className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
         >
-          {years.map(year => (
+          {endYears.map(year => (
             <option key={year} value={year}>{year}</option>
           ))}
         </select>
@@ -1578,7 +1593,9 @@ function PipelineAnalyticsControls({
           className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
         >
           {months.map((month, index) => (
-            <option key={index} value={index}>{month}</option>
+            <option key={index} value={index} disabled={isEndMonthDisabled(index)}>
+              {month}
+            </option>
           ))}
         </select>
       </div>
@@ -1598,6 +1615,7 @@ function SystemAnalyticsControls({
 }) {
   const currentYear = new Date().getFullYear()
   const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i) // Last 5 years
+  const endYears = years.filter(year => year >= dateRange.startYear)
   const months = [
     { value: 0, label: 'Jan' },
     { value: 1, label: 'Feb' },
@@ -1613,20 +1631,34 @@ function SystemAnalyticsControls({
     { value: 11, label: 'Dec' }
   ]
 
+  const isEndMonthDisabled = (monthValue: number) =>
+    dateRange.endYear === dateRange.startYear && monthValue < dateRange.startMonth
+
+  const ensureEndNotBeforeStart = (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => {
+    const start = new Date(range.startYear, range.startMonth, 1).getTime()
+    const end = new Date(range.endYear, range.endMonth, 1).getTime()
+
+    if (end < start) {
+      return { ...range, endYear: range.startYear, endMonth: range.startMonth }
+    }
+
+    return range
+  }
+
   const handleStartYearChange = (year: number) => {
-    onDateRangeChange({ ...dateRange, startYear: year })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startYear: year }))
   }
 
   const handleStartMonthChange = (month: number) => {
-    onDateRangeChange({ ...dateRange, startMonth: month })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startMonth: month }))
   }
 
   const handleEndYearChange = (year: number) => {
-    onDateRangeChange({ ...dateRange, endYear: year })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endYear: year }))
   }
 
   const handleEndMonthChange = (month: number) => {
-    onDateRangeChange({ ...dateRange, endMonth: month })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endMonth: month }))
   }
 
   return (
@@ -1660,7 +1692,7 @@ function SystemAnalyticsControls({
         disabled={loading}
         className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
       >
-        {years.map(year => (
+        {endYears.map(year => (
           <option key={year} value={year}>{year}</option>
         ))}
       </select>
@@ -1671,7 +1703,9 @@ function SystemAnalyticsControls({
         className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
       >
         {months.map(month => (
-          <option key={month.value} value={month.value}>{month.label}</option>
+          <option key={month.value} value={month.value} disabled={isEndMonthDisabled(month.value)}>
+            {month.label}
+          </option>
         ))}
       </select>
     </div>
