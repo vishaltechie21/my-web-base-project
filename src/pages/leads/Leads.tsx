@@ -459,6 +459,9 @@ export default function Leads() {
   // Enhanced filtering logic that combines basic and advanced filters with performance tracking
   const filteredRows = useMemo(() => {
     const result = rows.filter(row => {
+      const leadSourceLower = row.lead_source?.toLowerCase() || ''
+      const adPlatformValue = row.ad_platform || ''
+
       // Apply basic filters (existing logic) - use debounced search term
       const matchesSearch = !debouncedSearchTerm ||
         (row.full_name && row.full_name.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
@@ -474,42 +477,46 @@ export default function Leads() {
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
       const matchesLeadSource = leadSourceFilter === 'all' ||
-        (leadSourceFilter === 'Website' && row.ad_platform === 'website') ||
+        (leadSourceFilter === 'Website' && adPlatformValue === 'website') ||
         (leadSourceFilter === 'Google' && (
-          row.lead_source?.toLowerCase().includes('google') ||
-          row.lead_source?.toLowerCase().includes('ads')
+          leadSourceLower.includes('google') ||
+          leadSourceLower.includes('ads')
         )) ||
         (leadSourceFilter === 'Meta' && (
-          row.lead_source?.toLowerCase().includes('facebook') ||
-          row.lead_source?.toLowerCase().includes('meta')
+          leadSourceLower.includes('facebook') ||
+          leadSourceLower.includes('meta')
         )) ||
         (leadSourceFilter === 'Manual' && (
-          row.lead_source?.toLowerCase() === 'manual' ||
-          row.lead_source?.toLowerCase() === 'cold call' ||
-          row.lead_source?.toLowerCase() === 'external referral' ||
-          row.lead_source?.toLowerCase() === 'web research'
+          leadSourceLower === 'manual' ||
+          leadSourceLower === 'manual entry' ||
+          leadSourceLower === 'cold call' ||
+          leadSourceLower === 'external referral' ||
+          leadSourceLower === 'web research' ||
+          leadSourceLower.includes('manual')
         )) ||
         (leadSourceFilter === 'Import Lead' && (
-          row.lead_source?.toLowerCase().includes('import') ||
-          row.lead_source?.toLowerCase().includes('upload') ||
-          row.lead_source?.toLowerCase().includes('excel') ||
-          row.lead_source?.toLowerCase().includes('csv')
+          leadSourceLower.includes('import') ||
+          leadSourceLower.includes('upload') ||
+          leadSourceLower.includes('excel') ||
+          leadSourceLower.includes('csv')
         )) ||
         (leadSourceFilter === 'Other' && (
           // Other includes all leads that don't match the above categories
-          row.ad_platform !== 'website' &&
-          !row.lead_source?.toLowerCase().includes('google') &&
-          !row.lead_source?.toLowerCase().includes('ads') &&
-          !row.lead_source?.toLowerCase().includes('facebook') &&
-          !row.lead_source?.toLowerCase().includes('meta') &&
-          row.lead_source?.toLowerCase() !== 'manual' &&
-          row.lead_source?.toLowerCase() !== 'cold call' &&
-          row.lead_source?.toLowerCase() !== 'external referral' &&
-          row.lead_source?.toLowerCase() !== 'web research' &&
-          !row.lead_source?.toLowerCase().includes('import') &&
-          !row.lead_source?.toLowerCase().includes('upload') &&
-          !row.lead_source?.toLowerCase().includes('excel') &&
-          !row.lead_source?.toLowerCase().includes('csv')
+          adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('google') &&
+          !leadSourceLower.includes('ads') &&
+          !leadSourceLower.includes('facebook') &&
+          !leadSourceLower.includes('meta') &&
+          leadSourceLower !== 'manual' &&
+          leadSourceLower !== 'manual entry' &&
+          leadSourceLower !== 'cold call' &&
+          leadSourceLower !== 'external referral' &&
+          leadSourceLower !== 'web research' &&
+          !leadSourceLower.includes('manual') &&
+          !leadSourceLower.includes('import') &&
+          !leadSourceLower.includes('upload') &&
+          !leadSourceLower.includes('excel') &&
+          !leadSourceLower.includes('csv')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
@@ -947,9 +954,53 @@ export default function Leads() {
         if (f.type === 'multiselect') {
           return Array.isArray(f.value) && f.value.length > 0
         }
+        if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          return f.value.from || f.value.to
+        }
+        if (f.type === 'number') {
+          return typeof f.value === 'number' && f.value > 0
+        }
         return f.value
       }).length
     : 0
+
+  // Get active filter names for display
+  const activeFilterNames = useMemo(() => {
+    const filterNames: string[] = []
+    
+    // Add search term if active
+    if (searchTerm && searchTerm.trim()) {
+      filterNames.push('Search')
+    }
+    
+    // Add lead source filter if active
+    if (leadSourceFilter !== 'all') {
+      filterNames.push('Lead Source')
+    }
+    
+    // Add Zoho filter names
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
+        let isActive = false
+        
+        if (f.type === 'multiselect') {
+          isActive = Array.isArray(f.value) && f.value.length > 0
+        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          isActive = Boolean(f.value.from || f.value.to)
+        } else if (f.type === 'number') {
+          isActive = typeof f.value === 'number' && f.value > 0
+        } else {
+          isActive = Boolean(f.value)
+        }
+        
+        if (isActive) {
+          filterNames.push(f.label)
+        }
+      })
+    }
+    
+    return filterNames
+  }, [searchTerm, leadSourceFilter, zohoFilters])
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -969,6 +1020,7 @@ export default function Leads() {
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
             isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowZohoFilters(false)}
           />
         </div>
       )}
@@ -1100,9 +1152,8 @@ export default function Leads() {
               </div>
             )}
 
-            {/* Stats Cards - Show for all roles except administrators */}
-            {profile?.role !== 'administrator' && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+            {/* Stats Cards - Show for all roles including administrators */}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
                 <div 
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1117,7 +1168,7 @@ export default function Leads() {
                     </div>
                     <div>
                       <p className="text-xs font-medium text-neutral-600">
-                        {profile?.role === 'organization' ? 'Total Leads' :
+                        {profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
                           profile?.role === 'manager' ? 'Agent Leads' :
                             'My Leads'}
                       </p>
@@ -1200,7 +1251,6 @@ export default function Leads() {
                   </div>
                 </div>
               </div>
-            )}
 
             {/* Bulk Action Bar */}
             {selectedLeads.size > 0 && (
@@ -1250,20 +1300,20 @@ export default function Leads() {
 
             {/* Results Summary */}
             {(filteredRows.length !== rows.length || leadSourceFilter !== 'all' || activeZohoFiltersCount > 0) && (
-              <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+              <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex items-center">
-                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-filter text-white text-sm"></i>
+                    <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
+                      <i className="fas fa-filter text-white text-base"></i>
                     </div>
                     <div>
-                      <span className="text-primary font-semibold text-sm block">
-                        Filters Active
+                      <span className="text-primary font-bold text-base block mb-1">
+                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
-                      <span className="text-primary font-medium text-sm">
+                      <span className="text-primary font-semibold text-sm">
                         {leadSourceFilter !== 'all' ? (
                           <>
-                            Showing {filteredRows.length} leads from <span className="font-semibold">{leadSourceFilter}</span> source
+                            Showing {filteredRows.length} leads from <span className="font-bold">{leadSourceFilter}</span> source
                             {filteredRows.length !== rows.length && (
                               <> (filtered from {rows.length} total leads)</>
                             )}

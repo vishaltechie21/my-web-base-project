@@ -103,6 +103,11 @@ export default function App() {
                         <Deals />
                       </FeatureGuard>
                     } />
+                    <Route path="/deals/reopen" element={
+                      <FeatureGuard feature="deals">
+                        <Deals />
+                      </FeatureGuard>
+                    } />
 
                     <Route path="/organizations" element={<Organizations />} />
                     <Route path="/organizations/new" element={<AddOrganization />} />

@@ -26,6 +26,11 @@ export default function Activities() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const defaultNavigationGuardMessage = 'Please save or cancel your changes before leaving.'
+  const [navigationGuard, setNavigationGuard] = useState<{ disabled: boolean; message: string }>({
+    disabled: false,
+    message: defaultNavigationGuardMessage
+  })
 
   // Debounce search input
   const debouncedSearchTerm = useDebounce(searchInput, 300)
@@ -67,12 +72,45 @@ export default function Activities() {
     navigate(-1)
   }
 
+  const handleBackWithGuard = async () => {
+    if (navigationGuard.disabled) {
+      await Swal.fire({
+        title: 'Finish Editing',
+        text: navigationGuard.message || defaultNavigationGuardMessage,
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+    handleBack()
+  }
+
   // Persist leadId when present so sidebar navigation keeps filter
   useEffect(() => {
     if (searchLeadId) {
       try { sessionStorage.setItem('activitiesLeadId', searchLeadId) } catch {}
     }
   }, [searchLeadId])
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string }>
+      const disabled = Boolean(customEvent.detail?.disabled)
+      const messageFromDetail = customEvent.detail?.message?.trim()
+
+      setNavigationGuard({
+        disabled,
+        message: messageFromDetail && messageFromDetail.length > 0
+          ? messageFromDetail
+          : defaultNavigationGuardMessage
+      })
+    }
+
+    window.addEventListener('lead-profile-edit-state-change', handler as EventListener)
+    return () => {
+      window.removeEventListener('lead-profile-edit-state-change', handler as EventListener)
+    }
+  }, [defaultNavigationGuardMessage])
 
   useEffect(() => {
     if (user) {
@@ -306,9 +344,55 @@ export default function Activities() {
         if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           return f.value.from || f.value.to
         }
+        if (f.type === 'number') {
+          return typeof f.value === 'number' && f.value > 0
+        }
         return f.value
       }).length
     : 0
+
+  // Get active filter names for display
+  const activeFilterNames = useMemo(() => {
+    const filterNames: string[] = []
+    
+    // Add search term if active
+    if (debouncedSearchTerm && debouncedSearchTerm.trim()) {
+      filterNames.push('Search')
+    }
+    
+    // Add task type filter if not 'all'
+    if (filter !== 'all') {
+      const taskTypeLabels: Record<string, string> = {
+        'calls': 'Calls',
+        'emails': 'Emails',
+        'meetings': 'Meetings'
+      }
+      filterNames.push(taskTypeLabels[filter] || filter)
+    }
+    
+    // Add Zoho filter names
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
+        let isActive = false
+        
+        if (f.type === 'multiselect') {
+          isActive = Array.isArray(f.value) && f.value.length > 0
+        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          isActive = Boolean(f.value.from || f.value.to)
+        } else if (f.type === 'number') {
+          isActive = typeof f.value === 'number' && f.value > 0
+        } else {
+          isActive = Boolean(f.value)
+        }
+        
+        if (isActive) {
+          filterNames.push(f.label)
+        }
+      })
+    }
+    
+    return filterNames
+  }, [debouncedSearchTerm, filter, zohoFilters])
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
@@ -486,23 +570,21 @@ export default function Activities() {
     }
 
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <CreateTaskModal
-          isOpen={true}
-          onClose={handleBackClick}
-          onTaskCreated={handleTaskCreated}
-          leadId={leadId}
-          asPage={true}
-          initialTaskType={taskType as TaskType | undefined}
-        />
-      </div>
+      <CreateTaskModal
+        isOpen={true}
+        onClose={handleBackClick}
+        onTaskCreated={handleTaskCreated}
+        leadId={leadId}
+        asPage={true}
+        initialTaskType={taskType as TaskType | undefined}
+      />
     )
   }
 
   // Render task detail page if taskId exists
   if (isTaskDetailPage) {
     if (taskLoading || !selectedTask) {
-      return (
+      return ( 
         <div className="mx-auto w-full max-w-7xl">
           <div className="animate-pulse">
             <div className="mb-8">
@@ -527,9 +609,10 @@ export default function Activities() {
         <div className="mb-8">
           <div className="flex items-center mb-4">
             <button
-              onClick={handleBack}
-              className="mr-3 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
+              onClick={() => { void handleBackWithGuard() }}
+              className={`mr-3 p-2 rounded-lg transition-colors duration-200 ${navigationGuard.disabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100'}`}
               title="Go back"
+              aria-disabled={navigationGuard.disabled}
             >
               <i className="fas fa-arrow-left text-xl"></i>
             </button>
@@ -550,7 +633,7 @@ export default function Activities() {
         {/* Task Details Content */}
         <TaskDetailsModal
           isOpen={true}
-          onClose={handleBack}
+          onClose={() => { void handleBackWithGuard() }}
           onTaskUpdated={handleTaskUpdated}
           task={selectedTask}
           asPage={true}
@@ -593,6 +676,7 @@ export default function Activities() {
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
             isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowZohoFilters(false)}
           />
         </div>
       )}
@@ -681,7 +765,7 @@ export default function Activities() {
                     </div>
                     <div>
                       <span className="text-primary font-semibold text-sm block">
-                        Filters Active
+                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
                       <span className="text-primary font-medium text-sm">
                         Showing {filteredTasks.length} of {tasks.length} tasks

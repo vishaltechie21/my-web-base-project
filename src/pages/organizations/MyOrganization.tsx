@@ -72,6 +72,41 @@ export default function MyOrganization() {
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
   const [selectedAgentsForReassign, setSelectedAgentsForReassign] = useState<string[]>([])
   const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
+  const organizationGuardMessage = 'Please finish or close the organization management modal before leaving this page.'
+
+  const hasModalOpen =
+    showAddManagerModal ||
+    showAddAgentModal ||
+    showEditManagerModal ||
+    showEditAgentModal ||
+    showLeadAssignmentModal ||
+    showReassignManagerModal ||
+    showReassignAgentLeadsModal
+
+  useEffect(() => {
+    const detail = hasModalOpen
+      ? { disabled: true, message: organizationGuardMessage }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+  }, [
+    hasModalOpen,
+    organizationGuardMessage
+  ])
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [])
 
   useEffect(() => {
     if (profile?.role === 'organization') {
@@ -180,10 +215,44 @@ export default function MyOrganization() {
   }
 
   // Create Manager - Using Backend API (secure password hashing on backend)
-  const handleCreateManager = async (managerData: { name: string; email: string; password: string }) => {
+  const handleCreateManager = async (managerData: {
+    name: string
+    email: string
+    password: string
+    agents: Array<{ name: string; email: string; password: string }>
+  }) => {
     if (!organization) return
 
     try {
+      const sanitizedAgents = managerData.agents
+        .map(agent => ({
+          name: agent.name.trim(),
+          email: agent.email.trim(),
+          password: agent.password.trim()
+        }))
+        .filter(agent => agent.name && agent.email)
+
+      if (sanitizedAgents.length === 0) {
+        await Swal.fire({
+          title: 'Add Agents',
+          text: 'Please add at least one agent when creating a manager.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      const invalidPassword = sanitizedAgents.find(agent => agent.password.length < 8)
+      if (invalidPassword) {
+        await Swal.fire({
+          title: 'Add Agent Password',
+          text: 'Agent passwords must be at least 8 characters long.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
       // Check if user has permission to add managers
       if (profile && profile.role !== 'administrator') {
         if (!hasPermissionSync('add_managers')) {
@@ -202,7 +271,12 @@ export default function MyOrganization() {
         name: managerData.name,
         email: managerData.email,
         password: managerData.password,
-        organizationId: organization.id
+        organizationId: organization.id,
+        initialAgents: sanitizedAgents.map(agent => ({
+          name: agent.name,
+          email: agent.email,
+          password: agent.password
+        }))
       })
 
       if (!result.success || !result.manager) {
@@ -213,9 +287,20 @@ export default function MyOrganization() {
       await fetchOrganizationDetails()
 
       // Success message (show temp password if auto-generated)
-      const successMessage = result.tempPassword
+      const managerMessage = result.tempPassword
         ? `Manager created successfully! Temporary password: ${result.tempPassword}`
         : 'Manager has been created successfully.'
+
+      const agentMessages = (result.agents ?? []).map(createdAgent => {
+        if (createdAgent.tempPassword) {
+          return `Agent "${createdAgent.name}" created with temporary password: ${createdAgent.tempPassword}`
+        }
+        return `Agent "${createdAgent.name}" has been created successfully.`
+      })
+
+      const successMessage = agentMessages.length > 0
+        ? [managerMessage, ...agentMessages].join('\n')
+        : managerMessage
 
       await Swal.fire({
         title: 'Success!',
@@ -266,48 +351,68 @@ export default function MyOrganization() {
     if (!selectedAgent) return
 
     try {
-      console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
+      // Find the lead in the current list for immediate UI update
+      const leadToAssign = leads.find(lead => lead.id === leadId)
       
-      // STEP 1: Get the lead details and check for duplicate assignment
-      const { data: leadData, error: leadError } = await supabase
-        .from('leads')
-        .select('*')
-        .eq('id', leadId)
-        .single()
-
-      if (leadError) throw leadError
-
-      // Check for duplicate assignment
-      if (leadData.assigned_to === selectedAgent.id) {
-        // Close modal first
-        setShowLeadAssignmentModal(false)
-        setSelectedAgent(null)
-        
-        // Then show the warning
-        await Swal.fire({
-          title: 'Already Assigned',
-          text: `This lead is already assigned to ${selectedAgent.name}`,
-          icon: 'info',
-          confirmButtonText: 'OK'
-        })
-        
-        return
-      }
-
-      const { error } = await supabase
+      // Optimize: Update the database immediately without fetching first
+      const { data: updatedLead, error } = await supabase
         .from('leads')
         .update({ assigned_to: selectedAgent.id })
         .eq('id', leadId)
+        .select('id, assigned_to, full_name, first_name, last_name')
+        .single()
 
-      console.log('Assignment result:', error)
+      if (error) {
+        // Check if it's a duplicate assignment error
+        if (error.code === '23505' || error.message.includes('duplicate')) {
+          setShowLeadAssignmentModal(false)
+          setSelectedAgent(null)
+          await Swal.fire({
+            title: 'Already Assigned',
+            text: `This lead is already assigned to ${selectedAgent.name}`,
+            icon: 'info',
+            confirmButtonText: 'OK'
+          })
+          return
+        }
+        throw error
+      }
 
-      if (error) throw error
+      // Immediately update UI for better UX (optimistic update)
+      // Remove the assigned lead from the list
+      setLeads(prevLeads => prevLeads.filter(lead => lead.id !== leadId))
+      
+      // Update the lead count for this agent
+      setAgentLeadCounts(prev => ({
+        ...prev,
+        [selectedAgent.id]: (prev[selectedAgent.id] || 0) + 1
+      }))
 
-      // Send notification for lead assignment
-      if (leadData && profile) {
-        const leadName = leadData.full_name || `${leadData.first_name || ''} ${leadData.last_name || ''}`.trim() || 'Unknown Lead'
+      // Close modal immediately for better UX (before showing success)
+      setShowLeadAssignmentModal(false)
+      setSelectedAgent(null)
+
+      // Show success message (don't wait for notifications)
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Lead has been assigned successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK',
+        timer: 2000,
+        timerProgressBar: true
+      })
+
+      // Send notifications asynchronously (non-blocking) after UI update
+      if (updatedLead && profile) {
+        const leadName = leadToAssign?.full_name || 
+                        leadToAssign?.first_name || 
+                        leadToAssign?.last_name || 
+                        updatedLead.full_name || 
+                        `${updatedLead.first_name || ''} ${updatedLead.last_name || ''}`.trim() || 
+                        'Unknown Lead'
         
-        await sendLeadAssignmentNotifications({
+        // Fire and forget - don't await to avoid blocking
+        sendLeadAssignmentNotifications({
           leadId: leadId,
           leadName: leadName,
           assignedToUserId: selectedAgent.id,
@@ -316,25 +421,11 @@ export default function MyOrganization() {
           assignedByUserId: profile.id,
           assignedByUserName: profile.name,
           organizationId: organization?.id
+        }).catch(err => {
+          // Log error but don't show to user since assignment already succeeded
+          console.error('Failed to send notification (assignment succeeded):', err)
         })
       }
-
-      // Update the lead count for this agent
-      setAgentLeadCounts(prev => ({
-        ...prev,
-        [selectedAgent.id]: (prev[selectedAgent.id] || 0) + 1
-      }))
-
-      await Swal.fire({
-        title: 'Success!',
-        text: 'Lead has been assigned successfully.',
-        icon: 'success',
-        confirmButtonText: 'OK'
-      })
-
-      setShowLeadAssignmentModal(false)
-      setSelectedAgent(null)
-      setLeads([])
     } catch (err) {
       console.error('Error assigning lead:', err)
       await Swal.fire({
@@ -590,6 +681,48 @@ export default function MyOrganization() {
   // Delete Agent
   const handleDeleteAgent = async (agent: CrmUserProfile) => {
     try {
+      // Ensure the manager retains at least one agent
+      if (agent.parent_id) {
+        const { count: managerAgentCount, error: managerAgentError } = await supabase
+          .from('users')
+          .select('id', { count: 'exact', head: true })
+          .eq('parent_id', agent.parent_id)
+          .eq('role', 'agent')
+
+        if (managerAgentError) {
+          throw new Error(`Failed to verify manager\'s agents: ${managerAgentError.message}`)
+        }
+
+        if ((managerAgentCount ?? 0) <= 1) {
+          const createAgentPrompt = await Swal.fire({
+            title: 'Create New Agent',
+            text: 'Each manager must have at least one agent. Please create a new agent before deleting the existing one.',
+            icon: 'info',
+            showCancelButton: true,
+            confirmButtonColor: 'var(--color-primary)',
+            cancelButtonColor: 'var(--color-gray-500)',
+            confirmButtonText: 'Create Agent',
+            cancelButtonText: 'Cancel',
+            reverseButtons: true,
+            focusConfirm: true
+          })
+
+          if (createAgentPrompt.isConfirmed) {
+            const managerRecord =
+              selectedManager?.id === agent.parent_id
+                ? selectedManager
+                : managers.find(manager => manager.id === agent.parent_id)
+
+            if (managerRecord) {
+              setSelectedManagerForAgent(managerRecord)
+              setShowAddAgentModal(true)
+            }
+          }
+
+          return
+        }
+      }
+
       // Check if this agent has leads
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
@@ -1384,6 +1517,44 @@ function EditManagerModal({
     status: manager.status
   })
   const [loading, setLoading] = useState(false)
+  const hasChanges =
+    formData.name.trim() !== manager.name.trim() ||
+    formData.email.trim() !== manager.email.trim() ||
+    formData.status !== manager.status
+
+  const handleClose = async () => {
+    if (loading) {
+      await Swal.fire({
+        title: 'Please wait',
+        text: 'We are still saving manager details. This will only take a moment.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (!hasChanges) {
+      onClose()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Discard changes?',
+      text: 'Your updates will be lost if you close without saving.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
+      confirmButtonText: 'Discard',
+      cancelButtonText: 'Continue Editing',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (result.isConfirmed) {
+      onClose()
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1409,18 +1580,18 @@ function EditManagerModal({
           backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
-        onClick={onClose}
+        onClick={() => { void handleClose() }}
         aria-hidden="true"
       />
       
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-hidden transform transition-all">
         {/* Header */}
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Manager</h2>
             <button
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
@@ -1474,7 +1645,7 @@ function EditManagerModal({
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
@@ -1511,6 +1682,46 @@ function EditAgentModal({
     is_available_for_calls: agent.is_available_for_calls || false
   })
   const [loading, setLoading] = useState(false)
+  const hasChanges =
+    formData.name.trim() !== (agent.name || '').trim() ||
+    formData.email.trim() !== (agent.email || '').trim() ||
+    formData.status !== agent.status ||
+    (formData.phone || '').trim() !== (agent.phone || '').trim() ||
+    Boolean(formData.is_available_for_calls) !== Boolean(agent.is_available_for_calls)
+
+  const handleClose = async () => {
+    if (loading) {
+      await Swal.fire({
+        title: 'Please wait',
+        text: 'We are still updating the agent. This will only take a moment.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (!hasChanges) {
+      onClose()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Discard changes?',
+      text: 'Your updates will be lost if you close without saving.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-success)',
+      confirmButtonText: 'Discard',
+      cancelButtonText: 'Continue Editing',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (result.isConfirmed) {
+      onClose()
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1536,18 +1747,18 @@ function EditAgentModal({
           backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
-        onClick={onClose}
+        onClick={() => { void handleClose() }}
         aria-hidden="true"
       />
       
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-hidden transform transition-all">
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Agent</h2>
             <button
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
@@ -1636,7 +1847,7 @@ function EditAgentModal({
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
@@ -1671,6 +1882,41 @@ function AddAgentModal({
     password: ''
   })
   const [loading, setLoading] = useState(false)
+  const hasChanges = Boolean(formData.name || formData.email || formData.password)
+
+  const handleClose = async () => {
+    if (loading) {
+      await Swal.fire({
+        title: 'Please wait',
+        text: 'We are still creating the agent. This will only take a moment.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (!hasChanges) {
+      onClose()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Discard agent?',
+      text: 'Entered details will be lost if you close without saving.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
+      confirmButtonText: 'Discard',
+      cancelButtonText: 'Continue Editing',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (result.isConfirmed) {
+      onClose()
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1696,7 +1942,7 @@ function AddAgentModal({
           backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
-        onClick={onClose}
+        onClick={() => { void handleClose() }}
         aria-hidden="true"
       />
       
@@ -1710,7 +1956,7 @@ function AddAgentModal({
               <p className="text-primary-light">Adding agent under {manager.name}</p>
             </div>
             <button
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
@@ -1763,7 +2009,7 @@ function AddAgentModal({
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
@@ -1788,21 +2034,123 @@ function AddManagerModal({
   onCreateManager
 }: {
   onClose: () => void
-  onCreateManager: (data: { name: string; email: string; password: string }) => void
+  onCreateManager: (data: {
+    name: string
+    email: string
+    password: string
+    agents: Array<{ name: string; email: string; password: string }>
+  }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: ''
   })
+  const [agents, setAgents] = useState<Array<{ name: string; email: string; password: string }>>([
+    { name: '', email: '', password: '' }
+  ])
   const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string) => {
+    setAgents(prevAgents =>
+      prevAgents.map((agent, agentIndex) => {
+        if (agentIndex !== index) {
+          return agent
+        }
+        return { ...agent, [field]: value }
+      })
+    )
+  }
+
+  const handleAddAgent = () => {
+    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '' }])
+  }
+
+  const handleRemoveAgent = (index: number) => {
+    setAgents(prevAgents => {
+      if (prevAgents.length === 1) {
+        return prevAgents
+      }
+      return prevAgents.filter((_, agentIndex) => agentIndex !== index)
+    })
+  }
+
+  const hasChanges =
+    Boolean(formData.name || formData.email || formData.password) ||
+    agents.some(agent => agent.name || agent.email || agent.password)
+
+  const handleClose = async () => {
+    if (loading) {
+      await Swal.fire({
+        title: 'Please wait',
+        text: 'We are still creating the manager. This will only take a moment.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (!hasChanges) {
+      onClose()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Discard manager?',
+      text: 'Entered details will be lost if you close without saving.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-success)',
+      confirmButtonText: 'Discard',
+      cancelButtonText: 'Continue Editing',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (result.isConfirmed) {
+      onClose()
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    const sanitizedAgents = agents
+      .map(agent => ({
+        name: agent.name.trim(),
+        email: agent.email.trim(),
+        password: agent.password.trim()
+      }))
+      .filter(agent => agent.name && agent.email)
+      .map(agent => ({
+        name: agent.name,
+        email: agent.email,
+        password: agent.password
+      }))
+
+    if (sanitizedAgents.length === 0) {
+      setFormError('Please add at least one agent before creating a manager.')
+      return
+    }
+
+    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    if (invalidAgent) {
+      setFormError('Agent passwords must be at least 8 characters long.')
+      return
+    }
+
+    setFormError(null)
     setLoading(true)
 
     try {
-      await onCreateManager(formData)
+      await onCreateManager({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        agents: sanitizedAgents
+      })
     } finally {
       setLoading(false)
     }
@@ -1821,7 +2169,7 @@ function AddManagerModal({
           backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
-        onClick={onClose}
+        onClick={() => { void handleClose() }}
         aria-hidden="true"
       />
       
@@ -1832,7 +2180,7 @@ function AddManagerModal({
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Add Manager</h2>
             <button
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
@@ -1841,51 +2189,129 @@ function AddManagerModal({
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Name
-            </label>
-            <input
-              type="text"
-              value={formData.name}
-              onChange={(e) => handleInputChange("name", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-              required
-            />
-          </div>
+        <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
+          <div className="p-6 space-y-4 overflow-y-auto">
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Name
+              </label>
+              <input
+                type="text"
+                value={formData.name}
+                onChange={(e) => handleInputChange('name', e.target.value)}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                required
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Email
-            </label>
-            <input
-              type="email"
-              value={formData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-              required
-            />
-          </div>
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Email
+              </label>
+              <input
+                type="email"
+                value={formData.email}
+                onChange={(e) => handleInputChange('email', e.target.value)}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                required
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Password
-            </label>
-            <input
-              type="password"
-              value={formData.password}
-              onChange={(e) => handleInputChange("password", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-              required
-            />
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Password
+              </label>
+              <input
+                type="password"
+                value={formData.password}
+                onChange={(e) => handleInputChange('password', e.target.value)}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                required
+              />
+            </div>
+
+            <div className="space-y-4 pb-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-neutral-800">Agents</h3>
+                <button
+                  type="button"
+                  onClick={handleAddAgent}
+                  className="inline-flex items-center px-3 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors"
+                >
+                  <i className="fas fa-plus mr-2"></i>
+                  Add Agent
+                </button>
+              </div>
+
+              {agents.map((agent, index) => (
+                <div key={`agent-${index}`} className="border border-neutral-200 rounded-lg p-4 space-y-3 bg-background-secondary">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-semibold text-neutral-700">Agent {index + 1}</h4>
+                    {agents.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveAgent(index)}
+                        className="text-sm text-error hover:text-error-dark transition-colors"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">
+                      Name
+                    </label>
+                    <input
+                      type="text"
+                      value={agent.name}
+                      onChange={(event) => handleAgentChange(index, 'name', event.target.value)}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      value={agent.email}
+                      onChange={(event) => handleAgentChange(index, 'email', event.target.value)}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">
+                    Password
+                    </label>
+                    <input
+                      type="password"
+                      value={agent.password}
+                      onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                    placeholder="At least 8 characters"
+                    minLength={8}
+                    required
+                    />
+                  </div>
+                </div>
+              ))}
+
+              {formError && (
+                <p className="text-sm text-error">{formError}</p>
+              )}
+            </div>
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end space-x-3 pt-4">
+          <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t border-neutral-200">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel

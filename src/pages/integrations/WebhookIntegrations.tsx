@@ -57,12 +57,23 @@ export default function WebhookIntegrations() {
       setLoadingForms(true);
       console.log('🔄 Loading forms for organization:', orgId);
       
+      // Build query - for administrators, also load forms with NULL organization_id
+      let formsQuery = supabase
+        .from('meta_forms')
+        .select('id, form_id, form_name, assignment_rule, organization_id')
+        .order('form_name', { ascending: true });
+      
+      // For administrators, load all forms (including those with NULL organization_id)
+      // For other roles, filter by organization_id
+      if (user?.role === 'administrator') {
+        // Administrators can see all forms - don't filter by organization_id
+        // This allows them to see forms that might have NULL organization_id
+      } else {
+        formsQuery = formsQuery.eq('organization_id', orgId);
+      }
+      
       const [formsRes, rulesList, rulesCheckRes] = await Promise.all([
-        supabase
-          .from('meta_forms')
-          .select('id, form_id, form_name, assignment_rule')
-          .eq('organization_id', orgId)
-          .order('form_name', { ascending: true }),
+        formsQuery,
         RuleManagementService.getOrganizationRules(orgId),
         // Also check for all rules (including those without agents)
         supabase
@@ -115,11 +126,48 @@ export default function WebhookIntegrations() {
     } finally {
       setLoadingForms(false);
     }
-  }, [user?.organization_id, user?.id]);
+  }, [user?.organization_id, user?.id, user?.role]);
 
   // Update form assignment rule
   const handleUpdateFormRule = useCallback(async (formId: string, ruleId: string | null) => {
     try {
+      console.log('🔄 handleUpdateFormRule called:', { formId, ruleId, formIdType: typeof formId, formIdLength: formId?.length });
+      
+      // Validate form exists in current state before making API call
+      const formExists = forms.find(f => f.id === formId);
+      console.log('🔍 Form lookup result:', { 
+        formExists: !!formExists, 
+        formId, 
+        totalForms: forms.length,
+        formIds: forms.map(f => f.id),
+        formNames: forms.map(f => f.form_name)
+      });
+      
+      if (!formExists) {
+        console.error('❌ Form not found in current state:', formId);
+        console.error('❌ Available forms:', forms.map(f => ({ id: f.id, form_name: f.form_name, form_id: f.form_id })));
+        console.error('❌ Current user:', { id: user?.id, role: user?.role, organization_id: user?.organization_id });
+        
+        // Try to reload forms in case they were updated
+        console.log('🔄 Reloading forms...');
+        await loadFormsAndRules();
+        
+        // Check again after reload
+        const formStillNotFound = !forms.find(f => f.id === formId);
+        if (formStillNotFound) {
+          console.warn('⚠️ Form still not in loaded list after reload. Proceeding with API call - backend will validate.');
+          console.warn('⚠️ This might happen if the form belongs to a different organization.');
+        } else {
+          console.log('✅ Form found after reload!');
+        }
+      } else {
+        console.log('✅ Form found in current state:', { 
+          id: formExists.id, 
+          form_name: formExists.form_name,
+          current_rule_id: formExists.current_rule_id 
+        });
+      }
+
       setUpdatingRule(formId);
       
       // Optimistically update the UI immediately
@@ -135,15 +183,30 @@ export default function WebhookIntegrations() {
         return f;
       }));
       
-      const url = `${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`;
+      // Verify formId is a valid UUID format
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const isValidUUID = uuidRegex.test(formId);
+      
+      if (!isValidUUID) {
+        console.error('❌ Invalid UUID format:', formId);
+        throw new Error(`Invalid form ID format. Expected UUID, got: ${formId}`);
+      }
+      
+      // Encode the formId for URL (though UUIDs shouldn't need encoding)
+      const encodedFormId = encodeURIComponent(formId);
+      const url = `${API_BASE_URL}/api/meta-forms/forms/${encodedFormId}/assignment-rule`;
       const requestBody = { rule_id: ruleId };
       
       console.log('🔄 Updating assignment rule:', {
         url,
         formId,
+        encodedFormId,
+        formName: formExists?.form_name,
+        formMetaId: formExists?.form_id,
         ruleId,
         requestBody,
-        apiBaseUrl: API_BASE_URL
+        apiBaseUrl: API_BASE_URL,
+        isValidUUID
       });
       
       const res = await fetch(url, {
@@ -153,6 +216,7 @@ export default function WebhookIntegrations() {
       });
 
       console.log('📡 Response status:', res.status, res.statusText);
+      console.log('📡 Response headers:', Object.fromEntries(res.headers.entries()));
       
       if (!res.ok) {
         const errorText = await res.text();
@@ -162,11 +226,35 @@ export default function WebhookIntegrations() {
         } catch {
           errorData = { error: errorText || `HTTP ${res.status}: ${res.statusText}` };
         }
-        console.error('❌ API Error:', errorData);
-        console.error('❌ Full error response:', errorText);
+        console.error('❌ API Error Response:', {
+          status: res.status,
+          statusText: res.statusText,
+          errorData,
+          errorText,
+          formId,
+          formName: formExists?.form_name,
+          formMetaId: formExists?.form_id,
+          organizationId: user?.organization_id || user?.id,
+          url
+        });
+        
         // Revert on error
         await loadFormsAndRules();
-        throw new Error(errorData.error || errorData.message || `Failed to update rule: ${res.status} ${res.statusText}`);
+        
+        // Show user-friendly error message
+        const errorMessage = errorData.error || errorData.message || `Failed to update rule: ${res.status} ${res.statusText}`;
+        if (errorMessage.includes('Form not found')) {
+          const detailedError = `The form "${formExists?.form_name || formId}" (ID: ${formId}) was not found in the database. 
+          
+Possible causes:
+1. The backend server needs to be restarted to apply the latest code changes
+2. The form may have been deleted
+3. You may not have permission to access this form
+
+Please check the backend server logs for more details.`;
+          throw new Error(detailedError);
+        }
+        throw new Error(errorMessage);
       }
       
       const responseData = await res.json();
@@ -187,7 +275,7 @@ export default function WebhookIntegrations() {
     } finally {
       setUpdatingRule(null);
     }
-  }, [loadFormsAndRules, rules]);
+  }, [forms, loadFormsAndRules, rules, user?.id, user?.role, user?.organization_id]);
 
   // Sync forms from Meta
   const handleSyncForms = useCallback(async () => {

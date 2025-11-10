@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import type { TimelineEvent as TimelineEventType, TimelineNote } from '../types/timeline'
 import { timelineService } from '../services/timelineService'
 import { useProfile } from '../hooks/useProfile'
+import Swal from 'sweetalert2'
 
 interface TimelineEventProps {
   event: TimelineEventType
@@ -23,6 +24,14 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [editNoteContent, setEditNoteContent] = useState('')
   const [isUpdatingNote, setIsUpdatingNote] = useState(false)
+  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({})
+  const defaultGuardMessage = 'Please save or cancel your changes before continuing.'
+  const [editingGuard, setEditingGuard] = useState<{ disabled: boolean; message: string; source: string; timelineEventId: string | null }>({
+    disabled: false,
+    message: defaultGuardMessage,
+    source: 'lead',
+    timelineEventId: null
+  })
 
   // Check if current user can edit a note (only the author can edit)
   const canEditNote = (note: TimelineNote) => {
@@ -94,6 +103,62 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
         return 'bg-gray-100'
     }
   }
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string; source?: string; timelineEventId?: string | null }>
+      const disabled = Boolean(customEvent.detail?.disabled)
+      const message = customEvent.detail?.message?.trim() || defaultGuardMessage
+      const source = customEvent.detail?.source || 'lead'
+      const timelineEventId = typeof customEvent.detail?.timelineEventId === 'string' ? customEvent.detail?.timelineEventId : null
+      setEditingGuard({ disabled, message, source, timelineEventId })
+    }
+
+    window.addEventListener('lead-profile-edit-state-change', handler as EventListener)
+
+    return () => {
+      window.removeEventListener('lead-profile-edit-state-change', handler as EventListener)
+    }
+  }, [defaultGuardMessage])
+
+  const guardBlocksTimeline = editingGuard.disabled && (editingGuard.source !== 'timeline' || editingGuard.timelineEventId !== event.id)
+
+  const shouldBlockTimelineAction = async () => {
+    if (!guardBlocksTimeline) {
+      return false
+    }
+
+    await Swal.fire({
+      title: 'Finish Editing',
+      text: editingGuard.message || defaultGuardMessage,
+      icon: 'info',
+      confirmButtonText: 'OK'
+    })
+    return true
+  }
+
+  useEffect(() => {
+    const active = showAddNote || editingNoteId !== null
+    window.dispatchEvent(
+      new CustomEvent('timeline-note-edit-state-change', {
+        detail: {
+          disabled: active,
+          message: 'Please save or cancel the timeline note before continuing.',
+          eventId: active ? event.id : null
+        }
+      })
+    )
+  }, [showAddNote, editingNoteId, event.id])
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('timeline-note-edit-state-change', {
+          detail: { disabled: false, eventId: null }
+        })
+      )
+    }
+  }, [])
 
   const getOutcomeColor = (outcome?: string) => {
     switch (outcome) {
@@ -188,6 +253,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   }
 
   const handleAddNote = async () => {
+    if (await shouldBlockTimelineAction()) return
     if (!newNote.trim()) return
 
     setIsAddingNote(true)
@@ -213,6 +279,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
           leadId: event.lead_id
         }
       }))
+      setExpandedNotes(prev => ({ ...prev, [noteId]: true }))
 
       // Notify parent component about the new note
       if (onNoteAdded) {
@@ -233,6 +300,15 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   }
 
   const handleEditNote = (note: TimelineNote) => {
+    if (guardBlocksTimeline) {
+      void Swal.fire({
+        title: 'Finish Editing',
+        text: editingGuard.message || defaultGuardMessage,
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
     // Security check: Only allow the note author to edit
     if (!canEditNote(note)) {
       alert('You can only edit your own notes.')
@@ -241,9 +317,11 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
     setEditingNoteId(note.id)
     setEditNoteContent(note.content)
+    setExpandedNotes(prev => ({ ...prev, [note.id]: true }))
   }
 
   const handleUpdateNote = async (noteId: string) => {
+    if (await shouldBlockTimelineAction()) return
     if (!editNoteContent.trim()) return
 
     // Security check: Only allow the note author to update
@@ -290,8 +368,24 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   }
 
   const handleCancelEdit = () => {
+    if (guardBlocksTimeline) {
+      void Swal.fire({
+        title: 'Finish Editing',
+        text: editingGuard.message || defaultGuardMessage,
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
     setEditingNoteId(null)
     setEditNoteContent('')
+  }
+
+  const toggleNoteVisibility = (noteId: string) => {
+    setExpandedNotes(prev => ({
+      ...prev,
+      [noteId]: !prev[noteId]
+    }))
   }
 
   const formatNoteDate = (dateString: string) => {
@@ -458,7 +552,9 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                         {canEditNote(note) && (
                           <button
                             onClick={() => handleEditNote(note)}
-                            className="text-xs text-gray-400 hover:text-primary transition-colors p-1"
+                            disabled={guardBlocksTimeline}
+                            aria-disabled={guardBlocksTimeline}
+                            className={`text-xs transition-colors p-1 ${guardBlocksTimeline ? 'text-gray-300 cursor-not-allowed' : 'text-gray-400 hover:text-primary'}`}
                             title="Edit note"
                           >
                             <i className="fas fa-edit"></i>
@@ -473,20 +569,21 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                         <textarea
                           value={editNoteContent}
                           onChange={(e) => setEditNoteContent(e.target.value)}
-                          className="w-full p-2 border border-gray-300 rounded-md text-sm resize-none focus:ring-2 focus:ring-primary focus:border-primary"
+                        className="w-full p-2 border border-gray-300 rounded-md text-sm resize-none focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-50"
                           rows={3}
+                        disabled={guardBlocksTimeline}
                         />
                         <div className="flex items-center justify-end space-x-2 mt-2">
                           <button
                             onClick={handleCancelEdit}
-                            className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors"
-                            disabled={isUpdatingNote}
+                          className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors disabled:opacity-50"
+                          disabled={isUpdatingNote || guardBlocksTimeline}
                           >
                             Cancel
                           </button>
                           <button
                             onClick={() => handleUpdateNote(note.id)}
-                            disabled={!editNoteContent.trim() || isUpdatingNote}
+                          disabled={!editNoteContent.trim() || isUpdatingNote || guardBlocksTimeline}
                             className="px-3 py-1 text-sm bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                           >
                             {isUpdatingNote ? (
@@ -505,7 +602,32 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                       </div>
                     ) : (
                       // Display mode
-                      <p className="text-sm text-gray-700 leading-relaxed">{note.content}</p>
+                      <>
+                        {expandedNotes[note.id] ? (
+                          <div className="mt-2 space-y-2">
+                            <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
+                              {note.content}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => toggleNoteVisibility(note.id)}
+                              className="text-xs font-medium text-primary hover:text-primary-dark inline-flex items-center"
+                            >
+                              <i className="fas fa-eye-slash mr-1"></i>
+                              Hide Note
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => toggleNoteVisibility(note.id)}
+                            className="text-xs font-medium text-primary hover:text-primary-dark inline-flex items-center mt-2"
+                          >
+                            <i className="fas fa-eye mr-1"></i>
+                            View Note
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 ))}
@@ -516,8 +638,13 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
             {allowAddNote && (
               <div className="flex items-center">
                 <button
-                  onClick={() => setShowAddNote(!showAddNote)}
-                  className="text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-50 px-2 py-1 rounded-md transition-colors flex items-center"
+                  onClick={async () => {
+                    if (await shouldBlockTimelineAction()) return
+                    setShowAddNote(!showAddNote)
+                  }}
+                  disabled={guardBlocksTimeline}
+                  aria-disabled={guardBlocksTimeline}
+                  className={`text-sm px-2 py-1 rounded-md transition-colors flex items-center ${guardBlocksTimeline ? 'text-gray-300 cursor-not-allowed' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'}`}
                 >
                   <i className="fas fa-plus mr-1"></i>
                   Add Note
@@ -533,8 +660,9 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
                   placeholder="Add a note about this event..."
-                  className="w-full p-2 border border-gray-300 rounded-md text-sm resize-none focus:ring-2 focus:ring-primary focus:border-primary"
+                  className="w-full p-2 border border-gray-300 rounded-md text-sm resize-none focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-50"
                   rows={3}
+                  disabled={guardBlocksTimeline}
                 />
                 <div className="flex items-center justify-end space-x-2 mt-2">
                   <button
@@ -542,13 +670,14 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                       setShowAddNote(false)
                       setNewNote('')
                     }}
-                    className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors"
+                    className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors disabled:opacity-50"
+                    disabled={guardBlocksTimeline || isAddingNote}
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleAddNote}
-                    disabled={!newNote.trim() || isAddingNote}
+                    disabled={!newNote.trim() || isAddingNote || guardBlocksTimeline}
                     className="px-3 py-1 text-sm bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                   >
                     {isAddingNote ? (
