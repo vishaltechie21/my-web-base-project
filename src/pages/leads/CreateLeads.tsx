@@ -791,7 +791,7 @@ const LeadForm: React.FC = () => {
     
     if (!form.email.trim() && !isValidPhone && !isValidMobile) {
       newErrors.email = 'Provide email or mobile';
-      newErrors.phone = 'Provide email or mobile';
+      newErrors.phone = 'Provide phone number';
     }
 
     // Description validation: if description is provided, it must have at least 20 characters

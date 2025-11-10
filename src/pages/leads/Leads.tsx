@@ -5,6 +5,7 @@ import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
+import { createAutoTimelineEvent } from '../../utils/timelineUtils'
 import LeadSourceStats from '../../components/LeadSourceStats'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
@@ -718,6 +719,12 @@ export default function Leads() {
   const handleAssignLeadToUser = async (userId: string, userName: string) => {
     if (!assigningLead) return
 
+    const leadId = assigningLead.id
+    const previousAssigneeId = assigningLead.assigned_to
+    const previousAssigneeName = assigningLead.assigned_user?.name || 'Unassigned'
+    const assignedByName = profile?.name || 'Unknown User'
+    const isInitialAssignment = !previousAssigneeId
+
     // Prevent assignment of junk or unqualified leads
     if (assigningLead.status === 'Junk Lead' || assigningLead.status === 'Unqualified') {
       await Swal.fire({
@@ -831,6 +838,31 @@ export default function Leads() {
             : row
         )
       )
+
+      const assignedAgentName = userData?.name ?? userName
+
+      try {
+        await createAutoTimelineEvent({
+          leadId,
+          eventType: 'assignment',
+          eventSubtype: isInitialAssignment ? 'lead_assigned' : 'lead_reassigned',
+          title: isInitialAssignment ? 'Lead Assigned' : 'Lead Reassigned',
+          description: isInitialAssignment
+            ? `Lead assigned to "${assignedAgentName}" by ${assignedByName}`
+            : `Lead reassigned from "${previousAssigneeName}" to "${assignedAgentName}" by ${assignedByName}`,
+          metadata: {
+            old_agent: previousAssigneeName,
+            old_agent_id: previousAssigneeId || '',
+            new_agent: assignedAgentName,
+            new_agent_id: userId,
+            assigned_by: assignedByName,
+            reassigned_by: assignedByName,
+            field: 'assigned_to'
+          }
+        })
+      } catch (timelineError) {
+        console.error('Error recording assignment timeline event:', timelineError)
+      }
 
       console.log('Local state updated, closing modal')
 
