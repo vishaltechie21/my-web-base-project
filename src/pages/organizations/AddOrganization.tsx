@@ -10,6 +10,10 @@ import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { FaUserShield, FaEye, FaEyeSlash } from 'react-icons/fa'
 
+const AVAILABLE_FEATURES = getAvailableFeatures()
+const AVAILABLE_PERMISSIONS = getAvailablePermissions()
+const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
+
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 type OrganizationForm = {
@@ -57,6 +61,37 @@ export default function AddOrganization() {
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+
+  const allFeaturesSelected = AVAILABLE_FEATURES.every((feature) =>
+    organization.features.includes(feature)
+  )
+  const allPermissionsSelected = AVAILABLE_PERMISSIONS.every((permission) =>
+    organization.permissions.includes(permission)
+  )
+  const allStatusesSelected = AVAILABLE_STATUS_OPTIONS.every((statusMeta) =>
+    organization.leadStatuses.includes(statusMeta.status)
+  )
+
+  const handleToggleAllFeatures = (checked: boolean) => {
+    setOrganization(prev => ({
+      ...prev,
+      features: checked ? [...AVAILABLE_FEATURES] : []
+    }))
+  }
+
+  const handleToggleAllPermissions = (checked: boolean) => {
+    setOrganization(prev => ({
+      ...prev,
+      permissions: checked ? [...AVAILABLE_PERMISSIONS] : []
+    }))
+  }
+
+  const handleToggleAllStatuses = (checked: boolean) => {
+    setOrganization(prev => ({
+      ...prev,
+      leadStatuses: checked ? AVAILABLE_STATUS_OPTIONS.map(option => option.status) : []
+    }))
+  }
 
   // Load current actor role; only Administrator can create bundles
   useEffect(() => {
@@ -507,8 +542,20 @@ export default function AddOrganization() {
               </div>
             </div>
 
+            <div className="mb-4 flex justify-end">
+              <label className="flex items-center space-x-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allFeaturesSelected}
+                  onChange={(e) => handleToggleAllFeatures(e.target.checked)}
+                  className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
+                />
+                <span className="text-sm font-semibold text-neutral-700">Select all features</span>
+              </label>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {getAvailableFeatures().map((feature) => (
+              {AVAILABLE_FEATURES.map((feature) => (
                 <div key={feature} className="group">
                   <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                     <div className="flex-shrink-0 mt-1">
@@ -588,7 +635,19 @@ export default function AddOrganization() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              {getAvailablePermissions().map((permission) => (
+              <div className="flex justify-end">
+                <label className="flex items-center space-x-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allPermissionsSelected}
+                    onChange={(e) => handleToggleAllPermissions(e.target.checked)}
+                    className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
+                  />
+                  <span className="text-sm font-semibold text-neutral-700">Select all permissions</span>
+                </label>
+              </div>
+
+              {AVAILABLE_PERMISSIONS.map((permission) => (
                 <div key={permission} className="group">
                   <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                     <div className="flex-shrink-0 mt-1">
@@ -698,9 +757,20 @@ export default function AddOrganization() {
                       })}
                     </div>
                   </div>
+                  <div className="mb-3 flex justify-end">
+                    <label className="flex items-center space-x-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={allStatusesSelected}
+                        onChange={(e) => handleToggleAllStatuses(e.target.checked)}
+                        className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
+                      />
+                      <span className="text-xs font-semibold text-neutral-700">Select all statuses</span>
+                    </label>
+                  </div>
                   
                   <div className="max-h-[180px] overflow-y-auto space-y-2 pr-2">
-                    {OrganizationLeadStatusService.getAvailableStatusOptions().map((statusMeta) => {
+                    {AVAILABLE_STATUS_OPTIONS.map((statusMeta) => {
                       const isSelected = organization.leadStatuses.includes(statusMeta.status)
                       return (
                         <label
