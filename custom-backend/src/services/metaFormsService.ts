@@ -355,8 +355,11 @@ export class MetaFormsService {
             .ilike('form_name', formId);
           
           if (formsList && formsList.length > 0) {
-            formByName = formsList[0]; // Use first match
-            console.log(`✅ Found ${formsList.length} form(s) with case-insensitive match, using first one`);
+            const matchedForm = formsList[0];
+            if (matchedForm) {
+              formByName = matchedForm;
+              console.log(`✅ Found ${formsList.length} form(s) with case-insensitive match, using first one`);
+            }
           }
         }
         
