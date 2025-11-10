@@ -5,6 +5,7 @@ import type { CreateTimelineEventData, TimelineEventSubtype, TimelineEventType, 
 import type { CreateTimelineEventData as ServiceCreateTimelineEventData } from '../services/timelineService'
 import type { Json } from '../../supabase/types/database.types'
 import { useTimeline } from '../hooks/useTimeline'
+import Swal from 'sweetalert2'
 
 interface TimelineViewProps {
   leadId: string
@@ -20,6 +21,8 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
   const [showAbsoluteTime] = useState(true) // Changed to true by default
   const [activeTab, setActiveTab] = useState<TimelineTab>('history')
   const [highlightedEventId, setHighlightedEventId] = useState<string | null>(null)
+  const [isNoteEditing, setIsNoteEditing] = useState(false)
+  const [noteGuardMessage, setNoteGuardMessage] = useState('Please save or cancel the timeline note before continuing.')
 
   // Use the timeline hook for database operations
   const {
@@ -88,6 +91,39 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
   useEffect(() => {
     setHighlightedEventId(null)
   }, [activeTab])
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string }>
+      const disabled = Boolean(customEvent.detail?.disabled)
+      const messageFromDetail = customEvent.detail?.message?.trim()
+      setIsNoteEditing(disabled)
+      if (messageFromDetail && messageFromDetail.length > 0) {
+        setNoteGuardMessage(messageFromDetail)
+      } else if (!disabled) {
+        setNoteGuardMessage('Please save or cancel the timeline note before continuing.')
+      }
+    }
+
+    window.addEventListener('timeline-note-edit-state-change', handler as EventListener)
+
+    return () => {
+      window.removeEventListener('timeline-note-edit-state-change', handler as EventListener)
+    }
+  }, [])
+
+  const handleTabSwitch = async (tab: TimelineTab) => {
+    if (isNoteEditing) {
+      await Swal.fire({
+        title: 'Finish Editing',
+        text: noteGuardMessage,
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+    setActiveTab(tab)
+  }
 
   // Filter events based on active tab
   const filteredEvents = useMemo(() => {
@@ -175,20 +211,30 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
         {/* Tabs */}
         <div className="flex space-x-1 border-b border-gray-200">
           <button
-            onClick={() => setActiveTab('history')}
+            onClick={() => void handleTabSwitch('history')}
+            disabled={isNoteEditing}
+            aria-disabled={isNoteEditing}
             className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === 'history'
                 ? 'text-primary border-b-2 border-primary'
-                : 'text-gray-600 hover:text-gray-900'
+                : isNoteEditing
+                  ? 'text-gray-400 cursor-not-allowed'
+                  : 'text-gray-600 hover:text-gray-900'
               }`}
+            title={isNoteEditing ? noteGuardMessage : undefined}
           >
             History
           </button>
           <button
-            onClick={() => setActiveTab('description-history')}
+            onClick={() => void handleTabSwitch('description-history')}
+            disabled={isNoteEditing}
+            aria-disabled={isNoteEditing}
             className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === 'description-history'
                 ? 'text-primary border-b-2 border-primary'
-                : 'text-gray-600 hover:text-gray-900'
+                : isNoteEditing
+                  ? 'text-gray-400 cursor-not-allowed'
+                  : 'text-gray-600 hover:text-gray-900'
               }`}
+            title={isNoteEditing ? noteGuardMessage : undefined}
           >
             Interaction
           </button>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
@@ -610,9 +610,65 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
         return f.value.from || f.value.to;
       }
+      if (f.type === 'number') {
+        return typeof f.value === 'number' && f.value > 0;
+      }
       return f.value;
     }).length
     : 0;
+
+  // Get active filter names for display
+  const activeFilterNames = useMemo(() => {
+    const filterNames: string[] = [];
+    
+    // Add search term if active
+    if (filters.searchTerm && filters.searchTerm.trim()) {
+      filterNames.push('Search');
+    }
+    
+    // Add call type filter if not 'all'
+    if (filters.callType !== 'all') {
+      filterNames.push('Call Type');
+    }
+    
+    // Add call status filter if not 'all'
+    if (filters.callStatus !== 'all') {
+      filterNames.push('Call Status');
+    }
+    
+    // Add agent filter if active
+    if (filters.agentId) {
+      filterNames.push('Agent');
+    }
+    
+    // Add lead filter if active
+    if (filters.leadId) {
+      filterNames.push('Lead');
+    }
+    
+    // Add Zoho filter names
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
+        let isActive = false;
+        
+        if (f.type === 'multiselect') {
+          isActive = Array.isArray(f.value) && f.value.length > 0;
+        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          isActive = Boolean(f.value.from || f.value.to);
+        } else if (f.type === 'number') {
+          isActive = typeof f.value === 'number' && f.value > 0;
+        } else {
+          isActive = Boolean(f.value);
+        }
+        
+        if (isActive) {
+          filterNames.push(f.label);
+        }
+      });
+    }
+    
+    return filterNames;
+  }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, zohoFilters]);
 
   // Pagination functions
   const goToFirstPage = () => setCurrentPage(1);
@@ -720,6 +776,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
             isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowZohoFilters(false)}
           />
         </div>
       )}
@@ -771,30 +828,32 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
                   <i className="fas fa-filter mr-2 text-primary"></i>
-                  Show Filters
+                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
                   {activeZohoFiltersCount > 0 && (
                     <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                       {activeZohoFiltersCount}
                     </span>
                   )}
                 </button>
-                <button
-                  onClick={handleMakeCallClick}
-                  disabled={initiatingCall || availableAgents.length === 0}
-                  className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {initiatingCall ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Initiating...
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-phone mr-2"></i>
-                      Make Call
-                    </>
-                  )}
-                </button>
+                {user?.role === 'agent' && (
+                  <button
+                    onClick={handleMakeCallClick}
+                    disabled={initiatingCall || availableAgents.length === 0}
+                    className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {initiatingCall ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin mr-2"></i>
+                        Initiating...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-phone mr-2"></i>
+                        Make Call
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -991,13 +1050,20 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
           {/* Results Summary */}
           {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.callStatus !== 'all' || filters.agentId || filters.leadId) && (
-            <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
+            <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex items-center">
-                  <i className="fas fa-info-circle text-info mr-2"></i>
-                  <span className="text-info font-medium">
-                    Showing {totalCallsCount} calls
-                  </span>
+                  <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                    <i className="fas fa-filter text-white text-sm"></i>
+                  </div>
+                  <div>
+                    <span className="text-primary font-semibold text-sm block">
+                      Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                    </span>
+                    <span className="text-primary font-medium text-sm">
+                      Showing {totalCallsCount} calls
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center space-x-2">
                   <button
@@ -1009,7 +1075,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </button>
                   <button
                     onClick={handleClearAllFilters}
-                    className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200 cursor-pointer"
+                    className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                   >
                     <i className="fas fa-times mr-1"></i>
                     Clear Filters

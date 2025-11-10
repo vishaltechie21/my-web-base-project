@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
@@ -18,6 +18,8 @@ import DealClosedLostModal from '../../components/DealClosedLostModal'
 import DealSiteVisitModal from '../../components/DealSiteVisitModal'
 import StatusChangeModal from '../../components/StatusChangeModal'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import { timelineService } from '../../services/timelineService'
+import ReopenDealModal, { type ReopenRequest } from '../../components/ReopenDealModal'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -118,16 +120,80 @@ export default function LeadProfile() {
     const [error, setError] = useState<string | null>(null)
     const [isEditing, setIsEditing] = useState(false)
     const [formData, setFormData] = useState<Partial<LeadRow>>({})
+    const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>({})
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     // State for individually editing fields
     const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
-    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
+    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>({})
+    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
+    const activeEditingFieldRef = useRef<keyof LeadRow | null>(null)
     const [showCallModal, setShowCallModal] = useState(false)
+    const [isTimelineNoteEditing, setIsTimelineNoteEditing] = useState(false)
+    const [activeTimelineEventId, setActiveTimelineEventId] = useState<string | null>(null)
+    const [timelineGuardMessage, setTimelineGuardMessage] = useState('Please save or cancel the timeline note before continuing.')
 
     // Task-related state
     const [showTaskListModal, setShowTaskListModal] = useState(false)
     const [taskListStatus, setTaskListStatus] = useState<'open' | 'closed'>('open')
     const [taskCounts, setTaskCounts] = useState({ open: 0, closed: 0 })
+
+    // Computed editing flags
+    const isInlineFieldEditing = editingFields.size > 0
+    const isGlobalEditing = isEditing
+    const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing || isTimelineNoteEditing
+
+    const showEditingInProgressWarning = () => {
+        const message = isTimelineNoteEditing
+            ? timelineGuardMessage
+            : isInlineFieldEditing
+                ? 'Please save or cancel the field you are editing before continuing.'
+                : 'Please save or cancel your changes before continuing.'
+
+        void Swal.fire({
+            title: 'Finish Editing',
+            text: message,
+            icon: 'info',
+            confirmButtonText: 'OK'
+        })
+    }
+
+    const shouldBlockTopAction = () => {
+        if (areTopActionsTemporarilyDisabled) {
+            showEditingInProgressWarning()
+            return true
+        }
+        return false
+    }
+
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string; eventId?: string | null }>
+            const disabled = Boolean(customEvent.detail?.disabled)
+            const messageFromDetail = customEvent.detail?.message?.trim()
+            setIsTimelineNoteEditing(disabled)
+            const eventId = typeof customEvent.detail?.eventId === 'string' ? customEvent.detail?.eventId : null
+            setActiveTimelineEventId(disabled ? eventId : null)
+            if (messageFromDetail && messageFromDetail.length > 0) {
+                setTimelineGuardMessage(messageFromDetail)
+            } else if (!disabled) {
+                setTimelineGuardMessage('Please save or cancel the timeline note before continuing.')
+            }
+        }
+
+        window.addEventListener('timeline-note-edit-state-change', handler as EventListener)
+
+        return () => {
+            window.removeEventListener('timeline-note-edit-state-change', handler as EventListener)
+        }
+    }, [])
+
+    const canEditLeadStatus = profile?.role === 'agent'
+    const hasSiteVisitData = Boolean(
+        lead?.date ||
+        lead?.time ||
+        lead?.project_interested ||
+        lead?.number_of_visitor
+    )
 
     // Deal conversion state
     const [showConvertModal, setShowConvertModal] = useState(false)
@@ -140,8 +206,63 @@ export default function LeadProfile() {
     // Deal reassignment state
     const [showReassignModal, setShowReassignModal] = useState(false)
 
+    // Deal reopen state
+    const [showReopenDealModal, setShowReopenDealModal] = useState(false)
+    const [latestReopenRequest, setLatestReopenRequest] = useState<ReopenRequest | null>(null)
+
+    // Clear reopen request when lead changes (to avoid showing pending status from different deals)
+    useEffect(() => {
+        setLatestReopenRequest(null)
+    }, [lead?.id])
+
+    // Fetch pending reopen request when lead loads and deal is closed lost
+    useEffect(() => {
+        const fetchPendingRequest = async () => {
+            if (!lead?.id) return
+            const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost'
+            
+            if (isDealClosedLost) {
+                try {
+                    const events = await timelineService.getLeadTimelineEvents(lead.id)
+                    const pendingRequest = events.find(
+                        (e) => 
+                            e.lead_id === lead.id &&
+                            e.title === 'Deal Reopen Request' && 
+                            e.metadata && 
+                            typeof e.metadata === 'object' &&
+                            'request_type' in e.metadata &&
+                            e.metadata.request_type === 'reopen_deal' &&
+                            'status' in e.metadata &&
+                            e.metadata.status === 'pending'
+                    )
+
+                    if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                        const metadata = pendingRequest.metadata as Record<string, unknown>
+                        setLatestReopenRequest({
+                            reason: (metadata.reason as string) || '',
+                            requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                            requested_by: (metadata.requested_by as string) || 'Unknown',
+                            requested_by_id: (metadata.requested_by_id as string) || '',
+                            requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                        })
+                    } else {
+                        setLatestReopenRequest(null)
+                    }
+                } catch (error) {
+                    console.error('Error fetching pending reopen request:', error)
+                    setLatestReopenRequest(null)
+                }
+            } else {
+                setLatestReopenRequest(null)
+            }
+        }
+
+        fetchPendingRequest()
+    }, [lead?.id, lead?.is_deal, lead?.deal_stage])
+
     // Lead Owner Details collapse state
     const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)
+
     const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, phone?: string }[]>([])
     const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false)
     const [selectedNewAgent, setSelectedNewAgent] = useState<{ id: string, name: string, email: string, role: string, phone?: string } | null>(null)
@@ -172,8 +293,49 @@ export default function LeadProfile() {
 
                 if (error) {
                     setError(error.message)
-                } else {
-                    setLead(data)
+                } else if (data) {
+                    let leadRecord = data
+                    const subsourceValue = leadRecord.subsource?.toLowerCase().trim()
+                    const isSiteVisitSubsource =
+                        subsourceValue === 'site visit' ||
+                        subsourceValue === 'site visite'
+
+                    if (isSiteVisitSubsource) {
+                        const updatePayload: Partial<LeadRow> = {}
+
+                        if (!leadRecord.is_deal) {
+                            updatePayload.is_deal = true
+                        }
+
+                        const needsSiteVisitStage =
+                            !leadRecord.deal_stage || leadRecord.deal_stage === 'Qualified'
+
+                        if (needsSiteVisitStage) {
+                            updatePayload.deal_stage = 'Site Visit'
+                        }
+
+                        if (Object.keys(updatePayload).length > 0) {
+                            try {
+                                const { error: updateError } = await supabase
+                                    .from('leads')
+                                    .update(updatePayload)
+                                    .eq('id', leadRecord.id)
+
+                                if (!updateError) {
+                                    leadRecord = {
+                                        ...leadRecord,
+                                        ...updatePayload
+                                    }
+                                } else {
+                                    console.error('Error updating site visit lead defaults:', updateError)
+                                }
+                            } catch (updateException) {
+                                console.error('Exception updating site visit lead defaults:', updateException)
+                            }
+                        }
+                    }
+
+                    setLead(leadRecord)
 
                     // Fetch organization statuses if lead has organization_id and is not a deal
                     if (data?.organization_id && !data.is_deal) {
@@ -245,10 +407,16 @@ export default function LeadProfile() {
 
     // Task-related handlers
     const handleCreateTask = () => {
+        if (shouldBlockTopAction()) {
+            return
+        }
         navigate(`/activities/new?leadId=${lead?.id}`)
     }
 
     const handleOpenTasks = () => {
+        if (shouldBlockTopAction()) {
+            return
+        }
         if (lead?.id) {
             try { sessionStorage.setItem('activitiesLeadId', lead.id) } catch { }
             navigate(`/activities?leadId=${lead.id}`)
@@ -259,6 +427,9 @@ export default function LeadProfile() {
     }
 
     const handleClosedTasks = () => {
+        if (shouldBlockTopAction()) {
+            return
+        }
         if (lead?.id) {
             try { sessionStorage.setItem('activitiesLeadId', lead.id) } catch { }
             navigate(`/activities/closed?leadId=${lead.id}`)
@@ -308,6 +479,36 @@ export default function LeadProfile() {
         })
     }
 
+    // Check if there are unsaved changes
+    const hasUnsavedChanges = useCallback(() => {
+        if (!isEditing || !lead) return false
+        
+        // Compare formData with originalFormData
+        const keysToCheck: (keyof LeadRow)[] = [
+            'salutation', 'first_name', 'last_name', 'full_name', 'company',
+            'email', 'secondary_email', 'mobile', 'date_of_birth', 'fax',
+            'website', 'web_page', 'street', 'city', 'state', 'postal_code',
+            'country', 'twitter', 'skype_id', 'email_opt_out', 'priority',
+            'currency', 'private', 'description', 'title', 'industry',
+            'status', 'date', 'time', 'project_interested', 'number_of_visitor', 'message'
+        ]
+        
+        for (const key of keysToCheck) {
+            const currentValue = formData[key]
+            const originalValue = originalFormData[key]
+            
+            // Handle null/undefined comparison
+            if (currentValue !== originalValue) {
+                // Additional check for empty strings vs null/undefined
+                if (String(currentValue || '').trim() !== String(originalValue || '').trim()) {
+                    return true
+                }
+            }
+        }
+        
+        return false
+    }, [isEditing, formData, originalFormData, lead])
+
     const handleEditLead = () => {
         if (isEditing) {
             // Save changes
@@ -316,6 +517,8 @@ export default function LeadProfile() {
             // Cancel any individual field edits when entering global edit mode
             setEditingFields(new Set())
             setIndividualFieldValues({})
+            // Save original form data for comparison
+            setOriginalFormData({ ...formData })
             // Enter edit mode
             setIsEditing(true)
             // Ensure Timeline is disabled while editing
@@ -326,15 +529,450 @@ export default function LeadProfile() {
     const handleCancelEdit = () => {
         setIsEditing(false)
         setFormData(lead || {})
+        setOriginalFormData({})
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())
         setIndividualFieldValues({})
     }
 
+
+    // Track if there are unsaved changes (memoized)
+    const unsavedChanges = hasUnsavedChanges()
+    const navigateRef = useRef(navigate)
+    const handleIndividualFieldSaveRef = useRef<((fieldName: keyof LeadRow) => Promise<void>) | null>(null)
+    const handleCancelIndividualEditRef = useRef<((fieldName: keyof LeadRow) => void) | null>(null)
+    const handleSaveLeadRef = useRef<(() => Promise<void>) | null>(null)
+    const handleCancelEditRef = useRef<(() => void) | null>(null)
+    const bypassInterceptorRef = useRef(false)
+
+    // Update navigate ref when navigate changes
+    useEffect(() => {
+        navigateRef.current = navigate
+    }, [navigate])
+
+    // Handle browser navigation (refresh, close tab, etc.)
+    useEffect(() => {
+        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+            if (isEditing && unsavedChanges) {
+                e.preventDefault()
+                e.returnValue = '' // Required for Chrome
+                return '' // Required for some browsers
+            }
+        }
+
+        window.addEventListener('beforeunload', handleBeforeUnload)
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload)
+        }
+    }, [isEditing, unsavedChanges])
+
+    // Check if current editing field has unsaved changes
+    const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof LeadRow): boolean => {
+        if (!lead || !editingFields.has(fieldName)) return false
+        
+        const currentValue = individualFieldValues[fieldName]?.trim() || ''
+        const originalValue = originalFieldValues[fieldName]?.trim() || ''
+        
+        // Compare values (handle null/undefined)
+        return String(currentValue) !== String(originalValue)
+    }, [lead, editingFields, individualFieldValues, originalFieldValues])
+
+    // Intercept navigation clicks (React Router NavLink and regular links) and top action buttons
+    useEffect(() => {
+        if (!isEditing || !unsavedChanges) return
+
+        const handleLinkClick = async (e: MouseEvent) => {
+            const target = e.target as HTMLElement
+            
+            // Check if click is on SweetAlert dialog
+            if (target.closest('.swal2-container')) {
+                return
+            }
+            
+            // Check if click is on top action buttons (WhatsApp, Email, Convert to Deal, Contacted, etc.)
+            const topActionButton = target.closest('button[data-top-action-button], select[data-top-action-button]')
+            if (topActionButton) {
+                // Store the button element for later execution
+                const buttonElement = topActionButton as HTMLElement
+                const buttonType = buttonElement.tagName
+                
+                // Prevent the default action
+                e.preventDefault()
+                e.stopPropagation()
+                e.stopImmediatePropagation()
+                
+                // Show confirmation dialog
+                try {
+                    const result = await Swal.fire({
+                        title: 'Unsaved Changes',
+                        text: 'You have unsaved changes. Do you want to save or discard them before leaving?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        showDenyButton: true,
+                        confirmButtonText: 'Save Changes',
+                        denyButtonText: 'Discard Changes',
+                        cancelButtonText: 'Cancel',
+                        confirmButtonColor: '#6366f1',
+                        denyButtonColor: '#ef4444',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        didOpen: () => {
+                            const container = document.querySelector('.swal2-container') as HTMLElement
+                            if (container) {
+                                container.style.zIndex = '10000'
+                            }
+                        }
+                    })
+                    
+                    if (result.isConfirmed) {
+                        // Save changes
+                        await handleSaveLead()
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    } else if (result.isDenied) {
+                        // Discard changes
+                        handleCancelEdit()
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    }
+                    // If cancelled, do nothing - stay in edit mode, don't trigger button action
+                } catch (error) {
+                    console.error('Error handling top action button confirmation:', error)
+                }
+                return // Exit early since we've handled the top action button
+            }
+            
+            // Find the closest anchor tag (React Router NavLink renders as <a>)
+            const link = target.closest('a[href]') as HTMLAnchorElement | null
+            
+            if (!link) return
+            
+            // Get the href
+            const href = link.getAttribute('href')
+            if (!href) return
+            
+            // Skip non-navigation links
+            if (href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('http://') || href.startsWith('https://')) {
+                // Allow external links to work normally
+                if (href.startsWith('http://') || href.startsWith('https://')) {
+                    return
+                }
+                return
+            }
+            
+            // Don't intercept if it's the current page
+            const currentPath = window.location.pathname
+            if (currentPath === href) return
+            
+            // Prevent default navigation
+            e.preventDefault()
+            e.stopPropagation()
+            e.stopImmediatePropagation()
+            
+            // Show confirmation dialog
+            try {
+                const result = await Swal.fire({
+                    title: 'Unsaved Changes',
+                    text: 'You have unsaved changes. Do you want to save or discard them before leaving?',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    showDenyButton: true,
+                    confirmButtonText: 'Save Changes',
+                    denyButtonText: 'Discard Changes',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#6366f1',
+                    denyButtonColor: '#ef4444',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        const container = document.querySelector('.swal2-container') as HTMLElement
+                        if (container) {
+                            container.style.zIndex = '10000'
+                        }
+                    }
+                })
+                
+                if (result.isConfirmed) {
+                    // Save changes using ref
+                        if (handleSaveLeadRef.current) {
+                            await handleSaveLeadRef.current()
+                    }
+                    // Small delay to ensure state is updated
+                    setTimeout(() => {
+                        navigateRef.current(href)
+                    }, 100)
+                } else if (result.isDenied) {
+                    // Discard changes using ref
+                        if (handleCancelEditRef.current) {
+                            handleCancelEditRef.current()
+                    }
+                    // Small delay to ensure state is updated
+                    setTimeout(() => {
+                        navigateRef.current(href)
+                    }, 100)
+                }
+                // If cancelled, do nothing - stay on page
+            } catch (error) {
+                console.error('Error handling navigation confirmation:', error)
+            }
+        }
+
+        // Add event listener to document to catch all link clicks
+        // Use capture phase to intercept before React Router handles it
+        document.addEventListener('click', handleLinkClick, true)
+        
+        return () => {
+            document.removeEventListener('click', handleLinkClick, true)
+        }
+    }, [isEditing, unsavedChanges])
+
+    // Intercept clicks outside individual editing fields
+    useEffect(() => {
+        // Only intercept if we have editing fields with unsaved changes
+        const editingFieldsArray = Array.from(editingFields)
+        if (editingFieldsArray.length === 0) return
+
+        // Check if any editing field has unsaved changes
+        const fieldWithChanges = editingFieldsArray.find(field => hasUnsavedIndividualFieldChanges(field))
+        if (!fieldWithChanges) return
+
+        const handleOutsideClick = async (e: MouseEvent) => {
+            // If bypass flag is set, allow all clicks (used when programmatically triggering button clicks)
+            if (bypassInterceptorRef.current) {
+                return
+            }
+            
+            const target = e.target as HTMLElement
+
+            // Check if click is on a save or cancel button (using data attributes)
+            if (target.closest('button[data-field-save]') || target.closest('button[data-field-cancel]')) {
+                return // Allow save/cancel buttons to work
+            }
+            
+            // Check if click is within the editing field container (the div with save/cancel buttons)
+            const editingContainer = target.closest('[data-field-edit-controls]')
+            if (editingContainer) {
+                return // Allow clicks within the editing container
+            }
+            
+            // Check if click is on the input field itself (within editing container)
+            const clickedInput = target.closest('input, textarea, select')
+            if (clickedInput) {
+                const parentContainer = clickedInput.closest('[data-field-edit-container]')
+                if (parentContainer) {
+                    return // This is the editing field's input, allow it
+                }
+            }
+            
+            // Check if click is on a navigation link (let navigation blocking handle it if in global edit mode)
+            const link = target.closest('a[href]')
+            if (link && isEditing) {
+                // Let global navigation blocking handle it
+                return
+            }
+            
+            // Check if click is on SweetAlert dialog
+            if (target.closest('.swal2-container')) {
+                return
+            }
+            
+            // Check if click is on top action buttons (WhatsApp, Email, Convert to Deal, Contacted, etc.)
+            const topActionButton = target.closest('button[data-top-action-button], select[data-top-action-button]')
+            if (topActionButton) {
+                // Store the button element for later execution
+                const buttonElement = topActionButton as HTMLElement
+                const buttonType = buttonElement.tagName
+                
+                // Prevent the default action
+                e.preventDefault()
+                e.stopPropagation()
+                e.stopImmediatePropagation()
+                
+                // Show confirmation dialog
+                try {
+                    const result = await Swal.fire({
+                        title: 'Unsaved Changes',
+                        text: `You have unsaved changes in this field. Do you want to save or discard them?`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        showDenyButton: true,
+                        confirmButtonText: 'Save Changes',
+                        denyButtonText: 'Discard Changes',
+                        cancelButtonText: 'Cancel',
+                        confirmButtonColor: '#6366f1',
+                        denyButtonColor: '#ef4444',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        didOpen: () => {
+                            const container = document.querySelector('.swal2-container') as HTMLElement
+                            if (container) {
+                                container.style.zIndex = '10000'
+                            }
+                        }
+                    })
+                    
+                    if (result.isConfirmed) {
+                        // Save the field using ref
+                        if (handleIndividualFieldSaveRef.current) {
+                            await handleIndividualFieldSaveRef.current(fieldWithChanges)
+                        }
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    } else if (result.isDenied) {
+                        // Discard changes using ref
+                        if (handleCancelIndividualEditRef.current) {
+                            handleCancelIndividualEditRef.current(fieldWithChanges)
+                        }
+                        // Small delay to ensure state is updated, then trigger the button action
+                        setTimeout(() => {
+                            // Set bypass flag to allow the click through
+                            bypassInterceptorRef.current = true
+                            if (buttonType === 'BUTTON') {
+                                // Use native click() which will trigger React's onClick handler
+                                (buttonElement as HTMLButtonElement).click()
+                            } else if (buttonType === 'SELECT') {
+                                // For select elements, trigger change event
+                                const selectElement = buttonElement as HTMLSelectElement
+                                const changeEvent = new Event('change', {
+                                    bubbles: true,
+                                    cancelable: true
+                                })
+                                selectElement.dispatchEvent(changeEvent)
+                            }
+                            // Reset bypass flag after a short delay
+                            setTimeout(() => {
+                                bypassInterceptorRef.current = false
+                            }, 50)
+                        }, 100)
+                    }
+                    // If cancelled, do nothing - stay in edit mode, don't trigger button action
+                } catch (error) {
+                    console.error('Error handling individual field confirmation:', error)
+                }
+                return // Exit early since we've handled the top action button
+            }
+            
+            // For all other clicks, show confirmation if there are unsaved changes
+            e.preventDefault()
+            e.stopPropagation()
+            e.stopImmediatePropagation()
+            
+            // Show confirmation dialog
+            try {
+                const result = await Swal.fire({
+                    title: 'Unsaved Changes',
+                    text: `You have unsaved changes in this field. Do you want to save or discard them?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    showDenyButton: true,
+                    confirmButtonText: 'Save Changes',
+                    denyButtonText: 'Discard Changes',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#6366f1',
+                    denyButtonColor: '#ef4444',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        const container = document.querySelector('.swal2-container') as HTMLElement
+                        if (container) {
+                            container.style.zIndex = '10000'
+                        }
+                    }
+                })
+                
+                if (result.isConfirmed) {
+                    // Save the field using ref
+                    if (handleIndividualFieldSaveRef.current) {
+                        await handleIndividualFieldSaveRef.current(fieldWithChanges)
+                    }
+                } else if (result.isDenied) {
+                    // Discard changes using ref
+                    if (handleCancelIndividualEditRef.current) {
+                        handleCancelIndividualEditRef.current(fieldWithChanges)
+                    }
+                }
+                // If cancelled, do nothing - stay in edit mode
+            } catch (error) {
+                console.error('Error handling individual field confirmation:', error)
+            }
+        }
+
+        // Add event listener with a small delay to avoid immediate triggering
+        const timeoutId = setTimeout(() => {
+            document.addEventListener('click', handleOutsideClick, true)
+        }, 200)
+        
+        return () => {
+            clearTimeout(timeoutId)
+            document.removeEventListener('click', handleOutsideClick, true)
+        }
+    }, [editingFields, individualFieldValues, hasUnsavedIndividualFieldChanges, isEditing])
+
     // Handle individual field edit start
     const handleStartIndividualEdit = (fieldName: keyof LeadRow) => {
         if (!lead || isEditing) return // Don't allow individual edits when global edit is active
         if (fieldName === 'phone') return // Phone field is always non-editable
+        if (editingFields.size > 0 && !editingFields.has(fieldName)) {
+            showEditingInProgressWarning()
+            return
+        }
 
         let currentValue = lead[fieldName] as string | null | undefined
 
@@ -353,15 +991,26 @@ export default function LeadProfile() {
             currentValue = currentValue.substring(1)
         }
 
+        const valueString = currentValue?.toString() || ''
+        
+        // Store original value for comparison
+        setOriginalFieldValues(prev => ({
+            ...prev,
+            [fieldName]: valueString
+        }))
+        
         setEditingFields(prev => new Set(prev).add(fieldName))
         setIndividualFieldValues(prev => ({
             ...prev,
-            [fieldName]: currentValue?.toString() || ''
+            [fieldName]: valueString
         }))
+        
+        // Track active editing field
+        activeEditingFieldRef.current = fieldName
     }
 
     // Handle individual field edit cancel
-    const handleCancelIndividualEdit = (fieldName: keyof LeadRow) => {
+    const handleCancelIndividualEdit = useCallback((fieldName: keyof LeadRow) => {
         setEditingFields(prev => {
             const newSet = new Set(prev)
             newSet.delete(fieldName)
@@ -372,7 +1021,22 @@ export default function LeadProfile() {
             delete newValues[fieldName]
             return newValues
         })
-    }
+        setOriginalFieldValues(prev => {
+            const newValues = { ...prev }
+            delete newValues[fieldName]
+            return newValues
+        })
+        
+        // Clear active editing field
+        if (activeEditingFieldRef.current === fieldName) {
+            activeEditingFieldRef.current = null
+        }
+    }, [])
+
+    // Update function refs when they're defined
+    useEffect(() => {
+        handleCancelIndividualEditRef.current = handleCancelIndividualEdit
+    }, [handleCancelIndividualEdit])
 
     // Helper function to count characters in text
     const countCharacters = (text: string | null | undefined): number => {
@@ -380,20 +1044,52 @@ export default function LeadProfile() {
         return text.length
     }
 
+    const extractWhatsappDigits = (value: string | null | undefined): string => {
+        if (!value) return ''
+        const digitsOnly = value.replace(/\D/g, '')
+        if (digitsOnly.length <= 2) {
+            return ''
+        }
+        if (digitsOnly.startsWith('91') && digitsOnly.length > 10) {
+            return digitsOnly.slice(2, 12)
+        }
+        return digitsOnly.slice(0, 10)
+    }
+
+    const sanitizeWhatsappInputDigits = (value: string): string => {
+        if (!value) return ''
+        return value.replace(/\D/g, '').slice(0, 10)
+    }
+
+    const buildWhatsappValue = (digits: string): string | null => {
+        const trimmed = digits.trim()
+        if (!trimmed) return null
+        return `+91${trimmed}`
+    }
+
     // Handle individual field save
-    const handleIndividualFieldSave = async (fieldName: keyof LeadRow) => {
+    const handleIndividualFieldSave = useCallback(async (fieldName: keyof LeadRow) => {
         if (!lead) return
 
-        const newValue = individualFieldValues[fieldName]?.trim() || null
+        let newValueRaw = individualFieldValues[fieldName]
+        if (fieldName === 'skype_id') {
+            const digits = extractWhatsappDigits(newValueRaw ?? '')
+            newValueRaw = buildWhatsappValue(digits)
+        }
+
+        const newValue =
+            typeof newValueRaw === 'string'
+                ? (newValueRaw.trim() === '' ? null : newValueRaw.trim())
+                : newValueRaw ?? null
         const oldValue = lead[fieldName]
 
-        // Validate character count for description field (min 60 characters)
+        // Validate character count for description field (min 20 characters)
         if (fieldName === 'description' && newValue) {
             const charCount = countCharacters(newValue)
-            if (charCount < 60) {
+            if (charCount < 20) {
                 await Swal.fire({
                     title: 'Character Limit Too Short',
-                    text: `Description must contain at least 60 characters. Current character count: ${charCount}`,
+                    text: `Description must contain at least 20 characters. Current character count: ${charCount}`,
                     icon: 'warning',
                     confirmButtonText: 'OK',
                     confirmButtonColor: '#6366f1'
@@ -453,6 +1149,11 @@ export default function LeadProfile() {
 
             // Exit individual edit mode
             handleCancelIndividualEdit(fieldName)
+            
+            // Clear active editing field
+            if (activeEditingFieldRef.current === fieldName) {
+                activeEditingFieldRef.current = null
+            }
 
             await Swal.fire({
                 title: 'Success!',
@@ -469,9 +1170,17 @@ export default function LeadProfile() {
                 icon: 'error'
             })
         }
-    }
+    }, [lead, individualFieldValues, handleCancelIndividualEdit])
+
+    // Update function refs
+    useEffect(() => {
+        handleIndividualFieldSaveRef.current = handleIndividualFieldSave
+    }, [handleIndividualFieldSave])
 
     const handleStageChange = async (newStage: string) => {
+        if (shouldBlockTopAction()) {
+            return
+        }
         if (!lead) return
 
         // Prevent changing stage if deal is already closed
@@ -706,13 +1415,13 @@ export default function LeadProfile() {
     const handleSaveLead = async () => {
         if (!lead) return
 
-        // Validate character count for description field (min 60 characters)
+        // Validate character count for description field (min 20 characters)
         if (formData.description) {
             const charCount = countCharacters(formData.description)
-            if (charCount < 60) {
+            if (charCount < 20) {
                 await Swal.fire({
                     title: 'Character Limit Too Short',
-                    text: `Description must contain at least 60 characters. Current character count: ${charCount}`,
+                    text: `Description must contain at least 20 characters. Current character count: ${charCount}`,
                     icon: 'warning',
                     confirmButtonText: 'OK',
                     confirmButtonColor: '#6366f1'
@@ -723,6 +1432,9 @@ export default function LeadProfile() {
 
         try {
             const oldData = { ...lead }
+
+            const whatsappDigits = extractWhatsappDigits(formData.skype_id ?? '')
+            const normalizedWhatsapp = buildWhatsappValue(whatsappDigits)  // returns string | null
 
             const { data, error } = await supabase  // Add data to destructuring
                 .from('leads')
@@ -751,7 +1463,7 @@ export default function LeadProfile() {
                     postal_code: formData.postal_code,
                     country: formData.country,
                     twitter: formData.twitter,
-                    skype_id: formData.skype_id,
+                    skype_id: normalizedWhatsapp,
                     email_opt_out: formData.email_opt_out,
                     priority: formData.priority,
                     currency: formData.currency,
@@ -771,6 +1483,8 @@ export default function LeadProfile() {
             if (data && data[0]) {
                 setLead(data[0])
                 setFormData(data[0])
+                // Reset original form data after successful save
+                setOriginalFormData(data[0])
             }
             setIsEditing(false)
 
@@ -795,8 +1509,15 @@ export default function LeadProfile() {
         }
     }
 
+    // Update function refs when they're defined (runs on every render to keep refs up to date)
+    useEffect(() => {
+        handleSaveLeadRef.current = handleSaveLead
+        handleCancelEditRef.current = handleCancelEdit
+    })
+
     // Helper function to render editable field
     const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
+        // Individual field edit buttons are always enabled (not disabled for closed deals)
         // Phone field is always non-editable
         if (fieldName === 'phone') {
             return (
@@ -809,6 +1530,36 @@ export default function LeadProfile() {
 
         // Global edit mode - show input field
         if (isEditing) {
+            if (fieldName === 'skype_id') {
+                const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
+                const digits = extractWhatsappDigits(currentValue)
+
+                return (
+                    <div>
+                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                        <div className="flex rounded-lg shadow-sm">
+                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                                +91
+                            </span>
+                            <input
+                                type="tel"
+                                value={digits}
+                                onChange={(e) => {
+                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                    setFormData(prev => ({
+                                        ...prev,
+                                        [fieldName]: buildWhatsappValue(nextDigits)
+                                    }))
+                                }}
+                                maxLength={10}
+                                placeholder="9876543210"
+                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                            />
+                        </div>
+                        <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
+                    </div>
+                )
+            }
             return (
                 <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
@@ -824,8 +1575,57 @@ export default function LeadProfile() {
 
         // Individual edit mode - show input with save/cancel buttons in top right
         if (editingFields.has(fieldName)) {
+            if (fieldName === 'skype_id') {
+                const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
+                const digits = extractWhatsappDigits(currentValue || '')
+
+                return (
+                    <div className="relative" data-field-edit-container={fieldName}>
+                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                        <div className="flex rounded-lg shadow-sm">
+                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                                +91
+                            </span>
+                            <input
+                                type="tel"
+                                value={digits}
+                                onChange={(e) => {
+                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                    setIndividualFieldValues(prev => ({
+                                        ...prev,
+                                        [fieldName]: buildWhatsappValue(nextDigits)
+                                    }))
+                                }}
+                                maxLength={10}
+                                placeholder="9876543210"
+                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                                autoFocus
+                                data-field-input={fieldName}
+                            />
+                        </div>
+                        <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
+                            <button
+                                onClick={() => handleIndividualFieldSave(fieldName)}
+                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                title="Save"
+                                data-field-save={fieldName}
+                            >
+                                <i className="fas fa-check text-sm"></i>
+                            </button>
+                            <button
+                                onClick={() => handleCancelIndividualEdit(fieldName)}
+                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                title="Cancel"
+                                data-field-cancel={fieldName}
+                            >
+                                <i className="fas fa-times text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                )
+            }
             return (
-                <div className="relative">
+                <div className="relative" data-field-edit-container={fieldName}>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
                         type={type}
@@ -833,12 +1633,14 @@ export default function LeadProfile() {
                         onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, [fieldName]: e.target.value }))}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                         autoFocus
+                        data-field-input={fieldName}
                     />
-                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
                         <button
                             onClick={() => handleIndividualFieldSave(fieldName)}
                             className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Save"
+                            data-field-save={fieldName}
                         >
                             <i className="fas fa-check text-sm"></i>
                         </button>
@@ -846,6 +1648,7 @@ export default function LeadProfile() {
                             onClick={() => handleCancelIndividualEdit(fieldName)}
                             className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Cancel"
+                            data-field-cancel={fieldName}
                         >
                             <i className="fas fa-times text-sm"></i>
                         </button>
@@ -970,7 +1773,7 @@ export default function LeadProfile() {
                 : individualFieldValues[fieldName] || ''
 
             return (
-                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`}>
+                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`} data-field-edit-container={fieldName}>
                     <div className="flex items-center mb-2">
                         <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
                         <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
@@ -978,6 +1781,7 @@ export default function LeadProfile() {
                     <input
                         type={type}
                         value={inputValue}
+                        data-field-input={fieldName}
                         onChange={(e) => {
                             let val = e.target.value
                             // For Twitter, remove @ prefix if user types it
@@ -989,11 +1793,12 @@ export default function LeadProfile() {
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                         autoFocus
                     />
-                    <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
                         <button
                             onClick={() => handleIndividualFieldSave(fieldName)}
                             className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Save"
+                            data-field-save={fieldName}
                         >
                             <i className="fas fa-check text-sm"></i>
                         </button>
@@ -1001,6 +1806,7 @@ export default function LeadProfile() {
                             onClick={() => handleCancelIndividualEdit(fieldName)}
                             className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                             title="Cancel"
+                            data-field-cancel={fieldName}
                         >
                             <i className="fas fa-times text-sm"></i>
                         </button>
@@ -1039,7 +1845,40 @@ export default function LeadProfile() {
             </div>
         )
     }
+    useEffect(() => {
+        const message = areTopActionsTemporarilyDisabled
+            ? (isTimelineNoteEditing
+                ? timelineGuardMessage
+                : isInlineFieldEditing
+                    ? 'Please save or cancel the field you are editing before navigating away.'
+                    : 'Please save or cancel your changes before navigating away.')
+            : ''
+        const source = isTimelineNoteEditing ? 'timeline' : 'lead'
+        const timelineEventId = isTimelineNoteEditing ? activeTimelineEventId : null
 
+        window.dispatchEvent(
+            new CustomEvent('lead-profile-edit-state-change', {
+                detail: {
+                    disabled: areTopActionsTemporarilyDisabled,
+                    message,
+                    source,
+                    timelineEventId
+                }
+            })
+        )
+    }, [areTopActionsTemporarilyDisabled, isInlineFieldEditing, isGlobalEditing, isTimelineNoteEditing, timelineGuardMessage, activeTimelineEventId])
+
+    useEffect(() => {
+        return () => {
+            window.dispatchEvent(
+                new CustomEvent('lead-profile-edit-state-change', {
+                    detail: {
+                        disabled: false
+                    }
+                })
+            )
+        }
+    }, [])
 
     if (loading) {
         return (
@@ -1087,8 +1926,14 @@ export default function LeadProfile() {
                     <div className="flex items-start">
                         {/* Back Button - Left aligned */}
                         <button
-                            onClick={() => navigate(-1)}
-                            className="mr-4 mt-1 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                            onClick={() => {
+                                if (shouldBlockTopAction()) {
+                                    return
+                                }
+                                navigate(-1)
+                            }}
+                            className={`mr-4 mt-1 p-2 rounded-lg transition-colors duration-200 ${areTopActionsTemporarilyDisabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 cursor-pointer'}`}
+                            aria-disabled={areTopActionsTemporarilyDisabled}
                         >
                             <i className="fas fa-arrow-left text-xl"></i>
                         </button>
@@ -1127,79 +1972,281 @@ export default function LeadProfile() {
                         </div>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
+                        {/* Check if deal is closed - Only disable buttons for closed deals, not for leads or open deals */}
+                        {(() => {
+                            const isDealClosed = lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost');
+                            const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost';
+                            
+                            return (
+                                <>
+                                    {/* Reopen Deal Button - Show only when deal is Closed Lost (not Closed Won) */}
+                                    {isDealClosedLost && (
+                                        <>
+                                            {profile?.role === 'organization' ? (
+                                                <button
+                                                    onClick={async () => {
+                                                        if (shouldBlockTopAction()) {
+                                                            return
+                                                        }
+                                                        setLatestReopenRequest(null)
+                                                        // Fetch latest reopen request when organization opens modal
+                                                        try {
+                                                            const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                                            const reopenRequest = events.find(
+                                                                (e) => 
+                                                                    e.lead_id === lead.id &&
+                                                                    e.title === 'Deal Reopen Request' && 
+                                                                    e.metadata && 
+                                                                    typeof e.metadata === 'object' &&
+                                                                    'request_type' in e.metadata &&
+                                                                    e.metadata.request_type === 'reopen_deal' &&
+                                                                    'status' in e.metadata &&
+                                                                    e.metadata.status === 'pending'
+                                                            )
+                                                            
+                                                            if (reopenRequest && reopenRequest.metadata && typeof reopenRequest.metadata === 'object') {
+                                                                const metadata = reopenRequest.metadata as Record<string, unknown>
+                                                                setLatestReopenRequest({
+                                                                    reason: (metadata.reason as string) || '',
+                                                                    requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                                                    requested_by: (metadata.requested_by as string) || 'Unknown',
+                                                                    requested_by_id: (metadata.requested_by_id as string) || '',
+                                                                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                                                })
+                                                            } else {
+                                                                // No pending request found, allow organization to reopen directly
+                                                                setLatestReopenRequest(null)
+                                                            }
+                                                        } catch (error) {
+                                                            console.error('Error fetching reopen request:', error)
+                                                            setLatestReopenRequest(null)
+                                                        }
+                                                        setShowReopenDealModal(true)
+                                                    }}
+                                                    className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                                    aria-disabled={areTopActionsTemporarilyDisabled}
+                                                >
+                                                    <i className="fas fa-redo"></i>
+                                                    Reopen Deal
+                                                </button>
+                                            ) : (profile?.role === 'agent' || profile?.role === 'manager') ? (
+                                                latestReopenRequest ? (
+                                                    <button
+                                                        onClick={async () => {
+                                                            if (shouldBlockTopAction()) {
+                                                                return
+                                                            }
+                                                            // Fetch latest pending request when opening modal
+                                                            try {
+                                                                const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                                                const pendingRequest = events.find(
+                                                                    (e) => 
+                                                                        e.lead_id === lead.id &&
+                                                                        e.title === 'Deal Reopen Request' && 
+                                                                        e.metadata && 
+                                                                        typeof e.metadata === 'object' &&
+                                                                        'request_type' in e.metadata &&
+                                                                        e.metadata.request_type === 'reopen_deal' &&
+                                                                        'status' in e.metadata &&
+                                                                        e.metadata.status === 'pending'
+                                                                )
 
-                        <button
-                            onClick={() => {
-                                const phoneNumber = lead.phone || lead.mobile;
-                                if (phoneNumber) {
-                                    setShowCallModal(true);
-                                } else {
-                                    alert('No phone number available for this lead');
-                                }
-                            }}
-                            className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                            <i className="fas fa-phone"></i>
-                            Call
-                        </button>
-                        <button
-                            onClick={async () => {
-                                const phoneNumber = lead.phone || lead.mobile;
-                                if (phoneNumber) {
-                                    await createWhatsAppTimelineEvent(
-                                        lead.id,
-                                        phoneNumber,
-                                        'message_sent'
-                                    );
-                                    navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`);
-                                } else {
-                                    alert('No phone number available for this lead');
-                                }
-                            }}
-                            className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                            <i className="fab fa-whatsapp"></i>
-                            WhatsApp
-                        </button>
-                        <button
-                            onClick={async () => {
-                                if (lead.email) {
-                                    await createEmailTimelineEvent(
-                                        lead.id,
-                                        lead.email,
-                                        'email_sent'
-                                    );
-                                    window.open(`mailto:${lead.email}`, '_blank');
-                                } else {
-                                    alert('No email address available for this lead');
-                                }
-                            }}
-                            className="whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                            <i className="fas fa-envelope"></i>
-                            Send Email
-                        </button>
-                        {!lead.is_deal && lead.status === 'Contacted' && (
-                            <button
-                                onClick={() => setShowConvertModal(true)}
-                                className="whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                <i className="fas fa-exchange-alt"></i>
-                                Convert to Deal
-                            </button>
-                        )}
-                        {/* Assign Agent button - Only show when no agent is assigned and user has permission */}
-                        {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') &&
-                            !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                                <button
-                                    onClick={() => setShowReassignModal(true)}
-                                    className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                    <i className="fas fa-user-plus"></i>
-                                    Assign Agent
-                                </button>
-                            )}
+                                                                if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                                                                    const metadata = pendingRequest.metadata as Record<string, unknown>
+                                                                    setLatestReopenRequest({
+                                                                        reason: (metadata.reason as string) || '',
+                                                                        requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                                                        requested_by: (metadata.requested_by as string) || 'Unknown',
+                                                                        requested_by_id: (metadata.requested_by_id as string) || '',
+                                                                        requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                                                    })
+                                                                }
+                                                            } catch (error) {
+                                                                console.error('Error fetching pending reopen request:', error)
+                                                            }
+                                                            setShowReopenDealModal(true)
+                                                        }}
+                                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer"
+                                                    >
+                                                        <i className="fas fa-clock"></i>
+                                                        Requested
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        onClick={async () => {
+                                                            if (shouldBlockTopAction()) {
+                                                                return
+                                                            }
+                                                            setLatestReopenRequest(null)
+                                                            // Fetch pending reopen request for current lead when agent/manager opens modal
+                                                            try {
+                                                                const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                                                const pendingRequest = events.find(
+                                                                    (e) => 
+                                                                        e.lead_id === lead.id &&
+                                                                        e.title === 'Deal Reopen Request' && 
+                                                                        e.metadata && 
+                                                                        typeof e.metadata === 'object' &&
+                                                                        'request_type' in e.metadata &&
+                                                                        e.metadata.request_type === 'reopen_deal' &&
+                                                                        'status' in e.metadata &&
+                                                                        e.metadata.status === 'pending'
+                                                                )
+
+                                                                if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                                                                    const metadata = pendingRequest.metadata as Record<string, unknown>
+                                                                    setLatestReopenRequest({
+                                                                        reason: (metadata.reason as string) || '',
+                                                                        requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                                                        requested_by: (metadata.requested_by as string) || 'Unknown',
+                                                                        requested_by_id: (metadata.requested_by_id as string) || '',
+                                                                        requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                                                    })
+                                                                } else {
+                                                                    // No pending request found, allow creating new request
+                                                                    setLatestReopenRequest(null)
+                                                                }
+                                                            } catch (error) {
+                                                                console.error('Error fetching pending reopen request:', error)
+                                                                setLatestReopenRequest(null)
+                                                            }
+                                                            setShowReopenDealModal(true)
+                                                        }}
+                                                        className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                                        aria-disabled={areTopActionsTemporarilyDisabled}
+                                                    >
+                                                        <i className="fas fa-paper-plane"></i>
+                                                        Request to Reopen
+                                                    </button>
+                                                )
+                                            ) : null}
+                                        </>
+                                    )}
+
+                                    {/* Communication buttons - Always enabled, even for closed deals */}
+                                    {profile?.role === 'agent' && (
+                                        <button
+                                            data-top-action-button="call"
+                                            onClick={() => {
+                                                if (shouldBlockTopAction()) {
+                                                    return
+                                                }
+                                                const phoneNumber = lead.phone || lead.mobile
+                                                if (phoneNumber) {
+                                                    setShowCallModal(true)
+                                                } else {
+                                                    alert('No phone number available for this lead')
+                                                }
+                                            }}
+                                            disabled={areTopActionsTemporarilyDisabled}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary-dark cursor-pointer'}`}
+                                        >
+                                            <i className="fas fa-phone"></i>
+                                            Call
+                                        </button>
+                                    )}
+                                    <button
+                                        data-top-action-button="whatsapp"
+                                        onClick={async () => {
+                                            if (shouldBlockTopAction()) {
+                                                return
+                                            }
+                                            const phoneNumber = lead.phone || lead.mobile
+                                            if (phoneNumber) {
+                                                await createWhatsAppTimelineEvent(
+                                                    lead.id,
+                                                    phoneNumber,
+                                                    'message_sent'
+                                                )
+                                                navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`)
+                                            } else {
+                                                alert('No phone number available for this lead')
+                                            }
+                                        }}
+                                        disabled={areTopActionsTemporarilyDisabled}
+                                        aria-disabled={areTopActionsTemporarilyDisabled}
+                                        className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
+                                    >
+                                        <i className="fab fa-whatsapp"></i>
+                                        WhatsApp
+                                    </button>
+                                    <button
+                                        data-top-action-button="email"
+                                        onClick={async () => {
+                                            if (shouldBlockTopAction()) {
+                                                return
+                                            }
+                                            if (lead.email) {
+                                                await createEmailTimelineEvent(
+                                                    lead.id,
+                                                    lead.email,
+                                                    'email_sent'
+                                                )
+                                                window.open(`mailto:${lead.email}`, '_blank')
+                                            } else {
+                                                alert('No email address available for this lead')
+                                            }
+                                        }}
+                                        disabled={areTopActionsTemporarilyDisabled}
+                                        aria-disabled={areTopActionsTemporarilyDisabled}
+                                        className={`whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-info-dark cursor-pointer'}`}
+                                    >
+                                        <i className="fas fa-envelope"></i>
+                                        Send Email
+                                    </button>
+                                    {!lead.is_deal && lead.status === 'Contacted' && (
+                                        <button
+                                            data-top-action-button="convert"
+                                            onClick={() => {
+                                                if (shouldBlockTopAction()) {
+                                                    return
+                                                }
+                                                setShowConvertModal(true)
+                                            }}
+                                            disabled={areTopActionsTemporarilyDisabled}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
+                                        >
+                                            <i className="fas fa-exchange-alt"></i>
+                                            Convert to Deal
+                                        </button>
+                                    )}
+                                    {/* Assign Agent button - Only show when no agent is assigned and user has permission */}
+                                    {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') && !isDealClosed && (
+                                            <button
+                                                data-top-action-button="assign"
+                                            onClick={() => {
+                                                if (shouldBlockTopAction()) {
+                                                    return
+                                                }
+                                                setShowReassignModal(true)
+                                            }}
+                                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                        >
+                                                <i className="fas fa-user-plus"></i>
+                                                Assign Agent
+                                            </button>
+                                        )}
+                                </>
+                            );
+                        })()}
                         {/* Only show lead status dropdown for leads, not deals - deals use deal_stage instead */}
                         {!lead.is_deal && (
                             <div className="relative inline-block">
                                 <select
                                     value={lead.status || 'Not Contacted'}
                                     onChange={async (e) => {
+                                        if (!canEditLeadStatus) {
+                                            e.preventDefault()
+                                            e.target.value = lead.status || 'Not Contacted'
+                                            return
+                                        }
+                                        if (shouldBlockTopAction()) {
+                                            e.target.value = lead.status || 'Not Contacted'
+                                            return
+                                        }
                                         const newStatus = e.target.value;
                                         const oldStatus = lead.status;
 
@@ -1281,13 +2328,16 @@ export default function LeadProfile() {
                                         });
                                         setShowStatusChangeModal(true);
                                     }}
-                                    className={`appearance-none cursor-pointer pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)}`}
+                                    className={`appearance-none pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                                     style={{
-                                        backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                        backgroundPosition: 'right 0.5rem center',
-                                        backgroundRepeat: 'no-repeat',
-                                        backgroundSize: '1.2em 1.2em'
+                                            backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                                            backgroundPosition: 'right 0.5rem center',
+                                            backgroundRepeat: 'no-repeat',
+                                            backgroundSize: '1.2em 1.2em'
                                     }}
+                                    disabled={!canEditLeadStatus || areTopActionsTemporarilyDisabled}
+                                    aria-disabled={!canEditLeadStatus || areTopActionsTemporarilyDisabled}
+                                    title={!canEditLeadStatus ? 'Only agents can update lead status' : undefined}
                                 >
                                     {(() => {
                                         // Use organization-specific statuses or fallback to legacy
@@ -1329,6 +2379,102 @@ export default function LeadProfile() {
                     </div>
                 </div>
             </div>
+
+            {/* Lead Owner Information - Collapsible Design */}
+            {assignedUser && assignedUser.name && (
+                <div className="relative overflow-hidden rounded-2xl border border-neutral-200 shadow-lg mb-6 hover:shadow-xl transition-all duration-300">
+                    {/* Header Section with Blue Gradient - Always Visible */}
+                    <button
+                        onClick={() => setIsLeadOwnerExpanded(!isLeadOwnerExpanded)}
+                        className="w-full px-6 py-5 text-left cursor-pointer hover:opacity-95 transition-opacity duration-200"
+                        style={{ 
+                            background: 'linear-gradient(135deg, var(--color-primary-700) 0%, var(--color-primary-600) 50%, var(--color-primary) 100%)'
+                        }}
+                    >
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-4 flex-1 min-w-0">
+                                {/* Avatar with Theme Colors */}
+                                <div className="relative">
+                                    <div className="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center border-2 border-primary-300 shadow-lg">
+                                        <span className="text-primary font-bold text-lg">
+                                            {assignedUser.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
+                                        </span>
+                                    </div>
+                                    <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-success rounded-full border-2 border-primary-300 flex items-center justify-center shadow-md">
+                                        <i className="fas fa-check text-white text-xs"></i>
+                                    </div>
+                                </div>
+                                {/* Name and Role */}
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-center space-x-2">
+                                        <h3 className="text-xl font-bold text-white truncate drop-shadow-sm">
+                                            {assignedUser.name}
+                                            <span className="text-base font-medium ml-2 opacity-90">(Lead Owner)</span>
+                                        </h3>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {/* Expand/Collapse Icon */}
+                            <div className="flex-shrink-0 ml-4">
+                                <i className={`fas fa-chevron-${isLeadOwnerExpanded ? 'up' : 'down'} text-white text-lg transition-transform duration-200`}></i>
+                            </div>
+                        </div>
+                    </button>
+
+                    {/* Contact Information Section - Collapsible */}
+                    {isLeadOwnerExpanded && (
+                        <div className="px-6 py-4 bg-white border-t border-neutral-200 transition-all duration-300 ease-in-out">
+                            <div className="flex flex-wrap items-center gap-3">
+                                {/* Email Badge */}
+                                {assignedUser.email && (
+                                    <a
+                                        href={`mailto:${assignedUser.email}`}
+                                        className="group inline-flex items-center space-x-2 px-4 py-2.5 bg-info-light/50 hover:bg-info-light border border-info/20 rounded-xl text-sm font-semibold text-info-dark transition-all duration-200 hover:shadow-md hover:scale-105"
+                                        title={assignedUser.email}
+                                    >
+                                        <div className="w-8 h-8 bg-info/10 rounded-lg flex items-center justify-center group-hover:bg-info/20 transition-colors">
+                                            <i className="fas fa-envelope text-info text-xs"></i>
+                                        </div>
+                                        <span className="truncate max-w-[200px]">{assignedUser.email}</span>
+                                        <i className="fas fa-external-link-alt text-info/60 text-xs opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                                    </a>
+                                )}
+
+                                {/* Phone Badge */}
+                                {assignedUser.phone && (
+                                    <div className="inline-flex items-center space-x-2 px-4 py-2.5 bg-success-light/50 border border-success/20 rounded-xl text-sm font-semibold text-success-dark">
+                                        <div className="w-8 h-8 bg-success/10 rounded-lg flex items-center justify-center">
+                                            <i className="fas fa-phone text-success text-xs"></i>
+                                        </div>
+                                        <span className="truncate max-w-[150px]">{assignedUser.phone}</span>
+                                    </div>
+                                )}
+
+                                {/* Reassign button - Only show for Organization and Manager roles, and only if deal is not closed */}
+                                {(profile?.role === 'organization' || profile?.role === 'manager') &&
+                                 !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                                    <button
+                                        onClick={() => {
+                                            if (shouldBlockTopAction()) {
+                                                return
+                                            }
+                                            setShowReassignModal(true)
+                                        }}
+                                        disabled={areTopActionsTemporarilyDisabled}
+                                        aria-disabled={areTopActionsTemporarilyDisabled}
+                                        className={`ml-auto px-4 py-2.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-xl transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary/20 cursor-pointer'}`}
+                                        title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
+                                    >
+                                        <i className="fas fa-user-edit"></i>
+                                        Reassign
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Deal Stage Navigation Bar - Only show if is_deal */}
             {lead.is_deal && (
@@ -1415,6 +2561,9 @@ export default function LeadProfile() {
                                 <div key={stage} className="flex items-center">
                                     <button
                                         onClick={() => {
+                                            if (shouldBlockTopAction()) {
+                                                return
+                                            }
                                             // Prevent any changes if deal is already closed
                                             if (isDealClosed) {
                                                 return
@@ -1432,9 +2581,10 @@ export default function LeadProfile() {
                                                 handleStageChange(stage)
                                             }
                                         }}
-                                        disabled={isDealClosed}
-                                        className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${isDealClosed
-                                            ? '!cursor-not-allowed opacity-90' // Reduced opacity but keep colors visible
+                                        disabled={isDealClosed || areTopActionsTemporarilyDisabled}
+                                        aria-disabled={isDealClosed || areTopActionsTemporarilyDisabled}
+                                        className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${(isDealClosed || areTopActionsTemporarilyDisabled)
+                                            ? '!cursor-not-allowed opacity-60'
                                             : 'cursor-pointer'
                                             } ${
                                             // Highlight active/closed stage
@@ -1501,83 +2651,6 @@ export default function LeadProfile() {
                 </div>
             )}
 
-            {/* Lead Owner Information - Collapsible Design */}
-            {assignedUser && assignedUser.name && (
-                <div className="relative overflow-hidden rounded-2xl border border-neutral-200 shadow-lg mb-6 hover:shadow-xl transition-all duration-300">
-                    {/* Header Section with Blue Gradient - Always Visible */}
-                    <button
-                        onClick={() => setIsLeadOwnerExpanded(!isLeadOwnerExpanded)}
-                        className="w-full px-6 py-5 text-left cursor-pointer hover:opacity-95 transition-opacity duration-200"
-                        style={{ 
-                            background: 'linear-gradient(135deg, var(--color-primary-700) 0%, var(--color-primary-600) 50%, var(--color-primary) 100%)'
-                        }}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-4 flex-1 min-w-0">
-                                {/* Avatar with Theme Colors */}
-                                <div className="relative">
-                                    <div className="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center border-2 border-primary-300 shadow-lg">
-                                        <span className="text-primary font-bold text-lg">
-                                            {assignedUser.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
-                                        </span>
-                                    </div>
-                                    <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-success rounded-full border-2 border-primary-300 flex items-center justify-center shadow-md">
-                                        <i className="fas fa-check text-white text-xs"></i>
-                                    </div>
-                                </div>
-
-                                {/* Name and Role */}
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-center space-x-2">
-                                        <h3 className="text-xl font-bold text-white truncate drop-shadow-sm">
-                                            {assignedUser.name}
-                                            <span className="text-base font-medium ml-2 opacity-90">(Lead Owner)</span>
-                                        </h3>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            {/* Expand/Collapse Icon */}
-                            <div className="flex-shrink-0 ml-4">
-                                <i className={`fas fa-chevron-${isLeadOwnerExpanded ? 'up' : 'down'} text-white text-lg transition-transform duration-200`}></i>
-                            </div>
-                        </div>
-                    </button>
-
-                    {/* Contact Information Section - Collapsible */}
-                    {isLeadOwnerExpanded && (
-                        <div className="px-6 py-4 bg-white border-t border-neutral-200 transition-all duration-300 ease-in-out">
-                            <div className="flex flex-wrap items-center gap-3">
-                                {/* Email Badge */}
-                                {assignedUser.email && (
-                                    <a
-                                        href={`mailto:${assignedUser.email}`}
-                                        className="group inline-flex items-center space-x-2 px-4 py-2.5 bg-info-light/50 hover:bg-info-light border border-info/20 rounded-xl text-sm font-semibold text-info-dark transition-all duration-200 hover:shadow-md hover:scale-105"
-                                        title={assignedUser.email}
-                                    >
-                                        <div className="w-8 h-8 bg-info/10 rounded-lg flex items-center justify-center group-hover:bg-info/20 transition-colors">
-                                            <i className="fas fa-envelope text-info text-xs"></i>
-                                        </div>
-                                        <span className="truncate max-w-[200px]">{assignedUser.email}</span>
-                                        <i className="fas fa-external-link-alt text-info/60 text-xs opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                                    </a>
-                                )}
-
-                                {/* Phone Badge */}
-                                {assignedUser.phone && (
-                                    <div className="inline-flex items-center space-x-2 px-4 py-2.5 bg-success-light/50 border border-success/20 rounded-xl text-sm font-semibold text-success-dark">
-                                        <div className="w-8 h-8 bg-success/10 rounded-lg flex items-center justify-center">
-                                            <i className="fas fa-phone text-success text-xs"></i>
-                                        </div>
-                                        <span className="truncate max-w-[150px]">{assignedUser.phone}</span>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
-                </div>
-            )}
-
             {/* Tab Navigation */}
             <div className="mb-4">
                 <div className="border-b border-neutral-200">
@@ -1593,15 +2666,19 @@ export default function LeadProfile() {
                             Overview
                         </button>
                         <button
-                            onClick={() => { if (!isEditing) setActiveTab('timeline') }}
-                            disabled={isEditing}
+                            onClick={() => {
+                                if (shouldBlockTopAction()) {
+                                    return
+                                }
+                                setActiveTab('timeline')
+                            }}
                             className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'timeline'
                                 ? 'border-primary text-primary cursor-pointer'
-                                : isEditing
-                                    ? 'border-transparent text-neutral-400 cursor-not-allowed'
+                                : areTopActionsTemporarilyDisabled
+                                    ? 'border-transparent text-neutral-400 hover:text-neutral-500 cursor-pointer'
                                     : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
                                 }`}
-                            title={isEditing ? 'Timeline is disabled while editing' : 'View timeline'}
+                            title={areTopActionsTemporarilyDisabled ? 'Finish editing to view the timeline' : 'View timeline'}
                         >
                             <i className="fas fa-history mr-2"></i>
                             Timeline
@@ -1610,68 +2687,87 @@ export default function LeadProfile() {
                 </div>
             </div>
 
-            {/* Action Toolbar */}
-            <div className="mb-6">
-                <div className="bg-white rounded-lg shadow-sm border border-neutral-200 px-4 py-3">
-                    <div className="flex items-center gap-2 overflow-x-auto justify-between">
-                        {!isEditing && (
-                            <>
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={handleCreateTask}
-                                        className="whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                        <i className="fas fa-plus"></i>
-                                        Create Task
-                                    </button>
-                                    <button
-                                        onClick={handleOpenTasks}
-                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                        <i className="fas fa-folder-open"></i>
-                                        Open Tasks
-                                        {taskCounts.open > 0 && (
-                                            <span className="ml-1 bg-error text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
-                                                {taskCounts.open}
-                                            </span>
-                                        )}
-                                    </button>
-                                    <button
-                                        onClick={handleClosedTasks}
-                                        className="whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg hover:bg-error-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer">
-                                        <i className="fas fa-check-circle"></i>
-                                        Closed Tasks
-                                        {taskCounts.closed > 0 && (
-                                            <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
-                                                {taskCounts.closed}
-                                            </span>
-                                        )}
-                                    </button>
-                                </div>
-                                {/* Edit and Assign/Reassign buttons placed after Closed Tasks in right corner */}
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={handleEditLead}
-                                        className="whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 flex items-center gap-2 cursor-pointer">
-                                        <i className="fas fa-edit"></i>
-                                        Edit
-                                    </button>
-                                    {/* Assign/Reassign button - Only visible to Organization and Manager */}
-                                    {(profile?.role === 'organization' || profile?.role === 'manager') &&
-                                        !(lead.is_deal && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+            {/* Action Toolbar - Only show if there are buttons to display */}
+            {!isEditing && (() => {
+                const isDealClosed = lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost');
+                
+                // Check if there are any buttons to show
+                const hasTaskButtons = !isDealClosed; // Task buttons show when deal is not closed
+                const hasEditButton = activeTab === 'overview' && !isDealClosed; // Edit button shows on overview tab when deal is not closed
+                
+                // Only render toolbar if there are buttons to display
+                if (!hasTaskButtons && !hasEditButton) {
+                    return null;
+                }
+                
+                return (
+                    <div className="mb-6">
+                        <div className="bg-white rounded-lg shadow-sm border border-neutral-200 px-4 py-3">
+                            <div className="flex items-center gap-2 overflow-x-auto justify-between">
+                                {/* Task buttons - Hide completely when deal is closed */}
+                                {hasTaskButtons && (
+                                    <div className="flex items-center gap-2">
+                                        {profile?.role !== 'organization' && (
                                             <button
-                                                onClick={() => setShowReassignModal(true)}
-                                                className="whitespace-nowrap px-4 py-2 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors duration-200 flex items-center gap-2 cursor-pointer"
-                                                title={assignedUser ? `Reassign ${lead.is_deal ? 'deal' : 'lead'}` : `Assign ${lead.is_deal ? 'deal' : 'lead'}`}
-                                            >
-                                                <i className={`fas ${assignedUser ? 'fa-user-edit' : 'fa-user-plus'}`}></i>
-                                                {assignedUser ? 'Reassign' : 'Assign'}
+                                                onClick={handleCreateTask}
+                                                disabled={areTopActionsTemporarilyDisabled}
+                                                aria-disabled={areTopActionsTemporarilyDisabled}
+                                                className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary-dark cursor-pointer'}`}>
+                                                <i className="fas fa-plus"></i>
+                                                Create Task
                                             </button>
                                         )}
-                                </div>
-                            </>
-                        )}
+                                        <button
+                                            onClick={handleOpenTasks}
+                                            disabled={areTopActionsTemporarilyDisabled}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-warning-dark cursor-pointer'}`}>
+                                            <i className="fas fa-folder-open"></i>
+                                            Open Tasks
+                                            {taskCounts.open > 0 && (
+                                                <span className="ml-1 bg-error text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                                    {taskCounts.open}
+                                                </span>
+                                            )}
+                                        </button>
+                                        <button
+                                            onClick={handleClosedTasks}
+                                            disabled={areTopActionsTemporarilyDisabled}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-error-dark cursor-pointer'}`}>
+                                            <i className="fas fa-check-circle"></i>
+                                            Closed Tasks
+                                            {taskCounts.closed > 0 && (
+                                                <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                                    {taskCounts.closed}
+                                                </span>
+                                            )}
+                                        </button>
+                                    </div>
+                                )}
+                                {/* Edit button - Hide only when deal is closed, otherwise show (enabled) */}
+                                {hasEditButton && (
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={() => {
+                                                if (areTopActionsTemporarilyDisabled) {
+                                                    return
+                                                }
+                                                handleEditLead()
+                                            }}
+                                            disabled={areTopActionsTemporarilyDisabled}
+                                            aria-disabled={areTopActionsTemporarilyDisabled}
+                                            className={`whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-neutral-200 cursor-pointer'}`}>
+                                            <i className="fas fa-edit"></i>
+                                            Edit
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
                     </div>
-                </div>
-            </div>
+                );
+            })()}
 
             {/* Tab Content */}
             {activeTab === 'overview' ? (
@@ -1792,14 +2888,16 @@ export default function LeadProfile() {
                                                         </p>
                                                     </Tooltip>
                                                 </div>
-                                                <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
-                                                    <ClickToCall
-                                                        leadId={lead.id}
-                                                        phoneNumber={lead.phone}
-                                                        leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                        assignedAgentId={lead.assigned_to}
-                                                    />
-                                                </div>
+                                                {profile?.role === 'agent' && (
+                                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
+                                                        <ClickToCall
+                                                            leadId={lead.id}
+                                                            phoneNumber={lead.phone}
+                                                            leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                            assignedAgentId={lead.assigned_to}
+                                                        />
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
 
@@ -1819,11 +2917,12 @@ export default function LeadProfile() {
                                                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                                                             autoFocus
                                                         />
-                                                        <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                                        <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls="mobile">
                                                             <button
                                                                 onClick={() => handleIndividualFieldSave('mobile')}
                                                                 className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                                                                 title="Save"
+                                                                data-field-save="mobile"
                                                             >
                                                                 <i className="fas fa-check text-sm"></i>
                                                             </button>
@@ -1831,6 +2930,7 @@ export default function LeadProfile() {
                                                                 onClick={() => handleCancelIndividualEdit('mobile')}
                                                                 className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
                                                                 title="Cancel"
+                                                                data-field-cancel="mobile"
                                                             >
                                                                 <i className="fas fa-times text-sm"></i>
                                                             </button>
@@ -1854,12 +2954,14 @@ export default function LeadProfile() {
                                                             </Tooltip>
                                                         </div>
                                                         <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2 flex items-center gap-2">
-                                                            <ClickToCall
-                                                                leadId={lead.id}
-                                                                phoneNumber={lead.mobile}
-                                                                leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                                assignedAgentId={lead.assigned_to}
-                                                            />
+                                                            {profile?.role === 'agent' && (
+                                                                <ClickToCall
+                                                                    leadId={lead.id}
+                                                                    phoneNumber={lead.mobile}
+                                                                    leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                                    assignedAgentId={lead.assigned_to}
+                                                                />
+                                                            )}
                                                             <button
                                                                 onClick={() => handleStartIndividualEdit('mobile')}
                                                                 className="px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
@@ -1985,15 +3087,15 @@ export default function LeadProfile() {
                                 {isEditing ? (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {renderEditableField('Twitter', lead.twitter, 'twitter')}
-                                        {renderEditableField('Skype ID', lead.skype_id, 'skype_id')}
+                                        {renderEditableField('WhatsApp No.', lead.skype_id, 'skype_id')}
                                     </div>
                                 ) : (
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                         {/* Twitter Card */}
                                         {lead.twitter && renderEditableCard('Twitter', lead.twitter, 'twitter', 'fab fa-twitter', 'primary', 'text')}
 
-                                        {/* Skype ID Card */}
-                                        {lead.skype_id && renderEditableCard('Skype ID', lead.skype_id, 'skype_id', 'fab fa-skype', 'info', 'text')}
+                                        {/* WhatsApp No. Card */}
+                                        {lead.skype_id && renderEditableCard('WhatsApp No.', lead.skype_id, 'skype_id', 'fab fa-whatsapp', 'success', 'text')}
                                     </div>
                                 )}
                             </div>
@@ -2025,18 +3127,18 @@ export default function LeadProfile() {
                                                 setFormData(prev => ({ ...prev, description: e.target.value }))
                                             }}
                                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
-                                            placeholder="Enter additional notes or details about the lead... (Minimum 60 characters)"
+                                            placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
                                         />
                                         <div className="mt-2 flex items-center justify-between text-sm">
                                             <span className="text-neutral-500">
-                                                Character count: <span className={`font-semibold ${countCharacters(formData.description ?? lead.description ?? '') < 60 ? 'text-error' :
+                                                Character count: <span className={`font-semibold ${countCharacters(formData.description ?? lead.description ?? '') < 20 ? 'text-error' :
                                                     'text-neutral-700'
                                                     }`}>
                                                     {countCharacters(formData.description ?? lead.description ?? '')}
                                                 </span>
                                             </span>
-                                            {countCharacters(formData.description ?? lead.description ?? '') < 60 && countCharacters(formData.description ?? lead.description ?? '') > 0 && (
-                                                <span className="text-error text-xs font-medium">Minimum 60 characters required</span>
+                                            {countCharacters(formData.description ?? lead.description ?? '') < 20 && countCharacters(formData.description ?? lead.description ?? '') > 0 && (
+                                                <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
                                             )}
                                         </div>
                                     </div>
@@ -2045,20 +3147,21 @@ export default function LeadProfile() {
                                         {editingFields.has('description') ? (
                                             <div className="relative">
                                                 <textarea
-                                                    value={individualFieldValues.description !== undefined ? individualFieldValues.description : (lead.description || '')}
+                                                    value={individualFieldValues.description !== undefined ? (individualFieldValues.description ?? '') : (lead.description || '')}
                                                     onChange={(e) => {
                                                         setIndividualFieldValues(prev => ({ ...prev, description: e.target.value }))
                                                     }}
                                                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
-                                                    placeholder="Enter additional notes or details about the lead... (Minimum 60 characters)"
+                                                    placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
                                                     autoFocus
                                                 />
-                                                <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                                <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls="description">
                                                     <button
                                                         onClick={() => handleIndividualFieldSave('description')}
-                                                        disabled={countCharacters(individualFieldValues.description ?? lead.description ?? '') < 60}
+                                                        disabled={countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20}
                                                         className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                                                         title="Save"
+                                                        data-field-save="description"
                                                     >
                                                         <i className="fas fa-check text-sm"></i>
                                                     </button>
@@ -2066,20 +3169,21 @@ export default function LeadProfile() {
                                                         onClick={() => handleCancelIndividualEdit('description')}
                                                         className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center bg-white shadow-sm"
                                                         title="Cancel"
+                                                        data-field-cancel="description"
                                                     >
                                                         <i className="fas fa-times text-sm"></i>
                                                     </button>
                                                 </div>
                                                 <div className="mt-2 flex items-center justify-between text-sm">
                                                     <span className="text-neutral-500">
-                                                        Character count: <span className={`font-semibold ${countCharacters(individualFieldValues.description ?? lead.description ?? '') < 60 ? 'text-error' :
+                                                        Character count: <span className={`font-semibold ${countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20 ? 'text-error' :
                                                             'text-neutral-700'
                                                             }`}>
                                                             {countCharacters(individualFieldValues.description ?? lead.description ?? '')}
                                                         </span>
                                                     </span>
-                                                    {countCharacters(individualFieldValues.description ?? lead.description ?? '') < 60 && countCharacters(individualFieldValues.description ?? lead.description ?? '') > 0 && (
-                                                        <span className="text-error text-xs font-medium">Minimum 60 characters required</span>
+                                                    {countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20 && countCharacters(individualFieldValues.description ?? lead.description ?? '') > 0 && (
+                                                        <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
                                                     )}
                                                 </div>
                                             </div>
@@ -2095,99 +3199,14 @@ export default function LeadProfile() {
                             </div>
                         )}
 
-                        {/* Site Visit Information - Show if there's site visit data OR if editing */}
-                        {(isEditing || lead.date || lead.time || lead.project_interested || lead.number_of_visitor) && (
+                        {/* Site Visit Information - Hide while editing */}
+                        {hasSiteVisitData && !isEditing && (
                             <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                                 <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                                     <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
                                     Site Visit
                                 </h2>
 
-                                {isEditing ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        {/* Visit Date */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-neutral-600 mb-1">
-                                                Visit Date
-                                            </label>
-                                            <input
-                                                type="date"
-                                                value={formData.date ?? lead.date ?? ''}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, date: e.target.value }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                            />
-                                        </div>
-
-                                        {/* Visit Time */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-neutral-600 mb-1">
-                                                Visit Time
-                                            </label>
-                                            <select
-                                                value={formData.time ?? lead.time ?? ''}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, time: e.target.value }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                                                style={{
-                                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                                    backgroundPosition: 'right 0.5rem center',
-                                                    backgroundRepeat: 'no-repeat',
-                                                    backgroundSize: '1.2em 1.2em'
-                                                }}
-                                            >
-                                                <option value="">Select time</option>
-                                                {[
-                                                    '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM',
-                                                    '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM',
-                                                    '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM',
-                                                    '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM',
-                                                    '05:00 PM', '05:30 PM', '06:00 PM'
-                                                ].map((time) => (
-                                                    <option key={time} value={time}>
-                                                        {time}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-
-                                        {/* Number of Visitors */}
-                                        <div>
-                                            <label className="block text-sm font-medium text-neutral-600 mb-1">
-                                                Number of Visitors
-                                            </label>
-                                            <select
-                                                value={formData.number_of_visitor?.toString() ?? lead.number_of_visitor?.toString() ?? '1'}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, number_of_visitor: e.target.value ? parseInt(e.target.value, 10) : null }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                                                style={{
-                                                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                                    backgroundPosition: 'right 0.5rem center',
-                                                    backgroundRepeat: 'no-repeat',
-                                                    backgroundSize: '1.2em 1.2em'
-                                                }}
-                                            >
-                                                {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
-                                                    <option key={num} value={num.toString()}>
-                                                        {num} {num === 1 ? 'Visitor' : 'Visitors'}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-
-                                        {/* Preferred Site */}
-                                        <div className="md:col-span-2">
-                                            <label className="block text-sm font-medium text-neutral-600 mb-1">
-                                                Preferred Site
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={formData.project_interested ?? lead.project_interested ?? ''}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, project_interested: e.target.value }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                                placeholder="Enter preferred site/property name"
-                                            />
-                                        </div>
-                                    </div>
-                                ) : (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {/* Visit Date Display */}
                                         {lead.date && (
@@ -2229,7 +3248,6 @@ export default function LeadProfile() {
                                             </div>
                                         )}
                                     </div>
-                                )}
                             </div>
                         )}
 
@@ -2376,24 +3394,60 @@ export default function LeadProfile() {
                                             </div>
                                         )}
 
-                                        {/* Priority - Special handling for dropdown */}
+                                        {/* Priority - Read-only */}
                                         <div>
                                             <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
-                                            <select
-                                                value={formData.priority || 'Normal'}
-                                                onChange={(e) => setFormData(prev => ({ ...prev, priority: e.target.value as 'High' | 'Normal' | 'Urgent' }))}
-                                                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                                            >
-                                                <option value="Normal">Normal</option>
-                                                <option value="High">High</option>
-                                                <option value="Urgent">Urgent</option>
-                                            </select>
+                                            <div className="relative">
+                                                <select
+                                                    value={formData.priority ?? lead.priority ?? 'Normal'}
+                                                    disabled
+                                                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed appearance-none"
+                                                    aria-readonly="true"
+                                                >
+                                                    <option value="Normal">Normal</option>
+                                                    <option value="High">High</option>
+                                                    <option value="Urgent">Urgent</option>
+                                                </select>
+                                                <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-neutral-400">
+                                                    <i className="fas fa-lock"></i>
+                                                </div>
+                                            </div>
+                                            <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                                <i className="fas fa-lock mr-1"></i>
+                                                Read-only
+                                            </p>
                                         </div>
 
-                                        {/* Website / Web Page */}
+                                        {/* Website / Web Page - Read-only */}
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            {renderEditableField('Website', lead.website, 'website', 'text')}
-                                            {renderEditableField('Web Page', lead.web_page, 'web_page', 'text')}
+                                            <div>
+                                                <label className="block text-sm font-medium text-neutral-600 mb-1">Website</label>
+                                                <input
+                                                    type="text"
+                                                    value={formData.website ?? lead.website ?? ''}
+                                                    readOnly
+                                                    disabled
+                                                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed"
+                                                />
+                                                <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                                    <i className="fas fa-lock mr-1"></i>
+                                                    Read-only
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-medium text-neutral-600 mb-1">Web Page</label>
+                                                <input
+                                                    type="text"
+                                                    value={formData.web_page ?? lead.web_page ?? ''}
+                                                    readOnly
+                                                    disabled
+                                                    className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed"
+                                                />
+                                                <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                                    <i className="fas fa-lock mr-1"></i>
+                                                    Read-only
+                                                </p>
+                                            </div>
                                         </div>
                                     </div>
                                 ) : (
@@ -2977,6 +4031,104 @@ export default function LeadProfile() {
                         project_interested: lead.project_interested,
                         number_of_visitor: lead.number_of_visitor
                     }}
+                />
+            )}
+
+            {/* Reopen Deal Modal */}
+            {showReopenDealModal && lead && (
+                <ReopenDealModal
+                    isOpen={showReopenDealModal}
+                    onClose={async () => {
+                        setShowReopenDealModal(false)
+                        // Refetch pending request to update button state after modal closes
+                        const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost'
+                        if (isDealClosedLost && lead.id) {
+                            try {
+                                const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                const pendingRequest = events.find(
+                                    (e) => 
+                                        e.lead_id === lead.id &&
+                                        e.title === 'Deal Reopen Request' && 
+                                        e.metadata && 
+                                        typeof e.metadata === 'object' &&
+                                        'request_type' in e.metadata &&
+                                        e.metadata.request_type === 'reopen_deal' &&
+                                        'status' in e.metadata &&
+                                        e.metadata.status === 'pending'
+                                )
+
+                                if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                                    const metadata = pendingRequest.metadata as Record<string, unknown>
+                                    setLatestReopenRequest({
+                                        reason: (metadata.reason as string) || '',
+                                        requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                        requested_by: (metadata.requested_by as string) || 'Unknown',
+                                        requested_by_id: (metadata.requested_by_id as string) || '',
+                                        requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                    })
+                                } else {
+                                    setLatestReopenRequest(null)
+                                }
+                            } catch (error) {
+                                console.error('Error fetching pending reopen request:', error)
+                                setLatestReopenRequest(null)
+                            }
+                        } else {
+                            setLatestReopenRequest(null)
+                        }
+                    }}
+                    onSuccess={async () => {
+                        // Refresh the lead data
+                        const { data } = await supabase
+                            .from('leads')
+                            .select('*')
+                            .eq('id', lead.id)
+                            .single()
+
+                        if (data) {
+                            setLead(data)
+                        }
+                        // Refetch pending request after deal is reopened (should be null now)
+                        const isDealClosedLost = data?.is_deal === true && data?.deal_stage === 'Closed Lost'
+                        if (isDealClosedLost && lead.id) {
+                            try {
+                                const events = await timelineService.getLeadTimelineEvents(lead.id)
+                                const pendingRequest = events.find(
+                                    (e) => 
+                                        e.lead_id === lead.id &&
+                                        e.title === 'Deal Reopen Request' && 
+                                        e.metadata && 
+                                        typeof e.metadata === 'object' &&
+                                        'request_type' in e.metadata &&
+                                        e.metadata.request_type === 'reopen_deal' &&
+                                        'status' in e.metadata &&
+                                        e.metadata.status === 'pending'
+                                )
+
+                                if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
+                                    const metadata = pendingRequest.metadata as Record<string, unknown>
+                                    setLatestReopenRequest({
+                                        reason: (metadata.reason as string) || '',
+                                        requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                        requested_by: (metadata.requested_by as string) || 'Unknown',
+                                        requested_by_id: (metadata.requested_by_id as string) || '',
+                                        requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                    })
+                                } else {
+                                    setLatestReopenRequest(null)
+                                }
+                            } catch (error) {
+                                console.error('Error fetching pending reopen request:', error)
+                                setLatestReopenRequest(null)
+                            }
+                        } else {
+                            setLatestReopenRequest(null)
+                        }
+                    }}
+                    lead={lead}
+                    userRole={profile?.role}
+                    latestReopenRequest={latestReopenRequest}
+                    onLatestRequestChange={setLatestReopenRequest}
                 />
             )}
 

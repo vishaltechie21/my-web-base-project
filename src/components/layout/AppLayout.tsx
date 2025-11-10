@@ -142,8 +142,9 @@ export default function AppLayout() {
               >
                 <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>
-              <div className="hidden lg:block">
-                <div className="text-sm font-semibold text-neutral-800">Welcome, {userData?.name || 'User'}</div>
+              <div className="hidden lg:flex items-center text-sm font-semibold text-neutral-800">
+                <i className="fas fa-user-circle text-neutral-500 mr-2" aria-hidden="true"></i>
+                <span>Welcome, {userData?.name || 'User'}</span>
               </div>
             </div>
             <div className="flex items-center gap-3">

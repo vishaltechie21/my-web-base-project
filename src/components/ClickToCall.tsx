@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import { createCallTimelineEvent } from '../utils/timelineUtils';
+import Swal from 'sweetalert2';
 
 interface ClickToCallProps {
   leadId: string;
@@ -14,8 +15,22 @@ interface ClickToCallProps {
 export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '' }: ClickToCallProps) {
   const { data: user } = useProfile();
   const [isCalling, setIsCalling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // Only show call button to agents
+  if (user?.role !== 'agent') {
+    return null;
+  }
+
+  const showErrorAlert = (message: string) => {
+    setSuccess(null);
+    void Swal.fire({
+      title: 'Call Unavailable',
+      text: message,
+      icon: 'error',
+      confirmButtonText: 'OK'
+    });
+  };
 
   const handleCall = async () => {
     // Use inherited token if organization_token is not available
@@ -30,18 +45,17 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
     });
 
     if (!orgToken) {
-      setError('Organization token not found');
+      showErrorAlert('Organization token not found');
       return;
     }
 
     try {
       setIsCalling(true);
-      setError(null);
       setSuccess(null);
 
       // STRICT: Only call assigned agent, no fallback
       if (!assignedAgentId) {
-        setError('No agent assigned to this lead. Please assign an agent first.');
+        showErrorAlert('No agent assigned to this lead. Please assign an agent first.');
         return;
       }
 
@@ -56,7 +70,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
 
       if (!assignedAgent) {
-        setError('The assigned agent is not available. Please try again later or assign a different agent.');
+        showErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.');
         return;
       }
 
@@ -89,11 +103,11 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         // Clear success message after 5 seconds
         setTimeout(() => setSuccess(null), 5000);
       } else {
-        setError(result.message || 'Failed to initiate call');
+        showErrorAlert(result.message || 'Failed to initiate call');
       }
     } catch (err) {
       console.error('Error initiating call:', err);
-      setError('Failed to initiate call');
+      showErrorAlert('Failed to initiate call');
     } finally {
       setIsCalling(false);
     }
@@ -117,21 +131,12 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         )}
       </button>
 
-      {(error || success) && (
+      {success && (
         <div className="absolute top-12 left-1/2 transform -translate-x-1/2 z-50 min-w-[200px]">
-          {error && (
-            <div className="text-xs text-error bg-error-light p-2 rounded shadow-lg">
-              <i className="fas fa-exclamation-triangle mr-1"></i>
-              {error}
-            </div>
-          )}
-
-          {success && (
-            <div className="text-xs text-success bg-success-light p-2 rounded shadow-lg">
-              <i className="fas fa-check-circle mr-1"></i>
-              {success}
-            </div>
-          )}
+          <div className="text-xs text-success bg-success-light p-2 rounded shadow-lg">
+            <i className="fas fa-check-circle mr-1"></i>
+            {success}
+          </div>
         </div>
       )}
     </div>

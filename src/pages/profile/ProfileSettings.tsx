@@ -3,6 +3,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { supabase } from '../../../supabase/lib/supabase'
 import { hashPassword, verifyPassword } from '../../utils/hash'
 import type { CrmUserProfile } from '../../types/user'
+import { ExportService } from '../../services/exportService'
 import Swal from 'sweetalert2'
 
 export default function ProfileSettings() {
@@ -31,6 +32,16 @@ export default function ProfileSettings() {
     darkMode: false
   })
 
+  // Download modal state
+  const [showDownloadModal, setShowDownloadModal] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadOptions, setDownloadOptions] = useState({
+    leads: false,
+    deals: false
+  })
+  const [hasLeadsData, setHasLeadsData] = useState(false)
+  const [hasDealsData, setHasDealsData] = useState(false)
+
   // Load profile data
   useEffect(() => {
     if (profile) {
@@ -46,6 +57,21 @@ export default function ProfileSettings() {
       }
     }
   }, [profile, activeTab])
+
+  // Check if data exists for download (only for organizations)
+  useEffect(() => {
+    if (profile?.role === 'organization' && profile?.id) {
+      const checkData = async () => {
+        const [leads, deals] = await Promise.all([
+          ExportService.hasLeadsData(profile.id),
+          ExportService.hasDealsData(profile.id)
+        ])
+        setHasLeadsData(leads)
+        setHasDealsData(deals)
+      }
+      checkData()
+    }
+  }, [profile?.role, profile?.id])
 
   const handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -270,6 +296,86 @@ export default function ProfileSettings() {
     }
   }
 
+  const handleDownloadClick = () => {
+    setShowDownloadModal(true)
+    setDownloadOptions({ leads: false, deals: false })
+  }
+
+  const handleDownload = async () => {
+    if (!profile?.id || (!downloadOptions.leads && !downloadOptions.deals)) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'Selection Required',
+        text: 'Please select at least one option to download.',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    setDownloading(true)
+    setShowDownloadModal(false)
+
+    try {
+      Swal.fire({
+        title: 'Preparing Download...',
+        text: 'Please wait while we prepare your data.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
+      if (downloadOptions.leads && downloadOptions.deals) {
+        await ExportService.exportLeadsAndDeals(profile.id)
+        await Swal.fire({
+          icon: 'success',
+          title: 'Download Complete!',
+          text: 'Your leads and deals data has been downloaded successfully.',
+          confirmButtonText: 'OK'
+        })
+      } else if (downloadOptions.leads) {
+        await ExportService.exportLeads(profile.id)
+        await Swal.fire({
+          icon: 'success',
+          title: 'Download Complete!',
+          text: 'Your leads data has been downloaded successfully.',
+          confirmButtonText: 'OK'
+        })
+      } else if (downloadOptions.deals) {
+        await ExportService.exportDeals(profile.id)
+        await Swal.fire({
+          icon: 'success',
+          title: 'Download Complete!',
+          text: 'Your deals data has been downloaded successfully.',
+          confirmButtonText: 'OK'
+        })
+      }
+    } catch (error) {
+      console.error('Download error:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Failed to download data'
+      
+      if (errorMessage.includes('No data available')) {
+        await Swal.fire({
+          icon: 'info',
+          title: 'No Data Available',
+          text: 'There is no data available to export for the selected option(s).',
+          confirmButtonText: 'OK'
+        })
+      } else {
+        await Swal.fire({
+          icon: 'error',
+          title: 'Download Failed',
+          text: 'An error occurred while downloading your data. Please try again.',
+          confirmButtonText: 'OK'
+        })
+      }
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   if (profileLoading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -461,13 +567,17 @@ export default function ProfileSettings() {
                     <div className="text-sm text-neutral-500">
                       Member since {new Date(profile.created_at).toLocaleDateString()}
                     </div>
-                    <button
-                      type="submit"
-                      disabled={true}
-                      className="px-6 py-2 bg-neutral-300 text-neutral-500 rounded-lg cursor-not-allowed transition-colors duration-200"
-                    >
-                      Save Changes
-                    </button>
+                    {profile.role === 'organization' && (
+                      <button
+                        type="button"
+                        onClick={handleDownloadClick}
+                        disabled={downloading}
+                        className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+                      >
+                        <i className="fas fa-download"></i>
+                        <span>Download Leads & Deals</span>
+                      </button>
+                    )}
                   </div>
                 </form>
               </div>
@@ -675,6 +785,107 @@ export default function ProfileSettings() {
           </div>
         </div>
       </div>
+
+      {/* Download Modal */}
+      {showDownloadModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 backdrop-blur-sm transition-opacity"
+            style={{
+              backgroundColor: 'var(--color-background-overlay)',
+              backdropFilter: 'blur(4px)'
+            }}
+            onClick={() => setShowDownloadModal(false)}
+            aria-hidden="true"
+          />
+          {/* Modal */}
+          <div className="relative bg-white rounded-lg shadow-lg border border-neutral-200 p-6 max-w-md w-full">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-semibold text-neutral-900">Download Data</h3>
+              <button
+                onClick={() => setShowDownloadModal(false)}
+                className="text-neutral-500 hover:text-neutral-700 transition-colors"
+                type="button"
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+            
+            <p className="text-sm text-neutral-600 mb-6">
+              Select the data you want to download. The data will be exported as an Excel file.
+            </p>
+
+            <div className="space-y-4 mb-6">
+              <label className="flex items-center space-x-3 p-4 border border-neutral-200 rounded-lg cursor-pointer hover:border-primary-200 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={downloadOptions.leads}
+                  onChange={(e) => setDownloadOptions({ ...downloadOptions, leads: e.target.checked })}
+                  disabled={!hasLeadsData}
+                  className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center space-x-2">
+                    <i className="fas fa-user text-primary"></i>
+                    <span className="font-medium text-neutral-900">Leads</span>
+                  </div>
+                  {!hasLeadsData && (
+                    <p className="text-xs text-neutral-500 mt-1">No leads data available</p>
+                  )}
+                </div>
+              </label>
+
+              <label className="flex items-center space-x-3 p-4 border border-neutral-200 rounded-lg cursor-pointer hover:border-primary-200 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={downloadOptions.deals}
+                  onChange={(e) => setDownloadOptions({ ...downloadOptions, deals: e.target.checked })}
+                  disabled={!hasDealsData}
+                  className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center space-x-2">
+                    <i className="fas fa-handshake text-success"></i>
+                    <span className="font-medium text-neutral-900">Deals</span>
+                  </div>
+                  {!hasDealsData && (
+                    <p className="text-xs text-neutral-500 mt-1">No deals data available</p>
+                  )}
+                </div>
+              </label>
+            </div>
+
+            <div className="flex justify-end space-x-3">
+              <button
+                type="button"
+                onClick={() => setShowDownloadModal(false)}
+                className="px-4 py-2 text-neutral-700 bg-neutral-100 rounded-lg hover:bg-neutral-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={(!downloadOptions.leads && !downloadOptions.deals) || downloading}
+                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {downloading ? (
+                  <span className="flex items-center space-x-2">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    <span>Downloading...</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center space-x-2">
+                    <i className="fas fa-download"></i>
+                    <span>Download</span>
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

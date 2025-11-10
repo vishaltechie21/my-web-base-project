@@ -198,7 +198,7 @@ export class RuleManagementService {
     try {
       const { data, error } = await supabase
         .from('users')
-        .select('id, name, email, role, status')
+        .select('id, name, email, role, status, parent_id')
         .eq('organization_id', organizationId)
         .eq('role', 'agent')
         .eq('status', 'active');
@@ -318,7 +318,7 @@ export class RuleManagementService {
     try {
       const { data, error } = await supabase
         .from('users')
-        .select('id, name, email, role, status')
+        .select('id, name, email, role, status, parent_id')
         .eq('parent_id', managerId)
         .eq('role', 'agent')
         .eq('status', 'active');
