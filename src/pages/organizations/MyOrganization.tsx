@@ -72,6 +72,41 @@ export default function MyOrganization() {
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
   const [selectedAgentsForReassign, setSelectedAgentsForReassign] = useState<string[]>([])
   const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
+  const organizationGuardMessage = 'Please finish or close the organization management modal before leaving this page.'
+
+  const hasModalOpen =
+    showAddManagerModal ||
+    showAddAgentModal ||
+    showEditManagerModal ||
+    showEditAgentModal ||
+    showLeadAssignmentModal ||
+    showReassignManagerModal ||
+    showReassignAgentLeadsModal
+
+  useEffect(() => {
+    const detail = hasModalOpen
+      ? { disabled: true, message: organizationGuardMessage }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+  }, [
+    hasModalOpen,
+    organizationGuardMessage
+  ])
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [])
 
   useEffect(() => {
     if (profile?.role === 'organization') {
@@ -1482,6 +1517,44 @@ function EditManagerModal({
     status: manager.status
   })
   const [loading, setLoading] = useState(false)
+  const hasChanges =
+    formData.name.trim() !== manager.name.trim() ||
+    formData.email.trim() !== manager.email.trim() ||
+    formData.status !== manager.status
+
+  const handleClose = async () => {
+    if (loading) {
+      await Swal.fire({
+        title: 'Please wait',
+        text: 'We are still saving manager details. This will only take a moment.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (!hasChanges) {
+      onClose()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Discard changes?',
+      text: 'Your updates will be lost if you close without saving.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
+      confirmButtonText: 'Discard',
+      cancelButtonText: 'Continue Editing',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (result.isConfirmed) {
+      onClose()
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1507,7 +1580,7 @@ function EditManagerModal({
           backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
-        onClick={onClose}
+        onClick={() => { void handleClose() }}
         aria-hidden="true"
       />
       
@@ -1518,7 +1591,7 @@ function EditManagerModal({
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Manager</h2>
             <button
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
@@ -1572,7 +1645,7 @@ function EditManagerModal({
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
@@ -1609,6 +1682,46 @@ function EditAgentModal({
     is_available_for_calls: agent.is_available_for_calls || false
   })
   const [loading, setLoading] = useState(false)
+  const hasChanges =
+    formData.name.trim() !== (agent.name || '').trim() ||
+    formData.email.trim() !== (agent.email || '').trim() ||
+    formData.status !== agent.status ||
+    (formData.phone || '').trim() !== (agent.phone || '').trim() ||
+    Boolean(formData.is_available_for_calls) !== Boolean(agent.is_available_for_calls)
+
+  const handleClose = async () => {
+    if (loading) {
+      await Swal.fire({
+        title: 'Please wait',
+        text: 'We are still updating the agent. This will only take a moment.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (!hasChanges) {
+      onClose()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Discard changes?',
+      text: 'Your updates will be lost if you close without saving.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-success)',
+      confirmButtonText: 'Discard',
+      cancelButtonText: 'Continue Editing',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (result.isConfirmed) {
+      onClose()
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1634,7 +1747,7 @@ function EditAgentModal({
           backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
-        onClick={onClose}
+        onClick={() => { void handleClose() }}
         aria-hidden="true"
       />
       
@@ -1645,7 +1758,7 @@ function EditAgentModal({
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Agent</h2>
             <button
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
@@ -1734,7 +1847,7 @@ function EditAgentModal({
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
@@ -1769,6 +1882,41 @@ function AddAgentModal({
     password: ''
   })
   const [loading, setLoading] = useState(false)
+  const hasChanges = Boolean(formData.name || formData.email || formData.password)
+
+  const handleClose = async () => {
+    if (loading) {
+      await Swal.fire({
+        title: 'Please wait',
+        text: 'We are still creating the agent. This will only take a moment.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (!hasChanges) {
+      onClose()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Discard agent?',
+      text: 'Entered details will be lost if you close without saving.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
+      confirmButtonText: 'Discard',
+      cancelButtonText: 'Continue Editing',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (result.isConfirmed) {
+      onClose()
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1794,7 +1942,7 @@ function AddAgentModal({
           backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
-        onClick={onClose}
+        onClick={() => { void handleClose() }}
         aria-hidden="true"
       />
       
@@ -1808,7 +1956,7 @@ function AddAgentModal({
               <p className="text-primary-light">Adding agent under {manager.name}</p>
             </div>
             <button
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
@@ -1861,7 +2009,7 @@ function AddAgentModal({
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
@@ -1928,6 +2076,44 @@ function AddManagerModal({
     })
   }
 
+  const hasChanges =
+    Boolean(formData.name || formData.email || formData.password) ||
+    agents.some(agent => agent.name || agent.email || agent.password)
+
+  const handleClose = async () => {
+    if (loading) {
+      await Swal.fire({
+        title: 'Please wait',
+        text: 'We are still creating the manager. This will only take a moment.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (!hasChanges) {
+      onClose()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Discard manager?',
+      text: 'Entered details will be lost if you close without saving.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-success)',
+      confirmButtonText: 'Discard',
+      cancelButtonText: 'Continue Editing',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (result.isConfirmed) {
+      onClose()
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
@@ -1983,7 +2169,7 @@ function AddManagerModal({
           backgroundColor: 'var(--color-background-overlay)',
           backdropFilter: 'blur(4px)'
         }}
-        onClick={onClose}
+        onClick={() => { void handleClose() }}
         aria-hidden="true"
       />
       
@@ -1994,7 +2180,7 @@ function AddManagerModal({
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Add Manager</h2>
             <button
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="text-white hover:text-neutral-300 transition-colors"
             >
               <i className="fas fa-times text-xl"></i>
@@ -2125,7 +2311,7 @@ function AddManagerModal({
           <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t border-neutral-200">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => { void handleClose() }}
               className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
             >
               Cancel
