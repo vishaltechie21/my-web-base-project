@@ -1204,13 +1204,13 @@ export default function MyOrganization() {
                 <div className="p-6">
                   {/* Header */}
                   <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center space-x-3">
+                    <div className="flex items-center space-x-3 min-w-0">
                       <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
                         <i className="fas fa-user-tie text-primary text-lg"></i>
                       </div>
-                      <div>
-                        <h3 className="font-semibold text-neutral-800">{manager.name}</h3>
-                        <p className="text-sm text-neutral-500">{manager.email}</p>
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-neutral-800 truncate" title={manager.name}>{manager.name}</h3>
+                        <p className="text-sm text-neutral-500 truncate" title={manager.email}>{manager.email}</p>
                       </div>
                     </div>
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
@@ -1265,7 +1265,7 @@ export default function MyOrganization() {
                     {hasPermissionSync('delete_managers') && (
                       <button 
                         onClick={() => handleDeleteManager(manager)}
-                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
+                      className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
@@ -1314,13 +1314,13 @@ export default function MyOrganization() {
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center space-x-3">
+                    <div className="flex items-center space-x-3 min-w-0">
                         <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
                           <i className="fas fa-user text-success text-lg"></i>
                         </div>
-                        <div>
-                          <h3 className="font-semibold text-neutral-800">{agent.name}</h3>
-                          <p className="text-sm text-neutral-500">{agent.email}</p>
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-neutral-800 truncate" title={agent.name}>{agent.name}</h3>
+                        <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
                         </div>
                       </div>
                       <span className={`px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
@@ -1367,7 +1367,7 @@ export default function MyOrganization() {
                             e.stopPropagation()
                             handleAssignLead(agent)
                           }}
-                          className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
+                        className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
                         >
                           <i className="fas fa-tasks mr-1"></i>
                           Assign Lead
@@ -1379,7 +1379,7 @@ export default function MyOrganization() {
                             e.stopPropagation()
                             handleDeleteAgent(agent)
                           }}
-                          className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
+                        className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
                         >
                           <i className="fas fa-trash"></i>
                         </button>
@@ -2174,7 +2174,7 @@ function AddManagerModal({
       />
       
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-primary-50 border border-primary-100 rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
