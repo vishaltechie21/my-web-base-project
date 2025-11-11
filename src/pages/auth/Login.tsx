@@ -372,13 +372,7 @@ export default function Login() {
           <p className="text-sm text-neutral-500 mb-2">
             © 2025, MaxPine Media Pvt. Ltd. All Rights Reserved.
           </p>
-          <div className="flex justify-center space-x-4 text-xs text-neutral-400">
-            <Link to="/privacy" className="hover:text-neutral-600 transition-colors">Privacy Policy</Link>
-            <span>•</span>
-            <Link to="/terms" className="hover:text-neutral-600 transition-colors">Terms of Service</Link>
-            <span>•</span>
-            <Link to="/support" className="hover:text-neutral-600 transition-colors">Support</Link>
-          </div>
+          
         </div>
       </div>
     </div>
