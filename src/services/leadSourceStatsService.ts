@@ -25,8 +25,7 @@ export class LeadSourceStatsService {
       let query = supabase
         .from('leads')
         .select('ad_platform, lead_source')
-        // Exclude deals from lead count (only count leads where is_deal is false or null)
-        .or('is_deal.is.null,is_deal.eq.false')
+        // Include both leads and deals in the count
 
       // Filter by organization if provided
       if (organizationId) {
