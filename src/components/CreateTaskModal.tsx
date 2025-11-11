@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate, type NavigateOptions, type To } from 'react-router-dom'
 import { TaskService } from '../services/taskService'
 import { useProfile } from '../hooks/useProfile'
 import type { TaskType, TaskPriority, CreateTaskData } from '../types/timeline'
 import Swal from 'sweetalert2'
+import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../hooks/useNavigationGuard'
 
 interface CreateTaskModalProps {
   isOpen: boolean
@@ -31,6 +33,22 @@ export default function CreateTaskModal({
 
   const shouldGuardNavigation =
     Boolean(asPage && isOpen && profile?.role === 'agent' && step === 'form')
+
+  const formRef = useRef<HTMLFormElement | null>(null)
+  const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null)
+
+  const releaseAndNavigate = useCallback(
+    (target: To | number, options?: NavigateOptions) => {
+      if (typeof target === 'number') {
+        navigate(target)
+      } else {
+        navigate(target, options)
+      }
+    },
+    [navigate]
+  )
+
+  const { attemptNavigation } = useNavigationGuard(guardMessage)
 
   // Prevent organization users from creating tasks
   useEffect(() => {
@@ -93,29 +111,27 @@ export default function CreateTaskModal({
     }
   }, [isOpen, asPage])
 
-  useEffect(() => {
-    if (!asPage) return
-
-    const detail = shouldGuardNavigation
-      ? { disabled: true, message: guardMessage }
-      : { disabled: false }
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    )
-  }, [asPage, shouldGuardNavigation, guardMessage])
-
-  useEffect(() => {
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      )
+  useUnsavedChangesPrompt({
+    active: shouldGuardNavigation,
+    message: guardMessage,
+    confirmText: 'Save Task',
+    denyText: 'Discard Task',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      if (!formRef.current) {
+        return false
+      }
+      pendingNavigationRef.current = { to, options }
+      formRef.current.requestSubmit()
+      return false
+    },
+    onDeny: async (to, options) => {
+      pendingNavigationRef.current = null
+      releaseAndNavigate(to, options)
+      return false
     }
-  }, [])
+  })
 
   // Handle escape key (only for modal, not page)
   useEffect(() => {
@@ -208,16 +224,18 @@ export default function CreateTaskModal({
       }
 
       await TaskService.createTask(taskData)
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      )
       onTaskCreated()
       if (asPage) {
-        navigate(`/leads/profile/${leadId}`)
+        const pendingNavigation = pendingNavigationRef.current
+        if (pendingNavigation) {
+          pendingNavigationRef.current = null
+          releaseAndNavigate(pendingNavigation.to, pendingNavigation.options)
+        } else {
+          releaseAndNavigate(`/leads/profile/${leadId}`)
+        }
+      } else {
+        onClose()
       }
-      onClose()
     } catch (error) {
       console.error('Error creating task:', error)
       alert('Failed to create task. Please try again.')
@@ -238,30 +256,10 @@ export default function CreateTaskModal({
       return
     }
 
-    if (shouldGuardNavigation) {
-      const result = await Swal.fire({
-        title: 'Discard Task?',
-        text: 'Your task details will be lost if you leave this page.',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: 'var(--color-error)',
-        cancelButtonColor: 'var(--color-gray-500)',
-        confirmButtonText: 'Discard Task',
-        cancelButtonText: 'Continue Editing',
-        reverseButtons: true,
-        focusCancel: true
-      })
-
-      if (!result.isConfirmed) {
-        return
-      }
+    if (asPage) {
+      await attemptNavigation(-1)
+      return
     }
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail: { disabled: false }
-      })
-    )
 
     onClose()
   }
@@ -350,7 +348,7 @@ export default function CreateTaskModal({
               </div>
             ) : (
               // Step 2: Task Form
-              <form onSubmit={handleSubmit} className="bg-background-secondary rounded-2xl shadow-lg border border-neutral-200">
+              <form ref={formRef} onSubmit={handleSubmit} className="bg-background-secondary rounded-2xl shadow-lg border border-neutral-200">
                 <div className="px-8 py-5 border-b border-neutral-200 bg-neutral-50">
                   <h2 className="text-lg font-bold text-neutral-900 flex items-center">
                     <i className={`${getTaskTypeIcon(selectedTaskType)} text-primary mr-3`}></i>

@@ -20,6 +20,7 @@ import StatusChangeModal from '../../components/StatusChangeModal'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { timelineService } from '../../services/timelineService'
 import ReopenDealModal, { type ReopenRequest } from '../../components/ReopenDealModal'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -184,6 +185,22 @@ export default function LeadProfile() {
 
         return () => {
             window.removeEventListener('timeline-note-edit-state-change', handler as EventListener)
+        }
+    }, [])
+
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const customEvent = event as CustomEvent<{ onConfirm?: (() => Promise<unknown> | unknown) | null; onDeny?: (() => Promise<unknown> | unknown) | null }>
+            timelineGuardActionsRef.current = {
+                onConfirm: customEvent.detail?.onConfirm ?? null,
+                onDeny: customEvent.detail?.onDeny ?? null
+            }
+        }
+
+        window.addEventListener('timeline-note-guard-actions', handler as EventListener)
+
+        return () => {
+            window.removeEventListener('timeline-note-guard-actions', handler as EventListener)
         }
     }, [])
 
@@ -544,27 +561,15 @@ export default function LeadProfile() {
     const handleSaveLeadRef = useRef<(() => Promise<void>) | null>(null)
     const handleCancelEditRef = useRef<(() => void) | null>(null)
     const bypassInterceptorRef = useRef(false)
+    const timelineGuardActionsRef = useRef<{ onConfirm?: (() => Promise<unknown> | unknown) | null; onDeny?: (() => Promise<unknown> | unknown) | null }>({
+        onConfirm: null,
+        onDeny: null
+    })
 
     // Update navigate ref when navigate changes
     useEffect(() => {
         navigateRef.current = navigate
     }, [navigate])
-
-    // Handle browser navigation (refresh, close tab, etc.)
-    useEffect(() => {
-        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-            if (isEditing && unsavedChanges) {
-                e.preventDefault()
-                e.returnValue = '' // Required for Chrome
-                return '' // Required for some browsers
-            }
-        }
-
-        window.addEventListener('beforeunload', handleBeforeUnload)
-        return () => {
-            window.removeEventListener('beforeunload', handleBeforeUnload)
-        }
-    }, [isEditing, unsavedChanges])
 
     // Check if current editing field has unsaved changes
     const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof LeadRow): boolean => {
@@ -576,6 +581,100 @@ export default function LeadProfile() {
         // Compare values (handle null/undefined)
         return String(currentValue) !== String(originalValue)
     }, [lead, editingFields, individualFieldValues, originalFieldValues])
+
+    const editingFieldWithChanges = React.useMemo<keyof LeadRow | null>(() => {
+        if (editingFields.size === 0) return null
+        for (const field of editingFields) {
+            if (hasUnsavedIndividualFieldChanges(field)) {
+                return field
+            }
+        }
+        return null
+    }, [editingFields, hasUnsavedIndividualFieldChanges])
+
+    const guardConfirmAction = useCallback(async () => {
+        try {
+            if (isTimelineNoteEditing) {
+                const action = timelineGuardActionsRef.current.onConfirm
+                if (action) {
+                    const result = await action()
+                    return result !== false
+                }
+                return false
+            }
+
+            if (editingFieldWithChanges && handleIndividualFieldSaveRef.current) {
+                await handleIndividualFieldSaveRef.current(editingFieldWithChanges)
+                return true
+            }
+
+            if (isGlobalEditing && handleSaveLeadRef.current) {
+                await handleSaveLeadRef.current()
+                return true
+            }
+        } catch (error) {
+            console.error('Unsaved changes confirm action failed:', error)
+            return false
+        }
+        return true
+    }, [editingFieldWithChanges, isGlobalEditing, isTimelineNoteEditing])
+
+    const guardDenyAction = useCallback(async () => {
+        try {
+            if (isTimelineNoteEditing) {
+                const action = timelineGuardActionsRef.current.onDeny
+                if (action) {
+                    const result = await action()
+                    return result !== false
+                }
+                return false
+            }
+
+            if (editingFieldWithChanges && handleCancelIndividualEditRef.current) {
+                handleCancelIndividualEditRef.current(editingFieldWithChanges)
+                return true
+            }
+
+            if (isGlobalEditing && handleCancelEditRef.current) {
+                handleCancelEditRef.current()
+                return true
+            }
+        } catch (error) {
+            console.error('Unsaved changes discard action failed:', error)
+            return false
+        }
+        return true
+    }, [editingFieldWithChanges, isGlobalEditing, isTimelineNoteEditing])
+
+    const guardMessage = React.useMemo(() => {
+        if (isTimelineNoteEditing) {
+            return timelineGuardMessage
+        }
+        if (editingFieldWithChanges) {
+            return 'You have unsaved changes in this field. Do you want to save or discard them before leaving?'
+        }
+        if (isGlobalEditing) {
+            return 'You have unsaved changes. Do you want to save or discard them before leaving?'
+        }
+        return 'Please save or cancel your changes before continuing.'
+    }, [editingFieldWithChanges, isGlobalEditing, isTimelineNoteEditing, timelineGuardMessage])
+
+    const guardConfirmText = isTimelineNoteEditing ? 'Save Note' : 'Save Changes'
+    const guardDenyText = isTimelineNoteEditing ? 'Discard Note' : 'Discard Changes'
+    const shouldAttachBeforeUnload = isTimelineNoteEditing || Boolean(editingFieldWithChanges) || (isGlobalEditing && unsavedChanges)
+
+    useUnsavedChangesPrompt({
+        active: areTopActionsTemporarilyDisabled,
+        message: guardMessage,
+        confirmText: areTopActionsTemporarilyDisabled ? guardConfirmText : undefined,
+        denyText: areTopActionsTemporarilyDisabled ? guardDenyText : undefined,
+        cancelText: 'Cancel',
+        onConfirm: areTopActionsTemporarilyDisabled ? guardConfirmAction : null,
+        onDeny: areTopActionsTemporarilyDisabled ? guardDenyAction : null,
+        beforeUnload: shouldAttachBeforeUnload,
+        source: isTimelineNoteEditing ? 'timeline' : 'lead',
+        timelineEventId: isTimelineNoteEditing ? activeTimelineEventId : null
+    })
 
     // Intercept navigation clicks (React Router NavLink and regular links) and top action buttons
     useEffect(() => {
@@ -1845,41 +1944,6 @@ export default function LeadProfile() {
             </div>
         )
     }
-    useEffect(() => {
-        const message = areTopActionsTemporarilyDisabled
-            ? (isTimelineNoteEditing
-                ? timelineGuardMessage
-                : isInlineFieldEditing
-                    ? 'Please save or cancel the field you are editing before navigating away.'
-                    : 'Please save or cancel your changes before navigating away.')
-            : ''
-        const source = isTimelineNoteEditing ? 'timeline' : 'lead'
-        const timelineEventId = isTimelineNoteEditing ? activeTimelineEventId : null
-
-        window.dispatchEvent(
-            new CustomEvent('lead-profile-edit-state-change', {
-                detail: {
-                    disabled: areTopActionsTemporarilyDisabled,
-                    message,
-                    source,
-                    timelineEventId
-                }
-            })
-        )
-    }, [areTopActionsTemporarilyDisabled, isInlineFieldEditing, isGlobalEditing, isTimelineNoteEditing, timelineGuardMessage, activeTimelineEventId])
-
-    useEffect(() => {
-        return () => {
-            window.dispatchEvent(
-                new CustomEvent('lead-profile-edit-state-change', {
-                    detail: {
-                        disabled: false
-                    }
-                })
-            )
-        }
-    }, [])
-
     if (loading) {
         return (
             <div className="mx-auto w-full max-w-7xl">
