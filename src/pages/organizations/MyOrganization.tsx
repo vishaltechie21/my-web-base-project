@@ -10,8 +10,7 @@ import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
 import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
-
-
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -83,30 +82,13 @@ export default function MyOrganization() {
     showReassignManagerModal ||
     showReassignAgentLeadsModal
 
-  useEffect(() => {
-    const detail = hasModalOpen
-      ? { disabled: true, message: organizationGuardMessage }
-      : { disabled: false }
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    )
-  }, [
-    hasModalOpen,
-    organizationGuardMessage
-  ])
-
-  useEffect(() => {
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      )
-    }
-  }, [])
+  useUnsavedChangesPrompt({
+    active: hasModalOpen,
+    message: organizationGuardMessage,
+    icon: 'info',
+    cancelText: 'OK',
+    beforeUnload: true
+  })
 
   useEffect(() => {
     if (profile?.role === 'organization') {

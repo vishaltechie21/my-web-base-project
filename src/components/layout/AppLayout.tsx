@@ -1,15 +1,16 @@
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import SidebarNav from './SidebarNav'
 import NotificationCentre from '../NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
 import type { Database } from '../../../supabase/types/database.types'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
   const [userData, setUserData] = useState<{ name: string; role: string } | null>(null)
-  const navigate = useNavigate()
+  const { attemptNavigation } = useNavigationGuard()
 
   // Handle sidebar mouse enter/leave for hover functionality
   const handleSidebarMouseEnter = () => {
@@ -95,7 +96,7 @@ export default function AppLayout() {
           <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
             <div
               className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
-              onClick={() => navigate('/dashboard')}
+              onClick={() => { void attemptNavigation('/dashboard') }}
               title="Go to Dashboard"
             >
               <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
@@ -114,7 +115,15 @@ export default function AppLayout() {
             ></div>
             <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0">
               <div className="h-16 border-b border-neutral-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
-                <div className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200" onClick={() => navigate('/dashboard')}>
+                <div
+                  className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+                  onClick={async () => {
+                    const navigated = await attemptNavigation('/dashboard')
+                    if (navigated) {
+                      setSidebarOpen(false)
+                    }
+                  }}
+                >
                   <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
                   <span className="text-primary font-bold">RushClick CRM</span>
                 </div>

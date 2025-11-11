@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../../types/user'
@@ -15,7 +15,7 @@ import Swal from 'sweetalert2'
 
 export default function Organizations() {
   const { data: me, loading } = useProfile()
-  const navigate = useNavigate()
+  const { attemptNavigation } = useNavigationGuard()
   const [organizations, setOrganizations] = useState<CrmUserProfile[]>([])
   const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>({})
   const [userCountBySub, setUserCountBySub] = useState<Record<string, number>>({})
@@ -1033,7 +1033,7 @@ export default function Organizations() {
               managers={subsByOrg[org.id] ?? []}
               userCountBySub={userCountBySub}
               leadsCount={leadsCountByOrg[org.id] ?? 0}
-              navigate={navigate}
+              attemptNavigation={attemptNavigation}
               onCreateManager={() => {
                 setShowCreateManagerModal(true)
               }}
@@ -1044,7 +1044,7 @@ export default function Organizations() {
               onDeleteManager={handleDeleteManager}
               onDeleteAgent={handleDeleteAgent}
               onViewDetails={() => {
-                navigate(`/organizations/${org.id}`)
+                void attemptNavigation(`/organizations/${org.id}`)
               }}
               onEditOrganization={() => handleEditOrganization(org)}
               onToggleStatus={() => handleToggleStatus(org.id, org.status)}
@@ -1159,7 +1159,7 @@ function OrganizationBox({
   managers,
   userCountBySub,
   leadsCount,
-  navigate,
+  attemptNavigation,
   onViewDetails,
   onEditOrganization,
   onToggleStatus,
@@ -1172,7 +1172,7 @@ function OrganizationBox({
   managers: CrmUserProfile[]
   userCountBySub: Record<string, number>
   leadsCount: number
-  navigate: (path: string) => void
+  attemptNavigation: (path: string) => Promise<boolean>
   onCreateManager: () => void
   onCreateUser: (manager: CrmUserProfile) => void
   onDeleteManager: (id: string, name: string) => void
@@ -1219,7 +1219,7 @@ function OrganizationBox({
         <div className="grid grid-cols-3 gap-4 mb-6">
           <div className="text-center">
             <button
-              onClick={() => navigate(`/organizations/${org.id}`)}
+              onClick={() => { void attemptNavigation(`/organizations/${org.id}`) }}
               className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
               title="View managers for this organization"
             >
@@ -1229,7 +1229,7 @@ function OrganizationBox({
           </div>
           <div className="text-center">
             <button
-              onClick={() => navigate(`/organizations/${org.id}`)}
+              onClick={() => { void attemptNavigation(`/organizations/${org.id}`) }}
               className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
               title="View agents for this organization"
             >
@@ -1239,7 +1239,7 @@ function OrganizationBox({
           </div>
           <div className="text-center">
             <button
-              onClick={() => navigate(`/leads?organization=${org.id}`)}
+              onClick={() => { void attemptNavigation(`/leads?organization=${org.id}`) }}
               className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
               title="View leads for this organization"
             >

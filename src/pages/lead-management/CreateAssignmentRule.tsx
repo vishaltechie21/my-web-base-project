@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, type NavigateOptions, type To } from 'react-router-dom';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { useProfile } from '../../hooks/useProfile';
 import type { AssignmentRule, AssignmentMethod, Manager, Agent, AssignmentAlgorithmOption } from '../../types/assignment';
 import Swal from 'sweetalert2';
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
+import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 
 export default function CreateAssignmentRule() {
   const navigate = useNavigate();
@@ -25,6 +27,7 @@ export default function CreateAssignmentRule() {
   const [ruleLoading, setRuleLoading] = useState(false);
   const [isBlockingActive, setIsBlockingActive] = useState(true);
   const formRef = useRef<HTMLFormElement>(null);
+  const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
   
   // State for tracking actual agent counts and selected agents list
   const [totalAgentCount, setTotalAgentCount] = useState(0);
@@ -33,129 +36,40 @@ export default function CreateAssignmentRule() {
   const [excludedAgents, setExcludedAgents] = useState<string[]>([]); // Agents excluded even if under manager
 
   const navigateWithGuardRelease = useCallback(
-    (path: string) => {
+    (target: To | number, options?: NavigateOptions) => {
       setIsBlockingActive(false);
-      navigate(path);
+      if (typeof target === 'number') {
+        navigate(target);
+      } else {
+        navigate(target, options);
+      }
     },
     [navigate]
   );
 
-  const attemptNavigation = useCallback(
-    async (targetPath: string) => {
-      if (!isBlockingActive) {
-        navigateWithGuardRelease(targetPath);
-        return;
-      }
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the assignment rule before navigating away.');
 
-      try {
-        const result = await Swal.fire({
-          title: 'Leave This Page?',
-          text: 'Please save the assignment rule or cancel before leaving this page.',
-          icon: 'warning',
-          showCancelButton: true,
-          showDenyButton: true,
-          confirmButtonText: 'Save Rule',
-          denyButtonText: 'Discard Changes',
-          cancelButtonText: 'Stay',
-          confirmButtonColor: '#6366f1',
-          denyButtonColor: '#ef4444',
-          allowOutsideClick: false,
-          allowEscapeKey: false,
-          didOpen: () => {
-            const container = document.querySelector('.swal2-container') as HTMLElement;
-            if (container) {
-              container.style.zIndex = '10000';
-            }
-          }
-        });
-
-        if (result.isConfirmed) {
-          const formElement = formRef.current;
-          if (formElement) {
-            const submitButton = formElement.querySelector('button[type="submit"]') as HTMLButtonElement | null;
-            if (submitButton) {
-              submitButton.click();
-            } else {
-              formElement.requestSubmit();
-            }
-          }
-        } else if (result.isDenied) {
-          setIsBlockingActive(false);
-          navigateWithGuardRelease(targetPath);
-        }
-      } catch (error) {
-        console.error('Error handling navigation confirmation:', error);
+  useUnsavedChangesPrompt({
+    active: isBlockingActive,
+    message: 'Please save or cancel the assignment rule before navigating away.',
+    confirmText: 'Save Rule',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      if (!formRef.current) {
+        return false;
       }
+      pendingNavigationRef.current = { to, options };
+      formRef.current.requestSubmit();
+      return false;
     },
-    [isBlockingActive, navigateWithGuardRelease]
-  );
-
-  useEffect(() => {
-    const message = 'Please save or cancel the assignment rule before navigating away.';
-    const detail = isBlockingActive
-      ? { disabled: true, message }
-      : { disabled: false };
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    );
-  }, [isBlockingActive]);
-
-  useEffect(() => {
-    if (!isBlockingActive) {
-      return;
+    onDeny: async (to, options) => {
+      pendingNavigationRef.current = null;
+      navigateWithGuardRelease(to, options);
+      return false;
     }
-
-    const handleLinkClick = (e: MouseEvent) => {
-      const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
-      if (!link) return;
-
-      const href = link.getAttribute('href');
-      if (!href) return;
-
-      if (
-        href.startsWith('#') ||
-        href.startsWith('mailto:') ||
-        href.startsWith('tel:') ||
-        href.startsWith('http://') ||
-        href.startsWith('https://')
-      ) {
-        if (href.startsWith('http://') || href.startsWith('https://')) {
-          return;
-        }
-        return;
-      }
-
-      const currentPath = window.location.pathname + window.location.search;
-      if (currentPath === href) {
-        return;
-      }
-
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-
-      void attemptNavigation(href);
-    };
-
-    document.addEventListener('click', handleLinkClick, true);
-
-    return () => {
-      document.removeEventListener('click', handleLinkClick, true);
-    };
-  }, [isBlockingActive, attemptNavigation]);
-
-  useEffect(() => {
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      );
-    };
-  }, []);
+  });
 
   const loadRuleData = useCallback(async () => {
     if (!ruleId || !profile?.organization_id) return;
@@ -449,7 +363,13 @@ export default function CreateAssignmentRule() {
         });
       }
 
-      navigateWithGuardRelease('/lead-management');
+      const pendingNavigation = pendingNavigationRef.current;
+      if (pendingNavigation) {
+        pendingNavigationRef.current = null;
+        navigateWithGuardRelease(pendingNavigation.to, pendingNavigation.options);
+      } else {
+        navigateWithGuardRelease('/lead-management');
+      }
     } catch (error) {
       await Swal.fire({
         title: 'Error!',
