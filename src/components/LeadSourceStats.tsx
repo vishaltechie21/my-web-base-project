@@ -161,7 +161,7 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
               </div>
               <div className="text-right">
                 <div className="text-2xl font-bold text-neutral-800">{stat.count}</div>
-                <div className="text-sm text-neutral-500">leads</div>
+                <div className="text-sm text-neutral-500">leads/deals</div>
               </div>
             </div>
 
