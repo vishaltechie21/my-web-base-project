@@ -80,10 +80,22 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
     []
   )
 
+  const commitNavigation = useCallback(
+    (destination: To | number, navigateOptions?: NavigateOptions) => {
+      if (typeof destination === 'number') {
+        navigate(destination)
+        return
+      }
+
+      navigate(destination, navigateOptions)
+    },
+    [navigate]
+  )
+
   const attemptNavigation = useCallback(
     async (to: To | number, options?: NavigateOptions): Promise<boolean> => {
       if (!guardStateRef.current.disabled) {
-        navigate(to, options)
+        commitNavigation(to, options)
         return true
       }
 
@@ -128,7 +140,7 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
             return false
           }
 
-          navigate(to, options)
+          commitNavigation(to, options)
           return true
         }
 
@@ -146,7 +158,7 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
             return false
           }
 
-          navigate(to, options)
+          commitNavigation(to, options)
           return true
         }
 
@@ -169,7 +181,7 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
       })
       return false
     },
-    [navigate, waitForGuardToSettle]
+    [commitNavigation, waitForGuardToSettle]
   )
 
   useEffect(() => {
