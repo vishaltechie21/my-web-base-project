@@ -280,7 +280,7 @@ const defaultState: LeadFormState = {
   postalCode: '',
   country: '',
   fax: '',
-  phone: '+91',
+  phone: '',
   activityTime: '',
   dateOfBirth: '',
   email: '',
@@ -292,10 +292,10 @@ const defaultState: LeadFormState = {
   leadSource: '',
   status: 'Not Contacted',
   industry: '',
-  skypeId: '+91',
+  skypeId: '',
   secondaryEmail: '',
   twitter: '',
-  mobile: '+91',
+  mobile: '',
   website: '',
   description: '',
 };
@@ -593,8 +593,8 @@ const LeadForm: React.FC = () => {
     // Limit to 10 digits maximum (for Indian phone numbers)
     const limitedDigits = digitsOnly.substring(0, 10);
     
-    // Always prepend +91 to the digits before updating state
-    const phoneValue = limitedDigits ? '+91' + limitedDigits : '+91';
+    // Always prepend +91 to the digits before updating state, otherwise leave empty
+    const phoneValue = limitedDigits ? '+91' + limitedDigits : '';
     
     updateField('phone', phoneValue);
   };
@@ -611,8 +611,8 @@ const LeadForm: React.FC = () => {
     // Limit to 10 digits maximum (excluding the +91 prefix which is fixed)
     const limitedDigits = digitsOnly.substring(0, 10);
     
-    // Always prepend +91 to the digits before updating state
-    const mobileValue = limitedDigits ? '+91' + limitedDigits : '+91';
+    // Always prepend +91 to the digits before updating state, otherwise leave empty
+    const mobileValue = limitedDigits ? '+91' + limitedDigits : '';
     
     updateField('mobile', mobileValue);
   };
