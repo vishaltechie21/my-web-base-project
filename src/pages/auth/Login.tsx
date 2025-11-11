@@ -363,12 +363,7 @@ export default function Login() {
               Advanced security with multi-factor authentication. Protect your business data and never lose access to your CRM system.
             </p>
             
-            <Link to="/support" className="inline-flex items-center text-primary hover:text-primary-dark font-semibold transition-colors group">
-              Learn more 
-              <svg className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </Link>
+           
           </div>
         </div>
 
