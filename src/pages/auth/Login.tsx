@@ -244,13 +244,7 @@ export default function Login() {
           </form>
 
           {/* Footer Link */}
-          <div className="mt-8 text-center">
-            <p className="text-sm text-neutral-600">
-              Don't have a MaxPine CRM account? 
-              <a href="#" className="text-primary hover:text-primary-dark font-semibold ml-1 hover:underline transition-colors">
-                Contact Admin
-              </a>
-            </p>
+          <div className="mt-8 text-center">          
           </div>
         </div>
       </div>
