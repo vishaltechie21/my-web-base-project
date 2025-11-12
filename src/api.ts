@@ -2,7 +2,7 @@
 // const API_BASE_URL = 'http://localhost:3002';
 
 // For production (Render)
-const API_BASE_URL = 'https://rushclick-crm.onrender.com';
+const API_BASE_URL = 'https://maxine-backend.onrender.com';
 
 // For production (AWS)
 // const API_BASE_URL = 'https://api.rushclickmedia.com';
