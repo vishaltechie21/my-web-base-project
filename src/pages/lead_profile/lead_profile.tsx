@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
@@ -6,16 +7,19 @@ import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import TimelineView from '../../components/TimelineView'
 import { createLeadUpdateTimelineEvent, createAutoTimelineEvent } from '../../utils/timelineUtils'
-import TaskListModal from '../../components/TaskListModal'
-import DealConversionModal from '../../components/DealConversionModal'
-import DealClosedWonModal from '../../components/DealClosedWonModal'
-import DealClosedLostModal from '../../components/DealClosedLostModal'
-import DealSiteVisitModal from '../../components/DealSiteVisitModal'
-import StatusChangeModal from '../../components/StatusChangeModal'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { timelineService } from '../../services/timelineService'
-import ReopenDealModal, { type ReopenRequest } from '../../components/ReopenDealModal'
+import type { ReopenRequest } from '../../components/ReopenDealModal'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import LeadProfileHeader from './LeadProfileHeader'
+import LeadOwnerCard from './LeadOwnerCard'
+import LeadProfileDealStages from './LeadProfileDealStages'
+import LeadProfileToolbar from './LeadProfileToolbar'
+import LeadProfileOverview from './LeadProfileOverview'
+import LeadProfileModals from './LeadProfileModals'
+import { createTaskHandlers } from './leadProfileTaskHandlers'
+import { extractWhatsappDigits, sanitizeWhatsappInputDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
+import { countCharacters } from './leadProfileFormatting'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -303,110 +307,119 @@ export default function LeadProfile() {
     const [organizationStatuses, setOrganizationStatuses] = useState<string[]>([])
     const [loadingStatuses, setLoadingStatuses] = useState(false)
 
-    useEffect(() => {
+    const refreshLead = useCallback(async () => {
         if (!id) {
             setError('Lead ID is required')
+            setLead(null)
             setLoading(false)
             return
         }
 
-        const fetchLead = async () => {
-            try {
-                setLoading(true)
-                const { data, error } = await supabase
-                    .from('leads')
-                    .select('*')
-                    .eq('id', id)
-                    .single()
+        try {
+            setLoading(true)
+            const { data, error } = await supabase
+                .from('leads')
+                .select('*')
+                .eq('id', id)
+                .single()
 
-                if (error) {
-                    setError(error.message)
-                } else if (data) {
-                    let leadRecord = data
-                    const subsourceValue = leadRecord.subsource?.toLowerCase().trim()
-                    const isSiteVisitSubsource =
-                        subsourceValue === 'site visit' ||
-                        subsourceValue === 'site visite'
+            if (error) {
+                setError(error.message)
+                setLead(null)
+                return
+            }
 
-                    if (isSiteVisitSubsource) {
-                        const updatePayload: Partial<LeadRow> = {}
+            if (!data) {
+                setError('Lead not found')
+                setLead(null)
+                return
+            }
 
-                        if (!leadRecord.is_deal) {
-                            updatePayload.is_deal = true
-                        }
+            let leadRecord = data
+            const subsourceValue = leadRecord.subsource?.toLowerCase().trim()
+            const isSiteVisitSubsource =
+                subsourceValue === 'site visit' ||
+                subsourceValue === 'site visite'
 
-                        const needsSiteVisitStage =
-                            !leadRecord.deal_stage || leadRecord.deal_stage === 'Qualified'
+            if (isSiteVisitSubsource) {
+                const updatePayload: Partial<LeadRow> = {}
 
-                        if (needsSiteVisitStage) {
-                            updatePayload.deal_stage = 'Site Visit'
-                        }
+                if (!leadRecord.is_deal) {
+                    updatePayload.is_deal = true
+                }
 
-                        if (Object.keys(updatePayload).length > 0) {
-                            try {
-                                const { error: updateError } = await supabase
-                                    .from('leads')
-                                    .update(updatePayload)
-                                    .eq('id', leadRecord.id)
+                const needsSiteVisitStage =
+                    !leadRecord.deal_stage || leadRecord.deal_stage === 'Qualified'
 
-                                if (!updateError) {
-                                    leadRecord = {
-                                        ...leadRecord,
-                                        ...updatePayload
-                                    }
-                                } else {
-                                    console.error('Error updating site visit lead defaults:', updateError)
-                                }
-                            } catch (updateException) {
-                                console.error('Exception updating site visit lead defaults:', updateException)
+                if (needsSiteVisitStage) {
+                    updatePayload.deal_stage = 'Site Visit'
+                }
+
+                if (Object.keys(updatePayload).length > 0) {
+                    try {
+                        const { error: updateError } = await supabase
+                            .from('leads')
+                            .update(updatePayload)
+                            .eq('id', leadRecord.id)
+
+                        if (!updateError) {
+                            leadRecord = {
+                                ...leadRecord,
+                                ...updatePayload
                             }
+                        } else {
+                            console.error('Error updating site visit lead defaults:', updateError)
                         }
-                    }
-
-                    setLead(leadRecord)
-
-                    // Fetch organization statuses if lead has organization_id and is not a deal
-                    if (data?.organization_id && !data.is_deal) {
-                        setLoadingStatuses(true)
-                        try {
-                            const statuses = await OrganizationLeadStatusService.getOrganizationStatuses(data.organization_id)
-                            setOrganizationStatuses(statuses)
-                        } catch (err) {
-                            console.error('Error fetching organization statuses:', err)
-                            // Fallback to legacy statuses
-                            setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
-                        } finally {
-                            setLoadingStatuses(false)
-                        }
-                    } else {
-                        // For leads without organization_id or deals, use legacy statuses
-                        setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
-                    }
-
-                    // Fetch assigned user details if lead has assigned_to
-                    if (data.assigned_to) {
-                        const { data: userData, error: userError } = await supabase
-                            .from('users')
-                            .select('*')
-                            .eq('id', data.assigned_to)
-                            .single()
-
-                        if (!userError && userData) {
-                            setAssignedUser(userData)
-                        }
-                    } else {
-                        setAssignedUser(null)
+                    } catch (updateException) {
+                        console.error('Exception updating site visit lead defaults:', updateException)
                     }
                 }
-            } catch {
-                setError('Failed to fetch lead data')
-            } finally {
-                setLoading(false)
             }
-        }
 
-        fetchLead()
+            setLead(leadRecord)
+            setError(null)
+
+            if (leadRecord.organization_id && !leadRecord.is_deal) {
+                setLoadingStatuses(true)
+                try {
+                    const statuses = await OrganizationLeadStatusService.getOrganizationStatuses(leadRecord.organization_id)
+                    setOrganizationStatuses(statuses)
+                } catch (statusError) {
+                    console.error('Error fetching organization statuses:', statusError)
+                    setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
+                } finally {
+                    setLoadingStatuses(false)
+                }
+            } else {
+                setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
+            }
+
+            if (leadRecord.assigned_to) {
+                const { data: userData, error: userError } = await supabase
+                    .from('users')
+                    .select('*')
+                    .eq('id', leadRecord.assigned_to)
+                    .single()
+
+                if (!userError && userData) {
+                    setAssignedUser(userData)
+                } else {
+                    setAssignedUser(null)
+                }
+            } else {
+                setAssignedUser(null)
+            }
+        } catch (fetchError) {
+            console.error('Failed to fetch lead data:', fetchError)
+            setError('Failed to fetch lead data')
+        } finally {
+            setLoading(false)
+        }
     }, [id])
+
+    useEffect(() => {
+        void refreshLead()
+    }, [refreshLead])
 
     // Load task counts when lead is loaded
     useEffect(() => {
@@ -1889,8 +1902,8 @@ export default function LeadProfile() {
                 onToggleConvertModal={setShowConvertModal}
                 onToggleReassignModal={setShowReassignModal}
                 onBack={() => navigate(-1)}
-                onNavigateToWhatsapp={(phoneNumber) => navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`)}
-                onInitiateStatusChange={(change) => setPendingStatusChange(change)}
+                onNavigateToWhatsapp={(phoneNumber: string) => navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`)}
+                onInitiateStatusChange={(change: { oldStatus: string; newStatus: string }) => setPendingStatusChange(change)}
                 onToggleStatusChangeModal={setShowStatusChangeModal}
             />
 
