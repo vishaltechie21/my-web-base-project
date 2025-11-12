@@ -78,12 +78,12 @@ export default function Login() {
           {/* Logo and Header */}
           <div className="mb-10">
             <div className="flex items-center mb-10">
-              <img src="/logo.png" alt="RushClick CRM" className="w-16 h-16 object-contain mr-2" />
-              <span className="text-2xl font-bold text-neutral-900 leading-none"> RushClick CRM</span>
+              <img src="/logo.png" alt="MaxPine CRM" className="w-16 h-16 object-contain mr-2" />
+              <span className="text-2xl font-bold text-neutral-900 leading-none"> MaxPine CRM</span>
             </div>
             
             <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in</h1>
-            <p className="text-neutral-600 text-lg">to access RushClick CRM</p>
+            <p className="text-neutral-600 text-lg">to access MaxPine CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
               <div className="w-12 h-1 bg-primary rounded-full"></div>
@@ -244,13 +244,7 @@ export default function Login() {
           </form>
 
           {/* Footer Link */}
-          <div className="mt-8 text-center">
-            <p className="text-sm text-neutral-600">
-              Don't have a RushClick CRM account? 
-              <a href="#" className="text-primary hover:text-primary-dark font-semibold ml-1 hover:underline transition-colors">
-                Contact Admin
-              </a>
-            </p>
+          <div className="mt-8 text-center">          
           </div>
         </div>
       </div>
@@ -303,7 +297,7 @@ export default function Login() {
                     <div className="w-3 h-3 bg-warning rounded-full"></div>
                     <div className="w-3 h-3 bg-success rounded-full"></div>
                   </div>
-                  <div className="text-xs text-neutral-400 font-medium">RushClick CRM</div>
+                  <div className="text-xs text-neutral-400 font-medium">MaxPine CRM</div>
                 </div>
                 
                 {/* Mock Dashboard Content */}
@@ -363,27 +357,16 @@ export default function Login() {
               Advanced security with multi-factor authentication. Protect your business data and never lose access to your CRM system.
             </p>
             
-            <Link to="/support" className="inline-flex items-center text-primary hover:text-primary-dark font-semibold transition-colors group">
-              Learn more 
-              <svg className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </Link>
+           
           </div>
         </div>
 
         {/* Enhanced Copyright */}
         <div className="absolute bottom-8 left-8 right-8 text-center">
           <p className="text-sm text-neutral-500 mb-2">
-            © 2025, RushClick Media Pvt. Ltd. All Rights Reserved.
+            © 2025, MaxPine Media Pvt. Ltd. All Rights Reserved.
           </p>
-          <div className="flex justify-center space-x-4 text-xs text-neutral-400">
-            <Link to="/privacy" className="hover:text-neutral-600 transition-colors">Privacy Policy</Link>
-            <span>•</span>
-            <Link to="/terms" className="hover:text-neutral-600 transition-colors">Terms of Service</Link>
-            <span>•</span>
-            <Link to="/support" className="hover:text-neutral-600 transition-colors">Support</Link>
-          </div>
+          
         </div>
       </div>
     </div>
