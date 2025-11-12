@@ -15,17 +15,94 @@ import StatusChangeModal from '../../components/StatusChangeModal'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { timelineService } from '../../services/timelineService'
 import ReopenDealModal, { type ReopenRequest } from '../../components/ReopenDealModal'
-import { createRenderEditableCard } from './LeadProfileCardHelpers'
-import { createRenderEditableField } from './LeadProfileEditableField'
-import { extractWhatsappDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
-import { formatDate, getStatusColor, getStatusIcon, countCharacters } from './leadProfileFormatting'
-import { createTaskHandlers } from './leadProfileTaskHandlers'
-import LeadProfileHeader from './LeadProfileHeader'
-import LeadProfileToolbar from './LeadProfileToolbar'
-import LeadOwnerCard from './LeadOwnerCard'
-import LeadProfileOverview from './LeadProfileOverview'
-import LeadProfileDealStages from './LeadProfileDealStages'
-import LeadProfileModals from './LeadProfileModals'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+
+// Custom Tooltip Component with Truncation
+const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
+    const [isVisible, setIsVisible] = useState(false)
+    const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 })
+    const elementRef = useRef<HTMLDivElement>(null)
+
+    // Show tooltip if content is long enough to potentially be truncated
+    // For URLs, always show tooltip if longer than 15 chars
+    const isURL = content ? (content.startsWith('http://') || content.startsWith('https://') || content.startsWith('www.')) : false
+    const shouldShowTooltip = content ? (content.length > maxLength || (isURL && content.length > 15)) : false
+
+    const updateTooltipPosition = useRef(() => {
+        if (elementRef.current && shouldShowTooltip) {
+            const rect = elementRef.current.getBoundingClientRect()
+            setTooltipPosition({
+                top: rect.top - 10,
+                left: rect.left + (rect.width / 2)
+            })
+        }
+    })
+
+    useEffect(() => {
+        updateTooltipPosition.current = () => {
+            if (elementRef.current && shouldShowTooltip) {
+                const rect = elementRef.current.getBoundingClientRect()
+                setTooltipPosition({
+                    top: rect.top - 10,
+                    left: rect.left + (rect.width / 2)
+                })
+            }
+        }
+    }, [shouldShowTooltip])
+
+    const handleMouseEnter = () => {
+        if (shouldShowTooltip) {
+            updateTooltipPosition.current()
+            setIsVisible(true)
+        }
+    }
+
+    const handleMouseLeave = () => {
+        setIsVisible(false)
+    }
+
+    useEffect(() => {
+        if (isVisible) {
+            const handleScroll = () => {
+                updateTooltipPosition.current()
+            }
+            window.addEventListener('scroll', handleScroll, true)
+            return () => {
+                window.removeEventListener('scroll', handleScroll, true)
+            }
+        }
+    }, [isVisible])
+
+    if (!content) return <span className={className}>-</span>
+
+    return (
+        <>
+            <div
+                ref={elementRef}
+                className={`select-none ${className}`}
+                onMouseEnter={handleMouseEnter}
+                onMouseLeave={handleMouseLeave}
+            >
+                {children}
+            </div>
+            {isVisible && shouldShowTooltip && typeof window !== 'undefined' && createPortal(
+                <div
+                    className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[9999] max-w-md break-words whitespace-normal pointer-events-none"
+                    style={{
+                        top: `${tooltipPosition.top}px`,
+                        left: `${tooltipPosition.left}px`,
+                        transform: 'translate(-50%, -100%)',
+                        marginTop: '-8px'
+                    }}
+                >
+                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-neutral-800"></div>
+                    {content}
+                </div>,
+                document.body
+            )}
+        </>
+    )
+}
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -119,6 +196,22 @@ export default function LeadProfile() {
 
         return () => {
             window.removeEventListener('timeline-note-edit-state-change', handler as EventListener)
+        }
+    }, [])
+
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const customEvent = event as CustomEvent<{ onConfirm?: (() => Promise<unknown> | unknown) | null; onDeny?: (() => Promise<unknown> | unknown) | null }>
+            timelineGuardActionsRef.current = {
+                onConfirm: customEvent.detail?.onConfirm ?? null,
+                onDeny: customEvent.detail?.onDeny ?? null
+            }
+        }
+
+        window.addEventListener('timeline-note-guard-actions', handler as EventListener)
+
+        return () => {
+            window.removeEventListener('timeline-note-guard-actions', handler as EventListener)
         }
     }, [])
 
@@ -396,27 +489,15 @@ export default function LeadProfile() {
     const handleSaveLeadRef = useRef<(() => Promise<void>) | null>(null)
     const handleCancelEditRef = useRef<(() => void) | null>(null)
     const bypassInterceptorRef = useRef(false)
+    const timelineGuardActionsRef = useRef<{ onConfirm?: (() => Promise<unknown> | unknown) | null; onDeny?: (() => Promise<unknown> | unknown) | null }>({
+        onConfirm: null,
+        onDeny: null
+    })
 
     // Update navigate ref when navigate changes
     useEffect(() => {
         navigateRef.current = navigate
     }, [navigate])
-
-    // Handle browser navigation (refresh, close tab, etc.)
-    useEffect(() => {
-        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-            if (isEditing && unsavedChanges) {
-                e.preventDefault()
-                e.returnValue = '' // Required for Chrome
-                return '' // Required for some browsers
-            }
-        }
-
-        window.addEventListener('beforeunload', handleBeforeUnload)
-        return () => {
-            window.removeEventListener('beforeunload', handleBeforeUnload)
-        }
-    }, [isEditing, unsavedChanges])
 
     // Check if current editing field has unsaved changes
     const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof LeadRow): boolean => {
@@ -428,6 +509,100 @@ export default function LeadProfile() {
         // Compare values (handle null/undefined)
         return String(currentValue) !== String(originalValue)
     }, [lead, editingFields, individualFieldValues, originalFieldValues])
+
+    const editingFieldWithChanges = React.useMemo<keyof LeadRow | null>(() => {
+        if (editingFields.size === 0) return null
+        for (const field of editingFields) {
+            if (hasUnsavedIndividualFieldChanges(field)) {
+                return field
+            }
+        }
+        return null
+    }, [editingFields, hasUnsavedIndividualFieldChanges])
+
+    const guardConfirmAction = useCallback(async () => {
+        try {
+            if (isTimelineNoteEditing) {
+                const action = timelineGuardActionsRef.current.onConfirm
+                if (action) {
+                    const result = await action()
+                    return result !== false
+                }
+                return false
+            }
+
+            if (editingFieldWithChanges && handleIndividualFieldSaveRef.current) {
+                await handleIndividualFieldSaveRef.current(editingFieldWithChanges)
+                return true
+            }
+
+            if (isGlobalEditing && handleSaveLeadRef.current) {
+                await handleSaveLeadRef.current()
+                return true
+            }
+        } catch (error) {
+            console.error('Unsaved changes confirm action failed:', error)
+            return false
+        }
+        return true
+    }, [editingFieldWithChanges, isGlobalEditing, isTimelineNoteEditing])
+
+    const guardDenyAction = useCallback(async () => {
+        try {
+            if (isTimelineNoteEditing) {
+                const action = timelineGuardActionsRef.current.onDeny
+                if (action) {
+                    const result = await action()
+                    return result !== false
+                }
+                return false
+            }
+
+            if (editingFieldWithChanges && handleCancelIndividualEditRef.current) {
+                handleCancelIndividualEditRef.current(editingFieldWithChanges)
+                return true
+            }
+
+            if (isGlobalEditing && handleCancelEditRef.current) {
+                handleCancelEditRef.current()
+                return true
+            }
+        } catch (error) {
+            console.error('Unsaved changes discard action failed:', error)
+            return false
+        }
+        return true
+    }, [editingFieldWithChanges, isGlobalEditing, isTimelineNoteEditing])
+
+    const guardMessage = React.useMemo(() => {
+        if (isTimelineNoteEditing) {
+            return timelineGuardMessage
+        }
+        if (editingFieldWithChanges) {
+            return 'You have unsaved changes in this field. Do you want to save or discard them before leaving?'
+        }
+        if (isGlobalEditing) {
+            return 'You have unsaved changes. Do you want to save or discard them before leaving?'
+        }
+        return 'Please save or cancel your changes before continuing.'
+    }, [editingFieldWithChanges, isGlobalEditing, isTimelineNoteEditing, timelineGuardMessage])
+
+    const guardConfirmText = isTimelineNoteEditing ? 'Save Note' : 'Save Changes'
+    const guardDenyText = isTimelineNoteEditing ? 'Discard Note' : 'Discard Changes'
+    const shouldAttachBeforeUnload = isTimelineNoteEditing || Boolean(editingFieldWithChanges) || (isGlobalEditing && unsavedChanges)
+
+    useUnsavedChangesPrompt({
+        active: areTopActionsTemporarilyDisabled,
+        message: guardMessage,
+        confirmText: areTopActionsTemporarilyDisabled ? guardConfirmText : undefined,
+        denyText: areTopActionsTemporarilyDisabled ? guardDenyText : undefined,
+        cancelText: 'Cancel',
+        onConfirm: areTopActionsTemporarilyDisabled ? guardConfirmAction : null,
+        onDeny: areTopActionsTemporarilyDisabled ? guardDenyAction : null,
+        beforeUnload: shouldAttachBeforeUnload,
+        source: isTimelineNoteEditing ? 'timeline' : 'lead',
+        timelineEventId: isTimelineNoteEditing ? activeTimelineEventId : null
+    })
 
     // Intercept navigation clicks (React Router NavLink and regular links) and top action buttons
     useEffect(() => {
@@ -1338,76 +1513,336 @@ export default function LeadProfile() {
         handleCancelEditRef.current = handleCancelEdit
     })
 
-    const renderEditableField = createRenderEditableField({
-        isEditing,
-        formData,
-        setFormData,
-        editingFields,
-        individualFieldValues,
-        setIndividualFieldValues,
-        lead,
-        handleStartIndividualEdit,
-        handleIndividualFieldSave,
-        handleCancelIndividualEdit
-    })
-    const renderEditableCard = createRenderEditableCard({
-        isEditing,
-        editingFields,
-        individualFieldValues,
-        setIndividualFieldValues,
-        lead,
-        handleStartIndividualEdit,
-        handleIndividualFieldSave,
-        handleCancelIndividualEdit
-    })
-    useEffect(() => {
-        const message = areTopActionsTemporarilyDisabled
-            ? (isTimelineNoteEditing
-                ? timelineGuardMessage
-                : isInlineFieldEditing
-                    ? 'Please save or cancel the field you are editing before navigating away.'
-                    : 'Please save or cancel your changes before navigating away.')
-            : ''
-        const source = isTimelineNoteEditing ? 'timeline' : 'lead'
-        const timelineEventId = isTimelineNoteEditing ? activeTimelineEventId : null
-
-        window.dispatchEvent(
-            new CustomEvent('lead-profile-edit-state-change', {
-                detail: {
-                    disabled: areTopActionsTemporarilyDisabled,
-                    message,
-                    source,
-                    timelineEventId
-                }
-            })
-        )
-    }, [areTopActionsTemporarilyDisabled, isInlineFieldEditing, isGlobalEditing, isTimelineNoteEditing, timelineGuardMessage, activeTimelineEventId])
-
-    useEffect(() => {
-        return () => {
-            window.dispatchEvent(
-                new CustomEvent('lead-profile-edit-state-change', {
-                    detail: {
-                        disabled: false
-                    }
-                })
+    // Helper function to render editable field
+    const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
+        // Individual field edit buttons are always enabled (not disabled for closed deals)
+        // Phone field is always non-editable
+        if (fieldName === 'phone') {
+            return (
+                <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                    <p className="text-neutral-900">{value ?? '-'}</p>
+                </div>
             )
         }
-    }, [])
 
-    const refreshLead = useCallback(async () => {
-        if (!id) return
-        const { data } = await supabase
-            .from('leads')
-            .select('*')
-            .eq('id', id)
-            .single()
+        // Global edit mode - show input field
+        if (isEditing) {
+            if (fieldName === 'skype_id') {
+                const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
+                const digits = extractWhatsappDigits(currentValue)
 
-        if (data) {
-            setLead(data)
+                return (
+                    <div>
+                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                        <div className="flex rounded-lg shadow-sm">
+                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                                +91
+                            </span>
+                            <input
+                                type="tel"
+                                value={digits}
+                                onChange={(e) => {
+                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                    setFormData(prev => ({
+                                        ...prev,
+                                        [fieldName]: buildWhatsappValue(nextDigits)
+                                    }))
+                                }}
+                                maxLength={10}
+                                placeholder="9876543210"
+                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                            />
+                        </div>
+                        <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
+                    </div>
+                )
+            }
+            return (
+                <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                    <input
+                        type={type}
+                        value={formData[fieldName] as string || ''}
+                        onChange={(e) => setFormData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                    />
+                </div>
+            )
         }
-    }, [id])
 
+        // Individual edit mode - show input with save/cancel buttons in top right
+        if (editingFields.has(fieldName)) {
+            if (fieldName === 'skype_id') {
+                const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
+                const digits = extractWhatsappDigits(currentValue || '')
+
+                return (
+                    <div className="relative" data-field-edit-container={fieldName}>
+                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                        <div className="flex rounded-lg shadow-sm">
+                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                                +91
+                            </span>
+                            <input
+                                type="tel"
+                                value={digits}
+                                onChange={(e) => {
+                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                    setIndividualFieldValues(prev => ({
+                                        ...prev,
+                                        [fieldName]: buildWhatsappValue(nextDigits)
+                                    }))
+                                }}
+                                maxLength={10}
+                                placeholder="9876543210"
+                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                                autoFocus
+                                data-field-input={fieldName}
+                            />
+                        </div>
+                        <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
+                            <button
+                                onClick={() => handleIndividualFieldSave(fieldName)}
+                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                title="Save"
+                                data-field-save={fieldName}
+                            >
+                                <i className="fas fa-check text-sm"></i>
+                            </button>
+                            <button
+                                onClick={() => handleCancelIndividualEdit(fieldName)}
+                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                title="Cancel"
+                                data-field-cancel={fieldName}
+                            >
+                                <i className="fas fa-times text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                )
+            }
+            return (
+                <div className="relative" data-field-edit-container={fieldName}>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                    <input
+                        type={type}
+                        value={individualFieldValues[fieldName] || ''}
+                        onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                        autoFocus
+                        data-field-input={fieldName}
+                    />
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
+                        <button
+                            onClick={() => handleIndividualFieldSave(fieldName)}
+                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                            title="Save"
+                            data-field-save={fieldName}
+                        >
+                            <i className="fas fa-check text-sm"></i>
+                        </button>
+                        <button
+                            onClick={() => handleCancelIndividualEdit(fieldName)}
+                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                            title="Cancel"
+                            data-field-cancel={fieldName}
+                        >
+                            <i className="fas fa-times text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            )
+        }
+
+        // View mode - show value with edit icon
+        return (
+            <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                <div className="flex items-center gap-3 group">
+                    <p className="text-neutral-900 flex-1 min-w-0">{value ?? '-'}</p>
+                    {!isEditing && (
+                        <button
+                            onClick={() => handleStartIndividualEdit(fieldName)}
+                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 flex-shrink-0 cursor-pointer"
+                            title="Edit"
+                        >
+                            <i className="fas fa-edit text-sm"></i>
+                        </button>
+                    )}
+                </div>
+            </div>
+        )
+    }
+
+    // Helper function to get color classes for cards
+    const getColorClasses = (colorType: 'primary' | 'success' | 'info' | 'warning' | 'error') => {
+        const colorMap = {
+            primary: {
+                bg: 'bg-gradient-to-br from-primary/5 to-primary/10',
+                border: 'border-primary/20',
+                text: 'text-primary'
+            },
+            success: {
+                bg: 'bg-gradient-to-br from-success/5 to-success/10',
+                border: 'border-success/20',
+                text: 'text-success'
+            },
+            info: {
+                bg: 'bg-gradient-to-br from-info/5 to-info/10',
+                border: 'border-info/20',
+                text: 'text-info'
+            },
+            warning: {
+                bg: 'bg-gradient-to-br from-warning/5 to-warning/10',
+                border: 'border-warning/20',
+                text: 'text-warning'
+            },
+            error: {
+                bg: 'bg-gradient-to-br from-error/5 to-error/10',
+                border: 'border-error/20',
+                text: 'text-error'
+            }
+        }
+        return colorMap[colorType]
+    }
+
+    // Helper function to render editable card (for card view when not in global edit mode)
+    const renderEditableCard = (
+        label: string,
+        value: string | null | undefined,
+        fieldName: keyof LeadRow,
+        icon: string,
+        colorType: 'primary' | 'success' | 'info' | 'warning' | 'error',
+        type: 'text' | 'email' | 'tel' | 'date' = 'text'
+    ) => {
+        const colors = getColorClasses(colorType)
+
+        // Phone field is always non-editable
+        if (fieldName === 'phone') {
+            return (
+                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative overflow-hidden`}>
+                    <div className="flex items-center mb-2">
+                        <i className={`fas ${icon} ${colors.text} mr-2`}></i>
+                        <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
+                    </div>
+                    <div className="w-full min-w-0 overflow-hidden">
+                        <Tooltip
+                            content={value || ''}
+                            className="w-full min-w-0 block"
+                            maxLength={25}
+                        >
+                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                                {value ?? '-'}
+                            </p>
+                        </Tooltip>
+                    </div>
+                </div>
+            )
+        }
+
+        // Format display value for special cases
+        const getDisplayValue = () => {
+            if (!value) return '-'
+            if (fieldName === 'date_of_birth') {
+                try {
+                    return new Date(value).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    })
+                } catch {
+                    return value
+                }
+            }
+            if (fieldName === 'twitter' && !value.startsWith('@')) {
+                return `@${value}`
+            }
+            return value
+        }
+
+        const displayValue = getDisplayValue()
+
+        // If individually editing this field, show edit form instead of card
+        if (editingFields.has(fieldName)) {
+            // For date fields, convert to YYYY-MM-DD format for input
+            const inputValue = fieldName === 'date_of_birth' && individualFieldValues[fieldName]
+                ? individualFieldValues[fieldName]
+                : individualFieldValues[fieldName] || ''
+
+            return (
+                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`} data-field-edit-container={fieldName}>
+                    <div className="flex items-center mb-2">
+                        <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
+                        <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
+                    </div>
+                    <input
+                        type={type}
+                        value={inputValue}
+                        data-field-input={fieldName}
+                        onChange={(e) => {
+                            let val = e.target.value
+                            // For Twitter, remove @ prefix if user types it
+                            if (fieldName === 'twitter' && val.startsWith('@')) {
+                                val = val.substring(1)
+                            }
+                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                        }}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
+                        autoFocus
+                    />
+                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
+                        <button
+                            onClick={() => handleIndividualFieldSave(fieldName)}
+                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                            title="Save"
+                            data-field-save={fieldName}
+                        >
+                            <i className="fas fa-check text-sm"></i>
+                        </button>
+                        <button
+                            onClick={() => handleCancelIndividualEdit(fieldName)}
+                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                            title="Cancel"
+                            data-field-cancel={fieldName}
+                        >
+                            <i className="fas fa-times text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            )
+        }
+
+        // Normal card view with edit icon on hover
+        return (
+            <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative overflow-hidden`}>
+                <div className="flex items-center mb-2">
+                    <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
+                    <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
+                </div>
+                <div className="w-full min-w-0 overflow-hidden">
+                    <Tooltip
+                        content={value || ''}
+                        className="w-full min-w-0 block"
+                        maxLength={25}
+                    >
+                        <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                            {displayValue}
+                        </p>
+                    </Tooltip>
+                </div>
+                {!isEditing && (
+                    <button
+                        onClick={() => handleStartIndividualEdit(fieldName)}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
+                        title="Edit"
+                    >
+                        <i className="fas fa-edit text-sm"></i>
+                    </button>
+                )}
+            </div>
+        )
+    }
     if (loading) {
         return (
             <div className="mx-auto w-full max-w-7xl">

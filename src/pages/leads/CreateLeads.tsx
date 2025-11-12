@@ -1,11 +1,13 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, type NavigateOptions, type To } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
+import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 
 type LeadFormState = {
   id: string;
@@ -306,7 +308,6 @@ const defaultState: LeadFormState = {
  */
 const LeadForm: React.FC = () => {
   const navigate = useNavigate();
-  const navigateRef = useRef(navigate);
   const [form, setForm] = useState<LeadFormState>(defaultState);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -317,6 +318,7 @@ const LeadForm: React.FC = () => {
   const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [checkingPhoneDuplicate, setCheckingPhoneDuplicate] = useState(false);
   const [checkingEmailDuplicate, setCheckingEmailDuplicate] = useState(false);
+  const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
 
   const leadSourceOptions = useMemo(
     () => [
@@ -370,100 +372,19 @@ const LeadForm: React.FC = () => {
     []
   );
 
-  const attemptNavigation = useCallback(
-    async (targetPath: string) => {
-      if (!isBlockingActive) {
-        setIsBlockingActive(false);
-        navigateRef.current(targetPath);
-        return;
-      }
-
-      try {
-        const result = await Swal.fire({
-          title: 'Leave This Page?',
-          text: 'Please save the lead or cancel before leaving this page.',
-          icon: 'warning',
-          showCancelButton: true,
-          showDenyButton: true,
-          confirmButtonText: 'Save Lead',
-          denyButtonText: 'Discard Changes',
-          cancelButtonText: 'Cancel',
-          confirmButtonColor: '#6366f1',
-          denyButtonColor: '#ef4444',
-          allowOutsideClick: false,
-          allowEscapeKey: false,
-          didOpen: () => {
-            const container = document.querySelector('.swal2-container') as HTMLElement;
-            if (container) {
-              container.style.zIndex = '10000';
-            }
-          }
-        });
-
-        if (result.isConfirmed) {
-          const formElement = document.getElementById('lead-form') as HTMLFormElement | null;
-          if (formElement) {
-            const submitButton = formElement.querySelector('button[type="submit"]') as HTMLButtonElement | null;
-            if (submitButton) {
-              submitButton.click();
-            } else {
-              formElement.requestSubmit();
-            }
-          }
-        } else if (result.isDenied) {
-          setForm(defaultState);
-          setErrors({});
-          setPhoneDuplicate(null);
-          setEmailDuplicate(null);
-          setFormSubmitted(false);
-          setIsBlockingActive(false);
-          setTimeout(() => {
-            navigateRef.current(targetPath);
-          }, 100);
-        }
-      } catch (error) {
-        console.error('Error handling navigation confirmation:', error);
+  const releaseAndNavigate = useCallback(
+    (target: To | number, options?: NavigateOptions) => {
+      setIsBlockingActive(false);
+      if (typeof target === 'number') {
+        navigate(target);
+      } else {
+        navigate(target, options);
       }
     },
-    [
-      isBlockingActive,
-      setForm,
-      setErrors,
-      setPhoneDuplicate,
-      setEmailDuplicate,
-      setFormSubmitted,
-      setIsBlockingActive,
-      defaultState
-    ]
+    [navigate]
   );
 
-  // Update navigate ref when navigate changes
-  useEffect(() => {
-    navigateRef.current = navigate;
-  }, [navigate]);
-
-  useEffect(() => {
-    const message = 'Please save or cancel the lead before navigating away.';
-    const detail = isBlockingActive
-      ? { disabled: true, message }
-      : { disabled: false };
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    );
-  }, [isBlockingActive]);
-
-  useEffect(() => {
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      );
-    };
-  }, []);
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the lead before navigating away.');
 
   /**
    * Handle browser navigation (refresh, close tab, etc.)
@@ -485,51 +406,6 @@ const LeadForm: React.FC = () => {
   /**
    * Intercept navigation clicks (React Router NavLink and regular links)
    */
-  useEffect(() => {
-    if (!isBlockingActive) return;
-
-    const handleLinkClick = (e: MouseEvent) => {
-      // Find the closest anchor tag (React Router NavLink renders as <a>)
-      const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
-      
-      if (!link) return;
-      
-      // Get the href
-      const href = link.getAttribute('href');
-      if (!href) return;
-      
-      // Skip non-navigation links
-      if (href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('http://') || href.startsWith('https://')) {
-        // Allow external links to work normally
-        if (href.startsWith('http://') || href.startsWith('https://')) {
-          return;
-        }
-        return;
-      }
-      
-      // Don't intercept if it's the current page
-      const currentPath = window.location.pathname;
-      if (currentPath === href || href === window.location.pathname + window.location.search) {
-        return;
-      }
-      
-      // Prevent default navigation
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      
-      void attemptNavigation(href);
-    };
-
-    // Add event listener to document to catch all link clicks
-    // Use capture phase to intercept before React Router handles it
-    document.addEventListener('click', handleLinkClick, true);
-    
-    return () => {
-      document.removeEventListener('click', handleLinkClick, true);
-    };
-  }, [isBlockingActive, attemptNavigation]);
-
   /**
    * Auto-generate full name from first name and last name
    */
@@ -828,6 +704,29 @@ const LeadForm: React.FC = () => {
     setIsBlockingActive(false);
   };
 
+  useUnsavedChangesPrompt({
+    active: isBlockingActive,
+    message: 'Please save or cancel the lead before navigating away.',
+    confirmText: 'Save Lead',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      pendingNavigationRef.current = { to, options };
+      const formElement = document.getElementById('lead-form') as HTMLFormElement | null;
+      if (formElement) {
+        formElement.requestSubmit();
+      }
+      return false;
+    },
+    onDeny: async (to, options) => {
+      handleFormReset();
+      pendingNavigationRef.current = null;
+      releaseAndNavigate(to, options);
+      return false;
+    }
+  });
+
   /**
    * Handles form submission with proper error handling and early returns
    * @param e - Form submission event
@@ -998,8 +897,13 @@ const LeadForm: React.FC = () => {
         showConfirmButton: false
       });
 
-      // Redirect to leads page after success message
-      navigate('/leads?status=all');
+      const pendingNavigation = pendingNavigationRef.current;
+      if (pendingNavigation) {
+        pendingNavigationRef.current = null;
+        releaseAndNavigate(pendingNavigation.to, pendingNavigation.options);
+      } else {
+        releaseAndNavigate('/leads?status=all');
+      }
 
       // Send notification and create timeline event asynchronously in background (non-blocking)
       if (insertedLead && me) {
