@@ -1324,6 +1324,7 @@ export default function Leads() {
             <div className="mb-8">
               <LeadSourceStats
                 organizationId={profile?.organization_id || undefined}
+              agentId={viewMode === 'agent' ? selectedAgent?.id : undefined}
                 userRole={profile?.role}
                 onCardClick={handleCardClick}
                 activeFilter={leadSourceFilter === 'all' ? undefined : leadSourceFilter}

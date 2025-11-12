@@ -1185,12 +1185,12 @@ export default function MyOrganization() {
               <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                 <div className="p-6">
                   {/* Header */}
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center space-x-3 min-w-0">
-                      <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center space-x-3 min-w-0 flex-1">
+                        <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
                         <i className="fas fa-user-tie text-primary text-lg"></i>
                       </div>
-                      <div className="min-w-0">
+                        <div className="flex-1 min-w-0">
                         <h3 className="font-semibold text-neutral-800 truncate" title={manager.name}>{manager.name}</h3>
                         <p className="text-sm text-neutral-500 truncate" title={manager.email}>{manager.email}</p>
                       </div>
