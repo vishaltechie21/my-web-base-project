@@ -1,0 +1,29 @@
+name: Build and Deploy React Vite App
+
+on:
+  push:
+    branches:
+      - maxpine-groups  # Triggers on pushes to your main branch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build and Push Dist
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4  # Updated to latest
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build the Vite app
+        run: npm run build  # Outputs to ./dist
+
+      - name: Push built assets to build branch
+        uses: s0/git-publish-subdir-action@v1.1  # Reliable action for subdir push
+        env:
+          REPO: self  # Same repo
+          BRANCH: build  # Target branch for Hostinger
+          FOLDER: dist  # Vite's output folder
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Auto-provided
+          MESSAGE: "Build: (${{ github.sha }}) ${{ github.event.head_commit.message }}"
