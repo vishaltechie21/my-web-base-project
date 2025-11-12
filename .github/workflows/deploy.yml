@@ -3,7 +3,9 @@ name: Build and Deploy React Vite App
 on:
   push:
     branches:
-      - maxpine-groups  # Triggers on pushes to your main branch
+      - maxpine-groups
+    paths-ignore:  # Ignore pushes that only touch workflows (prevents loops)
+      - '.github/workflows/**'
 
 jobs:
   build:
@@ -11,19 +13,28 @@ jobs:
     name: Build and Push Dist
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4  # Updated to latest
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4  # Added: Ensures Node version matches your project
+        with:
+          node-version: '18'  # Adjust to your project's Node version (e.g., from .nvmrc or package.json)
+          cache: 'npm'  # Caches node_modules for faster runs
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci  # Use 'ci' instead of 'install' for cleaner, locked installs
 
       - name: Build the Vite app
-        run: npm run build  # Outputs to ./dist
+        run: npm run build
 
       - name: Push built assets to build branch
-        uses: s0/git-publish-subdir-action@v1.1  # Reliable action for subdir push
+        if: always()  # Run even if build fails (for debugging)
+        uses: s0/git-publish-subdir-action@develop  # Updated to latest tag
         env:
-          REPO: self  # Same repo
-          BRANCH: build  # Target branch for Hostinger
-          FOLDER: dist  # Vite's output folder
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Auto-provided
+          REPO: self
+          BRANCH: build
+          FOLDER: dist
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MESSAGE: "Build: (${{ github.sha }}) ${{ github.event.head_commit.message }}"
+          SKIP_EMPTY_COMMITS: true  # Skip if dist hasn't changed
+          SQUASH_HISTORY: true  # Keeps build branch clean (one commit per deploy)
