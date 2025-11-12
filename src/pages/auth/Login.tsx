@@ -87,7 +87,7 @@ export default function Login() {
             
             <div className="mt-4 flex items-center space-x-2">
               <div className="w-12 h-1 bg-primary rounded-full"></div>
-              <div className="text-sm text-primary font-medium">Try smart sign-in testing</div>
+              <div className="text-sm text-primary font-medium">Try smart sign-in</div>
             </div>
           </div>
 
