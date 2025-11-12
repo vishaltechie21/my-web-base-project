@@ -20,7 +20,13 @@ export class LeadSourceStatsService {
    * Fetch mixed lead source statistics with counts and percentages
    * Website data comes from ad_platform column, others from lead_source column
    */
-  static async getLeadSourceStats(organizationId?: string): Promise<LeadSourceStatsResponse> {
+  static async getLeadSourceStats({
+    organizationId,
+    agentId
+  }: {
+    organizationId?: string
+    agentId?: string
+  }): Promise<LeadSourceStatsResponse> {
     try {
       let query = supabase
         .from('leads')
@@ -30,6 +36,10 @@ export class LeadSourceStatsService {
       // Filter by organization if provided
       if (organizationId) {
         query = query.eq('organization_id', organizationId)
+      }
+
+      if (agentId) {
+        query = query.eq('assigned_to', agentId)
       }
 
       const { data, error } = await query
