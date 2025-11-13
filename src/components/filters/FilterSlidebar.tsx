@@ -1043,16 +1043,25 @@ export default function ZohoStyleFilterPanel({
     if (!onClose || isCollapsed) return
 
     const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Node
+      const target = event.target as HTMLElement
+      
+      // Check if click is on the filter toggle button or its children
+      let element = target
+      while (element) {
+        if (element.dataset?.filterToggle === 'true') {
+          return // Don't close if clicking the filter toggle button
+        }
+        element = element.parentElement as HTMLElement
+      }
       
       // Check if click is inside the sidebar component
-      if (sidebarRef.current && sidebarRef.current.contains(target)) {
+      if (sidebarRef.current && sidebarRef.current.contains(target as Node)) {
         return
       }
       
       // Check if click is inside the wrapper div (parent of sidebar)
       // The wrapper div is a sibling of the main content, so we need to check parent elements
-      let element = target as HTMLElement | null
+      element = target
       while (element) {
         // Check if this element is the wrapper div (has the width classes that indicate it's the filter sidebar wrapper)
         if (element.classList.contains('w-80') || element.classList.contains('w-20')) {
@@ -1061,7 +1070,7 @@ export default function ZohoStyleFilterPanel({
             return
           }
         }
-        element = element.parentElement
+        element = element.parentElement as HTMLElement
       }
       
       // Click is outside both the sidebar and its wrapper, so close it
