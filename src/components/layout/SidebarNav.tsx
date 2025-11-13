@@ -210,7 +210,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   }
 
   return (
-    <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col">
+    <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
       {/* Dashboard - Always visible */}
       <div>
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
