@@ -225,14 +225,13 @@ export default function ProjectDetail() {
       {/* Plot Map Grid Container - n rows × 10 columns layout */}
       <div
         ref={gridContainerRef}
-        className="w-full bg-neutral-50 p-3 rounded-lg border border-neutral-300"
+        className="w-full"
         style={{
           display: 'grid',
-          gridTemplateColumns: `repeat(${gridCols}, 50px)`,
+          gridTemplateColumns: `repeat(${gridCols}, 1fr)`,
           gap: '0',
           maxHeight: 'calc(100vh - 300px)',
-          maxWidth: '100%',
-          margin: '0 auto',
+          width: '100%',
           overflow: isLargeGrid ? 'auto' : 'hidden',
           position: 'relative',
           borderCollapse: 'separate',
@@ -365,19 +364,17 @@ const PlotBox = memo(function PlotBox({
         style={{
           width: '100%',
           height: '100%',
-          maxWidth: '50px',
-          maxHeight: '50px',
+          minHeight: '50px',
+          aspectRatio: '1',
           boxSizing: 'border-box',
           margin: 0,
           padding: 0,
-          border: 'none',
-          outline: '0.5px solid',
-          outlineColor: isEmpty 
-            ? 'rgb(82, 82, 82)' 
+          border: '0.5px solid',
+          borderColor: isEmpty 
+            ? 'rgb(209, 213, 219)' 
             : statusColors 
               ? 'rgb(31, 41, 55)' 
-              : 'rgb(82, 82, 82)',
-          outlineOffset: '-0.5px'
+              : 'rgb(209, 213, 219)',
         }}
         title={!isEditable ? 'This plot is sold and cannot be edited' : undefined}
       >
