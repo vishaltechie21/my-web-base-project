@@ -82,7 +82,7 @@ export default function Login() {
               <span className="text-2xl font-bold text-neutral-900 leading-none"> MaxPine CRM</span>
             </div>
             
-            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to MaxPine CRM</h1>
+            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in </h1>
             <p className="text-neutral-600 text-lg">to access MaxPine CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
