@@ -113,6 +113,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [integrationsOpen, setIntegrationsOpen] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
+  const [inventoryOpen, setInventoryOpen] = useState(false)
   const [orgOpen, setOrgOpen] = useState(false)
 
   const defaultGuardMessage = 'Please save or cancel your changes before navigating away.'
@@ -174,6 +175,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const hasIntegrationsFeature = hasFeature('integrations')
   const hasAssignmentRulesFeature = hasFeature('assignment_rules')
   const hasTeamManagementFeature = hasFeature('team_management')
+  const hasInventoryManagementFeature = hasFeature('inventory_management')
 
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {
@@ -193,7 +195,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     onNavigate?.()
   }
 
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'rules' | 'team' | 'org'
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'rules' | 'team' | 'inventory' | 'org'
 
   const toggleSection = (section: SectionKey) => {
     setLeadsOpen((prev) => (section === 'leads' ? !prev : false))
@@ -203,6 +205,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setIntegrationsOpen((prev) => (section === 'integrations' ? !prev : false))
     setRulesOpen((prev) => (section === 'rules' ? !prev : false))
     setTeamOpen((prev) => (section === 'team' ? !prev : false))
+    setInventoryOpen((prev) => (section === 'inventory' ? !prev : false))
     setOrgOpen((prev) => (section === 'org' ? !prev : false))
   }
 
@@ -370,6 +373,26 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               {showManagerOrgSection && (
                 <NavItem to="/manager/my-team" icon={<i className="fas fa-users" aria-hidden></i>} label="My Team" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Inventory Management Section - Not shown to Administrators */}
+      {hasInventoryManagementFeature && profile?.role !== 'administrator' && (
+        <div>
+          <SectionHeader
+            title="Inventory Management"
+            icon={<i className="fas fa-warehouse"></i>}
+            isOpen={inventoryOpen}
+            onClick={() => toggleSection('inventory')}
+            collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
+          />
+          {!collapsed && inventoryOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/projects" icon={<i className="fas fa-warehouse" aria-hidden></i>} label="Projects" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
         </div>

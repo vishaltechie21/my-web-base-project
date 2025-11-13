@@ -45,6 +45,10 @@ import Activities from './pages/activities/Activities'
 import PrivacyPolicy from './pages/auth/PrivacyPolicy'
 import TermsOfService from './pages/auth/TermsOfService'
 import Support from './pages/auth/Support'
+import Projects from './pages/projects/Projects'
+import CreateProject from './pages/projects/CreateProject'
+import EditProject from './pages/projects/EditProject'
+import ProjectDetail from './pages/projects/ProjectDetail'
 
 export default function App() {
   return (
@@ -301,6 +305,34 @@ export default function App() {
                       <RoleGuard allowedRoles={['manager']}>
                         <FeatureGuard feature="team_management">
                           <MyTeam />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/projects" element={
+                      <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                        <FeatureGuard feature="inventory_management">
+                          <Projects />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/projects/new" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="inventory_management">
+                          <CreateProject />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/projects/:id" element={
+                      <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                        <FeatureGuard feature="inventory_management">
+                          <ProjectDetail />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/projects/:id/edit" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="inventory_management">
+                          <EditProject />
                         </FeatureGuard>
                       </RoleGuard>
                     } />

@@ -10,7 +10,8 @@ export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
   integrations: 'Connect with ad platforms and external services',
   analytics: 'View reports and performance analytics',
   team_management: 'Manage managers and agents in your team',
-  assignment_rules: 'Configure automated lead assignment rules'
+  assignment_rules: 'Configure automated lead assignment rules',
+  inventory_management: 'Manage real estate projects and plot inventory'
 }
 
 // Feature icons for UI
@@ -22,7 +23,8 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   integrations: 'fas fa-plug',
   analytics: 'fas fa-chart-line',
   team_management: 'fas fa-users-cog',
-  assignment_rules: 'fas fa-sitemap'
+  assignment_rules: 'fas fa-sitemap',
+  inventory_management: 'fas fa-warehouse'
 }
 
 // Cache for organization features to avoid repeated DB calls
@@ -163,7 +165,8 @@ export function getAvailableFeatures(): CRMFeature[] {
     'integrations',
     'analytics',
     'team_management',
-    'assignment_rules'
+    'assignment_rules',
+    'inventory_management'
   ]
 }
 
