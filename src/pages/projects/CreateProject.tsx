@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { ProjectService } from '../../services/projectService'
 import type { CreateProjectData } from '../../types/project'
 import Swal from 'sweetalert2'
@@ -16,6 +17,8 @@ export default function CreateProject() {
   })
   const [errors, setErrors] = useState<Partial<Record<keyof CreateProjectData, string>>>({})
   const [submitting, setSubmitting] = useState(false)
+  const [formSubmitted, setFormSubmitted] = useState(false)
+  const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
 
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
@@ -28,6 +31,10 @@ export default function CreateProject() {
     // Clear error when user starts typing
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }))
+    }
+    // Reset formSubmitted flag when user makes changes
+    if (formSubmitted) {
+      setFormSubmitted(false)
     }
   }
 
@@ -80,6 +87,8 @@ export default function CreateProject() {
         profile
       )
 
+      setFormSubmitted(true)
+
       void Swal.fire({
         title: 'Success',
         text: 'Project created successfully',
@@ -87,7 +96,14 @@ export default function CreateProject() {
         confirmButtonText: 'OK'
       })
 
-      navigate(`/projects/${project.id}`)
+      // Handle pending navigation if any
+      if (pendingNavigationRef.current) {
+        const { to } = pendingNavigationRef.current
+        pendingNavigationRef.current = null
+        navigate(to)
+      } else {
+        navigate(`/projects/${project.id}`)
+      }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create project'
       void Swal.fire({
@@ -100,6 +116,47 @@ export default function CreateProject() {
       setSubmitting(false)
     }
   }
+
+  // Check if form has unsaved changes
+  const hasUnsavedChanges = () => {
+    return formData.name.trim() !== '' ||
+           formData.description?.trim() !== '' ||
+           formData.address.trim() !== '' ||
+           (formData.number_of_plots > 0)
+  }
+
+  // Track if form is active (has changes and not submitted)
+  const isBlockingActive = hasUnsavedChanges() && !formSubmitted
+
+  useUnsavedChangesPrompt({
+    active: isBlockingActive,
+    message: 'You have unsaved changes. Do you want to save or discard them before leaving?',
+    confirmText: 'Save Project',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      pendingNavigationRef.current = { to: typeof to === 'string' ? to : '/projects', options }
+      const formElement = document.getElementById('project-form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
+      }
+      return false
+    },
+    onDeny: async (to, options) => {
+      setFormData({
+        name: '',
+        description: '',
+        address: '',
+        number_of_plots: 0
+      })
+      setErrors({})
+      setFormSubmitted(false)
+      pendingNavigationRef.current = null
+      navigate(typeof to === 'string' ? to : '/projects', options)
+      return false
+    }
+  })
 
   const handleBack = () => {
     navigate('/projects')

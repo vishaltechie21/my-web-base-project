@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/project'
@@ -74,31 +75,6 @@ export default function PlotDetailsModal({
     setErrors({})
   }, [plot, isOpen])
 
-  // Handle escape key
-  useEffect(() => {
-    if (!isOpen) return
-
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleClose()
-      }
-    }
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
-  }, [isOpen])
-
-  // Prevent body scroll when modal is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = 'unset'
-    }
-    return () => {
-      document.body.style.overflow = 'unset'
-    }
-  }, [isOpen])
-
   const updateField = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     // Clear error when user starts typing
@@ -134,7 +110,7 @@ export default function PlotDetailsModal({
     return Object.keys(newErrors).length === 0
   }
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (submitting) {
       void Swal.fire({
         title: 'Please wait',
@@ -166,22 +142,65 @@ export default function PlotDetailsModal({
     }
 
     void Swal.fire({
-      title: 'Discard changes?',
-      text: 'Entered details will be lost if you close without saving.',
+      title: 'Unsaved Changes',
+      text: 'You have unsaved changes. Do you want to save or discard them before leaving?',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: 'var(--color-error)',
-      cancelButtonColor: 'var(--color-primary)',
-      confirmButtonText: 'Discard',
-      cancelButtonText: 'Continue Editing',
+      showDenyButton: true,
+      confirmButtonText: 'Save Changes',
+      denyButtonText: 'Discard Changes',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#6366f1',
+      denyButtonColor: '#ef4444',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
       reverseButtons: true,
-      focusCancel: true
-    }).then((result) => {
+      focusCancel: true,
+      didOpen: () => {
+        const container = document.querySelector('.swal2-container') as HTMLElement | null
+        if (container) {
+          container.style.zIndex = '10000'
+        }
+      }
+    }).then(async (result) => {
       if (result.isConfirmed) {
+        // Save changes
+        const formElement = document.querySelector('form') as HTMLFormElement | null
+        if (formElement) {
+          formElement.requestSubmit()
+        }
+      } else if (result.isDenied) {
+        // Discard changes
         onClose()
       }
+      // If cancelled, do nothing - stay in modal
     })
-  }
+  }, [submitting, plot, formData, onClose])
+
+  // Handle escape key
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleClose()
+      }
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [isOpen, handleClose])
+
+  // Prevent body scroll when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = 'unset'
+    }
+    return () => {
+      document.body.style.overflow = 'unset'
+    }
+  }, [isOpen])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -296,8 +315,8 @@ export default function PlotDetailsModal({
 
   const isSold = formData.status === 'sold'
 
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+  const modalContent = (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity cursor-pointer"
@@ -310,28 +329,30 @@ export default function PlotDetailsModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-background-secondary rounded-lg shadow-2xl w-full max-w-md mx-4 max-h-[90vh] overflow-hidden transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
-          <div>
-            <h2 className="text-2xl font-semibold text-neutral-800">
-              {plot ? 'Edit Plot' : 'Add Plot'}
-            </h2>
-            <p className="text-sm text-neutral-500 mt-1">
-              Grid Position: Row {gridRow + 1}, Col {gridCol + 1}
-            </p>
+        <div className="bg-gradient-success px-6 py-4 text-white">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">
+                {plot ? 'Edit Plot' : 'Add Plot'}
+              </h2>
+              <p className="text-success-light text-sm mt-1">
+                Grid Position: Row {gridRow + 1}, Col {gridCol + 1}
+              </p>
+            </div>
+            <button
+              onClick={handleClose}
+              disabled={submitting}
+              className="text-white hover:text-neutral-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
           </div>
-          <button
-            onClick={handleClose}
-            disabled={submitting}
-            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="flex flex-col max-h-[calc(90vh-120px)]">
+        <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
           <div className="p-6 space-y-4 overflow-y-auto">
             {/* Plot Number */}
             <div>
@@ -345,7 +366,7 @@ export default function PlotDetailsModal({
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                   errors.plot_number
                     ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-primary'
+                    : 'border-neutral-300 focus:ring-success'
                 }`}
                 placeholder="e.g., Plot No. 1, A-101"
                 required
@@ -367,7 +388,7 @@ export default function PlotDetailsModal({
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                   errors.status
                     ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-primary'
+                    : 'border-neutral-300 focus:ring-success'
                 }`}
                 required
                 disabled={submitting}
@@ -396,7 +417,7 @@ export default function PlotDetailsModal({
                   className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                     errors.sold_to
                       ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-primary'
+                      : 'border-neutral-300 focus:ring-success'
                   }`}
                   placeholder="Buyer name"
                   required={isSold}
@@ -421,7 +442,7 @@ export default function PlotDetailsModal({
                   className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                     errors.sold_by
                       ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-primary'
+                      : 'border-neutral-300 focus:ring-success'
                   }`}
                   placeholder="Agent/Salesperson name"
                   required={isSold}
@@ -442,7 +463,7 @@ export default function PlotDetailsModal({
                 type="text"
                 value={formData.plot_size}
                 onChange={(e) => updateField('plot_size', e.target.value)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
                 placeholder="e.g., 1200 sq ft, 100 sq m"
                 disabled={submitting}
               />
@@ -464,7 +485,7 @@ export default function PlotDetailsModal({
                   className={`w-full pl-8 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                     errors.price
                       ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-primary'
+                      : 'border-neutral-300 focus:ring-success'
                   }`}
                   placeholder="0.00"
                   min="0"
@@ -487,43 +508,43 @@ export default function PlotDetailsModal({
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-between p-6 border-t border-neutral-200 bg-neutral-50">
+          <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
             <div>
               {plot && plot.status !== 'sold' && (
                 <button
                   type="button"
                   onClick={handleDelete}
                   disabled={submitting}
-                  className="px-4 py-2 text-error hover:bg-error-light rounded-md transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 text-error hover:text-error-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
                 >
                   <i className="fas fa-trash mr-2"></i>
                   Delete
                 </button>
               )}
             </div>
-            <div className="flex gap-3">
+            <div className="flex items-center space-x-3">
               <button
                 type="button"
                 onClick={handleClose}
                 disabled={submitting}
-                className="px-6 py-2 border border-neutral-300 text-neutral-700 hover:bg-neutral-100 rounded-md transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-600 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2 bg-primary text-white hover:bg-primary-dark rounded-md transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? (
                   <>
-                    <i className="fas fa-spinner fa-spin"></i>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
                     Saving...
                   </>
                 ) : (
                   <>
-                    <i className="fas fa-save"></i>
-                    Save
+                    <i className="fas fa-save mr-2"></i>
+                    {plot ? 'Update Plot' : 'Create Plot'}
                   </>
                 )}
               </button>
@@ -533,5 +554,8 @@ export default function PlotDetailsModal({
       </div>
     </div>
   )
+
+  // Render modal using portal to document body
+  return createPortal(modalContent, document.body)
 }
 

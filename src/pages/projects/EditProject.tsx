@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { ProjectService } from '../../services/projectService'
 import type { UpdateProjectData, Project } from '../../types/project'
 import Swal from 'sweetalert2'
@@ -19,6 +20,8 @@ export default function EditProject() {
   const [errors, setErrors] = useState<Partial<Record<keyof UpdateProjectData, string>>>({})
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [formSubmitted, setFormSubmitted] = useState(false)
+  const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
 
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
@@ -45,6 +48,7 @@ export default function EditProject() {
         address: projectData.address,
         number_of_plots: projectData.number_of_plots
       })
+      setFormSubmitted(false)
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch project'
       void Swal.fire({
@@ -64,6 +68,10 @@ export default function EditProject() {
     // Clear error when user starts typing
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }))
+    }
+    // Reset formSubmitted flag when user makes changes
+    if (formSubmitted) {
+      setFormSubmitted(false)
     }
   }
 
@@ -117,6 +125,8 @@ export default function EditProject() {
         profile
       )
 
+      setFormSubmitted(true)
+
       void Swal.fire({
         title: 'Success',
         text: 'Project updated successfully',
@@ -124,7 +134,14 @@ export default function EditProject() {
         confirmButtonText: 'OK'
       })
 
-      navigate(`/projects/${id}`)
+      // Handle pending navigation if any
+      if (pendingNavigationRef.current) {
+        const { to } = pendingNavigationRef.current
+        pendingNavigationRef.current = null
+        navigate(to)
+      } else {
+        navigate(`/projects/${id}`)
+      }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to update project'
       void Swal.fire({
@@ -137,6 +154,52 @@ export default function EditProject() {
       setSubmitting(false)
     }
   }
+
+  // Check if form has unsaved changes (compare with original project data)
+  const hasUnsavedChanges = () => {
+    if (!project) return false
+    return formData.name?.trim() !== project.name.trim() ||
+           formData.description?.trim() !== (project.description || '').trim() ||
+           formData.address?.trim() !== project.address.trim() ||
+           formData.number_of_plots !== project.number_of_plots
+  }
+
+  // Track if form is active (has changes and not submitted)
+  const isBlockingActive = hasUnsavedChanges() && !formSubmitted && project !== null
+
+  useUnsavedChangesPrompt({
+    active: isBlockingActive,
+    message: 'You have unsaved changes. Do you want to save or discard them before leaving?',
+    confirmText: 'Save Project',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      pendingNavigationRef.current = { to: typeof to === 'string' ? to : `/projects/${id}`, options }
+      const formElement = document.getElementById('project-form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
+      }
+      return false
+    },
+    onDeny: async (to, options) => {
+      // Reset form to original project data
+      if (project) {
+        setFormData({
+          name: project.name,
+          description: project.description || '',
+          address: project.address,
+          number_of_plots: project.number_of_plots
+        })
+      }
+      setErrors({})
+      setFormSubmitted(false)
+      pendingNavigationRef.current = null
+      const targetPath = typeof to === 'string' ? to : (id ? `/projects/${id}` : '/projects')
+      navigate(targetPath, options)
+      return false
+    }
+  })
 
   const handleBack = () => {
     if (id) {
