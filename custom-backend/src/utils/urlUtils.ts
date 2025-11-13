@@ -11,9 +11,9 @@
  * @returns Normalized URL string
  * 
  * Examples:
- * - "https://www.maxpinegroup.in/contact-us" → "maxpinegroup.in/contact-us"
- * - "www.maxpinegroup.in/contact-us/" → "maxpinegroup.in/contact-us"
- * - "maxpinegroup.in/contact-us?utm=source" → "maxpinegroup.in/contact-us"
+ * - "https://www.rushclickgroup.in/contact-us" → "rushclickgroup.in/contact-us"
+ * - "www.rushclickgroup.in/contact-us/" → "rushclickgroup.in/contact-us"
+ * - "rushclickgroup.in/contact-us?utm=source" → "rushclickgroup.in/contact-us"
  */
 export function normalizeUrl(url: string): string {
   if (!url) return '';
@@ -51,9 +51,9 @@ export function normalizeUrl(url: string): string {
  * @returns True if URLs match
  * 
  * Examples:
- * - "maxpinegroup.in/contact-us" matches "www.maxpinegroup.in/contact-us" → true
- * - "maxpinegroup.in" matches "www.maxpinegroup.in/contact-us" → true (domain match)
- * - "maxpinegroup.in" matches "othersite.com" → false
+ * - "rushclickgroup.in/contact-us" matches "www.rushclickgroup.in/contact-us" → true
+ * - "rushclickgroup.in" matches "www.rushclickgroup.in/contact-us" → true (domain match)
+ * - "rushclickgroup.in" matches "othersite.com" → false
  */
 export function urlsMatch(url1: string, url2: string): boolean {
   const normalized1 = normalizeUrl(url1);
@@ -79,7 +79,7 @@ export function urlsMatch(url1: string, url2: string): boolean {
  * @param url - The URL
  * @returns Domain name
  * 
- * Example: "https://www.maxpinegroup.in/contact-us" → "maxpinegroup.in"
+ * Example: "https://www.rushclickgroup.in/contact-us" → "rushclickgroup.in"
  */
 export function extractDomain(url: string): string {
   if (!url) return '';

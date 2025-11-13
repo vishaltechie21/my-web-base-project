@@ -34,10 +34,10 @@ export default function TermsOfService() {
             </h2>
           </div>
           <p className="text-neutral-600 leading-relaxed mb-4">
-            By accessing and using MaxPine CRM ("the Service"), you agree to be bound by these terms.
+            By accessing and using RushClick CRM ("the Service"), you agree to be bound by these terms.
             If you do not agree, you may not use the Service.
           </p>
-          <p className="text-neutral-600">This is a legally binding agreement between you and MaxPine Media Pvt. Ltd.</p>
+          <p className="text-neutral-600">This is a legally binding agreement between you and RushClick Media Pvt. Ltd.</p>
         </div>
 
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
@@ -127,8 +127,8 @@ export default function TermsOfService() {
             </h2>
           </div>
           <div className="bg-neutral-50 p-4 rounded-lg">
-            <p className="text-neutral-700 mb-2"><strong>Email:</strong> legal@maxpine.com</p>
-            <p className="text-neutral-700"><strong>Company:</strong> MaxPine Media Pvt. Ltd.</p>
+            <p className="text-neutral-700 mb-2"><strong>Email:</strong> legal@rushclick.com</p>
+            <p className="text-neutral-700"><strong>Company:</strong> RushClick Media Pvt. Ltd.</p>
           </div>
         </div>
       </div>
