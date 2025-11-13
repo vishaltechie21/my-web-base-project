@@ -297,7 +297,7 @@ export default function Login() {
                     <div className="w-3 h-3 bg-warning rounded-full"></div>
                     <div className="w-3 h-3 bg-success rounded-full"></div>
                   </div>
-                  <div className="text-xs text-neutral-400 font-medium">RushClick CRM</div>
+                  <div className="text-xs text-neutral-400 font-medium">RushClick CRM </div>
                 </div>
                 
                 {/* Mock Dashboard Content */}
