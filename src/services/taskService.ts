@@ -310,10 +310,70 @@ export class TaskService {
           throw new Error('Unable to determine task creation time. Please try again later.')
         }
 
-        const hoursSinceCreation = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60)
+        // Check if task has a due date/time
+        const hasDueDate = existingMetadata.due_date && existingMetadata.due_date.trim()
+        const hasDueTime = existingMetadata.due_time && existingMetadata.due_time.trim()
+        
+        let canClose = false
+        let errorMessage = ''
 
-        if (hoursSinceCreation < 12) {
-          throw new Error('Tasks can only be closed 12 hours after they are created.')
+        if (hasDueDate) {
+          // Task has a due date, check if due time has passed
+          try {
+            // Combine due_date and due_time (if provided) to create a due datetime
+            let dueDateTime: Date
+            
+            if (hasDueTime) {
+              // Parse due_time (format: HH:MM)
+              const [hours, minutes] = existingMetadata.due_time.split(':').map(Number)
+              dueDateTime = new Date(existingMetadata.due_date)
+              dueDateTime.setHours(hours, minutes, 0, 0)
+            } else {
+              // If no due_time, use end of day (23:59:59)
+              dueDateTime = new Date(existingMetadata.due_date)
+              dueDateTime.setHours(23, 59, 59, 999)
+            }
+
+            const now = new Date()
+            
+            // If due time has passed, allow closing
+            if (now >= dueDateTime) {
+              canClose = true
+            } else {
+              // Due time hasn't passed yet, check 12-hour rule
+              const hoursSinceCreation = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60)
+              if (hoursSinceCreation >= 12) {
+                canClose = true
+              } else {
+                const dueDateStr = dueDateTime.toLocaleString('en-US', { 
+                  dateStyle: 'short', 
+                  timeStyle: 'short' 
+                })
+                errorMessage = `Task cannot be closed yet. The due time (${dueDateStr}) has not passed, and the task must be at least 12 hours old.`
+              }
+            }
+          } catch (error) {
+            // If there's an error parsing due date/time, fall back to 12-hour rule
+            console.error('Error parsing due date/time:', error)
+            const hoursSinceCreation = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60)
+            if (hoursSinceCreation >= 12) {
+              canClose = true
+            } else {
+              errorMessage = 'Tasks can only be closed 12 hours after they are created.'
+            }
+          }
+        } else {
+          // No due date, apply 12-hour rule
+          const hoursSinceCreation = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60)
+          if (hoursSinceCreation >= 12) {
+            canClose = true
+          } else {
+            errorMessage = 'Tasks can only be closed 12 hours after they are created.'
+          }
+        }
+
+        if (!canClose) {
+          throw new Error(errorMessage || 'Task cannot be closed at this time.')
         }
 
         completionAgentId = currentUserId ?? currentTask.agent_id ?? undefined
