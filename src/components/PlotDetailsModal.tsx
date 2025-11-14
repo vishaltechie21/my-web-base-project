@@ -13,6 +13,7 @@ interface PlotDetailsModalProps {
   plot: Plot | null
   gridRow: number
   gridCol: number
+  blockId?: string
 }
 
 const PLOT_STATUSES: Array<{ value: PlotStatus; label: string }> = [
@@ -29,7 +30,8 @@ export default function PlotDetailsModal({
   projectId,
   plot,
   gridRow,
-  gridCol
+  gridCol,
+  blockId
 }: PlotDetailsModalProps) {
   const { data: profile } = useProfile()
   const [formData, setFormData] = useState<{
@@ -219,10 +221,10 @@ export default function PlotDetailsModal({
         const updateData: UpdatePlotData = {
           plot_number: formData.plot_number.trim(),
           status: formData.status,
-          sold_to: formData.status === 'sold' ? formData.sold_to.trim() : null,
-          sold_by: formData.status === 'sold' ? formData.sold_by.trim() : null,
-          plot_size: formData.plot_size.trim() || null,
-          price: priceValue
+          sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
+          sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
+          plot_size: formData.plot_size.trim() || undefined,
+          price: priceValue || undefined
         }
 
         await ProjectService.updatePlot(plot.id, updateData, profile)
@@ -239,10 +241,11 @@ export default function PlotDetailsModal({
           grid_row: gridRow,
           grid_col: gridCol,
           status: formData.status,
-          sold_to: formData.status === 'sold' ? formData.sold_to.trim() : null,
-          sold_by: formData.status === 'sold' ? formData.sold_by.trim() : null,
-          plot_size: formData.plot_size.trim() || null,
-          price: priceValue
+          block_id: blockId,
+          sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
+          sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
+          plot_size: formData.plot_size.trim() || undefined,
+          price: priceValue || undefined
         }
 
         await ProjectService.createPlot(projectId, createData, profile)

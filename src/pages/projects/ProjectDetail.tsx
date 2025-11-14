@@ -47,17 +47,46 @@ export default function ProjectDetail() {
   const [error, setError] = useState<string | null>(null)
   const [selectedPlot, setSelectedPlot] = useState<{ plot: Plot | null; gridRow: number; gridCol: number } | null>(null)
   const [showPlotModal, setShowPlotModal] = useState(false)
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
   const gridContainerRef = useRef<HTMLDivElement>(null)
 
-  // Optimization: Memoize plot positions map for faster lookups (must be before conditional returns)
+  // Get blocks and determine if project has blocks
+  const hasBlocks = project && project.blocks && project.blocks.length > 0
+  const selectedBlock = hasBlocks && selectedBlockId
+    ? project.blocks.find(b => b.id === selectedBlockId) || null
+    : null
+
+  // Set default selected block on project load
+  useEffect(() => {
+    if (hasBlocks && !selectedBlockId && project && project.blocks.length > 0) {
+      setSelectedBlockId(project.blocks[0].id)
+    } else if (!hasBlocks) {
+      setSelectedBlockId(null)
+    }
+  }, [hasBlocks, selectedBlockId, project])
+
+  // Collect plots for current context (block vs legacy)
+  const filteredPlots = useMemo(() => {
+    if (!project) return []
+    if (selectedBlockId) {
+      return project.plots.filter(plot => plot.block_id === selectedBlockId)
+    }
+    // Projects without blocks should show all plots
+    if (!hasBlocks) {
+      return project.plots
+    }
+    // Projects with blocks but no selection (should not happen) -> empty
+    return []
+  }, [project?.plots, selectedBlockId, hasBlocks])
+
+  // Optimization: Memoize plot positions map for faster lookups
   const plotsByPosition = useMemo(() => {
-    if (!project) return new Map<string, Plot>()
     const map = new Map<string, Plot>()
-    project.plots.forEach(plot => {
+    filteredPlots.forEach(plot => {
       map.set(`${plot.grid_row}-${plot.grid_col}`, plot)
     })
     return map
-  }, [project?.plots])
+  }, [filteredPlots])
 
   // Optimized getPlotAtPosition using memoized map
   const getPlotAtPositionOptimized = useMemo(() => {
@@ -97,10 +126,9 @@ export default function ProjectDetail() {
   const handlePlotClick = (gridRow: number, gridCol: number) => {
     if (!project) return
 
-    // Find plot at this grid position
-    const plot = project.plots.find(
-      p => p.grid_row === gridRow && p.grid_col === gridCol
-    ) || null
+    // Find plot at this grid position within filtered context
+    const plot =
+      filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
 
     // Only allow editing for Available, Hold, Strong Hold, and empty plots
     // Sold plots cannot be edited
@@ -116,12 +144,6 @@ export default function ProjectDetail() {
     setShowPlotModal(false)
     setSelectedPlot(null)
     fetchProject()
-  }
-
-  // Get plot at position (using optimized lookup)
-  const getPlotAtPosition = (gridRow: number, gridCol: number): Plot | null => {
-    if (!project) return null
-    return getPlotAtPositionOptimized(gridRow, gridCol)
   }
 
   const getPlotTooltipContent = (plot: Plot | null): string => {
@@ -146,6 +168,19 @@ export default function ProjectDetail() {
     if (!plot) return true
     return plot.status !== 'sold'
   }
+
+  const statusSummary = useMemo(() => {
+    const summary: Record<string, number> = {
+      available: 0,
+      hold: 0,
+      strong_hold: 0,
+      sold: 0
+    }
+    filteredPlots.forEach(plot => {
+      summary[plot.status] = (summary[plot.status] || 0) + 1
+    })
+    return summary
+  }, [filteredPlots])
 
   if (profileLoading || loading) {
     return (
@@ -192,12 +227,14 @@ export default function ProjectDetail() {
     )
   }
 
-  const gridRows = project?.number_of_plots || 0
-  const gridCols = 10 // Fixed 10 columns
+  // Calculate grid dimensions based on selected block or project defaults
+  const gridRows = selectedBlock
+    ? selectedBlock.grid_rows
+    : (project?.number_of_plots || 0)
+  const gridCols = selectedBlock
+    ? selectedBlock.grid_cols
+    : 10 // Fixed 10 columns for projects without blocks (backward compatibility)
   const totalBoxes = gridRows * gridCols
-
-  // For large grids, enable scrolling
-  const isLargeGrid = gridRows > 50
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -222,48 +259,110 @@ export default function ProjectDetail() {
         </div>
       </div>
 
-      {/* Plot Map Grid Container - n rows × 10 columns layout */}
-      <div
-        ref={gridContainerRef}
-        className="w-full"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${gridCols}, 1fr)`,
-          gap: '0',
-          maxHeight: 'calc(100vh - 300px)',
-          width: '100%',
-          overflow: isLargeGrid ? 'auto' : 'hidden',
-          position: 'relative',
-          borderCollapse: 'separate',
-          borderSpacing: 0
-        }}
-      >
-        {Array.from({ length: totalBoxes }, (_, index) => {
-          const gridRow = Math.floor(index / gridCols)
-          const gridCol = index % gridCols
-          const plot = getPlotAtPositionOptimized(gridRow, gridCol)
-          const isEmpty = !plot
-          const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
-          const isEditable = isPlotEditable(plot)
-          const isLastCol = gridCol === gridCols - 1
-          const isLastRow = gridRow === gridRows - 1
+      {/* Block Tabs - Only show if project has blocks */}
+      {hasBlocks && (
+        <div className="mb-6 bg-background-secondary rounded-lg shadow-lg border border-neutral-200">
+          <div className="px-6 pt-4">
+            <div className="flex border-b border-neutral-200 overflow-x-auto">
+              {project.blocks.map((block) => (
+                <button
+                  key={block.id}
+                  onClick={() => setSelectedBlockId(block.id)}
+                  className={`px-6 py-3 font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
+                    selectedBlockId === block.id
+                      ? 'border-b-2 border-primary text-primary'
+                      : 'text-neutral-500 hover:text-neutral-700 border-b-2 border-transparent'
+                  }`}
+                >
+                  <i className="fas fa-th-large"></i>
+                  {block.name}
+                  <span className="text-xs ml-1">({block.number_of_plots} plots)</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
-          return (
-            <PlotBox
-              key={`${gridRow}-${gridCol}`}
-              isEmpty={isEmpty}
-              plot={plot}
-              statusColors={statusColors}
-              isEditable={isEditable}
-              onClick={() => handlePlotClick(gridRow, gridCol)}
-              tooltipContent={getPlotTooltipContent(plot)}
-              isLastCol={isLastCol}
-              isLastRow={isLastRow}
-              gridRow={gridRow}
-              gridCol={gridCol}
-            />
-          )
-        })}
+      {/* Block Summary & Legend */}
+      <div className="mb-6 bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-sm text-neutral-500 mb-1">Current View</p>
+            <h2 className="text-2xl font-semibold text-neutral-900">
+              {selectedBlock ? selectedBlock.name : 'All Plots'}
+            </h2>
+            <p className="text-sm text-neutral-600 mt-1">
+              Grid {gridRows}×{gridCols} • {gridRows * gridCols} cells
+              {selectedBlock && (
+                <> • {selectedBlock.number_of_plots} plots configured</>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-4">
+            {Object.entries(PLOT_STATUS_COLORS).map(([status, colors]) => (
+              <div key={status} className="flex items-center gap-2">
+                <span className={`h-3 w-3 rounded-full ${colors.bg}`}></span>
+                <div>
+                  <p className="text-xs font-medium text-neutral-600">
+                    {STATUS_LABELS[status]} • {statusSummary[status] || 0}
+                  </p>
+                </div>
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full bg-neutral-200"></span>
+              <p className="text-xs font-medium text-neutral-600">
+                Empty • {gridRows * gridCols - filteredPlots.length}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Plot Map Grid Container - Dynamic layout based on block or project */}
+      <div className="bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-4">
+        <div
+          ref={gridContainerRef}
+          className="w-full overflow-auto"
+          style={{
+            maxHeight: 'calc(100vh - 400px)',
+            maxWidth: '100%'
+          }}
+        >
+          <div
+            className="inline-grid"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(${gridCols}, minmax(48px, 1fr))`,
+              gap: '2px',
+              minWidth: '100%'
+            }}
+          >
+          {Array.from({ length: totalBoxes }, (_, index) => {
+            const gridRow = Math.floor(index / gridCols)
+            const gridCol = index % gridCols
+            const plot = getPlotAtPositionOptimized(gridRow, gridCol)
+            const isEmpty = !plot
+            const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
+            const isEditable = isPlotEditable(plot)
+
+            return (
+              <PlotBox
+                key={`${gridRow}-${gridCol}`}
+                isEmpty={isEmpty}
+                plot={plot}
+                statusColors={statusColors}
+                isEditable={isEditable}
+                onClick={() => handlePlotClick(gridRow, gridCol)}
+                tooltipContent={getPlotTooltipContent(plot)}
+                gridRow={gridRow}
+                gridCol={gridCol}
+              />
+            )
+          })}
+          </div>
+        </div>
       </div>
 
       {/* Plot Details Modal */}
@@ -279,6 +378,7 @@ export default function ProjectDetail() {
           plot={selectedPlot.plot}
           gridRow={selectedPlot.gridRow}
           gridCol={selectedPlot.gridCol}
+          blockId={selectedBlockId || undefined}
         />
       )}
     </div>
@@ -293,8 +393,6 @@ const PlotBox = memo(function PlotBox({
   isEditable,
   onClick,
   tooltipContent,
-  isLastCol,
-  isLastRow,
   gridRow,
   gridCol
 }: {
@@ -304,8 +402,6 @@ const PlotBox = memo(function PlotBox({
   isEditable: boolean
   onClick: () => void
   tooltipContent: string
-  isLastCol: boolean
-  isLastRow: boolean
   gridRow: number
   gridCol: number
 }) {
@@ -350,49 +446,44 @@ const PlotBox = memo(function PlotBox({
           w-full
           h-full
           relative
+          rounded
+          border
           ${isEditable
-            ? 'cursor-pointer hover:scale-105 hover:z-10 hover:ring-2 hover:ring-primary/50'
+            ? 'cursor-pointer hover:scale-[1.02] hover:z-10 hover:ring-2 hover:ring-primary/40'
             : 'cursor-not-allowed opacity-75'
           }
           ${isEmpty
-            ? 'bg-white hover:bg-neutral-50'
+            ? 'bg-neutral-50 border-neutral-200 hover:bg-neutral-100'
             : statusColors
-              ? `${statusColors.bg} ${statusColors.text}`
-              : 'bg-white'
+              ? `${statusColors.bg} ${statusColors.text} ${statusColors.border}`
+              : 'bg-white border-neutral-200'
           }
         `}
-        style={{
-          width: '100%',
-          height: '100%',
-          minHeight: '50px',
-          aspectRatio: '1',
-          boxSizing: 'border-box',
-          margin: 0,
-          padding: 0,
-          border: '0.5px solid',
-          borderColor: isEmpty 
-            ? 'rgb(209, 213, 219)' 
-            : statusColors 
-              ? 'rgb(31, 41, 55)' 
-              : 'rgb(209, 213, 219)',
-        }}
         title={!isEditable ? 'This plot is sold and cannot be edited' : undefined}
+        style={{
+          minHeight: '48px'
+        }}
       >
         {isEmpty ? (
-          <i className="fas fa-plus text-neutral-500" style={{ fontSize: 'clamp(8px, 1.2vw, 14px)' }}></i>
+          <div className="flex flex-col items-center justify-center gap-0.5">
+            <i className="fas fa-plus text-neutral-400 text-xs"></i>
+            <span className="text-[10px] text-neutral-400 font-medium">
+              {gridRow + 1},{gridCol + 1}
+            </span>
+          </div>
         ) : (
-          <span 
-            className="font-bold select-none"
-            style={{ 
-              fontSize: 'clamp(7px, 1vw, 11px)',
-              lineHeight: '1',
-              textShadow: statusColors ? '0 1px 2px rgba(0,0,0,0.4)' : '0 1px 1px rgba(255,255,255,0.8)',
-              color: statusColors ? '#ffffff' : '#1f2937',
-              fontWeight: '700'
-            }}
-          >
-            {plot?.plot_number}
-          </span>
+          <div className="flex flex-col items-center justify-center">
+            <span 
+              className="font-bold select-none text-sm md:text-base leading-tight"
+            >
+              {plot?.plot_number}
+            </span>
+            {plot?.status && (
+              <span className="text-[9px] text-neutral-600 font-medium mt-0.5 opacity-75">
+                {STATUS_LABELS[plot.status]}
+              </span>
+            )}
+          </div>
         )}
       </div>
       {showTooltip && tooltipContent && typeof window !== 'undefined' && (
