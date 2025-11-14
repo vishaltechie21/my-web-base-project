@@ -15,6 +15,7 @@ export type CRMFeature =
   | 'analytics'          // Analytics & Reports Module
   | 'team_management'    // Team Management Module
   | 'assignment_rules'   // Assignment Rules Module
+  | 'inventory_management' // Inventory Management Module
 
 export interface CrmUserProfile {
   id: string

@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate, type NavigateOptions, type To } from 'react-router-dom'
 import { TaskService } from '../services/taskService'
 import { useProfile } from '../hooks/useProfile'
 import type { TaskWithDetails, TaskStatus, TaskPriority, TaskMetadata } from '../types/timeline'
 import Swal from 'sweetalert2'
+import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../hooks/useNavigationGuard'
 
 interface TaskDetailsModalProps {
   isOpen: boolean
@@ -34,6 +36,36 @@ export default function TaskDetailsModal({
   const guardMessage = 'Please save or cancel your changes before leaving the task.'
   const shouldGuardNavigation = Boolean(isOpen && isEditing && profile?.role === 'agent')
 
+  const navigationTargetTimeoutRef = useRef<number | null>(null)
+
+  const releaseAndNavigate = useCallback(
+    (target: To | number, options?: NavigateOptions) => {
+      if (!asPage) {
+        onClose()
+        if (navigationTargetTimeoutRef.current) {
+          window.clearTimeout(navigationTargetTimeoutRef.current)
+        }
+        navigationTargetTimeoutRef.current = window.setTimeout(() => {
+          if (typeof target === 'number') {
+            navigate(target)
+          } else {
+            navigate(target, options)
+          }
+        }, 80)
+        return
+      }
+
+      if (typeof target === 'number') {
+        navigate(target)
+      } else {
+        navigate(target, options)
+      }
+    },
+    [asPage, navigate, onClose]
+  )
+
+  const { attemptNavigation } = useNavigationGuard(guardMessage)
+
   // Check if user can edit (not organization)
   const canEditTask = profile?.role !== 'organization'
 
@@ -48,28 +80,6 @@ export default function TaskDetailsModal({
       setIsEditing(false)
     }
   }, [task])
-
-  useEffect(() => {
-    const detail = shouldGuardNavigation
-      ? { disabled: true, message: guardMessage }
-      : { disabled: false }
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    )
-  }, [shouldGuardNavigation, guardMessage])
-
-  useEffect(() => {
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      )
-    }
-  }, [])
 
   // Handle escape key (only for modal, not page)
   useEffect(() => {
@@ -96,6 +106,14 @@ export default function TaskDetailsModal({
     }
   }, [isOpen, isEditing, onClose, asPage])
 
+  useEffect(() => {
+    return () => {
+      if (navigationTargetTimeoutRef.current) {
+        window.clearTimeout(navigationTargetTimeoutRef.current)
+      }
+    }
+  }, [])
+
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({
       ...prev,
@@ -103,13 +121,14 @@ export default function TaskDetailsModal({
     }))
   }
 
-  const handleSave = async () => {
-    if (!task) return
+  const handleSave = useCallback(async (): Promise<boolean> => {
+    if (!task) {
+      return false
+    }
 
-    // Prevent organization users from updating tasks
     if (profile?.role === 'organization') {
       alert('Organization users do not have permission to update tasks')
-      return
+      return false
     }
 
     setIsSubmitting(true)
@@ -117,7 +136,6 @@ export default function TaskDetailsModal({
     try {
       const updates: Partial<TaskMetadata> = {}
 
-      // Check what has changed
       if (formData.task_status !== task.task_metadata.task_status) {
         updates.task_status = formData.task_status
       }
@@ -137,14 +155,7 @@ export default function TaskDetailsModal({
 
       onTaskUpdated()
       setIsEditing(false)
-
-      // If rendering as page, navigate back after save
-      if (asPage) {
-        // Small delay to ensure state updates are processed
-        setTimeout(() => {
-          onClose()
-        }, 100)
-      }
+      return true
     } catch (error) {
       console.error('Error updating task:', error)
       const errorMessage =
@@ -167,10 +178,11 @@ export default function TaskDetailsModal({
           }
         }
       })
+      return false
     } finally {
       setIsSubmitting(false)
     }
-  }
+  }, [task, profile?.role, formData.task_status, formData.task_priority, formData.description, onTaskUpdated, profile?.id])
 
   const handleCancelEdit = () => {
     if (task) {
@@ -182,6 +194,28 @@ export default function TaskDetailsModal({
     }
     setIsEditing(false)
   }
+
+  useUnsavedChangesPrompt({
+    active: shouldGuardNavigation,
+    message: guardMessage,
+    confirmText: 'Save Changes',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      const success = await handleSave()
+      if (!success) {
+        return false
+      }
+      releaseAndNavigate(to, options)
+      return false
+    },
+    onDeny: async (to, options) => {
+      handleCancelEdit()
+      releaseAndNavigate(to, options)
+      return false
+    }
+  })
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
@@ -274,13 +308,26 @@ export default function TaskDetailsModal({
       return
     }
 
-    if (!asPage) {
-      onClose()
-      setTimeout(() => navigate(`/leads/profile/${leadId}`), 80)
+    const target = `/leads/profile/${leadId}`
+    if (shouldGuardNavigation) {
+      void attemptNavigation(target)
       return
     }
 
-    navigate(`/leads/profile/${leadId}`)
+    releaseAndNavigate(target)
+  }
+
+  const handleBackClick = () => {
+    if (shouldGuardNavigation) {
+      void attemptNavigation(-1)
+      return
+    }
+
+    if (asPage) {
+      navigate(-1)
+    } else {
+      onClose()
+    }
   }
 
   const formatDate = (dateString: string) => {
@@ -384,7 +431,7 @@ export default function TaskDetailsModal({
           <div className="flex items-center justify-between p-6 border-b border-neutral-200 flex-shrink-0">
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <button
-                onClick={onClose}
+                onClick={handleBackClick}
                 className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
               >
                 <i className="fas fa-arrow-left text-xl"></i>
@@ -567,7 +614,7 @@ export default function TaskDetailsModal({
                 Cancel
               </button>
               <button
-                onClick={handleSave}
+                onClick={() => { void handleSave() }}
                 disabled={isSubmitting || !hasChanges}
                 className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
               >
@@ -589,7 +636,7 @@ export default function TaskDetailsModal({
               showBackButton ? (
                 <div className="flex justify-end">
                   <button
-                    onClick={onClose}
+                    onClick={handleBackClick}
                     className="px-3 py-1.5 text-sm bg-error text-white rounded-lg hover:bg-error-dark transition-colors cursor-pointer"
                   >
                     Back
@@ -789,7 +836,7 @@ export default function TaskDetailsModal({
                   Cancel
                 </button>
                 <button
-                  onClick={handleSave}
+                  onClick={() => { void handleSave() }}
                   disabled={isSubmitting || !hasChanges}
                   className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                 >
