@@ -309,13 +309,18 @@ export default function MyOrganization() {
     setShowLeadAssignmentModal(true)
     
     try {
-      console.log('Fetching leads for organization:', organization?.id)
+      if (!organization?.id) {
+        throw new Error('Organization context is missing')
+      }
+
+      console.log('Fetching leads for organization:', organization.id)
       
-      // Fetch available leads (try without organization_id filter first)
+      // Fetch available leads scoped to this organization
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
         .select('*')
         .is('assigned_to', null) // Only unassigned leads
+        .eq('organization_id', organization.id)
         .limit(20)
 
       console.log('Unassigned leads:', leadsData)
