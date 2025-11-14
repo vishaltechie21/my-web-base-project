@@ -529,12 +529,6 @@ export default function EditProject() {
                       const edits = blockEdits[block.id] || {}
                       const blockName = edits.name !== undefined ? edits.name : block.name
                       const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
-                      const totalBlockPlots = blocks.reduce((sum, b) => {
-                        const bEdits = blockEdits[b.id] || {}
-                        return sum + (bEdits.number_of_plots !== undefined ? bEdits.number_of_plots : b.number_of_plots)
-                      }, 0)
-                      const projectTotalPlots = formData.number_of_plots !== undefined ? formData.number_of_plots : (project?.number_of_plots || 0)
-                      const remainingPlots = projectTotalPlots - totalBlockPlots
 
                       return (
                         <div key={block.id} className="bg-white border border-neutral-200 rounded-lg p-4">
@@ -609,6 +603,15 @@ export default function EditProject() {
 
                     {/* Total Plots Summary */}
                     <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
+                      {(() => {
+                        const projectTotalPlots = formData.number_of_plots ?? project?.number_of_plots ?? 0
+                        const totalBlockPlots = blocks.reduce((sum, b) => {
+                          const bEdits = blockEdits[b.id] || {}
+                          return sum + (bEdits.number_of_plots ?? b.number_of_plots)
+                        }, 0)
+                        const remainingPlots = projectTotalPlots - totalBlockPlots
+
+                        return (
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-neutral-700">Total Plots Summary</p>
@@ -631,6 +634,8 @@ export default function EditProject() {
                           )}
                         </div>
                       </div>
+                        )
+                      })()}
                     </div>
                   </div>
                 </div>
