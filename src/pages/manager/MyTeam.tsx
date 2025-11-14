@@ -43,8 +43,6 @@ export default function MyTeam() {
               .from('leads')
               .select('assigned_to')
               .in('assigned_to', agentIds)
-              // Exclude deals from lead count (only count leads where is_deal is false or null)
-              .or('is_deal.is.null,is_deal.eq.false')
 
             if (!leadsError && leadsData) {
               // Count leads per agent

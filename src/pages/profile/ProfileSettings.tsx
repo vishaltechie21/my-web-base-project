@@ -11,6 +11,7 @@ export default function ProfileSettings() {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'preferences'>('profile')
+  const isAdministrator = profile?.role === 'administrator'
   
   // Profile form state
   const [formData, setFormData] = useState({
@@ -75,7 +76,7 @@ export default function ProfileSettings() {
 
   const handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!profile) return
+    if (!profile || !isAdministrator) return
 
     setSaving(true)
     try {
@@ -540,9 +541,16 @@ export default function ProfileSettings() {
                         id="email"
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-neutral-50 text-neutral-500"
-                        disabled
+                        className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                          isAdministrator ? 'bg-white text-neutral-900' : 'bg-neutral-50 text-neutral-500'
+                        }`}
+                        disabled={!isAdministrator}
                       />
+                      <p className="text-xs text-neutral-500 mt-1">
+                        {isAdministrator
+                          ? 'Updating this email changes the username you use to sign in.'
+                          : 'Contact your Administrator to request an email change.'}
+                      </p>
                     </div>
                   </div>
 
@@ -567,17 +575,42 @@ export default function ProfileSettings() {
                     <div className="text-sm text-neutral-500">
                       Member since {new Date(profile.created_at).toLocaleDateString()}
                     </div>
-                    {profile.role === 'organization' && (
-                      <button
-                        type="button"
-                        onClick={handleDownloadClick}
-                        disabled={downloading}
-                        className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
-                      >
-                        <i className="fas fa-download"></i>
-                        <span>Download Leads & Deals</span>
-                      </button>
-                    )}
+                    <div className="flex items-center space-x-3">
+                      {profile.role === 'organization' && (
+                        <button
+                          type="button"
+                          onClick={handleDownloadClick}
+                          disabled={downloading}
+                          className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+                        >
+                          <i className="fas fa-download"></i>
+                          <span>Download Leads & Deals</span>
+                        </button>
+                      )}
+                      {isAdministrator && (
+                        <button
+                          type="submit"
+                          disabled={saving}
+                          className={`px-6 py-2 rounded-lg transition-colors duration-200 flex items-center space-x-2 ${
+                            saving
+                              ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                              : 'bg-primary text-white hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2'
+                          }`}
+                        >
+                          {saving ? (
+                            <>
+                              <i className="fas fa-spinner fa-spin"></i>
+                              <span>Saving...</span>
+                            </>
+                          ) : (
+                            <>
+                              <i className="fas fa-envelope"></i>
+                              <span>Update Email</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </form>
               </div>

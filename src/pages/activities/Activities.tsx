@@ -734,7 +734,9 @@ export default function Activities() {
                   </div>
                   
                   <button
-                    onClick={() => {
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                       if (activeZohoFiltersCount > 0) {
                         setShowZohoFilters(true);
                       } else {

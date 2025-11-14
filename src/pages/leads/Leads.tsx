@@ -1148,7 +1148,9 @@ export default function Leads() {
 
                 {/* Filter Toggle Button */}
                 <button
-                  onClick={() => {
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                     if (activeZohoFiltersCount > 0) {
                       setShowZohoFilters(true);
                     } else {
@@ -1324,6 +1326,7 @@ export default function Leads() {
             <div className="mb-8">
               <LeadSourceStats
                 organizationId={profile?.organization_id || undefined}
+              agentId={viewMode === 'agent' ? selectedAgent?.id : undefined}
                 userRole={profile?.role}
                 onCardClick={handleCardClick}
                 activeFilter={leadSourceFilter === 'all' ? undefined : leadSourceFilter}

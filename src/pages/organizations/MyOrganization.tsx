@@ -10,8 +10,7 @@ import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
 import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
-
-
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -83,30 +82,13 @@ export default function MyOrganization() {
     showReassignManagerModal ||
     showReassignAgentLeadsModal
 
-  useEffect(() => {
-    const detail = hasModalOpen
-      ? { disabled: true, message: organizationGuardMessage }
-      : { disabled: false }
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    )
-  }, [
-    hasModalOpen,
-    organizationGuardMessage
-  ])
-
-  useEffect(() => {
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      )
-    }
-  }, [])
+  useUnsavedChangesPrompt({
+    active: hasModalOpen,
+    message: organizationGuardMessage,
+    icon: 'info',
+    cancelText: 'OK',
+    beforeUnload: true
+  })
 
   useEffect(() => {
     if (profile?.role === 'organization') {
@@ -327,13 +309,18 @@ export default function MyOrganization() {
     setShowLeadAssignmentModal(true)
     
     try {
-      console.log('Fetching leads for organization:', organization?.id)
+      if (!organization?.id) {
+        throw new Error('Organization context is missing')
+      }
+
+      console.log('Fetching leads for organization:', organization.id)
       
-      // Fetch available leads (try without organization_id filter first)
+      // Fetch available leads scoped to this organization
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
         .select('*')
         .is('assigned_to', null) // Only unassigned leads
+        .eq('organization_id', organization.id)
         .limit(20)
 
       console.log('Unassigned leads:', leadsData)
@@ -835,7 +822,11 @@ export default function MyOrganization() {
           .eq('status', 'active')
 
         if (error) throw error
-        setAvailableAgentsForReassign(agentsData || [])
+        // Filter out the agent being deleted to prevent reassigning leads to the same agent
+        const filteredAgents = (agentsData || []).filter(
+          agent => agent.id !== agentToDelete?.id
+        )
+        setAvailableAgentsForReassign(filteredAgents)
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -843,7 +834,7 @@ export default function MyOrganization() {
     }
 
     loadManagerAgents()
-  }, [selectedManagerForLeadReassign])
+  }, [selectedManagerForLeadReassign, agentToDelete])
 
   // Reassign agent leads to other agents
   const handleReassignAgentLeads = async () => {
@@ -1203,12 +1194,12 @@ export default function MyOrganization() {
               <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                 <div className="p-6">
                   {/* Header */}
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center space-x-3 min-w-0">
-                      <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center space-x-3 min-w-0 flex-1">
+                        <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
                         <i className="fas fa-user-tie text-primary text-lg"></i>
                       </div>
-                      <div className="min-w-0">
+                        <div className="flex-1 min-w-0">
                         <h3 className="font-semibold text-neutral-800 truncate" title={manager.name}>{manager.name}</h3>
                         <p className="text-sm text-neutral-500 truncate" title={manager.email}>{manager.email}</p>
                       </div>

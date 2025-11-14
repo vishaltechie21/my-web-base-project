@@ -3,6 +3,7 @@ import { LeadSourceStatsService, type LeadSourceStats } from '../services/leadSo
 
 interface LeadSourceStatsProps {
   organizationId?: string
+  agentId?: string
   className?: string
   userRole?: string
   onCardClick?: (source: string) => void
@@ -13,7 +14,14 @@ interface LeadSourceStatsProps {
  * Component to display mixed lead source statistics as stat cards
  * Website data comes from ad_platform, others from lead_source
  */
-export default function LeadSourceStats({ organizationId, className = '', userRole, onCardClick, activeFilter }: LeadSourceStatsProps) {
+export default function LeadSourceStats({
+  organizationId,
+  agentId,
+  className = '',
+  userRole,
+  onCardClick,
+  activeFilter
+}: LeadSourceStatsProps) {
   const [stats, setStats] = useState<LeadSourceStats[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -24,7 +32,10 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         setLoading(true)
         setError(null)
 
-        const response = await LeadSourceStatsService.getLeadSourceStats(organizationId)
+        const response = await LeadSourceStatsService.getLeadSourceStats({
+          organizationId,
+          agentId
+        })
         const categorizedStats = LeadSourceStatsService.categorizeLeadSources(response.stats)
 
         // Debug: Show categorization details in console
@@ -42,7 +53,7 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
     }
 
     fetchStats()
-  }, [organizationId])
+  }, [organizationId, agentId])
 
   const getSourceIcon = (source: string) => {
     switch (source.toLowerCase()) {
@@ -161,7 +172,7 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
               </div>
               <div className="text-right">
                 <div className="text-2xl font-bold text-neutral-800">{stat.count}</div>
-                <div className="text-sm text-neutral-500">leads</div>
+                <div className="text-sm text-neutral-500">Leads</div>
               </div>
             </div>
 
