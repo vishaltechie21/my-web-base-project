@@ -626,11 +626,23 @@ const LeadForm: React.FC = () => {
       newErrors.leadSource = 'Lead Source is required';
     }
 
-    // Mobile validation (phone field): require exactly 12 digits for +91 (country code + 10 digit number)
-    if (form.phone.trim()) {
-      const phoneDigits = form.phone.trim().replace(/\D/g, ''); // Remove non-digits
+    // Email format validation (if provided)
+    if (form.email.trim()) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(form.email.trim())) {
+        newErrors.email = 'Please enter a valid email address';
+      }
+    }
+
+    // Phone number is required
+    const phoneValue = form.phone.trim();
+    if (!phoneValue) {
+      newErrors.phone = 'Phone number is required';
+    } else {
+      // Mobile validation (phone field): require exactly 12 digits for +91 (country code + 10 digit number)
+      const phoneDigits = phoneValue.replace(/\D/g, ''); // Remove non-digits
       // If phone starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
-      if (form.phone.trim().startsWith('+91')) {
+      if (phoneValue.startsWith('+91')) {
         if (phoneDigits.length !== 12) {
           newErrors.phone = 'Mobile number must be exactly 10 digits after +91 (e.g., +919876543210)';
         }
@@ -654,20 +666,6 @@ const LeadForm: React.FC = () => {
       } else if (mobileDigits.length !== 10) {
         newErrors.mobile = 'Alternate number must be exactly 10 digits';
       }
-    }
-
-    // Require at least one of email or mobile (mobile/phone must have valid digits)
-    const phoneDigitsForValidation = form.phone.trim().replace(/\D/g, '');
-    const phoneDigitsAfterPrefix = phoneDigitsForValidation.length > 2 ? phoneDigitsForValidation.length - 2 : 0; // Subtract 91
-    const isValidPhone = form.phone.trim() && form.phone.trim().startsWith('+91') && phoneDigitsAfterPrefix >= 10 && phoneDigitsAfterPrefix <= 13;
-    
-    const mobileDigitsForValidation = form.mobile.trim().replace(/\D/g, '');
-    const mobileDigitsAfterPrefix = mobileDigitsForValidation.length > 2 ? mobileDigitsForValidation.length - 2 : 0; // Subtract 91
-    const isValidMobile = form.mobile.trim() && form.mobile.trim().startsWith('+91') && mobileDigitsAfterPrefix === 10;
-    
-    if (!form.email.trim() && !isValidPhone && !isValidMobile) {
-      newErrors.email = 'Provide email or mobile';
-      newErrors.phone = 'Provide phone number';
     }
 
     // Description validation: if description is provided, it must have at least 20 characters
