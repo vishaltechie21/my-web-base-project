@@ -214,7 +214,7 @@ export default function PlotDetailsModal({
     setSubmitting(true)
 
     try {
-      const priceValue = formData.price.trim() ? Number(formData.price) : null
+      const priceValue = formData.price.trim() ? Number(formData.price) : undefined
 
       if (plot) {
         // Update existing plot
@@ -241,11 +241,10 @@ export default function PlotDetailsModal({
           grid_row: gridRow,
           grid_col: gridCol,
           status: formData.status,
-          block_id: blockId,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
           plot_size: formData.plot_size.trim() || undefined,
-          price: priceValue || undefined
+          price: priceValue
         }
 
         await ProjectService.createPlot(projectId, createData, profile)
