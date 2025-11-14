@@ -162,6 +162,17 @@ export default function MyTeam() {
     }
 
     const handleDeleteAgent = (agent: CrmUserProfile) => {
+        // Prevent managers from deleting their own agents
+        if (profile?.role === 'manager' && agent.parent_id === profile.id) {
+            Swal.fire({
+                title: 'Permission Denied',
+                text: 'Managers cannot delete their own agents. Please contact an administrator or organization user.',
+                icon: 'error',
+                confirmButtonColor: '#3b82f6'
+            })
+            return
+        }
+
         Swal.fire({
             title: 'Delete Agent',
             text: `Are you sure you want to delete ${agent.name}? This action cannot be undone.`,
