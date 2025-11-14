@@ -668,6 +668,17 @@ export default function MyOrganization() {
   // Delete Agent
   const handleDeleteAgent = async (agent: CrmUserProfile) => {
     try {
+      // Prevent managers from deleting their own agents
+      if (profile?.role === 'manager' && agent.parent_id === profile.id) {
+        await Swal.fire({
+          title: 'Permission Denied',
+          text: 'Managers cannot delete their own agents. Please contact an administrator or organization user.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
       // Ensure the manager retains at least one agent
       if (agent.parent_id) {
         const { count: managerAgentCount, error: managerAgentError } = await supabase
