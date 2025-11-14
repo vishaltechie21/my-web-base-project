@@ -3,20 +3,24 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { ProjectService } from '../../services/projectService'
-import type { UpdateProjectData, Project } from '../../types/project'
+import type { UpdateProjectData, ProjectWithPlots, Block, UpdateBlockData } from '../../types/project'
 import Swal from 'sweetalert2'
 
 export default function EditProject() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
-  const [project, setProject] = useState<Project | null>(null)
+  const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [formData, setFormData] = useState<UpdateProjectData>({
     name: '',
     description: '',
     address: '',
     number_of_plots: 0
   })
+  const [blocks, setBlocks] = useState<Block[]>([])
+  const [blockEdits, setBlockEdits] = useState<Record<string, { name?: string; number_of_plots?: number }>>({})
+  const [blockErrors, setBlockErrors] = useState<Record<string, string>>({})
+  const [blockSectionError, setBlockSectionError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Partial<Record<keyof UpdateProjectData, string>>>({})
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -48,6 +52,10 @@ export default function EditProject() {
         address: projectData.address,
         number_of_plots: projectData.number_of_plots
       })
+      setBlocks(projectData.blocks || [])
+      setBlockEdits({})
+      setBlockErrors({})
+      setBlockSectionError(null)
       setFormSubmitted(false)
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch project'
@@ -90,6 +98,48 @@ export default function EditProject() {
       newErrors.number_of_plots = 'Number of plots must be at least 1'
     }
 
+    // Validate blocks if project has blocks
+    const hasBlocks = blocks.length > 0
+    if (hasBlocks) {
+      const newBlockErrors: Record<string, string> = {}
+      let totalBlockPlots = 0
+
+      blocks.forEach(block => {
+        const edits = blockEdits[block.id] || {}
+        const blockName = edits.name !== undefined ? edits.name : block.name
+        const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
+
+        // Validate block name
+        if (edits.name !== undefined && !edits.name.trim()) {
+          newBlockErrors[`${block.id}_name`] = 'Block name is required'
+        }
+
+        // Validate block plots
+        if (edits.number_of_plots !== undefined) {
+          if (edits.number_of_plots < 1) {
+            newBlockErrors[`${block.id}_plots`] = 'Number of plots must be at least 1'
+          }
+        }
+
+        totalBlockPlots += blockPlots
+      })
+
+      // Validate total plots sum
+      const projectTotalPlots = formData.number_of_plots !== undefined ? formData.number_of_plots : (project?.number_of_plots || 0)
+      let hasBlockSumError = false
+      if (totalBlockPlots !== projectTotalPlots) {
+        setBlockSectionError(`Total plots in all blocks (${totalBlockPlots}) must equal project total plots (${projectTotalPlots})`)
+        hasBlockSumError = true
+      } else {
+        setBlockSectionError(null)
+      }
+
+      setBlockErrors(newBlockErrors)
+      if (Object.keys(newBlockErrors).length > 0 || hasBlockSumError) {
+        return false
+      }
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -114,6 +164,7 @@ export default function EditProject() {
     setSubmitting(true)
 
     try {
+      // Update project first
       await ProjectService.updateProject(
         id,
         {
@@ -124,6 +175,27 @@ export default function EditProject() {
         },
         profile
       )
+
+      // Update blocks if there are any edits
+      const hasBlockEdits = Object.keys(blockEdits).length > 0
+      if (hasBlockEdits && blocks.length > 0) {
+        const updatePromises = blocks.map(async (block) => {
+          const edits = blockEdits[block.id]
+          if (edits && (edits.name !== undefined || edits.number_of_plots !== undefined)) {
+            const updateData: UpdateBlockData = {}
+            if (edits.name !== undefined) {
+              updateData.name = edits.name.trim()
+            }
+            if (edits.number_of_plots !== undefined) {
+              updateData.number_of_plots = edits.number_of_plots
+            }
+            return ProjectService.updateBlock(block.id, updateData, profile)
+          }
+          return null
+        })
+
+        await Promise.all(updatePromises.filter(p => p !== null))
+      }
 
       setFormSubmitted(true)
 
@@ -155,13 +227,55 @@ export default function EditProject() {
     }
   }
 
+  const updateBlockField = (blockId: string, field: 'name' | 'number_of_plots', value: string | number) => {
+    setBlockEdits(prev => ({
+      ...prev,
+      [blockId]: {
+        ...prev[blockId],
+        [field]: value
+      }
+    }))
+
+    // Clear block errors when user starts typing
+    const errorKey = `${blockId}_${field === 'name' ? 'name' : 'plots'}`
+    if (blockErrors[errorKey]) {
+      setBlockErrors(prev => {
+        const newErrors = { ...prev }
+        delete newErrors[errorKey]
+        return newErrors
+      })
+    }
+
+    // Clear block section error
+    if (blockSectionError) {
+      setBlockSectionError(null)
+    }
+
+    // Reset formSubmitted flag when user makes changes
+    if (formSubmitted) {
+      setFormSubmitted(false)
+    }
+  }
+
   // Check if form has unsaved changes (compare with original project data)
   const hasUnsavedChanges = () => {
     if (!project) return false
-    return formData.name?.trim() !== project.name.trim() ||
+
+    // Check project fields
+    const projectChanged = formData.name?.trim() !== project.name.trim() ||
            formData.description?.trim() !== (project.description || '').trim() ||
            formData.address?.trim() !== project.address.trim() ||
            formData.number_of_plots !== project.number_of_plots
+
+    // Check block edits
+    const hasBlockChanges = Object.keys(blockEdits).length > 0 && blocks.some(block => {
+      const edits = blockEdits[block.id]
+      if (!edits) return false
+      return (edits.name !== undefined && edits.name.trim() !== block.name.trim()) ||
+             (edits.number_of_plots !== undefined && edits.number_of_plots !== block.number_of_plots)
+    })
+
+    return projectChanged || hasBlockChanges
   }
 
   // Track if form is active (has changes and not submitted)
@@ -191,7 +305,11 @@ export default function EditProject() {
           address: project.address,
           number_of_plots: project.number_of_plots
         })
+        setBlocks(project.blocks || [])
       }
+      setBlockEdits({})
+      setBlockErrors({})
+      setBlockSectionError(null)
       setErrors({})
       setFormSubmitted(false)
       pendingNavigationRef.current = null
@@ -388,6 +506,135 @@ export default function EditProject() {
                   )}
                 </div>
               </div>
+
+              {/* Blocks Section - Only show if project has blocks */}
+              {blocks.length > 0 && (
+                <div className="mt-8 pt-6 border-t border-neutral-200">
+                  <div className="mb-4">
+                    <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+                      <i className="fas fa-th-large text-primary mr-3"></i>
+                      Blocks/Sectors
+                    </h3>
+                    <p className="text-sm text-neutral-600 ml-8">Edit block names and number of plots</p>
+                  </div>
+
+                  {blockSectionError && (
+                    <div className="mb-4 bg-error-light border border-error-light rounded-lg p-3 text-sm text-error">
+                      {blockSectionError}
+                    </div>
+                  )}
+
+                  <div className="space-y-4">
+                    {blocks.map((block) => {
+                      const edits = blockEdits[block.id] || {}
+                      const blockName = edits.name !== undefined ? edits.name : block.name
+                      const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
+                      const totalBlockPlots = blocks.reduce((sum, b) => {
+                        const bEdits = blockEdits[b.id] || {}
+                        return sum + (bEdits.number_of_plots !== undefined ? bEdits.number_of_plots : b.number_of_plots)
+                      }, 0)
+                      const projectTotalPlots = formData.number_of_plots !== undefined ? formData.number_of_plots : (project?.number_of_plots || 0)
+                      const remainingPlots = projectTotalPlots - totalBlockPlots
+
+                      return (
+                        <div key={block.id} className="bg-white border border-neutral-200 rounded-lg p-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* Block Name */}
+                            <div>
+                              <label className="block text-sm font-medium text-neutral-700 mb-1">
+                                Block/Sector Name<span className="text-error"> *</span>
+                              </label>
+                              <input
+                                type="text"
+                                value={blockName}
+                                onChange={(e) => updateBlockField(block.id, 'name', e.target.value)}
+                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
+                                  blockErrors[`${block.id}_name`] ? 'border-error focus:ring-error/20' : ''
+                                }`}
+                                placeholder="e.g., Block A"
+                              />
+                              {blockErrors[`${block.id}_name`] && (
+                                <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_name`]}</p>
+                              )}
+                            </div>
+
+                            {/* Number of Plots */}
+                            <div>
+                              <label className="block text-sm font-medium text-neutral-700 mb-1">
+                                Number of Plots<span className="text-error"> *</span>
+                              </label>
+                              <input
+                                type="number"
+                                value={blockPlots}
+                                onChange={(e) => {
+                                  const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                                  if (!isNaN(value) && value >= 0) {
+                                    updateBlockField(block.id, 'number_of_plots', value)
+                                  }
+                                }}
+                                min={1}
+                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
+                                  blockErrors[`${block.id}_plots`] ? 'border-error focus:ring-error/20' : ''
+                                }`}
+                                placeholder="e.g., 8"
+                              />
+                              {blockErrors[`${block.id}_plots`] && (
+                                <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_plots`]}</p>
+                              )}
+                            </div>
+
+                            {/* Grid Dimensions (Read-only) */}
+                            <div>
+                              <label className="block text-sm font-medium text-neutral-700 mb-1">
+                                Grid Dimensions (Read-only)
+                              </label>
+                              <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-600">
+                                {block.grid_rows} × {block.grid_cols} = {block.grid_rows * block.grid_cols} cells
+                              </div>
+                            </div>
+
+                            {/* Plot Series Start (Read-only) */}
+                            <div>
+                              <label className="block text-sm font-medium text-neutral-700 mb-1">
+                                Plot Series Start (Read-only)
+                              </label>
+                              <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-600">
+                                {block.plot_number_series_start || 'Not set'}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+
+                    {/* Total Plots Summary */}
+                    <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-neutral-700">Total Plots Summary</p>
+                          <p className="text-xs text-neutral-600 mt-1">
+                            Project Total: {projectTotalPlots} plots
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className={`text-sm font-semibold ${
+                            totalBlockPlots === projectTotalPlots ? 'text-success' : 'text-error'
+                          }`}>
+                            Blocks Total: {totalBlockPlots} plots
+                          </p>
+                          {remainingPlots !== 0 && (
+                            <p className={`text-xs mt-1 ${
+                              remainingPlots > 0 ? 'text-warning' : 'text-error'
+                            }`}>
+                              {remainingPlots > 0 ? `+${remainingPlots} remaining` : `${Math.abs(remainingPlots)} over`}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Form Actions */}
               <div className="mt-8 flex items-center justify-end gap-4 pt-6 border-t border-neutral-200">
