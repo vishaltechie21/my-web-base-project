@@ -127,12 +127,12 @@ export const createRenderEditableCard = ({
         const displayValue = getDisplayValue()
 
         if (editingFields.has(fieldName)) {
-            const currentValue = fieldName === 'skype_id'
+            const currentValue = fieldName === 'skype_id' || fieldName === 'mobile'
                 ? individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
                 : individualFieldValues[fieldName]
 
             const digits =
-                fieldName === 'skype_id'
+                fieldName === 'skype_id' || fieldName === 'mobile'
                     ? extractWhatsappDigits((currentValue as string | null | undefined) || '')
                     : null
 
@@ -142,7 +142,7 @@ export const createRenderEditableCard = ({
                         <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
                         <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
                     </div>
-                    {fieldName === 'skype_id' ? (
+                    {fieldName === 'skype_id' || fieldName === 'mobile' ? (
                         <div className="flex rounded-lg shadow-sm">
                             <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
                                 +91

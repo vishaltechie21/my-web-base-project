@@ -58,7 +58,7 @@ export const createRenderEditableField = ({
         }
 
         if (isEditing) {
-            if (fieldName === 'skype_id') {
+            if (fieldName === 'skype_id' || fieldName === 'mobile') {
                 const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
                 const digits = extractWhatsappDigits(currentValue)
 
@@ -102,7 +102,7 @@ export const createRenderEditableField = ({
         }
 
         if (editingFields.has(fieldName)) {
-            if (fieldName === 'skype_id') {
+            if (fieldName === 'skype_id' || fieldName === 'mobile') {
                 const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
                 const digits = extractWhatsappDigits(currentValue || '')
 
