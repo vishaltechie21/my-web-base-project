@@ -304,20 +304,18 @@ export default function OrganizationDetails() {
     try {
       console.log('Fetching leads for organization:', organization?.id)
       
-      // First, let's try to fetch all leads to see what's available
-      const { data: allLeads, error: allLeadsError } = await supabase
-        .from('leads')
-        .select('*')
-        .limit(10) // Just get first 10 to see structure
+      if (!organization?.id) {
+        setError('Organization not found')
+        setLeads([])
+        return
+      }
 
-      console.log('All leads:', allLeads)
-      console.log('All leads error:', allLeadsError)
-
-      // Fetch available leads (try without organization_id filter first)
+      // Fetch available leads for this organization only
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
         .select('*')
         .is('assigned_to', null) // Only unassigned leads
+        .eq('organization_id', organization.id) // Only leads from this organization
         .limit(20)
 
       console.log('Unassigned leads:', leadsData)
