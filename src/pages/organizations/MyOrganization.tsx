@@ -822,7 +822,11 @@ export default function MyOrganization() {
           .eq('status', 'active')
 
         if (error) throw error
-        setAvailableAgentsForReassign(agentsData || [])
+        // Filter out the agent being deleted to prevent reassigning leads to the same agent
+        const filteredAgents = (agentsData || []).filter(
+          agent => agent.id !== agentToDelete?.id
+        )
+        setAvailableAgentsForReassign(filteredAgents)
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -830,7 +834,7 @@ export default function MyOrganization() {
     }
 
     loadManagerAgents()
-  }, [selectedManagerForLeadReassign])
+  }, [selectedManagerForLeadReassign, agentToDelete])
 
   // Reassign agent leads to other agents
   const handleReassignAgentLeads = async () => {

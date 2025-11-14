@@ -302,22 +302,18 @@ export default function OrganizationDetails() {
     setShowLeadAssignmentModal(true)
     
     try {
-      console.log('Fetching leads for organization:', organization?.id)
+      if (!organization?.id) {
+        throw new Error('Organization context is missing')
+      }
+
+      console.log('Fetching leads for organization:', organization.id)
       
-      // First, let's try to fetch all leads to see what's available
-      const { data: allLeads, error: allLeadsError } = await supabase
-        .from('leads')
-        .select('*')
-        .limit(10) // Just get first 10 to see structure
-
-      console.log('All leads:', allLeads)
-      console.log('All leads error:', allLeadsError)
-
-      // Fetch available leads (try without organization_id filter first)
+      // Fetch available leads scoped to this organization
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
         .select('*')
         .is('assigned_to', null) // Only unassigned leads
+        .eq('organization_id', organization.id)
         .limit(20)
 
       console.log('Unassigned leads:', leadsData)
@@ -804,7 +800,11 @@ export default function OrganizationDetails() {
           .eq('status', 'active')
 
         if (error) throw error
-        setAvailableAgentsForReassign(agentsData || [])
+        // Filter out the agent being deleted to prevent reassigning leads to the same agent
+        const filteredAgents = (agentsData || []).filter(
+          agent => agent.id !== agentToDelete?.id
+        )
+        setAvailableAgentsForReassign(filteredAgents)
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -812,7 +812,7 @@ export default function OrganizationDetails() {
     }
 
     loadManagerAgents()
-  }, [selectedManagerForLeadReassign])
+  }, [selectedManagerForLeadReassign, agentToDelete])
 
   // Reassign agent leads to other agents
   const handleReassignAgentLeads = async () => {
