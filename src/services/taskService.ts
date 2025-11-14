@@ -311,26 +311,26 @@ export class TaskService {
         }
 
         // Check if task has a due date/time
-        const hasDueDate = existingMetadata.due_date && existingMetadata.due_date.trim()
-        const hasDueTime = existingMetadata.due_time && existingMetadata.due_time.trim()
+        const dueDate = existingMetadata.due_date && existingMetadata.due_date.trim() ? existingMetadata.due_date.trim() : null
+        const dueTime = existingMetadata.due_time && existingMetadata.due_time.trim() ? existingMetadata.due_time.trim() : null
         
         let canClose = false
         let errorMessage = ''
 
-        if (hasDueDate) {
+        if (dueDate) {
           // Task has a due date, check if due time has passed
           try {
             // Combine due_date and due_time (if provided) to create a due datetime
             let dueDateTime: Date
             
-            if (hasDueTime) {
+            if (dueTime) {
               // Parse due_time (format: HH:MM)
-              const [hours, minutes] = existingMetadata.due_time.split(':').map(Number)
-              dueDateTime = new Date(existingMetadata.due_date)
+              const [hours, minutes] = dueTime.split(':').map(Number)
+              dueDateTime = new Date(dueDate)
               dueDateTime.setHours(hours, minutes, 0, 0)
             } else {
               // If no due_time, use end of day (23:59:59)
-              dueDateTime = new Date(existingMetadata.due_date)
+              dueDateTime = new Date(dueDate)
               dueDateTime.setHours(23, 59, 59, 999)
             }
 
