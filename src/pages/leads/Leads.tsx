@@ -35,7 +35,7 @@ export default function Leads() {
   const [organizations, setOrganizations] = useState<{ id: string, name: string }[]>([])
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
-  const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string }[]>([])
+  const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, organization_id: string | null }[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
 
   // Bulk selection state
@@ -241,7 +241,7 @@ export default function Leads() {
       try {
         const { data, error } = await supabase
           .from('users')
-          .select('id, name, email, role')
+          .select('id, name, email, role, organization_id')
           .in('role', ['manager', 'agent'])
           .eq('status', 'active')
           .eq('organization_id', profile.id)
@@ -773,7 +773,7 @@ export default function Leads() {
       if (!userData) {
         const { data: fetchedUserData, error: userError } = await supabase
           .from('users')
-          .select('id, name, email, role')
+          .select('id, name, email, role, organization_id')
           .eq('id', userId)
           .single()
 
@@ -1754,12 +1754,18 @@ function AssignLeadModal({
   onAssign
 }: {
   lead: LeadRow
-  assignableUsers: { id: string, name: string, email: string, role: string }[]
+  assignableUsers: { id: string, name: string, email: string, role: string, organization_id: string | null }[]
   loadingUsers: boolean
   onClose: () => void
   onAssign: (userId: string, userName: string) => void
 }) {
   const [selectedUserId, setSelectedUserId] = useState('')
+
+  // Filter assignable users to only show those from the same organization as the lead
+  const filteredAssignableUsers = useMemo(() => {
+    if (!lead.organization_id) return assignableUsers
+    return assignableUsers.filter(user => user.organization_id === lead.organization_id)
+  }, [assignableUsers, lead.organization_id])
 
   // Reset form when modal opens
   useEffect(() => {
@@ -1771,7 +1777,7 @@ function AssignLeadModal({
     console.log('Form submitted with selectedUserId:', selectedUserId)
     if (!selectedUserId) return
 
-    const selectedUser = assignableUsers.find(user => user.id === selectedUserId)
+    const selectedUser = filteredAssignableUsers.find(user => user.id === selectedUserId)
     console.log('Selected user:', selectedUser)
     if (selectedUser) {
       console.log('Calling onAssign with:', selectedUserId, selectedUser.name)
@@ -1830,10 +1836,10 @@ function AssignLeadModal({
                 <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
                 <span className="text-neutral-600">Loading agents...</span>
               </div>
-            ) : assignableUsers.length === 0 ? (
+            ) : filteredAssignableUsers.length === 0 ? (
               <div className="p-4 border border-neutral-300 rounded-lg text-center">
                 <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
-                <p className="text-neutral-600">No agents available for assignment</p>
+                <p className="text-neutral-600">No agents available for assignment from this organization</p>
               </div>
             ) : (
               <select
@@ -1843,7 +1849,7 @@ function AssignLeadModal({
                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
               >
                 <option value="">Select a profile...</option>
-                {assignableUsers.map((user) => (
+                {filteredAssignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>
                     {user.name} ({user.email}) - {user.role === 'manager' ? 'Manager' : 'Agent'}
                   </option>
