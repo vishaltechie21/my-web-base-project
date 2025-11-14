@@ -291,6 +291,69 @@ export class ProjectService {
   }
 
   /**
+   * Delete a project and its related data
+   */
+  static async deleteProject(projectId: string, user: CrmUserProfile): Promise<void> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      if (user.role !== 'organization') {
+        throw new Error('Only organizations can delete projects')
+      }
+
+      const { data: existingProject } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!existingProject) {
+        throw new Error('Project not found or access denied')
+      }
+
+      // Delete plots linked to project
+      const { error: plotsError } = await supabase
+        .from('plots')
+        .delete()
+        .eq('project_id', projectId)
+
+      if (plotsError && plotsError.code !== '42P01') {
+        console.error('Error deleting plots:', plotsError)
+        throw new Error(`Failed to delete project plots: ${plotsError.message}`)
+      }
+
+      // Delete blocks (if table exists)
+      const { error: blocksError } = await supabase
+        .from('blocks')
+        .delete()
+        .eq('project_id', projectId)
+
+      if (blocksError && blocksError.code !== '42P01') {
+        console.error('Error deleting blocks:', blocksError)
+        throw new Error(`Failed to delete project blocks: ${blocksError.message}`)
+      }
+
+      const { error: projectError } = await supabase
+        .from('projects')
+        .delete()
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+
+      if (projectError) {
+        console.error('Error deleting project:', projectError)
+        throw new Error(`Failed to delete project: ${projectError.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deleteProject:', error)
+      throw error
+    }
+  }
+
+  /**
    * Get all blocks for a project
    */
   static async getBlocks(projectId: string, user: CrmUserProfile): Promise<Block[]> {

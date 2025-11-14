@@ -48,6 +48,44 @@ export default function Projects() {
     navigate(`/projects/${projectId}`)
   }
 
+  const handleDeleteProject = async (project: Project, event?: React.MouseEvent) => {
+    event?.stopPropagation()
+    if (!profile) return
+
+    const result = await Swal.fire({
+      title: `Delete project "${project.name}"?`,
+      text: 'This action will remove the project and all related plots. This cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Delete',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#dc2626'
+    })
+
+    if (!result.isConfirmed) {
+      return
+    }
+
+    try {
+      await ProjectService.deleteProject(project.id, profile)
+      setProjects(prev => prev.filter(p => p.id !== project.id))
+      await Swal.fire({
+        title: 'Deleted',
+        text: `"${project.name}" has been deleted successfully.`,
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to delete project'
+      await Swal.fire({
+        title: 'Error',
+        text: errorMessage,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
   if (profileLoading || loading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -204,7 +242,19 @@ export default function Projects() {
               <div className="mt-4 pt-4 border-t border-neutral-200">
                 <div className="flex items-center justify-between text-xs text-neutral-500">
                   <span>Created {new Date(project.created_at).toLocaleDateString()}</span>
-                  <i className="fas fa-chevron-right text-neutral-400"></i>
+                  <div className="flex items-center gap-3">
+                    {profile?.role === 'organization' && (
+                      <button
+                        type="button"
+                        onClick={(event) => handleDeleteProject(project, event)}
+                        className="text-error hover:text-error-dark cursor-pointer flex items-center gap-1"
+                      >
+                        <i className="fas fa-trash"></i>
+                        <span>Delete</span>
+                      </button>
+                    )}
+                    <i className="fas fa-chevron-right text-neutral-400"></i>
+                  </div>
                 </div>
               </div>
             </div>
