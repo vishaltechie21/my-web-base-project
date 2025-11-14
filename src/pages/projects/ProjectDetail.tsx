@@ -10,17 +10,17 @@ import Swal from 'sweetalert2'
 const PLOT_STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   available: {
     bg: 'bg-success',
-    text: 'text-success-dark',
+    text: 'text-white',
     border: 'border-success'
   },
   sold: {
     bg: 'bg-error',
-    text: 'text-error-dark',
+    text: 'text-white',
     border: 'border-error'
   },
   hold: {
     bg: 'bg-warning',
-    text: 'text-warning-dark',
+    text: 'text-white',
     border: 'border-warning'
   },
   strong_hold: {
@@ -356,8 +356,6 @@ export default function ProjectDetail() {
                 isEditable={isEditable}
                 onClick={() => handlePlotClick(gridRow, gridCol)}
                 tooltipContent={getPlotTooltipContent(plot)}
-                gridRow={gridRow}
-                gridCol={gridCol}
               />
             )
           })}
@@ -392,9 +390,7 @@ const PlotBox = memo(function PlotBox({
   statusColors,
   isEditable,
   onClick,
-  tooltipContent,
-  gridRow,
-  gridCol
+  tooltipContent
 }: {
   isEmpty: boolean
   plot: Plot | null
@@ -402,8 +398,6 @@ const PlotBox = memo(function PlotBox({
   isEditable: boolean
   onClick: () => void
   tooltipContent: string
-  gridRow: number
-  gridCol: number
 }) {
   const [showTooltip, setShowTooltip] = useState(false)
   const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 })
@@ -465,21 +459,12 @@ const PlotBox = memo(function PlotBox({
         }}
       >
         {isEmpty ? (
-          <div className="flex flex-col items-center justify-center gap-0.5">
-            <i className="fas fa-plus text-neutral-400 text-xs"></i>
-            <span className="text-[10px] text-neutral-400 font-medium">
-              {gridRow + 1},{gridCol + 1}
-            </span>
-          </div>
+          <i className="fas fa-plus text-neutral-500 text-sm"></i>
         ) : (
-          <div className="flex flex-col items-center justify-center">
-            <span 
-              className="font-bold select-none text-sm md:text-base leading-tight"
-            >
-              {plot?.plot_number}
-            </span>
+          <div className="flex flex-col items-center justify-center text-center leading-tight">
+            <span className="text-sm font-bold tracking-wide">{plot?.plot_number}</span>
             {plot?.status && (
-              <span className="text-[9px] text-neutral-600 font-medium mt-0.5 opacity-75">
+              <span className="text-[10px] font-semibold uppercase mt-1 opacity-90">
                 {STATUS_LABELS[plot.status]}
               </span>
             )}
