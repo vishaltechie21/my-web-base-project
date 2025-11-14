@@ -13,10 +13,24 @@ export interface Project {
   updated_at: string
 }
 
+// Block interface matching database schema
+export interface Block {
+  id: string
+  project_id: string
+  name: string
+  number_of_plots: number
+  grid_rows: number
+  grid_cols: number
+  plot_number_series_start: string | null
+  created_at: string
+  updated_at: string
+}
+
 // Plot interface matching database schema
 export interface Plot {
   id: string
   project_id: string
+  block_id: string | null
   plot_number: string
   grid_row: number
   grid_col: number
@@ -30,8 +44,10 @@ export interface Plot {
 }
 
 // Project with plots (for detail view)
+// blocks array is included but can be empty for projects without blocks (backward compatible)
 export interface ProjectWithPlots extends Project {
   plots: Plot[]
+  blocks: Block[]
 }
 
 // Form data interfaces
@@ -40,6 +56,7 @@ export interface CreateProjectData {
   description?: string
   address: string
   number_of_plots: number
+  blocks?: CreateBlockData[]
 }
 
 export interface UpdateProjectData {
@@ -54,6 +71,7 @@ export interface CreatePlotData {
   grid_row: number
   grid_col: number
   status: PlotStatus
+  block_id?: string
   sold_to?: string
   sold_by?: string
   plot_size?: string
@@ -63,9 +81,27 @@ export interface CreatePlotData {
 export interface UpdatePlotData {
   plot_number?: string
   status?: PlotStatus
+  block_id?: string
   sold_to?: string
   sold_by?: string
   plot_size?: string
   price?: number
+}
+
+// Block form data interfaces
+export interface CreateBlockData {
+  name: string
+  number_of_plots: number
+  grid_rows: number
+  grid_cols: number
+  plot_number_series_start?: string
+}
+
+export interface UpdateBlockData {
+  name?: string
+  number_of_plots?: number
+  grid_rows?: number
+  grid_cols?: number
+  plot_number_series_start?: string
 }
 

@@ -13,6 +13,7 @@ interface PlotDetailsModalProps {
   plot: Plot | null
   gridRow: number
   gridCol: number
+  blockId?: string
 }
 
 const PLOT_STATUSES: Array<{ value: PlotStatus; label: string }> = [
@@ -29,7 +30,8 @@ export default function PlotDetailsModal({
   projectId,
   plot,
   gridRow,
-  gridCol
+  gridCol,
+  blockId
 }: PlotDetailsModalProps) {
   const { data: profile } = useProfile()
   const [formData, setFormData] = useState<{
@@ -222,7 +224,7 @@ export default function PlotDetailsModal({
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
           plot_size: formData.plot_size.trim() || undefined,
-          price: priceValue
+          price: priceValue || undefined
         }
 
         await ProjectService.updatePlot(plot.id, updateData, profile)
