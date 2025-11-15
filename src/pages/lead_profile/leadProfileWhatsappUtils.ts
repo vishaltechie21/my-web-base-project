@@ -4,8 +4,10 @@ export const extractWhatsappDigits = (value: string | null | undefined): string 
     if (digitsOnly.length <= 2) {
         return ''
     }
-    if (digitsOnly.startsWith('91') && digitsOnly.length > 10) {
-        return digitsOnly.slice(2, 12)
+    // Always strip "91" prefix if present, regardless of length
+    if (digitsOnly.startsWith('91')) {
+        const withoutPrefix = digitsOnly.slice(2)
+        return withoutPrefix.slice(0, 10)
     }
     return digitsOnly.slice(0, 10)
 }

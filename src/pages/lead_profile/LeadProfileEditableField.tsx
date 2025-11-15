@@ -58,7 +58,7 @@ export const createRenderEditableField = ({
         }
 
         if (isEditing) {
-            if (fieldName === 'skype_id') {
+            if (fieldName === 'skype_id' || fieldName === 'mobile') {
                 const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
                 const digits = extractWhatsappDigits(currentValue)
 
@@ -102,7 +102,7 @@ export const createRenderEditableField = ({
         }
 
         if (editingFields.has(fieldName)) {
-            if (fieldName === 'skype_id') {
+            if (fieldName === 'skype_id' || fieldName === 'mobile') {
                 const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
                 const digits = extractWhatsappDigits(currentValue || '')
 
@@ -130,6 +130,7 @@ export const createRenderEditableField = ({
                                 data-field-input={fieldName}
                             />
                         </div>
+                        <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
                         <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
                             <button
                                 onClick={() => handleIndividualFieldSave(fieldName)}
