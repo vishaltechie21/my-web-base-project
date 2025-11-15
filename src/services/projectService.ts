@@ -792,6 +792,17 @@ export class ProjectService {
 
       if (error) {
         console.error('Error creating plot:', error)
+        
+        if (error.message?.includes('duplicate key') || error.message?.includes('unique constraint')) {
+          if (error.message?.includes('plots_project_id_grid_row_grid_col_key')) {
+            throw new Error('This grid position is already occupied. Please select a different position or refresh the page to see the current plot.')
+          } else if (error.message?.includes('plot_number')) {
+            throw new Error(`Plot number "${data.plot_number}" already exists in this project. Please use a different plot number.`)
+          } else {
+            throw new Error('A plot already exists at this position. Please select a different position or refresh the page.')
+          }
+        }
+        
         throw new Error(`Failed to create plot: ${error.message}`)
       }
 
