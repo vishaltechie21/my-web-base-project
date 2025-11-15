@@ -27,9 +27,7 @@ type LeadFormState = {
   dateOfBirth: string;
   email: string;
   priority: string;
-  private: boolean;
   webPage: string;
-  emailOptOut: boolean;
   salutation: string;
   leadSource: string;
   status: string;
@@ -287,9 +285,7 @@ const defaultState: LeadFormState = {
   dateOfBirth: '',
   email: '',
   priority: 'Normal',
-  private: false,
   webPage: '',
-  emailOptOut: false,
   salutation: '',
   leadSource: '',
   status: 'Not Contacted',
@@ -835,9 +831,9 @@ const LeadForm: React.FC = () => {
         date_of_birth: form.dateOfBirth || null,
         email: form.email || null,
         priority: (form.priority as Database['public']['Enums']['crm_lead_priority']) || 'Normal',
-        private: form.private,
+        private: false,
         web_page: form.webPage || null,
-        email_opt_out: form.emailOptOut,
+        email_opt_out: false,
         salutation: form.salutation || null,
         lead_source: form.leadSource || null,
         status: form.status || 'Not Contacted',
@@ -1417,44 +1413,6 @@ const LeadForm: React.FC = () => {
                   onChange={(e) => updateField('dateOfBirth', e.target.value)}
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
-              </div>
-
-              <div className="flex items-center space-x-4">
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    id="private"
-                    checked={form.private}
-                    onChange={(e) => {
-                      setForm(prev => ({ ...prev, private: e.target.checked }));
-                      if (formSubmitted) {
-                        setFormSubmitted(false);
-                      }
-                    }}
-                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
-                  />
-                  <label htmlFor="private" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
-                    Private
-                  </label>
-                </div>
-
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    id="emailOptOut"
-                    checked={form.emailOptOut}
-                    onChange={(e) => {
-                      setForm(prev => ({ ...prev, emailOptOut: e.target.checked }));
-                      if (formSubmitted) {
-                        setFormSubmitted(false);
-                      }
-                    }}
-                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
-                  />
-                  <label htmlFor="emailOptOut" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
-                    Email Opt Out
-                  </label>
-                </div>
               </div>
             </div>
 
