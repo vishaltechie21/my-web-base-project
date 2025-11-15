@@ -488,4 +488,3 @@ const PlotBox = memo(function PlotBox({
     </>
   )
 })
-
