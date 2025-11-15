@@ -239,7 +239,68 @@ export default function CreateTaskModal({
       setValidationError(null)
     }
 
-    // Validate due date if being set
+    // Auto-sync due date/time with meeting date/time for meeting tasks
+    if (selectedTaskType === 'meeting') {
+      if (field === 'meeting_date') {
+        // Validate meeting date first
+        const selectedDate = new Date(value)
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+        selectedDate.setHours(0, 0, 0, 0)
+
+        if (selectedDate < today) {
+          setValidationError('Meeting date cannot be in the past. Please select today or a future date.')
+          return
+        }
+
+        // If meeting_time is also set, validate the combined date and time
+        if (formData.meeting_time) {
+          const [hours, minutes] = formData.meeting_time.split(':').map(Number)
+          const meetingDateTime = new Date(selectedDate)
+          meetingDateTime.setHours(hours, minutes, 0, 0)
+          const now = new Date()
+
+          if (meetingDateTime < now) {
+            setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
+            return
+          }
+        }
+
+        // Auto-sync due date to match meeting date
+        setFormData(prev => ({
+          ...prev,
+          meeting_date: value,
+          due_date: value
+        }))
+        return
+      }
+
+      if (field === 'meeting_time') {
+        // Validate meeting time first
+        if (formData.meeting_date) {
+          const [hours, minutes] = value.split(':').map(Number)
+          const meetingDate = new Date(formData.meeting_date)
+          const meetingDateTime = new Date(meetingDate)
+          meetingDateTime.setHours(hours, minutes, 0, 0)
+          const now = new Date()
+
+          if (meetingDateTime < now) {
+            setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
+            return
+          }
+        }
+
+        // Auto-sync due time to match meeting time
+        setFormData(prev => ({
+          ...prev,
+          meeting_time: value,
+          due_time: value
+        }))
+        return
+      }
+    }
+
+    // Validate due date if being set (for non-meeting tasks)
     if (field === 'due_date' && value) {
       const selectedDate = new Date(value)
       const today = new Date()
@@ -265,7 +326,7 @@ export default function CreateTaskModal({
       }
     }
 
-    // Validate due time if being set and due_date exists
+    // Validate due time if being set and due_date exists (for non-meeting tasks)
     if (field === 'due_time' && value && formData.due_date) {
       const [hours, minutes] = value.split(':').map(Number)
       const dueDate = new Date(formData.due_date)
@@ -279,7 +340,7 @@ export default function CreateTaskModal({
       }
     }
 
-    // Validate meeting date if being set (for meeting tasks)
+    // Validate meeting date if being set (for meeting tasks - fallback validation)
     if (field === 'meeting_date' && value) {
       const selectedDate = new Date(value)
       const today = new Date()
@@ -305,7 +366,7 @@ export default function CreateTaskModal({
       }
     }
 
-    // Validate meeting time if being set and meeting_date exists
+    // Validate meeting time if being set and meeting_date exists (for meeting tasks - fallback validation)
     if (field === 'meeting_time' && value && formData.meeting_date) {
       const [hours, minutes] = value.split(':').map(Number)
       const meetingDate = new Date(formData.meeting_date)
@@ -398,6 +459,15 @@ export default function CreateTaskModal({
     setValidationError(null)
 
     try {
+      // For meeting tasks, ensure due_date and due_time are synced with meeting_date and meeting_time
+      const finalDueDate = selectedTaskType === 'meeting' 
+        ? (formData.meeting_date || formData.due_date || undefined)
+        : (formData.due_date || undefined)
+      
+      const finalDueTime = selectedTaskType === 'meeting'
+        ? (formData.meeting_time || formData.due_time || undefined)
+        : (formData.due_time || undefined)
+
       const taskData: CreateTaskData = {
         lead_id: leadId,
         task_type: selectedTaskType,
@@ -406,8 +476,8 @@ export default function CreateTaskModal({
         task_priority: formData.task_priority,
         meeting_date: formData.meeting_date || undefined,
         meeting_time: formData.meeting_time || undefined,
-        due_date: formData.due_date || undefined,
-        due_time: formData.due_time || undefined,
+        due_date: finalDueDate,
+        due_time: finalDueTime,
         agent_id: profile.id,
         organization_id: profile.organization_id || profile.id
       }
@@ -641,44 +711,48 @@ export default function CreateTaskModal({
                       </>
                     )}
 
-                    {/* Due Date and Time */}
-                    <div className="my-6 border-t border-neutral-200"></div>
-                    <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
-                      <i className="fas fa-clock text-primary mr-2"></i>
-                      Due Date & Time
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-2">
-                          Due Date <span className="text-neutral-500 text-xs">(Optional)</span>
-                        </label>
-                        <input
-                          type="date"
-                          value={formData.due_date}
-                          onChange={(e) => handleInputChange('due_date', e.target.value)}
-                          min={getTodayDate()}
-                          className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                        />
-                        {validationError && (
-                          <p className="mt-1 text-sm text-red-600">{validationError}</p>
-                        )}
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-2">
-                          Due Time
-                        </label>
-                        <input
-                          type="time"
-                          value={formData.due_time}
-                          onChange={(e) => handleInputChange('due_time', e.target.value)}
-                          min={isTodaySelected() ? getCurrentTime() : undefined}
-                          className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                        />
-                        {validationError && (
-                          <p className="mt-1 text-sm text-red-600">{validationError}</p>
-                        )}
-                      </div>
-                    </div>
+                    {/* Due Date and Time - Hidden for meeting tasks (auto-synced from meeting date/time) */}
+                    {selectedTaskType !== 'meeting' && (
+                      <>
+                        <div className="my-6 border-t border-neutral-200"></div>
+                        <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
+                          <i className="fas fa-clock text-primary mr-2"></i>
+                          Due Date & Time
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-2">
+                              Due Date <span className="text-neutral-500 text-xs">(Optional)</span>
+                            </label>
+                            <input
+                              type="date"
+                              value={formData.due_date}
+                              onChange={(e) => handleInputChange('due_date', e.target.value)}
+                              min={getTodayDate()}
+                              className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                            />
+                            {validationError && (
+                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            )}
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-2">
+                              Due Time
+                            </label>
+                            <input
+                              type="time"
+                              value={formData.due_time}
+                              onChange={(e) => handleInputChange('due_time', e.target.value)}
+                              min={isTodaySelected() ? getCurrentTime() : undefined}
+                              className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                            />
+                            {validationError && (
+                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
 
                     {/* Description */}
                     <div className="my-6 border-t border-neutral-200"></div>
@@ -885,39 +959,42 @@ export default function CreateTaskModal({
                   </>
                 )}
 
-                {/* Due Date (optional for all tasks) */}
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Due Date (Optional)
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.due_date}
-                    onChange={(e) => handleInputChange('due_date', e.target.value)}
-                    min={getTodayDate()}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                  />
-                  {validationError && (
-                    <p className="mt-1 text-sm text-red-600">{validationError}</p>
-                  )}
-                </div>
+                {/* Due Date and Time - Hidden for meeting tasks (auto-synced from meeting date/time) */}
+                {selectedTaskType !== 'meeting' && (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium text-neutral-700 mb-2">
+                        Due Date (Optional)
+                      </label>
+                      <input
+                        type="date"
+                        value={formData.due_date}
+                        onChange={(e) => handleInputChange('due_date', e.target.value)}
+                        min={getTodayDate()}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                      />
+                      {validationError && (
+                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      )}
+                    </div>
 
-                {/* Due Time*/}
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Due Time 
-                  </label>
-                  <input
-                    type="time"
-                    value={formData.due_time}
-                    onChange={(e) => handleInputChange('due_time', e.target.value)}
-                    min={isTodaySelected() ? getCurrentTime() : undefined}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                  />
-                  {validationError && (
-                    <p className="mt-1 text-sm text-red-600">{validationError}</p>
-                  )}
-                </div>
+                    <div>
+                      <label className="block text-sm font-medium text-neutral-700 mb-2">
+                        Due Time 
+                      </label>
+                      <input
+                        type="time"
+                        value={formData.due_time}
+                        onChange={(e) => handleInputChange('due_time', e.target.value)}
+                        min={isTodaySelected() ? getCurrentTime() : undefined}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                      />
+                      {validationError && (
+                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      )}
+                    </div>
+                  </>
+                )}
 
                 {/* Description */}
                 <div>
