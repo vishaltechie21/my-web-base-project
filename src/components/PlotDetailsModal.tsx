@@ -241,6 +241,7 @@ export default function PlotDetailsModal({
           grid_row: gridRow,
           grid_col: gridCol,
           status: formData.status,
+          block_id: blockId || undefined,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
           plot_size: formData.plot_size.trim() || undefined,
