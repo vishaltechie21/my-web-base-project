@@ -47,6 +47,15 @@ export default function CreateProject() {
 
     if (!formData.address.trim()) {
       newErrors.address = 'Project address is required'
+    } else {
+      // Validate that address contains at least one alphabetic character
+      // Allow alphanumeric or alphabetic only, but reject pure numbers
+      const hasAlphabetic = /[a-zA-Z]/.test(formData.address.trim())
+      const isOnlyNumbers = /^[\d\s.,-]+$/.test(formData.address.trim())
+      
+      if (!hasAlphabetic || isOnlyNumbers) {
+        newErrors.address = 'Project address must contain at least one letter (alphabetic character). Numbers only are not allowed.'
+      }
     }
 
     if (!formData.number_of_plots || formData.number_of_plots < 1 || formData.number_of_plots === 0) {
@@ -262,13 +271,13 @@ export default function CreateProject() {
                   <label htmlFor="address" className="block text-sm font-medium text-neutral-700 mb-1">
                     Project Address<span className="text-error"> *</span>
                   </label>
-                  <input
+                  <textarea
                     id="address"
-                    type="text"
                     value={formData.address}
                     onChange={(e) => updateField('address', e.target.value)}
                     placeholder="e.g., 123 Main Street, City, State, ZIP"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.address ? 'border-error focus:ring-error/20' : ''}`}
+                    rows={3}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.address ? 'border-error focus:ring-error/20' : ''}`}
                     aria-invalid={!!errors.address}
                     aria-describedby={errors.address ? 'address-error' : undefined}
                     required
@@ -278,6 +287,9 @@ export default function CreateProject() {
                       {errors.address}
                     </p>
                   )}
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Enter a proper address with street name, city, state, and ZIP code
+                  </p>
                 </div>
 
                 {/* Number of Plots */}
