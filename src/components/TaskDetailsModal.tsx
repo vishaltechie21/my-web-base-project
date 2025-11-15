@@ -540,7 +540,10 @@ export default function TaskDetailsModal({
                   <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
                     <i className="fas fa-clock text-warning text-sm"></i>
                   </div>
-                  <span className="font-medium">{formatDate(task.task_metadata.due_date)}</span>
+                  <span className="font-medium">
+                    {formatDate(task.task_metadata.due_date)}
+                    {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                  </span>
                 </div>
               </div>
             )}
@@ -762,7 +765,10 @@ export default function TaskDetailsModal({
                     <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
                       <i className="fas fa-clock text-warning text-sm"></i>
                     </div>
-                    <span className="font-medium">{formatDate(task.task_metadata.due_date)}</span>
+                    <span className="font-medium">
+                      {formatDate(task.task_metadata.due_date)}
+                      {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                    </span>
                   </div>
                 </div>
               )}

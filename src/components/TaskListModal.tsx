@@ -239,7 +239,10 @@ export default function TaskListModal({
                         {task.task_metadata.due_date && (
                           <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
                             <i className="fas fa-clock text-xs" />
-                            <span>Due: {formatDate(task.task_metadata.due_date)}</span>
+                            <span>
+                              Due: {formatDate(task.task_metadata.due_date)}
+                              {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                            </span>
                           </div>
                         )}
 
