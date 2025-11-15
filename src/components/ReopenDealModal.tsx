@@ -69,6 +69,12 @@ export default function ReopenDealModal({
     }
 
     const handleSubmit = async () => {
+        // Safety check: Prevent submission if modal is not explicitly opened by user
+        if (!isOpen) {
+            console.warn('Attempted to submit reopen request when modal is not open')
+            return
+        }
+
         // If agent/manager has a pending request, don't allow submission
         if (userRole !== 'organization' && latestReopenRequest) {
             await Swal.fire({
@@ -92,6 +98,22 @@ export default function ReopenDealModal({
                 title: 'Description Required!',
                 text: 'Please provide a reason for reopening the deal.',
                 icon: 'warning',
+                didOpen: () => {
+                    const container = document.querySelector('.swal2-container') as HTMLElement
+                    if (container) {
+                        container.style.zIndex = '10000'
+                    }
+                }
+            })
+            return
+        }
+
+        // Additional safety check: Ensure we have a valid lead ID
+        if (!lead?.id) {
+            await Swal.fire({
+                title: 'Error!',
+                text: 'Invalid deal information. Please refresh and try again.',
+                icon: 'error',
                 didOpen: () => {
                     const container = document.querySelector('.swal2-container') as HTMLElement
                     if (container) {

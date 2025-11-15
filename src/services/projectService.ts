@@ -15,6 +15,18 @@ import type {
 
 export class ProjectService {
   /**
+   * Calculate grid dimensions for projects without blocks
+   * Returns dimensions that result in approximately number_of_plots total cells
+   */
+  private static calculateGridDimensions(numPlots: number): { rows: number; cols: number } {
+    if (numPlots <= 0) return { rows: 0, cols: 0 }
+    // Calculate square-ish grid: rows = sqrt(numPlots), cols = ceil(numPlots/rows)
+    const rows = Math.ceil(Math.sqrt(numPlots))
+    const cols = Math.ceil(numPlots / rows)
+    return { rows, cols }
+  }
+
+  /**
    * Validate blocks before creating a project
    */
   private static validateBlocksForProjectCreation(blocks: CreateBlockData[], totalPlots: number) {
@@ -686,7 +698,7 @@ export class ProjectService {
       if (data.block_id) {
         const { data: block } = await supabase
           .from('blocks')
-          .select('id, grid_rows, grid_cols')
+          .select('id, grid_rows, grid_cols, number_of_plots')
           .eq('id', data.block_id)
           .eq('project_id', projectId)
           .single()
@@ -698,6 +710,13 @@ export class ProjectService {
         // Validate grid position is within block bounds
         if (data.grid_row >= block.grid_rows || data.grid_col >= block.grid_cols) {
           throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is out of block bounds (${block.grid_rows}×${block.grid_cols})`)
+        }
+
+        // Validate that the grid position maps to a valid cell index (within number_of_plots)
+        // Cell index = row * gridCols + col, must be < number_of_plots
+        const cellIndex = data.grid_row * block.grid_cols + data.grid_col
+        if (cellIndex >= block.number_of_plots) {
+          throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${block.number_of_plots} plots for this block`)
         }
 
         // Check if grid position is already occupied in this block
@@ -713,9 +732,17 @@ export class ProjectService {
           throw new Error('This grid position is already occupied in this block')
         }
       } else {
-        // For plots without blocks, validate against project bounds (backward compatibility)
-        if (data.grid_row >= project.number_of_plots || data.grid_col >= project.number_of_plots) {
-          throw new Error('Grid position is out of bounds')
+        // For plots without blocks, validate against calculated grid bounds
+        const gridDimensions = this.calculateGridDimensions(project.number_of_plots)
+        if (data.grid_row >= gridDimensions.rows || data.grid_col >= gridDimensions.cols) {
+          throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is out of bounds (${gridDimensions.rows}×${gridDimensions.cols})`)
+        }
+
+        // Validate that the grid position maps to a valid cell index (within number_of_plots)
+        // Cell index = row * gridCols + col, must be < number_of_plots
+        const cellIndex = data.grid_row * gridDimensions.cols + data.grid_col
+        if (cellIndex >= project.number_of_plots) {
+          throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${project.number_of_plots} plots`)
         }
 
         // Check if grid position is already occupied (for plots without blocks)
