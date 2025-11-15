@@ -1,0 +1,45 @@
+name: Build and Deploy React Vite App
+
+on:
+  push:
+    branches:
+      - maxpine-groups
+    paths-ignore:
+      - '.github/workflows/**'
+
+permissions:
+  contents: write        # Required to push to branches
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build and Push Dist
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'   # Changed to 20 to support Firebase & Vite
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the Vite app
+        run: npm run build
+
+      - name: Push built assets to build branch
+        uses: s0/git-publish-subdir-action@develop
+        env:
+          REPO: self
+          BRANCH: build
+          FOLDER: dist
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MESSAGE: "Deploy: ${{ github.sha }} - ${{ github.event.head_commit.message }}"
+          SKIP_EMPTY_COMMITS: true
+          SQUASH_HISTORY: true

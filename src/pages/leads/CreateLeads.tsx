@@ -455,6 +455,13 @@ const LeadForm: React.FC = () => {
     if (key === 'email') {
       setEmailDuplicate(null);
     }
+    
+    // Clear validation error for the field being updated
+    setErrors((prev) => {
+      const newErrors = { ...prev };
+      delete newErrors[key];
+      return newErrors;
+    });
   };
 
   /**
