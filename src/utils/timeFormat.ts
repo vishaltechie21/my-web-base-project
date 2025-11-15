@@ -25,10 +25,14 @@ export const formatTime = (timestamp: string): string => {
 /**
  * Formats a timestamp to date only
  * @param timestamp - ISO timestamp string
- * @returns Formatted date string (e.g., "10/24/2025")
+ * @returns Formatted date string (e.g., "24/10/2025")
  */
 export const formatDate = (timestamp: string): string => {
-  return new Date(timestamp).toLocaleDateString('en-US');
+  const date = new Date(timestamp);
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}/${month}/${year}`;
 };
 
 /**

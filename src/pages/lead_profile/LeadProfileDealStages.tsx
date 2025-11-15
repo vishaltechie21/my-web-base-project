@@ -124,11 +124,13 @@ export default function LeadProfileDealStages({
                         <div className="flex items-center">
                             <span className="text-sm font-medium text-neutral-600 mr-2">START</span>
                             <span className="text-sm font-semibold text-neutral-900">
-                                {new Date(lead.deal_start_date).toLocaleDateString('en-US', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric'
-                                })}
+                                {(() => {
+                                    const date = new Date(lead.deal_start_date);
+                                    const day = String(date.getDate()).padStart(2, '0');
+                                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                                    const year = date.getFullYear();
+                                    return `${day}/${month}/${year}`;
+                                })()}
                             </span>
                         </div>
                     )}
@@ -136,11 +138,13 @@ export default function LeadProfileDealStages({
                         <div className="flex items-center">
                             <span className="text-sm font-medium text-neutral-600 mr-2">END</span>
                             <span className="text-sm font-semibold text-neutral-900">
-                                {new Date(lead.deal_end_date).toLocaleDateString('en-US', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric'
-                                })}
+                                {(() => {
+                                    const date = new Date(lead.deal_end_date);
+                                    const day = String(date.getDate()).padStart(2, '0');
+                                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                                    const year = date.getFullYear();
+                                    return `${day}/${month}/${year}`;
+                                })()}
                             </span>
                         </div>
                     )}

@@ -241,7 +241,13 @@ export default function Projects() {
 
               <div className="mt-4 pt-4 border-t border-neutral-200">
                 <div className="flex items-center justify-between text-xs text-neutral-500">
-                  <span>Created {new Date(project.created_at).toLocaleDateString()}</span>
+                  <span>Created {(() => {
+                    const date = new Date(project.created_at);
+                    const day = String(date.getDate()).padStart(2, '0');
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const year = date.getFullYear();
+                    return `${day}/${month}/${year}`;
+                  })()}</span>
                   <div className="flex items-center gap-3">
                     {profile?.role === 'organization' && (
                       <button

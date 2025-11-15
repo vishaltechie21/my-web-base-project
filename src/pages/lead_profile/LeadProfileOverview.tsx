@@ -427,11 +427,13 @@ export default function LeadProfileOverview({
                                 <div className="group relative">
                                     <h3 className="text-sm font-medium text-neutral-600 mb-1">Visit Date</h3>
                                     <p className="text-base text-neutral-900">
-                                        {new Date(lead.date).toLocaleDateString('en-US', {
-                                            year: 'numeric',
-                                            month: 'long',
-                                            day: 'numeric'
-                                        })}
+                                        {(() => {
+                                            const date = new Date(lead.date);
+                                            const day = String(date.getDate()).padStart(2, '0');
+                                            const month = String(date.getMonth() + 1).padStart(2, '0');
+                                            const year = date.getFullYear();
+                                            return `${day}/${month}/${year}`;
+                                        })()}
                                     </p>
                                 </div>
                             )}
@@ -524,11 +526,13 @@ export default function LeadProfileOverview({
                                         <h3 className="text-sm font-medium text-neutral-600">Start Date</h3>
                                     </div>
                                     <p className="text-lg font-semibold text-neutral-900">
-                                        {new Date(lead.deal_start_date).toLocaleDateString('en-US', {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            year: 'numeric'
-                                        })}
+                                        {(() => {
+                                            const date = new Date(lead.deal_start_date);
+                                            const day = String(date.getDate()).padStart(2, '0');
+                                            const month = String(date.getMonth() + 1).padStart(2, '0');
+                                            const year = date.getFullYear();
+                                            return `${day}/${month}/${year}`;
+                                        })()}
                                     </p>
                                 </div>
                             )}
@@ -539,11 +543,13 @@ export default function LeadProfileOverview({
                                         <h3 className="text-sm font-medium text-neutral-600">End Date</h3>
                                     </div>
                                     <p className="text-lg font-semibold text-neutral-900">
-                                        {new Date(lead.deal_end_date).toLocaleDateString('en-US', {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            year: 'numeric'
-                                        })}
+                                        {(() => {
+                                            const date = new Date(lead.deal_end_date);
+                                            const day = String(date.getDate()).padStart(2, '0');
+                                            const month = String(date.getMonth() + 1).padStart(2, '0');
+                                            const year = date.getFullYear();
+                                            return `${day}/${month}/${year}`;
+                                        })()}
                                     </p>
                                 </div>
                             )}
@@ -699,11 +705,13 @@ export default function LeadProfileOverview({
                                         </div>
                                         <div className="space-y-1">
                                             <p className="text-lg font-semibold text-neutral-900">
-                                                {new Date(lead.created_at).toLocaleDateString('en-US', {
-                                                    month: 'short',
-                                                    day: 'numeric',
-                                                    year: 'numeric'
-                                                })}
+                                                {(() => {
+                                                    const date = new Date(lead.created_at);
+                                                    const day = String(date.getDate()).padStart(2, '0');
+                                                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                                                    const year = date.getFullYear();
+                                                    return `${day}/${month}/${year}`;
+                                                })()}
                                             </p>
                                             <p className="text-sm text-neutral-600">
                                                 {new Date(lead.created_at).toLocaleTimeString('en-US', {

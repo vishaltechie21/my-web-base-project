@@ -1586,7 +1586,13 @@ export default function Leads() {
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
                               <div className="flex items-center">
                                 <i className="fas fa-clock mr-2 text-primary"></i>
-                                {new Date(row.created_at).toLocaleDateString()}
+                                {(() => {
+                                    const date = new Date(row.created_at);
+                                    const day = String(date.getDate()).padStart(2, '0');
+                                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                                    const year = date.getFullYear();
+                                    return `${day}/${month}/${year}`;
+                                })()}
                               </div>
                             </td>
                             {profile?.role === 'administrator' && (
