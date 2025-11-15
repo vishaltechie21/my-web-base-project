@@ -126,6 +126,18 @@ export default function CreateTaskModal({
     )
   }
 
+  // Check if the selected meeting date is today
+  const isMeetingTodaySelected = () => {
+    if (!formData.meeting_date) return false
+    const selectedDate = new Date(formData.meeting_date)
+    const today = new Date()
+    return (
+      selectedDate.getFullYear() === today.getFullYear() &&
+      selectedDate.getMonth() === today.getMonth() &&
+      selectedDate.getDate() === today.getDate()
+    )
+  }
+
   // Reset form when modal opens/closes (only for modal mode, not page mode)
   useEffect(() => {
     if (isOpen && !asPage) {
@@ -267,6 +279,46 @@ export default function CreateTaskModal({
       }
     }
 
+    // Validate meeting date if being set (for meeting tasks)
+    if (field === 'meeting_date' && value) {
+      const selectedDate = new Date(value)
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      selectedDate.setHours(0, 0, 0, 0)
+
+      if (selectedDate < today) {
+        setValidationError('Meeting date cannot be in the past. Please select today or a future date.')
+        return
+      }
+
+      // If meeting_time is also set, validate the combined date and time
+      if (formData.meeting_time) {
+        const [hours, minutes] = formData.meeting_time.split(':').map(Number)
+        const meetingDateTime = new Date(selectedDate)
+        meetingDateTime.setHours(hours, minutes, 0, 0)
+        const now = new Date()
+
+        if (meetingDateTime < now) {
+          setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
+          return
+        }
+      }
+    }
+
+    // Validate meeting time if being set and meeting_date exists
+    if (field === 'meeting_time' && value && formData.meeting_date) {
+      const [hours, minutes] = value.split(':').map(Number)
+      const meetingDate = new Date(formData.meeting_date)
+      const meetingDateTime = new Date(meetingDate)
+      meetingDateTime.setHours(hours, minutes, 0, 0)
+      const now = new Date()
+
+      if (meetingDateTime < now) {
+        setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
+        return
+      }
+    }
+
     setFormData(prev => ({
       ...prev,
       [field]: value
@@ -282,6 +334,36 @@ export default function CreateTaskModal({
     if (profile.role === 'organization') {
       alert('Organization users do not have permission to create tasks')
       return
+    }
+
+    // Validate meeting date and time is not in the past (for meeting tasks)
+    if (selectedTaskType === 'meeting') {
+      if (formData.meeting_date) {
+        const meetingDate = new Date(formData.meeting_date)
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+        meetingDate.setHours(0, 0, 0, 0)
+
+        if (meetingDate < today) {
+          setValidationError('Meeting date cannot be in the past. Please select today or a future date.')
+          setIsSubmitting(false)
+          return
+        }
+
+        // If meeting_time is also set, validate the combined date and time
+        if (formData.meeting_time) {
+          const [hours, minutes] = formData.meeting_time.split(':').map(Number)
+          const meetingDateTime = new Date(meetingDate)
+          meetingDateTime.setHours(hours, minutes, 0, 0)
+          const now = new Date()
+
+          if (meetingDateTime < now) {
+            setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
+            setIsSubmitting(false)
+            return
+          }
+        }
+      }
     }
 
     // Validate due date is not in the past
@@ -531,9 +613,13 @@ export default function CreateTaskModal({
                               type="date"
                               value={formData.meeting_date}
                               onChange={(e) => handleInputChange('meeting_date', e.target.value)}
+                              min={getTodayDate()}
                               className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                               required
                             />
+                            {validationError && (
+                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            )}
                           </div>
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -543,9 +629,13 @@ export default function CreateTaskModal({
                               type="time"
                               value={formData.meeting_time}
                               onChange={(e) => handleInputChange('meeting_time', e.target.value)}
+                              min={isMeetingTodaySelected() ? getCurrentTime() : undefined}
                               className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                               required
                             />
+                            {validationError && (
+                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            )}
                           </div>
                         </div>
                       </>
@@ -768,9 +858,13 @@ export default function CreateTaskModal({
                         type="date"
                         value={formData.meeting_date}
                         onChange={(e) => handleInputChange('meeting_date', e.target.value)}
+                        min={getTodayDate()}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
                         required
                       />
+                      {validationError && (
+                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -780,9 +874,13 @@ export default function CreateTaskModal({
                         type="time"
                         value={formData.meeting_time}
                         onChange={(e) => handleInputChange('meeting_time', e.target.value)}
+                        min={isMeetingTodaySelected() ? getCurrentTime() : undefined}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
                         required
                       />
+                      {validationError && (
+                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      )}
                     </div>
                   </>
                 )}
