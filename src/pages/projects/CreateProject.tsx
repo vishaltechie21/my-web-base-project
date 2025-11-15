@@ -36,6 +36,52 @@ export default function CreateProject() {
   const hasBlocks = blocks.length > 0
   const isBlockAllocationValid = !hasBlocks || totalBlockPlots === formData.number_of_plots
 
+  // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
+  const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
+    if (numPlots <= 0) return { rows: 0, cols: 0 }
+    const rows = Math.ceil(Math.sqrt(numPlots))
+    const cols = Math.ceil(numPlots / rows)
+    return { rows, cols }
+  }
+
+  // Auto-calculate grid dimensions for blocks when number_of_plots changes
+  const handleBlockNumberPlotsChange = (value: number) => {
+    // Always auto-calculate optimal grid dimensions when number_of_plots changes
+    if (value > 0) {
+      const suggested = calculateGridDimensions(value)
+      setBlockForm(prev => {
+        // Check if current grid is insufficient or much larger than needed
+        const currentCapacity = (prev.grid_rows || 0) * (prev.grid_cols || 0)
+        const isInsufficient = currentCapacity < value
+        const extraPercentage = currentCapacity > 0 && value > 0 ? ((currentCapacity - value) / value) * 100 : 0
+        const isMuchLarger = extraPercentage > 50
+        
+        // Always update if grid is insufficient, much larger, or not properly set
+        if (isInsufficient || isMuchLarger || !prev.grid_rows || !prev.grid_cols || prev.grid_rows === 0 || prev.grid_cols === 0) {
+          return {
+            ...prev,
+            number_of_plots: value,
+            grid_rows: suggested.rows,
+            grid_cols: suggested.cols
+          }
+        }
+        // If grid is sufficient and reasonable, just update number_of_plots
+        return {
+          ...prev,
+          number_of_plots: value
+        }
+      })
+    } else {
+      // Clear grid dimensions if plots is 0
+      setBlockForm(prev => ({
+        ...prev,
+        number_of_plots: value,
+        grid_rows: 0,
+        grid_cols: 0
+      }))
+    }
+  }
+
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
       navigate('/projects')
@@ -256,6 +302,14 @@ export default function CreateProject() {
       const capacity = blockForm.grid_rows * blockForm.grid_cols
       if (capacity < blockForm.number_of_plots) {
         newErrors.number_of_plots = `Grid capacity (${capacity}) must be at least equal to number of plots`
+      } else {
+        // Warn if grid is much larger than needed (more than 50% extra space)
+        const extraSpace = capacity - blockForm.number_of_plots
+        const extraPercentage = (extraSpace / blockForm.number_of_plots) * 100
+        if (extraPercentage > 50) {
+          const suggested = calculateGridDimensions(blockForm.number_of_plots)
+          newErrors.grid_rows = `Grid is ${Math.round(extraPercentage)}% larger than needed. Suggested: ${suggested.rows}×${suggested.cols}`
+        }
       }
     }
 
@@ -483,11 +537,14 @@ export default function CreateProject() {
                       {errors.number_of_plots}
                     </p>
                   )}
-                  {formData.number_of_plots > 0 && (
-                    <p className="text-xs text-neutral-500 mt-1">
-                      This will create a {formData.number_of_plots}×{formData.number_of_plots} grid ({formData.number_of_plots * formData.number_of_plots} boxes total)
-                    </p>
-                  )}
+                  {formData.number_of_plots > 0 && !hasBlocks && (() => {
+                    const gridDims = calculateGridDimensions(formData.number_of_plots)
+                    return (
+                      <p className="text-xs text-neutral-500 mt-1">
+                        This will create a {gridDims.rows}×{gridDims.cols} grid layout with exactly {formData.number_of_plots} cells
+                      </p>
+                    )
+                  })()}
                 </div>
 
                 {/* Blocks & Sectors */}
@@ -552,7 +609,7 @@ export default function CreateProject() {
                           type="number"
                           value={blockForm.number_of_plots || ''}
                           min={0}
-                          onChange={(e) => handleBlockFieldChange('number_of_plots', Number(e.target.value))}
+                          onChange={(e) => handleBlockNumberPlotsChange(Number(e.target.value))}
                           className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.number_of_plots ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., 10"
                           disabled={!formData.number_of_plots}
@@ -561,9 +618,38 @@ export default function CreateProject() {
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Grid Rows<span className="text-error"> *</span>
-                        </label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-sm font-medium text-neutral-700">
+                            Grid Rows<span className="text-error"> *</span>
+                          </label>
+                          {blockForm.number_of_plots > 0 && (() => {
+                            const suggested = calculateGridDimensions(blockForm.number_of_plots)
+                            const currentCapacity = (blockForm.grid_rows || 0) * (blockForm.grid_cols || 0)
+                            const isOptimal = blockForm.grid_rows === suggested.rows && blockForm.grid_cols === suggested.cols
+                            if (!isOptimal && currentCapacity >= blockForm.number_of_plots) {
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setBlockForm(prev => ({
+                                      ...prev,
+                                      grid_rows: suggested.rows,
+                                      grid_cols: suggested.cols
+                                    }))
+                                    if (blockFormErrors.grid_rows) {
+                                      setBlockFormErrors(prev => ({ ...prev, grid_rows: undefined }))
+                                    }
+                                  }}
+                                  className="text-xs text-primary hover:text-primary-dark font-medium"
+                                  title={`Use optimal grid: ${suggested.rows}×${suggested.cols}`}
+                                >
+                                  Use {suggested.rows}×{suggested.cols}
+                                </button>
+                              )
+                            }
+                            return null
+                          })()}
+                        </div>
                         <input
                           type="number"
                           value={blockForm.grid_rows || ''}
@@ -574,6 +660,18 @@ export default function CreateProject() {
                           disabled={!formData.number_of_plots}
                         />
                         {blockFormErrors.grid_rows && <p className="text-xs text-error mt-1">{blockFormErrors.grid_rows}</p>}
+                        {blockForm.number_of_plots > 0 && blockForm.grid_rows && blockForm.grid_cols && (() => {
+                          const capacity = blockForm.grid_rows * blockForm.grid_cols
+                          const suggested = calculateGridDimensions(blockForm.number_of_plots)
+                          if (capacity >= blockForm.number_of_plots && (blockForm.grid_rows !== suggested.rows || blockForm.grid_cols !== suggested.cols)) {
+                            return (
+                              <p className="text-xs text-neutral-500 mt-1">
+                                Grid: {capacity} cells ({blockForm.number_of_plots} plots) • Suggested: {suggested.rows}×{suggested.cols}
+                              </p>
+                            )
+                          }
+                          return null
+                        })()}
                       </div>
 
                       <div>

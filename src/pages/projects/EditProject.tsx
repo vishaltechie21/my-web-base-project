@@ -27,6 +27,16 @@ export default function EditProject() {
   const [formSubmitted, setFormSubmitted] = useState(false)
   const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
 
+  // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
+  const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
+    if (numPlots <= 0) return { rows: 0, cols: 0 }
+    const rows = Math.ceil(Math.sqrt(numPlots))
+    const cols = Math.ceil(numPlots / rows)
+    return { rows, cols }
+  }
+
+  const hasBlocks = blocks.length > 0
+
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
       navigate('/projects')
@@ -511,11 +521,14 @@ export default function EditProject() {
                       {errors.number_of_plots}
                     </p>
                   )}
-                  {formData.number_of_plots && formData.number_of_plots > 0 && (
-                    <p className="text-xs text-neutral-500 mt-1">
-                      This will create a {formData.number_of_plots}×{formData.number_of_plots} grid ({formData.number_of_plots * formData.number_of_plots} boxes total)
-                    </p>
-                  )}
+                  {formData.number_of_plots && formData.number_of_plots > 0 && !hasBlocks && (() => {
+                    const gridDims = calculateGridDimensions(formData.number_of_plots)
+                    return (
+                      <p className="text-xs text-neutral-500 mt-1">
+                        This will create a {gridDims.rows}×{gridDims.cols} grid layout with exactly {formData.number_of_plots} cells
+                      </p>
+                    )
+                  })()}
                 </div>
               </div>
 
@@ -597,6 +610,20 @@ export default function EditProject() {
                               <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-600">
                                 {block.grid_rows} × {block.grid_cols} = {block.grid_rows * block.grid_cols} cells
                               </div>
+                              {(() => {
+                                const capacity = block.grid_rows * block.grid_cols
+                                const suggested = calculateGridDimensions(blockPlots)
+                                const extraSpace = capacity - blockPlots
+                                const extraPercentage = (extraSpace / blockPlots) * 100
+                                if (extraPercentage > 50) {
+                                  return (
+                                    <p className="text-xs text-warning mt-1">
+                                      Grid is {Math.round(extraPercentage)}% larger than needed. Optimal: {suggested.rows}×{suggested.cols} (Note: Grid dimensions cannot be changed after plots are created)
+                                    </p>
+                                  )
+                                }
+                                return null
+                              })()}
                             </div>
 
                             {/* Plot Series Start (Read-only) */}

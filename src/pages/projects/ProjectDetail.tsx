@@ -228,13 +228,30 @@ export default function ProjectDetail() {
   }
 
   // Calculate grid dimensions based on selected block or project defaults
-  const gridRows = selectedBlock
-    ? selectedBlock.grid_rows
+  // When no blocks: calculate dimensions to have approximately number_of_plots total cells
+  const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
+    if (numPlots <= 0) return { rows: 0, cols: 0 }
+    // Calculate square-ish grid: rows = sqrt(numPlots), cols = ceil(numPlots/rows)
+    const rows = Math.ceil(Math.sqrt(numPlots))
+    const cols = Math.ceil(numPlots / rows)
+    return { rows, cols }
+  }
+
+  const gridDimensions = selectedBlock
+    ? { rows: selectedBlock.grid_rows, cols: selectedBlock.grid_cols }
+    : calculateGridDimensions(project?.number_of_plots || 0)
+  
+  const gridRows = gridDimensions.rows
+  const gridCols = gridDimensions.cols
+  
+  // For both projects and blocks: limit to exactly number_of_plots cells
+  const maxPlots = selectedBlock
+    ? selectedBlock.number_of_plots
     : (project?.number_of_plots || 0)
-  const gridCols = selectedBlock
-    ? selectedBlock.grid_cols
-    : 10 // Fixed 10 columns for projects without blocks (backward compatibility)
-  const totalBoxes = gridRows * gridCols
+  
+  // Total boxes to render: exactly maxPlots (not gridRows * gridCols)
+  // This ensures we only show the exact number of plots, even if grid is larger
+  const totalBoxes = maxPlots
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -293,9 +310,12 @@ export default function ProjectDetail() {
               {selectedBlock ? selectedBlock.name : 'All Plots'}
             </h2>
             <p className="text-sm text-neutral-600 mt-1">
-              Grid {gridRows}×{gridCols} • {gridRows * gridCols} cells
+              Grid {gridRows}×{gridCols} • {totalBoxes} cells
               {selectedBlock && (
                 <> • {selectedBlock.number_of_plots} plots configured</>
+              )}
+              {!selectedBlock && project && (
+                <> • {project.number_of_plots} plots</>
               )}
             </p>
           </div>
@@ -313,7 +333,7 @@ export default function ProjectDetail() {
             <div className="flex items-center gap-2">
               <span className="h-3 w-3 rounded-full bg-neutral-200"></span>
               <p className="text-xs font-medium text-neutral-600">
-                Empty • {gridRows * gridCols - filteredPlots.length}
+                Empty • {totalBoxes - filteredPlots.length}
               </p>
             </div>
           </div>
@@ -340,6 +360,7 @@ export default function ProjectDetail() {
             }}
           >
           {Array.from({ length: totalBoxes }, (_, index) => {
+            // Map cell index to grid position
             const gridRow = Math.floor(index / gridCols)
             const gridCol = index % gridCols
             const plot = getPlotAtPositionOptimized(gridRow, gridCol)
