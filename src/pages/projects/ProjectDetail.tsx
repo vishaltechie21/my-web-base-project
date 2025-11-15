@@ -341,22 +341,21 @@ export default function ProjectDetail() {
       </div>
 
       {/* Plot Map Grid Container - Dynamic layout based on block or project */}
-      <div className="bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-4">
+      <div className="p-4 flex justify-center">
         <div
           ref={gridContainerRef}
-          className="w-full overflow-auto"
+          className="overflow-auto"
           style={{
-            maxHeight: 'calc(100vh - 400px)',
-            maxWidth: '100%'
+            maxHeight: 'calc(100vh - 400px)'
           }}
         >
           <div
-            className="inline-grid"
+            className="grid"
             style={{
               display: 'grid',
-              gridTemplateColumns: `repeat(${gridCols}, minmax(48px, 1fr))`,
+              gridTemplateColumns: `repeat(${gridCols}, 40px)`,
               gap: '2px',
-              minWidth: '100%'
+              width: 'fit-content'
             }}
           >
           {Array.from({ length: totalBoxes }, (_, index) => {
@@ -458,8 +457,6 @@ const PlotBox = memo(function PlotBox({
           flex
           items-center
           justify-center
-          w-full
-          h-full
           relative
           rounded
           border
@@ -476,16 +473,17 @@ const PlotBox = memo(function PlotBox({
         `}
         title={!isEditable ? 'This plot is sold and cannot be edited' : undefined}
         style={{
-          minHeight: '48px'
+          width: '40px',
+          height: '40px'
         }}
       >
         {isEmpty ? (
-          <i className="fas fa-plus text-neutral-500 text-sm"></i>
+          <i className="fas fa-plus text-neutral-500 text-xs"></i>
         ) : (
-          <div className="flex flex-col items-center justify-center text-center leading-tight">
-            <span className="text-sm font-bold tracking-wide">{plot?.plot_number}</span>
+          <div className="flex flex-col items-center justify-center text-center leading-tight px-1">
+            <span className="text-xs font-bold tracking-wide">{plot?.plot_number}</span>
             {plot?.status && (
-              <span className="text-[10px] font-semibold uppercase mt-1 opacity-90">
+              <span className="text-[8px] font-semibold uppercase mt-0.5 opacity-90">
                 {STATUS_LABELS[plot.status]}
               </span>
             )}
@@ -509,4 +507,3 @@ const PlotBox = memo(function PlotBox({
     </>
   )
 })
-
