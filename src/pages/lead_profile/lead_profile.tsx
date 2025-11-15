@@ -273,6 +273,52 @@ export default function LeadProfile() {
 
                     if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
                         const metadata = pendingRequest.metadata as Record<string, unknown>
+                        const requestedById = typeof metadata.requested_by_id === 'string' ? metadata.requested_by_id : null
+                        let isManagerAgentRequest = false
+                        
+                        // For managers, check if the request is from one of their agents
+                        if (profile?.role === 'manager' && requestedById) {
+                            try {
+                                const { data: managerAgents, error: agentsError } = await supabase
+                                    .from('users')
+                                    .select('id')
+                                    .eq('parent_id', profile.id)
+                                    .eq('role', 'agent')
+
+                                if (agentsError) {
+                                    console.error('Error fetching manager agents:', agentsError)
+                                    setLatestReopenRequest(null)
+                                    return
+                                }
+
+                                const agentIds = managerAgents?.map(agent => agent.id) || []
+                                // Check if request is from one of the manager's agents
+                                isManagerAgentRequest = agentIds.includes(requestedById)
+                                
+                                // If not from manager's agents, don't show the request
+                                if (!isManagerAgentRequest) {
+                                    setLatestReopenRequest(null)
+                                    return
+                                }
+                                
+                                // For managers, if request is from their agent, set it immediately (bypass date check)
+                                // This allows managers to see that their agent has already requested
+                                setLatestReopenRequest({
+                                    reason: (metadata.reason as string) || '',
+                                    requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                    requested_by: (metadata.requested_by as string) || 'Unknown',
+                                    requested_by_id: requestedById || '',
+                                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                })
+                                return
+                            } catch (error) {
+                                console.error('Error checking manager agents:', error)
+                                setLatestReopenRequest(null)
+                                return
+                            }
+                        }
+
+                        // For non-managers (agents/organizations), do date validation
                         // Only set if this is a legitimate existing request (not auto-created)
                         // Verify the request was created before the deal was closed as lost
                         try {
@@ -286,7 +332,7 @@ export default function LeadProfile() {
                                     reason: (metadata.reason as string) || '',
                                     requested_stage: (metadata.requested_stage as string) || 'Qualified',
                                     requested_by: (metadata.requested_by as string) || 'Unknown',
-                                    requested_by_id: (metadata.requested_by_id as string) || '',
+                                    requested_by_id: requestedById || '',
                                     requested_by_role: (metadata.requested_by_role as string) || 'agent'
                                 })
                             } else {
@@ -315,7 +361,7 @@ export default function LeadProfile() {
         }
 
         fetchPendingRequest()
-    }, [lead?.id, lead?.is_deal, lead?.deal_stage, lead?.deal_end_date])
+    }, [lead?.id, lead?.is_deal, lead?.deal_stage, lead?.deal_end_date, profile?.id, profile?.role])
 
     // Lead Owner Details collapse state
     const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)

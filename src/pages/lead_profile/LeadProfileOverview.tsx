@@ -530,7 +530,11 @@ export default function LeadProfileOverview({
                                     </div>
                                     <p className="text-lg font-semibold text-success flex items-center">
                                         <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
-                                        {Number(lead.deal_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        {Number(lead.deal_value).toLocaleString('en-IN', { 
+                                            minimumFractionDigits: 0, 
+                                            maximumFractionDigits: 2,
+                                            useGrouping: true
+                                        })}
                                     </p>
                                 </div>
                             )}
