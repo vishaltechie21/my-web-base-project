@@ -245,9 +245,12 @@ export default function LeadProfile() {
     // Clear reopen request when lead changes (to avoid showing pending status from different deals)
     useEffect(() => {
         setLatestReopenRequest(null)
+        // Ensure reopen modal is closed when lead changes
+        setShowReopenDealModal(false)
     }, [lead?.id])
 
     // Fetch pending reopen request when lead loads and deal is closed lost
+    // Only fetch existing requests, never create new ones automatically
     useEffect(() => {
         const fetchPendingRequest = async () => {
             if (!lead?.id) return
@@ -270,13 +273,81 @@ export default function LeadProfile() {
 
                     if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
                         const metadata = pendingRequest.metadata as Record<string, unknown>
-                        setLatestReopenRequest({
-                            reason: (metadata.reason as string) || '',
-                            requested_stage: (metadata.requested_stage as string) || 'Qualified',
-                            requested_by: (metadata.requested_by as string) || 'Unknown',
-                            requested_by_id: (metadata.requested_by_id as string) || '',
-                            requested_by_role: (metadata.requested_by_role as string) || 'agent'
-                        })
+                        const requestedById = typeof metadata.requested_by_id === 'string' ? metadata.requested_by_id : null
+                        let isManagerAgentRequest = false
+                        
+                        // For managers, check if the request is from one of their agents
+                        if (profile?.role === 'manager' && requestedById) {
+                            try {
+                                const { data: managerAgents, error: agentsError } = await supabase
+                                    .from('users')
+                                    .select('id')
+                                    .eq('parent_id', profile.id)
+                                    .eq('role', 'agent')
+
+                                if (agentsError) {
+                                    console.error('Error fetching manager agents:', agentsError)
+                                    setLatestReopenRequest(null)
+                                    return
+                                }
+
+                                const agentIds = managerAgents?.map(agent => agent.id) || []
+                                // Check if request is from one of the manager's agents
+                                isManagerAgentRequest = agentIds.includes(requestedById)
+                                
+                                // If not from manager's agents, don't show the request
+                                if (!isManagerAgentRequest) {
+                                    setLatestReopenRequest(null)
+                                    return
+                                }
+                                
+                                // For managers, if request is from their agent, set it immediately (bypass date check)
+                                // This allows managers to see that their agent has already requested
+                                setLatestReopenRequest({
+                                    reason: (metadata.reason as string) || '',
+                                    requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                    requested_by: (metadata.requested_by as string) || 'Unknown',
+                                    requested_by_id: requestedById || '',
+                                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                })
+                                return
+                            } catch (error) {
+                                console.error('Error checking manager agents:', error)
+                                setLatestReopenRequest(null)
+                                return
+                            }
+                        }
+
+                        // For non-managers (agents/organizations), do date validation
+                        // Only set if this is a legitimate existing request (not auto-created)
+                        // Verify the request was created before the deal was closed as lost
+                        try {
+                            const requestDate = new Date(pendingRequest.event_date || '')
+                            const dealCloseDate = lead.deal_end_date ? new Date(lead.deal_end_date + 'T00:00:00') : null
+                            
+                            // Only set request if it was created before the deal was closed (to prevent auto-created requests)
+                            // Add 1 second buffer to handle timing edge cases
+                            if (!dealCloseDate || isNaN(requestDate.getTime()) || requestDate.getTime() < (dealCloseDate.getTime() - 1000)) {
+                                setLatestReopenRequest({
+                                    reason: (metadata.reason as string) || '',
+                                    requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                                    requested_by: (metadata.requested_by as string) || 'Unknown',
+                                    requested_by_id: requestedById || '',
+                                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                })
+                            } else {
+                                // Ignore requests created after deal was closed (likely auto-created bug)
+                                console.warn('Ignoring reopen request created after deal was closed as lost', {
+                                    requestDate: requestDate.toISOString(),
+                                    dealCloseDate: dealCloseDate?.toISOString()
+                                })
+                                setLatestReopenRequest(null)
+                            }
+                        } catch (dateError) {
+                            // If date comparison fails, err on the side of caution and don't show the request
+                            console.error('Error comparing dates for reopen request:', dateError)
+                            setLatestReopenRequest(null)
+                        }
                     } else {
                         setLatestReopenRequest(null)
                     }
@@ -290,7 +361,7 @@ export default function LeadProfile() {
         }
 
         fetchPendingRequest()
-    }, [lead?.id, lead?.is_deal, lead?.deal_stage])
+    }, [lead?.id, lead?.is_deal, lead?.deal_stage, lead?.deal_end_date, profile?.id, profile?.role])
 
     // Lead Owner Details collapse state
     const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)
@@ -1083,7 +1154,8 @@ export default function LeadProfile() {
         if (!lead) return
 
         let newValueRaw = individualFieldValues[fieldName]
-        if (fieldName === 'skype_id') {
+        // Normalize mobile and WhatsApp numbers to ensure consistent +91 prefix format
+        if (fieldName === 'skype_id' || fieldName === 'mobile') {
             const digits = extractWhatsappDigits(newValueRaw ?? '')
             newValueRaw = buildWhatsappValue(digits)
         }
@@ -1444,8 +1516,12 @@ export default function LeadProfile() {
         try {
             const oldData = { ...lead }
 
+            // Normalize WhatsApp and mobile numbers to ensure consistent +91 prefix format
             const whatsappDigits = extractWhatsappDigits(formData.skype_id ?? '')
             const normalizedWhatsapp = buildWhatsappValue(whatsappDigits)  // returns string | null
+
+            const mobileDigits = extractWhatsappDigits(formData.mobile ?? '')
+            const normalizedMobile = buildWhatsappValue(mobileDigits)  // returns string | null
 
             const { data, error } = await supabase  // Add data to destructuring
                 .from('leads')
@@ -1463,7 +1539,7 @@ export default function LeadProfile() {
                     industry: formData.industry,
                     title: formData.title,
                     secondary_email: formData.secondary_email,
-                    mobile: formData.mobile,
+                    mobile: normalizedMobile,
                     date_of_birth: formData.date_of_birth,
                     fax: formData.fax,
                     website: formData.website,
@@ -1759,11 +1835,11 @@ export default function LeadProfile() {
             if (!value) return '-'
             if (fieldName === 'date_of_birth') {
                 try {
-                    const date = new Date(value);
-                    const day = String(date.getDate()).padStart(2, '0');
-                    const month = String(date.getMonth() + 1).padStart(2, '0');
-                    const year = date.getFullYear();
-                    return `${day}/${month}/${year}`;
+                    return new Date(value).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    })
                 } catch {
                     return value
                 }

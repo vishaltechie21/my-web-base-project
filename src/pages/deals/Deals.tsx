@@ -114,7 +114,12 @@ export default function Deals() {
 
           if (currentProfile.role === 'organization') {
             timelineQuery = timelineQuery.eq('organization_id', currentProfile.id)
-          } else if (currentProfile.role === 'manager' || currentProfile.role === 'agent') {
+          } else if (currentProfile.role === 'manager') {
+            // Managers can see all reopen requests from their agents
+            // First, fetch all requests for the organization, then filter client-side
+            // This is necessary because Supabase JSONB queries don't support OR with multiple contains
+            timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id || currentProfile.id)
+          } else if (currentProfile.role === 'agent') {
             timelineQuery = timelineQuery.contains('metadata', { requested_by_id: currentProfile.id })
           } else if (currentProfile.role === 'administrator' && currentProfile.organization_id) {
             timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id)
@@ -127,6 +132,22 @@ export default function Deals() {
           }
 
           if (!isMounted) return
+
+          // For managers, get their agent IDs to filter requests
+          let managerAgentIds: string[] = []
+          if (currentProfile.role === 'manager') {
+            const { data: managerAgents, error: agentsError } = await supabase
+              .from('users')
+              .select('id')
+              .eq('parent_id', currentProfile.id)
+              .eq('role', 'agent')
+
+            if (agentsError) {
+              console.error('Error fetching manager agents:', agentsError)
+            } else {
+              managerAgentIds = managerAgents?.map(agent => agent.id) || []
+            }
+          }
 
           const mappedRows = (timelineData ?? [])
             .map((event) => {
@@ -180,6 +201,16 @@ export default function Deals() {
             })
             .filter((row): row is DealRow => row !== null)
             .filter((row) => ['Closed Lost', 'Closed Won'].includes(row.deal_stage || ''))
+            // For managers, only show requests from their agents
+            .filter((row) => {
+              if (currentProfile.role === 'manager') {
+                if (managerAgentIds.length === 0) {
+                  return false // No agents, show nothing
+                }
+                return row.reopenRequest?.requestedById && managerAgentIds.includes(row.reopenRequest.requestedById)
+              }
+              return true
+            })
 
           setRows(mappedRows)
         } else {
@@ -908,7 +939,11 @@ export default function Deals() {
                         {row.deal_value ? (
                           <span className="font-semibold text-success flex items-center">
                             <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
-                            {Number(row.deal_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {Number(row.deal_value).toLocaleString('en-IN', { 
+                              minimumFractionDigits: 0, 
+                              maximumFractionDigits: 2,
+                              useGrouping: true
+                            })}
                           </span>
                         ) : (
                           <span className="text-neutral-400">-</span>
