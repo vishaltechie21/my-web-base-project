@@ -1083,7 +1083,8 @@ export default function LeadProfile() {
         if (!lead) return
 
         let newValueRaw = individualFieldValues[fieldName]
-        if (fieldName === 'skype_id') {
+        // Normalize mobile and WhatsApp numbers to ensure consistent +91 prefix format
+        if (fieldName === 'skype_id' || fieldName === 'mobile') {
             const digits = extractWhatsappDigits(newValueRaw ?? '')
             newValueRaw = buildWhatsappValue(digits)
         }
@@ -1444,8 +1445,12 @@ export default function LeadProfile() {
         try {
             const oldData = { ...lead }
 
+            // Normalize WhatsApp and mobile numbers to ensure consistent +91 prefix format
             const whatsappDigits = extractWhatsappDigits(formData.skype_id ?? '')
             const normalizedWhatsapp = buildWhatsappValue(whatsappDigits)  // returns string | null
+
+            const mobileDigits = extractWhatsappDigits(formData.mobile ?? '')
+            const normalizedMobile = buildWhatsappValue(mobileDigits)  // returns string | null
 
             const { data, error } = await supabase  // Add data to destructuring
                 .from('leads')
@@ -1463,7 +1468,7 @@ export default function LeadProfile() {
                     industry: formData.industry,
                     title: formData.title,
                     secondary_email: formData.secondary_email,
-                    mobile: formData.mobile,
+                    mobile: normalizedMobile,
                     date_of_birth: formData.date_of_birth,
                     fax: formData.fax,
                     website: formData.website,
@@ -1541,7 +1546,7 @@ export default function LeadProfile() {
 
         // Global edit mode - show input field
         if (isEditing) {
-            if (fieldName === 'skype_id') {
+            if (fieldName === 'skype_id' || fieldName === 'mobile') {
                 const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
                 const digits = extractWhatsappDigits(currentValue)
 
@@ -1586,7 +1591,7 @@ export default function LeadProfile() {
 
         // Individual edit mode - show input with save/cancel buttons in top right
         if (editingFields.has(fieldName)) {
-            if (fieldName === 'skype_id') {
+            if (fieldName === 'skype_id' || fieldName === 'mobile') {
                 const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
                 const digits = extractWhatsappDigits(currentValue || '')
 
