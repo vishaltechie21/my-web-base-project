@@ -13,6 +13,52 @@ import type { CrmUserProfile } from '../../types/user'
 import { createCallTimelineEvent } from '../../utils/timelineUtils'
 import type { TaskWithDetails } from '../../types/timeline'
 
+type LeadRow = Database['public']['Tables']['leads']['Row']
+
+type AssignableUser = {
+    id: string
+    name: string
+    email: string
+    role: string
+    phone?: string
+}
+
+type LeadProfileModalsProps = {
+    lead: LeadRow
+    profile: CrmUserProfile | null
+    onRefreshLead: () => Promise<void>
+    showCallModal: boolean
+    setShowCallModal: React.Dispatch<React.SetStateAction<boolean>>
+    showTaskListModal: boolean
+    setShowTaskListModal: React.Dispatch<React.SetStateAction<boolean>>
+    taskListStatus: 'open' | 'closed'
+    handleTaskClick: (task: TaskWithDetails) => void
+    showConvertModal: boolean
+    setShowConvertModal: React.Dispatch<React.SetStateAction<boolean>>
+    showClosedWonModal: boolean
+    setShowClosedWonModal: React.Dispatch<React.SetStateAction<boolean>>
+    showClosedLostModal: boolean
+    setShowClosedLostModal: React.Dispatch<React.SetStateAction<boolean>>
+    showSiteVisitModal: boolean
+    setShowSiteVisitModal: React.Dispatch<React.SetStateAction<boolean>>
+    showStatusChangeModal: boolean
+    setShowStatusChangeModal: React.Dispatch<React.SetStateAction<boolean>>
+    pendingStatusChange: { oldStatus: string; newStatus: string } | null
+    setPendingStatusChange: React.Dispatch<React.SetStateAction<{ oldStatus: string; newStatus: string } | null>>
+    showReopenDealModal: boolean
+    setShowReopenDealModal: React.Dispatch<React.SetStateAction<boolean>>
+    latestReopenRequest: ReopenRequest | null
+    setLatestReopenRequest: React.Dispatch<React.SetStateAction<ReopenRequest | null>>
+    showReassignModal: boolean
+    setShowReassignModal: React.Dispatch<React.SetStateAction<boolean>>
+    assignableUsers: AssignableUser[]
+    loadingAssignableUsers: boolean
+    selectedNewAgent: AssignableUser | null
+    setSelectedNewAgent: React.Dispatch<React.SetStateAction<AssignableUser | null>>
+    handleReassign: (id: string, name: string) => Promise<void>
+    assignedUser: Database['public']['Tables']['users']['Row'] | null
+}
+
 /**
  * Handles rendering of every modal used in the lead profile view to keep the container lean.
  */
@@ -489,50 +535,4 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
             )}
         </>
     )
-}
-
-type LeadProfileModalsProps = {
-    lead: LeadRow
-    profile: CrmUserProfile | null
-    onRefreshLead: () => Promise<void>
-    showCallModal: boolean
-    setShowCallModal: React.Dispatch<React.SetStateAction<boolean>>
-    showTaskListModal: boolean
-    setShowTaskListModal: React.Dispatch<React.SetStateAction<boolean>>
-    taskListStatus: 'open' | 'closed'
-    handleTaskClick: (task: TaskWithDetails) => void
-    showConvertModal: boolean
-    setShowConvertModal: React.Dispatch<React.SetStateAction<boolean>>
-    showClosedWonModal: boolean
-    setShowClosedWonModal: React.Dispatch<React.SetStateAction<boolean>>
-    showClosedLostModal: boolean
-    setShowClosedLostModal: React.Dispatch<React.SetStateAction<boolean>>
-    showSiteVisitModal: boolean
-    setShowSiteVisitModal: React.Dispatch<React.SetStateAction<boolean>>
-    showStatusChangeModal: boolean
-    setShowStatusChangeModal: React.Dispatch<React.SetStateAction<boolean>>
-    pendingStatusChange: { oldStatus: string; newStatus: string } | null
-    setPendingStatusChange: React.Dispatch<React.SetStateAction<{ oldStatus: string; newStatus: string } | null>>
-    showReopenDealModal: boolean
-    setShowReopenDealModal: React.Dispatch<React.SetStateAction<boolean>>
-    latestReopenRequest: ReopenRequest | null
-    setLatestReopenRequest: React.Dispatch<React.SetStateAction<ReopenRequest | null>>
-    showReassignModal: boolean
-    setShowReassignModal: React.Dispatch<React.SetStateAction<boolean>>
-    assignableUsers: AssignableUser[]
-    loadingAssignableUsers: boolean
-    selectedNewAgent: AssignableUser | null
-    setSelectedNewAgent: React.Dispatch<React.SetStateAction<AssignableUser | null>>
-    handleReassign: (id: string, name: string) => Promise<void>
-    assignedUser: Database['public']['Tables']['users']['Row'] | null
-}
-
-type LeadRow = Database['public']['Tables']['leads']['Row']
-
-type AssignableUser = {
-    id: string
-    name: string
-    email: string
-    role: string
-    phone?: string
 }
