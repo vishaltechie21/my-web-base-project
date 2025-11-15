@@ -239,13 +239,19 @@ export default function Leads() {
 
       setLoadingUsers(true)
       try {
-        const { data, error } = await supabase
+        let query = supabase
           .from('users')
           .select('id, name, email, role')
           .in('role', ['manager', 'agent'])
           .eq('status', 'active')
           .eq('organization_id', profile.id)
-          .order('name')
+
+        // If viewing a specific agent's leads, exclude that agent from the assignable list
+        if (viewMode === 'agent' && selectedAgent?.id) {
+          query = query.neq('id', selectedAgent.id)
+        }
+
+        const { data, error } = await query.order('name')
 
         if (error) throw error
         setAssignableUsers(data || [])
@@ -258,7 +264,7 @@ export default function Leads() {
     }
 
     fetchAssignableUsers()
-  }, [profile?.id, profile?.role])
+  }, [profile?.id, profile?.role, viewMode, selectedAgent?.id])
 
   // Fetch total deals count
   useEffect(() => {
@@ -1629,7 +1635,7 @@ export default function Leads() {
                                           }}
                                           className="bg-warning text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                           title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot reassign junk or unqualified leads' : 'Reassign Lead'}
-                                          disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
+                                          disabled={row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                         >
                                           <i className="fas fa-user-edit mr-2"></i>
                                           Reassign
@@ -1643,7 +1649,7 @@ export default function Leads() {
                                         }}
                                         className="bg-primary text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                         title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead'}
-                                        disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
+                                        disabled={row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                       >
                                         <i className="fas fa-user-plus mr-2"></i>
                                         Assign

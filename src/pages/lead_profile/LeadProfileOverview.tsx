@@ -3,6 +3,11 @@ import ClickToCall from '../../components/ClickToCall'
 import CallHistory from '../../components/CallHistory'
 import Tooltip from '../../components/Tooltip'
 import { countCharacters } from './leadProfileFormatting'
+import {
+    extractWhatsappDigits,
+    sanitizeWhatsappInputDigits,
+    buildWhatsappValue
+} from './leadProfileWhatsappUtils'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 
@@ -163,13 +168,25 @@ export default function LeadProfileOverview({
                                                     <i className="fas fa-mobile-alt text-info mr-2"></i>
                                                     <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                 </div>
-                                                <input
-                                                    type="tel"
-                                                    value={individualFieldValues.mobile || ''}
-                                                    onChange={(e) => handleFieldValueChange('mobile', e.target.value)}
-                                                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
-                                                    autoFocus
-                                                />
+                                                <div className="flex rounded-lg shadow-sm">
+                                                    <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                                                        +91
+                                                    </span>
+                                                    <input
+                                                        type="tel"
+                                                        value={extractWhatsappDigits(individualFieldValues.mobile ?? lead.mobile ?? '')}
+                                                        onChange={(e) => {
+                                                            const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                                            handleFieldValueChange('mobile', buildWhatsappValue(nextDigits) ?? '')
+                                                        }}
+                                                        maxLength={10}
+                                                        placeholder="9876543210"
+                                                        className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                                                        autoFocus
+                                                        data-field-input="mobile"
+                                                    />
+                                                </div>
+                                                <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
                                                 <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls="mobile">
                                                     <button
                                                         onClick={() => handleIndividualFieldSave('mobile')}
