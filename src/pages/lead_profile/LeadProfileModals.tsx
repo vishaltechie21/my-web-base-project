@@ -231,8 +231,14 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
             {showClosedLostModal && lead && (
                 <DealClosedLostModal
                     isOpen={showClosedLostModal}
-                    onClose={() => setShowClosedLostModal(false)}
+                    onClose={() => {
+                        setShowClosedLostModal(false)
+                        // Clear any stale reopen request state when closing the modal
+                        setLatestReopenRequest(null)
+                    }}
                     onSuccess={async () => {
+                        // Clear reopen request state to prevent any automatic triggering
+                        setLatestReopenRequest(null)
                         await onRefreshLead()
                         setShowClosedLostModal(false)
                     }}
