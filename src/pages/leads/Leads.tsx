@@ -501,6 +501,10 @@ export default function Leads() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
+        (leadSourceFilter === 'IVR Incoming' && (
+          leadSourceLower.includes('inbound') ||
+          leadSourceLower.includes('ivr')
+        )) ||
         (leadSourceFilter === 'Other' && (
           // Other includes all leads that don't match the above categories
           adPlatformValue !== 'website' &&
@@ -517,7 +521,9 @@ export default function Leads() {
           !leadSourceLower.includes('import') &&
           !leadSourceLower.includes('upload') &&
           !leadSourceLower.includes('excel') &&
-          !leadSourceLower.includes('csv')
+          !leadSourceLower.includes('csv') &&
+          !leadSourceLower.includes('inbound') &&
+          !leadSourceLower.includes('ivr')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
@@ -551,6 +557,8 @@ export default function Leads() {
                   return (fieldValue as string)?.toLowerCase().includes('chat') || (fieldValue as string)?.toLowerCase().includes('live chat')
                 } else if (sourceValue === 'Import Lead') {
                   return (fieldValue as string)?.toLowerCase().includes('import') || (fieldValue as string)?.toLowerCase().includes('upload')
+                  } else if (sourceValue === 'IVR Incoming') {
+                    return (fieldValue as string)?.toLowerCase().includes('inbound') || (fieldValue as string)?.toLowerCase().includes('ivr')
                 }
                 return fieldValue === sourceValue
               })

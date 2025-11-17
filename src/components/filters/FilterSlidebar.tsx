@@ -498,7 +498,7 @@ export default function ZohoStyleFilterPanel({
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead'],
+          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'IVR Incoming'],
           active: false
         },
         {
