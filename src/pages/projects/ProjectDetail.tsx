@@ -4,7 +4,17 @@ import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import type { ProjectWithPlots, Plot } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
+import ZohoStyleFilterPanel, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import Swal from 'sweetalert2'
+
+type InventoryFilterState = {
+  includeBlocks: string[]
+  excludeBlocks: string[]
+  statuses: string[]
+  statusOperator: 'include' | 'exclude'
+  plotSizes: string[]
+  plotSizeOperator: 'include' | 'exclude'
+}
 
 // Plot status colors mapping
 const PLOT_STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
@@ -48,13 +58,69 @@ export default function ProjectDetail() {
   const [selectedPlot, setSelectedPlot] = useState<{ plot: Plot | null; gridRow: number; gridCol: number } | null>(null)
   const [showPlotModal, setShowPlotModal] = useState(false)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
+  const [inventoryFilters, setInventoryFilters] = useState<ZohoFilterData | null>(null)
+  const [showInventoryFilters, setShowInventoryFilters] = useState(false)
   const gridContainerRef = useRef<HTMLDivElement>(null)
 
   // Get blocks and determine if project has blocks
   const hasBlocks = project && project.blocks && project.blocks.length > 0
-  const selectedBlock = hasBlocks && selectedBlockId
-    ? project.blocks.find(b => b.id === selectedBlockId) || null
-    : null
+
+  const inventoryFilterState = useMemo<InventoryFilterState>(() => {
+    const includeBlocks: string[] = []
+    const excludeBlocks: string[] = []
+    let statusOperator: 'include' | 'exclude' = 'include'
+    let plotSizeOperator: 'include' | 'exclude' = 'include'
+    const statuses: string[] = []
+    const plotSizes: string[] = []
+
+    inventoryFilters?.fieldFilters.forEach(filter => {
+      if (filter.field === 'block_id' && Array.isArray(filter.value)) {
+        if (filter.operator === 'exclude') {
+          excludeBlocks.push(...(filter.value as string[]))
+        } else {
+          includeBlocks.push(...(filter.value as string[]))
+        }
+      }
+
+      if (filter.field === 'status' && Array.isArray(filter.value)) {
+        statusOperator = filter.operator
+        statuses.push(...(filter.value as string[]))
+      }
+
+      if (filter.field === 'plot_size' && Array.isArray(filter.value)) {
+        plotSizeOperator = filter.operator
+        plotSizes.push(...(filter.value as string[]))
+      }
+    })
+
+    return {
+      includeBlocks,
+      excludeBlocks,
+      statuses,
+      statusOperator,
+      plotSizes,
+      plotSizeOperator
+    }
+  }, [inventoryFilters])
+
+  const activeInventoryFiltersCount = useMemo(() => {
+    if (!inventoryFilters?.fieldFilters) {
+      return 0
+    }
+
+    return inventoryFilters.fieldFilters.filter((filter: FieldFilter) => {
+      if (filter.type === 'multiselect') {
+        return Array.isArray(filter.value) && filter.value.length > 0
+      }
+      if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+        return Boolean(filter.value.from || filter.value.to)
+      }
+      if (filter.type === 'number') {
+        return typeof filter.value === 'number' && filter.value > 0
+      }
+      return Boolean(filter.value)
+    }).length
+  }, [inventoryFilters])
 
   // Set default selected block on project load
   useEffect(() => {
@@ -65,19 +131,80 @@ export default function ProjectDetail() {
     }
   }, [hasBlocks, selectedBlockId, project])
 
-  // Collect plots for current context (block vs legacy)
-  const filteredPlots = useMemo(() => {
-    if (!project) return []
-    if (selectedBlockId) {
-      return project.plots.filter(plot => plot.block_id === selectedBlockId)
+  useEffect(() => {
+    setInventoryFilters(null)
+    setShowInventoryFilters(false)
+  }, [id])
+
+  const effectiveBlockId = useMemo(() => {
+    if (inventoryFilterState.includeBlocks.length > 0) {
+      return inventoryFilterState.includeBlocks[0]
     }
-    // Projects without blocks should show all plots
+    return selectedBlockId
+  }, [inventoryFilterState.includeBlocks, selectedBlockId])
+
+  useEffect(() => {
     if (!hasBlocks) {
-      return project.plots
+      return
     }
-    // Projects with blocks but no selection (should not happen) -> empty
-    return []
-  }, [project?.plots, selectedBlockId, hasBlocks])
+
+    if (inventoryFilterState.includeBlocks.length > 0) {
+      const nextBlockId = inventoryFilterState.includeBlocks[0]
+      if (nextBlockId && nextBlockId !== selectedBlockId) {
+        setSelectedBlockId(nextBlockId)
+      }
+    }
+  }, [inventoryFilterState.includeBlocks, hasBlocks, selectedBlockId])
+
+  const activeBlock = useMemo(() => {
+    if (!hasBlocks || !project || !effectiveBlockId) {
+      return null
+    }
+    return project.blocks.find(block => block.id === effectiveBlockId) || null
+  }, [hasBlocks, project, effectiveBlockId])
+
+  // Collect plots for current context (block vs legacy)
+  const blockScopedPlots = useMemo(() => {
+    if (!project) return []
+    if (hasBlocks) {
+      if (effectiveBlockId) {
+        return project.plots.filter(plot => plot.block_id === effectiveBlockId)
+      }
+      return []
+    }
+    return project.plots
+  }, [project, hasBlocks, effectiveBlockId])
+
+  const filteredPlots = useMemo(() => {
+    let plots = blockScopedPlots
+
+    if (hasBlocks && inventoryFilterState.excludeBlocks.length > 0) {
+      plots = plots.filter(plot => !inventoryFilterState.excludeBlocks.includes(plot.block_id || ''))
+    }
+
+    if (inventoryFilterState.statuses.length > 0) {
+      const normalizedStatuses = inventoryFilterState.statuses.map(status =>
+        status.toLowerCase().replace(/\s+/g, '_')
+      )
+
+      plots = plots.filter(plot => {
+        const match = normalizedStatuses.includes(plot.status)
+        return inventoryFilterState.statusOperator === 'exclude' ? !match : match
+      })
+    }
+
+    if (inventoryFilterState.plotSizes.length > 0) {
+      plots = plots.filter(plot => {
+        const sizeValue = plot.plot_size || ''
+        const match = inventoryFilterState.plotSizes.includes(sizeValue)
+        return inventoryFilterState.plotSizeOperator === 'exclude' ? !match : match
+      })
+    }
+
+    return plots
+  }, [blockScopedPlots, hasBlocks, inventoryFilterState])
+
+  const isBlockFilterLocked = inventoryFilterState.includeBlocks.length > 0
 
   // Optimization: Memoize plot positions map for faster lookups
   const plotsByPosition = useMemo(() => {
@@ -144,6 +271,15 @@ export default function ProjectDetail() {
     setShowPlotModal(false)
     setSelectedPlot(null)
     fetchProject()
+  }
+
+  const handleApplyInventoryFilters = (filters: ZohoFilterData) => {
+    setInventoryFilters(filters)
+    setShowInventoryFilters(false)
+  }
+
+  const handleClearInventoryFilters = () => {
+    setInventoryFilters(null)
   }
 
   const getPlotTooltipContent = (plot: Plot | null): string => {
@@ -237,16 +373,16 @@ export default function ProjectDetail() {
     return { rows, cols }
   }
 
-  const gridDimensions = selectedBlock
-    ? { rows: selectedBlock.grid_rows, cols: selectedBlock.grid_cols }
+  const gridDimensions = activeBlock
+    ? { rows: activeBlock.grid_rows, cols: activeBlock.grid_cols }
     : calculateGridDimensions(project?.number_of_plots || 0)
   
   const gridRows = gridDimensions.rows
   const gridCols = gridDimensions.cols
   
   // For both projects and blocks: limit to exactly number_of_plots cells
-  const maxPlots = selectedBlock
-    ? selectedBlock.number_of_plots
+  const maxPlots = activeBlock
+    ? activeBlock.number_of_plots
     : (project?.number_of_plots || 0)
   
   // Total boxes to render: exactly maxPlots (not gridRows * gridCols)
@@ -255,143 +391,186 @@ export default function ProjectDetail() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={() => navigate('/projects')}
-              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-              title="Back to Projects"
-            >
-              <i className="fas fa-arrow-left text-xl"></i>
-            </button>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-warehouse text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">{project.name}</h1>
-              <p className="text-neutral-600 text-lg">{project.address}</p>
-            </div>
+      <div className={`flex gap-6 ${project && showInventoryFilters ? 'flex-col lg:flex-row' : 'flex-col'}`}>
+        {project && showInventoryFilters && (
+          <div className="w-full lg:w-80 flex-shrink-0">
+            <ZohoStyleFilterPanel
+              entityType="inventory"
+              userRole={profile?.role || 'agent'}
+              userId={profile?.id || ''}
+              organizationId={profile?.organization_id || undefined}
+              projectId={project.id}
+              onApplyFilters={handleApplyInventoryFilters}
+              onClearFilters={handleClearInventoryFilters}
+              activeFilterCount={activeInventoryFiltersCount}
+              onClose={() => setShowInventoryFilters(false)}
+            />
           </div>
-          {profile?.role === 'organization' && (
-            <button
-              type="button"
-              onClick={() => navigate(`/projects/${id}/edit`)}
-              className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
-              title="Edit Project"
-            >
-              <i className="fas fa-edit"></i>
-              <span>Edit Project</span>
-            </button>
-          )}
-        </div>
-      </div>
+        )}
 
-      {/* Block Tabs - Only show if project has blocks */}
-      {hasBlocks && (
-        <div className="mb-6 bg-background-secondary rounded-lg shadow-lg border border-neutral-200">
-          <div className="px-6 pt-4">
-            <div className="flex border-b border-neutral-200 overflow-x-auto">
-              {project.blocks.map((block) => (
+        <div className="flex-1">
+          {/* Header Section */}
+          <div className="mb-8">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center">
                 <button
-                  key={block.id}
-                  onClick={() => setSelectedBlockId(block.id)}
-                  className={`px-6 py-3 font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
-                    selectedBlockId === block.id
-                      ? 'border-b-2 border-primary text-primary'
-                      : 'text-neutral-500 hover:text-neutral-700 border-b-2 border-transparent'
-                  }`}
+                  type="button"
+                  onClick={() => navigate('/projects')}
+                  className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                  title="Back to Projects"
                 >
-                  <i className="fas fa-th-large"></i>
-                  {block.name}
-                  <span className="text-xs ml-1">({block.number_of_plots} plots)</span>
+                  <i className="fas fa-arrow-left text-xl"></i>
                 </button>
-              ))}
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className="fas fa-warehouse text-white text-xl"></i>
+                </div>
+                <div>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">{project.name}</h1>
+                  <p className="text-neutral-600 text-lg">{project.address}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  data-filter-toggle="true"
+                  disabled={!project}
+                  onClick={() => {
+                    if (!project) return
+                    setShowInventoryFilters(prev => !prev)
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary/5 shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  {activeInventoryFiltersCount > 0 ? 'Filters Applied' : showInventoryFilters ? 'Hide Filters' : 'Show Filters'}
+                  {activeInventoryFiltersCount > 0 && (
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-0.5 rounded-full font-bold">
+                      {activeInventoryFiltersCount}
+                    </span>
+                  )}
+                </button>
+                {profile?.role === 'organization' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/projects/${id}/edit`)}
+                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+                    title="Edit Project"
+                  >
+                    <i className="fas fa-edit"></i>
+                    <span>Edit Project</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* Block Summary & Legend */}
-      <div className="mb-6 bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-sm text-neutral-500 mb-1">Current View</p>
-            <h2 className="text-2xl font-semibold text-neutral-900">
-              {selectedBlock ? selectedBlock.name : 'All Plots'}
-            </h2>
-            <p className="text-sm text-neutral-600 mt-1">
-              Grid {gridRows}×{gridCols} • {totalBoxes} cells
-              {selectedBlock && (
-                <> • {selectedBlock.number_of_plots} plots configured</>
-              )}
-              {!selectedBlock && project && (
-                <> • {project.number_of_plots} plots</>
-              )}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-4">
-            {Object.entries(PLOT_STATUS_COLORS).map(([status, colors]) => (
-              <div key={status} className="flex items-center gap-2">
-                <span className={`h-3 w-3 rounded-full ${colors.bg}`}></span>
-                <div>
+          {/* Block Tabs - Only show if project has blocks */}
+          {hasBlocks && (
+            <div className="mb-6 bg-background-secondary rounded-lg shadow-lg border border-neutral-200">
+              <div className="px-6 pt-4">
+                <div className="flex border-b border-neutral-200 overflow-x-auto">
+                  {project.blocks.map((block) => (
+                    <button
+                      key={block.id}
+                      type="button"
+                      disabled={isBlockFilterLocked}
+                      onClick={() => setSelectedBlockId(block.id)}
+                      title={isBlockFilterLocked ? 'Block selection is controlled by filters' : undefined}
+                      className={`px-6 py-3 font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
+                        selectedBlockId === block.id
+                          ? 'border-b-2 border-primary text-primary'
+                          : 'text-neutral-500 hover:text-neutral-700 border-b-2 border-transparent'
+                      } ${isBlockFilterLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                    >
+                      <i className="fas fa-th-large"></i>
+                      {block.name}
+                      <span className="text-xs ml-1">({block.number_of_plots} plots)</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Block Summary & Legend */}
+          <div className="mb-6 bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <p className="text-sm text-neutral-500 mb-1">Current View</p>
+                <h2 className="text-2xl font-semibold text-neutral-900">
+                  {activeBlock ? activeBlock.name : 'All Plots'}
+                </h2>
+                <p className="text-sm text-neutral-600 mt-1">
+                  Grid {gridRows}×{gridCols} • {totalBoxes} cells
+                  {activeBlock && (
+                    <> • {activeBlock.number_of_plots} plots configured</>
+                  )}
+                  {!activeBlock && project && (
+                    <> • {project.number_of_plots} plots</>
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-4">
+                {Object.entries(PLOT_STATUS_COLORS).map(([status, colors]) => (
+                  <div key={status} className="flex items-center gap-2">
+                    <span className={`h-3 w-3 rounded-full ${colors.bg}`}></span>
+                    <div>
+                      <p className="text-xs font-medium text-neutral-600">
+                        {STATUS_LABELS[status]} • {statusSummary[status] || 0}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center gap-2">
+                  <span className="h-3 w-3 rounded-full bg-neutral-200"></span>
                   <p className="text-xs font-medium text-neutral-600">
-                    {STATUS_LABELS[status]} • {statusSummary[status] || 0}
+                    Empty • {totalBoxes - filteredPlots.length}
                   </p>
                 </div>
               </div>
-            ))}
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full bg-neutral-200"></span>
-              <p className="text-xs font-medium text-neutral-600">
-                Empty • {totalBoxes - filteredPlots.length}
-              </p>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Plot Map Grid Container - Dynamic layout based on block or project */}
-      <div className="p-4 flex justify-center">
-        <div
-          ref={gridContainerRef}
-          className="overflow-auto"
-          style={{
-            maxHeight: 'calc(100vh - 400px)'
-          }}
-        >
-          <div
-            className="grid"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: `repeat(${gridCols}, 48px)`,
-              gap: '2px',
-              width: 'fit-content'
-            }}
-          >
-          {Array.from({ length: totalBoxes }, (_, index) => {
-            // Map cell index to grid position
-            const gridRow = Math.floor(index / gridCols)
-            const gridCol = index % gridCols
-            const plot = getPlotAtPositionOptimized(gridRow, gridCol)
-            const isEmpty = !plot
-            const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
-            const isEditable = isPlotEditable(plot)
+          {/* Plot Map Grid Container - Dynamic layout based on block or project */}
+          <div className="p-4 flex justify-center">
+            <div
+              ref={gridContainerRef}
+              className="overflow-auto"
+              style={{
+                maxHeight: 'calc(100vh - 400px)'
+              }}
+            >
+              <div
+                className="grid"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${gridCols}, 48px)`,
+                  gap: '2px',
+                  width: 'fit-content'
+                }}
+              >
+              {Array.from({ length: totalBoxes }, (_, index) => {
+                // Map cell index to grid position
+                const gridRow = Math.floor(index / gridCols)
+                const gridCol = index % gridCols
+                const plot = getPlotAtPositionOptimized(gridRow, gridCol)
+                const isEmpty = !plot
+                const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
+                const isEditable = isPlotEditable(plot)
 
-            return (
-              <PlotBox
-                key={`${gridRow}-${gridCol}`}
-                isEmpty={isEmpty}
-                plot={plot}
-                statusColors={statusColors}
-                isEditable={isEditable}
-                onClick={() => handlePlotClick(gridRow, gridCol)}
-                tooltipContent={getPlotTooltipContent(plot)}
-              />
-            )
-          })}
+                return (
+                  <PlotBox
+                    key={`${gridRow}-${gridCol}`}
+                    isEmpty={isEmpty}
+                    plot={plot}
+                    statusColors={statusColors}
+                    isEditable={isEditable}
+                    onClick={() => handlePlotClick(gridRow, gridCol)}
+                    tooltipContent={getPlotTooltipContent(plot)}
+                  />
+                )
+              })}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -409,7 +588,7 @@ export default function ProjectDetail() {
           plot={selectedPlot.plot}
           gridRow={selectedPlot.gridRow}
           gridCol={selectedPlot.gridCol}
-          blockId={selectedBlockId || undefined}
+          blockId={effectiveBlockId || undefined}
         />
       )}
     </div>
