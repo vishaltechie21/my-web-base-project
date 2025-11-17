@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
+import { NumberInput } from '../NumberInput'
 
 export interface FieldFilter {
   id: string
@@ -1319,8 +1320,7 @@ export default function ZohoStyleFilterPanel({
 
                     {/* Number Input */}
                     {filter.type === 'number' && (
-                      <input
-                        type="number"
+                      <NumberInput
                         min="0"
                         step="0.01"
                         placeholder={`Enter ${filter.label.toLowerCase()}...`}

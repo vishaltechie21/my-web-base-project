@@ -257,22 +257,35 @@ export default function ProjectDetail() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
       <div className="mb-8">
-        <div className="flex items-center">
-          <button
-            type="button"
-            onClick={() => navigate('/projects')}
-            className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-            title="Back to Projects"
-          >
-            <i className="fas fa-arrow-left text-xl"></i>
-          </button>
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-warehouse text-white text-xl"></i>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => navigate('/projects')}
+              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+              title="Back to Projects"
+            >
+              <i className="fas fa-arrow-left text-xl"></i>
+            </button>
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-warehouse text-white text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">{project.name}</h1>
+              <p className="text-neutral-600 text-lg">{project.address}</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">{project.name}</h1>
-            <p className="text-neutral-600 text-lg">{project.address}</p>
-          </div>
+          {profile?.role === 'organization' && (
+            <button
+              type="button"
+              onClick={() => navigate(`/projects/${id}/edit`)}
+              className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+              title="Edit Project"
+            >
+              <i className="fas fa-edit"></i>
+              <span>Edit Project</span>
+            </button>
+          )}
         </div>
       </div>
 
