@@ -16,6 +16,21 @@ import {
 import { DuplicateLeadService } from './duplicateLeadService.js';
 import { LeadValidator } from '../utils/leadUtils.js';
 
+type TimelineEventPayload = {
+  lead_id: string;
+  event_type: 'assignment' | 'call';
+  event_subtype: 'lead_assigned' | 'lead_reassigned' | 'inbound_call' | 'outbound_call';
+  title: string;
+  description: string;
+  metadata?: Record<string, unknown>;
+  priority?: 'low' | 'normal' | 'high' | 'urgent';
+  is_private?: boolean;
+  event_date?: string;
+  agent_id: string;
+  organization_id: string;
+  duration?: number | null;
+};
+
 export class TataTeleService {
   
   /**
@@ -507,6 +522,12 @@ export class TataTeleService {
 
       // Use duration from Tata Tele webhook (prefer duration over billsec)
       const callDuration = payload.duration || payload.billsec || 0;
+      const timelineEvents: TimelineEventPayload[] = [];
+      const timelineAgentId = await TataTeleService.findAgentIdByPhone(
+        organizationId,
+        payload.answered_agent_number
+      );
+      const resolvedAgentId = timelineAgentId || organizationId;
 
       // For inbound calls, check if lead exists and create one if not
       let leadId: string | null = null;
@@ -584,64 +605,30 @@ export class TataTeleService {
                 } else {
                   leadId = createdLead.id;
                   console.log(`✅ [Inbound Call] Created new lead: ${leadId} for phone: ${cleanedPhone}`);
+                  const leadName = createdLead.full_name ||
+                    `${createdLead.first_name || ''} ${createdLead.last_name || ''}`.trim() ||
+                    createdLead.phone ||
+                    'Unknown Lead';
 
-                  // Create timeline event for the newly created lead
-                  try {
-                    let timelineAgentId: string | null = null;
-
-                    if (payload.answered_agent_number) {
-                      const cleanedAgentNumber = LeadValidator.cleanPhone(payload.answered_agent_number);
-                      if (cleanedAgentNumber) {
-                        const { data: answeredAgent, error: answeredAgentError } = await supabase
-                          .from('users')
-                          .select('id')
-                          .eq('organization_id', organizationId)
-                          .eq('role', 'agent')
-                          .or(`phone.eq.${cleanedAgentNumber},mobile.eq.${cleanedAgentNumber}`)
-                          .single();
-
-                        if (!answeredAgentError && answeredAgent) {
-                          timelineAgentId = answeredAgent.id;
-                        }
-                      }
-                    }
-
-                    const leadName = createdLead.full_name ||
-                      `${createdLead.first_name || ''} ${createdLead.last_name || ''}`.trim() ||
-                      'Unknown Lead';
-
-                    const timelineEventData = {
-                      lead_id: createdLead.id,
-                      event_type: 'assignment' as const,
-                      event_subtype: 'lead_assigned' as const,
-                      title: 'Lead Created from Inbound Call',
-                      description: `New lead "${leadName}" was created from inbound Tata Tele call${payload.answered_agent_name ? ` answered by ${payload.answered_agent_name}` : ''}.`,
-                      metadata: {
-                        created_via: 'tata_tele_inbound_call',
-                        call_id: payload.uuid,
-                        caller_number: payload.caller_id_number || cleanedPhone,
-                        agent_number: payload.answered_agent_number || null,
-                        recording_url: payload.recording_url || null
-                      },
-                      priority: 'normal' as const,
-                      is_private: false,
-                      event_date: new Date().toISOString(),
-                      agent_id: timelineAgentId || organizationId,
-                      organization_id: organizationId
-                    };
-
-                    const { error: timelineError } = await supabase
-                      .from('timeline_events')
-                      .insert(timelineEventData);
-
-                    if (timelineError) {
-                      console.error('❌ [Inbound Call] Failed to create timeline event for new lead:', timelineError);
-                    } else {
-                      console.log(`🕒 [Inbound Call] Timeline event logged for lead: ${leadId}`);
-                    }
-                  } catch (timelineErr) {
-                    console.error('❌ [Inbound Call] Error while creating timeline event:', timelineErr);
-                  }
+                  timelineEvents.push({
+                    lead_id: createdLead.id,
+                    event_type: 'assignment',
+                    event_subtype: 'lead_assigned',
+                    title: 'Lead Created from Inbound Call',
+                    description: `New lead "${leadName}" was created from inbound Tata Tele call${payload.answered_agent_name ? ` answered by ${payload.answered_agent_name}` : ''}.`,
+                    metadata: {
+                      created_via: 'tata_tele_inbound_call',
+                      call_id: payload.uuid,
+                      caller_number: payload.caller_id_number || cleanedPhone,
+                      agent_number: payload.answered_agent_number || null,
+                      recording_url: payload.recording_url || null
+                    },
+                    priority: 'normal',
+                    is_private: false,
+                    event_date: new Date().toISOString(),
+                    agent_id: resolvedAgentId,
+                    organization_id: organizationId
+                  });
                 }
               }
             }
@@ -704,6 +691,45 @@ export class TataTeleService {
           console.error('Error creating call log:', insertError);
         } else {
           console.log('✅ Created new call log:', newCall.id);
+
+          if (callType === 'inbound' && leadId) {
+            const directionLabel = 'Inbound';
+            const callDescriptionParts: string[] = [];
+            if (callStatus) {
+              callDescriptionParts.push(`Status: ${callStatus}`);
+            }
+            if (payload.caller_id_number) {
+              callDescriptionParts.push(`Caller: ${payload.caller_id_number}`);
+            }
+            if (payload.call_to_number) {
+              callDescriptionParts.push(`Destination: ${payload.call_to_number}`);
+            }
+
+            timelineEvents.push({
+              lead_id: leadId,
+              event_type: 'call',
+              event_subtype: 'inbound_call',
+              title: `${directionLabel} Call via Tata Tele`,
+              description: callDescriptionParts.join(' • ') || `${directionLabel} call logged via Tata Tele`,
+              metadata: {
+                created_via: 'tata_tele_call',
+                call_id: payload.uuid,
+                call_status: callStatus,
+                call_duration: callDuration,
+                recording_url: payload.recording_url || null,
+                caller_number: payload.caller_id_number || null,
+                called_number: payload.call_to_number || null,
+                agent_number: payload.answered_agent_number || null,
+                agent_name: payload.answered_agent_name || null
+              },
+              priority: 'normal',
+              is_private: false,
+              event_date: payload.start_stamp ? new Date(payload.start_stamp).toISOString() : new Date().toISOString(),
+              agent_id: resolvedAgentId,
+              organization_id: organizationId,
+              duration: callDuration || null
+            });
+          }
         }
       }
 
@@ -746,6 +772,10 @@ export class TataTeleService {
         } else {
           console.log('✅ Agent freed up successfully');
         }
+      }
+
+      if (timelineEvents.length > 0) {
+        await TataTeleService.createTimelineEvents(timelineEvents);
       }
 
     } catch (error) {
@@ -864,6 +894,57 @@ export class TataTeleService {
         success: false,
         message: `Failed to connect to Tata Tele API: ${error instanceof Error ? error.message : 'Unknown error'}`
       };
+    }
+  }
+
+  private static async findAgentIdByPhone(organizationId: string, phoneNumber?: string | null): Promise<string | null> {
+    if (!phoneNumber) {
+      return null;
+    }
+
+    try {
+      const cleanedAgentNumber = LeadValidator.cleanPhone(phoneNumber);
+      if (!cleanedAgentNumber) {
+        return null;
+      }
+
+      const { data: answeredAgent, error } = await supabase
+        .from('users')
+        .select('id')
+        .eq('organization_id', organizationId)
+        .eq('role', 'agent')
+        .or(`phone.eq.${cleanedAgentNumber},mobile.eq.${cleanedAgentNumber}`)
+        .single();
+
+      if (error || !answeredAgent) {
+        if (error && error.code !== 'PGRST116') {
+          console.error('❌ [Timeline] Error finding agent by phone:', error);
+        }
+        return null;
+      }
+
+      return answeredAgent.id;
+    } catch (err) {
+      console.error('❌ [Timeline] Exception while finding agent by phone:', err);
+      return null;
+    }
+  }
+
+  private static async createTimelineEvents(events: TimelineEventPayload[]): Promise<void> {
+    for (const eventPayload of events) {
+      try {
+        const { error } = await supabase
+          .from('timeline_events')
+          .insert(eventPayload);
+
+        if (error) {
+          console.error('❌ [Timeline] Failed to create timeline event:', error, { eventPayload });
+        } else {
+          console.log(`🕒 [Timeline] Event logged: ${eventPayload.event_type} (${eventPayload.event_subtype}) for lead ${eventPayload.lead_id}`);
+        }
+      } catch (err) {
+        console.error('❌ [Timeline] Unexpected error creating timeline event:', err, { eventPayload });
+      }
     }
   }
 }
