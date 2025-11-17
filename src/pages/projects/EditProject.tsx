@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { ProjectService } from '../../services/projectService'
 import type { UpdateProjectData, ProjectWithPlots, Block, UpdateBlockData } from '../../types/project'
+import { NumberInput } from '../../components/NumberInput'
 import Swal from 'sweetalert2'
 
 export default function EditProject() {
@@ -488,9 +489,8 @@ export default function EditProject() {
                   <label htmlFor="number_of_plots" className="block text-sm font-medium text-neutral-700 mb-1">
                     Number of Plots<span className="text-error"> *</span>
                   </label>
-                  <input
+                  <NumberInput
                     id="number_of_plots"
-                    type="number"
                     value={formData.number_of_plots || ''}
                     onFocus={(e) => {
                       // Auto-select all text when input is focused for better UX
@@ -582,8 +582,7 @@ export default function EditProject() {
                               <label className="block text-sm font-medium text-neutral-700 mb-1">
                                 Number of Plots<span className="text-error"> *</span>
                               </label>
-                              <input
-                                type="number"
+                              <NumberInput
                                 value={blockPlots}
                                 onChange={(e) => {
                                   const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)

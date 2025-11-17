@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { ProjectService } from '../../services/projectService'
 import type { CreateProjectData, CreateBlockData } from '../../types/project'
+import { NumberInput } from '../../components/NumberInput'
 import Swal from 'sweetalert2'
 
 export default function CreateProject() {
@@ -504,9 +505,8 @@ export default function CreateProject() {
                   <label htmlFor="number_of_plots" className="block text-sm font-medium text-neutral-700 mb-1">
                     Number of Plots<span className="text-error"> *</span>
                   </label>
-                  <input
+                  <NumberInput
                     id="number_of_plots"
-                    type="number"
                     value={formData.number_of_plots || ''}
                     onFocus={(e) => {
                       // Auto-select all text when input is focused for better UX
@@ -605,8 +605,7 @@ export default function CreateProject() {
                         <label className="block text-sm font-medium text-neutral-700 mb-1">
                           Number of Plots<span className="text-error"> *</span>
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
                           value={blockForm.number_of_plots || ''}
                           min={0}
                           onChange={(e) => handleBlockNumberPlotsChange(Number(e.target.value))}
@@ -650,8 +649,7 @@ export default function CreateProject() {
                             return null
                           })()}
                         </div>
-                        <input
-                          type="number"
+                        <NumberInput
                           value={blockForm.grid_rows || ''}
                           min={0}
                           onChange={(e) => handleBlockFieldChange('grid_rows', Number(e.target.value))}
@@ -678,8 +676,7 @@ export default function CreateProject() {
                         <label className="block text-sm font-medium text-neutral-700 mb-1">
                           Grid Columns<span className="text-error"> *</span>
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
                           value={blockForm.grid_cols || ''}
                           min={0}
                           onChange={(e) => handleBlockFieldChange('grid_cols', Number(e.target.value))}
