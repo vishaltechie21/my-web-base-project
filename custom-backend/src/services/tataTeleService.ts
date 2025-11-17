@@ -584,6 +584,64 @@ export class TataTeleService {
                 } else {
                   leadId = createdLead.id;
                   console.log(`✅ [Inbound Call] Created new lead: ${leadId} for phone: ${cleanedPhone}`);
+
+                  // Create timeline event for the newly created lead
+                  try {
+                    let timelineAgentId: string | null = null;
+
+                    if (payload.answered_agent_number) {
+                      const cleanedAgentNumber = LeadValidator.cleanPhone(payload.answered_agent_number);
+                      if (cleanedAgentNumber) {
+                        const { data: answeredAgent, error: answeredAgentError } = await supabase
+                          .from('users')
+                          .select('id')
+                          .eq('organization_id', organizationId)
+                          .eq('role', 'agent')
+                          .or(`phone.eq.${cleanedAgentNumber},mobile.eq.${cleanedAgentNumber}`)
+                          .single();
+
+                        if (!answeredAgentError && answeredAgent) {
+                          timelineAgentId = answeredAgent.id;
+                        }
+                      }
+                    }
+
+                    const leadName = createdLead.full_name ||
+                      `${createdLead.first_name || ''} ${createdLead.last_name || ''}`.trim() ||
+                      'Unknown Lead';
+
+                    const timelineEventData = {
+                      lead_id: createdLead.id,
+                      event_type: 'assignment' as const,
+                      event_subtype: 'lead_assigned' as const,
+                      title: 'Lead Created from Inbound Call',
+                      description: `New lead "${leadName}" was created from inbound Tata Tele call${payload.answered_agent_name ? ` answered by ${payload.answered_agent_name}` : ''}.`,
+                      metadata: {
+                        created_via: 'tata_tele_inbound_call',
+                        call_id: payload.uuid,
+                        caller_number: payload.caller_id_number || cleanedPhone,
+                        agent_number: payload.answered_agent_number || null,
+                        recording_url: payload.recording_url || null
+                      },
+                      priority: 'normal' as const,
+                      is_private: false,
+                      event_date: new Date().toISOString(),
+                      agent_id: timelineAgentId || organizationId,
+                      organization_id: organizationId
+                    };
+
+                    const { error: timelineError } = await supabase
+                      .from('timeline_events')
+                      .insert(timelineEventData);
+
+                    if (timelineError) {
+                      console.error('❌ [Inbound Call] Failed to create timeline event for new lead:', timelineError);
+                    } else {
+                      console.log(`🕒 [Inbound Call] Timeline event logged for lead: ${leadId}`);
+                    }
+                  } catch (timelineErr) {
+                    console.error('❌ [Inbound Call] Error while creating timeline event:', timelineErr);
+                  }
                 }
               }
             }
