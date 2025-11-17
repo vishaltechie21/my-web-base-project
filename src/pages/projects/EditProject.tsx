@@ -19,7 +19,12 @@ export default function EditProject() {
     number_of_plots: 0
   })
   const [blocks, setBlocks] = useState<Block[]>([])
-  const [blockEdits, setBlockEdits] = useState<Record<string, { name?: string; number_of_plots?: number }>>({})
+  const [blockEdits, setBlockEdits] = useState<Record<string, {
+    name?: string
+    number_of_plots?: number
+    grid_rows?: number
+    grid_cols?: number
+  }>>({})
   const [blockErrors, setBlockErrors] = useState<Record<string, string>>({})
   const [blockSectionError, setBlockSectionError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Partial<Record<keyof UpdateProjectData, string>>>({})
@@ -128,6 +133,9 @@ export default function EditProject() {
         const edits = blockEdits[block.id] || {}
         const blockName = edits.name !== undefined ? edits.name : block.name
         const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
+        const blockRows = edits.grid_rows !== undefined ? edits.grid_rows : block.grid_rows
+        const blockCols = edits.grid_cols !== undefined ? edits.grid_cols : block.grid_cols
+        const capacity = blockRows * blockCols
 
         // Validate block name
         if (edits.name !== undefined && !edits.name.trim()) {
@@ -138,6 +146,29 @@ export default function EditProject() {
         if (edits.number_of_plots !== undefined) {
           if (edits.number_of_plots < 1) {
             newBlockErrors[`${block.id}_plots`] = 'Number of plots must be at least 1'
+          }
+        }
+
+        // Validate grid rows
+        if (blockRows < 1) {
+          newBlockErrors[`${block.id}_grid_rows`] = 'Grid rows must be at least 1'
+        }
+
+        // Validate grid cols
+        if (blockCols < 1) {
+          newBlockErrors[`${block.id}_grid_cols`] = 'Grid columns must be at least 1'
+        }
+
+        if (capacity < blockPlots) {
+          const message = `Grid capacity (${capacity}) must be at least equal to number of plots (${blockPlots})`
+          newBlockErrors[`${block.id}_grid_rows`] = message
+          newBlockErrors[`${block.id}_grid_cols`] = message
+        } else if (blockPlots > 0) {
+          const extraPercentage = ((capacity - blockPlots) / blockPlots) * 100
+          if (extraPercentage > 50) {
+            const suggested = calculateGridDimensions(blockPlots)
+            newBlockErrors[`${block.id}_grid_rows`] =
+              `Grid is ${Math.round(extraPercentage)}% larger than needed. Suggested: ${suggested.rows}×${suggested.cols}`
           }
         }
 
@@ -201,13 +232,27 @@ export default function EditProject() {
       if (hasBlockEdits && blocks.length > 0) {
         const updatePromises = blocks.map(async (block) => {
           const edits = blockEdits[block.id]
-          if (edits && (edits.name !== undefined || edits.number_of_plots !== undefined)) {
+          if (
+            edits &&
+            (
+              edits.name !== undefined ||
+              edits.number_of_plots !== undefined ||
+              edits.grid_rows !== undefined ||
+              edits.grid_cols !== undefined
+            )
+          ) {
             const updateData: UpdateBlockData = {}
             if (edits.name !== undefined) {
               updateData.name = edits.name.trim()
             }
             if (edits.number_of_plots !== undefined) {
               updateData.number_of_plots = edits.number_of_plots
+            }
+            if (edits.grid_rows !== undefined) {
+              updateData.grid_rows = edits.grid_rows
+            }
+            if (edits.grid_cols !== undefined) {
+              updateData.grid_cols = edits.grid_cols
             }
             return ProjectService.updateBlock(block.id, updateData, profile)
           }
@@ -247,17 +292,19 @@ export default function EditProject() {
     }
   }
 
-  const updateBlockField = (blockId: string, field: 'name' | 'number_of_plots', value: string | number) => {
-    setBlockEdits(prev => ({
-      ...prev,
-      [blockId]: {
-        ...prev[blockId],
-        [field]: value
-      }
-    }))
-
+  const updateBlockField = (
+    block: Block,
+    field: 'name' | 'number_of_plots' | 'grid_rows' | 'grid_cols',
+    value: string | number
+  ) => {
     // Clear block errors when user starts typing
-    const errorKey = `${blockId}_${field === 'name' ? 'name' : 'plots'}`
+    const errorKeyMap: Record<string, string> = {
+      name: 'name',
+      number_of_plots: 'plots',
+      grid_rows: 'grid_rows',
+      grid_cols: 'grid_cols'
+    }
+    const errorKey = `${block.id}_${errorKeyMap[field]}`
     if (blockErrors[errorKey]) {
       setBlockErrors(prev => {
         const newErrors = { ...prev }
@@ -266,7 +313,66 @@ export default function EditProject() {
       })
     }
 
+    if (field === 'number_of_plots') {
+      const rowsKey = `${block.id}_grid_rows`
+      const colsKey = `${block.id}_grid_cols`
+      if (blockErrors[rowsKey] || blockErrors[colsKey]) {
+        setBlockErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors[rowsKey]
+          delete newErrors[colsKey]
+          return newErrors
+        })
+      }
+    }
+
     // Clear block section error
+    setBlockEdits(prev => {
+      const prevEdits = prev[block.id] ?? {}
+      let nextValue = value
+      if (field !== 'name' && typeof value === 'string') {
+        const parsed = parseInt(value, 10)
+        nextValue = Number.isNaN(parsed) ? 0 : parsed
+      }
+
+      let updatedEdits = {
+        ...prevEdits,
+        [field]: nextValue
+      }
+
+      if (field === 'number_of_plots') {
+        const numPlots = typeof nextValue === 'number' ? nextValue : parseInt(String(nextValue), 10)
+        if (!Number.isNaN(numPlots) && numPlots > 0) {
+          const currentRows = updatedEdits.grid_rows ?? prevEdits.grid_rows ?? block.grid_rows
+          const currentCols = updatedEdits.grid_cols ?? prevEdits.grid_cols ?? block.grid_cols
+          const currentCapacity = currentRows * currentCols
+          const extraPercentage = currentCapacity > numPlots
+            ? ((currentCapacity - numPlots) / numPlots) * 100
+            : 0
+
+          if (currentCapacity < numPlots || currentCapacity === 0 || extraPercentage > 50) {
+            const suggested = calculateGridDimensions(numPlots)
+            updatedEdits = {
+              ...updatedEdits,
+              grid_rows: suggested.rows,
+              grid_cols: suggested.cols
+            }
+          }
+        } else {
+          updatedEdits = {
+            ...updatedEdits,
+            grid_rows: 0,
+            grid_cols: 0
+          }
+        }
+      }
+
+      return {
+        ...prev,
+        [block.id]: updatedEdits
+      }
+    })
+
     if (blockSectionError) {
       setBlockSectionError(null)
     }
@@ -540,7 +646,7 @@ export default function EditProject() {
                       <i className="fas fa-th-large text-primary mr-3"></i>
                       Blocks/Sectors
                     </h3>
-                    <p className="text-sm text-neutral-600 ml-8">Edit block names and number of plots</p>
+                    <p className="text-sm text-neutral-600 ml-8">Edit block names, plots, and grid settings</p>
                   </div>
 
                   {blockSectionError && (
@@ -554,6 +660,13 @@ export default function EditProject() {
                       const edits = blockEdits[block.id] || {}
                       const blockName = edits.name !== undefined ? edits.name : block.name
                       const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
+                      const blockRows = edits.grid_rows !== undefined ? edits.grid_rows : block.grid_rows
+                      const blockCols = edits.grid_cols !== undefined ? edits.grid_cols : block.grid_cols
+                      const capacity = blockRows * blockCols
+                      const suggested = blockPlots > 0 ? calculateGridDimensions(blockPlots) : { rows: 0, cols: 0 }
+                      const extraSpace = capacity - blockPlots
+                      const extraCells = extraSpace > 0 ? extraSpace : 0
+                      const extraPercentage = blockPlots > 0 ? (extraSpace / blockPlots) * 100 : 0
 
                       return (
                         <div key={block.id} className="bg-white border border-neutral-200 rounded-lg p-4">
@@ -566,7 +679,7 @@ export default function EditProject() {
                               <input
                                 type="text"
                                 value={blockName}
-                                onChange={(e) => updateBlockField(block.id, 'name', e.target.value)}
+                                onChange={(e) => updateBlockField(block, 'name', e.target.value)}
                                 className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
                                   blockErrors[`${block.id}_name`] ? 'border-error focus:ring-error/20' : ''
                                 }`}
@@ -587,7 +700,7 @@ export default function EditProject() {
                                 onChange={(e) => {
                                   const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
                                   if (!isNaN(value) && value >= 0) {
-                                    updateBlockField(block.id, 'number_of_plots', value)
+                                    updateBlockField(block, 'number_of_plots', value)
                                   }
                                 }}
                                 min={1}
@@ -601,28 +714,52 @@ export default function EditProject() {
                               )}
                             </div>
 
-                            {/* Grid Dimensions (Read-only) */}
+                            {/* Grid Rows */}
                             <div>
                               <label className="block text-sm font-medium text-neutral-700 mb-1">
-                                Grid Dimensions (Read-only)
+                                Grid Rows<span className="text-error"> *</span>
                               </label>
-                              <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-600">
-                                {block.grid_rows} × {block.grid_cols} = {block.grid_rows * block.grid_cols} cells
-                              </div>
-                              {(() => {
-                                const capacity = block.grid_rows * block.grid_cols
-                                const suggested = calculateGridDimensions(blockPlots)
-                                const extraSpace = capacity - blockPlots
-                                const extraPercentage = (extraSpace / blockPlots) * 100
-                                if (extraPercentage > 50) {
-                                  return (
-                                    <p className="text-xs text-warning mt-1">
-                                      Grid is {Math.round(extraPercentage)}% larger than needed. Optimal: {suggested.rows}×{suggested.cols} (Note: Grid dimensions cannot be changed after plots are created)
-                                    </p>
-                                  )
-                                }
-                                return null
-                              })()}
+                              <NumberInput
+                                value={blockRows}
+                                onChange={(e) => {
+                                  const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                                  if (!isNaN(value) && value >= 0) {
+                                    updateBlockField(block, 'grid_rows', value)
+                                  }
+                                }}
+                                min={1}
+                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
+                                  blockErrors[`${block.id}_grid_rows`] ? 'border-error focus:ring-error/20' : ''
+                                }`}
+                                placeholder="e.g., 4"
+                              />
+                              {blockErrors[`${block.id}_grid_rows`] && (
+                                <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_rows`]}</p>
+                              )}
+                            </div>
+
+                            {/* Grid Columns */}
+                            <div>
+                              <label className="block text-sm font-medium text-neutral-700 mb-1">
+                                Grid Columns<span className="text-error"> *</span>
+                              </label>
+                              <NumberInput
+                                value={blockCols}
+                                onChange={(e) => {
+                                  const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                                  if (!isNaN(value) && value >= 0) {
+                                    updateBlockField(block, 'grid_cols', value)
+                                  }
+                                }}
+                                min={1}
+                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
+                                  blockErrors[`${block.id}_grid_cols`] ? 'border-error focus:ring-error/20' : ''
+                                }`}
+                                placeholder="e.g., 3"
+                              />
+                              {blockErrors[`${block.id}_grid_cols`] && (
+                                <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_cols`]}</p>
+                              )}
                             </div>
 
                             {/* Plot Series Start (Read-only) */}
@@ -634,6 +771,21 @@ export default function EditProject() {
                                 {block.plot_number_series_start || 'Not set'}
                               </div>
                             </div>
+                          </div>
+
+                          <div className="mt-4 rounded-lg bg-neutral-50 border border-dashed border-neutral-200 p-3 text-sm text-neutral-700">
+                            <p className="font-medium">
+                              Grid Capacity: {blockRows}×{blockCols} = {capacity} cells
+                            </p>
+                            <p className="text-xs text-neutral-600 mt-1">
+                              Configured plots: {blockPlots}
+                              {extraCells > 0 ? ` (${extraCells} extra cells)` : ''}
+                            </p>
+                            {extraPercentage > 50 && blockPlots > 0 && (
+                              <p className="text-xs text-warning mt-1">
+                                Consider using {suggested.rows}×{suggested.cols} for a closer fit.
+                              </p>
+                            )}
                           </div>
                         </div>
                       )
