@@ -366,7 +366,7 @@ export default function ProjectDetail() {
             className="grid"
             style={{
               display: 'grid',
-              gridTemplateColumns: `repeat(${gridCols}, 40px)`,
+              gridTemplateColumns: `repeat(${gridCols}, 48px)`,
               gap: '2px',
               width: 'fit-content'
             }}
@@ -486,8 +486,8 @@ const PlotBox = memo(function PlotBox({
         `}
         title={!isEditable ? 'This plot is sold and cannot be edited' : undefined}
         style={{
-          width: '40px',
-          height: '40px'
+          width: '48px',
+          height: '48px'
         }}
       >
         {isEmpty ? (
