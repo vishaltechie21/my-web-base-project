@@ -13,6 +13,8 @@ import {
   CallRoutingRequest,
   CallRoutingResponse
 } from '../types/tataTele.js';
+import { DuplicateLeadService } from './duplicateLeadService.js';
+import { LeadValidator } from '../utils/leadUtils.js';
 
 export class TataTeleService {
   
@@ -506,6 +508,89 @@ export class TataTeleService {
       // Use duration from Tata Tele webhook (prefer duration over billsec)
       const callDuration = payload.duration || payload.billsec || 0;
 
+      // For inbound calls, check if lead exists and create one if not
+      let leadId: string | null = null;
+      if (callType === 'inbound') {
+        const callerNumber = payload.caller_id_number || payload.customer_number_with_prefix || null;
+        
+        if (callerNumber) {
+          // Clean phone number for checking
+          const cleanedPhone = LeadValidator.cleanPhone(callerNumber);
+          
+          if (cleanedPhone) {
+            console.log(`🔍 [Inbound Call] Checking for existing lead with phone: ${cleanedPhone}`);
+            
+            // Check for existing lead by phone number
+            const { data: existingLeads, error: leadCheckError } = await supabase
+              .from('leads')
+              .select('id, full_name, phone, mobile')
+              .eq('organization_id', organizationId)
+              .or(`phone.eq.${cleanedPhone},mobile.eq.${cleanedPhone}`)
+              .limit(1)
+              .single();
+
+            if (leadCheckError && leadCheckError.code !== 'PGRST116') {
+              console.error('❌ Error checking for existing lead:', leadCheckError);
+            } else if (existingLeads) {
+              leadId = existingLeads.id;
+              console.log(`✅ [Inbound Call] Found existing lead: ${leadId} (${existingLeads.full_name || 'No name'})`);
+            } else {
+              // No lead exists, create a new one
+              console.log(`📝 [Inbound Call] No lead found, creating new lead for phone: ${cleanedPhone}`);
+              
+              // Check for duplicates using duplicate service (to respect 90-day cooldown)
+              const duplicateCheckData = {
+                phone: cleanedPhone,
+                mobile: cleanedPhone,
+                organization_id: organizationId
+              };
+
+              const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
+              
+              if (!duplicateCheck.shouldCreate) {
+                console.log(`🚫 [Inbound Call] Duplicate lead detected, skipping creation: ${duplicateCheck.reason}`);
+                if (duplicateCheck.duplicateResult?.existingLead) {
+                  leadId = duplicateCheck.duplicateResult.existingLead.id;
+                  console.log(`✅ [Inbound Call] Using existing lead: ${leadId}`);
+                }
+              } else {
+                // Generate unique lead ID
+                const newLeadId = `tt_inbound_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+                
+                // Create new lead with available data
+                const newLeadData = {
+                  id: newLeadId,
+                  phone: cleanedPhone,
+                  mobile: cleanedPhone,
+                  organization_id: organizationId,
+                  lead_source: 'Inbound Call',
+                  status: 'Contacted', // Set to "Contacted" since they actually called
+                  priority: 'Normal' as const,
+                  private: false,
+                  email_opt_out: false,
+                  // Add any additional data from payload if available
+                  description: `Inbound call received via Tata Tele. Call ID: ${payload.uuid}${payload.recording_url ? ` Recording: ${payload.recording_url}` : ''}`,
+                  activity_time: payload.start_stamp ? new Date(payload.start_stamp).toISOString() : new Date().toISOString()
+                };
+
+                const { data: createdLead, error: createError } = await supabase
+                  .from('leads')
+                  .insert(newLeadData)
+                  .select()
+                  .single();
+
+                if (createError) {
+                  console.error('❌ [Inbound Call] Error creating new lead:', createError);
+                } else {
+                  leadId = createdLead.id;
+                  console.log(`✅ [Inbound Call] Created new lead: ${leadId} for phone: ${cleanedPhone}`);
+                }
+              }
+            }
+          }
+        }
+      }
+
       const callLogData = {
         organization_id: organizationId,
         smartflo_call_id: payload.uuid,
@@ -518,6 +603,7 @@ export class TataTeleService {
         call_end_time: payload.end_stamp ? new Date(payload.end_stamp).toISOString() : null,
         recording_url: payload.recording_url,
         call_outcome: null,
+        lead_id: leadId, // Link to created or existing lead
         // Store Tata Tele agent information
         tata_agent_id: payload.answered_agent || payload.missed_agent,
         tata_agent_name: payload.answered_agent_name,
@@ -526,15 +612,27 @@ export class TataTeleService {
 
       if (existingCall) {
         // Update existing call log
+        // Only update lead_id if we found/created one and existing call doesn't have it
+        const updateData = { ...callLogData };
+        if (!existingCall.lead_id && leadId) {
+          updateData.lead_id = leadId;
+        } else if (existingCall.lead_id) {
+          // Preserve existing lead_id
+          updateData.lead_id = existingCall.lead_id;
+        }
+        
         const { error: updateError } = await supabase
           .from('call_logs')
-          .update(callLogData)
+          .update(updateData)
           .eq('id', existingCall.id);
 
         if (updateError) {
           console.error('Error updating call log:', updateError);
         } else {
           console.log('✅ Updated call log:', existingCall.id);
+          if (leadId && !existingCall.lead_id) {
+            console.log(`🔗 Linked call log to lead: ${leadId}`);
+          }
         }
       } else {
         // Create new call log
