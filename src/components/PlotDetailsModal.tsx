@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/project'
+import { NumberInput } from './NumberInput'
 import Swal from 'sweetalert2'
 
 interface PlotDetailsModalProps {
@@ -241,7 +242,7 @@ export default function PlotDetailsModal({
           grid_row: gridRow,
           grid_col: gridCol,
           status: formData.status,
-          block_id: blockId || undefined, 
+          block_id: blockId || undefined,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
           plot_size: formData.plot_size.trim() || undefined,
@@ -481,8 +482,7 @@ export default function PlotDetailsModal({
                 <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-600 font-medium">
                   ₹
                 </span>
-                <input
-                  type="number"
+                <NumberInput
                   value={formData.price}
                   onChange={(e) => updateField('price', e.target.value)}
                   className={`w-full pl-8 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
@@ -561,4 +561,3 @@ export default function PlotDetailsModal({
   // Render modal using portal to document body
   return createPortal(modalContent, document.body)
 }
-

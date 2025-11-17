@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import type { CreateTimelineEventData, TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline'
 import { useProfile } from '../hooks/useProfile'
+import { NumberInput } from './NumberInput'
 
 interface AddTimelineEventProps {
   leadId: string
@@ -158,8 +159,7 @@ export default function AddTimelineEvent({
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Duration (minutes)
                 </label>
-                <input
-                  type="number"
+                <NumberInput
                   value={formData.duration ? Math.floor(formData.duration / 60) : ''}
                   onChange={(e) => handleInputChange('duration', e.target.value ? parseInt(e.target.value) * 60 : undefined)}
                   placeholder="Enter duration in minutes"

@@ -8,6 +8,7 @@ import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import { NumberInput } from '../../components/NumberInput'
 import { FaUserShield, FaEye, FaEyeSlash } from 'react-icons/fa'
 
 const AVAILABLE_FEATURES = getAvailableFeatures()
@@ -921,8 +922,7 @@ export default function AddOrganization() {
                     </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Agents to Create</label>
-                      <input
-                        type="number"
+                      <NumberInput
                         min="1"
                         value={s.usersCount ?? ''}
                         onChange={(e) => {
@@ -1292,5 +1292,3 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     </div>
   )
 }
-
-

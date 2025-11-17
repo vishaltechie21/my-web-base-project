@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
+import { NumberInput } from './NumberInput'
 
 interface DealClosedWonModalProps {
   isOpen: boolean
@@ -284,8 +285,7 @@ export default function DealClosedWonModal({
               <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
                 <i className="fas fa-indian-rupee-sign text-neutral-500"></i>
               </div>
-              <input
-                type="number"
+              <NumberInput
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="Enter amount"
