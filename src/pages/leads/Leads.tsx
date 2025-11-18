@@ -35,7 +35,7 @@ export default function Leads() {
   const [organizations, setOrganizations] = useState<{ id: string, name: string }[]>([])
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
-  const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string }[]>([])
+  const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, organization_id: string | null }[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
 
   // Bulk selection state
@@ -228,40 +228,24 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
 
-  // Fetch assignable users (organizations and managers can assign leads)
+  // Fetch assignable users (only organizations can assign leads)
   useEffect(() => {
     const fetchAssignableUsers = async () => {
-      // Only organizations and managers can assign leads
-      if (!profile || (profile.role !== 'organization' && profile.role !== 'manager')) {
+      // Only organizations can assign leads
+      if (!profile || profile.role !== 'organization') {
         setAssignableUsers([])
         return
       }
 
       setLoadingUsers(true)
       try {
-        let query = supabase
+        const { data, error } = await supabase
           .from('users')
-          .select('id, name, email, role')
+          .select('id, name, email, role, organization_id')
+          .in('role', ['manager', 'agent'])
           .eq('status', 'active')
-
-        if (profile.role === 'organization') {
-          // Organization can see all managers and agents in their org
-          query = query
-            .in('role', ['manager', 'agent'])
-            .eq('organization_id', profile.id)
-        } else if (profile.role === 'manager') {
-          // Manager can only see their own agents
-          query = query
-            .eq('role', 'agent')
-            .eq('parent_id', profile.id)
-        }
-
-        // If viewing a specific agent's leads, exclude that agent from the assignable list
-        if (viewMode === 'agent' && selectedAgent?.id) {
-          query = query.neq('id', selectedAgent.id)
-        }
-
-        const { data, error } = await query.order('name')
+          .eq('organization_id', profile.id)
+          .order('name')
 
         if (error) throw error
         setAssignableUsers(data || [])
@@ -274,7 +258,7 @@ export default function Leads() {
     }
 
     fetchAssignableUsers()
-  }, [profile?.id, profile?.role, viewMode, selectedAgent?.id])
+  }, [profile?.id, profile?.role])
 
   // Fetch total deals count
   useEffect(() => {
@@ -517,6 +501,10 @@ export default function Leads() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
+        (leadSourceFilter === 'IVR Incoming' && (
+          leadSourceLower.includes('inbound') ||
+          leadSourceLower.includes('ivr')
+        )) ||
         (leadSourceFilter === 'Other' && (
           // Other includes all leads that don't match the above categories
           adPlatformValue !== 'website' &&
@@ -533,7 +521,9 @@ export default function Leads() {
           !leadSourceLower.includes('import') &&
           !leadSourceLower.includes('upload') &&
           !leadSourceLower.includes('excel') &&
-          !leadSourceLower.includes('csv')
+          !leadSourceLower.includes('csv') &&
+          !leadSourceLower.includes('inbound') &&
+          !leadSourceLower.includes('ivr')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
@@ -567,6 +557,8 @@ export default function Leads() {
                   return (fieldValue as string)?.toLowerCase().includes('chat') || (fieldValue as string)?.toLowerCase().includes('live chat')
                 } else if (sourceValue === 'Import Lead') {
                   return (fieldValue as string)?.toLowerCase().includes('import') || (fieldValue as string)?.toLowerCase().includes('upload')
+                  } else if (sourceValue === 'IVR Incoming') {
+                    return (fieldValue as string)?.toLowerCase().includes('inbound') || (fieldValue as string)?.toLowerCase().includes('ivr')
                 }
                 return fieldValue === sourceValue
               })
@@ -728,18 +720,6 @@ export default function Leads() {
       })
       return
     }
-
-    // Managers can only reassign leads (not assign new ones)
-    if (profile?.role === 'manager' && !lead.assigned_to) {
-      Swal.fire({
-        title: 'Cannot Assign',
-        text: 'Managers can only reassign leads that are already assigned to their team agents.',
-        icon: 'warning',
-        confirmButtonText: 'OK'
-      })
-      return
-    }
-
     setAssigningLead(lead)
     setShowAssignModal(true)
   }
@@ -801,7 +781,7 @@ export default function Leads() {
       if (!userData) {
         const { data: fetchedUserData, error: userError } = await supabase
           .from('users')
-          .select('id, name, email, role')
+          .select('id, name, email, role, organization_id')
           .eq('id', userId)
           .single()
 
@@ -835,13 +815,8 @@ export default function Leads() {
       }
 
       // If the lead doesn't have an organization_id, set it to current user's organization
-      if (!assigningLead.organization_id && (profile?.role === 'organization' || profile?.role === 'manager')) {
-        // For organizations, use their own id; for managers, use their organization_id
-        if (profile.role === 'organization') {
-          updateData.organization_id = profile.id
-        } else if (profile.role === 'manager' && profile.organization_id) {
-          updateData.organization_id = profile.organization_id
-        }
+      if (!assigningLead.organization_id && profile?.role === 'organization') {
+        updateData.organization_id = profile.id
       }
 
       const { error } = await supabase
@@ -1619,7 +1594,13 @@ export default function Leads() {
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
                               <div className="flex items-center">
                                 <i className="fas fa-clock mr-2 text-primary"></i>
-                                {new Date(row.created_at).toLocaleDateString()}
+                                {(() => {
+                                    const date = new Date(row.created_at);
+                                    const day = String(date.getDate()).padStart(2, '0');
+                                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                                    const year = date.getFullYear();
+                                    return `${day}/${month}/${year}`;
+                                })()}
                               </div>
                             </td>
                             {profile?.role === 'administrator' && (
@@ -1645,8 +1626,8 @@ export default function Leads() {
                             )}
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                               <div className="flex items-center justify-center space-x-3">
-                                {/* Organizations and administrators can assign/reassign leads */}
-                                {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+                                {/* Only organizations, managers, and administrators can assign leads */}
+                                {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
                                   <div className="flex flex-col items-center space-y-3">
                                     {/* Show assignment status */}
                                     {row.assigned_user ? (
@@ -1662,7 +1643,7 @@ export default function Leads() {
                                           }}
                                           className="bg-warning text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                           title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot reassign junk or unqualified leads' : 'Reassign Lead'}
-                                          disabled={row.status === 'Junk Lead' || row.status === 'Unqualified'}
+                                          disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                         >
                                           <i className="fas fa-user-edit mr-2"></i>
                                           Reassign
@@ -1676,33 +1657,12 @@ export default function Leads() {
                                         }}
                                         className="bg-primary text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                         title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead'}
-                                        disabled={row.status === 'Junk Lead' || row.status === 'Unqualified'}
+                                        disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                       >
                                         <i className="fas fa-user-plus mr-2"></i>
                                         Assign
                                       </button>
                                     )}
-                                  </div>
-                                )}
-                                {/* Managers can only reassign leads (not assign new ones) */}
-                                {profile?.role === 'manager' && row.assigned_user && (
-                                  <div className="flex flex-col items-center space-y-3">
-                                    <span className="bg-success-light text-success-dark px-3 py-2 rounded-lg text-xs font-semibold flex items-center">
-                                      <i className="fas fa-user-check mr-2"></i>
-                                      Assigned to {row.assigned_user.name}
-                                    </span>
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        handleAssignLead(row)
-                                      }}
-                                      className="bg-warning text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                      title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot reassign junk or unqualified leads' : 'Reassign Lead'}
-                                      disabled={row.status === 'Junk Lead' || row.status === 'Unqualified'}
-                                    >
-                                      <i className="fas fa-user-edit mr-2"></i>
-                                      Reassign
-                                    </button>
                                   </div>
                                 )}
                                 {/* Show assigned user info for other roles */}
@@ -1781,7 +1741,6 @@ export default function Leads() {
               lead={assigningLead}
               assignableUsers={assignableUsers}
               loadingUsers={loadingUsers}
-              userRole={profile?.role}
               onClose={() => {
                 console.log('Modal close button clicked')
                 setShowAssignModal(false)
@@ -1805,26 +1764,22 @@ function AssignLeadModal({
   lead,
   assignableUsers,
   loadingUsers,
-  userRole,
   onClose,
   onAssign
 }: {
   lead: LeadRow
-  assignableUsers: { id: string, name: string, email: string, role: string }[]
+  assignableUsers: { id: string, name: string, email: string, role: string, organization_id: string | null }[]
   loadingUsers: boolean
-  userRole?: string
   onClose: () => void
   onAssign: (userId: string, userName: string) => void
 }) {
-  const isReassign = userRole === 'manager' || lead.assigned_to
-  const modalTitle = isReassign ? 'Reassign Lead' : 'Assign Lead'
-  const actionText = isReassign ? 'Reassign Lead' : 'Assign Lead'
   const [selectedUserId, setSelectedUserId] = useState('')
 
-  // Filter out the currently assigned agent from the list when reassigning
-  const filteredAssignableUsers = isReassign && lead.assigned_to
-    ? assignableUsers.filter(user => user.id !== lead.assigned_to)
-    : assignableUsers
+  // Filter assignable users to only show those from the same organization as the lead
+  const filteredAssignableUsers = useMemo(() => {
+    if (!lead.organization_id) return assignableUsers
+    return assignableUsers.filter(user => user.organization_id === lead.organization_id)
+  }, [assignableUsers, lead.organization_id])
 
   // Reset form when modal opens
   useEffect(() => {
@@ -1836,7 +1791,7 @@ function AssignLeadModal({
     console.log('Form submitted with selectedUserId:', selectedUserId)
     if (!selectedUserId) return
 
-    const selectedUser = assignableUsers.find(user => user.id === selectedUserId)
+    const selectedUser = filteredAssignableUsers.find(user => user.id === selectedUserId)
     console.log('Selected user:', selectedUser)
     if (selectedUser) {
       console.log('Calling onAssign with:', selectedUserId, selectedUser.name)
@@ -1864,9 +1819,9 @@ function AssignLeadModal({
         <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
           <div className="flex items-center">
             <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
-              <i className={`fas ${isReassign ? 'fa-user-edit' : 'fa-user-plus'} text-white`}></i>
+              <i className="fas fa-user-plus text-white"></i>
             </div>
-            <h2 className="text-xl font-semibold text-neutral-900">{modalTitle}</h2>
+            <h2 className="text-xl font-semibold text-neutral-900">Assign Lead</h2>
           </div>
           <button
             onClick={onClose}
@@ -1879,12 +1834,10 @@ function AssignLeadModal({
         <form onSubmit={handleSubmit} className="p-6">
           <div className="mb-6">
             <h3 className="text-lg font-semibold text-neutral-800 mb-2">
-              {isReassign ? 'Reassign' : 'Assign'} "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
+              Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
             </h3>
             <p className="text-neutral-600 text-sm">
-              {isReassign 
-                ? 'Select an agent from your team to reassign this lead to:'
-                : 'Select a user or manager to assign this lead to:'}
+              Select a user or manager to assign this lead to:
             </p>
           </div>
 
@@ -1900,7 +1853,7 @@ function AssignLeadModal({
             ) : filteredAssignableUsers.length === 0 ? (
               <div className="p-4 border border-neutral-300 rounded-lg text-center">
                 <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
-                <p className="text-neutral-600">No agents available for assignment</p>
+                <p className="text-neutral-600">No agents available for assignment from this organization</p>
               </div>
             ) : (
               <select
@@ -1930,11 +1883,11 @@ function AssignLeadModal({
             </button>
             <button
               type="submit"
-              disabled={!selectedUserId || loadingUsers || filteredAssignableUsers.length === 0}
+              disabled={!selectedUserId || loadingUsers}
               className="px-6 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <i className={`fas ${isReassign ? 'fa-user-edit' : 'fa-user-plus'} mr-2`}></i>
-              {actionText}
+              <i className="fas fa-user-plus mr-2"></i>
+              Assign Lead
             </button>
           </div>
         </form>
