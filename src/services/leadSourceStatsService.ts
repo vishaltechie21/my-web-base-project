@@ -95,6 +95,7 @@ export class LeadSourceStatsService {
     console.log('• Meta: lead_source contains "facebook" or "meta"')
     console.log('• Manual: lead_source contains "manual", "cold call", "external referral", or "web research"')
     console.log('• Import Lead: lead_source contains "import", "upload", "excel", or "csv"')
+    console.log('• IVR Incoming: lead_source contains "inbound" or "ivr"')
     console.log('• Other: All sources that don\'t match the above categories')
     console.log('')
     console.log('📝 Common lead sources that fall into "Other":')
@@ -118,7 +119,7 @@ export class LeadSourceStatsService {
   }
 
   /**
-   * Get categorized lead sources (grouping similar sources) - core categories
+   * Get categorized lead sources (grouping similar sources) - 6 categories
    * Website category comes from ad_platform, others from lead_source
    */
   static categorizeLeadSources(stats: LeadSourceStats[]): LeadSourceStats[] {
@@ -146,8 +147,6 @@ export class LeadSourceStatsService {
           category = 'Manual'
           // Track the individual source counts for Manual subcategories
           manualSources[stat.source] = (manualSources[stat.source] || 0) + stat.count
-        } else if (source.includes('ivr')) {
-          category = 'IVR Incoming'
         } else if (source.includes('facebook') || source.includes('meta')) {
           category = 'Meta'
         } else if (source.includes('google') || source.includes('ads')) {
@@ -155,6 +154,8 @@ export class LeadSourceStatsService {
         } else if (source.includes('import') || source.includes('upload') ||
           source.includes('excel') || source.includes('csv')) {
           category = 'Import Lead'
+        } else if (source.includes('inbound') || source.includes('ivr')) {
+          category = 'IVR Incoming'
         } else {
           // Skip sources that don't match any category
           return
@@ -174,7 +175,7 @@ export class LeadSourceStatsService {
       }
     })
 
-    // Ensure all target categories are present, even with 0 counts (excluding "Other")
+    // Ensure all categories are present, even with 0 counts (excluding "Other")
     const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead', 'IVR Incoming']
     const result: LeadSourceStats[] = []
 
