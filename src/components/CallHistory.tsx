@@ -90,23 +90,16 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     }
   };
 
-  const handleViewFullHistory = (call: TataTeleCallLog) => {
-    const phoneForSearch = call.call_type === 'inbound' ? call.caller_number : call.called_number;
-    const normalizedNumber = normalizePhoneNumber(phoneForSearch);
-
-    if (!normalizedNumber) {
-      return;
-    }
-
-    navigate('/calls', {
-      state: {
-        searchPhone: normalizedNumber
-      }
-    });
-  };
-
   const handleViewCallDetails = (call: TataTeleCallLog) => {
     navigate(`/calls/${call.id}`);
+  };
+
+  const handleCardClick = (call: TataTeleCallLog) => {
+    handleViewCallDetails(call);
+  };
+
+  const stopPropagation = (event: React.MouseEvent) => {
+    event.stopPropagation();
   };
 
   const getCallStatusIcon = (status: TataTeleCallLog['call_status']) => {
@@ -171,7 +164,19 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
       ) : (
         <div className="space-y-3 max-h-[420px] overflow-y-auto pr-2">
           {callLogs.map((call) => (
-            <div key={call.id} className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200">
+            <div
+              key={call.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => handleCardClick(call)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  handleCardClick(call);
+                }
+              }}
+              className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50"
+            >
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center">
                   <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
@@ -230,31 +235,13 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary hover:text-primary-dark text-sm cursor-pointer"
+                    onClick={stopPropagation}
                   >
                     <i className="fas fa-play mr-1"></i>
                     Listen to Recording
                   </a>
                 </div>
               )}
-
-              <div className="mt-3 flex flex-wrap gap-4">
-                <button
-                  type="button"
-                  onClick={() => handleViewCallDetails(call)}
-                  className="inline-flex items-center text-sm font-semibold text-primary hover:text-primary-dark focus:outline-none"
-                >
-                  <i className="fas fa-eye text-xs mr-1"></i>
-                  View details
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleViewFullHistory(call)}
-                  className="inline-flex items-center text-sm font-semibold text-primary hover:text-primary-dark focus:outline-none"
-                >
-                  <i className="fas fa-external-link-alt text-xs mr-1"></i>
-                  View full history
-                </button>
-              </div>
             </div>
           ))}
         </div>
