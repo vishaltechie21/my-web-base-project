@@ -913,7 +913,7 @@ export class TataTeleService {
         .select('id')
         .eq('organization_id', organizationId)
         .eq('role', 'agent')
-        .or(`phone.eq.${cleanedAgentNumber},mobile.eq.${cleanedAgentNumber}`)
+        .eq('phone', cleanedAgentNumber)
         .single();
 
       if (error || !answeredAgent) {
@@ -932,7 +932,7 @@ export class TataTeleService {
 
   private static async createTimelineEvents(events: TimelineEventPayload[]): Promise<void> {
     for (const eventPayload of events) {
-      try {
+      try {s
         const { error } = await supabase
           .from('timeline_events')
           .insert(eventPayload);
