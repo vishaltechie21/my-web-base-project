@@ -29,7 +29,7 @@ export default function DealConversionModal({
   const [createContact, setCreateContact] = useState(true)
   const [createDeal, setCreateDeal] = useState(true)
   const [dealOwner, setDealOwner] = useState('')
-  const [notifyOwner, setNotifyOwner] = useState(true)
+  // Notify checkbox removed due to unused functionality
   const [assignableUsers, setAssignableUsers] = useState<UserOption[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
   const [isConverting, setIsConverting] = useState(false)
@@ -224,7 +224,6 @@ export default function DealConversionModal({
     setCreateContact(true)
     setCreateDeal(true)
     setDealOwner(lead.assigned_to || currentUserId)
-    setNotifyOwner(true)
     setHasWarning(false)
     onClose()
   }
@@ -379,16 +378,6 @@ export default function DealConversionModal({
               <p className="mt-1 text-xs text-error">Please select an owner for the deal</p>
             )}
 
-            {/* Notify checkbox */}
-            <label className="flex items-center mt-3">
-              <input
-                type="checkbox"
-                checked={notifyOwner}
-                onChange={(e) => setNotifyOwner(e.target.checked)}
-                className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
-              />
-              <span className="ml-3 text-sm text-neutral-700">Notify record owner</span>
-            </label>
           </div>
         </div>
 

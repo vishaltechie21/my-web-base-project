@@ -2,6 +2,7 @@ import { generateAvatarConfig } from '../utils/avatarUtils'
 
 interface AvatarProps {
   name: string
+  imageSrc?: string | null
   size?: 'sm' | 'md' | 'lg' | 'xl'
   className?: string
 }
@@ -13,15 +14,31 @@ const sizeConfig = {
   xl: { size: 64, fontSize: 24 }
 }
 
-export default function Avatar({ name, size = 'md', className = '' }: AvatarProps) {
+export default function Avatar({ name, imageSrc, size = 'md', className = '' }: AvatarProps) {
   const config = generateAvatarConfig(name, sizeConfig[size])
+  const baseDimensions = {
+    width: `${config.size}px`,
+    height: `${config.size}px`
+  }
+
+  if (imageSrc) {
+    return (
+      <div
+        className={`rounded-full overflow-hidden shadow-sm bg-neutral-200 ${className}`}
+        style={baseDimensions}
+        title={name}
+        aria-label={`Avatar for ${name}`}
+      >
+        <img src={imageSrc} alt={name} className="h-full w-full object-cover" />
+      </div>
+    )
+  }
 
   return (
     <div
       className={`${config.backgroundColor} ${config.textColor} rounded-full flex items-center justify-center font-semibold shadow-sm ${className}`}
       style={{
-        width: `${config.size}px`,
-        height: `${config.size}px`,
+        ...baseDimensions,
         fontSize: `${config.fontSize}px`
       }}
       title={name}

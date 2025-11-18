@@ -387,7 +387,7 @@ export default function LeadProfileHeader({
                         Send Email
                     </button>
 
-                    {!lead.is_deal && lead.status === 'Contacted' && (
+                    {profile?.role === 'agent' && lead.assigned_to === profile.id && !lead.is_deal && lead.status === 'Contacted' && (
                         <button
                             data-top-action-button="convert"
                             onClick={handleConvertClick}
