@@ -180,8 +180,8 @@ export default function AppLayout() {
               onClick={() => { void attemptNavigation('/dashboard') }}
               title="Go to Dashboard"
             >
-              <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
-              {isSidebarExpanded && <span className="text-primary font-bold">RushClick CRM</span>}
+              <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+              {isSidebarExpanded && <span className="text-primary font-bold">Maxpine CRM</span>}
             </div>
           </div>
           <SidebarNav collapsed={!isSidebarExpanded} />
@@ -205,8 +205,8 @@ export default function AppLayout() {
                     }
                   }}
                 >
-                  <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
-                  <span className="text-primary font-bold">RushClick CRM</span>
+                  <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                  <span className="text-primary font-bold">Maxpine CRM</span>
                 </div>
                 <button
                   aria-label="Close sidebar"
