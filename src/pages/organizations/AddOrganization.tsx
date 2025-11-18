@@ -16,11 +16,29 @@ const AVAILABLE_PERMISSIONS = getAvailablePermissions()
 const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
 
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+
+const readFileAsDataUrl = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+      } else {
+        reject(new Error('Invalid file result'))
+      }
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('Unable to read file'))
+    reader.readAsDataURL(file)
+  })
+}
 
 type OrganizationForm = {
   name: string
   email: string
   password: string
+  profileImage: string | null
   permissions: OrganizationPermission[]
   features: CRMFeature[]
   leadStatuses: string[]
@@ -31,6 +49,7 @@ type ManagerPlan = {
   name: string
   email: string
   password: string
+  profileImage: string | null
   usersCount: number | undefined
 }
 
@@ -40,6 +59,7 @@ type PlannedUser = {
   name: string
   email: string
   password?: string
+  profileImage?: string | null
 }
 
 export default function AddOrganization() {
@@ -49,6 +69,7 @@ export default function AddOrganization() {
     name: '',
     email: '',
     password: '',
+    profileImage: null,
     permissions: [],
     features: [],
     leadStatuses: []
@@ -62,6 +83,50 @@ export default function AddOrganization() {
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+
+  const reportImageError = (message: string) => {
+    setResponseMsg({ type: 'error', text: message })
+  }
+
+  const handleOrganizationProfileImageChange = async (file?: File) => {
+    if (!file) {
+      setOrganization(prev => ({ ...prev, profileImage: null }))
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      reportImageError(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setOrganization(prev => ({ ...prev, profileImage: dataUrl }))
+    } catch (error) {
+      console.error('Error reading organization profile image:', error)
+      reportImageError('Unable to read profile image. Please try a different file.')
+    }
+  }
+
+  const handleManagerProfileImageChange = async (managerId: string, file?: File) => {
+    if (!file) {
+      updateManager(managerId, { profileImage: null })
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      reportImageError(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      updateManager(managerId, { profileImage: dataUrl })
+    } catch (error) {
+      console.error('Error reading manager profile image:', error)
+      reportImageError('Unable to read profile image. Please try a different file.')
+    }
+  }
 
   const allFeaturesSelected = AVAILABLE_FEATURES.every((feature) =>
     organization.features.includes(feature)
@@ -131,6 +196,7 @@ export default function AddOrganization() {
         name: '',
         email: '',
         password: '',
+        profileImage: null,
         usersCount: 1,
       },
     ])
@@ -233,7 +299,8 @@ export default function AddOrganization() {
         email: organization.email.trim(),
         password: organization.password,
         permissions: organization.permissions,
-        features: organization.features
+        features: organization.features,
+        profileImage: organization.profileImage ?? undefined
       })
 
       if (!orgResult.success || !orgResult.organization) {
@@ -304,7 +371,8 @@ export default function AddOrganization() {
         const sanitizedAgents = filledAgents.map((u) => ({
           name: u.name.trim(),
           email: u.email.trim(),
-          password: u.password ? u.password.trim() : ''
+          password: u.password ? u.password.trim() : '',
+          profileImage: u.profileImage ?? undefined
         }))
 
         const allAgentsValid = sanitizedAgents.every(
@@ -325,6 +393,7 @@ export default function AddOrganization() {
           email: s.email.trim(),
           password: s.password,
           organizationId,
+          profileImage: s.profileImage ?? undefined,
           initialAgents: sanitizedAgents
         })
 
@@ -344,7 +413,7 @@ export default function AddOrganization() {
       
       // Reset form state
       setStep(1)
-      setOrganization({ name: '', email: '', password: '', permissions: [], features: [], leadStatuses: [] })
+      setOrganization({ name: '', email: '', password: '', profileImage: null, permissions: [], features: [], leadStatuses: [] })
       setManagers([])
       setPlannedUsers([])
       
@@ -515,6 +584,47 @@ export default function AddOrganization() {
                   </button>
                 </div>
                 <p className="text-xs text-neutral-500">Minimum 8 characters required</p>
+              </div>
+            </div>
+
+            <div className="mt-6">
+              <label className="block text-sm font-semibold text-neutral-600 mb-2">Profile Image (Optional)</label>
+              <div className="flex flex-col md:flex-row gap-6">
+                <div className="flex h-24 w-24 items-center justify-center rounded-2xl border border-dashed border-primary bg-primary-50/40 overflow-hidden">
+                  {organization.profileImage ? (
+                    <img
+                      src={organization.profileImage}
+                      alt="Organization profile preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <i className="fas fa-id-badge text-primary text-3xl"></i>
+                  )}
+                </div>
+                <div className="flex flex-col gap-3">
+                  {organization.profileImage ? (
+                    <button
+                      type="button"
+                      onClick={() => handleOrganizationProfileImageChange(undefined)}
+                      className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200 w-fit"
+                    >
+                      <i className="fas fa-times"></i>
+                      Remove Image
+                    </button>
+                  ) : (
+                    <label className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer w-fit">
+                      <i className="fas fa-upload"></i>
+                      Upload Image
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(event) => handleOrganizationProfileImageChange(event.target.files?.[0])}
+                      />
+                    </label>
+                  )}
+                  <p className="text-xs text-neutral-500">JPG or PNG • Up to 2MB • Shown on organization cards</p>
+                </div>
               </div>
             </div>
 
@@ -886,7 +996,7 @@ export default function AddOrganization() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Name</label>
                       <input
@@ -937,6 +1047,39 @@ export default function AddOrganization() {
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                       />
                     </div>
+                    <div className="space-y-2">
+                      <label className="block text-sm font-semibold text-neutral-600">Profile Image (Optional)</label>
+                      <div className="rounded-xl border border-dashed border-primary bg-primary-50/40 px-3 py-4 flex flex-col items-center gap-3">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-white shadow-inner border border-neutral-200 overflow-hidden">
+                          {s.profileImage ? (
+                            <img src={s.profileImage} alt="Manager profile preview" className="h-full w-full object-cover" />
+                          ) : (
+                            <i className="fas fa-id-badge text-primary"></i>
+                          )}
+                        </div>
+                        {s.profileImage ? (
+                          <button
+                            type="button"
+                            onClick={() => handleManagerProfileImageChange(s.id, undefined)}
+                            className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
+                          >
+                            <i className="fas fa-times"></i>
+                            Remove
+                          </button>
+                        ) : (
+                          <label className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                            <i className="fas fa-upload"></i>
+                            Upload
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(event) => handleManagerProfileImageChange(s.id, event.target.files?.[0])}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   <PlannedUsersEditor
@@ -947,6 +1090,7 @@ export default function AddOrganization() {
                       return [...others, ...list]
                     })}
                     existing={plannedUsers.filter(u => u.managerId === s.id)}
+                    onImageError={reportImageError}
                   />
                 </div>
               ))}
@@ -1159,7 +1303,19 @@ function StepIndicator({ step, currentStep, label, icon, IconComponent }: { step
 }
 
 
-function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { subId: string; existing: PlannedUser[]; onChange: (list: PlannedUser[]) => void; desiredCount?: number }) {
+function PlannedUsersEditor({
+  subId,
+  existing,
+  onChange,
+  desiredCount = 0,
+  onImageError
+}: {
+  subId: string
+  existing: PlannedUser[]
+  onChange: (list: PlannedUser[]) => void
+  desiredCount?: number
+  onImageError?: (message: string) => void
+}) {
   useEffect(() => {
     const rows = existing ?? []
     const filled = rows.filter((r) => (r.name?.trim() || r.email?.trim()))
@@ -1169,7 +1325,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     if (limit > target.length) {
       const toAdd = limit - target.length
       for (let i = 0; i < toAdd; i++) {
-        target.push({ id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '' })
+        target.push({ id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', profileImage: null })
       }
       if (toAdd > 0) onChange(target)
     } else if (limit < target.length) {
@@ -1189,7 +1345,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
     const limit = Math.max(1, desiredCount)
     const current = (existing ?? []).length
     if (current >= limit) return
-    onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '' }])
+    onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', profileImage: null }])
   }
 
   function removeRow(id: string): void {
@@ -1198,6 +1354,26 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
 
   function updateRow(id: string, patch: Partial<PlannedUser>): void {
     onChange((existing ?? []).map((u) => (u.id === id ? { ...u, ...patch } : u)))
+  }
+
+  const handleAgentProfileImageChange = async (id: string, file?: File) => {
+    if (!file) {
+      updateRow(id, { profileImage: null })
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      onImageError?.(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      updateRow(id, { profileImage: dataUrl })
+    } catch (error) {
+      console.error('Error reading agent profile image:', error)
+      onImageError?.('Unable to read profile image. Please try a different file.')
+    }
   }
 
   return (
@@ -1250,7 +1426,7 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-neutral-600">Name</label>
                   <input
@@ -1283,6 +1459,39 @@ function PlannedUsersEditor({ subId, existing, onChange, desiredCount = 0 }: { s
                     autoComplete='new-password'
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-neutral-600">Profile Image (Optional)</label>
+                  <div className="rounded-xl border border-dashed border-primary bg-primary-50/40 px-3 py-3 flex flex-col items-center gap-2">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white shadow-inner border border-neutral-200 overflow-hidden">
+                      {u.profileImage ? (
+                        <img src={u.profileImage} alt="Agent profile preview" className="h-full w-full object-cover" />
+                      ) : (
+                        <i className="fas fa-id-badge text-primary text-sm"></i>
+                      )}
+                    </div>
+                    {u.profileImage ? (
+                      <button
+                        type="button"
+                        onClick={() => handleAgentProfileImageChange(u.id, undefined)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-1 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
+                      >
+                        <i className="fas fa-times"></i>
+                        Remove
+                      </button>
+                    ) : (
+                      <label className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-white shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                        <i className="fas fa-upload"></i>
+                        Upload
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(event) => handleAgentProfileImageChange(u.id, event.target.files?.[0])}
+                        />
+                      </label>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

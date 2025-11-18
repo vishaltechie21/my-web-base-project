@@ -14,6 +14,24 @@ import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
+const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024 // 2MB
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+
+const readFileAsDataUrl = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+      } else {
+        reject(new Error('Invalid file result'))
+      }
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('Unable to read file'))
+    reader.readAsDataURL(file)
+  })
+}
+
 function StatCard({ title, value, icon, isDate = false }: { 
   title: string
   value: string
@@ -201,7 +219,8 @@ export default function MyOrganization() {
     name: string
     email: string
     password: string
-    agents: Array<{ name: string; email: string; password: string }>
+    profileImage?: string | null
+    agents: Array<{ name: string; email: string; password: string; profileImage?: string | null }>
   }) => {
     if (!organization) return
 
@@ -210,7 +229,8 @@ export default function MyOrganization() {
         .map(agent => ({
           name: agent.name.trim(),
           email: agent.email.trim(),
-          password: agent.password.trim()
+          password: agent.password.trim(),
+          profileImage: agent.profileImage ?? undefined
         }))
         .filter(agent => agent.name && agent.email)
 
@@ -254,10 +274,12 @@ export default function MyOrganization() {
         email: managerData.email,
         password: managerData.password,
         organizationId: organization.id,
+        profileImage: managerData.profileImage ?? undefined,
         initialAgents: sanitizedAgents.map(agent => ({
           name: agent.name,
           email: agent.email,
-          password: agent.password
+          password: agent.password,
+          profileImage: agent.profileImage
         }))
       })
 
@@ -309,20 +331,18 @@ export default function MyOrganization() {
     setShowLeadAssignmentModal(true)
     
     try {
-      console.log('Fetching leads for organization:', organization?.id)
-      
       if (!organization?.id) {
-        setError('Organization not found')
-        setLeads([])
-        return
+        throw new Error('Organization context is missing')
       }
+
+      console.log('Fetching leads for organization:', organization.id)
       
-      // Fetch available leads for this organization only
+      // Fetch available leads scoped to this organization
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
         .select('*')
         .is('assigned_to', null) // Only unassigned leads
-        .eq('organization_id', organization.id) // Only leads from this organization
+        .eq('organization_id', organization.id)
         .limit(20)
 
       console.log('Unassigned leads:', leadsData)
@@ -427,17 +447,21 @@ export default function MyOrganization() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; profileImage?: string | null }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
+      const trimmedName = agentData.name.trim()
+      const trimmedEmail = agentData.email.trim()
+
       // Use backend API - password hashing happens on backend
       const result = await UserService.createAgent({
-        name: agentData.name,
-        email: agentData.email,
+        name: trimmedName,
+        email: trimmedEmail,
         password: agentData.password,
         managerId: selectedManagerForAgent.id,
-        organizationId: organization.id
+        organizationId: organization.id,
+        profileImage: agentData.profileImage ?? undefined
       })
       // Check if user has permission to add agents
       if (profile && profile.role !== 'administrator') {
@@ -466,8 +490,8 @@ export default function MyOrganization() {
         try {
           await sendUserCreationNotification({
             userId: insertedAgent.id,
-            userName: agentData.name,
-            userEmail: agentData.email,
+            userName: trimmedName,
+            userEmail: trimmedEmail,
             userRole: 'agent',
             organizationId: organization.id,
             organizationName: organization.name,
@@ -670,6 +694,17 @@ export default function MyOrganization() {
   // Delete Agent
   const handleDeleteAgent = async (agent: CrmUserProfile) => {
     try {
+      // Prevent managers from deleting their own agents
+      if (profile?.role === 'manager' && agent.parent_id === profile.id) {
+        await Swal.fire({
+          title: 'Permission Denied',
+          text: 'Managers cannot delete their own agents. Please contact an administrator or organization user.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
       // Ensure the manager retains at least one agent
       if (agent.parent_id) {
         const { count: managerAgentCount, error: managerAgentError } = await supabase
@@ -824,7 +859,11 @@ export default function MyOrganization() {
           .eq('status', 'active')
 
         if (error) throw error
-        setAvailableAgentsForReassign(agentsData || [])
+        // Filter out the agent being deleted to prevent reassigning leads to the same agent
+        const filteredAgents = (agentsData || []).filter(
+          agent => agent.id !== agentToDelete?.id
+        )
+        setAvailableAgentsForReassign(filteredAgents)
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -832,7 +871,7 @@ export default function MyOrganization() {
     }
 
     loadManagerAgents()
-  }, [selectedManagerForLeadReassign])
+  }, [selectedManagerForLeadReassign, agentToDelete])
 
   // Reassign agent leads to other agents
   const handleReassignAgentLeads = async () => {
@@ -1124,14 +1163,7 @@ export default function MyOrganization() {
   }
 
   const totalAgents = allOrganizationAgents.length
-  const createdDate = (() => {
-    const date = new Date(organization.created_at);
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
-    return `${day}/${month}/${year}`;
-  })();
-  const createdDateFull = new Date(organization.created_at).toLocaleDateString('en-US', {
+  const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric'
@@ -1870,15 +1902,17 @@ function AddAgentModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateAgent: (data: { name: string; email: string; password: string }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string; profileImage?: string | null }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    password: ''
+    password: '',
+    profileImage: null as string | null
   })
   const [loading, setLoading] = useState(false)
-  const hasChanges = Boolean(formData.name || formData.email || formData.password)
+  const [imageError, setImageError] = useState<string | null>(null)
+  const hasChanges = Boolean(formData.name || formData.email || formData.password || formData.profileImage)
 
   const handleClose = async () => {
     if (loading) {
@@ -1927,6 +1961,28 @@ function AddAgentModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  const handleProfileImageChange = async (file?: File) => {
+    if (!file) {
+      setFormData(prev => ({ ...prev, profileImage: null }))
+      setImageError(null)
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setImageError(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setFormData(prev => ({ ...prev, profileImage: dataUrl }))
+      setImageError(null)
+    } catch (error) {
+      console.error('Error reading agent profile image:', error)
+      setImageError('Unable to read profile image. Please try a different file.')
+    }
   }
 
   return (
@@ -2001,6 +2057,45 @@ function AddAgentModal({
             />
           </div>
 
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Profile Image (Optional)
+            </label>
+            <div className="flex items-center gap-3">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 overflow-hidden">
+                {formData.profileImage ? (
+                  <img src={formData.profileImage} alt="Agent profile preview" className="h-full w-full object-cover" />
+                ) : (
+                  <i className="fas fa-user-circle text-neutral-300 text-xl"></i>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                  <i className="fas fa-upload mr-2"></i>
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
+                  />
+                </label>
+                {formData.profileImage && (
+                  <button
+                    type="button"
+                    onClick={() => handleProfileImageChange(undefined)}
+                    className="px-3 py-2 rounded-lg border border-neutral-300 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-times mr-2"></i>
+                    Remove
+                  </button>
+                )}
+                <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
+              </div>
+            </div>
+          </div>
+
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
@@ -2034,19 +2129,22 @@ function AddManagerModal({
     name: string
     email: string
     password: string
-    agents: Array<{ name: string; email: string; password: string }>
+    profileImage?: string | null
+    agents: Array<{ name: string; email: string; password: string; profileImage?: string | null }>
   }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    password: ''
+    password: '',
+    profileImage: null as string | null
   })
-  const [agents, setAgents] = useState<Array<{ name: string; email: string; password: string }>>([
-    { name: '', email: '', password: '' }
+  const [agents, setAgents] = useState<Array<{ name: string; email: string; password: string; profileImage: string | null }>>([
+    { name: '', email: '', password: '', profileImage: null }
   ])
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [imageError, setImageError] = useState<string | null>(null)
 
   const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string) => {
     setAgents(prevAgents =>
@@ -2060,7 +2158,7 @@ function AddManagerModal({
   }
 
   const handleAddAgent = () => {
-    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '' }])
+    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', profileImage: null }])
   }
 
   const handleRemoveAgent = (index: number) => {
@@ -2073,8 +2171,60 @@ function AddManagerModal({
   }
 
   const hasChanges =
-    Boolean(formData.name || formData.email || formData.password) ||
-    agents.some(agent => agent.name || agent.email || agent.password)
+    Boolean(formData.name || formData.email || formData.password || formData.profileImage) ||
+    agents.some(agent => agent.name || agent.email || agent.password || agent.profileImage)
+
+  const handleProfileImageChange = async (file?: File) => {
+    if (!file) {
+      setFormData(prev => ({ ...prev, profileImage: null }))
+      setImageError(null)
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setImageError(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setFormData(prev => ({ ...prev, profileImage: dataUrl }))
+      setImageError(null)
+    } catch (error) {
+      console.error('Error reading manager profile image:', error)
+      setImageError('Unable to read profile image. Please try a different file.')
+    }
+  }
+
+  const handleAgentProfileImageChange = async (index: number, file?: File) => {
+    if (!file) {
+      setAgents(prevAgents =>
+        prevAgents.map((agent, agentIndex) =>
+          agentIndex === index ? { ...agent, profileImage: null } : agent
+        )
+      )
+      setFormError(null)
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setFormError(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setAgents(prevAgents =>
+        prevAgents.map((agent, agentIndex) =>
+          agentIndex === index ? { ...agent, profileImage: dataUrl } : agent
+        )
+      )
+      setFormError(null)
+    } catch (error) {
+      console.error('Error reading agent profile image:', error)
+      setFormError('Unable to read profile image. Please try a different file.')
+    }
+  }
 
   const handleClose = async () => {
     if (loading) {
@@ -2117,14 +2267,10 @@ function AddManagerModal({
       .map(agent => ({
         name: agent.name.trim(),
         email: agent.email.trim(),
-        password: agent.password.trim()
+        password: agent.password.trim(),
+        profileImage: agent.profileImage ?? undefined
       }))
       .filter(agent => agent.name && agent.email)
-      .map(agent => ({
-        name: agent.name,
-        email: agent.email,
-        password: agent.password
-      }))
 
     if (sanitizedAgents.length === 0) {
       setFormError('Please add at least one agent before creating a manager.')
@@ -2145,6 +2291,7 @@ function AddManagerModal({
         name: formData.name.trim(),
         email: formData.email.trim(),
         password: formData.password,
+        profileImage: formData.profileImage ?? undefined,
         agents: sanitizedAgents
       })
     } finally {
@@ -2226,6 +2373,45 @@ function AddManagerModal({
               />
             </div>
 
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Profile Image (Optional)
+              </label>
+              <div className="flex items-center gap-3">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 overflow-hidden">
+                  {formData.profileImage ? (
+                    <img src={formData.profileImage} alt="Manager profile preview" className="h-full w-full object-cover" />
+                  ) : (
+                    <i className="fas fa-user-circle text-neutral-300 text-xl"></i>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                    <i className="fas fa-upload mr-2"></i>
+                    Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
+                    />
+                  </label>
+                  {formData.profileImage && (
+                    <button
+                      type="button"
+                      onClick={() => handleProfileImageChange(undefined)}
+                      className="px-3 py-2 rounded-lg border border-neutral-300 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+                    >
+                      <i className="fas fa-times mr-2"></i>
+                      Remove
+                    </button>
+                  )}
+                  <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                  {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-4 pb-2">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-neutral-800">Agents</h3>
@@ -2294,6 +2480,44 @@ function AddManagerModal({
                     required
                     />
                   </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-neutral-600 mb-1">
+                    Profile Image (Optional)
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 overflow-hidden">
+                      {agent.profileImage ? (
+                        <img src={agent.profileImage} alt={`Agent ${index + 1} profile preview`} className="h-full w-full object-cover" />
+                      ) : (
+                        <i className="fas fa-user-circle text-neutral-300 text-lg"></i>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                        <i className="fas fa-upload mr-2"></i>
+                        Upload
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(event) => handleAgentProfileImageChange(index, event.target.files?.[0])}
+                        />
+                      </label>
+                      {agent.profileImage && (
+                        <button
+                          type="button"
+                          onClick={() => handleAgentProfileImageChange(index, undefined)}
+                          className="px-3 py-2 rounded-lg border border-neutral-300 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+                        >
+                          <i className="fas fa-times mr-2"></i>
+                          Remove
+                        </button>
+                      )}
+                      <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                    </div>
+                  </div>
+                </div>
                 </div>
               ))}
 

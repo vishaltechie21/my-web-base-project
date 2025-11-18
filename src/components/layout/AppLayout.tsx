@@ -1,16 +1,41 @@
 import { Outlet } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import SidebarNav from './SidebarNav'
 import NotificationCentre from '../NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
+import Avatar from '../Avatar'
+import { useProfile } from '../../hooks/useProfile'
 import type { Database } from '../../../supabase/types/database.types'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
-  const [userData, setUserData] = useState<{ name: string; role: string } | null>(null)
+  const [userData, setUserData] = useState<{
+    name: string
+    role: Database['public']['Enums']['crm_role']
+    profileImage: string | null
+  } | null>(null)
+  const [profileImageOverride, setProfileImageOverride] = useState<string | null | undefined>(undefined)
+  const { data: profile } = useProfile()
   const { attemptNavigation } = useNavigationGuard()
+
+  const updateUserFromSession = useCallback(() => {
+    const savedSession = localStorage.getItem('user_session')
+    if (savedSession) {
+      try {
+        const parsed = JSON.parse(savedSession)
+        setUserData({
+          name: parsed.name,
+          role: parsed.role as Database['public']['Enums']['crm_role'],
+          profileImage: parsed.profile_image ?? null
+        })
+      } catch (e) {
+        console.error('Error parsing session:', e)
+        localStorage.removeItem('user_session')
+      }
+    }
+  }, [])
 
   // Handle sidebar mouse enter/leave for hover functionality
   const handleSidebarMouseEnter = () => {
@@ -49,26 +74,61 @@ export default function AppLayout() {
   // Load user data
   useEffect(() => {
     let isMounted = true
-      ; (async () => {
-        const savedSession = localStorage.getItem('user_session')
-        if (savedSession) {
-          try {
-            const parsed = JSON.parse(savedSession)
-            if (isMounted) {
-              setUserData({ name: parsed.name, role: parsed.role })
-            }
-          } catch (e) {
-            console.error('Error parsing session:', e)
-            localStorage.removeItem('user_session')
-          }
-        }
-      })()
+    ;(async () => {
+      if (isMounted) {
+        updateUserFromSession()
+      }
+    })()
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [updateUserFromSession, profile])
 
-  function formatRoleLabel(value: Database["public"]["Enums"]["crm_role"] | null): string {
+  useEffect(() => {
+    const handleSessionUpdate = () => {
+      updateUserFromSession()
+      setProfileImageOverride(undefined)
+    }
+
+    const handleProfilePreview = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        image: string | null
+        name?: string
+        role?: Database['public']['Enums']['crm_role']
+      }>).detail
+      setProfileImageOverride(detail?.image ?? null)
+      setUserData((prev) => {
+        const image = detail?.image ?? null
+        if (prev) {
+          return { ...prev, profileImage: image }
+        }
+        if (profile) {
+          return { name: profile.name, role: profile.role, profileImage: image }
+        }
+        return null
+      })
+    }
+
+    window.addEventListener('sessionUpdated', handleSessionUpdate as EventListener)
+    window.addEventListener('profile-image-preview', handleProfilePreview as EventListener)
+
+    return () => {
+      window.removeEventListener('sessionUpdated', handleSessionUpdate as EventListener)
+      window.removeEventListener('profile-image-preview', handleProfilePreview as EventListener)
+    }
+  }, [updateUserFromSession])
+
+  useEffect(() => {
+    if (profile) {
+      setUserData({
+        name: profile.name,
+        role: profile.role,
+        profileImage: profile.profile_image ?? null
+      })
+    }
+  }, [profile])
+
+  function formatRoleLabel(value: Database['public']['Enums']['crm_role'] | null): string {
     if (!value) return 'User'
     switch (value) {
       case 'administrator':
@@ -83,6 +143,27 @@ export default function AppLayout() {
         return 'User'
     }
   }
+
+  useEffect(() => {
+    if (profileImageOverride !== undefined && profile?.profile_image === profileImageOverride) {
+      setProfileImageOverride(undefined)
+    }
+  }, [profile?.profile_image, profileImageOverride])
+
+  const displayName = profile?.name ?? userData?.name ?? 'User'
+  const displayRole = profile?.role ?? userData?.role ?? null
+  const displayImage =
+    profileImageOverride !== undefined ? profileImageOverride : profile?.profile_image ?? userData?.profileImage ?? null
+
+  const dropdownData:
+    | {
+        name: string
+        role: Database['public']['Enums']['crm_role']
+        profileImage: string | null
+      }
+    | null = profile
+    ? { name: profile.name, role: profile.role, profileImage: profile.profile_image ?? null }
+    : userData
 
   return (
     <div className="h-screen overflow-hidden bg-neutral-50 text-neutral-900">
@@ -99,8 +180,8 @@ export default function AppLayout() {
               onClick={() => { void attemptNavigation('/dashboard') }}
               title="Go to Dashboard"
             >
-              <img src="/logo.png" alt="MaxPine CRM" className="w-12 h-12 object-contain" />
-              {isSidebarExpanded && <span className="text-primary font-bold">MaxPine CRM</span>}
+              <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
+              {isSidebarExpanded && <span className="text-primary font-bold">RushClick CRM</span>}
             </div>
           </div>
           <SidebarNav collapsed={!isSidebarExpanded} />
@@ -124,8 +205,8 @@ export default function AppLayout() {
                     }
                   }}
                 >
-                  <img src="/logo.png" alt="MaxPine CRM" className="w-12 h-12 object-contain" />
-                  <span className="text-primary font-bold">MaxPine CRM</span>
+                  <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
+                  <span className="text-primary font-bold">RushClick CRM</span>
                 </div>
                 <button
                   aria-label="Close sidebar"
@@ -152,13 +233,13 @@ export default function AppLayout() {
                 <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>
               <div className="hidden lg:flex items-center text-sm font-semibold text-neutral-800">
-                <i className="fas fa-user-circle text-neutral-500 mr-2" aria-hidden="true"></i>
-                <span>Welcome, {userData?.name || 'User'}</span>
+                <Avatar name={displayName} imageSrc={displayImage} size="sm" />
+                <span className="ml-2">Welcome, {displayName}</span>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <NotificationCentre />
-              <ProfileDropdown userData={userData} formatRoleLabel={formatRoleLabel} />
+              <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-neutral-50 w-full">

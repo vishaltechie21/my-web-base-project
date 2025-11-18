@@ -136,6 +136,7 @@ export default function LeadProfile() {
     const [showTaskListModal, setShowTaskListModal] = useState(false)
     const [taskListStatus, setTaskListStatus] = useState<'open' | 'closed'>('open')
     const [taskCounts, setTaskCounts] = useState({ open: 0, closed: 0 })
+    const hasShownAssignmentWarningRef = useRef(false)
 
     // Computed editing flags
     const isInlineFieldEditing = editingFields.size > 0
@@ -491,6 +492,44 @@ export default function LeadProfile() {
     useEffect(() => {
         void refreshLead()
     }, [refreshLead])
+
+    useEffect(() => {
+        if (!profile || !lead) {
+            return
+        }
+
+        if (profile.role !== 'agent') {
+            return
+        }
+
+        if (lead.assigned_to === profile.id) {
+            return
+        }
+
+        const navigateAway = () => {
+            navigate('/leads')
+        }
+
+        if (hasShownAssignmentWarningRef.current) {
+            navigateAway()
+            return
+        }
+
+        hasShownAssignmentWarningRef.current = true
+
+        const message = lead.assigned_to
+            ? 'This lead is assigned to another agent. You do not have permission to view or convert it.'
+            : 'This lead is currently unassigned. Leads must be assigned before agents can access or convert them.'
+
+        void Swal.fire({
+            title: 'Access Restricted',
+            text: message,
+            icon: 'warning',
+            confirmButtonText: 'Go Back'
+        }).then(() => {
+            navigateAway()
+        })
+    }, [profile, lead, navigate])
 
     // Load task counts when lead is loaded
     useEffect(() => {

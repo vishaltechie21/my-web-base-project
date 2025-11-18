@@ -1,0 +1,1032 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import Swal from 'sweetalert2'
+import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { UserService } from '../../services/userService'
+import { supabase } from '../../../supabase/lib/supabase'
+
+const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+
+type AgentFormState = {
+  id?: string
+  name: string
+  email: string
+  password: string
+  profileImage: string | null
+  status: 'active' | 'inactive' | 'suspended'
+}
+
+type ManagerFormState = {
+  name: string
+  email: string
+  password: string
+  profileImage: string | null
+  status: 'active' | 'inactive' | 'suspended'
+}
+
+type ManagerSnapshot = {
+  manager: ManagerFormState
+  agents: AgentFormState[]
+}
+
+const readFileAsDataUrl = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+      } else {
+        reject(new Error('Unable to read file.'))
+      }
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('Unable to read file.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+export default function CreateManager() {
+  const navigate = useNavigate()
+  const { managerId } = useParams<{ managerId: string }>()
+  const isEditMode = Boolean(managerId)
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions()
+
+  const [formData, setFormData] = useState<ManagerFormState>({
+    name: '',
+    email: '',
+    password: '',
+    profileImage: null,
+    status: 'active'
+  })
+  const [agents, setAgents] = useState<AgentFormState[]>([
+    { name: '', email: '', password: '', profileImage: null, status: 'active' }
+  ])
+  const [formError, setFormError] = useState<string | null>(null)
+  const [managerImageError, setManagerImageError] = useState<string | null>(null)
+  const [agentImageErrors, setAgentImageErrors] = useState<Record<string, string | null>>({})
+  const [submitting, setSubmitting] = useState(false)
+  const [loadingExisting, setLoadingExisting] = useState<boolean>(isEditMode)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [initialSnapshot, setInitialSnapshot] = useState<ManagerSnapshot | null>(null)
+
+  const getAgentKey = (agent: AgentFormState, index: number): string => agent.id ?? `new-${index}`
+
+  useEffect(() => {
+    if (profileLoading || permissionsLoading) {
+      return
+    }
+
+    if (!profile || profile.role !== 'organization') {
+      navigate('/dashboard', { replace: true })
+      return
+    }
+
+    if (!hasPermission('add_managers')) {
+      void Swal.fire({
+        title: 'Permission Denied',
+        text: 'You do not have permission to manage managers for this organization.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      }).then(() => {
+        navigate('/my-organization', { replace: true })
+      })
+    }
+  }, [profile, profileLoading, permissionsLoading, hasPermission, navigate])
+
+  useEffect(() => {
+    if (!isEditMode || !managerId || profileLoading || permissionsLoading) {
+      return
+    }
+
+    let isMounted = true
+
+    const loadExistingManager = async () => {
+      try {
+        setLoadingExisting(true)
+        setLoadError(null)
+
+        const { data: managerData, error: managerError } = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', managerId)
+          .eq('role', 'manager')
+          .single()
+
+        if (managerError) {
+          throw managerError
+        }
+        if (!managerData) {
+          throw new Error('Manager not found.')
+        }
+        if (managerData.organization_id !== profile?.id) {
+          throw new Error('You can only edit managers within your organization.')
+        }
+
+        const { data: agentsData, error: agentsError } = await supabase
+          .from('users')
+          .select('*')
+          .eq('parent_id', managerId)
+          .eq('role', 'agent')
+          .order('created_at', { ascending: true })
+
+        if (agentsError) {
+          throw agentsError
+        }
+
+        if (!isMounted) {
+          return
+        }
+
+        const managerState: ManagerFormState = {
+          name: managerData.name ?? '',
+          email: managerData.email ?? '',
+          password: '',
+          profileImage: managerData.profile_image ?? null,
+          status: managerData.status ?? 'active'
+        }
+
+        const agentsState: AgentFormState[] =
+          agentsData?.map(agent => ({
+            id: agent.id,
+            name: agent.name ?? '',
+            email: agent.email ?? '',
+            password: '',
+            profileImage: agent.profile_image ?? null,
+            status: agent.status ?? 'active'
+          })) ?? []
+
+        setFormData(managerState)
+        setAgents(agentsState)
+        setInitialSnapshot({ manager: managerState, agents: agentsState })
+      } catch (error) {
+        console.error('Failed to load manager:', error)
+        if (!isMounted) {
+          return
+        }
+        setLoadError(
+          error instanceof Error ? error.message : 'Unable to load manager details. Please try again.'
+        )
+      } finally {
+        if (isMounted) {
+          setLoadingExisting(false)
+        }
+      }
+    }
+
+    void loadExistingManager()
+    return () => {
+      isMounted = false
+    }
+  }, [isEditMode, managerId, profile?.id, profileLoading, permissionsLoading])
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!isEditMode || !initialSnapshot) {
+      return false
+    }
+
+    const managerChanged =
+      formData.name.trim() !== initialSnapshot.manager.name.trim() ||
+      formData.email.trim() !== initialSnapshot.manager.email.trim() ||
+      formData.status !== initialSnapshot.manager.status ||
+      formData.profileImage !== initialSnapshot.manager.profileImage
+
+    if (managerChanged) {
+      return true
+    }
+
+    if (agents.length !== initialSnapshot.agents.length) {
+      return true
+    }
+
+    return agents.some(agent => {
+      const match = initialSnapshot.agents.find(initial => initial.id === agent.id)
+      if (!match) {
+        return true
+      }
+
+      return (
+        agent.name.trim() !== match.name.trim() ||
+        agent.email.trim() !== match.email.trim() ||
+        agent.status !== match.status ||
+        agent.profileImage !== match.profileImage
+      )
+    })
+  }, [agents, formData, initialSnapshot, isEditMode])
+
+  useEffect(() => {
+    if (!isEditMode) {
+      return
+    }
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges) {
+        return
+      }
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [hasUnsavedChanges, isEditMode])
+
+  useEffect(() => {
+    if (!isEditMode) {
+      return
+    }
+
+    const detail = hasUnsavedChanges
+      ? {
+          disabled: true,
+          message: 'You have unsaved manager changes. Please save or discard before leaving.'
+        }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [hasUnsavedChanges, isEditMode])
+
+  const handleManagerInputChange = (field: keyof ManagerFormState, value: string | null) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+    setFormError(null)
+    if (field === 'profileImage') {
+      setManagerImageError(null)
+    }
+  }
+
+  const handleAgentChange = (
+    index: number,
+    field: 'name' | 'email' | 'password' | 'status',
+    value: string
+  ) => {
+    setAgents(prev =>
+      prev.map((agent, agentIndex) => {
+        if (agentIndex !== index) {
+          return agent
+        }
+
+        if (field === 'status') {
+          return { ...agent, status: value as AgentFormState['status'] }
+        }
+
+        return { ...agent, [field]: value }
+      })
+    )
+    setFormError(null)
+  }
+
+  const handleAddAgent = () => {
+    if (isEditMode) {
+      return
+    }
+
+    setAgents(prev => [
+      ...prev,
+      { name: '', email: '', password: '', profileImage: null, status: 'active' }
+    ])
+  }
+
+  const handleRemoveAgent = (index: number) => {
+    if (isEditMode) {
+      return
+    }
+
+    setAgents(prev => {
+      if (prev.length === 1) {
+        return prev
+      }
+      return prev.filter((_, agentIndex) => agentIndex !== index)
+    })
+  }
+
+  const handleManagerProfileImageChange = async (file?: File) => {
+    if (!file) {
+      handleManagerInputChange('profileImage', null)
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setManagerImageError(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      handleManagerInputChange('profileImage', dataUrl)
+    } catch (error) {
+      console.error('Error reading manager profile image:', error)
+      setManagerImageError('Unable to read profile image. Please try a different file.')
+    }
+  }
+
+  const handleAgentProfileImageChange = async (index: number, file?: File) => {
+    const agent = agents[index]
+    const key = getAgentKey(agent, index)
+
+    if (!file) {
+      setAgents(prev =>
+        prev.map((item, agentIndex) =>
+          agentIndex === index ? { ...item, profileImage: null } : item
+        )
+      )
+      setAgentImageErrors(prev => ({ ...prev, [key]: null }))
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setAgentImageErrors(prev => ({ ...prev, [key]: PROFILE_IMAGE_LIMIT_ERROR }))
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setAgents(prev =>
+        prev.map((item, agentIndex) =>
+          agentIndex === index ? { ...item, profileImage: dataUrl } : item
+        )
+      )
+      setAgentImageErrors(prev => ({ ...prev, [key]: null }))
+    } catch (error) {
+      console.error('Error reading agent profile image:', error)
+      setAgentImageErrors(prev => ({
+        ...prev,
+        [key]: 'Unable to read profile image. Please try a different file.'
+      }))
+    }
+  }
+
+  const handleCancel = async () => {
+    if (!isEditMode || !hasUnsavedChanges) {
+      navigate('/my-organization')
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Discard changes?',
+      text: 'Your updates will be lost if you leave without saving.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-primary)',
+      confirmButtonText: 'Discard',
+      cancelButtonText: 'Continue Editing',
+      reverseButtons: true,
+      focusCancel: true
+    })
+
+    if (result.isConfirmed) {
+      navigate('/my-organization')
+    }
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setFormError(null)
+
+    if (!profile) {
+      await Swal.fire({
+        title: 'Error!',
+        text: 'We could not verify your profile. Please try again.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (isEditMode) {
+      if (!initialSnapshot || !managerId) {
+        return
+      }
+
+      if (!hasUnsavedChanges) {
+        await Swal.fire({
+          icon: 'info',
+          title: 'No Changes Detected',
+          text: 'Update manager or agents before saving.',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      setSubmitting(true)
+      try {
+        const updates: Array<() => Promise<void>> = []
+
+        const managerChanged =
+          formData.name.trim() !== initialSnapshot.manager.name.trim() ||
+          formData.email.trim() !== initialSnapshot.manager.email.trim() ||
+          formData.status !== initialSnapshot.manager.status ||
+          formData.profileImage !== initialSnapshot.manager.profileImage
+
+        if (managerChanged) {
+          updates.push(async () => {
+            const { error } = await supabase
+              .from('users')
+              .update({
+                name: formData.name.trim(),
+                email: formData.email.trim(),
+                status: formData.status,
+                profile_image: formData.profileImage,
+                updated_at: new Date().toISOString()
+              })
+              .eq('id', managerId)
+
+            if (error) {
+              throw new Error(error.message ?? 'Failed to update manager details.')
+            }
+          })
+        }
+
+        agents.forEach(agent => {
+          const initialAgent = initialSnapshot.agents.find(item => item.id === agent.id)
+          if (!initialAgent) {
+            return
+          }
+
+          const changed =
+            agent.name.trim() !== initialAgent.name.trim() ||
+            agent.email.trim() !== initialAgent.email.trim() ||
+            agent.status !== initialAgent.status ||
+            agent.profileImage !== initialAgent.profileImage
+
+          if (!changed) {
+            return
+          }
+
+          updates.push(async () => {
+            const { error } = await supabase
+              .from('users')
+              .update({
+                name: agent.name.trim(),
+                email: agent.email.trim(),
+                status: agent.status,
+                profile_image: agent.profileImage,
+                updated_at: new Date().toISOString()
+              })
+              .eq('id', agent.id)
+
+            if (error) {
+              throw new Error(error.message ?? `Failed to update agent "${agent.name}".`)
+            }
+          })
+        })
+
+        for (const performUpdate of updates) {
+          await performUpdate()
+        }
+
+        setInitialSnapshot({
+          manager: { ...formData, password: '' },
+          agents: agents.map(agent => ({ ...agent, password: '' }))
+        })
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'Manager Updated',
+          text: 'Manager and agent details have been saved successfully.',
+          timer: 2000,
+          showConfirmButton: false
+        })
+
+        navigate('/my-organization')
+      } catch (error) {
+        console.error('Error updating manager:', error)
+        await Swal.fire({
+          icon: 'error',
+          title: 'Update Failed',
+          text: error instanceof Error ? error.message : 'Failed to update manager. Please try again.',
+          confirmButtonText: 'OK'
+        })
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
+    if (formData.password.trim().length < 8) {
+      setFormError('Manager password must be at least 8 characters long.')
+      return
+    }
+
+    const sanitizedAgents = agents
+      .map(agent => ({
+        name: agent.name.trim(),
+        email: agent.email.trim(),
+        password: agent.password.trim(),
+        profileImage: agent.profileImage ?? undefined
+      }))
+      .filter(agent => agent.name && agent.email)
+
+    if (sanitizedAgents.length === 0) {
+      setFormError('Please add at least one agent before creating a manager.')
+      return
+    }
+
+    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    if (invalidAgent) {
+      setFormError('Agent passwords must be at least 8 characters long.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const result = await UserService.createManager({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password.trim(),
+        organizationId: profile.id,
+        profileImage: formData.profileImage ?? undefined,
+        initialAgents: sanitizedAgents.map(agent => ({
+          name: agent.name,
+          email: agent.email,
+          password: agent.password,
+          profileImage: agent.profileImage
+        }))
+      })
+
+      if (!result.success || !result.manager) {
+        throw new Error(result.error || 'Failed to create manager')
+      }
+
+      const managerMessage = result.tempPassword
+        ? `Manager created successfully! Temporary password: ${result.tempPassword}`
+        : 'Manager has been created successfully.'
+
+      const agentMessages =
+        result.agents?.map(createdAgent => {
+          if (createdAgent.tempPassword) {
+            return `Agent "${createdAgent.name}" created with temporary password: ${createdAgent.tempPassword}`
+          }
+          return `Agent "${createdAgent.name}" has been created successfully.`
+        }) ?? []
+
+      const successMessage =
+        agentMessages.length > 0 ? [managerMessage, ...agentMessages].join('\n') : managerMessage
+
+      await Swal.fire({
+        title: 'Success!',
+        text: successMessage,
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      navigate('/my-organization')
+    } catch (error) {
+      console.error('Error creating manager:', error)
+      await Swal.fire({
+        title: 'Error!',
+        text: error instanceof Error ? error.message : 'Failed to create manager',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const isBusy = profileLoading || permissionsLoading || loadingExisting
+
+  if (isBusy) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border animate-pulse">
+          <div className="h-6 bg-neutral-200 rounded mb-4" />
+          <div className="h-40 bg-neutral-200 rounded" />
+        </div>
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="rounded-lg bg-error-light border border-error p-6">
+          <h2 className="text-lg font-semibold text-error-dark mb-2">Unable to edit manager</h2>
+          <p className="text-error">{loadError}</p>
+          <div className="mt-4 flex gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/my-organization')}
+              className="px-4 py-2 rounded-lg bg-primary text-white hover:bg-primary-dark transition-colors duration-200"
+            >
+              Back to My Organization
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const pageTitle = isEditMode ? 'Edit Manager' : 'Add Manager'
+  const pageDescription = isEditMode
+    ? 'Update manager information and manage assigned agents.'
+    : 'Invite a new manager and their agents to your organization.'
+  const submitLabel = isEditMode ? 'Save Changes' : 'Create Manager'
+
+  return (
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="mb-8">
+        <div className="flex items-center mb-4">
+          <button
+            type="button"
+            onClick={() => {
+              if (isEditMode) {
+                void handleCancel()
+              } else {
+                navigate('/my-organization')
+              }
+            }}
+            className="mr-4 flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 text-neutral-500 hover:text-primary hover:border-primary transition-colors"
+            aria-label="Back to My Organization"
+          >
+            <i className="fas fa-arrow-left"></i>
+          </button>
+
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-user-tie text-white text-xl"></i>
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">{pageTitle}</h1>
+            <p className="text-neutral-600 text-lg">{pageDescription}</p>
+          </div>
+        </div>
+      </div>
+
+      {formError && (
+        <div className="mb-6 rounded-lg border border-error bg-error-light px-4 py-3 text-error">
+          {formError}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-8">
+        <section className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <div className="flex items-center mb-6">
+            <div className="w-5 h-5 mr-2 text-neutral-600 flex items-center justify-center">
+              <i className="fas fa-id-card"></i>
+            </div>
+            <h2 className="text-lg font-semibold text-neutral-900">Manager Details</h2>
+          </div>
+
+          <div className="flex flex-col gap-6 md:flex-row">
+            <div className="bg-white border rounded-lg shadow p-6 md:w-64 lg:w-72">
+              <p className="text-sm font-medium text-neutral-700 mb-4">Profile Image</p>
+              <div className="flex flex-col items-center gap-4">
+                <div className="flex h-20 w-20 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 overflow-hidden">
+                  {formData.profileImage ? (
+                    <img
+                      src={formData.profileImage}
+                      alt="Manager profile preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <i className="fas fa-user-circle text-neutral-300 text-3xl"></i>
+                  )}
+                </div>
+
+                <div className="flex flex-col items-center gap-2 w-full">
+                  {!formData.profileImage ? (
+                    <>
+                      <label className="w-full inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                        <i className="fas fa-upload mr-2"></i>
+                        Upload
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={event =>
+                            handleManagerProfileImageChange(event.target.files?.[0] ?? undefined)
+                          }
+                        />
+                      </label>
+                      <p className="text-xs text-neutral-500 text-center">Supports JPG or PNG up to 2MB.</p>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleManagerProfileImageChange(undefined)}
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
+                      >
+                        <i className="fas fa-times mr-2"></i>
+                        Remove
+                      </button>
+                      <p className="text-xs text-neutral-500 text-center">Supports JPG or PNG up to 2MB.</p>
+                    </>
+                  )}
+
+                  {managerImageError && (
+                    <p className="text-xs text-error text-center">{managerImageError}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">Name</label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={event => handleManagerInputChange('name', event.target.value)}
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+                  placeholder="Enter manager name"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">Email</label>
+                <input
+                  type="email"
+                  value={formData.email}
+                  onChange={event => handleManagerInputChange('email', event.target.value)}
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+                  placeholder="Enter manager email"
+                  required
+                />
+              </div>
+
+              {!isEditMode && (
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-neutral-600 mb-1">Password</label>
+                  <input
+                    type="password"
+                    value={formData.password}
+                    onChange={event => handleManagerInputChange('password', event.target.value)}
+                    className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+                    placeholder="Enter manager password"
+                    minLength={8}
+                    required
+                  />
+                  <p className="mt-1 text-xs text-neutral-500">Use at least 8 characters.</p>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
+                <select
+                  value={formData.status}
+                  onChange={event =>
+                    handleManagerInputChange('status', event.target.value as ManagerFormState['status'])
+                  }
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <div className="flex items-center mb-6 justify-between">
+            <div className="flex items-center">
+              <div className="w-5 h-5 mr-2 text-neutral-600 flex items-center justify-center">
+                <i className="fas fa-users"></i>
+              </div>
+              <h2 className="text-lg font-semibold text-neutral-900">
+                {isEditMode ? 'Agents under this manager' : 'Invite Agents'}
+              </h2>
+            </div>
+            <span className="text-sm text-neutral-500">{agents.length} agent(s)</span>
+          </div>
+
+          {!isEditMode && (
+            <p className="text-sm text-neutral-600 mb-4">
+              Add the agents who will report to this manager. Each agent needs an email and password.
+            </p>
+          )}
+
+          {agents.length === 0 ? (
+            <div className="bg-white border rounded-lg p-6 text-center text-neutral-500">
+              This manager does not have any agents yet.
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {agents.map((agent, index) => {
+                const key = getAgentKey(agent, index)
+                return (
+                  <div key={key} className="bg-white border rounded-lg shadow p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-sm font-semibold text-neutral-900">
+                          {agent.name || `Agent ${index + 1}`}
+                        </h3>
+                        <p className="text-xs text-neutral-500 break-all">
+                          {agent.email || 'No email provided'}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2 py-1 text-xs font-medium rounded-full ${
+                          agent.status === 'active'
+                            ? 'bg-success-light text-success'
+                            : agent.status === 'inactive'
+                              ? 'bg-warning-light text-warning'
+                              : 'bg-error-light text-error'
+                        }`}
+                      >
+                        {agent.status.charAt(0).toUpperCase() + agent.status.slice(1)}
+                      </span>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-[180px,1fr] w-full">
+                      <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 flex flex-col items-center gap-3">
+                        <div className="flex h-20 w-20 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 overflow-hidden">
+                          {agent.profileImage ? (
+                            <img
+                              src={agent.profileImage}
+                              alt={`${agent.name || 'Agent'} profile preview`}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <i className="fas fa-user-circle text-neutral-300 text-3xl"></i>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col items-center gap-2 w-full">
+                          {!agent.profileImage ? (
+                            <>
+                              <label className="w-full inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                                <i className="fas fa-upload mr-2"></i>
+                                Upload
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={event =>
+                                    handleAgentProfileImageChange(index, event.target.files?.[0])
+                                  }
+                                />
+                              </label>
+                              <p className="text-xs text-neutral-500 text-center">
+                                Supports JPG or PNG up to 2MB.
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleAgentProfileImageChange(index, undefined)}
+                                className="w-full px-3 py-2 rounded-lg border border-neutral-300 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
+                              >
+                                <i className="fas fa-times mr-2"></i>
+                                Remove
+                              </button>
+                              <p className="text-xs text-neutral-500 text-center">
+                                Supports JPG or PNG up to 2MB.
+                              </p>
+                            </>
+                          )}
+
+                          {agentImageErrors[key] && (
+                            <p className="text-xs text-error text-center">{agentImageErrors[key]}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-medium text-neutral-600 mb-1">
+                            Name
+                          </label>
+                          <input
+                            type="text"
+                            value={agent.name}
+                            onChange={event => handleAgentChange(index, 'name', event.target.value)}
+                            className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-neutral-600 mb-1">
+                            Email
+                          </label>
+                          <input
+                            type="email"
+                            value={agent.email}
+                            onChange={event => handleAgentChange(index, 'email', event.target.value)}
+                            className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                          />
+                        </div>
+
+                        {!isEditMode && (
+                          <div>
+                            <label className="block text-xs font-medium text-neutral-600 mb-1">
+                              Password
+                            </label>
+                            <input
+                              type="password"
+                              value={agent.password}
+                              onChange={event =>
+                                handleAgentChange(index, 'password', event.target.value)
+                              }
+                              className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                              placeholder="Temporary password"
+                              minLength={8}
+                            />
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="block text-xs font-medium text-neutral-600 mb-1">
+                            Status
+                          </label>
+                          <select
+                            value={agent.status}
+                            onChange={event => handleAgentChange(index, 'status', event.target.value)}
+                            className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                          >
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="suspended">Suspended</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {!isEditMode && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAgent(index)}
+                          className="text-xs font-semibold text-error hover:text-error-dark"
+                          disabled={agents.length === 1}
+                        >
+                          Remove Agent
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {!isEditMode && (
+            <div className="mt-6">
+              <button
+                type="button"
+                onClick={handleAddAgent}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary text-white px-4 py-2 text-sm font-semibold shadow hover:bg-primary-dark transition-colors duration-200"
+              >
+                <i className="fas fa-plus"></i>
+                Add Another Agent
+              </button>
+            </div>
+          )}
+        </section>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              if (isEditMode) {
+                void handleCancel()
+              } else {
+                navigate('/my-organization')
+              }
+            }}
+            className="px-5 py-2 rounded-lg border border-neutral-300 text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className={`px-6 py-2 rounded-lg font-semibold transition-colors duration-200 ${
+              submitting ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed' : 'bg-primary text-white hover:bg-primary-dark'
+            }`}
+          >
+            {submitting ? (
+              <span className="flex items-center gap-2">
+                <i className="fas fa-spinner fa-spin"></i>
+                {isEditMode ? 'Saving…' : 'Creating…'}
+              </span>
+            ) : (
+              submitLabel
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
