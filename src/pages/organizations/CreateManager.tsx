@@ -6,6 +6,8 @@ import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { UserService } from '../../services/userService'
 import { supabase } from '../../../supabase/lib/supabase'
+import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
+import PasswordInput from '../../components/PasswordInput'
 
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
@@ -743,7 +745,7 @@ export default function CreateManager() {
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={event => handleManagerInputChange('name', event.target.value)}
+                  onChange={event => handleManagerInputChange('name', sanitizeAlphabeticInput(event.target.value)))}
                   className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter manager name"
                   required
@@ -765,8 +767,7 @@ export default function CreateManager() {
               {!isEditMode && (
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-neutral-600 mb-1">Password</label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={formData.password}
                     onChange={event => handleManagerInputChange('password', event.target.value)}
                     className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
@@ -910,7 +911,7 @@ export default function CreateManager() {
                           <input
                             type="text"
                             value={agent.name}
-                            onChange={event => handleAgentChange(index, 'name', event.target.value)}
+                            onChange={event => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
                             className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
                           />
                         </div>
@@ -932,8 +933,7 @@ export default function CreateManager() {
                             <label className="block text-xs font-medium text-neutral-600 mb-1">
                               Password
                             </label>
-                            <input
-                              type="password"
+                            <PasswordInput
                               value={agent.password}
                               onChange={event =>
                                 handleAgentChange(index, 'password', event.target.value)

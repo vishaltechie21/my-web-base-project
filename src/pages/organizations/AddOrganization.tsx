@@ -9,7 +9,8 @@ import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { NumberInput } from '../../components/NumberInput'
-import { FaUserShield, FaEye, FaEyeSlash } from 'react-icons/fa'
+import { FaUserShield } from 'react-icons/fa'
+import PasswordInput from '../../components/PasswordInput'
 
 const AVAILABLE_FEATURES = getAvailableFeatures()
 const AVAILABLE_PERMISSIONS = getAvailablePermissions()
@@ -82,7 +83,6 @@ export default function AddOrganization() {
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
 
   const reportImageError = (message: string) => {
     setResponseMsg({ type: 'error', text: message })
@@ -566,23 +566,13 @@ export default function AddOrganization() {
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-neutral-600">Password</label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Set a secure password"
-                    value={organization.password}
-                    onChange={(e) => setOrganization((p) => ({ ...p, password: e.target.value }))}
-                    autoComplete='new-password'
-                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 pr-12 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-700 focus:outline-none cursor-pointer flex items-center justify-center"
-                  >
-                    {showPassword ? <FaEyeSlash className="w-5 h-5" /> : <FaEye className="w-5 h-5" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  placeholder="Set a secure password"
+                  value={organization.password}
+                  onChange={(e) => setOrganization((p) => ({ ...p, password: e.target.value }))}
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 pr-12 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                />
                 <p className="text-xs text-neutral-500">Minimum 8 characters required</p>
               </div>
             </div>
@@ -1021,12 +1011,11 @@ export default function AddOrganization() {
                     </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Password</label>
-                      <input
-                        type="password"
+                      <PasswordInput
                         placeholder="Password"
                         value={s.password}
                         onChange={(e) => updateManager(s.id, { password: e.target.value })}
-                        autoComplete='new-password'
+                        autoComplete="new-password"
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                       />
                     </div>
@@ -1451,12 +1440,11 @@ function PlannedUsersEditor({
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-neutral-600">Password</label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     placeholder="Password"
                     value={u.password ?? ''}
                     onChange={(e) => updateRow(u.id, { password: e.target.value })}
-                    autoComplete='new-password'
+                    autoComplete="new-password"
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
@@ -1501,3 +1489,5 @@ function PlannedUsersEditor({
     </div>
   )
 }
+
+

@@ -1189,7 +1189,7 @@ const LeadForm: React.FC = () => {
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Email<span className="text-error"> *</span></label>
+                <label className="block text-sm font-medium text-neutral-700">Email</label>
                 <input
                   type="email"
                   value={form.email}

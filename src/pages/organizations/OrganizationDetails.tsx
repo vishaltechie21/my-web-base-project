@@ -12,6 +12,8 @@ type Lead = Database['public']['Tables']['leads']['Row']
 import { UserService } from '../../services/userService'
 import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
+import PasswordInput from '../../components/PasswordInput'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -302,20 +304,18 @@ export default function OrganizationDetails() {
     setShowLeadAssignmentModal(true)
     
     try {
-      console.log('Fetching leads for organization:', organization?.id)
-      
       if (!organization?.id) {
-        setError('Organization not found')
-        setLeads([])
-        return
+        throw new Error('Organization context is missing')
       }
 
-      // Fetch available leads for this organization only
+      console.log('Fetching leads for organization:', organization.id)
+      
+      // Fetch available leads scoped to this organization
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
         .select('*')
         .is('assigned_to', null) // Only unassigned leads
-        .eq('organization_id', organization.id) // Only leads from this organization
+        .eq('organization_id', organization.id)
         .limit(20)
 
       console.log('Unassigned leads:', leadsData)
@@ -648,6 +648,17 @@ export default function OrganizationDetails() {
   // Delete Agent
   const handleDeleteAgent = async (agent: CrmUserProfile) => {
     try {
+      // Prevent managers from deleting their own agents
+      if (profile?.role === 'manager' && agent.parent_id === profile.id) {
+        await Swal.fire({
+          title: 'Permission Denied',
+          text: 'Managers cannot delete their own agents. Please contact an administrator or organization user.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
       // Ensure the manager retains at least one agent
       if (agent.parent_id) {
         const { count: managerAgentCount, error: managerAgentError } = await supabase
@@ -802,7 +813,11 @@ export default function OrganizationDetails() {
           .eq('status', 'active')
 
         if (error) throw error
-        setAvailableAgentsForReassign(agentsData || [])
+        // Filter out the agent being deleted to prevent reassigning leads to the same agent
+        const filteredAgents = (agentsData || []).filter(
+          agent => agent.id !== agentToDelete?.id
+        )
+        setAvailableAgentsForReassign(filteredAgents)
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -810,7 +825,7 @@ export default function OrganizationDetails() {
     }
 
     loadManagerAgents()
-  }, [selectedManagerForLeadReassign])
+  }, [selectedManagerForLeadReassign, agentToDelete])
 
   // Reassign agent leads to other agents
   const handleReassignAgentLeads = async () => {
@@ -1067,14 +1082,7 @@ export default function OrganizationDetails() {
   }
 
   const totalAgents = allOrganizationAgents.length
-  const createdDate = (() => {
-    const date = new Date(organization.created_at);
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
-    return `${day}/${month}/${year}`;
-  })();
-  const createdDateFull = new Date(organization.created_at).toLocaleDateString('en-US', {
+  const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -1540,7 +1548,7 @@ function EditManagerModal({
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => handleInputChange("name", e.target.value)}
+              onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
@@ -1667,7 +1675,7 @@ function EditAgentModal({
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => handleInputChange("name", e.target.value)}
+              onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
               required
             />
@@ -1830,7 +1838,7 @@ function AddAgentModal({
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => handleInputChange("name", e.target.value)}
+              onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
@@ -1853,8 +1861,7 @@ function AddAgentModal({
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Password
             </label>
-            <input
-              type="password"
+            <PasswordInput
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
               className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
@@ -2040,8 +2047,7 @@ function AddManagerModal({
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
                 className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
@@ -2084,7 +2090,7 @@ function AddManagerModal({
                     <input
                       type="text"
                       value={agent.name}
-                      onChange={(event) => handleAgentChange(index, 'name', event.target.value)}
+                      onChange={(event) => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
                       required
                     />
@@ -2107,8 +2113,7 @@ function AddManagerModal({
                     <label className="block text-sm font-medium text-neutral-600 mb-1">
                     Password
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       value={agent.password}
                       onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
