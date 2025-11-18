@@ -22,6 +22,7 @@ export interface CrmUserProfile {
   name: string
   email: string
   role: CrmRole
+  profile_image?: string | null
   permissions: OrganizationPermission[] | null
   features: CRMFeature[] | null
   lead_statuses?: string[] | null
