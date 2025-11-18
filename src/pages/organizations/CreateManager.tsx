@@ -745,11 +745,11 @@ export default function CreateManager() {
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={event => handleManagerInputChange('name', sanitizeAlphabeticInput(event.target.value)))}
+                  onChange={event => handleManagerInputChange('name', sanitizeAlphabeticInput(event.target.value))}
                   className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter manager name"
                   required
-                />
+                />  
               </div>
 
               <div>
