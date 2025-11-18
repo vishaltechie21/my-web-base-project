@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { useAuth } from './layout/auth-context';
@@ -40,6 +40,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -531,6 +532,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     });
     setCurrentPage(1);
   };
+
+  // Apply phone number filter when navigating from lead profile call history
+  useEffect(() => {
+    const state = location.state as { searchPhone?: string } | null;
+    if (state?.searchPhone) {
+      const phone = state.searchPhone;
+      setSearchInput(phone);
+      setFilters(prev => ({
+        ...prev,
+        searchTerm: phone
+      }));
+      setCurrentPage(1);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, navigate]);
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {

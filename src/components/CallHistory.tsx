@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
@@ -16,6 +17,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (user?.organization_token) {
@@ -86,6 +88,21 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleViewFullHistory = (call: TataTeleCallLog) => {
+    const phoneForSearch = call.call_type === 'inbound' ? call.caller_number : call.called_number;
+    const normalizedNumber = normalizePhoneNumber(phoneForSearch);
+
+    if (!normalizedNumber) {
+      return;
+    }
+
+    navigate('/calls', {
+      state: {
+        searchPhone: normalizedNumber
+      }
+    });
   };
 
   const getCallStatusIcon = (status: TataTeleCallLog['call_status']) => {
@@ -215,6 +232,15 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                   </a>
                 </div>
               )}
+
+              <button
+                type="button"
+                onClick={() => handleViewFullHistory(call)}
+                className="mt-3 inline-flex items-center text-sm font-semibold text-primary hover:text-primary-dark focus:outline-none"
+              >
+                <i className="fas fa-external-link-alt text-xs mr-1"></i>
+                View full history
+              </button>
             </div>
           ))}
         </div>
