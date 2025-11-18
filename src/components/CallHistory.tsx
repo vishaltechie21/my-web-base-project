@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
 import { formatDateTime } from '../utils/timeFormat';
+import { useNavigate } from 'react-router-dom';
 
 interface CallHistoryProps {
   leadId: string;
@@ -16,6 +18,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (user?.organization_token) {
@@ -27,6 +30,22 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     if (!phone) return '';
     // Remove all non-digit characters
     return phone.replace(/\D/g, '');
+  };
+
+  const handleNavigateToCallDetails = (callId: string) => {
+    if (!callId) return;
+    navigate(`/calls/${callId}`);
+  };
+
+  const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>, callId: string) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      handleNavigateToCallDetails(callId);
+    }
+  };
+
+  const handleRecordingLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    event.stopPropagation();
   };
 
   const loadCallHistory = async () => {
@@ -150,7 +169,15 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
       ) : (
         <div className="space-y-3 max-h-[420px] overflow-y-auto pr-2">
           {callLogs.map((call) => (
-            <div key={call.id} className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200">
+            <div
+              key={call.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`View details for ${call.call_type} call ${call.call_start_time ? `on ${formatDateTime(call.call_start_time)}` : ''}`}
+              onClick={() => handleNavigateToCallDetails(call.id)}
+              onKeyDown={(event) => handleCardKeyDown(event, call.id)}
+              className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center">
                   <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
@@ -208,6 +235,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                     href={call.recording_url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={handleRecordingLinkClick}
                     className="text-primary hover:text-primary-dark text-sm cursor-pointer"
                   >
                     <i className="fas fa-play mr-1"></i>
