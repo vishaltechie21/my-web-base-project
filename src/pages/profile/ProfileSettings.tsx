@@ -6,6 +6,7 @@ import type { CrmUserProfile } from '../../types/user'
 import { ExportService } from '../../services/exportService'
 import Swal from 'sweetalert2'
 import Avatar from '../../components/Avatar'
+import PasswordInput from '../../components/PasswordInput'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -889,8 +890,7 @@ export default function ProfileSettings() {
                     <label htmlFor="currentPassword" className="block text-sm font-medium text-neutral-700 mb-2">
                       Current Password
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       id="currentPassword"
                       value={securityData.currentPassword}
                       onChange={(e) => setSecurityData({ ...securityData, currentPassword: e.target.value })}
@@ -907,8 +907,7 @@ export default function ProfileSettings() {
                     <label htmlFor="newPassword" className="block text-sm font-medium text-neutral-700 mb-2">
                       New Password
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       id="newPassword"
                       value={securityData.newPassword}
                       onChange={(e) => setSecurityData({ ...securityData, newPassword: e.target.value })}
@@ -926,8 +925,7 @@ export default function ProfileSettings() {
                     <label htmlFor="confirmPassword" className="block text-sm font-medium text-neutral-700 mb-2">
                       Confirm New Password
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       id="confirmPassword"
                       value={securityData.confirmPassword}
                       onChange={(e) => setSecurityData({ ...securityData, confirmPassword: e.target.value })}
