@@ -932,7 +932,7 @@ export class TataTeleService {
 
   private static async createTimelineEvents(events: TimelineEventPayload[]): Promise<void> {
     for (const eventPayload of events) {
-      try {s
+      try {
         const { error } = await supabase
           .from('timeline_events')
           .insert(eventPayload);
