@@ -118,7 +118,7 @@ export class LeadSourceStatsService {
   }
 
   /**
-   * Get categorized lead sources (grouping similar sources) - 5 categories
+   * Get categorized lead sources (grouping similar sources) - core categories
    * Website category comes from ad_platform, others from lead_source
    */
   static categorizeLeadSources(stats: LeadSourceStats[]): LeadSourceStats[] {
@@ -146,6 +146,8 @@ export class LeadSourceStatsService {
           category = 'Manual'
           // Track the individual source counts for Manual subcategories
           manualSources[stat.source] = (manualSources[stat.source] || 0) + stat.count
+        } else if (source.includes('ivr')) {
+          category = 'IVR Incoming'
         } else if (source.includes('facebook') || source.includes('meta')) {
           category = 'Meta'
         } else if (source.includes('google') || source.includes('ads')) {
@@ -172,8 +174,8 @@ export class LeadSourceStatsService {
       }
     })
 
-    // Ensure all 5 categories are present, even with 0 counts (excluding "Other")
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead']
+    // Ensure all target categories are present, even with 0 counts (excluding "Other")
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead', 'IVR Incoming']
     const result: LeadSourceStats[] = []
 
     requiredCategories.forEach(category => {
