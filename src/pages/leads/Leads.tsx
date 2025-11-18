@@ -1496,7 +1496,7 @@ export default function Leads() {
                             <i className="fas fa-source mr-2"></i>
                             Source
                           </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[160px]">
                             <i className="fas fa-tag mr-2"></i>
                             Subsources
                           </th>
