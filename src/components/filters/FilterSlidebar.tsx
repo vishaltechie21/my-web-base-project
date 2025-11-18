@@ -11,6 +11,7 @@ export interface FieldFilter {
   value: string | string[] | number | { from?: string; to?: string } | null
   options?: string[]
   active: boolean
+  disableOperatorToggle?: boolean
 }
 
 export interface ZohoFilterData {
@@ -18,10 +19,11 @@ export interface ZohoFilterData {
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen'
+  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory'
   userRole: string
   userId: string
   organizationId?: string
+  projectId?: string
   onApplyFilters: (filters: ZohoFilterData) => void
   onClearFilters: () => void
   activeFilterCount?: number
@@ -34,6 +36,7 @@ export default function ZohoStyleFilterPanel({
   userRole,
   userId,
   organizationId,
+  projectId,
   onApplyFilters,
   onClearFilters,
   activeFilterCount: _activeFilterCount = 0,
@@ -46,7 +49,35 @@ export default function ZohoStyleFilterPanel({
   const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
   const [subsources, setSubsources] = useState<string[]>([])
   const [formNames, setFormNames] = useState<string[]>([])
+  const [projectBlocks, setProjectBlocks] = useState<Array<{ id: string, name: string }>>([])
+  const [plotSizes, setPlotSizes] = useState<string[]>([])
+  const [selectedBlocks, setSelectedBlocks] = useState<string[]>([])
   const sidebarRef = useRef<HTMLDivElement>(null)
+
+  const filterStorageKey = projectId
+    ? `filters-${entityType}-${projectId}`
+    : `filters-${entityType}`
+
+  const persistSelectedBlocks = (blocks: string[]) => {
+    try {
+      if (blocks.length > 0) {
+        localStorage.setItem(`${filterStorageKey}-inventory-blocks`, JSON.stringify(blocks))
+      } else {
+        localStorage.removeItem(`${filterStorageKey}-inventory-blocks`)
+      }
+    } catch (error) {
+      console.error('Failed to save block selections:', error)
+    }
+  }
+
+  const resetSelectedBlocks = () => {
+    setSelectedBlocks([])
+    try {
+      localStorage.removeItem(`${filterStorageKey}-inventory-blocks`)
+    } catch (error) {
+      console.error('Failed to clear block selections:', error)
+    }
+  }
 
   // Normalize entity type for filter logic (variant types use same filters as their base types)
   const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
@@ -59,7 +90,7 @@ export default function ZohoStyleFilterPanel({
 
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
-    const savedFilters = localStorage.getItem(`filters-${entityType}`)
+    const savedFilters = localStorage.getItem(filterStorageKey)
     if (!savedFilters) return newFilters
 
     try {
@@ -80,7 +111,9 @@ export default function ZohoStyleFilterPanel({
             ...newFilter,
             active: savedFilter.active,
             value: savedFilter.value,
-            operator: savedFilter.operator || newFilter.operator,
+            operator: newFilter.disableOperatorToggle
+              ? newFilter.operator
+              : (savedFilter.operator || newFilter.operator),
             // Update options if they're different (for dynamic options like agents, organizations)
             options: newFilter.options && newFilter.options.length > 0 
               ? newFilter.options 
@@ -97,7 +130,7 @@ export default function ZohoStyleFilterPanel({
 
   // Load saved filters on mount
   useEffect(() => {
-    const savedFilters = localStorage.getItem(`filters-${entityType}`)
+    const savedFilters = localStorage.getItem(filterStorageKey)
     if (savedFilters) {
       try {
         const parsed = JSON.parse(savedFilters)
@@ -110,7 +143,27 @@ export default function ZohoStyleFilterPanel({
         console.error('Failed to load saved filters:', error)
       }
     }
-  }, [entityType])
+  }, [filterStorageKey])
+
+  useEffect(() => {
+    if (normalizedEntityType !== 'inventory') {
+      resetSelectedBlocks()
+      return
+    }
+
+    try {
+      const saved = localStorage.getItem(`${filterStorageKey}-inventory-blocks`)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        setSelectedBlocks(Array.isArray(parsed) ? parsed : [])
+      } else {
+        setSelectedBlocks([])
+      }
+    } catch (error) {
+      console.error('Failed to load block selections:', error)
+      setSelectedBlocks([])
+    }
+  }, [filterStorageKey, normalizedEntityType])
 
   // Fetch organizations for admin users in leads, deals, and activities pages
   useEffect(() => {
@@ -333,6 +386,69 @@ export default function ZohoStyleFilterPanel({
       fetchFormNames()
     }
   }, [entityType])
+
+  // Fetch blocks for project inventory filters
+  useEffect(() => {
+    if (normalizedEntityType !== 'inventory' || !projectId) {
+      setProjectBlocks([])
+      return
+    }
+
+    const fetchBlocks = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('blocks')
+          .select('id, name')
+          .eq('project_id', projectId)
+          .order('name')
+
+        if (error && error.code !== '42P01') {
+          console.error('Error fetching project blocks:', error)
+          return
+        }
+
+        setProjectBlocks(data || [])
+      } catch (error) {
+        console.error('Error fetching project blocks:', error)
+      }
+    }
+
+    void fetchBlocks()
+  }, [normalizedEntityType, projectId])
+
+  // Fetch unique plot sizes for inventory filters
+  useEffect(() => {
+    if (normalizedEntityType !== 'inventory' || !projectId) {
+      setPlotSizes([])
+      return
+    }
+
+    const fetchPlotSizes = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('plots')
+          .select('plot_size')
+          .eq('project_id', projectId)
+          .not('plot_size', 'is', null)
+          .not('plot_size', 'eq', '')
+
+        if (error && error.code !== '42P01') {
+          console.error('Error fetching plot sizes:', error)
+          return
+        }
+
+        const uniqueSizes = Array.from(
+          new Set((data || []).map(item => item.plot_size).filter(Boolean) as string[])
+        ).sort()
+
+        setPlotSizes(uniqueSizes)
+      } catch (error) {
+        console.error('Error fetching plot sizes:', error)
+      }
+    }
+
+    void fetchPlotSizes()
+  }, [normalizedEntityType, projectId])
 
   // Field-based filters - relevant to each page
   const getFieldFilters = (): FieldFilter[] => {
@@ -830,6 +946,31 @@ export default function ZohoStyleFilterPanel({
       }
 
       return baseFilters
+    } else if (normalizedEntityType === 'inventory') {
+      const filters: FieldFilter[] = [
+        {
+        id: 'plot_status',
+        field: 'status',
+        label: 'Plot Status',
+        type: 'multiselect',
+        operator: 'include',
+        value: [],
+        options: ['Available', 'Hold', 'Strong Hold', 'Sold'],
+        active: false
+        },
+        {
+          id: 'plot_size',
+          field: 'plot_size',
+          label: 'Plot Size',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: plotSizes,
+          active: false
+        }
+      ]
+
+      return filters
     }
     return []
   }
@@ -888,6 +1029,27 @@ export default function ZohoStyleFilterPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
 
+  // Update filters when inventory-specific data loads
+  useEffect(() => {
+    if (normalizedEntityType === 'inventory') {
+      if (projectBlocks.length === 0) {
+        resetSelectedBlocks()
+      } else {
+        const validIds = new Set(projectBlocks.map(block => block.id))
+        const filtered = selectedBlocks.filter(id => validIds.has(id))
+        if (filtered.length !== selectedBlocks.length) {
+          setSelectedBlocks(filtered)
+          persistSelectedBlocks(filtered)
+        }
+      }
+
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectBlocks, plotSizes, normalizedEntityType])
+
   // Filter search results
   const filteredFieldFilters = fieldFilters.filter(filter =>
     filter.label.toLowerCase().includes(searchTerm.toLowerCase())
@@ -916,6 +1078,16 @@ export default function ZohoStyleFilterPanel({
         return filter
       })
     )
+  }
+
+  const handleBlockSelectionToggle = (blockId: string) => {
+    setSelectedBlocks(prev => {
+      const nextSelection = prev.includes(blockId)
+        ? prev.filter(id => id !== blockId)
+        : [...prev, blockId]
+      persistSelectedBlocks(nextSelection)
+      return nextSelection
+    })
   }
 
   // Apply filters
@@ -999,13 +1171,27 @@ export default function ZohoStyleFilterPanel({
       return filter
     })
 
+    const extraFilters: FieldFilter[] = []
+    if (normalizedEntityType === 'inventory' && selectedBlocks.length > 0) {
+      extraFilters.push({
+        id: 'block_id',
+        field: 'block_id',
+        label: 'Block / Sector',
+        type: 'multiselect',
+        operator: 'include',
+        value: selectedBlocks,
+        options: projectBlocks.map(block => block.name),
+        active: true
+      })
+    }
+
     const filterData = {
-      fieldFilters: filtersWithIds
+      fieldFilters: [...filtersWithIds, ...extraFilters]
     }
 
     // Save filters to localStorage
     try {
-      localStorage.setItem(`filters-${entityType}`, JSON.stringify({
+      localStorage.setItem(filterStorageKey, JSON.stringify({
         fieldFilters
       }))
     } catch (error) {
@@ -1023,10 +1209,11 @@ export default function ZohoStyleFilterPanel({
       value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : f.type === 'number' ? null : ''
     })))
     setSearchTerm('')
+    resetSelectedBlocks()
 
     // Clear saved filters from localStorage
     try {
-      localStorage.removeItem(`filters-${entityType}`)
+      localStorage.removeItem(filterStorageKey)
     } catch (error) {
       console.error('Failed to clear saved filters:', error)
     }
@@ -1226,33 +1413,77 @@ export default function ZohoStyleFilterPanel({
                     {/* Multi-Select with Checkboxes */}
                     {filter.type === 'multiselect' && (
                       <div className="space-y-2 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
-                        <p className="text-xs text-neutral-600 font-medium mb-2">
-                          Select {filter.operator === 'include' ? 'to include' : 'to exclude'}:
-                        </p>
-                        <div className="space-y-2 max-h-48 overflow-y-auto">
-                          {filter.options?.map(option => {
-                            const isChecked = Array.isArray(filter.value) && filter.value.includes(option)
-                            return (
-                              <label
-                                key={option}
-                                className="flex items-center p-2 hover:bg-background-secondary rounded-md cursor-pointer transition-colors duration-150"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={() => handleMultiSelectToggle(filter.id, option)}
-                                  className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
-                                />
-                                <span className="ml-3 text-sm text-neutral-700">{option}</span>
-                              </label>
-                            )
-                          })}
-                        </div>
-                        {Array.isArray(filter.value) && filter.value.length > 0 && (
-                          <div className="mt-2 pt-2 border-t border-neutral-200">
-                            <p className="text-xs text-neutral-600">
-                              <span className="font-medium">{filter.value.length}</span> selected
+                        {normalizedEntityType === 'inventory' && projectBlocks.length > 0 && (
+                          <div className="space-y-2 mb-3">
+                            <p className="text-xs text-neutral-600 font-medium">
+                              Select block / sector first:
                             </p>
+                            <div className="space-y-1 max-h-40 overflow-y-auto rounded-md border border-neutral-200 bg-white p-2">
+                              {projectBlocks.map(block => {
+                                const isSelected = selectedBlocks.includes(block.id)
+                                return (
+                                  <label
+                                    key={block.id}
+                                    className="flex items-center gap-2 p-1.5 rounded-md hover:bg-neutral-50 cursor-pointer transition-colors duration-150"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isSelected}
+                                      onChange={() => handleBlockSelectionToggle(block.id)}
+                                      className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
+                                    />
+                                    <span className="text-sm text-neutral-700">
+                                      {block.name}
+                                    </span>
+                                  </label>
+                                )
+                              })}
+                            </div>
+                            {selectedBlocks.length === 0 && (
+                              <p className="text-xs text-warning flex items-center gap-1">
+                                <i className="fas fa-info-circle"></i>
+                                Choose at least one block to filter inventory data.
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {(!(normalizedEntityType === 'inventory' && projectBlocks.length > 0) ||
+                          (selectedBlocks.length > 0)) ? (
+                          <>
+                            <p className="text-xs text-neutral-600 font-medium mb-2">
+                              Select {filter.operator === 'include' ? 'to include' : 'to exclude'}:
+                            </p>
+                            <div className="space-y-2 max-h-48 overflow-y-auto">
+                              {filter.options?.map(option => {
+                                const isChecked = Array.isArray(filter.value) && filter.value.includes(option)
+                                return (
+                                  <label
+                                    key={option}
+                                    className="flex items-center p-2 hover:bg-background-secondary rounded-md cursor-pointer transition-colors duration-150"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => handleMultiSelectToggle(filter.id, option)}
+                                      className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
+                                    />
+                                    <span className="ml-3 text-sm text-neutral-700">{option}</span>
+                                  </label>
+                                )
+                              })}
+                            </div>
+                            {Array.isArray(filter.value) && filter.value.length > 0 && (
+                              <div className="mt-2 pt-2 border-t border-neutral-200">
+                                <p className="text-xs text-neutral-600">
+                                  <span className="font-medium">{filter.value.length}</span> selected
+                                </p>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <div className="text-xs text-neutral-500">
+                            Choose block(s) above to reveal available statuses.
                           </div>
                         )}
                       </div>
