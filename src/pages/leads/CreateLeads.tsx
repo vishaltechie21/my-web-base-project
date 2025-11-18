@@ -315,6 +315,7 @@ const LeadForm: React.FC = () => {
   const [checkingPhoneDuplicate, setCheckingPhoneDuplicate] = useState(false);
   const [checkingEmailDuplicate, setCheckingEmailDuplicate] = useState(false);
   const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
+  const maxDateOfBirth = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const leadSourceOptions = useMemo(
     () => [
@@ -426,6 +427,31 @@ const LeadForm: React.FC = () => {
     if (!text) return 0;
     return text.length;
   };
+
+  /**
+   * Sanitize name inputs to allow only alphabetic characters and spaces
+   */
+  const sanitizeNameInput = (value: string): string => value.replace(/[^A-Za-z\s]/g, '')
+
+  /**
+   * Sanitize alpha-only inputs (city/state/country)
+   */
+  const sanitizeAlphaInput = (value: string): string => value.replace(/[^A-Za-z\s]/g, '')
+
+  /**
+   * Sanitize alphanumeric inputs (street)
+   */
+  const sanitizeAlphaNumericInput = (value: string): string => value.replace(/[^A-Za-z0-9\s,./#-]/g, '')
+
+  /**
+   * Sanitize postal code input to digits (exactly 6 digits when valid)
+   */
+  const sanitizePostalCodeInput = (value: string): string => value.replace(/\D/g, '').slice(0, 6)
+
+  /**
+   * Sanitize fax input to digits (max 15 digits)
+   */
+  const sanitizeFaxInput = (value: string): string => value.replace(/\D/g, '').slice(0, 15)
 
   /**
    * Updates a specific form field value
@@ -668,6 +694,38 @@ const LeadForm: React.FC = () => {
         }
       } else if (mobileDigits.length !== 10) {
         newErrors.mobile = 'Alternate number must be exactly 10 digits';
+      }
+    }
+
+    const streetValue = form.street.trim();
+    if (streetValue) {
+      if (!/[A-Za-z]/.test(streetValue)) {
+        newErrors.street = 'Street must include alphabetic characters';
+      }
+    }
+
+    if (form.city.trim() && !/^[A-Za-z\s]+$/.test(form.city.trim())) {
+      newErrors.city = 'City can contain only alphabets and spaces';
+    }
+
+    if (form.state.trim() && !/^[A-Za-z\s]+$/.test(form.state.trim())) {
+      newErrors.state = 'State can contain only alphabets and spaces';
+    }
+
+    if (form.country.trim() && !/^[A-Za-z\s]+$/.test(form.country.trim())) {
+      newErrors.country = 'Country can contain only alphabets and spaces';
+    }
+
+    const postalValue = form.postalCode.trim();
+    if (postalValue && postalValue.length !== 6) {
+      newErrors.postalCode = 'Postal code must be exactly 6 digits';
+    }
+
+    if (form.dateOfBirth) {
+      const selectedDate = new Date(form.dateOfBirth);
+      const today = new Date();
+      if (selectedDate > today) {
+        newErrors.dateOfBirth = 'Date of birth cannot be in the future';
       }
     }
 
@@ -1083,7 +1141,7 @@ const LeadForm: React.FC = () => {
                   <input
                     type="text"
                     value={form.firstName}
-                    onChange={(e) => updateField('firstName', e.target.value)}
+                    onChange={(e) => updateField('firstName', sanitizeNameInput(e.target.value))}
                     placeholder="Enter first name"
                     className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.firstName ? 'border-error focus:ring-error/20' : ''}`}
                     aria-invalid={!!errors.firstName}
@@ -1103,7 +1161,7 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.lastName}
-                  onChange={(e) => updateField('lastName', e.target.value)}
+                  onChange={(e) => updateField('lastName', sanitizeNameInput(e.target.value))}
                   placeholder="Enter last name"
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
@@ -1200,7 +1258,7 @@ const LeadForm: React.FC = () => {
                 <input
                   type="tel"
                   value={form.fax}
-                  onChange={(e) => updateField('fax', e.target.value)}
+                  onChange={(e) => updateField('fax', sanitizeFaxInput(e.target.value))}
                   placeholder="e.g., +1234567890"
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
@@ -1280,10 +1338,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.street}
-                  onChange={(e) => updateField('street', e.target.value)}
+                  onChange={(e) => updateField('street', sanitizeAlphaNumericInput(e.target.value))}
                   placeholder="Enter street address"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.street ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.street}
+                  aria-describedby={errors.street ? 'street-error' : undefined}
                 />
+                {errors.street && (
+                  <p id="street-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.street}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1291,10 +1356,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.city}
-                  onChange={(e) => updateField('city', e.target.value)}
+                  onChange={(e) => updateField('city', sanitizeAlphaInput(e.target.value))}
                   placeholder="Enter city name"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.city ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.city}
+                  aria-describedby={errors.city ? 'city-error' : undefined}
                 />
+                {errors.city && (
+                  <p id="city-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.city}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1302,10 +1374,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.state}
-                  onChange={(e) => updateField('state', e.target.value)}
+                  onChange={(e) => updateField('state', sanitizeAlphaInput(e.target.value))}
                   placeholder="Enter state or province"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.state ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.state}
+                  aria-describedby={errors.state ? 'state-error' : undefined}
                 />
+                {errors.state && (
+                  <p id="state-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.state}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1313,10 +1392,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.postalCode}
-                  onChange={(e) => updateField('postalCode', e.target.value)}
+                  onChange={(e) => updateField('postalCode', sanitizePostalCodeInput(e.target.value))}
                   placeholder="Enter postal/zip code"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.postalCode ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.postalCode}
+                  aria-describedby={errors.postalCode ? 'postalcode-error' : undefined}
                 />
+                {errors.postalCode && (
+                  <p id="postalcode-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.postalCode}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1324,10 +1410,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.country}
-                  onChange={(e) => updateField('country', e.target.value)}
+                  onChange={(e) => updateField('country', sanitizeAlphaInput(e.target.value))}
                   placeholder="Enter country name"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.country ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.country}
+                  aria-describedby={errors.country ? 'country-error' : undefined}
                 />
+                {errors.country && (
+                  <p id="country-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.country}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1411,8 +1504,16 @@ const LeadForm: React.FC = () => {
                   type="date"
                   value={form.dateOfBirth}
                   onChange={(e) => updateField('dateOfBirth', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  max={maxDateOfBirth}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.dateOfBirth ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.dateOfBirth}
+                  aria-describedby={errors.dateOfBirth ? 'dob-error' : undefined}
                 />
+                {errors.dateOfBirth && (
+                  <p id="dob-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.dateOfBirth}
+                  </p>
+                )}
               </div>
             </div>
 

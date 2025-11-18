@@ -1493,7 +1493,7 @@ export default function Leads() {
                             Phone
                           </th>
                           <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            <i className="fas fa-source mr-2"></i>
+                            <i className="fas fa-bullhorn mr-2"></i>
                             Source
                           </th>
                           <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[160px]">
