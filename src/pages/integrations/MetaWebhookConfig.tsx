@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import { API_BASE_URL } from '../../api';
+import PasswordInput from '../../components/PasswordInput';
 
 interface MetaWebhookConfig {
   id?: string;
@@ -588,8 +589,7 @@ export default function MetaWebhookConfig() {
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-neutral-600">App Secret *</label>
-                <input
-                  type="password"
+                <PasswordInput
                   placeholder="Enter Meta Ads App Secret"
                   value={formData.app_secret}
                   onChange={(e) => setFormData(prev => ({ ...prev, app_secret: e.target.value }))}
@@ -610,8 +610,7 @@ export default function MetaWebhookConfig() {
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-neutral-600">Page Token *</label>
-                <input
-                  type="password"
+                <PasswordInput
                   placeholder="Enter Facebook Page Access Token"
                   value={formData.page_token}
                   onChange={(e) => setFormData(prev => ({ ...prev, page_token: e.target.value }))}

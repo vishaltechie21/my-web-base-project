@@ -11,6 +11,8 @@ import { hasPermission } from '../../utils/permissions'
 import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import PasswordInput from '../../components/PasswordInput'
+import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -1636,7 +1638,7 @@ function EditManagerModal({
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => handleInputChange("name", e.target.value)}
+              onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
@@ -2048,8 +2050,7 @@ function AddAgentModal({
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Password
             </label>
-            <input
-              type="password"
+            <PasswordInput
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
               className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
@@ -2341,7 +2342,7 @@ function AddManagerModal({
               <input
                 type="text"
                 value={formData.name}
-                onChange={(e) => handleInputChange('name', e.target.value)}
+                onChange={(e) => handleInputChange('name', sanitizeAlphabeticInput(e.target.value))}
                 className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
                 required
               />
@@ -2364,8 +2365,7 @@ function AddManagerModal({
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
                 className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
@@ -2447,7 +2447,7 @@ function AddManagerModal({
                     <input
                       type="text"
                       value={agent.name}
-                      onChange={(event) => handleAgentChange(index, 'name', event.target.value)}
+                      onChange={(event) => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
                       required
                     />
@@ -2470,8 +2470,7 @@ function AddManagerModal({
                     <label className="block text-sm font-medium text-neutral-600 mb-1">
                     Password
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       value={agent.password}
                       onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"

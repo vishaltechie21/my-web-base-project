@@ -5,6 +5,7 @@ import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, Dash
 import type { Database } from '../../../supabase/types/database.types'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
@@ -309,11 +310,11 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
           {/* Pipeline Overview - Only for Organization and Agent roles */}
           {(user?.role === 'organization' || user?.role === 'agent') && (
-            <div className="h-full">
-              <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col">
+            <div className="h-full min-w-0">
+              <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
                 <div className="mb-3">
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -337,7 +338,7 @@ export default function Dashboard() {
           )}
           {/* Missed Call Notifications - Only for Organization and Agent roles (not for Manager) */}
           {(user?.role === 'organization' || user?.role === 'agent') && (
-            <div className="h-full">
+            <div className="h-full min-w-0">
               <MissedCallNotifications />
             </div>
           )}
@@ -389,6 +390,26 @@ function StatCard({ title, value, icon, onClick, isActive }: {
           <p className="text-2xl font-bold text-neutral-900">{value}</p>
         </div>
       </div>
+    </div>
+  )
+}
+
+const renderPipelineLegend = ({ payload }: LegendContentProps) => {
+  if (!payload || payload.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-sm text-neutral-600 justify-center w-full">
+      {payload.map((entry, index) => (
+        <span key={`${entry.value ?? entry.color ?? index}`} className="inline-flex items-center gap-2 whitespace-nowrap font-medium">
+          <span
+            className="w-2.5 h-2.5 rounded-full"
+            style={{ backgroundColor: entry.color ?? 'var(--color-neutral-400)' }}
+          ></span>
+          {entry.value}
+        </span>
+      ))}
     </div>
   )
 }
@@ -452,16 +473,6 @@ function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
 
   return (
     <div className="h-full flex flex-col">
-      <style>
-        {`
-          .recharts-legend-item {
-            margin-right: 32px !important;
-          }
-          .recharts-legend-item:last-child {
-            margin-right: 0 !important;
-          }
-        `}
-      </style>
       <div className="flex-1 min-h-[350px]">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
@@ -490,17 +501,7 @@ function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
               }}
               labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
             />
-            <Legend
-              wrapperStyle={{
-                paddingTop: '10px',
-                paddingLeft: '5px',
-                paddingRight: '5px',
-                paddingBottom: '10px'
-              }}
-              iconType="circle"
-              verticalAlign="bottom"
-              height={60}
-            />
+            <Legend content={renderPipelineLegend} />
 
             {/* Render different lines based on user role */}
             {userRole === 'agent' ? (
@@ -1288,11 +1289,11 @@ function getRoleSpecificSections(
       return (
         <>
           {/* Manager-specific sections grid */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
             {/* Pipeline Overview */}
             {pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
-              <div className="h-full">
-                <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col">
+              <div className="h-full min-w-0">
+                <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
                   <div className="mb-3">
                     <div className="flex items-center justify-between">
                       <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -1316,7 +1317,7 @@ function getRoleSpecificSections(
             )}
 
             {/* Missed Call Notifications */}
-            <div className="h-full">
+            <div className="h-full min-w-0">
               <MissedCallNotifications />
             </div>
           </div>
