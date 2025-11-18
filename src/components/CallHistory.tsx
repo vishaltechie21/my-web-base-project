@@ -105,6 +105,10 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     });
   };
 
+  const handleViewCallDetails = (call: TataTeleCallLog) => {
+    navigate(`/calls/${call.id}`);
+  };
+
   const getCallStatusIcon = (status: TataTeleCallLog['call_status']) => {
     switch (status) {
       case 'completed':
@@ -233,14 +237,24 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => handleViewFullHistory(call)}
-                className="mt-3 inline-flex items-center text-sm font-semibold text-primary hover:text-primary-dark focus:outline-none"
-              >
-                <i className="fas fa-external-link-alt text-xs mr-1"></i>
-                View full history
-              </button>
+              <div className="mt-3 flex flex-wrap gap-4">
+                <button
+                  type="button"
+                  onClick={() => handleViewCallDetails(call)}
+                  className="inline-flex items-center text-sm font-semibold text-primary hover:text-primary-dark focus:outline-none"
+                >
+                  <i className="fas fa-eye text-xs mr-1"></i>
+                  View details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleViewFullHistory(call)}
+                  className="inline-flex items-center text-sm font-semibold text-primary hover:text-primary-dark focus:outline-none"
+                >
+                  <i className="fas fa-external-link-alt text-xs mr-1"></i>
+                  View full history
+                </button>
+              </div>
             </div>
           ))}
         </div>
