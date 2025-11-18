@@ -913,7 +913,7 @@ export class TataTeleService {
         .select('id')
         .eq('organization_id', organizationId)
         .eq('role', 'agent')
-        .or(`phone.eq.${cleanedAgentNumber},mobile.eq.${cleanedAgentNumber}`)
+        .eq('phone', cleanedAgentNumber)
         .single();
 
       if (error || !answeredAgent) {
