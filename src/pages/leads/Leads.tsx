@@ -1493,10 +1493,10 @@ export default function Leads() {
                             Phone
                           </th>
                           <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            <i className="fas fa-source mr-2"></i>
+                            <i className="fas fa-bullhorn mr-2"></i>
                             Source
                           </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[160px]">
                             <i className="fas fa-tag mr-2"></i>
                             Subsources
                           </th>
@@ -1572,13 +1572,14 @@ export default function Leads() {
                               </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap">
-                              <span
-                                className="bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block"
-                                title={row.subsource ?? '-'}
-                                style={{ maxWidth: '120px' }}
-                              >
-                                {row.subsource ?? '-'}
-                              </span>
+                            <span
+                              className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help"
+                              title={row.subsource ?? '-'}
+                              style={{ maxWidth: '180px' }}
+                            >
+                              <i className="fas fa-tag text-[10px]"></i>
+                              <span className="truncate">{row.subsource ?? '-'}</span>
+                            </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap">
                               <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(row.status)}`}>
