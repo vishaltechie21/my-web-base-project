@@ -6,6 +6,7 @@ interface CreateOrganizationRequest {
   password?: string;
   permissions?: string[];
   features?: string[];
+  profileImage?: string;
 }
 
 interface CreateManagerRequest {
@@ -14,12 +15,14 @@ interface CreateManagerRequest {
   password?: string;
   organizationId: string;
   initialAgents: InitialAgentRequest[];
+  profileImage?: string;
 }
 
 interface InitialAgentRequest {
   name: string;
   email: string;
   password: string;
+  profileImage?: string;
 }
 
 interface CreateAgentRequest {
@@ -28,6 +31,7 @@ interface CreateAgentRequest {
   password?: string;
   managerId: string;
   organizationId: string;
+  profileImage?: string;
 }
 
 interface UserCreationResponse {
