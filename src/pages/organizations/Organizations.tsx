@@ -12,6 +12,8 @@ import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { hasPermission } from '../../utils/permissions'
 import Swal from 'sweetalert2'
+import PasswordInput from '../../components/PasswordInput'
+import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
 
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
@@ -1630,7 +1632,7 @@ function CreateManagerModal({
                   type="text"
                   id="name"
                   value={formData.name}
-                  onChange={(e) => handleInputChange('name', e.target.value)}
+                  onChange={(e) => handleInputChange('name', sanitizeAlphabeticInput(e.target.value))}
                   className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
                   placeholder="Enter manager name"
                   required
@@ -1656,8 +1658,7 @@ function CreateManagerModal({
                 <label htmlFor="password" className="block text-sm font-semibold text-neutral-900 mb-2">
                   Password
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
                   id="password"
                   value={formData.password}
                   onChange={(e) => handleInputChange('password', e.target.value)}
@@ -1769,7 +1770,7 @@ function CreateManagerModal({
                           <input
                             type="text"
                             value={agent.name}
-                            onChange={(event) => handleAgentChange(index, 'name', event.target.value)}
+                            onChange={(event) => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
                             className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                             placeholder="Enter agent name"
                             required
@@ -1794,8 +1795,7 @@ function CreateManagerModal({
                           <label className="block text-xs sm:text-sm font-medium text-neutral-700 mb-1">
                             Password
                           </label>
-                          <input
-                            type="password"
+                          <PasswordInput
                             value={agent.password}
                             onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
                             className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
@@ -2037,7 +2037,7 @@ function CreateAgentModal({
                 type="text"
                 id="agent-name"
                 value={formData.name}
-                onChange={(e) => handleInputChange('name', e.target.value)}
+                onChange={(e) => handleInputChange('name', sanitizeAlphabeticInput(e.target.value))}
                 className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                 placeholder="Enter agent name"
                 required
@@ -2063,8 +2063,7 @@ function CreateAgentModal({
               <label htmlFor="agent-password" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 id="agent-password"
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
