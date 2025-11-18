@@ -243,8 +243,21 @@ export default function Login() {
             </button>
           </form>
 
-          {/* Footer Link */}
-          <div className="mt-8 text-center">          
+          {/* Footer Links */}
+          <div className="mt-8 text-center">
+            <div className="flex flex-wrap justify-center items-center gap-4 text-sm">
+              <Link to="/privacy" className="text-neutral-500 hover:text-primary transition-colors">
+                Privacy Policy
+              </Link>
+              <span className="text-neutral-300">•</span>
+              <Link to="/terms" className="text-neutral-500 hover:text-primary transition-colors">
+                Terms of Service
+              </Link>
+              <span className="text-neutral-300">•</span>
+              <Link to="/support" className="text-neutral-500 hover:text-primary transition-colors">
+                Support
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -363,10 +376,22 @@ export default function Login() {
 
         {/* Enhanced Copyright */}
         <div className="absolute bottom-8 left-8 right-8 text-center">
-          <p className="text-sm text-neutral-500 mb-2">
+          <div className="flex flex-wrap justify-center items-center gap-4 text-sm mb-3">
+            <Link to="/privacy" className="text-neutral-400 hover:text-white transition-colors">
+              Privacy Policy
+            </Link>
+            <span className="text-neutral-300">•</span>
+            <Link to="/terms" className="text-neutral-400 hover:text-white transition-colors">
+              Terms of Service
+            </Link>
+            <span className="text-neutral-300">•</span>
+            <Link to="/support" className="text-neutral-400 hover:text-white transition-colors">
+              Support
+            </Link>
+          </div>
+          <p className="text-sm text-neutral-500">
             © 2025, RushClick Media Pvt. Ltd. All Rights Reserved.
           </p>
-          
         </div>
       </div>
     </div>
