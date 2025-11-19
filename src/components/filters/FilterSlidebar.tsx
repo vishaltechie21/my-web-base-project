@@ -29,6 +29,8 @@ interface ZohoStyleFilterPanelProps {
   activeFilterCount?: number
   isCollapsed?: boolean
   onClose?: () => void
+  inventoryScope?: 'grid' | 'list'
+  onInventoryScopeChange?: (scope: 'grid' | 'list') => void
 }
 
 export default function ZohoStyleFilterPanel({
@@ -41,7 +43,9 @@ export default function ZohoStyleFilterPanel({
   onClearFilters,
   activeFilterCount: _activeFilterCount = 0,
   isCollapsed = false,
-  onClose
+  onClose,
+  inventoryScope = 'grid',
+  onInventoryScopeChange
 }: ZohoStyleFilterPanelProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -51,12 +55,17 @@ export default function ZohoStyleFilterPanel({
   const [formNames, setFormNames] = useState<string[]>([])
   const [projectBlocks, setProjectBlocks] = useState<Array<{ id: string, name: string }>>([])
   const [plotSizes, setPlotSizes] = useState<string[]>([])
+  const [soldByOptions, setSoldByOptions] = useState<string[]>([])
+  const [soldToOptions, setSoldToOptions] = useState<string[]>([])
+  const [holdByOptions, setHoldByOptions] = useState<string[]>([])
   const [selectedBlocks, setSelectedBlocks] = useState<string[]>([])
+  const [blockScopeMode, setBlockScopeMode] = useState<'all' | 'specific'>(inventoryScope === 'list' ? 'all' : 'specific')
   const sidebarRef = useRef<HTMLDivElement>(null)
 
   const filterStorageKey = projectId
     ? `filters-${entityType}-${projectId}`
     : `filters-${entityType}`
+  const blockScopeStorageKey = `${filterStorageKey}-inventory-scope`
 
   const persistSelectedBlocks = (blocks: string[]) => {
     try {
@@ -148,6 +157,7 @@ export default function ZohoStyleFilterPanel({
   useEffect(() => {
     if (normalizedEntityType !== 'inventory') {
       resetSelectedBlocks()
+      setBlockScopeMode('specific')
       return
     }
 
@@ -163,7 +173,35 @@ export default function ZohoStyleFilterPanel({
       console.error('Failed to load block selections:', error)
       setSelectedBlocks([])
     }
-  }, [filterStorageKey, normalizedEntityType])
+
+    try {
+      const savedScope = localStorage.getItem(blockScopeStorageKey)
+      if (savedScope === 'all' || savedScope === 'specific') {
+        setBlockScopeMode(savedScope)
+      } else {
+        const nextScope = inventoryScope === 'list' ? 'all' : 'specific'
+        setBlockScopeMode(nextScope)
+        localStorage.setItem(blockScopeStorageKey, nextScope)
+      }
+    } catch (error) {
+      console.error('Failed to load block scope:', error)
+      const fallbackScope = inventoryScope === 'list' ? 'all' : 'specific'
+      setBlockScopeMode(fallbackScope)
+    }
+  }, [filterStorageKey, normalizedEntityType, inventoryScope, blockScopeStorageKey])
+
+  useEffect(() => {
+    if (normalizedEntityType !== 'inventory') {
+      return
+    }
+    const nextScope = inventoryScope === 'list' ? 'all' : 'specific'
+    setBlockScopeMode(nextScope)
+    try {
+      localStorage.setItem(blockScopeStorageKey, nextScope)
+    } catch (error) {
+      console.error('Failed to persist block scope:', error)
+    }
+  }, [inventoryScope, normalizedEntityType, blockScopeStorageKey])
 
   // Fetch organizations for admin users in leads, deals, and activities pages
   useEffect(() => {
@@ -420,34 +458,48 @@ export default function ZohoStyleFilterPanel({
   useEffect(() => {
     if (normalizedEntityType !== 'inventory' || !projectId) {
       setPlotSizes([])
+      setSoldByOptions([])
+      setSoldToOptions([])
+      setHoldByOptions([])
       return
     }
 
-    const fetchPlotSizes = async () => {
+    const fetchInventoryMeta = async () => {
       try {
         const { data, error } = await supabase
           .from('plots')
-          .select('plot_size')
+          .select('plot_size, sold_by, sold_to, hold_by')
           .eq('project_id', projectId)
-          .not('plot_size', 'is', null)
-          .not('plot_size', 'eq', '')
 
         if (error && error.code !== '42P01') {
-          console.error('Error fetching plot sizes:', error)
+          console.error('Error fetching plot metadata:', error)
           return
         }
 
-        const uniqueSizes = Array.from(
-          new Set((data || []).map(item => item.plot_size).filter(Boolean) as string[])
-        ).sort()
+        const sizeSet = new Set<string>()
+        const soldBySet = new Set<string>()
+        const soldToSet = new Set<string>()
+        const holdBySet = new Set<string>()
 
-        setPlotSizes(uniqueSizes)
+        ;(data || []).forEach(item => {
+          if (item.plot_size) sizeSet.add(item.plot_size)
+          if (item.sold_by) soldBySet.add(item.sold_by)
+          if (item.sold_to) soldToSet.add(item.sold_to)
+          if (item.hold_by) holdBySet.add(item.hold_by)
+        })
+
+        const sortStrings = (values: Set<string>) => Array.from(values).sort((a, b) => a.localeCompare(b))
+
+        setPlotSizes(sortStrings(sizeSet))
+        setSoldByOptions(sortStrings(soldBySet))
+        setSoldToOptions(sortStrings(soldToSet))
+        setHoldByOptions(sortStrings(holdBySet))
       } catch (error) {
-        console.error('Error fetching plot sizes:', error)
+        console.error('Error fetching plot sizes and attribution data:', error)
       }
     }
 
-    void fetchPlotSizes()
+    void fetchInventoryMeta()
   }, [normalizedEntityType, projectId])
 
   // Field-based filters - relevant to each page
@@ -967,6 +1019,36 @@ export default function ZohoStyleFilterPanel({
           value: [],
           options: plotSizes,
           active: false
+        },
+        {
+          id: 'sold_by',
+          field: 'sold_by',
+          label: 'Sold By',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: soldByOptions,
+          active: false
+        },
+        {
+          id: 'sold_to',
+          field: 'sold_to',
+          label: 'Sold To',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: soldToOptions,
+          active: false
+        },
+        {
+          id: 'hold_by',
+          field: 'hold_by',
+          label: 'Hold By',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: holdByOptions,
+          active: false
         }
       ]
 
@@ -1090,6 +1172,20 @@ export default function ZohoStyleFilterPanel({
     })
   }
 
+  const handleBlockScopeChange = (scope: 'all' | 'specific') => {
+    setBlockScopeMode(scope)
+    try {
+      localStorage.setItem(blockScopeStorageKey, scope)
+    } catch (error) {
+      console.error('Failed to persist block scope:', error)
+    }
+    if (scope === 'all') {
+      onInventoryScopeChange?.('list')
+    } else {
+      onInventoryScopeChange?.('grid')
+    }
+  }
+
   // Apply filters
   const handleApplyFilters = () => {
     const activeFieldFilters = fieldFilters.filter(f => {
@@ -1172,7 +1268,7 @@ export default function ZohoStyleFilterPanel({
     })
 
     const extraFilters: FieldFilter[] = []
-    if (normalizedEntityType === 'inventory' && selectedBlocks.length > 0) {
+    if (normalizedEntityType === 'inventory' && blockScopeMode === 'specific' && selectedBlocks.length > 0) {
       extraFilters.push({
         id: 'block_id',
         field: 'block_id',
@@ -1210,6 +1306,15 @@ export default function ZohoStyleFilterPanel({
     })))
     setSearchTerm('')
     resetSelectedBlocks()
+    setBlockScopeMode('specific')
+    if (normalizedEntityType === 'inventory') {
+      onInventoryScopeChange?.('grid')
+      try {
+        localStorage.removeItem(blockScopeStorageKey)
+      } catch (error) {
+        console.error('Failed to clear block scope:', error)
+      }
+    }
 
     // Clear saved filters from localStorage
     try {
@@ -1350,6 +1455,77 @@ export default function ZohoStyleFilterPanel({
           </div>
         ) : (
           <div className="space-y-1">
+            {normalizedEntityType === 'inventory' && projectBlocks.length > 0 && (
+              <div className="p-4 border-b border-neutral-100">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <p className="text-sm font-semibold text-neutral-800">Inventory Scope</p>
+                    <p className="text-xs text-neutral-500">Toggle between all blocks or a specific block view.</p>
+                  </div>
+                  <span className="text-xs text-neutral-500">
+                    {blockScopeMode === 'all' ? 'All Blocks' : `${selectedBlocks.length}/${projectBlocks.length} selected`}
+                  </span>
+                </div>
+                <div className="inline-flex rounded-lg border border-neutral-200 overflow-hidden">
+                  <button
+                    type="button"
+                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${
+                      blockScopeMode === 'all' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                    }`}
+                    onClick={() => handleBlockScopeChange('all')}
+                  >
+                    <i className="fas fa-layer-group mr-2"></i>
+                    All Blocks
+                  </button>
+                  <button
+                    type="button"
+                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${
+                      blockScopeMode === 'specific' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                    }`}
+                    onClick={() => handleBlockScopeChange('specific')}
+                  >
+                    <i className="fas fa-th-large mr-2"></i>
+                    Specific Blocks
+                  </button>
+                </div>
+                {blockScopeMode === 'specific' && (
+                  <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 max-h-48 overflow-y-auto">
+                    {projectBlocks.map(block => {
+                      const isSelected = selectedBlocks.includes(block.id)
+                      return (
+                        <label
+                          key={block.id}
+                          className="flex items-center gap-2 px-3 py-2 hover:bg-neutral-100 cursor-pointer text-sm text-neutral-700"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleBlockSelectionToggle(block.id)}
+                            className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
+                          />
+                          <span>{block.name}</span>
+                        </label>
+                      )
+                    })}
+                    {projectBlocks.length === 0 && (
+                      <p className="text-xs text-neutral-500 px-3 py-2">No blocks configured yet.</p>
+                    )}
+                  </div>
+                )}
+                {blockScopeMode === 'all' && (
+                  <p className="mt-3 text-xs text-neutral-500 flex items-center gap-1">
+                    <i className="fas fa-info-circle"></i>
+                    Status filters will apply across every block.
+                  </p>
+                )}
+                {blockScopeMode === 'specific' && selectedBlocks.length === 0 && (
+                  <p className="mt-3 text-xs text-warning flex items-center gap-1">
+                    <i className="fas fa-exclamation-circle"></i>
+                    Select at least one block to filter inventory data.
+                  </p>
+                )}
+              </div>
+            )}
             {filteredFieldFilters.map(filter => (
               <div
                 key={filter.id}
@@ -1413,79 +1589,37 @@ export default function ZohoStyleFilterPanel({
                     {/* Multi-Select with Checkboxes */}
                     {filter.type === 'multiselect' && (
                       <div className="space-y-2 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
-                        {normalizedEntityType === 'inventory' && projectBlocks.length > 0 && (
-                          <div className="space-y-2 mb-3">
-                            <p className="text-xs text-neutral-600 font-medium">
-                              Select block / sector first:
-                            </p>
-                            <div className="space-y-1 max-h-40 overflow-y-auto rounded-md border border-neutral-200 bg-white p-2">
-                              {projectBlocks.map(block => {
-                                const isSelected = selectedBlocks.includes(block.id)
-                                return (
-                                  <label
-                                    key={block.id}
-                                    className="flex items-center gap-2 p-1.5 rounded-md hover:bg-neutral-50 cursor-pointer transition-colors duration-150"
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={isSelected}
-                                      onChange={() => handleBlockSelectionToggle(block.id)}
-                                      className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
-                                    />
-                                    <span className="text-sm text-neutral-700">
-                                      {block.name}
-                                    </span>
-                                  </label>
-                                )
-                              })}
-                            </div>
-                            {selectedBlocks.length === 0 && (
-                              <p className="text-xs text-warning flex items-center gap-1">
-                                <i className="fas fa-info-circle"></i>
-                                Choose at least one block to filter inventory data.
+                        <>
+                          <p className="text-xs text-neutral-600 font-medium mb-2">
+                            Select {filter.operator === 'include' ? 'to include' : 'to exclude'}:
+                          </p>
+                          <div className="space-y-2 max-h-48 overflow-y-auto">
+                            {filter.options?.map(option => {
+                              const isChecked = Array.isArray(filter.value) && filter.value.includes(option)
+                              return (
+                                <label
+                                  key={option}
+                                  className="flex items-center p-2 hover:bg-background-secondary rounded-md cursor-pointer transition-colors duration-150"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => handleMultiSelectToggle(filter.id, option)}
+                                    className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
+                                  />
+                                  <span className="ml-3 text-sm text-neutral-700">{option}</span>
+                                </label>
+                              )
+                            })}
+                          </div>
+                          {Array.isArray(filter.value) && filter.value.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-neutral-200">
+                              <p className="text-xs text-neutral-600">
+                                <span className="font-medium">{filter.value.length}</span> selected
                               </p>
-                            )}
-                          </div>
-                        )}
-
-                        {(!(normalizedEntityType === 'inventory' && projectBlocks.length > 0) ||
-                          (selectedBlocks.length > 0)) ? (
-                          <>
-                            <p className="text-xs text-neutral-600 font-medium mb-2">
-                              Select {filter.operator === 'include' ? 'to include' : 'to exclude'}:
-                            </p>
-                            <div className="space-y-2 max-h-48 overflow-y-auto">
-                              {filter.options?.map(option => {
-                                const isChecked = Array.isArray(filter.value) && filter.value.includes(option)
-                                return (
-                                  <label
-                                    key={option}
-                                    className="flex items-center p-2 hover:bg-background-secondary rounded-md cursor-pointer transition-colors duration-150"
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={isChecked}
-                                      onChange={() => handleMultiSelectToggle(filter.id, option)}
-                                      className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
-                                    />
-                                    <span className="ml-3 text-sm text-neutral-700">{option}</span>
-                                  </label>
-                                )
-                              })}
                             </div>
-                            {Array.isArray(filter.value) && filter.value.length > 0 && (
-                              <div className="mt-2 pt-2 border-t border-neutral-200">
-                                <p className="text-xs text-neutral-600">
-                                  <span className="font-medium">{filter.value.length}</span> selected
-                                </p>
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <div className="text-xs text-neutral-500">
-                            Choose block(s) above to reveal available statuses.
-                          </div>
-                        )}
+                          )}
+                        </>
                       </div>
                     )}
 
