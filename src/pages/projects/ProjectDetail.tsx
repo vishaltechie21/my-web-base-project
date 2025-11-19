@@ -628,7 +628,7 @@ export default function ProjectDetail() {
             <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex items-center">
-                  <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md">
+                  <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
                     <i className="fas fa-filter text-white text-base"></i>
                   </div>
                   <div>
