@@ -120,7 +120,7 @@ export default function EditProject() {
     }
 
     if (formData.number_of_plots !== undefined && (formData.number_of_plots < 1 || formData.number_of_plots === 0)) {
-      newErrors.number_of_plots = 'Number of plots must be at least 1'
+      newErrors.number_of_plots = 'Number of units must be at least 1'
     }
 
     // Validate blocks if project has blocks
@@ -139,13 +139,13 @@ export default function EditProject() {
 
         // Validate block name
         if (edits.name !== undefined && !edits.name.trim()) {
-          newBlockErrors[`${block.id}_name`] = 'Block name is required'
+          newBlockErrors[`${block.id}_name`] = 'Section name is required'
         }
 
         // Validate block plots
         if (edits.number_of_plots !== undefined) {
           if (edits.number_of_plots < 1) {
-            newBlockErrors[`${block.id}_plots`] = 'Number of plots must be at least 1'
+            newBlockErrors[`${block.id}_plots`] = 'Number of units must be at least 1'
           }
         }
 
@@ -160,7 +160,7 @@ export default function EditProject() {
         }
 
         if (capacity < blockPlots) {
-          const message = `Grid capacity (${capacity}) must be at least equal to number of plots (${blockPlots})`
+          const message = `Grid capacity (${capacity}) must be at least equal to the number of units (${blockPlots})`
           newBlockErrors[`${block.id}_grid_rows`] = message
           newBlockErrors[`${block.id}_grid_cols`] = message
         } else if (blockPlots > 0) {
@@ -179,7 +179,7 @@ export default function EditProject() {
       const projectTotalPlots = formData.number_of_plots !== undefined ? formData.number_of_plots : (project?.number_of_plots || 0)
       let hasBlockSumError = false
       if (totalBlockPlots !== projectTotalPlots) {
-        setBlockSectionError(`Total plots in all blocks (${totalBlockPlots}) must equal project total plots (${projectTotalPlots})`)
+        setBlockSectionError(`Total units across all sections (${totalBlockPlots}) must equal the project total units (${projectTotalPlots})`)
         hasBlockSumError = true
       } else {
         setBlockSectionError(null)
@@ -590,10 +590,10 @@ export default function EditProject() {
                   </p>
                 </div>
 
-                {/* Number of Plots */}
+                {/* Number of Units */}
                 <div>
                   <label htmlFor="number_of_plots" className="block text-sm font-medium text-neutral-700 mb-1">
-                    Number of Plots<span className="text-error"> *</span>
+                    Number of Units<span className="text-error"> *</span>
                   </label>
                   <NumberInput
                     id="number_of_plots"
@@ -631,22 +631,22 @@ export default function EditProject() {
                     const gridDims = calculateGridDimensions(formData.number_of_plots)
                     return (
                       <p className="text-xs text-neutral-500 mt-1">
-                        This will create a {gridDims.rows}×{gridDims.cols} grid layout with exactly {formData.number_of_plots} cells
+                        This will create a {gridDims.rows}×{gridDims.cols} grid layout with exactly {formData.number_of_plots} units
                       </p>
                     )
                   })()}
                 </div>
               </div>
 
-              {/* Blocks Section - Only show if project has blocks */}
+              {/* Sections/Blocks - Only show if project has sections */}
               {blocks.length > 0 && (
                 <div className="mt-8 pt-6 border-t border-neutral-200">
                   <div className="mb-4">
                     <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
                       <i className="fas fa-th-large text-primary mr-3"></i>
-                      Blocks/Sectors
+                      Sections & Blocks
                     </h3>
-                    <p className="text-sm text-neutral-600 ml-8">Edit block names, plots, and grid settings</p>
+                    <p className="text-sm text-neutral-600 ml-8">Edit section names, unit counts, and grid settings</p>
                   </div>
 
                   {blockSectionError && (
@@ -671,10 +671,10 @@ export default function EditProject() {
                       return (
                         <div key={block.id} className="bg-white border border-neutral-200 rounded-lg p-4">
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {/* Block Name */}
+                            {/* Section Name */}
                             <div>
                               <label className="block text-sm font-medium text-neutral-700 mb-1">
-                                Block/Sector Name<span className="text-error"> *</span>
+                                Section Name (Block/Tower)<span className="text-error"> *</span>
                               </label>
                               <input
                                 type="text"
@@ -683,17 +683,17 @@ export default function EditProject() {
                                 className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
                                   blockErrors[`${block.id}_name`] ? 'border-error focus:ring-error/20' : ''
                                 }`}
-                                placeholder="e.g., Block A"
+                                placeholder="e.g., Tower A"
                               />
                               {blockErrors[`${block.id}_name`] && (
                                 <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_name`]}</p>
                               )}
                             </div>
 
-                            {/* Number of Plots */}
+                            {/* Number of Units */}
                             <div>
                               <label className="block text-sm font-medium text-neutral-700 mb-1">
-                                Number of Plots<span className="text-error"> *</span>
+                                Number of Units<span className="text-error"> *</span>
                               </label>
                               <NumberInput
                                 value={blockPlots}
@@ -762,10 +762,10 @@ export default function EditProject() {
                               )}
                             </div>
 
-                            {/* Plot Series Start (Read-only) */}
+                            {/* Unit Series Start (Read-only) */}
                             <div>
                               <label className="block text-sm font-medium text-neutral-700 mb-1">
-                                Plot Series Start (Read-only)
+                                Unit Series Start (Read-only)
                               </label>
                               <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-600">
                                 {block.plot_number_series_start || 'Not set'}
@@ -778,7 +778,7 @@ export default function EditProject() {
                               Grid Capacity: {blockRows}×{blockCols} = {capacity} cells
                             </p>
                             <p className="text-xs text-neutral-600 mt-1">
-                              Configured plots: {blockPlots}
+                              Configured units: {blockPlots}
                               {extraCells > 0 ? ` (${extraCells} extra cells)` : ''}
                             </p>
                             {extraPercentage > 50 && blockPlots > 0 && (
@@ -791,7 +791,7 @@ export default function EditProject() {
                       )
                     })}
 
-                    {/* Total Plots Summary */}
+                    {/* Total Units Summary */}
                     <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
                       {(() => {
                         const projectTotalPlots = formData.number_of_plots ?? project?.number_of_plots ?? 0
@@ -804,22 +804,22 @@ export default function EditProject() {
                         return (
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm font-medium text-neutral-700">Total Plots Summary</p>
+                          <p className="text-sm font-medium text-neutral-700">Total Units Summary</p>
                           <p className="text-xs text-neutral-600 mt-1">
-                            Project Total: {projectTotalPlots} plots
+                            Project Total: {projectTotalPlots} units
                           </p>
                         </div>
                         <div className="text-right">
                           <p className={`text-sm font-semibold ${
                             totalBlockPlots === projectTotalPlots ? 'text-success' : 'text-error'
                           }`}>
-                            Blocks Total: {totalBlockPlots} plots
+                            Sections Total: {totalBlockPlots} units
                           </p>
                           {remainingPlots !== 0 && (
                             <p className={`text-xs mt-1 ${
                               remainingPlots > 0 ? 'text-warning' : 'text-error'
                             }`}>
-                              {remainingPlots > 0 ? `+${remainingPlots} remaining` : `${Math.abs(remainingPlots)} over`}
+                              {remainingPlots > 0 ? `+${remainingPlots} units remaining` : `${Math.abs(remainingPlots)} units over`}
                             </p>
                           )}
                         </div>

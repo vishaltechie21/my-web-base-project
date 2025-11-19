@@ -3,6 +3,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { NumberInput } from './NumberInput'
+import { useFeatures } from './layout/FeatureProvider'
 
 interface DealClosedWonModalProps {
   isOpen: boolean
@@ -19,17 +20,139 @@ export default function DealClosedWonModal({
   leadId,
   currentDealValue
 }: DealClosedWonModalProps) {
+  const { hasFeature } = useFeatures()
+  const hasInventoryFeature = hasFeature('inventory_management')
   const [amount, setAmount] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [isLoadingDetails, setIsLoadingDetails] = useState(false)
+  const [soldTo, setSoldTo] = useState('')
+  const [soldBy, setSoldBy] = useState('')
+  const [leadName, setLeadName] = useState('')
+  const [plotId, setPlotId] = useState<string | null>(null)
+  const [unitDetails, setUnitDetails] = useState<{
+    unitNumber: string
+    projectName: string
+    sectionName?: string | null
+    holdBy?: string | null
+    status: string
+  } | null>(null)
 
   useEffect(() => {
     if (isOpen) {
       // Set current deal value if it exists, otherwise empty
       setAmount(currentDealValue?.toString() || '')
+      void loadDealDetails()
+    } else {
+      // Reset form state when modal closes
+      setSoldTo('')
+      setSoldBy('')
+      setLeadName('')
+      setPlotId(null)
+      setUnitDetails(null)
     }
-  }, [isOpen, currentDealValue])
+  }, [isOpen, currentDealValue, hasInventoryFeature])
+
+  const loadDealDetails = async () => {
+    setIsLoadingDetails(true)
+    try {
+      const { data: leadData, error: leadError } = await supabase
+        .from('leads')
+        .select('full_name, plot_id, assigned_to, deal_stage')
+        .eq('id', leadId)
+        .single()
+
+      if (leadError) {
+        throw leadError
+      }
+
+      setLeadName(leadData?.full_name || '')
+      setSoldTo(leadData?.full_name || '')
+      setPlotId(leadData?.plot_id || null)
+
+      let assignedUserName = ''
+      if (leadData?.assigned_to) {
+        const { data: assignedUser } = await supabase
+          .from('users')
+          .select('name')
+          .eq('id', leadData.assigned_to)
+          .single()
+        assignedUserName = assignedUser?.name || ''
+      }
+
+      if (hasInventoryFeature && leadData?.plot_id) {
+        const { data: plotRecord, error: plotError } = await supabase
+          .from('plots')
+          .select('plot_number, status, hold_by, project_id, block_id')
+          .eq('id', leadData.plot_id)
+          .single()
+
+        if (plotError) {
+          throw plotError
+        }
+
+        let projectName = 'Unknown Project'
+        if (plotRecord?.project_id) {
+          const { data: projectData } = await supabase
+            .from('projects')
+            .select('name')
+            .eq('id', plotRecord.project_id)
+            .single()
+          if (projectData?.name) {
+            projectName = projectData.name
+          }
+        }
+
+        let sectionName: string | null | undefined = null
+        if (plotRecord?.block_id) {
+          const { data: blockData } = await supabase
+            .from('blocks')
+            .select('name')
+            .eq('id', plotRecord.block_id)
+            .single()
+          sectionName = blockData?.name || null
+        }
+
+        setUnitDetails({
+          unitNumber: plotRecord?.plot_number || 'N/A',
+          projectName,
+          sectionName,
+          holdBy: plotRecord?.hold_by,
+          status: plotRecord?.status || 'available'
+        })
+
+        if (plotRecord?.hold_by) {
+          setSoldBy(plotRecord.hold_by)
+        } else if (assignedUserName) {
+          setSoldBy(assignedUserName)
+        } else {
+          setSoldBy('')
+        }
+      } else {
+        setUnitDetails(null)
+        setSoldBy(assignedUserName)
+      }
+    } catch (error) {
+      console.error('Error loading deal details:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: 'Failed to load deal details. Please try again.',
+        icon: 'error'
+      })
+    } finally {
+      setIsLoadingDetails(false)
+    }
+  }
 
   const handleSave = async () => {
+    if (hasInventoryFeature && !plotId) {
+      await Swal.fire({
+        title: 'Unit Required',
+        text: 'Please associate a unit with this deal before closing it as Won.',
+        icon: 'warning'
+      })
+      return
+    }
+
     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
       await Swal.fire({
         title: 'Invalid Amount!',
@@ -45,16 +168,35 @@ export default function DealClosedWonModal({
       return
     }
 
+    if (!soldTo.trim()) {
+      await Swal.fire({
+        title: 'Sold To Required!',
+        text: 'Please enter who the unit is sold to.',
+        icon: 'warning'
+      })
+      return
+    }
+
+    if (!soldBy.trim()) {
+      await Swal.fire({
+        title: 'Sold By Required!',
+        text: 'Please enter who sold this unit.',
+        icon: 'warning'
+      })
+      return
+    }
+
     setIsSaving(true)
     try {
       // Get current deal data to track old stage
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('deal_stage')
+        .select('deal_stage, plot_id')
         .eq('id', leadId)
         .single()
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
+      const currentPlotId = currentLead?.plot_id
 
       const { error } = await supabase
         .from('leads')
@@ -66,6 +208,66 @@ export default function DealClosedWonModal({
         .eq('id', leadId)
 
       if (error) throw error
+
+      let unitNumber = ''
+      let projectName = ''
+      let sectionName: string | null = null
+
+      if (hasInventoryFeature && currentPlotId) {
+        const { data: plotRecord, error: plotError } = await supabase
+          .from('plots')
+          .select('plot_number, status, hold_by, project_id, block_id')
+          .eq('id', currentPlotId)
+          .single()
+
+        if (plotError) {
+          throw plotError
+        }
+
+        if (plotRecord?.status === 'sold') {
+          await Swal.fire({
+            title: 'Unit Already Sold',
+            text: `Unit ${plotRecord.plot_number} is already marked as sold.`,
+            icon: 'warning'
+          })
+        }
+
+        const { error: updateUnitError } = await supabase
+          .from('plots')
+          .update({
+            status: 'sold',
+            sold_to: soldTo.trim(),
+            sold_by: soldBy.trim(),
+            hold_by: null,
+            price: Number(amount),
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', currentPlotId)
+
+        if (updateUnitError) {
+          throw updateUnitError
+        }
+
+        unitNumber = plotRecord?.plot_number || ''
+
+        if (plotRecord?.project_id) {
+          const { data: projectData } = await supabase
+            .from('projects')
+            .select('name')
+            .eq('id', plotRecord.project_id)
+            .single()
+          projectName = projectData?.name || ''
+        }
+
+        if (plotRecord?.block_id) {
+          const { data: blockData } = await supabase
+            .from('blocks')
+            .select('name')
+            .eq('id', plotRecord.block_id)
+            .single()
+          sectionName = blockData?.name || null
+        }
+      }
 
       // Get current user info for timeline event
       const savedSession = localStorage.getItem('user_session')
@@ -93,14 +295,19 @@ export default function DealClosedWonModal({
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Closed Won',
-          description: `Deal stage changed from "${oldStage}" to "Closed Won" by ${userName}. Final deal amount: ₹${Number(amount).toLocaleString('en-IN')}`,
+          description: `Deal stage changed from "${oldStage}" to "Closed Won" by ${userName}. Final deal amount: ₹${Number(amount).toLocaleString('en-IN')}.${hasInventoryFeature ? ` Unit ${unitNumber || 'N/A'} sold to ${soldTo.trim()}.` : ''}`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Closed Won',
             field: 'deal_stage',
             changed_by: userName,
             deal_amount: Number(amount),
-            deal_end_date: new Date().toISOString().split('T')[0]
+            deal_end_date: new Date().toISOString().split('T')[0],
+            unit_number: hasInventoryFeature ? unitNumber : undefined,
+            project_name: hasInventoryFeature ? projectName : undefined,
+            section_name: hasInventoryFeature ? sectionName : undefined,
+            sold_to: soldTo.trim(),
+            sold_by: soldBy.trim()
           },
           priority: 'normal',
           is_private: false
@@ -116,7 +323,16 @@ export default function DealClosedWonModal({
           try {
             await timelineService.addTimelineNote({
               event_id: eventId,
-              content: `Deal closed successfully with final amount of ₹${Number(amount).toLocaleString('en-IN')}.`,
+              content: [
+                `Deal closed successfully with final amount of ₹${Number(amount).toLocaleString('en-IN')}.`,
+                hasInventoryFeature && unitNumber ? `Unit: ${unitNumber}` : null,
+                hasInventoryFeature && projectName ? `Project: ${projectName}` : null,
+                hasInventoryFeature && sectionName ? `Section: ${sectionName}` : null,
+                `Sold To: ${soldTo.trim()}`,
+                `Sold By: ${soldBy.trim()}`
+              ]
+                .filter(Boolean)
+                .join('\n'),
               is_private: false
             })
           } catch (noteError) {
@@ -135,7 +351,7 @@ export default function DealClosedWonModal({
       // Use setTimeout to ensure modal is fully closed and removed from DOM before showing SweetAlert
       setTimeout(async () => {
         await Swal.fire({
-          title: '<div style="font-size: 2.5rem; margin-bottom: 1rem;">🎉</div><div style="font-size: 2rem; font-weight: bold; color: #10b981; margin-bottom: 0.5rem;">Congratulations!</div>',
+          title: 'Congratulations!',
           html: `
             <div style="text-align: center; padding: 1rem 0;">
               <p style="font-size: 1.25rem; color: #059669; font-weight: 600; margin-bottom: 0.5rem;">
@@ -248,6 +464,55 @@ export default function DealClosedWonModal({
 
   if (!isOpen) return null
 
+  const renderUnitDetails = () => {
+    if (!hasInventoryFeature) {
+      return (
+        <p className="text-sm text-neutral-500">
+          Inventory module is disabled for this organization. Unit details are not required to close the deal.
+        </p>
+      )
+    }
+
+    if (isLoadingDetails) {
+      return (
+        <div className="flex items-center justify-center py-4 text-neutral-500">
+          <i className="fas fa-spinner fa-spin mr-2" />
+          Loading unit details...
+        </div>
+      )
+    }
+
+    if (!plotId || !unitDetails) {
+      return (
+        <div className="text-sm text-warning flex items-start gap-2">
+          <i className="fas fa-info-circle text-warning mt-0.5" />
+          <span>No unit is associated with this deal. Please select a unit during Negotiation before closing the deal.</span>
+        </div>
+      )
+    }
+
+    return (
+      <div className="space-y-2 text-sm text-neutral-700">
+        <p>
+          <span className="font-medium text-neutral-900">Project:</span> {unitDetails.projectName}
+        </p>
+        <p>
+          <span className="font-medium text-neutral-900">Unit:</span> {unitDetails.unitNumber}
+        </p>
+        {unitDetails.sectionName && (
+          <p>
+            <span className="font-medium text-neutral-900">Section:</span> {unitDetails.sectionName}
+          </p>
+        )}
+        {unitDetails.holdBy && (
+          <p>
+            <span className="font-medium text-neutral-900">Previously Held By:</span> {unitDetails.holdBy}
+          </p>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       {/* Backdrop */}
@@ -262,7 +527,7 @@ export default function DealClosedWonModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4">
+      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <h2 className="text-2xl font-semibold text-neutral-800">Verify Details</h2>
@@ -275,12 +540,52 @@ export default function DealClosedWonModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-6">
+        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+          <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+            <h3 className="text-lg font-semibold text-neutral-900 mb-3 flex items-center gap-2">
+              <i className="fas fa-building text-primary" />
+              Unit Details
+            </h3>
+            {renderUnitDetails()}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Sold To */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">Sold To *</label>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={soldTo}
+                  onChange={(e) => setSoldTo(e.target.value)}
+                  placeholder="Enter buyer name"
+                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                />
+              </div>
+              <p className="mt-1 text-xs text-neutral-500">Defaults to lead name but can be changed.</p>
+            </div>
+
+            {/* Sold By */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">Sold By *</label>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={soldBy}
+                  onChange={(e) => setSoldBy(e.target.value)}
+                  placeholder="Enter agent/salesperson name"
+                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                />
+              </div>
+              <p className="mt-1 text-xs text-neutral-500">
+                Defaults to the team member who placed the unit on hold. Update if the closing agent changed.
+              </p>
+            </div>
+          </div>
+
           {/* Amount Field */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Amount *
-            </label>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Final Amount *</label>
             <div className="relative">
               <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
                 <i className="fas fa-indian-rupee-sign text-neutral-500"></i>
@@ -328,7 +633,7 @@ export default function DealClosedWonModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={isSaving || !amount}
+            disabled={isSaving || !amount || !plotId || !soldTo.trim() || !soldBy.trim()}
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isSaving ? (
