@@ -3,6 +3,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { NumberInput } from './NumberInput'
+import { useFeatures } from './layout/FeatureProvider'
 
 interface DealClosedLostModalProps {
   isOpen: boolean
@@ -30,6 +31,8 @@ export default function DealClosedLostModal({
   onSuccess,
   leadId
 }: DealClosedLostModalProps) {
+  const { hasFeature } = useFeatures()
+  const hasInventoryFeature = hasFeature('inventory_management')
   const [budget, setBudget] = useState('')
   const [lossReason, setLossReason] = useState('')
   const [customReason, setCustomReason] = useState('')
@@ -95,11 +98,12 @@ export default function DealClosedLostModal({
       // Get current deal data to track old stage
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('deal_stage')
+        .select('deal_stage, plot_id')
         .eq('id', leadId)
         .single()
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
+      const plotId = currentLead?.plot_id
 
       // Determine the final reason text
       const finalReason = lossReason === 'Other' ? customReason.trim() : lossReason
@@ -111,11 +115,39 @@ export default function DealClosedLostModal({
           deal_stage: 'Closed Lost',
           deal_value: Number(budget),
           deal_end_date: new Date().toISOString().split('T')[0],
-          deal_loss_reason: finalReason
+          deal_loss_reason: finalReason,
+          plot_id: hasInventoryFeature ? null : undefined
         })
         .eq('id', leadId)
 
       if (error) throw error
+
+      let releasedUnitNumber: string | null = null
+      if (hasInventoryFeature && plotId) {
+        const { data: plotRecord } = await supabase
+          .from('plots')
+          .select('plot_number')
+          .eq('id', plotId)
+          .single()
+
+        const { error: plotResetError } = await supabase
+          .from('plots')
+          .update({
+            status: 'available',
+            sold_to: null,
+            sold_by: null,
+            hold_by: null,
+            price: null,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', plotId)
+
+        if (plotResetError) {
+          throw plotResetError
+        }
+
+        releasedUnitNumber = plotRecord?.plot_number || null
+      }
 
       // Get current user info for timeline event
       const savedSession = localStorage.getItem('user_session')
@@ -143,7 +175,7 @@ export default function DealClosedLostModal({
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Closed Lost',
-          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}`,
+          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}${releasedUnitNumber ? `. Unit ${releasedUnitNumber} released back to availability.` : ''}`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Closed Lost',
@@ -151,7 +183,8 @@ export default function DealClosedLostModal({
             changed_by: userName,
             budget: Number(budget),
             loss_reason: finalReason,
-            deal_end_date: new Date().toISOString().split('T')[0]
+            deal_end_date: new Date().toISOString().split('T')[0],
+            released_unit: releasedUnitNumber || undefined
           },
           priority: 'normal',
           is_private: false
@@ -167,6 +200,9 @@ export default function DealClosedLostModal({
           try {
             let noteContent = `Deal closed as lost. Budget: ₹${Number(budget).toLocaleString('en-IN')}.`
             noteContent += `\n\nReason for loss: ${finalReason}`
+            if (releasedUnitNumber) {
+              noteContent += `\nUnit ${releasedUnitNumber} has been released and marked as available.`
+            }
             await timelineService.addTimelineNote({
               event_id: eventId,
               content: noteContent,

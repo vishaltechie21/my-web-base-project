@@ -13,6 +13,7 @@ export default function LeadProfileDealStages({
     onShowClosedWonModal,
     onShowClosedLostModal,
     onShowSiteVisitModal,
+    onShowNegotiationModal,
     onStageChange
 }: LeadProfileDealStagesProps) {
     if (!lead.is_deal) {
@@ -111,6 +112,12 @@ export default function LeadProfileDealStages({
             onShowClosedLostModal(true)
         } else if (stage === 'Site Visit') {
             onShowSiteVisitModal(true)
+        } else if (stage === 'Negotiation') {
+            if (onShowNegotiationModal) {
+                onShowNegotiationModal(true)
+            } else {
+                onStageChange(stage)
+            }
         } else {
             onStageChange(stage)
         }
@@ -124,13 +131,11 @@ export default function LeadProfileDealStages({
                         <div className="flex items-center">
                             <span className="text-sm font-medium text-neutral-600 mr-2">START</span>
                             <span className="text-sm font-semibold text-neutral-900">
-                                {(() => {
-                                    const date = new Date(lead.deal_start_date);
-                                    const day = String(date.getDate()).padStart(2, '0');
-                                    const month = String(date.getMonth() + 1).padStart(2, '0');
-                                    const year = date.getFullYear();
-                                    return `${day}/${month}/${year}`;
-                                })()}
+                                {new Date(lead.deal_start_date).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric'
+                                })}
                             </span>
                         </div>
                     )}
@@ -138,13 +143,11 @@ export default function LeadProfileDealStages({
                         <div className="flex items-center">
                             <span className="text-sm font-medium text-neutral-600 mr-2">END</span>
                             <span className="text-sm font-semibold text-neutral-900">
-                                {(() => {
-                                    const date = new Date(lead.deal_end_date);
-                                    const day = String(date.getDate()).padStart(2, '0');
-                                    const month = String(date.getMonth() + 1).padStart(2, '0');
-                                    const year = date.getFullYear();
-                                    return `${day}/${month}/${year}`;
-                                })()}
+                                {new Date(lead.deal_end_date).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric'
+                                })}
                             </span>
                         </div>
                     )}
@@ -194,6 +197,7 @@ type LeadProfileDealStagesProps = {
     onShowClosedWonModal: Dispatch<SetStateAction<boolean>>
     onShowClosedLostModal: Dispatch<SetStateAction<boolean>>
     onShowSiteVisitModal: Dispatch<SetStateAction<boolean>>
+    onShowNegotiationModal?: Dispatch<SetStateAction<boolean>>
     onStageChange: (stage: string) => void | Promise<void>
 }
 

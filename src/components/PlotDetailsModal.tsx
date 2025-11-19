@@ -89,8 +89,19 @@ export default function PlotDetailsModal({
   const validateForm = (): boolean => {
     const newErrors: Partial<Record<string, string>> = {}
 
-    if (!formData.plot_number.trim()) {
-      newErrors.plot_number = 'Plot number is required'
+    const unitNumber = formData.plot_number.trim()
+
+    if (!unitNumber) {
+      newErrors.plot_number = 'Unit number is required'
+    } else {
+      const invalidPattern = /[^a-zA-Z0-9\s\-]/ // allow alphanumeric, spaces, hyphen
+      if (invalidPattern.test(unitNumber)) {
+        newErrors.plot_number = 'Unit number can only contain letters, numbers, spaces, and hyphen (-)'
+      }
+
+      if (/[\s\-]{2,}/.test(unitNumber)) {
+        newErrors.plot_number = 'Unit number cannot contain repeated separators'
+      }
     }
 
     if (formData.status === 'sold') {
@@ -117,7 +128,7 @@ export default function PlotDetailsModal({
     if (submitting) {
       void Swal.fire({
         title: 'Please wait',
-        text: 'We are still saving the plot. This will only take a moment.',
+        text: 'We are still saving the unit. This will only take a moment.',
         icon: 'info',
         confirmButtonText: 'OK'
       })
@@ -231,7 +242,7 @@ export default function PlotDetailsModal({
         await ProjectService.updatePlot(plot.id, updateData, profile)
         void Swal.fire({
           title: 'Success!',
-          text: 'Plot details updated successfully.',
+        text: 'Unit details updated successfully.',
           icon: 'success',
           confirmButtonText: 'OK'
         })
@@ -252,7 +263,7 @@ export default function PlotDetailsModal({
         await ProjectService.createPlot(projectId, createData, profile)
         void Swal.fire({
           title: 'Success!',
-          text: 'Plot created successfully.',
+        text: 'Unit created successfully.',
           icon: 'success',
           confirmButtonText: 'OK'
         })
@@ -277,7 +288,7 @@ export default function PlotDetailsModal({
     if (!plot || !profile) return
 
     const result = await Swal.fire({
-      title: 'Delete Plot?',
+      title: 'Delete Unit?',
       text: `Are you sure you want to delete plot "${plot.plot_number}"? This action cannot be undone.`,
       icon: 'warning',
       showCancelButton: true,
@@ -296,7 +307,7 @@ export default function PlotDetailsModal({
       await ProjectService.deletePlot(plot.id, profile)
       void Swal.fire({
         title: 'Success!',
-        text: 'Plot deleted successfully.',
+        text: 'Unit deleted successfully.',
         icon: 'success',
         confirmButtonText: 'OK'
       })
@@ -339,7 +350,7 @@ export default function PlotDetailsModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">
-                {plot ? 'Edit Plot' : 'Add Plot'}
+                {plot ? 'Edit Unit' : 'Add Unit'}
               </h2>
               <p className="text-success-light text-sm mt-1">
                 Grid Position: Row {gridRow + 1}, Col {gridCol + 1}
@@ -358,10 +369,10 @@ export default function PlotDetailsModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
           <div className="p-6 space-y-4 overflow-y-auto">
-            {/* Plot Number */}
+            {/* Unit Number */}
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Plot Number <span className="text-error">*</span>
+                Unit Number <span className="text-error">*</span>
               </label>
               <input
                 type="text"
@@ -372,7 +383,7 @@ export default function PlotDetailsModal({
                     ? 'border-error focus:ring-error'
                     : 'border-neutral-300 focus:ring-success'
                 }`}
-                placeholder="e.g., Plot No. 1, A-101"
+                placeholder="e.g., Unit No. 1, A-101"
                 required
                 disabled={submitting}
               />
@@ -381,10 +392,10 @@ export default function PlotDetailsModal({
               )}
             </div>
 
-            {/* Plot Status */}
+            {/* Unit Status */}
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Plot Status <span className="text-error">*</span>
+                Unit Status <span className="text-error">*</span>
               </label>
               <select
                 value={formData.status}
@@ -458,10 +469,10 @@ export default function PlotDetailsModal({
               </div>
             )}
 
-            {/* Plot Size */}
+            {/* Unit Size */}
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Plot Size
+                Unit Size
               </label>
               <input
                 type="text"
@@ -547,7 +558,7 @@ export default function PlotDetailsModal({
                 ) : (
                   <>
                     <i className="fas fa-save mr-2"></i>
-                    {plot ? 'Update Plot' : 'Create Plot'}
+                {plot ? 'Update Unit' : 'Create Unit'}
                   </>
                 )}
               </button>
@@ -561,3 +572,4 @@ export default function PlotDetailsModal({
   // Render modal using portal to document body
   return createPortal(modalContent, document.body)
 }
+
