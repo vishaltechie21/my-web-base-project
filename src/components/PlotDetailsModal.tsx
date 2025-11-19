@@ -24,6 +24,9 @@ const PLOT_STATUSES: Array<{ value: PlotStatus; label: string }> = [
   { value: 'sold', label: 'Sold' }
 ]
 
+const UNIT_SIZE_UNITS = ['sq ft', 'sq yd', 'sq m', 'gaj'] as const
+type UnitSizeUnit = (typeof UNIT_SIZE_UNITS)[number]
+
 export default function PlotDetailsModal({
   isOpen,
   onClose,
@@ -40,16 +43,16 @@ export default function PlotDetailsModal({
     status: PlotStatus
     sold_to: string
     sold_by: string
-    plot_size: string
     price: string
   }>({
     plot_number: '',
     status: 'available',
     sold_to: '',
     sold_by: '',
-    plot_size: '',
     price: ''
   })
+  const [plotSizeValue, setPlotSizeValue] = useState('')
+  const [plotSizeUnit, setPlotSizeUnit] = useState<UnitSizeUnit>('sq ft')
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
   const [submitting, setSubmitting] = useState(false)
 
@@ -61,9 +64,20 @@ export default function PlotDetailsModal({
         status: plot.status,
         sold_to: plot.sold_to || '',
         sold_by: plot.sold_by || '',
-        plot_size: plot.plot_size || '',
         price: plot.price ? String(plot.price) : ''
       })
+      if (plot.plot_size) {
+        const sizeMatch = plot.plot_size.match(/^([\d.]+)/)
+        const numericPart = sizeMatch ? sizeMatch[1] : ''
+        const unitPart = plot.plot_size.replace(numericPart, '').trim()
+        setPlotSizeValue(numericPart)
+        setPlotSizeUnit(
+          UNIT_SIZE_UNITS.includes(unitPart as UnitSizeUnit) ? (unitPart as UnitSizeUnit) : 'sq ft'
+        )
+      } else {
+        setPlotSizeValue('')
+        setPlotSizeUnit('sq ft')
+      }
     } else {
       // Reset form for new plot
       setFormData({
@@ -71,9 +85,10 @@ export default function PlotDetailsModal({
         status: 'available',
         sold_to: '',
         sold_by: '',
-        plot_size: '',
         price: ''
       })
+      setPlotSizeValue('')
+      setPlotSizeUnit('sq ft')
     }
     setErrors({})
   }, [plot, isOpen])
@@ -136,18 +151,22 @@ export default function PlotDetailsModal({
     }
 
     // Check if form has changes
+    const currentPlotSize = plotSizeValue.trim()
+      ? `${plotSizeValue.trim()} ${plotSizeUnit}`
+      : ''
+
     const hasChanges = plot
       ? formData.plot_number !== (plot.plot_number || '') ||
         formData.status !== plot.status ||
         formData.sold_to !== (plot.sold_to || '') ||
         formData.sold_by !== (plot.sold_by || '') ||
-        formData.plot_size !== (plot.plot_size || '') ||
+        currentPlotSize !== (plot.plot_size || '') ||
         formData.price !== (plot.price ? String(plot.price) : '')
       : formData.plot_number.trim() !== '' ||
         formData.status !== 'available' ||
         formData.sold_to.trim() !== '' ||
         formData.sold_by.trim() !== '' ||
-        formData.plot_size.trim() !== '' ||
+        plotSizeValue.trim() !== '' ||
         formData.price.trim() !== ''
 
     if (!hasChanges) {
@@ -189,7 +208,7 @@ export default function PlotDetailsModal({
       }
       // If cancelled, do nothing - stay in modal
     })
-  }, [submitting, plot, formData, onClose])
+  }, [submitting, plot, formData, onClose, plotSizeValue, plotSizeUnit])
 
   // Handle escape key
   useEffect(() => {
@@ -227,6 +246,9 @@ export default function PlotDetailsModal({
 
     try {
       const priceValue = formData.price.trim() ? Number(formData.price) : undefined
+      const plotSizeString = plotSizeValue.trim()
+        ? `${plotSizeValue.trim()} ${plotSizeUnit}`
+        : undefined
 
       if (plot) {
         // Update existing plot
@@ -235,7 +257,7 @@ export default function PlotDetailsModal({
           status: formData.status,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
-          plot_size: formData.plot_size.trim() || undefined,
+          plot_size: plotSizeString,
           price: priceValue || undefined
         }
 
@@ -256,7 +278,7 @@ export default function PlotDetailsModal({
           block_id: blockId || undefined,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
-          plot_size: formData.plot_size.trim() || undefined,
+          plot_size: plotSizeString,
           price: priceValue
         }
 
@@ -474,14 +496,35 @@ export default function PlotDetailsModal({
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Unit Size
               </label>
-              <input
-                type="text"
-                value={formData.plot_size}
-                onChange={(e) => updateField('plot_size', e.target.value)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-                placeholder="e.g., 1200 sq ft, 100 sq m"
-                disabled={submitting}
-              />
+              <div className="flex items-center gap-3">
+                <NumberInput
+                  value={plotSizeValue}
+                  onChange={(e) => {
+                    const sanitized = e.target.value.replace(/[^0-9.]/g, '')
+                    setPlotSizeValue(sanitized)
+                  }}
+                  className="flex-1 px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                  placeholder="e.g., 1200"
+                  min="0"
+                  step="0.01"
+                  disabled={submitting}
+                />
+                <select
+                  value={plotSizeUnit}
+                  onChange={(e) => setPlotSizeUnit(e.target.value as UnitSizeUnit)}
+                  className="px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success bg-white text-sm font-medium"
+                  disabled={submitting}
+                >
+                  {UNIT_SIZE_UNITS.map(unit => (
+                    <option key={unit} value={unit}>
+                      {unit.toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-xs text-neutral-500 mt-1">
+                Enter numeric value and select measurement unit.
+              </p>
             </div>
 
             {/* Price */}
