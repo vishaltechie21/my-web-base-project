@@ -610,8 +610,7 @@ export default function MetaWebhookConfig() {
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-neutral-600">Page Token *</label>
-                <input
-                  type="password"
+                <PasswordInput
                   placeholder="Enter Facebook Page Access Token"
                   value={formData.page_token}
                   onChange={(e) => setFormData(prev => ({ ...prev, page_token: e.target.value }))}
