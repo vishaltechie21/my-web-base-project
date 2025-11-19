@@ -761,12 +761,16 @@ export class ProjectService {
       }
 
       // Check if plot number already exists in this project
-      const { data: existingPlotNumber } = await supabase
+      const { data: existingPlotNumber, error: existingNumberError } = await supabase
         .from('plots')
         .select('id')
         .eq('project_id', projectId)
-        .eq('plot_number', data.plot_number)
-        .single()
+        .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
+        .maybeSingle()
+
+      if (existingNumberError && existingNumberError.code !== 'PGRST116') {
+        throw existingNumberError
+      }
 
       if (existingPlotNumber) {
         throw new Error(`Plot number "${data.plot_number}" already exists in this project`)
@@ -854,13 +858,17 @@ export class ProjectService {
 
       // If updating plot_number, check for uniqueness
       if (data.plot_number) {
-        const { data: existingPlotNumber } = await supabase
+        const { data: existingPlotNumber, error: existingNumberError } = await supabase
           .from('plots')
           .select('id')
           .eq('project_id', plot.project_id)
-          .eq('plot_number', data.plot_number)
+          .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
           .neq('id', plotId)
-          .single()
+          .maybeSingle()
+
+        if (existingNumberError && existingNumberError.code !== 'PGRST116') {
+            throw existingNumberError
+        }
 
         if (existingPlotNumber) {
           throw new Error(`Plot number "${data.plot_number}" already exists in this project`)

@@ -1,0 +1,603 @@
+import { useEffect, useMemo, useState } from 'react'
+import Swal from 'sweetalert2'
+import { supabase } from '../../supabase/lib/supabase'
+import { useProfile } from '../hooks/useProfile'
+import { ProjectService } from '../services/projectService'
+import { timelineService } from '../services/timelineService'
+import { UnitSelectionList } from './UnitSelectionList'
+import type { Project, ProjectWithPlots, Plot } from '../types/project'
+import type { CrmUserProfile } from '../types/user'
+
+interface DealNegotiationPlotModalProps {
+  isOpen: boolean
+  onClose: () => void
+  onSuccess: () => void
+  leadId: string
+  leadName?: string | null
+  assignedUserName?: string | null
+  currentPlotId?: string | null
+}
+
+type HoldStatus = 'hold' | 'strong_hold'
+
+const HOLD_STATUS_OPTIONS: Array<{ value: HoldStatus; label: string; description: string }> = [
+  {
+    value: 'hold',
+    label: 'Hold',
+    description: 'Temporarily reserve this unit while negotiations are in progress.'
+  },
+  {
+    value: 'strong_hold',
+    label: 'Strong Hold',
+    description: 'High-priority reservation that blocks other agents from selecting this unit.'
+  }
+]
+
+const getOrganizationId = (profile: CrmUserProfile | null): string | null => {
+  if (!profile) return null
+  if (profile.role === 'organization') return profile.id
+  return profile.organization_id
+}
+
+export default function DealNegotiationPlotModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  leadId,
+  leadName,
+  assignedUserName,
+  currentPlotId
+}: DealNegotiationPlotModalProps) {
+  const { data: profile } = useProfile()
+  const [projects, setProjects] = useState<Project[]>([])
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [projectDetails, setProjectDetails] = useState<ProjectWithPlots | null>(null)
+  const [selectedSectionId, setSelectedSectionId] = useState<string>('')
+  const [selectedUnitId, setSelectedUnitId] = useState<string>('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [holdStatus, setHoldStatus] = useState<HoldStatus>('hold')
+  const [holdByName, setHoldByName] = useState(assignedUserName || '')
+  const [loadingProjects, setLoadingProjects] = useState(false)
+  const [loadingUnits, setLoadingUnits] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  // Reset modal state when closed
+  useEffect(() => {
+    if (!isOpen) {
+      setSelectedProjectId('')
+      setProjectDetails(null)
+      setSelectedSectionId('')
+      setSelectedUnitId('')
+      setSearchTerm('')
+      setHoldStatus('hold')
+      setHoldByName(assignedUserName || '')
+      setLoadingProjects(false)
+      setLoadingUnits(false)
+      setSaving(false)
+    }
+  }, [isOpen, assignedUserName])
+
+  // Load projects when modal opens
+  useEffect(() => {
+    const loadProjects = async () => {
+      if (!isOpen || !profile) return
+
+      setLoadingProjects(true)
+      try {
+        const fetchedProjects = await ProjectService.getProjects(profile)
+        setProjects(fetchedProjects)
+
+        if (fetchedProjects.length === 1) {
+          setSelectedProjectId(fetchedProjects[0].id)
+        }
+      } catch (error) {
+        console.error('Error loading projects:', error)
+        await Swal.fire({
+          title: 'Error',
+          text: error instanceof Error ? error.message : 'Failed to load projects',
+          icon: 'error'
+        })
+      } finally {
+        setLoadingProjects(false)
+      }
+    }
+
+    void loadProjects()
+  }, [isOpen, profile])
+
+  // Load project details when a project is selected
+  useEffect(() => {
+    const loadProjectDetails = async () => {
+      if (!selectedProjectId || !profile) {
+        setProjectDetails(null)
+        setSelectedSectionId('')
+        setSelectedUnitId('')
+        return
+      }
+
+      setLoadingUnits(true)
+      try {
+        const details = await ProjectService.getProject(selectedProjectId, profile)
+        setProjectDetails(details)
+
+        if (details.blocks?.length > 0) {
+          setSelectedSectionId(details.blocks[0].id)
+        } else {
+          setSelectedSectionId('')
+        }
+
+        if (currentPlotId) {
+          const existingUnit = details.plots.find(plot => plot.id === currentPlotId)
+          if (existingUnit) {
+            setSelectedUnitId(existingUnit.id)
+            if (existingUnit.block_id) {
+              setSelectedSectionId(existingUnit.block_id)
+            }
+            if (existingUnit.status === 'strong_hold') {
+              setHoldStatus('strong_hold')
+            }
+            if (existingUnit.hold_by) {
+              setHoldByName(existingUnit.hold_by)
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Error loading project details:', error)
+        await Swal.fire({
+          title: 'Error',
+          text: error instanceof Error ? error.message : 'Failed to load units for the selected project',
+          icon: 'error'
+        })
+      } finally {
+        setLoadingUnits(false)
+      }
+    }
+
+    void loadProjectDetails()
+  }, [selectedProjectId, profile, currentPlotId])
+
+  const sectionOptions = useMemo(() => {
+    if (!projectDetails?.blocks?.length) {
+      return []
+    }
+    return projectDetails.blocks
+  }, [projectDetails])
+
+  const filteredUnits = useMemo(() => {
+    if (!projectDetails) return []
+
+    return projectDetails.plots.filter(plot => {
+      const matchesSection = selectedSectionId ? plot.block_id === selectedSectionId : true
+      const matchesSearch = searchTerm
+        ? plot.plot_number.toLowerCase().includes(searchTerm.toLowerCase())
+        : true
+      return matchesSection && matchesSearch
+    })
+  }, [projectDetails, selectedSectionId, searchTerm])
+
+  const selectedUnit = useMemo(
+    () => filteredUnits.find(plot => plot.id === selectedUnitId) || null,
+    [filteredUnits, selectedUnitId]
+  )
+
+  const organizationId = getOrganizationId(profile)
+
+  const handleUnitSelection = (unitId: string) => {
+    setSelectedUnitId(unitId)
+  }
+
+  const validateSelection = async () => {
+    if (!selectedProjectId) {
+      await Swal.fire({
+        title: 'Project Required',
+        text: 'Please select a project before continuing.',
+        icon: 'warning'
+      })
+      return false
+    }
+
+    if (!selectedUnitId) {
+      await Swal.fire({
+        title: 'Unit Required',
+        text: 'Please select a unit to continue.',
+        icon: 'warning'
+      })
+      return false
+    }
+
+    if (!holdByName.trim()) {
+      await Swal.fire({
+        title: 'Hold By Required',
+        text: 'Please specify who is holding this unit.',
+        icon: 'warning'
+      })
+      return false
+    }
+
+    return true
+  }
+
+  const handleSave = async () => {
+    const isValid = await validateSelection()
+    if (!isValid || !selectedUnit) {
+      return
+    }
+
+    setSaving(true)
+    try {
+      // Fetch latest unit data to avoid race conditions
+      const { data: unitData, error: unitFetchError } = await supabase
+        .from('plots')
+        .select('status, hold_by, plot_number, project_id, block_id')
+        .eq('id', selectedUnit.id)
+        .single()
+
+      if (unitFetchError) {
+        throw unitFetchError
+      }
+
+      if (!unitData) {
+        throw new Error('Selected unit not found.')
+      }
+
+      if (unitData.status === 'sold') {
+        await Swal.fire({
+          title: 'Unit Already Sold',
+          text: `Unit ${selectedUnit.plot_number} has already been sold. Please select a different unit.`,
+          icon: 'error'
+        })
+        return
+      }
+
+      if (
+        (unitData.status === 'hold' || unitData.status === 'strong_hold') &&
+        unitData.hold_by &&
+        unitData.hold_by.trim() !== holdByName.trim()
+      ) {
+        await Swal.fire({
+          title: 'Unit Already Held',
+          html: `Unit <strong>${selectedUnit.plot_number}</strong> is already held by <strong>${unitData.hold_by}</strong>. Please select a different unit or coordinate with the current holder.`,
+          icon: 'warning'
+        })
+        return
+      }
+
+      // Update unit status and hold_by
+      const { error: unitUpdateError } = await supabase
+        .from('plots')
+        .update({
+          status: holdStatus,
+          hold_by: holdByName.trim(),
+          sold_to: null,
+          sold_by: null,
+          price: null,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', selectedUnit.id)
+
+      if (unitUpdateError) {
+        throw unitUpdateError
+      }
+
+      // Fetch current lead data
+      const { data: currentLead, error: leadFetchError } = await supabase
+        .from('leads')
+        .select('deal_stage, plot_id')
+        .eq('id', leadId)
+        .single()
+
+      if (leadFetchError) {
+        throw leadFetchError
+      }
+
+      const oldStage = currentLead?.deal_stage || 'Not Set'
+
+      // Update lead with new stage and plot reference
+      const { error: leadUpdateError } = await supabase
+        .from('leads')
+        .update({
+          deal_stage: 'Negotiation',
+          plot_id: selectedUnit.id
+        })
+        .eq('id', leadId)
+
+      if (leadUpdateError) {
+        throw leadUpdateError
+      }
+
+      // Resolve current user name for timeline metadata
+      let userName = 'Unknown User'
+      const savedSession = localStorage.getItem('user_session')
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession) as { user_id?: string }
+          if (parsed?.user_id) {
+            const { data: userProfile } = await supabase
+              .from('users')
+              .select('name')
+              .eq('id', parsed.user_id)
+              .single()
+            if (userProfile?.name) {
+              userName = userProfile.name
+            }
+          }
+        } catch (error) {
+          console.error('Error parsing user session:', error)
+        }
+      }
+
+      // Create timeline event
+      try {
+        const eventId = await timelineService.createTimelineEvent({
+          lead_id: leadId,
+          event_type: 'status_change',
+          event_subtype: 'status_updated',
+          title: 'Deal Moved to Negotiation',
+          description: `Deal stage changed from "${oldStage}" to "Negotiation" by ${userName}. Unit ${selectedUnit.plot_number} is now on ${holdStatus === 'hold' ? 'Hold' : 'Strong Hold'} by ${holdByName.trim()}.`,
+          metadata: {
+            old_stage: oldStage,
+            new_stage: 'Negotiation',
+            field: 'deal_stage',
+            changed_by: userName,
+            unit_number: selectedUnit.plot_number,
+            project_id: selectedUnit.project_id,
+            section_id: selectedUnit.block_id,
+            hold_status: holdStatus,
+            hold_by: holdByName.trim(),
+            organization_id: organizationId
+          },
+          priority: 'normal',
+          is_private: false
+        })
+
+        window.dispatchEvent(
+          new CustomEvent('timelineEventCreated', {
+            detail: { leadId, eventId }
+          })
+        )
+
+        if (eventId) {
+          try {
+            await timelineService.addTimelineNote({
+              event_id: eventId,
+              content: [
+                `Unit reserved for negotiation:`,
+                `• Unit: ${selectedUnit.plot_number}`,
+                holdStatus === 'hold' ? '• Hold Type: Hold' : '• Hold Type: Strong Hold',
+                `• Hold By: ${holdByName.trim()}`
+              ]
+                .filter(Boolean)
+                .join('\n'),
+              is_private: false
+            })
+          } catch (noteError) {
+            console.error('Error adding timeline note:', noteError)
+          }
+        }
+      } catch (timelineError) {
+        console.error('Error creating negotiation timeline event:', timelineError)
+      }
+
+      onClose()
+      onSuccess()
+
+      setTimeout(() => {
+        void Swal.fire({
+          title: 'Success!',
+          text: 'Deal moved to Negotiation and unit reserved successfully.',
+          icon: 'success',
+          timer: 2500,
+          showConfirmButton: false,
+          didOpen: () => {
+            const container = document.querySelector('.swal2-container') as HTMLElement | null
+            if (container) {
+              container.style.zIndex = '10001'
+            }
+          }
+        })
+      }, 150)
+    } catch (error) {
+      console.error('Error updating negotiation data:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to move deal to Negotiation. Please try again.',
+        icon: 'error'
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!isOpen) {
+    return null
+  }
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      <div
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-5xl mx-4 border border-neutral-200 max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
+          <div>
+            <h2 className="text-2xl font-semibold text-neutral-900">Move Deal to Negotiation</h2>
+            <p className="text-neutral-500 text-sm mt-1">
+              Reserve a unit for {leadName || 'this lead'} and mark the deal as Negotiation.
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded"
+          >
+            <i className="fas fa-times text-xl" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-6 overflow-y-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-1 space-y-6">
+              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+                <label className="block text-sm font-medium text-neutral-700 mb-2">Project *</label>
+                {loadingProjects ? (
+                  <div className="flex items-center justify-center py-6 text-neutral-500">
+                    <i className="fas fa-spinner fa-spin mr-2" />
+                    Loading projects...
+                  </div>
+                ) : (
+                  <select
+                    value={selectedProjectId}
+                    onChange={(event) => setSelectedProjectId(event.target.value)}
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                  >
+                    <option value="">Select Project</option>
+                    {projects.map(project => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {sectionOptions.length > 0 && (
+                <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">Section</label>
+                  <select
+                    value={selectedSectionId}
+                    onChange={(event) => setSelectedSectionId(event.target.value)}
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                  >
+                    {sectionOptions.map(section => (
+                      <option key={section.id} value={section.id}>
+                        {section.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-neutral-500 mt-2">Sections represent blocks/towers/wings.</p>
+                </div>
+              )}
+
+              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+                <label className="block text-sm font-medium text-neutral-700 mb-2">Search Units</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    placeholder="Search by unit number"
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                  />
+                  <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-2 space-y-6">
+              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-neutral-900 flex items-center gap-2">
+                    <i className="fas fa-layer-group text-primary" />
+                    Available Units
+                  </h3>
+                  <span className="text-sm text-neutral-500">
+                    {filteredUnits.length} unit{filteredUnits.length !== 1 ? 's' : ''} found
+                  </span>
+                </div>
+
+                {loadingUnits ? (
+                  <div className="flex items-center justify-center py-10 text-neutral-500">
+                    <i className="fas fa-spinner fa-spin mr-2" />
+                    Loading units...
+                  </div>
+                ) : (
+                  <UnitSelectionList
+                    units={filteredUnits}
+                    selectedUnitId={selectedUnitId}
+                    onSelect={handleUnitSelection}
+                    holdByName={holdByName}
+                    className="max-h-[360px] overflow-y-auto pr-1"
+                  />
+                )}
+              </div>
+
+              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-3">Hold Type *</label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {HOLD_STATUS_OPTIONS.map(option => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setHoldStatus(option.value)}
+                        className={`border rounded-lg p-3 text-left transition ${
+                          holdStatus === option.value
+                            ? 'border-primary bg-primary/5'
+                            : 'border-neutral-200 hover:border-primary'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-semibold text-neutral-900">{option.label}</span>
+                          {holdStatus === option.value && <i className="fas fa-check text-primary" />}
+                        </div>
+                        <p className="text-sm text-neutral-500">{option.description}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">Hold By *</label>
+                  <input
+                    type="text"
+                    value={holdByName}
+                    onChange={(event) => setHoldByName(event.target.value)}
+                    placeholder="Agent or team member name"
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                  />
+                  <p className="text-xs text-neutral-500 mt-2">
+                    Default is the assigned agent. Update if another team member is managing this deal.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
+          <button
+            onClick={onClose}
+            disabled={saving}
+            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving || !selectedProjectId || !selectedUnitId || !holdByName.trim()}
+            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+          >
+            {saving ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-handshake mr-2" />
+                Move to Negotiation
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+

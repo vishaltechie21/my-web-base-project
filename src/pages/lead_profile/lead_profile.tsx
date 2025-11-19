@@ -5,6 +5,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
+import { useFeatures } from '../../components/layout/FeatureProvider'
 import TimelineView from '../../components/TimelineView'
 import { createLeadUpdateTimelineEvent, createAutoTimelineEvent } from '../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
@@ -114,6 +115,7 @@ export default function LeadProfile() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
     const { data: profile } = useProfile()
+    const { hasFeature } = useFeatures()
     const [lead, setLead] = useState<LeadRow | null>(null)
     const [assignedUser, setAssignedUser] = useState<Database['public']['Tables']['users']['Row'] | null>(null)
     const [loading, setLoading] = useState(true)
@@ -142,6 +144,8 @@ export default function LeadProfile() {
     const isInlineFieldEditing = editingFields.size > 0
     const isGlobalEditing = isEditing
     const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing || isTimelineNoteEditing
+
+    const hasInventoryFeature = hasFeature('inventory_management')
 
     const showEditingInProgressWarning = () => {
         const message = isTimelineNoteEditing
@@ -235,6 +239,7 @@ export default function LeadProfile() {
     const [showClosedWonModal, setShowClosedWonModal] = useState(false)
     const [showClosedLostModal, setShowClosedLostModal] = useState(false)
     const [showSiteVisitModal, setShowSiteVisitModal] = useState(false)
+    const [showNegotiationModal, setShowNegotiationModal] = useState(false)
 
     // Deal reassignment state
     const [showReassignModal, setShowReassignModal] = useState(false)
@@ -1305,6 +1310,11 @@ export default function LeadProfile() {
         }
         if (!lead) return
 
+        if (newStage === 'Negotiation' && hasInventoryFeature) {
+            setShowNegotiationModal(true)
+            return
+        }
+
         // Prevent changing stage if deal is already closed
         if (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost') {
             await Swal.fire({
@@ -2041,6 +2051,7 @@ export default function LeadProfile() {
                 onShowClosedWonModal={setShowClosedWonModal}
                 onShowClosedLostModal={setShowClosedLostModal}
                 onShowSiteVisitModal={setShowSiteVisitModal}
+                onShowNegotiationModal={hasInventoryFeature ? setShowNegotiationModal : undefined}
                 onStageChange={handleStageChange}
             />
 
@@ -2138,6 +2149,9 @@ export default function LeadProfile() {
                 setShowClosedLostModal={setShowClosedLostModal}
                 showSiteVisitModal={showSiteVisitModal}
                 setShowSiteVisitModal={setShowSiteVisitModal}
+                showNegotiationModal={showNegotiationModal}
+                setShowNegotiationModal={setShowNegotiationModal}
+                hasInventoryFeature={hasInventoryFeature}
                 showStatusChangeModal={showStatusChangeModal}
                 setShowStatusChangeModal={setShowStatusChangeModal}
                 pendingStatusChange={pendingStatusChange}

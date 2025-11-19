@@ -283,17 +283,20 @@ export default function ProjectDetail() {
   }
 
   const getPlotTooltipContent = (plot: Plot | null): string => {
-    if (!plot) return 'Click to add plot details'
+    if (!plot) return 'Click to add unit details'
     
-    let content = `Plot: ${plot.plot_number}\nStatus: ${STATUS_LABELS[plot.status]}`
+    let content = `Unit: ${plot.plot_number}\nStatus: ${STATUS_LABELS[plot.status]}`
     if (plot.plot_size) content += `\nSize: ${plot.plot_size}`
     if (plot.price) content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
     if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
     if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
+    if ((plot.status === 'hold' || plot.status === 'strong_hold') && plot.hold_by) {
+      content += `\nHold By: ${plot.hold_by}`
+    }
     
     // Add note for sold plots that they're not editable
     if (plot.status === 'sold') {
-      content += `\n\nNote: This plot is sold and cannot be edited`
+      content += `\n\nNote: This unit is sold and cannot be edited`
     }
     
     return content
@@ -483,7 +486,7 @@ export default function ProjectDetail() {
                     >
                       <i className="fas fa-th-large"></i>
                       {block.name}
-                      <span className="text-xs ml-1">({block.number_of_plots} plots)</span>
+                      <span className="text-xs ml-1">({block.number_of_plots} units)</span>
                     </button>
                   ))}
                 </div>
@@ -497,15 +500,15 @@ export default function ProjectDetail() {
               <div>
                 <p className="text-sm text-neutral-500 mb-1">Current View</p>
                 <h2 className="text-2xl font-semibold text-neutral-900">
-                  {activeBlock ? activeBlock.name : 'All Plots'}
+                  {activeBlock ? activeBlock.name : 'All Units'}
                 </h2>
                 <p className="text-sm text-neutral-600 mt-1">
                   Grid {gridRows}×{gridCols} • {totalBoxes} cells
                   {activeBlock && (
-                    <> • {activeBlock.number_of_plots} plots configured</>
+                    <> • {activeBlock.number_of_plots} units configured</>
                   )}
                   {!activeBlock && project && (
-                    <> • {project.number_of_plots} plots</>
+                    <> • {project.number_of_plots} units</>
                   )}
                 </p>
               </div>
@@ -523,7 +526,7 @@ export default function ProjectDetail() {
                 <div className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded-full bg-neutral-200"></span>
                   <p className="text-xs font-medium text-neutral-600">
-                    Empty • {totalBoxes - filteredPlots.length}
+                    Empty Units • {totalBoxes - filteredPlots.length}
                   </p>
                 </div>
               </div>
@@ -663,7 +666,7 @@ const PlotBox = memo(function PlotBox({
               : 'bg-white border-neutral-200'
           }
         `}
-        title={!isEditable ? 'This plot is sold and cannot be edited' : undefined}
+        title={!isEditable ? 'This unit is sold and cannot be edited' : undefined}
         style={{
           width: '48px',
           height: '48px'

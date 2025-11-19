@@ -34,7 +34,7 @@ export default function PrivacyPolicy() {
             </h2>
           </div>
           <p className="text-neutral-600 leading-relaxed mb-4">
-            RushClick Media Pvt. Ltd. ("we," "our," or "us") operates the RushClick CRM platform. This
+            Anquest Pvt. Ltd. ("we," "our," or "us") operates the Anquest CRM platform. This
             Privacy Policy explains how we collect, use, disclose, and safeguard your information when you
             use our CRM services.
           </p>
@@ -54,7 +54,7 @@ export default function PrivacyPolicy() {
           <h3 className="text-neutral-900 font-semibold mb-3">Personal Information</h3>
           <p className="text-neutral-600 leading-relaxed mb-4">We may collect personal information that you voluntarily provide to us when you:</p>
           <ul className="list-disc list-inside text-neutral-600 space-y-2 mb-2">
-            <li>Register for a RushClick CRM account</li>
+            <li>Register for an Anquest CRM account</li>
             <li>Use our services, including lead management features</li>
             <li>Contact us for support or inquiries</li>
             <li>Participate in surveys or provide feedback</li>
@@ -127,8 +127,8 @@ export default function PrivacyPolicy() {
             </h2>
           </div>
           <div className="bg-neutral-50 p-4 rounded-lg">
-            <p className="text-neutral-700 mb-2"><strong>Email:</strong> privacy@rushclick.com</p>
-            <p className="text-neutral-700"><strong>Company:</strong> RushClick Media Pvt. Ltd.</p>
+            <p className="text-neutral-700 mb-2"><strong>Email:</strong> privacy@anquest.com</p>
+            <p className="text-neutral-700"><strong>Company:</strong> Anquest Pvt. Ltd.</p>
           </div>
         </div>
       </div>

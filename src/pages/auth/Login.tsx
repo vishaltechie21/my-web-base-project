@@ -78,12 +78,12 @@ export default function Login() {
           {/* Logo and Header */}
           <div className="mb-10">
             <div className="flex items-center mb-10">
-              <img src="/logo.png" alt="RushClick CRM" className="w-16 h-16 object-contain mr-2" />
-              <span className="text-2xl font-bold text-neutral-900 leading-none"> RushClick CRM</span>
+              <img src="/logo.webp" alt="Anquest CRM" className="w-16 h-16 object-contain mr-2" />
+              <span className="text-2xl font-bold text-neutral-900 leading-none"> Anquest CRM</span>
             </div>
             
-            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to RushClick CRM</h1>
-            <p className="text-neutral-600 text-lg">to access RushClick CRM</p>
+            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to Anquest CRM</h1>
+            <p className="text-neutral-600 text-lg">to access Anquest CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
               <div className="w-12 h-1 bg-primary rounded-full"></div>
@@ -310,7 +310,7 @@ export default function Login() {
                     <div className="w-3 h-3 bg-warning rounded-full"></div>
                     <div className="w-3 h-3 bg-success rounded-full"></div>
                   </div>
-                  <div className="text-xs text-neutral-400 font-medium">RushClick CRM </div>
+                  <div className="text-xs text-neutral-400 font-medium">Anquest CRM </div>
                 </div>
                 
                 {/* Mock Dashboard Content */}
@@ -390,7 +390,7 @@ export default function Login() {
             </Link>
           </div>
           <p className="text-sm text-neutral-500">
-            © 2025, RushClick Media Pvt. Ltd. All Rights Reserved.
+            © 2025, Anquest Pvt. Ltd. All Rights Reserved.
           </p>
         </div>
       </div>
