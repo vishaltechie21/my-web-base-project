@@ -122,14 +122,14 @@ export default function CreateProject() {
     }
 
     if (!formData.number_of_plots || formData.number_of_plots < 1 || formData.number_of_plots === 0) {
-      newErrors.number_of_plots = 'Number of plots must be at least 1'
+      newErrors.number_of_plots = 'Number of units must be at least 1'
     }
 
     if (hasBlocks) {
       if (totalBlockPlots === 0) {
-        setBlockSectionError('Total plots in blocks cannot be zero')
+        setBlockSectionError('Total units in sections cannot be zero')
       } else if (totalBlockPlots !== formData.number_of_plots) {
-        setBlockSectionError('Sum of plots across blocks must equal the total number of plots for the project')
+        setBlockSectionError('Sum of units across sections must equal the total number of units for the project')
       } else {
         setBlockSectionError(null)
       }
@@ -284,11 +284,11 @@ export default function CreateProject() {
     const newErrors: Partial<Record<keyof CreateBlockData, string>> = {}
 
     if (!blockForm.name.trim()) {
-      newErrors.name = 'Block/Sector name is required'
+      newErrors.name = 'Section name is required'
     }
 
     if (!blockForm.number_of_plots || blockForm.number_of_plots < 1) {
-      newErrors.number_of_plots = 'Number of plots must be at least 1'
+      newErrors.number_of_plots = 'Number of units must be at least 1'
     }
 
     if (!blockForm.grid_rows || blockForm.grid_rows < 1) {
@@ -302,7 +302,7 @@ export default function CreateProject() {
     if (blockForm.grid_rows && blockForm.grid_cols && blockForm.number_of_plots) {
       const capacity = blockForm.grid_rows * blockForm.grid_cols
       if (capacity < blockForm.number_of_plots) {
-        newErrors.number_of_plots = `Grid capacity (${capacity}) must be at least equal to number of plots`
+        newErrors.number_of_plots = `Grid capacity (${capacity}) must be at least equal to the number of units`
       } else {
         // Warn if grid is much larger than needed (more than 50% extra space)
         const extraSpace = capacity - blockForm.number_of_plots
@@ -315,18 +315,18 @@ export default function CreateProject() {
     }
 
     if (blocks.some(block => block.name.toLowerCase() === blockForm.name.trim().toLowerCase())) {
-      newErrors.name = 'Block/Sector name must be unique within the project'
+      newErrors.name = 'Section name must be unique within the project'
     }
 
     if (formData.number_of_plots <= 0) {
-      setBlockSectionError('Enter the total number of plots before adding blocks')
+      setBlockSectionError('Enter the total number of units before adding sections')
     } else {
       const prospectiveTotal = totalBlockPlots + (blockForm.number_of_plots || 0)
       if (prospectiveTotal > formData.number_of_plots) {
         setBlockSectionError(
-          `Adding this block would exceed the total plots (${prospectiveTotal}/${formData.number_of_plots}). Adjust the block size or total plots.`
+          `Adding this section would exceed the total units (${prospectiveTotal}/${formData.number_of_plots}). Adjust the section size or total units.`
         )
-        newErrors.number_of_plots = 'Exceeds project total plots'
+        newErrors.number_of_plots = 'Exceeds project total units'
       }
     }
 
@@ -365,7 +365,7 @@ export default function CreateProject() {
 
     const updatedTotal = updatedBlocks.reduce((sum, block) => sum + block.number_of_plots, 0)
     if (updatedTotal !== formData.number_of_plots) {
-      setBlockSectionError('Sum of plots across blocks no longer matches the project total. Please adjust the blocks.')
+      setBlockSectionError('Sum of units across sections no longer matches the project total. Please adjust the sections.')
     } else {
       setBlockSectionError(null)
     }
@@ -500,10 +500,10 @@ export default function CreateProject() {
                   </p>
                 </div>
 
-                {/* Number of Plots */}
+                {/* Number of Units */}
                 <div>
                   <label htmlFor="number_of_plots" className="block text-sm font-medium text-neutral-700 mb-1">
-                    Number of Plots<span className="text-error"> *</span>
+                    Number of Units<span className="text-error"> *</span>
                   </label>
                   <NumberInput
                     id="number_of_plots"
@@ -541,29 +541,29 @@ export default function CreateProject() {
                     const gridDims = calculateGridDimensions(formData.number_of_plots)
                     return (
                       <p className="text-xs text-neutral-500 mt-1">
-                        This will create a {gridDims.rows}×{gridDims.cols} grid layout with exactly {formData.number_of_plots} cells
+                        This will create a {gridDims.rows}×{gridDims.cols} grid layout with exactly {formData.number_of_plots} units
                       </p>
                     )
                   })()}
                 </div>
 
-                {/* Blocks & Sectors */}
+                {/* Sections & Blocks */}
                 <div className="border border-dashed border-neutral-200 rounded-xl p-6 bg-white">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h3 className="text-lg font-semibold text-neutral-900 flex items-center">
                         <i className="fas fa-th-large text-primary mr-3"></i>
-                        Blocks & Sectors
+                        Sections & Blocks
                       </h3>
                       <p className="text-sm text-neutral-600 mt-1">
-                        Divide plots into manageable blocks. Ensure the total plots across all blocks equals the project total.
+                        Divide units into manageable sections (blocks/towers/wings). Ensure the total units across all sections equals the project total.
                       </p>
                       <p className={`text-sm mt-2 ${isBlockAllocationValid ? 'text-success' : 'text-error'}`}>
-                        Total Allocated: {totalBlockPlots} / {formData.number_of_plots || 0} plots
+                        Total Allocated: {totalBlockPlots} / {formData.number_of_plots || 0} units
                       </p>
                       {formData.number_of_plots > 0 && remainingPlots > 0 && hasBlocks && (
                         <p className="text-xs text-warning mt-1">
-                          {remainingPlots} plots still need to be allocated.
+                          {remainingPlots} units still need to be allocated.
                         </p>
                       )}
                     </div>
@@ -574,7 +574,7 @@ export default function CreateProject() {
                       disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                     >
                       <i className="fas fa-plus mr-2"></i>
-                      {showBlockForm ? 'Hide Block Form' : 'Add Block/Sector'}
+                      {showBlockForm ? 'Hide Section Form' : 'Add Section'}
                     </button>
                   </div>
 
@@ -588,14 +588,14 @@ export default function CreateProject() {
                     <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
                       <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Block/Sector Name<span className="text-error"> *</span>
+                          Section Name (Block/Tower)<span className="text-error"> *</span>
                         </label>
                         <input
                           type="text"
                           value={blockForm.name}
                           onChange={(e) => handleBlockFieldChange('name', e.target.value)}
                           className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                          placeholder="e.g., Block A"
+                          placeholder="e.g., Tower A"
                           disabled={!formData.number_of_plots}
                         />
                         {blockFormErrors.name && <p className="text-xs text-error mt-1">{blockFormErrors.name}</p>}
@@ -603,7 +603,7 @@ export default function CreateProject() {
 
                       <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Number of Plots<span className="text-error"> *</span>
+                          Number of Units<span className="text-error"> *</span>
                         </label>
                         <NumberInput
                           value={blockForm.number_of_plots || ''}
@@ -664,7 +664,7 @@ export default function CreateProject() {
                           if (capacity >= blockForm.number_of_plots && (blockForm.grid_rows !== suggested.rows || blockForm.grid_cols !== suggested.cols)) {
                             return (
                               <p className="text-xs text-neutral-500 mt-1">
-                                Grid: {capacity} cells ({blockForm.number_of_plots} plots) • Suggested: {suggested.rows}×{suggested.cols}
+                                Grid: {capacity} cells ({blockForm.number_of_plots} units) • Suggested: {suggested.rows}×{suggested.cols}
                               </p>
                             )
                           }
@@ -689,7 +689,7 @@ export default function CreateProject() {
 
                       <div className="md:col-span-2">
                         <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Plot Number Series Starts From
+                          Unit Number Series Starts From
                         </label>
                         <input
                           type="text"
@@ -709,7 +709,7 @@ export default function CreateProject() {
                           disabled={!formData.number_of_plots}
                         >
                           <i className="fas fa-plus mr-2"></i>
-                          Add Block
+                          Add Section
                         </button>
                         <button
                           type="button"
@@ -730,7 +730,7 @@ export default function CreateProject() {
                             <div>
                               <h4 className="text-base font-semibold text-neutral-900">{block.name}</h4>
                               <p className="text-sm text-neutral-600">
-                                {block.number_of_plots} plots • Grid {block.grid_rows}×{block.grid_cols}
+                                {block.number_of_plots} units • Grid {block.grid_rows}×{block.grid_cols}
                                 {block.plot_number_series_start ? ` • Series starts from ${block.plot_number_series_start}` : ''}
                               </p>
                             </div>

@@ -37,6 +37,7 @@ export interface Plot {
   status: PlotStatus
   sold_to: string | null
   sold_by: string | null
+  hold_by: string | null
   plot_size: string | null
   price: number | null
   created_at: string
@@ -84,6 +85,7 @@ export interface UpdatePlotData {
   block_id?: string
   sold_to?: string
   sold_by?: string
+  hold_by?: string
   plot_size?: string
   price?: number
 }

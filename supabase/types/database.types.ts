@@ -365,6 +365,7 @@ export type Database = {
           organization_id: string | null
           phone: string | null
           postal_code: string | null
+          plot_id: string | null
           priority: Database["public"]["Enums"]["crm_lead_priority"] | null
           private: boolean | null
           project_interested: string | null
@@ -427,6 +428,7 @@ export type Database = {
           organization_id?: string | null
           phone?: string | null
           postal_code?: string | null
+          plot_id?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
           project_interested?: string | null
@@ -489,6 +491,7 @@ export type Database = {
           organization_id?: string | null
           phone?: string | null
           postal_code?: string | null
+          plot_id?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
           project_interested?: string | null
@@ -519,6 +522,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
             referencedColumns: ["id"]
           },
         ]

@@ -951,7 +951,7 @@ export default function ZohoStyleFilterPanel({
         {
         id: 'plot_status',
         field: 'status',
-        label: 'Plot Status',
+        label: 'Unit Status',
         type: 'multiselect',
         operator: 'include',
         value: [],
@@ -961,7 +961,7 @@ export default function ZohoStyleFilterPanel({
         {
           id: 'plot_size',
           field: 'plot_size',
-          label: 'Plot Size',
+          label: 'Unit Size',
           type: 'multiselect',
           operator: 'include',
           value: [],

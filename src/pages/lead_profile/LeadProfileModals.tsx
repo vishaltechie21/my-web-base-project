@@ -5,6 +5,7 @@ import DealConversionModal from '../../components/DealConversionModal'
 import DealClosedWonModal from '../../components/DealClosedWonModal'
 import DealClosedLostModal from '../../components/DealClosedLostModal'
 import DealSiteVisitModal from '../../components/DealSiteVisitModal'
+import DealNegotiationPlotModal from '../../components/DealNegotiationPlotModal'
 import StatusChangeModal from '../../components/StatusChangeModal'
 import ReopenDealModal, { type ReopenRequest } from '../../components/ReopenDealModal'
 import { timelineService } from '../../services/timelineService'
@@ -35,6 +36,9 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
         setShowClosedLostModal,
         showSiteVisitModal,
         setShowSiteVisitModal,
+        showNegotiationModal,
+        setShowNegotiationModal,
+        hasInventoryFeature,
         showStatusChangeModal,
         setShowStatusChangeModal,
         pendingStatusChange,
@@ -283,6 +287,21 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 />
             )}
 
+            {hasInventoryFeature && showNegotiationModal && lead && (
+                <DealNegotiationPlotModal
+                    isOpen={showNegotiationModal}
+                    onClose={() => setShowNegotiationModal(false)}
+                    onSuccess={async () => {
+                        await onRefreshLead()
+                        setShowNegotiationModal(false)
+                    }}
+                    leadId={lead.id}
+                    leadName={lead.full_name}
+                    assignedUserName={assignedUser?.name || undefined}
+                    currentPlotId={lead.plot_id}
+                />
+            )}
+
             {showReopenDealModal && lead && (
                 <ReopenDealModal
                     isOpen={showReopenDealModal}
@@ -515,6 +534,9 @@ type LeadProfileModalsProps = {
     setShowClosedLostModal: React.Dispatch<React.SetStateAction<boolean>>
     showSiteVisitModal: boolean
     setShowSiteVisitModal: React.Dispatch<React.SetStateAction<boolean>>
+    showNegotiationModal: boolean
+    setShowNegotiationModal: React.Dispatch<React.SetStateAction<boolean>>
+    hasInventoryFeature: boolean
     showStatusChangeModal: boolean
     setShowStatusChangeModal: React.Dispatch<React.SetStateAction<boolean>>
     pendingStatusChange: { oldStatus: string; newStatus: string } | null

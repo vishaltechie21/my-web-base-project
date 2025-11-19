@@ -116,7 +116,7 @@ export default function AppLayout() {
       window.removeEventListener('sessionUpdated', handleSessionUpdate as EventListener)
       window.removeEventListener('profile-image-preview', handleProfilePreview as EventListener)
     }
-  }, [updateUserFromSession])
+  }, [profile, updateUserFromSession])
 
   useEffect(() => {
     if (profile) {
@@ -151,7 +151,6 @@ export default function AppLayout() {
   }, [profile?.profile_image, profileImageOverride])
 
   const displayName = profile?.name ?? userData?.name ?? 'User'
-  const displayRole = profile?.role ?? userData?.role ?? null
   const displayImage =
     profileImageOverride !== undefined ? profileImageOverride : profile?.profile_image ?? userData?.profileImage ?? null
 
@@ -180,8 +179,8 @@ export default function AppLayout() {
               onClick={() => { void attemptNavigation('/dashboard') }}
               title="Go to Dashboard"
             >
-              <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
-              {isSidebarExpanded && <span className="text-primary font-bold">RushClick CRM</span>}
+              <img src="/logo.webp" alt="Anquest CRM" className="w-12 h-12 object-contain" />
+              {isSidebarExpanded && <span className="text-primary font-bold">Anquest CRM</span>}
             </div>
           </div>
           <SidebarNav collapsed={!isSidebarExpanded} />
@@ -205,8 +204,8 @@ export default function AppLayout() {
                     }
                   }}
                 >
-                  <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
-                  <span className="text-primary font-bold">RushClick CRM</span>
+                  <img src="/logo.webp" alt="Anquest CRM" className="w-12 h-12 object-contain" />
+                  <span className="text-primary font-bold">Anquest CRM</span>
                 </div>
                 <button
                   aria-label="Close sidebar"
