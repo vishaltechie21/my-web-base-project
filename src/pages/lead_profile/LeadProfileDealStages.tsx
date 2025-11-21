@@ -14,6 +14,8 @@ export default function LeadProfileDealStages({
     onShowClosedLostModal,
     onShowSiteVisitModal,
     onShowNegotiationModal,
+    onShowQualifiedModal,
+    onShowQuotationModal,
     onStageChange
 }: LeadProfileDealStagesProps) {
     if (!lead.is_deal) {
@@ -110,8 +112,20 @@ export default function LeadProfileDealStages({
             onShowClosedWonModal(true)
         } else if (stage === 'Closed Lost') {
             onShowClosedLostModal(true)
+        } else if (stage === 'Qualified') {
+            if (onShowQualifiedModal) {
+                onShowQualifiedModal(true)
+            } else {
+                onStageChange(stage)
+            }
         } else if (stage === 'Site Visit') {
             onShowSiteVisitModal(true)
+        } else if (stage === 'Quotation') {
+            if (onShowQuotationModal) {
+                onShowQuotationModal(true)
+            } else {
+                onStageChange(stage)
+            }
         } else if (stage === 'Negotiation') {
             if (onShowNegotiationModal) {
                 onShowNegotiationModal(true)
@@ -198,6 +212,8 @@ type LeadProfileDealStagesProps = {
     onShowClosedLostModal: Dispatch<SetStateAction<boolean>>
     onShowSiteVisitModal: Dispatch<SetStateAction<boolean>>
     onShowNegotiationModal?: Dispatch<SetStateAction<boolean>>
+    onShowQualifiedModal?: Dispatch<SetStateAction<boolean>>
+    onShowQuotationModal?: Dispatch<SetStateAction<boolean>>
     onStageChange: (stage: string) => void | Promise<void>
 }
 
