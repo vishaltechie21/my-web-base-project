@@ -4,6 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
+import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
@@ -263,6 +264,20 @@ export default function Deals() {
           }))
 
           setRows(mappedDeals)
+
+          // Check for expired quotations in background (async, don't block UI)
+          // Check all deals (not filtered by won/lost) for expired quotations
+          if (viewType !== 'won' && viewType !== 'lost') {
+            void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
+              if (processedCount > 0 && isMounted) {
+                // Refresh deals data to reflect released units
+                // Note: We don't automatically refresh to avoid disrupting user experience
+                console.log(`Processed ${processedCount} expired quotation(s)`)
+              }
+            }).catch((error: unknown) => {
+              console.error('Error checking expired quotations:', error)
+            })
+          }
         }
       } catch (fetchError) {
         if (!isMounted) return
