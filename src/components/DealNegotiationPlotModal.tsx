@@ -4,6 +4,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import { timelineService } from '../services/timelineService'
+import { QuotationExpiryService } from '../services/quotationExpiryService'
 import { UnitSelectionList } from './UnitSelectionList'
 import type { Project, ProjectWithPlots, Plot } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
@@ -77,17 +78,67 @@ export default function DealNegotiationPlotModal({
     }
   }, [isOpen, assignedUserName])
 
-  // Load projects when modal opens
+  // Load projects and check for quotation units when modal opens
   useEffect(() => {
     const loadProjects = async () => {
       if (!isOpen || !profile) return
+
+      // Check for expired quotation when modal opens
+      void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed) => {
+        if (wasProcessed) {
+          // Refresh lead data if expiry was processed
+          onSuccess()
+        }
+      }).catch((error) => {
+        console.error('Error checking quotation expiry:', error)
+      })
 
       setLoadingProjects(true)
       try {
         const fetchedProjects = await ProjectService.getProjects(profile)
         setProjects(fetchedProjects)
 
-        if (fetchedProjects.length === 1) {
+        // Try to get units from Quotation modal (from timeline events)
+        try {
+          const events = await timelineService.getLeadTimelineEvents(leadId)
+          const quotationEvent = events.find(
+            (event) =>
+              event.title === 'Deal Stage Changed to Quotation' &&
+              event.metadata &&
+              typeof event.metadata === 'object' &&
+              'new_stage' in event.metadata &&
+              event.metadata.new_stage === 'Quotation' &&
+              'selected_unit_ids' in event.metadata
+          )
+
+          if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+            const metadata = quotationEvent.metadata as Record<string, unknown>
+            const selectedUnitIds = metadata.selected_unit_ids as string[] | undefined
+            const primaryUnitId = metadata.primary_unit_id as string | undefined
+
+            // If there are units from Quotation, pre-select project and unit
+            if (selectedUnitIds && selectedUnitIds.length > 0 && primaryUnitId) {
+              // Try to find the project by getting unit details
+              const { data: unitData } = await supabase
+                .from('plots')
+                .select('project_id')
+                .eq('id', primaryUnitId)
+                .single()
+
+              if (unitData?.project_id) {
+                const project = fetchedProjects.find(p => p.id === unitData.project_id)
+                if (project) {
+                  setSelectedProjectId(project.id)
+                }
+              }
+            }
+          }
+        } catch (timelineError) {
+          console.error('Error loading quotation units:', timelineError)
+          // Don't block the modal if timeline check fails
+        }
+
+        if (fetchedProjects.length === 1 && !selectedProjectId) {
           setSelectedProjectId(fetchedProjects[0].id)
         }
       } catch (error) {
@@ -103,7 +154,7 @@ export default function DealNegotiationPlotModal({
     }
 
     void loadProjects()
-  }, [isOpen, profile])
+  }, [isOpen, profile, leadId])
 
   // Load project details when a project is selected
   useEffect(() => {
@@ -126,8 +177,35 @@ export default function DealNegotiationPlotModal({
           setSelectedSectionId('')
         }
 
-        if (currentPlotId) {
-          const existingUnit = details.plots.find(plot => plot.id === currentPlotId)
+        // Pre-populate with unit from Quotation modal if available
+        let unitToSelect = currentPlotId
+
+        // Check for units from Quotation timeline event
+        if (!unitToSelect) {
+          try {
+            const events = await timelineService.getLeadTimelineEvents(leadId)
+            const quotationEvent = events.find(
+              (event) =>
+                event.title === 'Deal Stage Changed to Quotation' &&
+                event.metadata &&
+                typeof event.metadata === 'object' &&
+                'primary_unit_id' in event.metadata
+            )
+
+            if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+              const metadata = quotationEvent.metadata as Record<string, unknown>
+              const primaryUnitId = metadata.primary_unit_id as string | undefined
+              if (primaryUnitId) {
+                unitToSelect = primaryUnitId
+              }
+            }
+          } catch (timelineError) {
+            console.error('Error loading quotation units:', timelineError)
+          }
+        }
+
+        if (unitToSelect) {
+          const existingUnit = details.plots.find(plot => plot.id === unitToSelect)
           if (existingUnit) {
             setSelectedUnitId(existingUnit.id)
             if (existingUnit.block_id) {
@@ -138,8 +216,14 @@ export default function DealNegotiationPlotModal({
             }
             if (existingUnit.hold_by) {
               setHoldByName(existingUnit.hold_by)
+            } else if (assignedUserName) {
+              // Use assigned user name if unit doesn't have hold_by yet
+              setHoldByName(assignedUserName)
             }
           }
+        } else if (assignedUserName) {
+          // Set hold_by to assigned user if no unit is pre-selected
+          setHoldByName(assignedUserName)
         }
       } catch (error) {
         console.error('Error loading project details:', error)
@@ -303,6 +387,81 @@ export default function DealNegotiationPlotModal({
 
       if (leadUpdateError) {
         throw leadUpdateError
+      }
+
+      // Release other units from Quotation stage if they exist
+      try {
+        const quotationEvents = await timelineService.getLeadTimelineEvents(leadId)
+        const quotationEvent = quotationEvents.find(
+          (event) =>
+            event.title === 'Deal Stage Changed to Quotation' &&
+            event.metadata &&
+            typeof event.metadata === 'object' &&
+            'new_stage' in event.metadata &&
+            event.metadata.new_stage === 'Quotation' &&
+            'selected_unit_ids' in event.metadata
+        )
+
+        if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+          const metadata = quotationEvent.metadata as Record<string, unknown>
+          const quotationUnitIds = metadata.selected_unit_ids as string[] | undefined
+          
+          if (quotationUnitIds && quotationUnitIds.length > 0) {
+            // Release all quotation units except the one being selected for negotiation
+            const unitsToRelease = quotationUnitIds.filter(id => id !== selectedUnit.id)
+            
+            if (unitsToRelease.length > 0) {
+              const releasedUnits: string[] = []
+              const failedUnits: string[] = []
+
+              for (const unitId of unitsToRelease) {
+                try {
+                  // Check unit status before releasing
+                  const { data: unitData } = await supabase
+                    .from('plots')
+                    .select('plot_number, status')
+                    .eq('id', unitId)
+                    .single()
+
+                  if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
+                    // Release unit
+                    const { error: releaseError } = await supabase
+                      .from('plots')
+                      .update({
+                        status: 'available',
+                        hold_by: null,
+                        updated_at: new Date().toISOString()
+                      })
+                      .eq('id', unitId)
+
+                    if (releaseError) {
+                      console.error(`Error releasing unit ${unitId}:`, releaseError)
+                      failedUnits.push(unitData.plot_number || unitId)
+                    } else {
+                      releasedUnits.push(unitData.plot_number || unitId)
+                    }
+                  } else if (unitData && unitData.status === 'sold') {
+                    // Unit already sold, skip silently
+                    console.log(`Unit ${unitData.plot_number} already sold, skipping release`)
+                  }
+                } catch (releaseError) {
+                  console.error(`Error processing unit ${unitId} for release:`, releaseError)
+                  failedUnits.push(unitId)
+                }
+              }
+
+              if (releasedUnits.length > 0 || failedUnits.length > 0) {
+                console.log(
+                  `Released ${releasedUnits.length} unit(s) from Quotation stage. ` +
+                  `Failed: ${failedUnits.length}`
+                )
+              }
+            }
+          }
+        }
+      } catch (releaseError) {
+        // Don't block negotiation if unit release fails
+        console.error('Error releasing other quotation units:', releaseError)
       }
 
       // Resolve current user name for timeline metadata

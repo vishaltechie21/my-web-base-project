@@ -6,6 +6,8 @@ import DealClosedWonModal from '../../components/DealClosedWonModal'
 import DealClosedLostModal from '../../components/DealClosedLostModal'
 import DealSiteVisitModal from '../../components/DealSiteVisitModal'
 import DealNegotiationPlotModal from '../../components/DealNegotiationPlotModal'
+import DealQualifiedModal from '../../components/DealQualifiedModal'
+import DealQuotationModal from '../../components/DealQuotationModal'
 import StatusChangeModal from '../../components/StatusChangeModal'
 import ReopenDealModal, { type ReopenRequest } from '../../components/ReopenDealModal'
 import { timelineService } from '../../services/timelineService'
@@ -38,6 +40,10 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
         setShowSiteVisitModal,
         showNegotiationModal,
         setShowNegotiationModal,
+        showQualifiedModal,
+        setShowQualifiedModal,
+        showQuotationModal,
+        setShowQuotationModal,
         hasInventoryFeature,
         showStatusChangeModal,
         setShowStatusChangeModal,
@@ -269,6 +275,19 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 />
             )}
 
+            {showQualifiedModal && lead && (
+                <DealQualifiedModal
+                    isOpen={showQualifiedModal}
+                    onClose={() => setShowQualifiedModal(false)}
+                    onSuccess={async () => {
+                        await onRefreshLead()
+                        setShowQualifiedModal(false)
+                    }}
+                    leadId={lead.id}
+                    currentProjectName={lead.project_interested}
+                />
+            )}
+
             {showSiteVisitModal && lead && (
                 <DealSiteVisitModal
                     isOpen={showSiteVisitModal}
@@ -284,6 +303,20 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                         project_interested: lead.project_interested,
                         number_of_visitor: lead.number_of_visitor
                     }}
+                />
+            )}
+
+            {showQuotationModal && lead && (
+                <DealQuotationModal
+                    isOpen={showQuotationModal}
+                    onClose={() => setShowQuotationModal(false)}
+                    onSuccess={async () => {
+                        await onRefreshLead()
+                        setShowQuotationModal(false)
+                    }}
+                    leadId={lead.id}
+                    currentProjectName={lead.project_interested}
+                    currentPlotId={lead.plot_id}
                 />
             )}
 
@@ -536,6 +569,10 @@ type LeadProfileModalsProps = {
     setShowSiteVisitModal: React.Dispatch<React.SetStateAction<boolean>>
     showNegotiationModal: boolean
     setShowNegotiationModal: React.Dispatch<React.SetStateAction<boolean>>
+    showQualifiedModal: boolean
+    setShowQualifiedModal: React.Dispatch<React.SetStateAction<boolean>>
+    showQuotationModal: boolean
+    setShowQuotationModal: React.Dispatch<React.SetStateAction<boolean>>
     hasInventoryFeature: boolean
     showStatusChangeModal: boolean
     setShowStatusChangeModal: React.Dispatch<React.SetStateAction<boolean>>
