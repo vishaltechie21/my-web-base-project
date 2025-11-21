@@ -333,6 +333,7 @@ export default function DealQualifiedModal({
                 Saving...
               </>
             ) : (
+              // 
               <>
                 <i className="fas fa-check mr-2"></i>
                 Qualify Deal
