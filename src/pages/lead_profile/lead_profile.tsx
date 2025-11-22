@@ -10,6 +10,7 @@ import TimelineView from '../../components/TimelineView'
 import { createLeadUpdateTimelineEvent, createAutoTimelineEvent } from '../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { timelineService } from '../../services/timelineService'
+import { QuotationExpiryService } from '../../services/quotationExpiryService'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import LeadProfileHeader from './LeadProfileHeader'
@@ -240,6 +241,8 @@ export default function LeadProfile() {
     const [showClosedLostModal, setShowClosedLostModal] = useState(false)
     const [showSiteVisitModal, setShowSiteVisitModal] = useState(false)
     const [showNegotiationModal, setShowNegotiationModal] = useState(false)
+    const [showQualifiedModal, setShowQualifiedModal] = useState(false)
+    const [showQuotationModal, setShowQuotationModal] = useState(false)
 
     // Deal reassignment state
     const [showReassignModal, setShowReassignModal] = useState(false)
@@ -485,6 +488,19 @@ export default function LeadProfile() {
                 }
             } else {
                 setAssignedUser(null)
+            }
+
+            // Check for expired quotation (async, don't block UI)
+            if (leadRecord.is_deal && leadRecord.deal_stage === 'Quotation') {
+                void QuotationExpiryService.checkAndProcessExpiredQuotation(leadRecord.id).then((wasProcessed) => {
+                    if (wasProcessed) {
+                        // Refresh lead data to reflect released units
+                        void refreshLead()
+                    }
+                }).catch((error) => {
+                    console.error('Error checking quotation expiry:', error)
+                    // Don't show error to user - just log it
+                })
             }
         } catch (fetchError) {
             console.error('Failed to fetch lead data:', fetchError)
@@ -2052,6 +2068,8 @@ export default function LeadProfile() {
                 onShowClosedLostModal={setShowClosedLostModal}
                 onShowSiteVisitModal={setShowSiteVisitModal}
                 onShowNegotiationModal={hasInventoryFeature ? setShowNegotiationModal : undefined}
+                onShowQualifiedModal={setShowQualifiedModal}
+                onShowQuotationModal={setShowQuotationModal}
                 onStageChange={handleStageChange}
             />
 
@@ -2151,6 +2169,10 @@ export default function LeadProfile() {
                 setShowSiteVisitModal={setShowSiteVisitModal}
                 showNegotiationModal={showNegotiationModal}
                 setShowNegotiationModal={setShowNegotiationModal}
+                showQualifiedModal={showQualifiedModal}
+                setShowQualifiedModal={setShowQualifiedModal}
+                showQuotationModal={showQuotationModal}
+                setShowQuotationModal={setShowQuotationModal}
                 hasInventoryFeature={hasInventoryFeature}
                 showStatusChangeModal={showStatusChangeModal}
                 setShowStatusChangeModal={setShowStatusChangeModal}

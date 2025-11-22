@@ -27,6 +27,24 @@ const PLOT_STATUSES: Array<{ value: PlotStatus; label: string }> = [
 const UNIT_SIZE_UNITS = ['sq ft', 'sq yd', 'sq m', 'gaj'] as const
 type UnitSizeUnit = (typeof UNIT_SIZE_UNITS)[number]
 
+const DIMENSION_UNITS = ['ft', 'm', 'yd'] as const
+type DimensionUnit = (typeof DIMENSION_UNITS)[number]
+
+// Unit conversion factors to square feet
+const UNIT_TO_SQFT: Record<string, number> = {
+  'sq ft': 1,
+  'sq yd': 9,
+  'sq m': 10.764,
+  'gaj': 9
+}
+
+// Linear unit to feet conversion
+const DIMENSION_TO_FT: Record<string, number> = {
+  'ft': 1,
+  'yd': 3,
+  'm': 3.28084
+}
+
 export default function PlotDetailsModal({
   isOpen,
   onClose,
@@ -53,8 +71,18 @@ export default function PlotDetailsModal({
   })
   const [plotSizeValue, setPlotSizeValue] = useState('')
   const [plotSizeUnit, setPlotSizeUnit] = useState<UnitSizeUnit>('sq ft')
+  const [width, setWidth] = useState('')
+  const [length, setLength] = useState('')
+  const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>('ft')
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
   const [submitting, setSubmitting] = useState(false)
+
+  // When plot size unit changes to "gaj", lock dimension unit to "ft"
+  useEffect(() => {
+    if (plotSizeUnit === 'gaj') {
+      setDimensionUnit('ft')
+    }
+  }, [plotSizeUnit])
 
   // Initialize form data when plot changes
   useEffect(() => {
@@ -70,14 +98,21 @@ export default function PlotDetailsModal({
         const sizeMatch = plot.plot_size.match(/^([\d.]+)/)
         const numericPart = sizeMatch ? sizeMatch[1] : ''
         const unitPart = plot.plot_size.replace(numericPart, '').trim()
+        const detectedUnit = UNIT_SIZE_UNITS.includes(unitPart as UnitSizeUnit) ? (unitPart as UnitSizeUnit) : 'sq ft'
         setPlotSizeValue(numericPart)
-        setPlotSizeUnit(
-          UNIT_SIZE_UNITS.includes(unitPart as UnitSizeUnit) ? (unitPart as UnitSizeUnit) : 'sq ft'
-        )
+        setPlotSizeUnit(detectedUnit)
+        // If plot size is in gaj, ensure dimension unit is ft
+        if (detectedUnit === 'gaj') {
+          setDimensionUnit('ft')
+        } else {
+          setDimensionUnit((plot.dimension_unit as DimensionUnit) || 'ft')
+        }
       } else {
         setPlotSizeValue('')
         setPlotSizeUnit('sq ft')
       }
+      setWidth(plot.width ? String(plot.width) : '')
+      setLength(plot.length ? String(plot.length) : '')
     } else {
       // Reset form for new plot
       setFormData({
@@ -89,6 +124,9 @@ export default function PlotDetailsModal({
       })
       setPlotSizeValue('')
       setPlotSizeUnit('sq ft')
+      setWidth('')
+      setLength('')
+      setDimensionUnit('ft')
     }
     setErrors({})
   }, [plot, isOpen])
@@ -99,6 +137,21 @@ export default function PlotDetailsModal({
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }))
     }
+  }
+
+  // Calculate area from width × length in square feet
+  const calculateAreaFromDimensions = (w: number, l: number, dimUnit: string): number => {
+    const widthInFt = w * (DIMENSION_TO_FT[dimUnit] || 1)
+    const lengthInFt = l * (DIMENSION_TO_FT[dimUnit] || 1)
+    return widthInFt * lengthInFt
+  }
+
+  // Convert plot size to square feet
+  const convertPlotSizeToSqft = (value: string, unit: string): number => {
+    const numValue = parseFloat(value)
+    if (isNaN(numValue) || numValue <= 0) return 0
+    const conversionFactor = UNIT_TO_SQFT[unit] || 1
+    return numValue * conversionFactor
   }
 
   const validateForm = (): boolean => {
@@ -135,6 +188,53 @@ export default function PlotDetailsModal({
       newErrors.price = 'Price cannot be negative'
     }
 
+    // Validate dimensions and plot size (only if unit size is NOT "gaj")
+    const isGajUnit = plotSizeUnit === 'gaj'
+    const hasPlotSize = plotSizeValue.trim() !== ''
+    const hasWidth = width.trim() !== ''
+    const hasLength = length.trim() !== ''
+
+    // For non-gaj units: if any dimension is provided, all should be provided and validated
+    if (!isGajUnit && (hasPlotSize || hasWidth || hasLength)) {
+      // If any dimension is provided, all should be provided
+      if (!hasPlotSize) {
+        newErrors.plot_size = 'Plot size is required when dimensions are provided'
+      }
+      if (!hasWidth) {
+        newErrors.width = 'Width is required when plot size is provided'
+      }
+      if (!hasLength) {
+        newErrors.length = 'Length is required when plot size is provided'
+      }
+
+      // If all are provided, validate that width × length = plot_size
+      if (hasPlotSize && hasWidth && hasLength) {
+        const widthNum = parseFloat(width)
+        const lengthNum = parseFloat(length)
+        const plotSizeNum = parseFloat(plotSizeValue)
+
+        if (isNaN(widthNum) || widthNum <= 0) {
+          newErrors.width = 'Width must be a positive number'
+        } else if (isNaN(lengthNum) || lengthNum <= 0) {
+          newErrors.length = 'Length must be a positive number'
+        } else if (isNaN(plotSizeNum) || plotSizeNum <= 0) {
+          newErrors.plot_size = 'Plot size must be a positive number'
+        } else {
+          // Calculate area from dimensions in square feet
+          const areaFromDimensions = calculateAreaFromDimensions(widthNum, lengthNum, dimensionUnit)
+          // Convert plot size to square feet
+          const plotSizeInSqft = convertPlotSizeToSqft(plotSizeValue, plotSizeUnit)
+
+          // Allow small tolerance for floating point errors (0.01 sqft)
+          const difference = Math.abs(areaFromDimensions - plotSizeInSqft)
+          if (difference > 0.01) {
+            newErrors.dimensions = `Width × Length (${areaFromDimensions.toFixed(2)} sq ft) does not equal Plot Size (${plotSizeInSqft.toFixed(2)} sq ft). Difference: ${difference.toFixed(2)} sq ft`
+          }
+        }
+      }
+    }
+    // For gaj units: dimensions are optional, no validation required
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -161,12 +261,17 @@ export default function PlotDetailsModal({
         formData.sold_to !== (plot.sold_to || '') ||
         formData.sold_by !== (plot.sold_by || '') ||
         currentPlotSize !== (plot.plot_size || '') ||
-        formData.price !== (plot.price ? String(plot.price) : '')
+        formData.price !== (plot.price ? String(plot.price) : '') ||
+        width !== (plot.width ? String(plot.width) : '') ||
+        length !== (plot.length ? String(plot.length) : '') ||
+        dimensionUnit !== (plot.dimension_unit || 'ft')
       : formData.plot_number.trim() !== '' ||
         formData.status !== 'available' ||
         formData.sold_to.trim() !== '' ||
         formData.sold_by.trim() !== '' ||
         plotSizeValue.trim() !== '' ||
+        width.trim() !== '' ||
+        length.trim() !== '' ||
         formData.price.trim() !== ''
 
     if (!hasChanges) {
@@ -208,7 +313,7 @@ export default function PlotDetailsModal({
       }
       // If cancelled, do nothing - stay in modal
     })
-  }, [submitting, plot, formData, onClose, plotSizeValue, plotSizeUnit])
+  }, [submitting, plot, formData, onClose, plotSizeValue, plotSizeUnit, width, length, dimensionUnit])
 
   // Handle escape key
   useEffect(() => {
@@ -249,6 +354,12 @@ export default function PlotDetailsModal({
       const plotSizeString = plotSizeValue.trim()
         ? `${plotSizeValue.trim()} ${plotSizeUnit}`
         : undefined
+      const widthValue = width.trim() ? Number(width) : undefined
+      const lengthValue = length.trim() ? Number(length) : undefined
+      // If plot size is in gaj, dimension unit must be ft (if dimensions are provided)
+      const dimensionUnitValue = (widthValue && lengthValue) 
+        ? (plotSizeUnit === 'gaj' ? 'ft' : dimensionUnit)
+        : undefined
 
       if (plot) {
         // Update existing plot
@@ -258,6 +369,9 @@ export default function PlotDetailsModal({
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
           plot_size: plotSizeString,
+          width: widthValue,
+          length: lengthValue,
+          dimension_unit: dimensionUnitValue,
           price: priceValue || undefined
         }
 
@@ -279,6 +393,9 @@ export default function PlotDetailsModal({
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
           plot_size: plotSizeString,
+          width: widthValue,
+          length: lengthValue,
+          dimension_unit: dimensionUnitValue,
           price: priceValue
         }
 
@@ -502,8 +619,15 @@ export default function PlotDetailsModal({
                   onChange={(e) => {
                     const sanitized = e.target.value.replace(/[^0-9.]/g, '')
                     setPlotSizeValue(sanitized)
+                    if (errors.plot_size || errors.dimensions) {
+                      setErrors(prev => ({ ...prev, plot_size: undefined, dimensions: undefined }))
+                    }
                   }}
-                  className="flex-1 px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                  className={`flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                    errors.plot_size
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                  }`}
                   placeholder="e.g., 1200"
                   min="0"
                   step="0.01"
@@ -511,7 +635,17 @@ export default function PlotDetailsModal({
                 />
                 <select
                   value={plotSizeUnit}
-                  onChange={(e) => setPlotSizeUnit(e.target.value as UnitSizeUnit)}
+                  onChange={(e) => {
+                    const newUnit = e.target.value as UnitSizeUnit
+                    setPlotSizeUnit(newUnit)
+                    // If changing to gaj, lock dimension unit to ft
+                    if (newUnit === 'gaj') {
+                      setDimensionUnit('ft')
+                    }
+                    if (errors.plot_size || errors.dimensions) {
+                      setErrors(prev => ({ ...prev, plot_size: undefined, dimensions: undefined }))
+                    }
+                  }}
                   className="px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success bg-white text-sm font-medium"
                   disabled={submitting}
                 >
@@ -522,9 +656,169 @@ export default function PlotDetailsModal({
                   ))}
                 </select>
               </div>
+              {errors.plot_size && (
+                <p className="text-error text-xs mt-1">{errors.plot_size}</p>
+              )}
               <p className="text-xs text-neutral-500 mt-1">
                 Enter numeric value and select measurement unit.
               </p>
+            </div>
+
+            {/* Dimensions Section */}
+            <div className="border-t border-neutral-200 pt-4">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+                  <i className="fas fa-ruler-combined text-primary text-sm"></i>
+                </div>
+                <div className="flex-1">
+                  <label className="block text-sm font-semibold text-neutral-700">
+                    Dimensions
+                    {plotSizeUnit === 'gaj' && (
+                      <span className="ml-2 text-xs font-normal text-neutral-500">(Optional)</span>
+                    )}
+                  </label>
+                </div>
+              </div>
+
+              {plotSizeUnit === 'gaj' && (
+                <div className="mb-4 p-3 bg-warning/10 border border-warning/20 rounded-lg">
+                  <div className="flex items-start gap-2">
+                    <i className="fas fa-info-circle text-warning mt-0.5"></i>
+                    <p className="text-xs text-neutral-700 leading-relaxed">
+                      When unit size is in <span className="font-semibold">Gaj</span>, dimensions are optional and don't need to match the unit size. Dimension unit is locked to <span className="font-semibold">"ft"</span>.
+                    </p>
+                  </div>
+                </div>
+              )}
+              {plotSizeUnit !== 'gaj' && (
+                <div className="mb-4 p-2.5 bg-info/5 border border-info/20 rounded-lg">
+                  <p className="text-xs text-neutral-600 flex items-center gap-1.5">
+                    <i className="fas fa-calculator text-info text-xs"></i>
+                    <span><span className="font-semibold">Width × Length</span> should equal the Unit Size above</span>
+                  </p>
+                </div>
+              )}
+              
+              {/* Dimensions Input Card */}
+              <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  {/* Width */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
+                      <i className="fas fa-arrows-alt-h text-neutral-500 text-xs"></i>
+                      Width
+                    </label>
+                    <div className="relative">
+                      <NumberInput
+                        value={width}
+                        onChange={(e) => {
+                          const sanitized = e.target.value.replace(/[^0-9.]/g, '')
+                          setWidth(sanitized)
+                          if (errors.width || errors.dimensions) {
+                            setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
+                          }
+                        }}
+                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${
+                          errors.width
+                            ? 'border-error focus:ring-error bg-error-light/30'
+                            : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white'
+                        }`}
+                        placeholder="0.00"
+                        min="0"
+                        step="0.01"
+                        disabled={submitting}
+                      />
+                    </div>
+                    {errors.width && (
+                      <p className="text-error text-xs mt-1 flex items-center gap-1">
+                        <i className="fas fa-exclamation-circle text-xs"></i>
+                        {errors.width}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Length */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
+                      <i className="fas fa-arrows-alt-v text-neutral-500 text-xs"></i>
+                      Length
+                    </label>
+                    <div className="relative">
+                      <NumberInput
+                        value={length}
+                        onChange={(e) => {
+                          const sanitized = e.target.value.replace(/[^0-9.]/g, '')
+                          setLength(sanitized)
+                          if (errors.length || errors.dimensions) {
+                            setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
+                          }
+                        }}
+                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${
+                          errors.length
+                            ? 'border-error focus:ring-error bg-error-light/30'
+                            : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white'
+                        }`}
+                        placeholder="0.00"
+                        min="0"
+                        step="0.01"
+                        disabled={submitting}
+                      />
+                    </div>
+                    {errors.length && (
+                      <p className="text-error text-xs mt-1 flex items-center gap-1">
+                        <i className="fas fa-exclamation-circle text-xs"></i>
+                        {errors.length}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Dimension Unit Selector */}
+                <div className="space-y-1.5 pt-2 border-t border-neutral-200">
+                  <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
+                    <i className="fas fa-ruler text-neutral-500 text-xs"></i>
+                    Dimension Unit
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={dimensionUnit}
+                      onChange={(e) => {
+                        setDimensionUnit(e.target.value as DimensionUnit)
+                        if (errors.dimensions) {
+                          setErrors(prev => ({ ...prev, dimensions: undefined }))
+                        }
+                      }}
+                      disabled={submitting || plotSizeUnit === 'gaj'}
+                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${
+                        plotSizeUnit === 'gaj' 
+                          ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' 
+                          : 'bg-white border-neutral-300 focus:ring-primary focus:border-primary text-neutral-700'
+                      }`}
+                    >
+                      {(plotSizeUnit === 'gaj' ? ['ft'] : DIMENSION_UNITS).map(unit => (
+                        <option key={unit} value={unit}>
+                          {unit.toUpperCase()}
+                        </option>
+                      ))}
+                    </select>
+                    {plotSizeUnit === 'gaj' && (
+                      <div className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
+                        <i className="fas fa-lock text-xs"></i>
+                        <span>Dimension unit is locked to "ft" when unit size is in "gaj"</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {errors.dimensions && (
+                <div className="mt-3 p-3 bg-error-light border border-error/30 rounded-lg">
+                  <p className="text-error text-xs flex items-center gap-2">
+                    <i className="fas fa-exclamation-triangle"></i>
+                    <span>{errors.dimensions}</span>
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Price */}
