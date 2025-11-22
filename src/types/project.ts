@@ -39,6 +39,9 @@ export interface Plot {
   sold_by: string | null
   hold_by: string | null
   plot_size: string | null
+  width: number | null
+  length: number | null
+  dimension_unit: string | null
   price: number | null
   created_at: string
   updated_at: string
@@ -76,6 +79,9 @@ export interface CreatePlotData {
   sold_to?: string
   sold_by?: string
   plot_size?: string
+  width?: number
+  length?: number
+  dimension_unit?: string
   price?: number
 }
 
@@ -87,6 +93,9 @@ export interface UpdatePlotData {
   sold_by?: string
   hold_by?: string
   plot_size?: string
+  width?: number
+  length?: number
+  dimension_unit?: string
   price?: number
 }
 
