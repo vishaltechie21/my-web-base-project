@@ -95,6 +95,23 @@ export function UnitSelectionList({
               Size: <span className="font-semibold">{unit.plot_size}</span>
             </p>
           )}
+          {unit.width && unit.length && unit.dimension_unit && (
+            <p>
+              Dimensions:{' '}
+              <span className="font-semibold">
+                {Number(unit.width).toLocaleString('en-IN', {
+                  maximumFractionDigits: 2,
+                  minimumFractionDigits: unit.width % 1 === 0 ? 0 : 2
+                })}{' '}
+                {unit.dimension_unit.toUpperCase()} ×{' '}
+                {Number(unit.length).toLocaleString('en-IN', {
+                  maximumFractionDigits: 2,
+                  minimumFractionDigits: unit.length % 1 === 0 ? 0 : 2
+                })}{' '}
+                {unit.dimension_unit.toUpperCase()}
+              </span>
+            </p>
+          )}
           {unit.price && (
             <p>
               Price:{' '}
@@ -129,4 +146,3 @@ export function UnitSelectionList({
     </div>
   )
 }
-

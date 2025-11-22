@@ -788,6 +788,9 @@ export class ProjectService {
           sold_to: data.sold_to || null,
           sold_by: data.sold_by || null,
           plot_size: data.plot_size || null,
+          width: data.width || null,
+          length: data.length || null,
+          dimension_unit: data.dimension_unit || null,
           price: data.price || null,
           updated_at: new Date().toISOString()
         })

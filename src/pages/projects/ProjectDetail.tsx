@@ -382,6 +382,20 @@ export default function ProjectDetail() {
     
     let content = `Unit: ${plot.plot_number}\nStatus: ${STATUS_LABELS[plot.status]}`
     if (plot.plot_size) content += `\nSize: ${plot.plot_size}`
+    
+    // Add dimensions if available (width × length)
+    if (plot.width && plot.length && plot.dimension_unit) {
+      const widthFormatted = Number(plot.width).toLocaleString('en-IN', {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: plot.width % 1 === 0 ? 0 : 2
+      })
+      const lengthFormatted = Number(plot.length).toLocaleString('en-IN', {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: plot.length % 1 === 0 ? 0 : 2
+      })
+      content += `\nDimensions: ${widthFormatted} ${plot.dimension_unit.toUpperCase()} × ${lengthFormatted} ${plot.dimension_unit.toUpperCase()}`
+    }
+    
     if (plot.price) content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
     if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
     if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
