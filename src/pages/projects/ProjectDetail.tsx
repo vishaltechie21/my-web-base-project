@@ -1257,45 +1257,47 @@ const InventoryListView = memo(function InventoryListView({
                 {section.columns} cols • {section.rows} rows • {section.totalSlots} slots • {section.actualUnits} units
               </span>
             </div>
-            <div
-              className="grid gap-2 justify-center"
-              style={{
-                gridTemplateColumns: `repeat(${section.columns}, minmax(0, 48px))`
-              }}
-            >
-              {section.cells.map((cell, index) => {
-                const plot = cell.plot
-                const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
-                const editable = isPlotEditable?.(plot ?? null) ?? !plot
-                const row = Math.floor(index / section.columns)
-                const col = index % section.columns
-                const normalizedBlockId = section.blockId === 'no-block' ? null : section.blockId
+            <div className="overflow-auto">
+              <div
+                className="grid gap-3 justify-center min-w-max"
+                style={{
+                  gridTemplateColumns: `repeat(${section.columns}, minmax(64px, 1fr))`
+                }}
+              >
+                {section.cells.map((cell, index) => {
+                  const plot = cell.plot
+                  const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
+                  const editable = isPlotEditable?.(plot ?? null) ?? !plot
+                  const row = Math.floor(index / section.columns)
+                  const col = index % section.columns
+                  const normalizedBlockId = section.blockId === 'no-block' ? null : section.blockId
 
-                const handleCellSelect = () => {
-                  if (!editable) return
-                  if (plot) {
-                    onSelectPlot(plot)
-                    return
-                  }
-                  onSelectEmptySlot?.(normalizedBlockId, row, col)
-                }
-
-                return (
-                  <PlotBoxWithBlockMarker
-                    key={`${section.blockId}-${row}-${col}`}
-                    isEmpty={!plot}
-                    plot={plot}
-                    statusColors={statusColors}
-                    isEditable={editable}
-                    onClick={handleCellSelect}
-                    tooltipContent={
-                      plot ? getPlotTooltipContent?.(plot) ?? '' : `Empty slot • ${section.blockName}`
+                  const handleCellSelect = () => {
+                    if (!editable) return
+                    if (plot) {
+                      onSelectPlot(plot)
+                      return
                     }
-                    blockColor={section.color}
-                    blockNameMap={blockNameMap}
-                  />
-                )
-              })}
+                    onSelectEmptySlot?.(normalizedBlockId, row, col)
+                  }
+
+                  return (
+                    <PlotBoxWithBlockMarker
+                      key={`${section.blockId}-${row}-${col}`}
+                      isEmpty={!plot}
+                      plot={plot}
+                      statusColors={statusColors}
+                      isEditable={editable}
+                      onClick={handleCellSelect}
+                      tooltipContent={
+                        plot ? getPlotTooltipContent?.(plot) ?? '' : `Empty slot • ${section.blockName}`
+                      }
+                      blockColor={section.color}
+                      blockNameMap={blockNameMap}
+                    />
+                  )
+                })}
+              </div>
             </div>
           </div>
         ))}
@@ -1385,8 +1387,8 @@ const PlotBoxWithBlockMarker = memo(function PlotBoxWithBlockMarker({
               : (blockNameMap[plot?.block_id || ''] || blockColor.name)
         }
         style={{
-          width: '48px',
-          height: '48px'
+          width: '60px',
+          height: '60px'
         }}
       >
         {isEmpty ? (
