@@ -11,7 +11,7 @@ services:
       - key: PORT
         value: 10000
       - key: RENDER_URL
-        value: https://rushclick-crm-7iwd.onrender.com
+        value: https://rushclick-crm-zzn8.onrender.com
       - key: SMTP_HOST
         value: smtp.gmail.com
       - key: SMTP_PORT

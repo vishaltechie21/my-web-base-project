@@ -482,8 +482,8 @@ This guide covers deploying MaxPine CRM to AWS EC2 with your own domain and SSL 
 # =============================================================================
 
 # Application URLs
-VITE_APP_URL=https://rushclickmedia.com
-CORS_ORIGIN=https://rushclickmedia.com
+VITE_APP_URL=https://rushclick-crm-zzn8.onrender.com
+CORS_ORIGIN=https://rushclick-crm-zzn8.onrender.com
 
 # =============================================================================
 # SUPABASE CONFIGURATION (REQUIRED)
@@ -606,20 +606,16 @@ sudo certbot --nginx -d rushclickmedia.com -d www.rushclickmedia.com -d api.rush
 #### Step 6: Verify Deployment
 
 **Your application will be live at:**
-- **Frontend**: `https://rushclickmedia.com`
-- **API**: `https://api.rushclickmedia.com`
-- **Webhooks**: `https://api.rushclickmedia.com/webhook/`
+- **App & API**: `https://rushclick-crm-zzn8.onrender.com`
+- **Webhooks**: `https://rushclick-crm-zzn8.onrender.com/webhook/`
 
 **Test endpoints:**
 ```bash
-# Test frontend
-curl -I https://rushclickmedia.com
-
-# Test API
-curl -I https://api.rushclickmedia.com
+# Test frontend/API
+curl -I https://rushclick-crm-zzn8.onrender.com
 
 # Test SSL certificate
-openssl s_client -connect rushclickmedia.com:443 -servername rushclickmedia.com
+openssl s_client -connect rushclick-crm-zzn8.onrender.com:443 -servername rushclick-crm-zzn8.onrender.com
 ```
 
 #### Step 7: Maintenance Commands
