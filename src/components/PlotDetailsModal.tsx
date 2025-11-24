@@ -61,12 +61,16 @@ export default function PlotDetailsModal({
     status: PlotStatus
     sold_to: string
     sold_by: string
+    hold_by: string
+    hold_valid_till: string
     price: string
   }>({
     plot_number: '',
     status: 'available',
     sold_to: '',
     sold_by: '',
+    hold_by: '',
+    hold_valid_till: '',
     price: ''
   })
   const [plotSizeValue, setPlotSizeValue] = useState('')
@@ -92,6 +96,10 @@ export default function PlotDetailsModal({
         status: plot.status,
         sold_to: plot.sold_to || '',
         sold_by: plot.sold_by || '',
+        hold_by: plot.hold_by || '',
+        hold_valid_till: plot.hold_valid_till
+          ? new Date(plot.hold_valid_till).toISOString().slice(0, 10)
+          : '',
         price: plot.price ? String(plot.price) : ''
       })
       if (plot.plot_size) {
@@ -120,6 +128,8 @@ export default function PlotDetailsModal({
         status: 'available',
         sold_to: '',
         sold_by: '',
+        hold_by: '',
+        hold_valid_till: '',
         price: ''
       })
       setPlotSizeValue('')
@@ -178,6 +188,25 @@ export default function PlotDetailsModal({
       }
       if (!formData.sold_by.trim()) {
         newErrors.sold_by = 'Sold By is required when status is Sold'
+      }
+    }
+
+    const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
+    if (isHoldStatus) {
+      if (!formData.hold_by.trim()) {
+        newErrors.hold_by = 'Hold By is required when the unit is on hold'
+      }
+      if (!formData.hold_valid_till.trim()) {
+        newErrors.hold_valid_till = 'Hold till date is required when the unit is on hold'
+      } else {
+        const holdDate = new Date(formData.hold_valid_till)
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+        if (Number.isNaN(holdDate.getTime())) {
+          newErrors.hold_valid_till = 'Hold till must be a valid date'
+        } else if (holdDate < today) {
+          newErrors.hold_valid_till = 'Hold till cannot be in the past'
+        }
       }
     }
 
@@ -360,6 +389,16 @@ export default function PlotDetailsModal({
       const dimensionUnitValue = (widthValue && lengthValue) 
         ? (plotSizeUnit === 'gaj' ? 'ft' : dimensionUnit)
         : undefined
+      const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
+      const holdByValue = isHoldStatus ? formData.hold_by.trim() : null
+      const holdValidTillIso =
+        isHoldStatus && formData.hold_valid_till
+          ? (() => {
+              const holdDate = new Date(formData.hold_valid_till)
+              holdDate.setHours(23, 59, 59, 999)
+              return holdDate.toISOString()
+            })()
+          : null
 
       if (plot) {
         // Update existing plot
@@ -368,6 +407,8 @@ export default function PlotDetailsModal({
           status: formData.status,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
+          hold_by: holdByValue,
+          hold_valid_till: holdValidTillIso,
           plot_size: plotSizeString,
           width: widthValue,
           length: lengthValue,
@@ -392,6 +433,8 @@ export default function PlotDetailsModal({
           block_id: blockId || undefined,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
+          hold_by: holdByValue,
+          hold_valid_till: holdValidTillIso,
           plot_size: plotSizeString,
           width: widthValue,
           length: lengthValue,
@@ -468,6 +511,7 @@ export default function PlotDetailsModal({
   if (!isOpen) return null
 
   const isSold = formData.status === 'sold'
+  const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
 
   const modalContent = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -557,6 +601,60 @@ export default function PlotDetailsModal({
                 <p className="text-error text-xs mt-1">{errors.status}</p>
               )}
             </div>
+
+            {isHoldStatus && (
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">
+                  Hold By <span className="text-error">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.hold_by}
+                  onChange={(e) => updateField('hold_by', e.target.value)}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                    errors.hold_by
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-warning'
+                  }`}
+                  placeholder="Agent or salesperson name"
+                  disabled={submitting}
+                  required
+                />
+                {errors.hold_by && (
+                  <p className="text-error text-xs mt-1">{errors.hold_by}</p>
+                )}
+                <p className="text-xs text-neutral-500 mt-1">
+                  This overrides the hold owner set during deal stages.
+                </p>
+              </div>
+            )}
+
+            {isHoldStatus && (
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">
+                  Hold Till <span className="text-error">*</span>
+                </label>
+                <input
+                  type="date"
+                  value={formData.hold_valid_till}
+                  onChange={(e) => updateField('hold_valid_till', e.target.value)}
+                  min={new Date().toISOString().slice(0, 10)}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                    errors.hold_valid_till
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-warning'
+                  }`}
+                  disabled={submitting}
+                  required
+                />
+                {errors.hold_valid_till && (
+                  <p className="text-error text-xs mt-1">{errors.hold_valid_till}</p>
+                )}
+                <p className="text-xs text-neutral-500 mt-1">
+                  The unit will automatically release after this date.
+                </p>
+              </div>
+            )}
 
             {/* Sold To - Conditional */}
             {isSold && (

@@ -647,6 +647,9 @@ export default function DealQuotationModal({
               .update({
                 status: 'hold',
                 hold_by: userName,
+                hold_valid_till: formattedExpiryDate
+                  ? new Date(`${formattedExpiryDate}T23:59:59Z`).toISOString()
+                  : null,
                 updated_at: new Date().toISOString()
               })
               .eq('id', unitId)
@@ -741,6 +744,7 @@ export default function DealQuotationModal({
             plot_number: string
             status: string
             hold_by: string
+            hold_valid_till?: string | null
           }> = []
           for (const unitId of selectedUnitIdsArray) {
             const unit = projectDetails?.plots.find(p => p.id === unitId)
@@ -749,8 +753,22 @@ export default function DealQuotationModal({
                 id: unit.id,
                 plot_number: unit.plot_number,
                 status: 'hold',
-                hold_by: userName
+                hold_by: userName,
+                hold_valid_till: formattedExpiryDate || null
               })
+
+              const { error: unitUpdateError } = await supabase
+                .from('plots')
+                .update({
+                  hold_valid_till: formattedExpiryDate
+                    ? new Date(`${formattedExpiryDate}T23:59:59Z`).toISOString()
+                    : null
+                })
+                .eq('id', unit.id)
+
+              if (unitUpdateError) {
+                console.error(`Error updating hold expiry for unit ${unit.id}:`, unitUpdateError)
+              }
             }
           }
           metadata.units_on_hold = unitsOnHoldData

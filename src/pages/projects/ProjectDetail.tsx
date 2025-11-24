@@ -6,6 +6,7 @@ import type { ProjectWithPlots, Plot } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import Swal from 'sweetalert2'
+import { supabase } from '../../../supabase/lib/supabase'
 
 type InventoryFilterState = {
   includeBlocks: string[]
@@ -54,6 +55,35 @@ const STATUS_LABELS: Record<string, string> = {
   strong_hold: 'Strong Hold'
 }
 
+const BLOCK_COLOR_FALLBACK = {
+  border: 'border-neutral-300',
+  bg: 'bg-neutral-50',
+  dot: 'bg-neutral-400',
+  name: 'Units'
+}
+
+type InventoryBlockSection = {
+  blockId: string
+  blockName: string
+  color: { border: string; bg: string; dot: string; dotOpacity?: string; name: string }
+  columns: number
+  rows: number
+  cells: Array<{ plot: Plot | null }>
+  totalSlots: number
+  actualUnits: number
+}
+
+type QuotationHoldMetadata = {
+  expiry_date?: string
+  selected_unit_ids?: string[]
+  units_on_hold?: Array<{
+    id: string
+    plot_number?: string
+    status?: string
+    hold_by?: string
+  }>
+}
+
 export default function ProjectDetail() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
@@ -61,13 +91,19 @@ export default function ProjectDetail() {
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedPlot, setSelectedPlot] = useState<{ plot: Plot | null; gridRow: number; gridCol: number } | null>(null)
+  const [selectedPlot, setSelectedPlot] = useState<{
+    plot: Plot | null
+    gridRow: number
+    gridCol: number
+    blockId?: string | null
+  } | null>(null)
   const [showPlotModal, setShowPlotModal] = useState(false)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
   const [inventoryFilters, setInventoryFilters] = useState<ZohoFilterData | null>(null)
   const [showInventoryFilters, setShowInventoryFilters] = useState(false)
   const [inventoryViewMode, setInventoryViewMode] = useState<'grid' | 'list'>('grid')
   const gridContainerRef = useRef<HTMLDivElement>(null)
+  const [quotationHoldMap, setQuotationHoldMap] = useState<Record<string, string>>({})
 
   // Get blocks and determine if project has blocks
   const hasBlocks = project && project.blocks && project.blocks.length > 0
@@ -332,6 +368,52 @@ export default function ProjectDetail() {
     }
   }, [id, profile, profileLoading, fetchProject])
 
+  const releaseExpiredHoldUnits = useCallback(async () => {
+    if (!project || !profile) {
+      return
+    }
+
+    const now = new Date()
+
+    const expiredPlots = project.plots.filter(plot => {
+      if (!(plot.status === 'hold' || plot.status === 'strong_hold')) {
+        return false
+      }
+      if (!plot.hold_valid_till) {
+        return false
+      }
+      const expiry = new Date(plot.hold_valid_till)
+      return !Number.isNaN(expiry.getTime()) && expiry < now
+    })
+
+    if (!expiredPlots.length) {
+      return
+    }
+
+    try {
+      await Promise.all(
+        expiredPlots.map(plot =>
+          ProjectService.updatePlot(
+            plot.id,
+            {
+              status: 'available',
+              hold_by: null,
+              hold_valid_till: null
+            },
+            profile
+          )
+        )
+      )
+      fetchProject()
+    } catch (err) {
+      console.error('Failed to auto-release expired holds:', err)
+    }
+  }, [project, profile, fetchProject])
+
+  useEffect(() => {
+    void releaseExpiredHoldUnits()
+  }, [releaseExpiredHoldUnits])
+
   const handlePlotClick = (gridRow: number, gridCol: number) => {
     if (!project) return
 
@@ -345,7 +427,12 @@ export default function ProjectDetail() {
       return // Do not open modal for sold plots
     }
 
-    setSelectedPlot({ plot, gridRow, gridCol })
+    setSelectedPlot({
+      plot,
+      gridRow,
+      gridCol,
+      blockId: plot?.block_id ?? effectiveBlockId ?? null
+    })
     setShowPlotModal(true)
   }
 
@@ -356,10 +443,99 @@ export default function ProjectDetail() {
     setSelectedPlot({
       plot,
       gridRow: plot.grid_row ?? 0,
-      gridCol: plot.grid_col ?? 0
+      gridCol: plot.grid_col ?? 0,
+      blockId: plot.block_id ?? null
     })
     setShowPlotModal(true)
   }
+
+  const handleEmptySlotSelection = (blockId: string | null, gridRow: number, gridCol: number) => {
+    if (!project) return
+    setSelectedPlot({
+      plot: null,
+      gridRow,
+      gridCol,
+      blockId
+    })
+    setShowPlotModal(true)
+  }
+
+  const loadQuotationHoldExpiries = useCallback(async () => {
+    if (!project?.plots?.length) {
+      setQuotationHoldMap({})
+      return
+    }
+
+    try {
+      const relevantPlotIds = new Set(project.plots.map(plot => plot.id))
+      const today = new Date()
+
+      const { data, error } = await supabase
+        .from('timeline_events')
+        .select(`
+          id,
+          metadata,
+          lead_id,
+          leads!inner (
+            id,
+            deal_stage,
+            is_deal
+          )
+        `)
+        .eq('title', 'Deal Stage Changed to Quotation')
+        .eq('leads.is_deal', true)
+        .eq('leads.deal_stage', 'Quotation')
+
+      if (error || !data) {
+        console.error('Failed to load quotation hold expiries:', error)
+        setQuotationHoldMap({})
+        return
+      }
+
+      const nextMap: Record<string, string> = {}
+
+      data.forEach(event => {
+        const metadata = (event.metadata ?? null) as QuotationHoldMetadata | null
+        const expiryDate = metadata?.expiry_date
+        if (!expiryDate) {
+          return
+        }
+
+        const expiry = new Date(expiryDate)
+        if (Number.isNaN(expiry.getTime()) || expiry < today) {
+          return
+        }
+
+        const unitsOnHold = metadata?.units_on_hold ?? []
+
+        if (unitsOnHold.length > 0) {
+          unitsOnHold.forEach(unit => {
+            if (unit.id && relevantPlotIds.has(unit.id)) {
+              nextMap[unit.id] = expiryDate
+            }
+          })
+          return
+        }
+
+        if (Array.isArray(metadata?.selected_unit_ids)) {
+          metadata.selected_unit_ids.forEach(unitId => {
+            if (unitId && relevantPlotIds.has(unitId)) {
+              nextMap[unitId] = expiryDate
+            }
+          })
+        }
+      })
+
+      setQuotationHoldMap(nextMap)
+    } catch (err) {
+      console.error('Unexpected error loading quotation holds:', err)
+      setQuotationHoldMap({})
+    }
+  }, [project])
+
+  useEffect(() => {
+    void loadQuotationHoldExpiries()
+  }, [loadQuotationHoldExpiries])
 
   const handlePlotSaved = () => {
     setShowPlotModal(false)
@@ -401,6 +577,16 @@ export default function ProjectDetail() {
     if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
     if ((plot.status === 'hold' || plot.status === 'strong_hold') && plot.hold_by) {
       content += `\nHold By: ${plot.hold_by}`
+
+      const holdExpiry = plot.hold_valid_till || quotationHoldMap[plot.id]
+      if (holdExpiry) {
+        const formattedExpiry = new Date(holdExpiry).toLocaleDateString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        })
+        content += `\nHold till: ${formattedExpiry}`
+      }
     }
     
     // Add note for sold plots that they're not editable
@@ -429,6 +615,27 @@ export default function ProjectDetail() {
     })
     return summary
   }, [filteredPlots])
+
+  const baseGridDimensions = useMemo(() => {
+    if (activeBlock) {
+      return {
+        rows: activeBlock.grid_rows || 0,
+        cols: activeBlock.grid_cols || 0,
+        total: activeBlock.number_of_plots || 0
+      }
+    }
+    const total = project?.number_of_plots ?? 0
+    if (total <= 0) {
+      return { rows: 0, cols: 0, total: 0 }
+    }
+    const rows = Math.ceil(Math.sqrt(total))
+    const cols = Math.ceil(total / rows)
+    return { rows, cols, total }
+  }, [activeBlock, project])
+
+  const gridRows = baseGridDimensions.rows
+  const gridCols = baseGridDimensions.cols
+  const totalBoxes = baseGridDimensions.total
 
   if (profileLoading || loading) {
     return (
@@ -474,32 +681,6 @@ export default function ProjectDetail() {
       </div>
     )
   }
-
-  // Calculate grid dimensions based on selected block or project defaults
-  // When no blocks: calculate dimensions to have approximately number_of_plots total cells
-  const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
-    if (numPlots <= 0) return { rows: 0, cols: 0 }
-    // Calculate square-ish grid: rows = sqrt(numPlots), cols = ceil(numPlots/rows)
-    const rows = Math.ceil(Math.sqrt(numPlots))
-    const cols = Math.ceil(numPlots / rows)
-    return { rows, cols }
-  }
-
-  const gridDimensions = activeBlock
-    ? { rows: activeBlock.grid_rows, cols: activeBlock.grid_cols }
-    : calculateGridDimensions(project?.number_of_plots || 0)
-  
-  const gridRows = gridDimensions.rows
-  const gridCols = gridDimensions.cols
-  
-  // For both projects and blocks: limit to exactly number_of_plots cells
-  const maxPlots = activeBlock
-    ? activeBlock.number_of_plots
-    : (project?.number_of_plots || 0)
-  
-  // Total boxes to render: exactly maxPlots (not gridRows * gridCols)
-  // This ensures we only show the exact number of plots, even if grid is larger
-  const totalBoxes = maxPlots
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -631,12 +812,6 @@ export default function ProjectDetail() {
             </div>
           )}
 
-          {hasBlocks && inventoryViewMode === 'list' && (
-            <div className="mb-6 bg-background-secondary rounded-lg shadow-lg border border-neutral-200 px-6 py-4 text-sm text-neutral-600">
-              Showing units from every block. Apply a status filter (e.g. Sold) to review inventory across the entire project.
-            </div>
-          )}
-
           {/* Active Filters Chip */}
           {activeInventoryFiltersCount > 0 && (
             <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
@@ -682,16 +857,22 @@ export default function ProjectDetail() {
               <div>
                 <p className="text-sm text-neutral-500 mb-1">Current View</p>
                 <h2 className="text-2xl font-semibold text-neutral-900">
-                  {activeBlock ? activeBlock.name : 'All Units'}
+                  {inventoryViewMode === 'list'
+                    ? 'All Units'
+                    : activeBlock
+                      ? activeBlock.name
+                      : 'All Units'}
                 </h2>
                 <p className="text-sm text-neutral-600 mt-1">
-                  Grid {gridRows}×{gridCols} • {totalBoxes} cells
-                  {activeBlock && (
-                    <> • {activeBlock.number_of_plots} units configured</>
-                  )}
-                  {!activeBlock && project && (
-                    <> • {project.number_of_plots} units</>
-                  )}
+                  <>
+                    Grid {gridRows}×{gridCols} • {totalBoxes} cells
+                    {activeBlock && (
+                      <> • {activeBlock.number_of_plots} units configured</>
+                    )}
+                    {!activeBlock && project && (
+                      <> • {project.number_of_plots} units</>
+                    )}
+                  </>
                 </p>
               </div>
               <div className="flex flex-wrap gap-4">
@@ -705,12 +886,14 @@ export default function ProjectDetail() {
                     </div>
                   </div>
                 ))}
-                <div className="flex items-center gap-2">
-                  <span className="h-3 w-3 rounded-full bg-neutral-200"></span>
-                  <p className="text-xs font-medium text-neutral-600">
-                    Empty Units • {totalBoxes - filteredPlots.length}
-                  </p>
-                </div>
+                {inventoryViewMode === 'grid' && (
+                  <div className="flex items-center gap-2">
+                    <span className="h-3 w-3 rounded-full bg-neutral-200"></span>
+                    <p className="text-xs font-medium text-neutral-600">
+                      Empty Units • {totalBoxes - filteredPlots.length}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -760,7 +943,11 @@ export default function ProjectDetail() {
             <InventoryListView
               plots={filteredPlots}
               onSelectPlot={handlePlotRowClick}
+        onSelectEmptySlot={handleEmptySlotSelection}
               blockNameMap={blockNameMap}
+              blocks={project.blocks}
+              getPlotTooltipContent={getPlotTooltipContent}
+              isPlotEditable={isPlotEditable}
             />
           )}
         </div>
@@ -779,7 +966,7 @@ export default function ProjectDetail() {
           plot={selectedPlot.plot}
           gridRow={selectedPlot.gridRow}
           gridCol={selectedPlot.gridCol}
-          blockId={selectedPlot.plot?.block_id ?? effectiveBlockId ?? undefined}
+          blockId={selectedPlot.blockId ?? selectedPlot.plot?.block_id ?? effectiveBlockId ?? undefined}
         />
       )}
     </div>
@@ -789,28 +976,251 @@ export default function ProjectDetail() {
 const InventoryListView = memo(function InventoryListView({
   plots,
   onSelectPlot,
-  blockNameMap
+  onSelectEmptySlot,
+  blockNameMap,
+  blocks,
+  getPlotTooltipContent,
+  isPlotEditable
 }: {
   plots: Plot[]
   onSelectPlot: (plot: Plot) => void
+  onSelectEmptySlot?: (blockId: string | null, row: number, col: number) => void
   blockNameMap: Record<string, string>
+  blocks?: Array<{ id: string; name: string; grid_rows: number; grid_cols: number; number_of_plots: number }>
+  getPlotTooltipContent?: (plot: Plot | null) => string
+  isPlotEditable?: (plot: Plot | null) => boolean
 }) {
-  if (plots.length === 0) {
-    return (
-      <div className="bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-6">
-        <div className="flex items-center text-neutral-600">
-          <i className="fas fa-info-circle mr-2 text-neutral-500"></i>
-          No units match the applied filters.
-        </div>
-      </div>
-    )
-  }
+  const hasPlots = plots.length > 0
+  const normalizedBlocks = blocks ?? []
+  const canRenderUnifiedGrid = normalizedBlocks.length > 0
 
   const formatCurrency = (value?: number | string | null) => {
     if (value === null || value === undefined || value === '') return '—'
     const numericValue = typeof value === 'string' ? Number(value) : value
     if (Number.isNaN(numericValue)) return '—'
     return `₹${numericValue.toLocaleString('en-IN')}`
+  }
+
+  const blockColors = useMemo(() => {
+    const configs = [
+      { border: 'border-primary', bg: 'bg-primary-50', dot: 'bg-primary' },
+      { border: 'border-success', bg: 'bg-success-light', dot: 'bg-success' },
+      { border: 'border-info', bg: 'bg-info-light', dot: 'bg-info' },
+      { border: 'border-primary', bg: 'bg-primary-50', dot: 'bg-chart-purple', dotOpacity: 'opacity-80' },
+      { border: 'border-warning', bg: 'bg-warning-light', dot: 'bg-warning' },
+      { border: 'border-primary', bg: 'bg-primary-100', dot: 'bg-primary-500' },
+      { border: 'border-info', bg: 'bg-primary-50', dot: 'bg-info-dark' },
+      { border: 'border-success', bg: 'bg-primary-50', dot: 'bg-success-dark' }
+    ]
+
+    return normalizedBlocks.reduce<Record<string, { border: string; bg: string; dot: string; dotOpacity?: string; name: string }>>((acc, block, index) => {
+      const config = configs[index % configs.length]
+      acc[block.id] = { ...config, name: block.name }
+      return acc
+    }, {})
+  }, [normalizedBlocks])
+
+  const blockCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    plots.forEach(plot => {
+      const key = plot.block_id || 'no-block'
+      counts[key] = (counts[key] ?? 0) + 1
+    })
+    return counts
+  }, [plots])
+
+  const plotsByBlock = useMemo(() => {
+    const map = new Map<string, Plot[]>()
+    plots.forEach(plot => {
+      const key = plot.block_id || 'no-block'
+      const list = map.get(key) ?? []
+      list.push(plot)
+      map.set(key, list)
+    })
+    return map
+  }, [plots])
+
+  const unassignedPlots = plotsByBlock.get('no-block') ?? []
+
+  const blockSections = useMemo<InventoryBlockSection[]>(() => {
+    if (!canRenderUnifiedGrid) {
+      return []
+    }
+
+    const buildCells = (
+      blockId: string,
+      blockName: string,
+      config: { grid_rows?: number; grid_cols?: number; number_of_plots?: number },
+      color: { border: string; bg: string; dot: string; dotOpacity?: string; name: string },
+      sectionPlots: Plot[]
+    ): InventoryBlockSection => {
+      const sortedPlots = sectionPlots.slice().sort((a, b) =>
+        (a.plot_number || '').localeCompare(b.plot_number || '')
+      )
+
+      const baseCols = Math.max(0, config.grid_cols || 0)
+      const baseRows = Math.max(0, config.grid_rows || 0)
+      const plannedUnits = config.number_of_plots || sortedPlots.length
+
+      const derivedColumns = baseCols > 0 ? baseCols : Math.max(1, Math.ceil(Math.sqrt(Math.max(plannedUnits, 1))))
+      const derivedRows =
+        baseRows > 0 ? baseRows : Math.max(1, Math.ceil(Math.max(plannedUnits, sortedPlots.length || 1) / derivedColumns))
+
+      const totalSlots = derivedColumns * derivedRows
+      const slotMap = new Map<number, Plot>()
+      const overflow: Plot[] = []
+
+      sortedPlots.forEach(plot => {
+        const normalizedRow = Math.min(derivedRows - 1, Math.max(0, plot.grid_row ?? 0))
+        const normalizedCol = Math.min(derivedColumns - 1, Math.max(0, plot.grid_col ?? 0))
+        const index = normalizedRow * derivedColumns + normalizedCol
+        if (!slotMap.has(index)) {
+          slotMap.set(index, plot)
+        } else {
+          overflow.push(plot)
+        }
+      })
+
+      const cells = Array.from({ length: totalSlots }, (_, index) => {
+        if (slotMap.has(index)) {
+          return { plot: slotMap.get(index) ?? null }
+        }
+        if (overflow.length > 0) {
+          return { plot: overflow.shift() ?? null }
+        }
+        return { plot: null }
+      })
+
+      return {
+        blockId,
+        blockName,
+        color,
+        columns: derivedColumns,
+        rows: derivedRows,
+        cells,
+        totalSlots,
+        actualUnits: sortedPlots.length
+      }
+    }
+
+    const sections = normalizedBlocks.map(block => {
+      const color = blockColors[block.id] || { ...BLOCK_COLOR_FALLBACK, name: block.name }
+      const blockPlots = plotsByBlock.get(block.id) ?? []
+      return buildCells(block.id, block.name, block, color, blockPlots)
+    })
+
+    if (unassignedPlots.length > 0) {
+      const unassignedColor = { ...BLOCK_COLOR_FALLBACK, name: blockNameMap[''] || 'Unassigned' }
+      sections.push(
+        buildCells(
+          'no-block',
+          unassignedColor.name,
+          { number_of_plots: unassignedPlots.length },
+          unassignedColor,
+          unassignedPlots
+        )
+      )
+    }
+
+    return sections
+  }, [canRenderUnifiedGrid, normalizedBlocks, blockColors, plotsByBlock, unassignedPlots.length, blockNameMap])
+
+  const legendEntries = useMemo(() => {
+    const entries = normalizedBlocks.map(block => ({
+      id: block.id,
+      name: block.name,
+      color: blockColors[block.id],
+      count: blockCounts[block.id] ?? 0
+    }))
+    if (unassignedPlots.length > 0) {
+      entries.push({
+        id: 'no-block',
+        name: blockNameMap[''] || 'Unassigned',
+        color: BLOCK_COLOR_FALLBACK,
+        count: unassignedPlots.length
+      })
+    }
+    return entries
+  }, [normalizedBlocks, blockColors, blockCounts, unassignedPlots.length, blockNameMap])
+
+  if (!canRenderUnifiedGrid) {
+    return (
+      <div className="bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-neutral-900 flex items-center gap-2">
+            <i className="fas fa-layer-group text-neutral-600"></i>
+            Project Inventory
+          </h3>
+          <p className="text-sm text-neutral-600">{plots.length} units</p>
+        </div>
+        {hasPlots ? (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead>
+                <tr className="text-neutral-500">
+                  <th className="py-3 pr-4 font-medium">Unit</th>
+                  <th className="py-3 pr-4 font-medium">Block</th>
+                  <th className="py-3 pr-4 font-medium">Status</th>
+                  <th className="py-3 pr-4 font-medium">Size</th>
+                  <th className="py-3 pr-4 font-medium">Price</th>
+                  <th className="py-3 pr-4 font-medium">Assigned</th>
+                  <th className="py-3 pr-4 font-medium text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plots.map(plot => {
+                  const statusColors = PLOT_STATUS_COLORS[plot.status]
+                  const isEditable = plot.status !== 'sold'
+                  return (
+                    <tr
+                      key={plot.id ?? `${plot.block_id || 'project'}-${plot.grid_row ?? 0}-${plot.grid_col ?? 0}`}
+                      className="border-t border-neutral-200"
+                    >
+                      <td className="py-3 pr-4 font-semibold text-neutral-900">{plot.plot_number || '—'}</td>
+                      <td className="py-3 pr-4 text-neutral-700">{blockNameMap[plot.block_id || ''] || '—'}</td>
+                      <td className="py-3 pr-4">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold uppercase ${
+                            statusColors ? `${statusColors.bg} ${statusColors.text}` : 'bg-neutral-100 text-neutral-700'
+                          }`}
+                        >
+                          {STATUS_LABELS[plot.status] || plot.status}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-4 text-neutral-700">{plot.plot_size || '—'}</td>
+                      <td className="py-3 pr-4 text-neutral-700">{formatCurrency(plot.price)}</td>
+                      <td className="py-3 pr-4 text-neutral-700">
+                        {plot.sold_to || plot.hold_by || '—'}
+                      </td>
+                      <td className="py-3 pr-0 text-right">
+                        <button
+                          type="button"
+                          disabled={!isEditable}
+                          onClick={() => onSelectPlot(plot)}
+                          className={`inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 ${
+                            isEditable
+                              ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
+                              : 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
+                          }`}
+                        >
+                          <i className="fas fa-pen-to-square mr-2"></i>
+                          Manage
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="flex items-center text-neutral-600">
+            <i className="fas fa-info-circle mr-2 text-neutral-500"></i>
+            No units match the applied filters.
+          </div>
+        )}
+      </div>
+    )
   }
 
   return (
@@ -822,69 +1232,206 @@ const InventoryListView = memo(function InventoryListView({
         </h3>
         <p className="text-sm text-neutral-600">{plots.length} units</p>
       </div>
-      <div className="overflow-x-auto">
-        <table className="min-w-full text-left text-sm">
-          <thead>
-            <tr className="text-neutral-500">
-              <th className="py-3 pr-4 font-medium">Unit</th>
-              <th className="py-3 pr-4 font-medium">Block</th>
-              <th className="py-3 pr-4 font-medium">Status</th>
-              <th className="py-3 pr-4 font-medium">Size</th>
-              <th className="py-3 pr-4 font-medium">Price</th>
-              <th className="py-3 pr-4 font-medium">Assigned</th>
-              <th className="py-3 pr-4 font-medium text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {plots.map(plot => {
-              const statusColors = PLOT_STATUS_COLORS[plot.status]
-              const isEditable = plot.status !== 'sold'
-              return (
-                <tr
-                  key={plot.id ?? `${plot.block_id || 'project'}-${plot.grid_row ?? 0}-${plot.grid_col ?? 0}`}
-                  className="border-t border-neutral-200"
-                >
-                  <td className="py-3 pr-4 font-semibold text-neutral-900">{plot.plot_number || '—'}</td>
-                  <td className="py-3 pr-4 text-neutral-700">{blockNameMap[plot.block_id || ''] || '—'}</td>
-                  <td className="py-3 pr-4">
-                    <span
-                      className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold uppercase ${
-                        statusColors ? `${statusColors.bg} ${statusColors.text}` : 'bg-neutral-100 text-neutral-700'
-                      }`}
-                    >
-                      {STATUS_LABELS[plot.status] || plot.status}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4 text-neutral-700">{plot.plot_size || '—'}</td>
-                  <td className="py-3 pr-4 text-neutral-700">{formatCurrency(plot.price)}</td>
-                  <td className="py-3 pr-4 text-neutral-700">
-                    {plot.sold_to || plot.hold_by || '—'}
-                  </td>
-                  <td className="py-3 pr-0 text-right">
-                    <button
-                      type="button"
-                      disabled={!isEditable}
-                      onClick={() => onSelectPlot(plot)}
-                      className={`inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 ${
-                        isEditable
-                          ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
-                          : 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
-                      }`}
-                    >
-                      <i className="fas fa-pen-to-square mr-2"></i>
-                      Manage
-                    </button>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+
+      <div className="flex flex-wrap gap-3 mb-6">
+        {legendEntries.map(entry => (
+          <div key={entry.id} className="inline-flex items-center gap-2 px-3 py-1.5 bg-white rounded-md border border-neutral-200 shadow-sm">
+            <div className={`w-3 h-3 rounded-full ${entry.color.dot} border-2 ${entry.color.border}`}></div>
+            <span className="text-sm font-medium text-neutral-800">{entry.name}</span>
+            <span className="text-xs text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded-full">
+              {entry.count} {entry.count === 1 ? 'unit' : 'units'}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        {blockSections.map(section => (
+          <div key={section.blockId} className="border border-neutral-200 rounded-xl bg-white shadow-sm p-4 flex flex-col gap-4">
+            <div className="flex items-center justify-between text-sm font-semibold text-neutral-700">
+              <span className="flex items-center gap-2">
+                <span className={`w-2.5 h-2.5 rounded-full ${section.color.dot} border ${section.color.border}`}></span>
+                {section.blockName}
+              </span>
+              <span className="text-xs text-neutral-500">
+                {section.columns} cols • {section.rows} rows • {section.totalSlots} slots • {section.actualUnits} units
+              </span>
+            </div>
+            <div className="overflow-auto">
+              <div
+                className="grid gap-3 justify-center min-w-max"
+                style={{
+                  gridTemplateColumns: `repeat(${section.columns}, minmax(64px, 1fr))`
+                }}
+              >
+                {section.cells.map((cell, index) => {
+                  const plot = cell.plot
+                  const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
+                  const editable = isPlotEditable?.(plot ?? null) ?? !plot
+                  const row = Math.floor(index / section.columns)
+                  const col = index % section.columns
+                  const normalizedBlockId = section.blockId === 'no-block' ? null : section.blockId
+
+                  const handleCellSelect = () => {
+                    if (!editable) return
+                    if (plot) {
+                      onSelectPlot(plot)
+                      return
+                    }
+                    onSelectEmptySlot?.(normalizedBlockId, row, col)
+                  }
+
+                  return (
+                    <PlotBoxWithBlockMarker
+                      key={`${section.blockId}-${row}-${col}`}
+                      isEmpty={!plot}
+                      plot={plot}
+                      statusColors={statusColors}
+                      isEditable={editable}
+                      onClick={handleCellSelect}
+                      tooltipContent={
+                        plot ? getPlotTooltipContent?.(plot) ?? '' : `Empty slot • ${section.blockName}`
+                      }
+                      blockColor={section.color}
+                      blockNameMap={blockNameMap}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   )
 })
 
+// Plot box used in the unified grid with block marker indicator
+const PlotBoxWithBlockMarker = memo(function PlotBoxWithBlockMarker({
+  isEmpty,
+  plot,
+  statusColors,
+  isEditable,
+  onClick,
+  tooltipContent,
+  blockColor,
+  blockNameMap
+}: {
+  isEmpty: boolean
+  plot: Plot | null
+  statusColors: { bg: string; text: string; border: string } | null
+  isEditable: boolean
+  onClick: () => void
+  tooltipContent: string
+  blockColor: { border: string; bg: string; dot: string; dotOpacity?: string; name: string }
+  blockNameMap: Record<string, string>
+}) {
+  const [showTooltip, setShowTooltip] = useState(false)
+  const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 })
+  const boxRef = useRef<HTMLDivElement>(null)
+
+  const updateTooltipPosition = () => {
+    if (boxRef.current) {
+      const rect = boxRef.current.getBoundingClientRect()
+      setTooltipPosition({
+        top: rect.top + window.scrollY,
+        left: rect.left + rect.width / 2
+      })
+    }
+  }
+
+  const handleMouseEnter = () => {
+    updateTooltipPosition()
+    setShowTooltip(true)
+  }
+
+  const handleMouseLeave = () => {
+    setShowTooltip(false)
+  }
+
+  return (
+    <>
+      <div
+        ref={boxRef}
+        onClick={isEditable ? onClick : undefined}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        className={`
+          aspect-square
+          transition-all
+          duration-200
+          flex
+          items-center
+          justify-center
+          relative
+          rounded-md
+          border-2
+          ${blockColor.border}
+          shadow-sm
+          ${isEditable
+            ? 'cursor-pointer hover:scale-[1.05] hover:z-10 hover:ring-2 hover:ring-primary/50 hover:shadow-md'
+            : 'cursor-not-allowed opacity-75'
+          }
+          ${isEmpty
+            ? `bg-neutral-50 ${blockColor.bg} hover:bg-neutral-100 border-dashed`
+            : statusColors
+              ? `${statusColors.bg} ${statusColors.text} border-solid`
+              : 'bg-white border-solid'
+          }
+        `}
+        title={
+          isEmpty
+            ? `${blockColor.name} • Empty slot`
+            : !isEditable
+              ? 'This unit is sold and cannot be edited'
+              : (blockNameMap[plot?.block_id || ''] || blockColor.name)
+        }
+        style={{
+          width: '60px',
+          height: '60px'
+        }}
+      >
+        {isEmpty ? (
+          <i className="fas fa-plus text-neutral-500 text-xs"></i>
+        ) : (
+          <>
+            <div className="flex flex-col items-center justify-center text-center leading-tight px-0.5">
+              <span className="text-xs font-bold tracking-wide">{plot?.plot_number}</span>
+              {plot?.status && (
+                <span className="text-[8px] font-semibold uppercase mt-0.5 opacity-90">
+                  {STATUS_LABELS[plot.status]?.substring(0, 3)}
+                </span>
+              )}
+            </div>
+            <div
+              className={`absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full ${blockColor.dot} ${blockColor.dotOpacity || ''} border-2 border-white shadow`}
+              title={blockColor.name}
+            ></div>
+          </>
+        )}
+      </div>
+      {showTooltip && tooltipContent && typeof window !== 'undefined' && (
+        <div
+          className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[10000] max-w-xs break-words whitespace-pre-line pointer-events-none"
+          style={{
+            top: `${tooltipPosition.top}px`,
+            left: `${tooltipPosition.left}px`,
+            transform: 'translate(-50%, -100%)',
+            marginTop: '-8px'
+          }}
+        >
+          <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-neutral-800"></div>
+          {tooltipContent}
+          {plot && blockColor.name !== 'No Block' && (
+            <div className="mt-1 pt-1 border-t border-neutral-600 text-xs">
+              Block: {blockColor.name}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+})
 // Plot Box Component - Memoized for performance
 const PlotBox = memo(function PlotBox({
   isEmpty,
