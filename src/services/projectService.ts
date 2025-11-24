@@ -787,6 +787,8 @@ export class ProjectService {
           status: data.status,
           sold_to: data.sold_to || null,
           sold_by: data.sold_by || null,
+          hold_by: data.hold_by || null,
+          hold_valid_till: data.hold_valid_till || null,
           plot_size: data.plot_size || null,
           width: data.width || null,
           length: data.length || null,
