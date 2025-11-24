@@ -5,12 +5,13 @@ interface QuotationExpiryMetadata {
   expiry_date: string
   selected_unit_ids?: string[]
   primary_unit_id?: string
-  units_on_hold?: Array<{
-    id: string
-    plot_number: string
-    status: string
-    hold_by: string
-  }>
+    units_on_hold?: Array<{
+      id: string
+      plot_number: string
+      status: string
+      hold_by: string
+      hold_valid_till?: string | null
+    }>
   [key: string]: unknown
 }
 
@@ -109,6 +110,8 @@ export class QuotationExpiryService {
     try {
       const selectedUnitIds = metadata.selected_unit_ids || []
       const unitsOnHold = metadata.units_on_hold || []
+      const today = new Date()
+      const todayUTC = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()))
 
       if (selectedUnitIds.length === 0) {
         // No units to release, but still create expiry event
@@ -151,11 +154,25 @@ export class QuotationExpiryService {
 
           // Release unit if it's on hold
           if (unitData.status === 'hold' || unitData.status === 'strong_hold') {
+            const holdMetadata = unitsOnHold.find((u) => u.id === unitId)
+            const unitHoldExpiry =
+              holdMetadata?.hold_valid_till || metadata.expiry_date
+
+            const shouldRelease =
+              !unitHoldExpiry ||
+              new Date(unitHoldExpiry).getTime() <= todayUTC.getTime()
+
+            if (!shouldRelease) {
+              alreadyReleasedUnits.push(unitData.plot_number || unitId)
+              continue
+            }
+
             const { error: unitError } = await supabase
               .from('plots')
               .update({
                 status: 'available',
                 hold_by: null,
+                hold_valid_till: null,
                 updated_at: new Date().toISOString()
               })
               .eq('id', unitId)
