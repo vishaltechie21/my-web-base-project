@@ -3,7 +3,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
-import { QuotationExpiryService } from '../services/quotationExpiryService.ts'
+import { QuotationExpiryService } from '../services/quotationExpiryService'
 import { useProfile } from '../hooks/useProfile'
 import { NumberInput } from './NumberInput'
 import { UnitSelectionList } from './UnitSelectionList'
@@ -20,10 +20,7 @@ interface DealQuotationModalProps {
   currentPlotId?: string | null
 }
 
-export default DealQuotationModal
-export { DealQuotationModal }
-
-function DealQuotationModal({
+export default function DealQuotationModal({
   isOpen,
   onClose,
   onSuccess,
@@ -61,12 +58,12 @@ function DealQuotationModal({
       setQuotationDate(today)
 
       // Check for expired quotation when modal opens
-      void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed: boolean) => {
+      void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed) => {
         if (wasProcessed) {
           // Refresh lead data if expiry was processed
           onSuccess()
         }
-      }).catch((error: unknown) => {
+      }).catch((error) => {
         console.error('Error checking quotation expiry:', error)
       })
     } else {
@@ -650,6 +647,9 @@ function DealQuotationModal({
               .update({
                 status: 'hold',
                 hold_by: userName,
+                hold_valid_till: formattedExpiryDate
+                  ? new Date(`${formattedExpiryDate}T23:59:59Z`).toISOString()
+                  : null,
                 updated_at: new Date().toISOString()
               })
               .eq('id', unitId)
@@ -744,6 +744,7 @@ function DealQuotationModal({
             plot_number: string
             status: string
             hold_by: string
+            hold_valid_till?: string | null
           }> = []
           for (const unitId of selectedUnitIdsArray) {
             const unit = projectDetails?.plots.find(p => p.id === unitId)
@@ -752,8 +753,22 @@ function DealQuotationModal({
                 id: unit.id,
                 plot_number: unit.plot_number,
                 status: 'hold',
-                hold_by: userName
+                hold_by: userName,
+                hold_valid_till: formattedExpiryDate || null
               })
+
+              const { error: unitUpdateError } = await supabase
+                .from('plots')
+                .update({
+                  hold_valid_till: formattedExpiryDate
+                    ? new Date(`${formattedExpiryDate}T23:59:59Z`).toISOString()
+                    : null
+                })
+                .eq('id', unit.id)
+
+              if (unitUpdateError) {
+                console.error(`Error updating hold expiry for unit ${unit.id}:`, unitUpdateError)
+              }
             }
           }
           metadata.units_on_hold = unitsOnHoldData
@@ -1227,3 +1242,4 @@ function DealQuotationModal({
     </div>
   )
 }
+
