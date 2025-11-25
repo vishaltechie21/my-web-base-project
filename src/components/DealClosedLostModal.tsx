@@ -4,6 +4,7 @@ import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
+import type { Json } from '../../supabase/types/database.types'
 
 interface DealClosedLostModalProps {
   isOpen: boolean
@@ -215,6 +216,42 @@ export default function DealClosedLostModal({
       } catch (timelineError) {
         console.error('Error creating timeline event:', timelineError)
         // Don't throw - allow the deal update to succeed even if timeline event fails
+      }
+
+      // Mark any pending reopen requests as expired when deal is closed lost
+      try {
+        const { data: reopenEvents, error: reopenError } = await supabase
+          .from('timeline_events')
+          .select('id, metadata')
+          .eq('lead_id', leadId)
+          .eq('title', 'Deal Reopen Request')
+
+        if (reopenError) {
+          console.error('Error fetching reopen requests to expire:', reopenError)
+        } else {
+          const nowIso = new Date().toISOString()
+          const eventsToExpire =
+            reopenEvents?.filter((event) => {
+              if (!event.metadata || typeof event.metadata !== 'object') return false
+              const metadata = event.metadata as Record<string, unknown>
+              return metadata.status === 'pending'
+            }) || []
+
+          await Promise.all(
+            eventsToExpire.map((event) => {
+              const metadata = (event.metadata as Record<string, unknown>) || {}
+              const updatedMetadata = {
+                ...metadata,
+                status: 'expired',
+                expired_at: nowIso,
+                expired_reason: 'Deal closed as lost'
+              }
+              return timelineService.updateTimelineEvent(event.id, { metadata: updatedMetadata as Json })
+            })
+          )
+        }
+      } catch (expireError) {
+        console.error('Error expiring pending reopen requests:', expireError)
       }
 
       // Close modal first, then show success message

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
@@ -28,6 +28,27 @@ const TIME_SLOTS = [
   '05:00 PM', '05:30 PM', '06:00 PM'
 ]
 
+const padNumber = (value: number) => value.toString().padStart(2, '0')
+
+const getTodayIsoDate = () => {
+  const now = new Date()
+  return `${now.getFullYear()}-${padNumber(now.getMonth() + 1)}-${padNumber(now.getDate())}`
+}
+
+const convertTimeSlotToMinutes = (slot: string): number => {
+  const [time, meridiem] = slot.split(' ')
+  const [rawHours, rawMinutes] = time.split(':').map(Number)
+  let hours = rawHours
+
+  if (meridiem === 'PM' && hours !== 12) {
+    hours += 12
+  } else if (meridiem === 'AM' && hours === 12) {
+    hours = 0
+  }
+
+  return hours * 60 + rawMinutes
+}
+
 export default function DealSiteVisitModal({
   isOpen,
   onClose,
@@ -53,6 +74,30 @@ export default function DealSiteVisitModal({
       setNumberOfVisitors(currentSiteVisitData?.number_of_visitor?.toString() || '1')
     }
   }, [isOpen, profile])
+
+  const todayIsoDate = getTodayIsoDate()
+
+  const availableTimeSlots = useMemo(() => {
+    if (!preferredDate) {
+      return TIME_SLOTS
+    }
+
+    if (preferredDate !== todayIsoDate) {
+      return TIME_SLOTS
+    }
+
+    const now = new Date()
+    const currentMinutes = now.getHours() * 60 + now.getMinutes()
+
+    const filteredSlots = TIME_SLOTS.filter(slot => convertTimeSlotToMinutes(slot) > currentMinutes)
+    return filteredSlots.length > 0 ? filteredSlots : []
+  }, [preferredDate, todayIsoDate])
+
+  useEffect(() => {
+    if (preferredTime && !availableTimeSlots.includes(preferredTime)) {
+      setPreferredTime('')
+    }
+  }, [preferredTime, availableTimeSlots])
 
   useEffect(() => {
     if (isOpen && currentSiteVisitData?.project_interested && projects.length > 0) {
@@ -119,6 +164,23 @@ export default function DealSiteVisitModal({
       await Swal.fire({
         title: 'Invalid Time!',
         text: 'Please select a preferred time for the site visit.',
+        icon: 'warning',
+        didOpen: () => {
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10000'
+          }
+        }
+      })
+      return
+    }
+
+    if (!availableTimeSlots.includes(preferredTime)) {
+      await Swal.fire({
+        title: 'Time Slot Unavailable!',
+        text: preferredDate === todayIsoDate
+          ? 'This time slot has already passed today. Please choose a future slot.'
+          : 'Please select a valid time slot.',
         icon: 'warning',
         didOpen: () => {
           const container = document.querySelector('.swal2-container') as HTMLElement
@@ -335,8 +397,8 @@ export default function DealSiteVisitModal({
 
   if (!isOpen) return null
 
-  // Get today's date in YYYY-MM-DD format for min attribute
-  const today = new Date().toISOString().split('T')[0]
+    // Get today's date in YYYY-MM-DD format for min attribute
+  const today = todayIsoDate
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
@@ -405,14 +467,23 @@ export default function DealSiteVisitModal({
                   }}
                 >
                   <option value="">Select time</option>
-                  {TIME_SLOTS.map((time) => (
+                  {preferredDate === todayIsoDate && availableTimeSlots.length === 0 && (
+                    <option value="" disabled>
+                      No future slots available today
+                    </option>
+                  )}
+                  {availableTimeSlots.map((time) => (
                     <option key={time} value={time}>
                       {time}
                     </option>
                   ))}
                 </select>
               </div>
-              <p className="mt-1 text-xs text-neutral-500">Select the preferred time</p>
+              <p className="mt-1 text-xs text-neutral-500">
+                {preferredDate === todayIsoDate
+                  ? 'Past time slots are hidden automatically so you can only choose future times today.'
+                  : 'Select the preferred time.'}
+              </p>
             </div>
 
             {/* Select Project */}

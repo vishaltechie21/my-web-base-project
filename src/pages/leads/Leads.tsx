@@ -228,25 +228,33 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
 
-  // Fetch assignable users (only organizations can assign leads)
+  // Fetch assignable users (organizations can assign managers/agents; managers can assign their agents)
   useEffect(() => {
     const fetchAssignableUsers = async () => {
-      // Only organizations can assign leads
-      if (!profile || profile.role !== 'organization') {
+      if (!profile) {
         setAssignableUsers([])
         return
       }
 
       setLoadingUsers(true)
       try {
-        const { data, error } = await supabase
+        let query = supabase
           .from('users')
           .select('id, name, email, role, organization_id')
-          .in('role', ['manager', 'agent'])
           .eq('status', 'active')
-          .eq('organization_id', profile.id)
           .order('name')
 
+        if (profile.role === 'organization') {
+          query = query.in('role', ['manager', 'agent']).eq('organization_id', profile.id)
+        } else if (profile.role === 'manager') {
+          query = query.eq('parent_id', profile.id).eq('role', 'agent')
+        } else {
+          setAssignableUsers([])
+          setLoadingUsers(false)
+          return
+        }
+
+        const { data, error } = await query
         if (error) throw error
         setAssignableUsers(data || [])
       } catch (error) {
@@ -431,20 +439,6 @@ export default function Leads() {
     setCurrentPage(1)
   }
 
-  const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
-    try {
-      await FilterUtils.exportFilteredData(rows, advancedFilters, format)
-    } catch (error) {
-      console.error('Export failed:', error)
-      await Swal.fire({
-        title: 'Export Failed',
-        text: 'Failed to export filtered results. Please try again.',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    }
-  }
-
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -625,6 +619,35 @@ export default function Leads() {
 
     return result
   }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters, zohoFilters])
+
+  const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+    try {
+      const dataset =
+        advancedFilters.conditions.length > 0
+          ? FilterUtils.applyFilters(filteredRows, advancedFilters)
+          : filteredRows
+
+      if (dataset.length === 0) {
+        await Swal.fire({
+          title: 'No Results',
+          text: 'There are no leads matching the current filters to export.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      await FilterUtils.exportFilteredData(dataset, advancedFilters, format)
+    } catch (error) {
+      console.error('Export failed:', error)
+      await Swal.fire({
+        title: 'Export Failed',
+        text: 'Failed to export filtered results. Please try again.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
 
   // Pagination calculations
   const totalItems = filteredRows.length
@@ -1775,11 +1798,14 @@ function AssignLeadModal({
 }) {
   const [selectedUserId, setSelectedUserId] = useState('')
 
-  // Filter assignable users to only show those from the same organization as the lead
+  // Filter assignable users to show only those from the same organization (and not the current owner)
   const filteredAssignableUsers = useMemo(() => {
-    if (!lead.organization_id) return assignableUsers
-    return assignableUsers.filter(user => user.organization_id === lead.organization_id)
-  }, [assignableUsers, lead.organization_id])
+    const byOrganization = lead.organization_id
+      ? assignableUsers.filter(user => user.organization_id === lead.organization_id)
+      : assignableUsers
+
+    return byOrganization.filter(user => user.id !== lead.assigned_to)
+  }, [assignableUsers, lead.organization_id, lead.assigned_to])
 
   // Reset form when modal opens
   useEffect(() => {

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { ProjectService } from '../../services/projectService'
 import type { CreateProjectData, CreateBlockData } from '../../types/project'
 import { NumberInput } from '../../components/NumberInput'
@@ -10,6 +11,7 @@ import Swal from 'sweetalert2'
 export default function CreateProject() {
   const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the project before navigating away.')
   const [formData, setFormData] = useState<CreateProjectData>({
     name: '',
     description: '',
@@ -30,6 +32,7 @@ export default function CreateProject() {
   const [showBlockForm, setShowBlockForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formSubmitted, setFormSubmitted] = useState(false)
+  const [hasFormChanges, setHasFormChanges] = useState(false)
   const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
 
   const totalBlockPlots = blocks.reduce((sum, block) => sum + block.number_of_plots, 0)
@@ -47,6 +50,9 @@ export default function CreateProject() {
 
   // Auto-calculate grid dimensions for blocks when number_of_plots changes
   const handleBlockNumberPlotsChange = (value: number) => {
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
     // Always auto-calculate optimal grid dimensions when number_of_plots changes
     if (value > 0) {
       const suggested = calculateGridDimensions(value)
@@ -91,6 +97,9 @@ export default function CreateProject() {
 
   const updateField = (field: keyof CreateProjectData, value: string | number) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
     // Clear error when user starts typing
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }))
@@ -175,6 +184,7 @@ export default function CreateProject() {
       )
 
       setFormSubmitted(true)
+      setHasFormChanges(false)
 
       void Swal.fire({
         title: 'Success',
@@ -235,7 +245,7 @@ export default function CreateProject() {
   }
 
   // Track if form is active (has changes and not submitted)
-  const isBlockingActive = hasUnsavedChanges() && !formSubmitted
+  const isBlockingActive = (hasFormChanges || hasUnsavedChanges()) && !formSubmitted
 
   useUnsavedChangesPrompt({
     active: isBlockingActive,
@@ -264,6 +274,7 @@ export default function CreateProject() {
       setErrors({})
       setBlockSectionError(null)
       setFormSubmitted(false)
+      setHasFormChanges(false)
       pendingNavigationRef.current = null
       navigate(typeof to === 'string' ? to : '/projects', options)
       return false
@@ -272,6 +283,9 @@ export default function CreateProject() {
 
   const handleBlockFieldChange = (field: keyof CreateBlockData, value: string | number) => {
     setBlockForm(prev => ({ ...prev, [field]: value }))
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
     if (blockFormErrors[field]) {
       setBlockFormErrors(prev => ({ ...prev, [field]: undefined }))
     }
@@ -338,6 +352,9 @@ export default function CreateProject() {
     if (!validateBlockForm()) {
       return
     }
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
 
     const newBlock: CreateBlockData = {
       name: blockForm.name.trim(),
@@ -355,6 +372,9 @@ export default function CreateProject() {
   }
 
   const handleRemoveBlock = (index: number) => {
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
     const updatedBlocks = blocks.filter((_, idx) => idx !== index)
     setBlocks(updatedBlocks)
 
@@ -376,7 +396,7 @@ export default function CreateProject() {
   }
 
   const handleBack = () => {
-    navigate('/projects')
+    void attemptNavigation('/projects')
   }
 
   if (profileLoading) {

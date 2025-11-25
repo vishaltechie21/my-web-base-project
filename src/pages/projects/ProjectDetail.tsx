@@ -47,6 +47,9 @@ const PLOT_STATUS_COLORS: Record<string, { bg: string; text: string; border: str
   }
 }
 
+const PLOT_BOX_SIZE_PX = 48
+const GRID_GAP_PX = 12
+
 // Status labels for display
 const STATUS_LABELS: Record<string, string> = {
   available: 'Available',
@@ -720,8 +723,13 @@ export default function ProjectDetail() {
                   <i className="fas fa-warehouse text-white text-xl"></i>
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">{project.name}</h1>
-                  <p className="text-neutral-600 text-lg">{project.address}</p>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
+                  <p
+                    className="text-neutral-600 text-lg break-words line-clamp-2 max-w-3xl"
+                    title={project.address}
+                  >
+                    {project.address}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -1125,6 +1133,19 @@ const InventoryListView = memo(function InventoryListView({
     return sections
   }, [canRenderUnifiedGrid, normalizedBlocks, blockColors, plotsByBlock, unassignedPlots.length, blockNameMap])
 
+  const minGridHeightPx = useMemo(() => {
+    if (!blockSections.length) {
+      return null
+    }
+    const smallestRows = Math.min(...blockSections.map(section => section.rows))
+    if (smallestRows <= 0) {
+      return null
+    }
+    const rowsHeight = smallestRows * PLOT_BOX_SIZE_PX
+    const gapsHeight = Math.max(0, smallestRows - 1) * GRID_GAP_PX
+    return rowsHeight + gapsHeight
+  }, [blockSections])
+
   const legendEntries = useMemo(() => {
     const entries = normalizedBlocks.map(block => ({
       id: block.id,
@@ -1257,7 +1278,10 @@ const InventoryListView = memo(function InventoryListView({
                 {section.columns} cols • {section.rows} rows • {section.totalSlots} slots • {section.actualUnits} units
               </span>
             </div>
-            <div className="overflow-auto">
+            <div
+              className="overflow-y-auto"
+              style={minGridHeightPx ? { height: `${minGridHeightPx}px` } : undefined}
+            >
               <div
                 className="grid gap-3 justify-center min-w-max"
                 style={{
@@ -1502,8 +1526,8 @@ const PlotBox = memo(function PlotBox({
         `}
         title={!isEditable ? 'This unit is sold and cannot be edited' : undefined}
         style={{
-          width: '48px',
-          height: '48px'
+          width: PLOT_BOX_SIZE_PX,
+          height: PLOT_BOX_SIZE_PX
         }}
       >
         {isEmpty ? (

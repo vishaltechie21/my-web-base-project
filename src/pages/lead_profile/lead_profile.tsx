@@ -317,7 +317,9 @@ export default function LeadProfile() {
                                     requested_stage: (metadata.requested_stage as string) || 'Qualified',
                                     requested_by: (metadata.requested_by as string) || 'Unknown',
                                     requested_by_id: requestedById || '',
-                                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                    requested_by_role: (metadata.requested_by_role as string) || 'agent',
+                                    event_id: pendingRequest.id,
+                                    metadata
                                 })
                                 return
                             } catch (error) {
@@ -342,7 +344,9 @@ export default function LeadProfile() {
                                     requested_stage: (metadata.requested_stage as string) || 'Qualified',
                                     requested_by: (metadata.requested_by as string) || 'Unknown',
                                     requested_by_id: requestedById || '',
-                                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                                    requested_by_role: (metadata.requested_by_role as string) || 'agent',
+                                    event_id: pendingRequest.id,
+                                    metadata
                                 })
                             } else {
                                 // Ignore requests created after deal was closed (likely auto-created bug)

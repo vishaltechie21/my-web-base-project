@@ -162,8 +162,25 @@ class TimelineService {
         throw new Error('User profile not found');
       }
 
-      if (!userProfile.organization_id) {
-        throw new Error('User organization ID not found');
+      // Determine organization for the timeline event
+      let organizationId = userProfile.organization_id;
+
+      if (!organizationId) {
+        const { data: leadRecord, error: leadError } = await supabase
+          .from('leads')
+          .select('organization_id')
+          .eq('id', eventData.lead_id)
+          .single();
+
+        if (leadError) {
+          console.error('Failed to fetch lead organization for timeline event:', leadError);
+        }
+
+        organizationId = leadRecord?.organization_id || userId;
+      }
+
+      if (!organizationId) {
+        throw new Error('Unable to determine organization for timeline event');
       }
 
       // Create the timeline event
@@ -180,7 +197,7 @@ class TimelineService {
         duration: eventData.duration || null,
         event_date: new Date().toISOString(),
         agent_id: userId,
-        organization_id: userProfile.organization_id
+        organization_id: organizationId
       };
 
       const { data, error } = await supabase

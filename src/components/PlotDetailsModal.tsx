@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/project'
 import { NumberInput } from './NumberInput'
 import Swal from 'sweetalert2'
+import { supabase } from '../../supabase/lib/supabase'
 
 interface PlotDetailsModalProps {
   isOpen: boolean
@@ -80,6 +81,113 @@ export default function PlotDetailsModal({
   const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>('ft')
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
   const [submitting, setSubmitting] = useState(false)
+  const [userSuggestions, setUserSuggestions] = useState<string[]>([])
+
+  const defaultUserName = profile?.name ?? ''
+  const [isHoldByValid, setIsHoldByValid] = useState(true)
+  const [isSoldByValid, setIsSoldByValid] = useState(true)
+  const isUserInOrg = useCallback(
+    (input: string) => {
+      if (!input.trim()) return true
+      if (userSuggestions.length === 0) return true
+      const normalized = input.trim().toLowerCase()
+      return userSuggestions.some((name) => name.trim().toLowerCase() === normalized)
+    },
+    [userSuggestions]
+  )
+
+  const hasFormChanges = useMemo(() => {
+    const currentPlotSize = plotSizeValue.trim() ? `${plotSizeValue.trim()} ${plotSizeUnit}` : ''
+    const originalHoldTill = plot?.hold_valid_till
+      ? new Date(plot.hold_valid_till).toISOString().slice(0, 10)
+      : ''
+    const originalSoldBy = plot?.sold_by || defaultUserName
+    const originalHoldBy = plot?.hold_by || defaultUserName
+
+    if (plot) {
+      return (
+        formData.plot_number !== (plot.plot_number || '') ||
+        formData.status !== plot.status ||
+        formData.sold_to !== (plot.sold_to || '') ||
+        formData.sold_by !== originalSoldBy ||
+        formData.hold_by !== originalHoldBy ||
+        formData.hold_valid_till !== originalHoldTill ||
+        currentPlotSize !== (plot.plot_size || '') ||
+        formData.price !== (plot.price ? String(plot.price) : '') ||
+        width !== (plot.width ? String(plot.width) : '') ||
+        length !== (plot.length ? String(plot.length) : '') ||
+        dimensionUnit !== (plot.dimension_unit || 'ft')
+      )
+    }
+
+    return (
+      formData.plot_number.trim() !== '' ||
+      formData.status !== 'available' ||
+      formData.sold_to.trim() !== '' ||
+      formData.sold_by.trim() !== defaultUserName ||
+      formData.hold_by.trim() !== defaultUserName ||
+      formData.hold_valid_till.trim() !== '' ||
+      plotSizeValue.trim() !== '' ||
+      width.trim() !== '' ||
+      length.trim() !== '' ||
+      formData.price.trim() !== ''
+    )
+  }, [
+    plot,
+    formData,
+    plotSizeValue,
+    plotSizeUnit,
+    width,
+    length,
+    dimensionUnit,
+    defaultUserName
+  ])
+
+  useEffect(() => {
+    const fetchOrganizationUsers = async () => {
+      if (!profile) {
+        setUserSuggestions([])
+        return
+      }
+      const organizationScopeId =
+        profile.role === 'organization'
+          ? profile.id
+          : profile.organization_id ?? profile.parent_id
+
+      try {
+        if (!organizationScopeId) {
+          setUserSuggestions(profile.name ? [profile.name] : [])
+          return
+        }
+
+        const { data, error } = await supabase
+          .from('users')
+          .select('id, name, organization_id')
+          .eq('organization_id', organizationScopeId)
+          .order('name', { ascending: true })
+
+        if (error) {
+          throw error
+        }
+
+        const uniqueNames = new Set<string>()
+        if (profile.name) {
+          uniqueNames.add(profile.name)
+        }
+        data?.forEach(user => {
+          if (user?.name) {
+            uniqueNames.add(user.name)
+          }
+        })
+        setUserSuggestions(Array.from(uniqueNames))
+      } catch (fetchError) {
+        console.error('Error fetching organization users:', fetchError)
+        setUserSuggestions(profile.name ? [profile.name] : [])
+      }
+    }
+
+    void fetchOrganizationUsers()
+  }, [profile])
 
   // When plot size unit changes to "gaj", lock dimension unit to "ft"
   useEffect(() => {
@@ -88,6 +196,11 @@ export default function PlotDetailsModal({
     }
   }, [plotSizeUnit])
 
+  useEffect(() => {
+    setIsHoldByValid(isUserInOrg(formData.hold_by))
+    setIsSoldByValid(isUserInOrg(formData.sold_by))
+  }, [userSuggestions, formData.hold_by, formData.sold_by, isUserInOrg])
+
   // Initialize form data when plot changes
   useEffect(() => {
     if (plot) {
@@ -95,8 +208,8 @@ export default function PlotDetailsModal({
         plot_number: plot.plot_number || '',
         status: plot.status,
         sold_to: plot.sold_to || '',
-        sold_by: plot.sold_by || '',
-        hold_by: plot.hold_by || '',
+        sold_by: plot.sold_by || defaultUserName,
+        hold_by: plot.hold_by || defaultUserName,
         hold_valid_till: plot.hold_valid_till
           ? new Date(plot.hold_valid_till).toISOString().slice(0, 10)
           : '',
@@ -127,8 +240,8 @@ export default function PlotDetailsModal({
         plot_number: '',
         status: 'available',
         sold_to: '',
-        sold_by: '',
-        hold_by: '',
+        sold_by: defaultUserName,
+        hold_by: defaultUserName,
         hold_valid_till: '',
         price: ''
       })
@@ -139,11 +252,16 @@ export default function PlotDetailsModal({
       setDimensionUnit('ft')
     }
     setErrors({})
-  }, [plot, isOpen])
+  }, [plot, isOpen, defaultUserName])
 
   const updateField = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
-    // Clear error when user starts typing
+    if (field === 'hold_by') {
+      setIsHoldByValid(isUserInOrg(value))
+    }
+    if (field === 'sold_by') {
+      setIsSoldByValid(isUserInOrg(value))
+    }
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }))
     }
@@ -183,18 +301,36 @@ export default function PlotDetailsModal({
     }
 
     if (formData.status === 'sold') {
+      const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
       if (!formData.sold_to.trim()) {
         newErrors.sold_to = 'Sold To is required when status is Sold'
+      } else if (!isAlphaOnly(formData.sold_to.trim())) {
+        newErrors.sold_to = 'Sold To must contain at least one letter'
       }
       if (!formData.sold_by.trim()) {
         newErrors.sold_by = 'Sold By is required when status is Sold'
+      } else if (!isAlphaOnly(formData.sold_by.trim())) {
+        newErrors.sold_by = 'Sold By must contain letters only'
+      } else if (!isUserInOrg(formData.sold_by)) {
+        newErrors.sold_by = 'Please select a user from your organization'
+        setIsSoldByValid(false)
+      } else {
+        setIsSoldByValid(true)
       }
     }
 
     const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
     if (isHoldStatus) {
+      const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
       if (!formData.hold_by.trim()) {
         newErrors.hold_by = 'Hold By is required when the unit is on hold'
+      } else if (!isAlphaOnly(formData.hold_by.trim())) {
+        newErrors.hold_by = 'Hold By must contain letters only'
+      } else if (!isUserInOrg(formData.hold_by)) {
+        newErrors.hold_by = 'Please select a user from your organization'
+        setIsHoldByValid(false)
+      } else {
+        setIsHoldByValid(true)
       }
       if (!formData.hold_valid_till.trim()) {
         newErrors.hold_valid_till = 'Hold till date is required when the unit is on hold'
@@ -279,31 +415,7 @@ export default function PlotDetailsModal({
       return
     }
 
-    // Check if form has changes
-    const currentPlotSize = plotSizeValue.trim()
-      ? `${plotSizeValue.trim()} ${plotSizeUnit}`
-      : ''
-
-    const hasChanges = plot
-      ? formData.plot_number !== (plot.plot_number || '') ||
-        formData.status !== plot.status ||
-        formData.sold_to !== (plot.sold_to || '') ||
-        formData.sold_by !== (plot.sold_by || '') ||
-        currentPlotSize !== (plot.plot_size || '') ||
-        formData.price !== (plot.price ? String(plot.price) : '') ||
-        width !== (plot.width ? String(plot.width) : '') ||
-        length !== (plot.length ? String(plot.length) : '') ||
-        dimensionUnit !== (plot.dimension_unit || 'ft')
-      : formData.plot_number.trim() !== '' ||
-        formData.status !== 'available' ||
-        formData.sold_to.trim() !== '' ||
-        formData.sold_by.trim() !== '' ||
-        plotSizeValue.trim() !== '' ||
-        width.trim() !== '' ||
-        length.trim() !== '' ||
-        formData.price.trim() !== ''
-
-    if (!hasChanges) {
+    if (!hasFormChanges) {
       onClose()
       return
     }
@@ -342,7 +454,7 @@ export default function PlotDetailsModal({
       }
       // If cancelled, do nothing - stay in modal
     })
-  }, [submitting, plot, formData, onClose, plotSizeValue, plotSizeUnit, width, length, dimensionUnit])
+  }, [submitting, hasFormChanges, onClose])
 
   // Handle escape key
   useEffect(() => {
@@ -512,6 +624,11 @@ export default function PlotDetailsModal({
 
   const isSold = formData.status === 'sold'
   const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
+  const disableSubmitButton =
+    submitting ||
+    (plot ? !hasFormChanges : false) ||
+    (isHoldStatus && !isHoldByValid) ||
+    (isSold && !isSoldByValid)
 
   const modalContent = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -603,30 +720,16 @@ export default function PlotDetailsModal({
             </div>
 
             {isHoldStatus && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  Hold By <span className="text-error">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.hold_by}
-                  onChange={(e) => updateField('hold_by', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                    errors.hold_by
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-warning'
-                  }`}
-                  placeholder="Agent or salesperson name"
-                  disabled={submitting}
-                  required
-                />
-                {errors.hold_by && (
-                  <p className="text-error text-xs mt-1">{errors.hold_by}</p>
-                )}
-                <p className="text-xs text-neutral-500 mt-1">
-                  This overrides the hold owner set during deal stages.
-                </p>
-              </div>
+              <UserSuggestionInput
+                label="Hold By"
+                placeholder="Agent or salesperson name"
+                value={formData.hold_by}
+                onChange={(val) => updateField('hold_by', val)}
+                suggestions={userSuggestions}
+                disabled={submitting}
+                error={errors.hold_by || (!isHoldByValid ? 'Please pick a user from your organization' : undefined)}
+                helperText="This overrides the hold owner set during deal stages."
+              />
             )}
 
             {isHoldStatus && (
@@ -683,27 +786,16 @@ export default function PlotDetailsModal({
 
             {/* Sold By - Conditional */}
             {isSold && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  Sold By <span className="text-error">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.sold_by}
-                  onChange={(e) => updateField('sold_by', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                    errors.sold_by
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-success'
-                  }`}
-                  placeholder="Agent/Salesperson name"
-                  required={isSold}
-                  disabled={submitting}
-                />
-                {errors.sold_by && (
-                  <p className="text-error text-xs mt-1">{errors.sold_by}</p>
-                )}
-              </div>
+              <UserSuggestionInput
+                label="Sold By"
+                placeholder="Agent/Salesperson name"
+                value={formData.sold_by}
+                onChange={(val) => updateField('sold_by', val)}
+                suggestions={userSuggestions}
+                disabled={submitting}
+                error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
+                helperText="Select the agent responsible for closing this unit."
+              />
             )}
 
             {/* Unit Size */}
@@ -982,7 +1074,7 @@ export default function PlotDetailsModal({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={disableSubmitButton}
                 className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? (
@@ -993,7 +1085,7 @@ export default function PlotDetailsModal({
                 ) : (
                   <>
                     <i className="fas fa-save mr-2"></i>
-                {plot ? 'Update Unit' : 'Create Unit'}
+                    {plot ? 'Update Unit' : 'Create Unit'}
                   </>
                 )}
               </button>
@@ -1006,5 +1098,84 @@ export default function PlotDetailsModal({
 
   // Render modal using portal to document body
   return createPortal(modalContent, document.body)
+}
+
+function UserSuggestionInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  error,
+  disabled,
+  suggestions,
+  helperText
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  error?: string
+  disabled?: boolean
+  suggestions: string[]
+  helperText?: string
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [query, setQuery] = useState(value || '')
+
+  useEffect(() => {
+    setQuery(value)
+  }, [value])
+
+  const filtered = suggestions
+    .filter((name) => name.toLowerCase().includes(query.toLowerCase()))
+    .slice(0, 6)
+
+  return (
+    <div className="space-y-1.5">
+      <label className="block text-sm font-medium text-neutral-600">
+        {label} <span className="text-error">*</span>
+      </label>
+      <div className="relative">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            onChange(e.target.value)
+          }}
+          onFocus={() => setIsOpen(true)}
+          onBlur={() => setTimeout(() => setIsOpen(false), 120)}
+          placeholder={placeholder}
+          disabled={disabled}
+          autoComplete="off"
+          className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+            error ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-primary'
+          }`}
+        />
+        {isOpen && filtered.length > 0 && (
+          <div className="absolute z-50 mt-1 w-full bg-white border border-neutral-200 rounded-lg shadow-lg max-h-40 overflow-auto">
+            {filtered.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className="w-full text-left px-3 py-2 text-sm hover:bg-primary/10"
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  onChange(name)
+                  setQuery(name)
+                  setIsOpen(false)
+                }}
+              >
+                <div className="font-medium text-neutral-900">{name}</div>
+                <div className="text-xs text-neutral-500">Team member</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {helperText && <p className="text-xs text-neutral-500">{helperText}</p>}
+      {error && <p className="text-error text-xs">{error}</p>}
+    </div>
+  )
 }
 

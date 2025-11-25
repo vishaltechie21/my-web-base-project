@@ -1193,7 +1193,7 @@ export default function MyOrganization() {
         <StatCard 
           title="Managers" 
           value={managers.length.toString()} 
-          icon="fas fa-user-tie"
+          icon="fas fa-people-group"
         />
         <StatCard 
           title="Total Agents" 

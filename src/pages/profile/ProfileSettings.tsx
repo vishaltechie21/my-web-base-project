@@ -104,6 +104,14 @@ export default function ProfileSettings() {
       return
     }
 
+    // Validate file type - only JPG and PNG allowed
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png']
+    const fileType = file.type.toLowerCase()
+    if (!allowedTypes.includes(fileType)) {
+      setProfileImageError('Only JPG and PNG formats are allowed.')
+      return
+    }
+
     if (file.size > MAX_PROFILE_IMAGE_BYTES) {
       setProfileImageError('Profile image must be under 2MB.')
       return
@@ -659,13 +667,6 @@ export default function ProfileSettings() {
                 <div>
                   <h3 className="text-lg font-semibold text-neutral-900">{profile.name}</h3>
                   <p className="text-sm text-neutral-500 capitalize">{profile.role}</p>
-                  <div className={`inline-flex px-2 py-1 rounded-full text-xs font-medium mt-1 ${
-                    profile.status === 'active' ? 'bg-success-light text-success' :
-                    profile.status === 'inactive' ? 'bg-warning-light text-warning' :
-                    'bg-error-light text-error'
-                  }`}>
-                    {profile.status.charAt(0).toUpperCase() + profile.status.slice(1)}
-                  </div>
                   {profile.role === 'administrator' && (
                     <div className="inline-flex px-2 py-1 rounded-full text-xs font-medium mt-1 bg-primary text-white">
                       <i className="fas fa-crown mr-1"></i>
@@ -759,7 +760,7 @@ export default function ProfileSettings() {
                               Upload Photo
                               <input
                                 type="file"
-                                accept="image/*"
+                                accept="image/jpeg,image/jpg,image/png"
                                 className="hidden"
                                 onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                               />
@@ -828,10 +829,7 @@ export default function ProfileSettings() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-4 pt-6 border-t border-neutral-200 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="text-sm text-neutral-500">
-                      Member since {new Date(profile.created_at).toLocaleDateString()}
-                    </div>
+                  <div className="flex flex-col gap-4 pt-6 border-t border-neutral-200 sm:flex-row sm:items-center sm:justify-end">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                       <button
                         type="submit"

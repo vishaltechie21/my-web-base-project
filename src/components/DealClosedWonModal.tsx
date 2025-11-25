@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
+import { useProfile } from '../hooks/useProfile'
 
 interface DealClosedWonModalProps {
   isOpen: boolean
@@ -22,6 +23,7 @@ export default function DealClosedWonModal({
 }: DealClosedWonModalProps) {
   const { hasFeature } = useFeatures()
   const hasInventoryFeature = hasFeature('inventory_management')
+  const { data: profile } = useProfile()
   const [amount, setAmount] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [isLoadingDetails, setIsLoadingDetails] = useState(false)
@@ -36,21 +38,84 @@ export default function DealClosedWonModal({
     holdBy?: string | null
     status: string
   } | null>(null)
+  const [userSuggestions, setUserSuggestions] = useState<string[]>([])
+  const defaultUserName = profile?.name ?? ''
+  const [isSoldByValid, setIsSoldByValid] = useState(true)
+  const isUserInOrg = useCallback(
+    (input: string) => {
+      if (!input.trim()) return true
+      if (userSuggestions.length === 0) return true
+      const normalized = input.trim().toLowerCase()
+      return userSuggestions.some((name) => name.trim().toLowerCase() === normalized)
+    },
+    [userSuggestions]
+  )
+
+  useEffect(() => {
+    const fetchOrganizationUsers = async () => {
+      if (!profile) {
+        setUserSuggestions([])
+        return
+      }
+      const organizationScopeId =
+        profile.role === 'organization'
+          ? profile.id
+          : profile.organization_id ?? profile.parent_id
+
+      try {
+        if (!organizationScopeId) {
+          setUserSuggestions(profile.name ? [profile.name] : [])
+          return
+        }
+
+        const { data, error } = await supabase
+          .from('users')
+          .select('id, name, organization_id')
+          .eq('organization_id', organizationScopeId)
+          .order('name', { ascending: true })
+
+        if (error) {
+          throw error
+        }
+
+        const uniqueNames = new Set<string>()
+        if (profile.name) {
+          uniqueNames.add(profile.name)
+        }
+        data?.forEach(user => {
+          if (user?.name) {
+            uniqueNames.add(user.name)
+          }
+        })
+        setUserSuggestions(Array.from(uniqueNames))
+      } catch (fetchError) {
+        console.error('Error fetching organization users:', fetchError)
+        setUserSuggestions(profile.name ? [profile.name] : [])
+      }
+    }
+
+    void fetchOrganizationUsers()
+  }, [profile])
 
   useEffect(() => {
     if (isOpen) {
       // Set current deal value if it exists, otherwise empty
       setAmount(currentDealValue?.toString() || '')
+      setSoldBy(defaultUserName)
       void loadDealDetails()
     } else {
       // Reset form state when modal closes
       setSoldTo('')
-      setSoldBy('')
+      setSoldBy(defaultUserName)
       setLeadName('')
       setPlotId(null)
       setUnitDetails(null)
     }
-  }, [isOpen, currentDealValue, hasInventoryFeature])
+  }, [isOpen, currentDealValue, hasInventoryFeature, defaultUserName])
+
+  useEffect(() => {
+    setIsSoldByValid(isUserInOrg(soldBy))
+  }, [soldBy, userSuggestions, isUserInOrg])
 
   const loadDealDetails = async () => {
     setIsLoadingDetails(true)
@@ -78,6 +143,8 @@ export default function DealClosedWonModal({
           .single()
         assignedUserName = assignedUser?.name || ''
       }
+
+      setSoldBy(assignedUserName || defaultUserName)
 
       if (hasInventoryFeature && leadData?.plot_id) {
         const { data: plotRecord, error: plotError } = await supabase
@@ -125,11 +192,11 @@ export default function DealClosedWonModal({
         } else if (assignedUserName) {
           setSoldBy(assignedUserName)
         } else {
-          setSoldBy('')
+          setSoldBy(defaultUserName)
         }
       } else {
         setUnitDetails(null)
-        setSoldBy(assignedUserName)
+        setSoldBy(assignedUserName || defaultUserName)
       }
     } catch (error) {
       console.error('Error loading deal details:', error)
@@ -168,10 +235,23 @@ export default function DealClosedWonModal({
       return
     }
 
+    const hasLetters = (value: string) => /[A-Za-z]/.test(value)
+
+    const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
+
     if (!soldTo.trim()) {
       await Swal.fire({
         title: 'Sold To Required!',
         text: 'Please enter who the unit is sold to.',
+        icon: 'warning'
+      })
+      return
+    }
+
+    if (!isAlphaOnly(soldTo.trim())) {
+      await Swal.fire({
+        title: 'Letters Only',
+        text: 'Sold To should contain letters only.',
         icon: 'warning'
       })
       return
@@ -183,6 +263,25 @@ export default function DealClosedWonModal({
         text: 'Please enter who sold this unit.',
         icon: 'warning'
       })
+      return
+    }
+
+    if (!isAlphaOnly(soldBy.trim())) {
+      await Swal.fire({
+        title: 'Letters Only',
+        text: 'Sold By should contain letters only.',
+        icon: 'warning'
+      })
+      return
+    }
+
+    if (!isUserInOrg(soldBy)) {
+      await Swal.fire({
+        title: 'Unknown Team Member',
+        text: 'Please select an agent from your organization.',
+        icon: 'warning'
+      })
+      setIsSoldByValid(false)
       return
     }
 
@@ -550,6 +649,7 @@ export default function DealClosedWonModal({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        
             {/* Sold To */}
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">Sold To *</label>
@@ -565,22 +665,17 @@ export default function DealClosedWonModal({
               <p className="mt-1 text-xs text-neutral-500">Defaults to lead name but can be changed.</p>
             </div>
 
-            {/* Sold By */}
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">Sold By *</label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={soldBy}
-                  onChange={(e) => setSoldBy(e.target.value)}
-                  placeholder="Enter agent/salesperson name"
-                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                />
-              </div>
-              <p className="mt-1 text-xs text-neutral-500">
-                Defaults to the team member who placed the unit on hold. Update if the closing agent changed.
-              </p>
-            </div>
+          {/* Sold By */}
+          <OrgUserInput
+            label="Sold By"
+            value={soldBy}
+            onChange={setSoldBy}
+            placeholder="Enter agent/salesperson name"
+            suggestions={userSuggestions}
+            disabled={isSaving}
+            error={!isSoldByValid ? 'Please select a user from your organization' : undefined}
+            helperText="Defaults to the team member who placed the unit on hold. Update if the closing agent changed."
+          />
           </div>
 
           {/* Amount Field */}
@@ -650,6 +745,85 @@ export default function DealClosedWonModal({
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+function OrgUserInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  suggestions,
+  disabled,
+  error,
+  helperText
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  suggestions: string[]
+  disabled?: boolean
+  error?: string
+  helperText?: string
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [query, setQuery] = useState(value || '')
+
+  useEffect(() => {
+    setQuery(value)
+  }, [value])
+
+  const filtered = suggestions
+    .filter((name) => name.toLowerCase().includes(query.toLowerCase()))
+    .slice(0, 6)
+
+  return (
+    <div className="space-y-1.5">
+      <label className="block text-sm font-medium text-neutral-700">
+        {label} <span className="text-error">*</span>
+      </label>
+      <div className="relative">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            onChange(e.target.value)
+          }}
+          onFocus={() => setIsOpen(true)}
+          onBlur={() => setTimeout(() => setIsOpen(false), 120)}
+          placeholder={placeholder}
+          disabled={disabled}
+          autoComplete="off"
+          className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 ${
+            error ? 'border-error focus:ring-error' : 'border-primary focus:ring-primary'
+          }`}
+        />
+        {isOpen && filtered.length > 0 && (
+          <div className="absolute z-50 mt-1 w-full rounded-lg border border-neutral-200 bg-white shadow-lg max-h-40 overflow-auto">
+            {filtered.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className="w-full text-left px-3 py-2 text-sm hover:bg-primary/10"
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  onChange(name)
+                  setQuery(name)
+                  setIsOpen(false)
+                }}
+              >
+                <div className="font-medium text-neutral-900">{name}</div>
+                <div className="text-xs text-neutral-500">Team member</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {helperText && <p className="text-xs text-neutral-500">{helperText}</p>}
+      {error && <p className="text-xs text-error">{error}</p>}
     </div>
   )
 }
