@@ -22,6 +22,7 @@ import LeadProfileModals from './LeadProfileModals'
 import { createTaskHandlers } from './leadProfileTaskHandlers'
 import { extractWhatsappDigits, sanitizeWhatsappInputDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
 import { countCharacters } from './leadProfileFormatting'
+import { formatDate } from '../../utils/dateFormat'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -1903,15 +1904,8 @@ export default function LeadProfile() {
         const getDisplayValue = () => {
             if (!value) return '-'
             if (fieldName === 'date_of_birth') {
-                try {
-                    return new Date(value).toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                    })
-                } catch {
-                    return value
-                }
+                const formatted = formatDate(value)
+                return formatted === '--/--/----' ? value : formatted
             }
             if (fieldName === 'twitter' && !value.startsWith('@')) {
                 return `@${value}`

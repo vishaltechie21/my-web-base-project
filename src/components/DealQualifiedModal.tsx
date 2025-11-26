@@ -5,6 +5,7 @@ import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
 import { useProfile } from '../hooks/useProfile'
 import type { Project } from '../types/project'
+import { formatDate } from '../utils/dateFormat'
 
 interface DealQualifiedModalProps {
   isOpen: boolean
@@ -176,7 +177,7 @@ export default function DealQualifiedModal({
         // Add note with project details
         if (eventId) {
           try {
-            const noteContent = `Project Selected: ${selectedProject.name}\nQualified on: ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+            const noteContent = `Project Selected: ${selectedProject.name}\nQualified on: ${formatDate(new Date())}`
             await timelineService.addTimelineNote({
               event_id: eventId,
               content: noteContent,

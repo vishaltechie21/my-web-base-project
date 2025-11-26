@@ -305,7 +305,7 @@ export default function PlotDetailsModal({
       if (!formData.sold_to.trim()) {
         newErrors.sold_to = 'Sold To is required when status is Sold'
       } else if (!isAlphaOnly(formData.sold_to.trim())) {
-        newErrors.sold_to = 'Sold To must contain at least one letter'
+        newErrors.sold_to = 'Sold To must contain letters only'
       }
       if (!formData.sold_by.trim()) {
         newErrors.sold_by = 'Sold By is required when status is Sold'

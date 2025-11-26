@@ -14,6 +14,7 @@ import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
 import PasswordInput from '../../components/PasswordInput'
+import { formatDate } from '../../utils/dateFormat'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -1082,12 +1083,7 @@ export default function OrganizationDetails() {
   }
 
   const totalAgents = allOrganizationAgents.length
-  const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  })
+  const createdDate = formatDate(organization.created_at)
 
   return (
     <div className="min-h-screen bg-neutral-100">

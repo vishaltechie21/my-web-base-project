@@ -8,6 +8,7 @@ import { QuotationExpiryService } from '../../services/quotationExpiryService.ts
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import { formatDate } from '../../utils/dateFormat'
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -498,7 +499,7 @@ export default function Deals() {
           'Deal Value': row.deal_value || '',
           'Company': row.company || '',
           'Status': row.status || '',
-          'Created': new Date(row.created_at).toLocaleDateString()
+          'Created': formatDate(row.created_at)
         }
       })
 
@@ -968,7 +969,7 @@ export default function Deals() {
                         {row.assigned_user?.name || '-'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                        {new Date(row.created_at).toLocaleDateString()}
+                        {formatDate(row.created_at)}
                       </td>
                     </tr>
                           )

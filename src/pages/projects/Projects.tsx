@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
+import { formatDate } from '../../utils/dateFormat'
 
 export default function Projects() {
   const navigate = useNavigate()
@@ -245,7 +246,7 @@ export default function Projects() {
 
               <div className="mt-4 pt-4 border-t border-neutral-200">
                 <div className="flex items-center justify-between text-xs text-neutral-500">
-                  <span>Created {new Date(project.created_at).toLocaleDateString()}</span>
+                  <span>Created {formatDate(project.created_at)}</span>
                   <div className="flex items-center gap-3">
                     {profile?.role === 'organization' && (
                       <button

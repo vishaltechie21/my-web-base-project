@@ -7,6 +7,7 @@ import PlotDetailsModal from '../../components/PlotDetailsModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
+import { formatDate } from '../../utils/dateFormat'
 
 type InventoryFilterState = {
   includeBlocks: string[]
@@ -583,11 +584,7 @@ export default function ProjectDetail() {
 
       const holdExpiry = plot.hold_valid_till || quotationHoldMap[plot.id]
       if (holdExpiry) {
-        const formattedExpiry = new Date(holdExpiry).toLocaleDateString('en-IN', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric'
-        })
+        const formattedExpiry = formatDate(holdExpiry)
         content += `\nHold till: ${formattedExpiry}`
       }
     }

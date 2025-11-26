@@ -34,6 +34,7 @@ export default function EditProject() {
   const [submitting, setSubmitting] = useState(false)
   const [formSubmitted, setFormSubmitted] = useState(false)
   const [hasFormChanges, setHasFormChanges] = useState(false)
+  const [guardFormOpen, setGuardFormOpen] = useState(false)
   const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
 
   // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
@@ -63,6 +64,7 @@ export default function EditProject() {
 
     try {
       setLoading(true)
+      setGuardFormOpen(false)
       const projectData = await ProjectService.getProject(id, profile)
       setProject(projectData)
       setFormData({
@@ -77,6 +79,7 @@ export default function EditProject() {
       setBlockSectionError(null)
       setFormSubmitted(false)
       setHasFormChanges(false)
+      setGuardFormOpen(true)
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch project'
       void Swal.fire({
@@ -416,7 +419,7 @@ export default function EditProject() {
   }
 
   // Track if form is active (has changes and not submitted)
-  const isBlockingActive = (hasFormChanges || hasUnsavedChanges()) && !formSubmitted && project !== null
+  const isBlockingActive = (guardFormOpen || hasFormChanges || hasUnsavedChanges()) && !formSubmitted && project !== null
 
   useUnsavedChangesPrompt({
     active: isBlockingActive,
@@ -426,6 +429,7 @@ export default function EditProject() {
     cancelText: 'Cancel',
     icon: 'warning',
     onConfirm: async (to, options) => {
+      setGuardFormOpen(false)
       pendingNavigationRef.current = { to: typeof to === 'string' ? to : `/projects/${id}`, options }
       const formElement = document.getElementById('project-form') as HTMLFormElement | null
       if (formElement) {
@@ -450,6 +454,7 @@ export default function EditProject() {
       setErrors({})
       setFormSubmitted(false)
       setHasFormChanges(false)
+      setGuardFormOpen(false)
       pendingNavigationRef.current = null
       const targetPath = typeof to === 'string' ? to : (id ? `/projects/${id}` : '/projects')
       navigate(targetPath, options)

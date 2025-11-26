@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 import { NumberInput } from '../NumberInput'
+import { formatDate } from '../../utils/dateFormat'
 
 export interface FieldFilter {
   id: string
@@ -1676,7 +1677,7 @@ export default function ZohoStyleFilterPanel({
                           <div className="mt-2 pt-2 border-t border-neutral-200">
                             <p className="text-xs text-neutral-600">
                               <i className="fas fa-calendar-alt mr-1 text-primary"></i>
-                              From <span className="font-medium">{new Date(filter.value.from).toLocaleDateString()}</span> to <span className="font-medium">{new Date(filter.value.to).toLocaleDateString()}</span>
+                              From <span className="font-medium">{filter.value.from ? formatDate(filter.value.from) : '--/--/----'}</span> to <span className="font-medium">{filter.value.to ? formatDate(filter.value.to) : '--/--/----'}</span>
                             </p>
                           </div>
                         )}

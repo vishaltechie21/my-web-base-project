@@ -1,6 +1,7 @@
 import React from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { Database } from '../../../supabase/types/database.types'
+import { formatDate } from '../../utils/dateFormat'
 
 /**
  * Deal stage progress navigator for lead profiles.
@@ -145,11 +146,7 @@ export default function LeadProfileDealStages({
                         <div className="flex items-center">
                             <span className="text-sm font-medium text-neutral-600 mr-2">START</span>
                             <span className="text-sm font-semibold text-neutral-900">
-                                {new Date(lead.deal_start_date).toLocaleDateString('en-US', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric'
-                                })}
+                                {formatDate(lead.deal_start_date)}
                             </span>
                         </div>
                     )}
@@ -157,11 +154,7 @@ export default function LeadProfileDealStages({
                         <div className="flex items-center">
                             <span className="text-sm font-medium text-neutral-600 mr-2">END</span>
                             <span className="text-sm font-semibold text-neutral-900">
-                                {new Date(lead.deal_end_date).toLocaleDateString('en-US', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric'
-                                })}
+                                {formatDate(lead.deal_end_date)}
                             </span>
                         </div>
                     )}
