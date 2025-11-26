@@ -6,6 +6,17 @@ import { ProjectService } from '../services/projectService'
 import { useProfile } from '../hooks/useProfile'
 import type { Project } from '../types/project'
 
+const bringSwalToFront = () => {
+  const container = document.querySelector('.swal2-container') as HTMLElement | null
+  if (container) {
+    container.style.zIndex = '10001'
+  }
+  const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement | null
+  if (backdrop) {
+    backdrop.style.zIndex = '10000'
+  }
+}
+
 interface DealSiteVisitModalProps {
   isOpen: boolean
   onClose: () => void
@@ -132,12 +143,7 @@ export default function DealSiteVisitModal({
         title: 'Error',
         text: error instanceof Error ? error.message : 'Failed to load projects',
         icon: 'error',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
     } finally {
       setLoadingProjects(false)
@@ -150,12 +156,17 @@ export default function DealSiteVisitModal({
         title: 'Invalid Date!',
         text: 'Please select a preferred date for the site visit.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
+      })
+      return
+    }
+
+    if (preferredDate < todayIsoDate) {
+      await Swal.fire({
+        title: 'Past Date Not Allowed',
+        text: 'You cannot schedule a site visit in the past. Please choose today or a future date.',
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -165,12 +176,7 @@ export default function DealSiteVisitModal({
         title: 'Invalid Time!',
         text: 'Please select a preferred time for the site visit.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -182,12 +188,7 @@ export default function DealSiteVisitModal({
           ? 'This time slot has already passed today. Please choose a future slot.'
           : 'Please select a valid time slot.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -197,12 +198,7 @@ export default function DealSiteVisitModal({
         title: 'Project Required!',
         text: 'Please select a project for the site visit.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -213,12 +209,7 @@ export default function DealSiteVisitModal({
         title: 'Project Error!',
         text: 'Selected project not found. Please try again.',
         icon: 'error',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -356,6 +347,7 @@ export default function DealSiteVisitModal({
           timer: 2000,
           showConfirmButton: false,
           didOpen: () => {
+            bringSwalToFront()
             // Ensure SweetAlert appears above everything
             const container = document.querySelector('.swal2-container') as HTMLElement
             if (container) {
@@ -375,12 +367,7 @@ export default function DealSiteVisitModal({
         title: 'Error!',
         text: 'Failed to update deal. Please try again.',
         icon: 'error',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
     } finally {
       setIsSaving(false)

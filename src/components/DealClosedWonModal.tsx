@@ -5,6 +5,18 @@ import { timelineService } from '../services/timelineService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
 import { useProfile } from '../hooks/useProfile'
+import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
+
+const bringSwalToFront = () => {
+  const container = document.querySelector('.swal2-container') as HTMLElement | null
+  if (container) {
+    container.style.zIndex = '10001'
+  }
+  const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement | null
+  if (backdrop) {
+    backdrop.style.zIndex = '10000'
+  }
+}
 
 interface DealClosedWonModalProps {
   isOpen: boolean
@@ -100,7 +112,7 @@ export default function DealClosedWonModal({
   useEffect(() => {
     if (isOpen) {
       // Set current deal value if it exists, otherwise empty
-      setAmount(currentDealValue?.toString() || '')
+      setAmount(formatDealValueInput(currentDealValue?.toString() || ''))
       setSoldBy(defaultUserName)
       void loadDealDetails()
     } else {
@@ -203,7 +215,8 @@ export default function DealClosedWonModal({
       await Swal.fire({
         title: 'Error',
         text: 'Failed to load deal details. Please try again.',
-        icon: 'error'
+        icon: 'error',
+        didOpen: bringSwalToFront
       })
     } finally {
       setIsLoadingDetails(false)
@@ -215,7 +228,8 @@ export default function DealClosedWonModal({
       await Swal.fire({
         title: 'Unit Required',
         text: 'Please associate a unit with this deal before closing it as Won.',
-        icon: 'warning'
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -225,12 +239,17 @@ export default function DealClosedWonModal({
         title: 'Invalid Amount!',
         text: 'Please enter a valid amount greater than 0.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
+      })
+      return
+    }
+
+    if (!isDealValueWithinLimit(amount)) {
+      await Swal.fire({
+        title: 'Amount Too Large',
+        text: `Please keep the amount within ${DEAL_VALUE_DIGIT_LIMIT} digits before the decimal point.`,
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -243,7 +262,8 @@ export default function DealClosedWonModal({
       await Swal.fire({
         title: 'Sold To Required!',
         text: 'Please enter who the unit is sold to.',
-        icon: 'warning'
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -252,7 +272,8 @@ export default function DealClosedWonModal({
       await Swal.fire({
         title: 'Letters Only',
         text: 'Sold To should contain letters only.',
-        icon: 'warning'
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -261,7 +282,8 @@ export default function DealClosedWonModal({
       await Swal.fire({
         title: 'Sold By Required!',
         text: 'Please enter who sold this unit.',
-        icon: 'warning'
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -270,7 +292,8 @@ export default function DealClosedWonModal({
       await Swal.fire({
         title: 'Letters Only',
         text: 'Sold By should contain letters only.',
-        icon: 'warning'
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -279,7 +302,8 @@ export default function DealClosedWonModal({
       await Swal.fire({
         title: 'Unknown Team Member',
         text: 'Please select an agent from your organization.',
-        icon: 'warning'
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       setIsSoldByValid(false)
       return
@@ -327,7 +351,8 @@ export default function DealClosedWonModal({
           await Swal.fire({
             title: 'Unit Already Sold',
             text: `Unit ${plotRecord.plot_number} is already marked as sold.`,
-            icon: 'warning'
+            icon: 'warning',
+            didOpen: bringSwalToFront
           })
         }
 
@@ -544,12 +569,7 @@ export default function DealClosedWonModal({
         title: 'Error!',
         text: 'Failed to update deal. Please try again.',
         icon: 'error',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
     } finally {
       setIsSaving(false)
@@ -687,7 +707,7 @@ export default function DealClosedWonModal({
               </div>
               <NumberInput
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => setAmount(formatDealValueInput(e.target.value))}
                 placeholder="Enter amount"
                 min="0"
                 step="0.01"
@@ -697,7 +717,9 @@ export default function DealClosedWonModal({
                 <i className="fas fa-info-circle text-neutral-400"></i>
               </div>
             </div>
-            <p className="mt-1 text-xs text-neutral-500">Enter the final deal amount</p>
+            <p className="mt-1 text-xs text-neutral-500">
+              Enter the final deal amount (max {DEAL_VALUE_DIGIT_LIMIT} digits before the decimal)
+            </p>
           </div>
 
           {/* Stage Display (Read-only) */}

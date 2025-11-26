@@ -5,6 +5,18 @@ import { timelineService } from '../services/timelineService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
 import type { Json } from '../../supabase/types/database.types'
+import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
+
+const bringSwalToFront = () => {
+  const container = document.querySelector('.swal2-container') as HTMLElement | null
+  if (container) {
+    container.style.zIndex = '10001'
+  }
+  const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement | null
+  if (backdrop) {
+    backdrop.style.zIndex = '10000'
+  }
+}
 
 interface DealClosedLostModalProps {
   isOpen: boolean
@@ -53,12 +65,17 @@ export default function DealClosedLostModal({
         title: 'Invalid Budget!',
         text: 'Please enter a valid budget greater than 0.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
+      })
+      return
+    }
+
+    if (!isDealValueWithinLimit(budget)) {
+      await Swal.fire({
+        title: 'Budget Too Large',
+        text: `Please keep the budget within ${DEAL_VALUE_DIGIT_LIMIT} digits before the decimal point.`,
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -68,12 +85,7 @@ export default function DealClosedLostModal({
         title: 'Reason Required!',
         text: 'Please select a reason for losing this deal.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -84,12 +96,7 @@ export default function DealClosedLostModal({
         title: 'Custom Reason Required!',
         text: 'Please provide details for "Other" reason.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -267,6 +274,7 @@ export default function DealClosedLostModal({
           timer: 2000,
           showConfirmButton: false,
           didOpen: () => {
+            bringSwalToFront()
             // Ensure SweetAlert appears above everything
             const container = document.querySelector('.swal2-container') as HTMLElement
             if (container) {
@@ -286,12 +294,7 @@ export default function DealClosedLostModal({
         title: 'Error!',
         text: 'Failed to update deal. Please try again.',
         icon: 'error',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
     } finally {
       setIsSaving(false)
@@ -348,14 +351,16 @@ export default function DealClosedLostModal({
               </div>
               <NumberInput
                 value={budget}
-                onChange={(e) => setBudget(e.target.value)}
+                onChange={(e) => setBudget(formatDealValueInput(e.target.value))}
                 placeholder="Enter budget"
                 min="0"
                 step="0.01"
                 className="w-full pl-8 pr-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
               />
             </div>
-            <p className="mt-1 text-xs text-neutral-500">Enter the budget for this deal</p>
+            <p className="mt-1 text-xs text-neutral-500">
+              Enter the budget for this deal (max {DEAL_VALUE_DIGIT_LIMIT} digits before the decimal)
+            </p>
           </div>
 
           {/* Reason for Loss Dropdown */}
