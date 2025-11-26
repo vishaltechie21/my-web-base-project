@@ -19,15 +19,13 @@ export default function ProfileSettings() {
   const [initialProfileData, setInitialProfileData] = useState<{
     name: string
     email: string
-    status: 'active' | 'inactive' | 'suspended'
     profileImage: string | null
   } | null>(null)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   // Profile form state
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
-    status: 'active' as 'active' | 'inactive' | 'suspended'
+    email: ''
   })
   
   // Security form state
@@ -62,7 +60,6 @@ export default function ProfileSettings() {
     const nextInitial = {
       name: profile.name,
       email: profile.email,
-      status: profile.status,
       profileImage: profile.profile_image ?? null
     }
 
@@ -70,7 +67,6 @@ export default function ProfileSettings() {
       const isSame =
         prev?.name === nextInitial.name &&
         prev?.email === nextInitial.email &&
-        prev?.status === nextInitial.status &&
         prev?.profileImage === nextInitial.profileImage
 
       if (isSame) {
@@ -79,8 +75,7 @@ export default function ProfileSettings() {
 
       setFormData({
         name: nextInitial.name,
-        email: nextInitial.email,
-        status: nextInitial.status
+        email: nextInitial.email
       })
       setProfileImage(nextInitial.profileImage)
       return nextInitial
@@ -151,7 +146,6 @@ export default function ProfileSettings() {
     const isDirty =
       formData.name !== initialProfileData.name ||
       formData.email !== initialProfileData.email ||
-      formData.status !== initialProfileData.status ||
       profileImage !== initialProfileData.profileImage
 
     setHasUnsavedChanges((prev) => (prev === isDirty ? prev : isDirty))
@@ -229,8 +223,7 @@ export default function ProfileSettings() {
 
     setFormData({
       name: initialProfileData.name,
-      email: initialProfileData.email,
-      status: initialProfileData.status
+      email: initialProfileData.email
     })
     setProfileImage(initialProfileData.profileImage)
     setProfileImageError(null)
@@ -254,7 +247,6 @@ export default function ProfileSettings() {
         .update({
           name: formData.name,
           email: formData.email,
-          status: formData.status,
           profile_image: profileImage,
           updated_at: new Date().toISOString()
         })
@@ -280,7 +272,6 @@ export default function ProfileSettings() {
       setInitialProfileData({
         name: formData.name,
         email: formData.email,
-        status: formData.status,
         profileImage
       })
       setHasUnsavedChanges(false)
@@ -810,22 +801,6 @@ export default function ProfileSettings() {
                         </p>
                       </div>
 
-                      <div>
-                        <label htmlFor="status" className="block text-sm font-medium text-neutral-700 mb-2">
-                          Account Status
-                        </label>
-                        <select
-                          id="status"
-                          value={formData.status}
-                          onChange={(e) => setFormData({ ...formData, status: e.target.value as 'active' | 'inactive' | 'suspended' })}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-neutral-50 text-neutral-500"
-                          disabled
-                        >
-                          <option value="active">Active</option>
-                          <option value="inactive">Inactive</option>
-                          <option value="suspended">Suspended</option>
-                        </select>
-                      </div>
                     </div>
                   </div>
 
