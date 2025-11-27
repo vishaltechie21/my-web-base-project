@@ -1,4 +1,5 @@
 import { supabase } from '../../supabase/lib/supabase'
+import type { Json } from '../../supabase/types/database.types'
 import type { CrmUserProfile } from '../types/user'
 import type {
   Project,
@@ -13,6 +14,14 @@ import type {
   UpdateBlockData
 } from '../types/project'
 import { unitTimelineService } from './unitTimelineService'
+
+type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'other'
+type TimelineChangeData = Record<string, Json | undefined>
+
+interface TimelineChange {
+  type: TimelineChangeType
+  data: TimelineChangeData
+}
 
 export class ProjectService {
   /**
@@ -923,7 +932,7 @@ export class ProjectService {
 
       // Create timeline events for significant changes
       try {
-        const changes: Array<{ type: string; data: Record<string, unknown> }> = []
+        const changes: TimelineChange[] = []
 
         // Track status change
         const hasStatusChange = data.status && data.status !== previousStatus
@@ -1024,7 +1033,7 @@ export class ProjectService {
         // If multiple changes, create a single combined event
         if (changes.length > 1) {
           const changeDescriptions: string[] = []
-          const combinedMetadata: Record<string, unknown> = {}
+          const combinedMetadata: TimelineChangeData = {}
 
           changes.forEach(change => {
             if (change.type === 'status') {
