@@ -11,6 +11,29 @@ export class EmployeeService {
   constructor(private user: CrmUserProfile) {}
 
   /**
+   * Get a single employee by ID
+   */
+  async getEmployeeById(userId: string): Promise<CrmUserProfile | null> {
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', userId)
+        .single()
+
+      if (error) {
+        console.error('Error fetching employee:', error)
+        return null
+      }
+
+      return data as CrmUserProfile | null
+    } catch (error) {
+      console.error('Error in getEmployeeById:', error)
+      return null
+    }
+  }
+
+  /**
    * Get employee profile with all employee fields
    */
   async getEmployeeProfile(userId: string): Promise<EmployeeProfile | null> {

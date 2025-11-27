@@ -114,7 +114,11 @@ export default function Employees() {
                 </tr>
               ) : (
                 filteredEmployees.map((employee) => (
-                  <tr key={employee.id} className="border-b border-neutral-200 hover:bg-neutral-50">
+                  <tr
+                    key={employee.id}
+                    className="border-b border-neutral-200 hover:bg-neutral-50 cursor-pointer transition-colors"
+                    onClick={() => navigate(`/hrms/employees/${employee.id}`)}
+                  >
                     <td className="py-3 px-4">
                       <div className="flex items-center">
                         {employee.profile_image ? (
@@ -152,7 +156,10 @@ export default function Employees() {
                     </td>
                     <td className="py-3 px-4">
                       <button
-                        onClick={() => navigate(`/hrms/employees/${employee.id}`)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          navigate(`/hrms/employees/${employee.id}`)
+                        }}
                         className="text-primary hover:text-primary/80 transition-colors"
                       >
                         <i className="fas fa-eye mr-2"></i>
