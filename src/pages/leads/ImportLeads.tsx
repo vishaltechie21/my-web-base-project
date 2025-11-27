@@ -860,15 +860,6 @@ export default function ImportLeads() {
               <p className="text-neutral-600 text-lg">Import leads from Excel, CSV, or VCF files</p>
             </div>
           </div>
-          <a 
-            href="/support" 
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 text-neutral-600 hover:text-primary transition-colors"
-          >
-            <i className="fas fa-question-circle"></i>
-            Help
-          </a>
         </div>
       </div>
 

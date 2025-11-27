@@ -2067,7 +2067,7 @@ export default function LeadProfile() {
                 onShowSiteVisitModal={setShowSiteVisitModal}
                 onShowNegotiationModal={hasInventoryFeature ? setShowNegotiationModal : undefined}
                 onShowQualifiedModal={setShowQualifiedModal}
-                onShowQuotationModal={setShowQuotationModal}
+                onShowQuotationModal={hasInventoryFeature ? setShowQuotationModal : undefined}
                 onStageChange={handleStageChange}
             />
 
