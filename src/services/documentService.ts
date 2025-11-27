@@ -23,6 +23,19 @@ export class DocumentService {
       // Check permissions
       if (this.user.role === 'agent' && this.user.id !== userId) {
         throw new Error('You can only upload documents for yourself')
+      } else if (this.user.role === 'manager') {
+        // Manager can only upload for their team members
+        const { data: teamMember } = await supabase
+          .from('users')
+          .select('id')
+          .eq('id', userId)
+          .eq('parent_id', this.user.id)
+          .eq('role', 'agent')
+          .single()
+        
+        if (!teamMember) {
+          throw new Error('You can only upload documents for your team members')
+        }
       }
 
       // Generate unique file path
@@ -77,16 +90,48 @@ export class DocumentService {
   }
 
   /**
-   * Get documents for user
+   * Get documents for user(s)
    */
   async getDocuments(
-    userId: string,
+    userId: string | string[],
     documentType?: DocumentType
   ): Promise<HRMSDocument[]> {
     try {
       // Check permissions
-      if (this.user.role === 'agent' && this.user.id !== userId) {
-        throw new Error('You can only view your own documents')
+      if (this.user.role === 'agent') {
+        if (Array.isArray(userId) || this.user.id !== userId) {
+          throw new Error('You can only view your own documents')
+        }
+      } else if (this.user.role === 'manager') {
+        // Manager can only view documents for their team
+        if (Array.isArray(userId)) {
+          // Check if all user IDs are in manager's team
+          const { data: teamMembers } = await supabase
+            .from('users')
+            .select('id')
+            .eq('parent_id', this.user.id)
+            .eq('role', 'agent')
+            .in('id', userId)
+          
+          const teamMemberIds = teamMembers?.map(m => m.id) || []
+          const invalidIds = userId.filter(id => !teamMemberIds.includes(id))
+          if (invalidIds.length > 0) {
+            throw new Error('You can only view documents for your team members')
+          }
+        } else {
+          // Check if single user is in manager's team
+          const { data: teamMember } = await supabase
+            .from('users')
+            .select('id')
+            .eq('id', userId)
+            .eq('parent_id', this.user.id)
+            .eq('role', 'agent')
+            .single()
+          
+          if (!teamMember) {
+            throw new Error('You can only view documents for your team members')
+          }
+        }
       }
 
       let query = supabase
@@ -94,10 +139,20 @@ export class DocumentService {
         .select(
           `
           *,
-          uploaded_by_user:users!hrms_documents_uploaded_by_fkey (id, name)
+          uploaded_by_user:users!hrms_documents_uploaded_by_fkey (id, name),
+          user:users!hrms_documents_user_id_fkey (id, name, email)
         `
         )
-        .eq('user_id', userId)
+
+      // Handle single user or multiple users
+      if (Array.isArray(userId)) {
+        if (userId.length === 0) {
+          return []
+        }
+        query = query.in('user_id', userId)
+      } else {
+        query = query.eq('user_id', userId)
+      }
 
       if (documentType) {
         query = query.eq('document_type', documentType)
@@ -136,6 +191,9 @@ export class DocumentService {
       // Check permissions
       if (this.user.role === 'agent' && this.user.id !== document.user_id) {
         throw new Error('You do not have permission to delete this document')
+      } else if (this.user.role === 'manager') {
+        // Managers cannot delete documents
+        throw new Error('Managers cannot delete documents')
       }
 
       // Delete from storage

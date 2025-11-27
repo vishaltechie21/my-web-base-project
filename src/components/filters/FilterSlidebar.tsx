@@ -20,7 +20,7 @@ export interface ZohoFilterData {
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance'
+  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents'
   userRole: string
   userId: string
   organizationId?: string
@@ -308,36 +308,43 @@ export default function ZohoStyleFilterPanel({
     }
   }, [userRole, entityType, userId])
 
-  // Fetch employees for attendance page
+  // Fetch employees for attendance and documents pages
   useEffect(() => {
-    if (normalizedEntityType === 'attendance' && organizationId) {
-      const fetchAttendanceEmployees = async () => {
+    if ((normalizedEntityType === 'attendance' || normalizedEntityType === 'documents') && organizationId) {
+      const fetchEmployees = async () => {
         try {
-          const { data, error } = await supabase
+          let query = supabase
             .from('users')
             .select('id, name')
             .eq('organization_id', organizationId)
             .in('role', ['manager', 'agent'])
             .order('name')
 
+          // For manager role, only show their team
+          if (userRole === 'manager') {
+            query = query.eq('parent_id', userId)
+          }
+
+          const { data, error } = await query
+
           if (!error && data) {
-            const attendanceEmployees = data.map(emp => ({
+            const employees = data.map(emp => ({
               id: emp.id,
               name: emp.name,
               manager_id: '',
               manager_name: ''
             }))
-            setAgents(attendanceEmployees)
+            setAgents(employees)
           } else if (error) {
-            console.error('FilterSlidebar: Error fetching employees for attendance:', error)
+            console.error(`FilterSlidebar: Error fetching employees for ${normalizedEntityType}:`, error)
           }
         } catch (error) {
-          console.error('Error fetching attendance employees:', error)
+          console.error(`Error fetching ${normalizedEntityType} employees:`, error)
         }
       }
-      fetchAttendanceEmployees()
+      fetchEmployees()
     }
-  }, [entityType, organizationId])
+  }, [entityType, organizationId, userRole, userId, normalizedEntityType])
 
   // Fetch agents for calls page - only agents who have calls in call_logs table
   useEffect(() => {
@@ -1128,6 +1135,39 @@ export default function ZohoStyleFilterPanel({
         }
       ]
       return filters
+    } else if (normalizedEntityType === 'documents') {
+      const filters: FieldFilter[] = [
+        {
+          id: 'user_id',
+          field: 'user_id',
+          label: 'Employee',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.length > 0 ? agents.map(a => a.name) : [],
+          active: false
+        },
+        {
+          id: 'document_type',
+          field: 'document_type',
+          label: 'Document Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['offer_letter', 'id_proof', 'address_proof', 'experience_certificate', 'salary_slip', 'policy', 'other'],
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+      return filters
     }
     return []
   }
@@ -1339,7 +1379,7 @@ export default function ZohoStyleFilterPanel({
         }
       }
 
-      // Map employee names to IDs for attendance user_id filter
+      // Map employee names to IDs for attendance and documents user_id filter
       if (filter.id === 'user_id' && Array.isArray(filter.value) && filter.value.length > 0) {
         const userIds: string[] = []
         for (const name of filter.value) {

@@ -357,28 +357,8 @@ export default function AppLayout() {
                 <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>
               <div className="hidden lg:flex items-center text-sm font-semibold text-neutral-800 gap-2">
-                {isHRMSModule && organization ? (
-                  <>
-                    <div className="rounded-full border border-neutral-200 bg-gray-200 flex items-center justify-center overflow-hidden">
-                      {organization.profile_image && !organizationImageError ? (
-                        <img
-                          src={organization.profile_image}
-                          alt={organization.name}
-                          className="w-8 h-8 object-cover"
-                          onError={() => setOrganizationImageError(true)}
-                        />
-                      ) : (
-                        <Avatar name={organization.name} size="sm" />
-                      )}
-                    </div>
-                    <span>Welcome, {organization.name}</span>
-                  </>
-                ) : (
-                  <>
-                    <Avatar name={displayName} imageSrc={displayImage} size="sm" />
-                    <span>Welcome, {displayName}</span>
-                  </>
-                )}
+                <Avatar name={displayName} imageSrc={displayImage} size="sm" />
+                <span>Welcome, {displayName}</span>
               </div>
             </div>
             <div className="flex items-center gap-3">
