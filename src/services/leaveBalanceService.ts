@@ -129,7 +129,7 @@ export class LeaveBalanceService {
         `)
         .eq('user_id', userId)
         .eq('year', currentYear)
-        .order('created_at', { ascending: true })
+        .order('updated_at', { ascending: true })
 
       if (error) {
         console.error('Error fetching leave balances:', error)

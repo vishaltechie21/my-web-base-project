@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
 import { EmployeeService } from '../../services/employeeService'
@@ -8,6 +8,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { LeaveRequest, LeaveType, LeaveBalance } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
+import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
@@ -23,6 +24,33 @@ export default function Leaves() {
     end_date: '',
     reason: ''
   })
+
+  const currentYear = new Date().getFullYear()
+
+  const displayBalances = useMemo<LeaveBalance[]>(() => {
+    if (leaveBalances.length > 0) {
+      return leaveBalances
+    }
+
+    if (!profile || leaveTypes.length === 0) {
+      return []
+    }
+
+    const fallbackTimestamp = new Date().toISOString()
+
+    return leaveTypes.map((type) => ({
+      id: `fallback-${type.id}`,
+      user_id: profile.id,
+      leave_type_id: type.id,
+      year: currentYear,
+      allocated_days: type.max_days_per_year ?? 0,
+      used_days: 0,
+      carried_forward_days: 0,
+      available_days: type.max_days_per_year ?? 0,
+      updated_at: fallbackTimestamp,
+      leave_type: type
+    }))
+  }, [leaveBalances, leaveTypes, profile, currentYear])
 
   useEffect(() => {
     if (!profile) return
@@ -60,7 +88,6 @@ export default function Leaves() {
           // Load leave balances only for employees (agents and managers), not for organizations
           // Organizations manage leaves but don't have their own leave balances
           if (profile.role === 'agent' || profile.role === 'manager') {
-            const currentYear = new Date().getFullYear()
             const balanceService = new LeaveBalanceService(profile)
             let balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
             
@@ -162,7 +189,7 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [profile])
+  }, [currentYear, profile])
 
   const handleRequestLeave = async () => {
     if (!profile) return
@@ -236,6 +263,14 @@ export default function Leaves() {
     )
   }
 
+  const totalAvailableDays = displayBalances.reduce((sum, balance) => {
+    return sum + getLeaveBalanceMetrics(balance).available
+  }, 0)
+
+  const totalUsedDays = displayBalances.reduce((sum, balance) => {
+    return sum + getLeaveBalanceMetrics(balance).used
+  }, 0)
+
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
       {/* Header */}
@@ -288,9 +323,7 @@ export default function Leaves() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-neutral-600 mb-1">Available Days</p>
-                  <p className="text-3xl font-bold text-success">
-                    {leaveBalances.reduce((sum, b) => sum + (b.available_days ?? (b.allocated_days + b.carried_forward_days - b.used_days)), 0)}
-                  </p>
+                  <p className="text-3xl font-bold text-success">{totalAvailableDays}</p>
                 </div>
                 <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
                   <i className="fas fa-calendar-check text-success text-xl"></i>
@@ -323,7 +356,7 @@ export default function Leaves() {
                 <div>
                   <p className="text-sm font-medium text-neutral-600 mb-1">Used Days</p>
                   <p className="text-3xl font-bold text-info">
-                    {leaveBalances.reduce((sum, b) => sum + b.used_days, 0)}
+                    {totalUsedDays}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center">
@@ -335,19 +368,15 @@ export default function Leaves() {
           </div>
 
           {/* Leave Balance by Type Cards */}
-          {leaveBalances.length > 0 && (
+          {displayBalances.length > 0 && (
             <div className="mb-8">
               <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-chart-pie mr-2 text-neutral-600"></i>
                 Quick Balance Overview
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {leaveBalances.map((balance) => {
-                  // Calculate available days if not provided (fallback for computed column)
-                  const availableDays = balance.available_days ?? (balance.allocated_days + balance.carried_forward_days - balance.used_days)
-                  const utilizationPercent = balance.allocated_days > 0
-                    ? (balance.used_days / balance.allocated_days) * 100
-                    : 0
+                {displayBalances.map((balance) => {
+                  const metrics = getLeaveBalanceMetrics(balance)
 
                   return (
                     <div
@@ -360,30 +389,30 @@ export default function Leaves() {
                           {balance.leave_type?.name || 'Leave'}
                         </h3>
                         <span className="text-2xl font-bold text-primary">
-                          {availableDays}
+                          {metrics.available}
                         </span>
                       </div>
                       <div className="text-xs text-neutral-600 mb-2">
                         <div className="flex justify-between">
                           <span>Available:</span>
-                          <span className="font-medium text-success">{availableDays} days</span>
+                          <span className="font-medium text-success">{metrics.available} days</span>
                         </div>
                       </div>
                       <div className="w-full bg-neutral-200 rounded-full h-1.5">
                         <div
                           className={`h-1.5 rounded-full transition-all ${
-                            utilizationPercent >= 90
+                            metrics.utilizationPercent >= 90
                               ? 'bg-error'
-                              : utilizationPercent >= 70
+                              : metrics.utilizationPercent >= 70
                               ? 'bg-warning'
                               : 'bg-success'
                           }`}
-                          style={{ width: `${Math.min(utilizationPercent, 100)}%` }}
+                          style={{ width: `${Math.min(metrics.utilizationPercent, 100)}%` }}
                         ></div>
                       </div>
                       <div className="flex justify-between text-xs text-neutral-500 mt-1">
-                        <span>Used: {balance.used_days}/{balance.allocated_days}</span>
-                        <span>{utilizationPercent.toFixed(0)}%</span>
+                        <span>Used: {metrics.used}/{metrics.allocated}</span>
+                        <span>{metrics.utilizationPercent.toFixed(0)}%</span>
                       </div>
                     </div>
                   )
@@ -431,7 +460,7 @@ export default function Leaves() {
           />
         )}
         {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager') && (
-          <LeaveBalanceTab balances={leaveBalances} />
+          <LeaveBalanceTab balances={displayBalances} year={currentYear} />
         )}
         {activeTab === 'calendar' && <LeaveCalendarTab />}
         {activeTab === 'types' && (
@@ -580,12 +609,12 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove }: { reque
   )
 }
 
-function LeaveBalanceTab({ balances }: { balances: LeaveBalance[] }) {
+function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: number }) {
   return (
     <div>
       <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
         <i className="fas fa-chart-pie mr-2 text-neutral-600"></i>
-        Leave Balance ({new Date().getFullYear()})
+        Leave Balance ({year})
       </h2>
       {balances.length === 0 ? (
         <div className="text-center py-12">
@@ -600,11 +629,9 @@ function LeaveBalanceTab({ balances }: { balances: LeaveBalance[] }) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {balances.map((balance) => {
-            // Calculate available days if not provided (fallback for computed column)
-            const availableDays = balance.available_days ?? (balance.allocated_days + balance.carried_forward_days - balance.used_days)
-            const utilizationPercent = balance.allocated_days > 0
-              ? (balance.used_days / balance.allocated_days) * 100
-              : 0
+            const metrics = getLeaveBalanceMetrics(balance)
+            const availableDays = metrics.available
+            const utilizationPercent = metrics.utilizationPercent
 
             return (
               <div key={balance.id} className="border border-neutral-200 rounded-lg p-4 bg-white">
@@ -642,11 +669,11 @@ function LeaveBalanceTab({ balances }: { balances: LeaveBalance[] }) {
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-neutral-600">Allocated:</span>
-                    <span className="font-medium text-neutral-900">{balance.allocated_days}</span>
+                    <span className="font-medium text-neutral-900">{metrics.allocated}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-neutral-600">Used:</span>
-                    <span className="font-medium text-neutral-900">{balance.used_days}</span>
+                    <span className="font-medium text-neutral-900">{metrics.used}</span>
                   </div>
                   {balance.carried_forward_days > 0 && (
                     <div className="flex justify-between">
