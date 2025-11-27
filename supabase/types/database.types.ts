@@ -945,7 +945,9 @@ export type Database = {
           organization_id: string | null
           phone: string | null
           plot_id: string | null
+          plot_ids: string[] | null
           postal_code: string | null
+          primary_plot_id: string | null
           priority: Database["public"]["Enums"]["crm_lead_priority"] | null
           private: boolean | null
           project_interested: string | null
@@ -1009,7 +1011,9 @@ export type Database = {
           organization_id?: string | null
           phone?: string | null
           plot_id?: string | null
+          plot_ids?: string[] | null
           postal_code?: string | null
+          primary_plot_id?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
           project_interested?: string | null
@@ -1073,7 +1077,9 @@ export type Database = {
           organization_id?: string | null
           phone?: string | null
           plot_id?: string | null
+          plot_ids?: string[] | null
           postal_code?: string | null
+          primary_plot_id?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
           project_interested?: string | null
@@ -1853,6 +1859,88 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "timeline_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      unit_timeline_events: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          duration: number | null
+          event_date: string | null
+          event_subtype: string | null
+          event_type: string
+          id: string
+          is_private: boolean | null
+          metadata: Json | null
+          notes: string | null
+          organization_id: string
+          outcome: string | null
+          plot_id: string
+          priority: string | null
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          duration?: number | null
+          event_date?: string | null
+          event_subtype?: string | null
+          event_type: string
+          id?: string
+          is_private?: boolean | null
+          metadata?: Json | null
+          notes?: string | null
+          organization_id: string
+          outcome?: string | null
+          plot_id: string
+          priority?: string | null
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          duration?: number | null
+          event_date?: string | null
+          event_subtype?: string | null
+          event_type?: string
+          id?: string
+          is_private?: boolean | null
+          metadata?: Json | null
+          notes?: string | null
+          organization_id?: string
+          outcome?: string | null
+          plot_id?: string
+          priority?: string | null
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unit_timeline_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unit_timeline_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unit_timeline_events_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
             referencedColumns: ["id"]
           },
         ]

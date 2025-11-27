@@ -12,6 +12,7 @@ import type {
   CreateBlockData,
   UpdateBlockData
 } from '../types/project'
+import { unitTimelineService } from './unitTimelineService'
 
 export class ProjectService {
   /**
@@ -817,6 +818,26 @@ export class ProjectService {
         throw new Error('Failed to create plot')
       }
 
+      // Create timeline event for unit creation
+      try {
+        await unitTimelineService.createUnitTimelineEvent({
+          plot_id: plotData.id,
+          event_type: 'unit_created',
+          title: `Unit ${data.plot_number} Created`,
+          description: `Unit ${data.plot_number} was created with status: ${data.status}`,
+          metadata: {
+            plot_number: data.plot_number,
+            status: data.status,
+            hold_by: data.hold_by || null,
+            price: data.price || null,
+            plot_size: data.plot_size || null
+          }
+        })
+      } catch (timelineError) {
+        // Log but don't fail the plot creation if timeline event fails
+        console.error('Failed to create timeline event for unit creation:', timelineError)
+      }
+
       return plotData as Plot
     } catch (error) {
       console.error('Error in createPlot:', error)
@@ -838,16 +859,20 @@ export class ProjectService {
         throw new Error('Organization ID not found')
       }
 
-      // Verify plot exists and get project_id
+      // Verify plot exists and get current values for comparison
       const { data: plot } = await supabase
         .from('plots')
-        .select('project_id')
+        .select('*')
         .eq('id', plotId)
         .single()
 
       if (!plot) {
         throw new Error('Plot not found')
       }
+
+      const previousStatus = plot.status
+      const previousHoldBy = plot.hold_by
+      const previousPrice = plot.price
 
       // Verify project belongs to organization
       const { data: project } = await supabase
@@ -894,6 +919,142 @@ export class ProjectService {
 
       if (!plotData) {
         throw new Error('Failed to update plot')
+      }
+
+      // Create timeline events for significant changes
+      try {
+        const timelineEvents: Array<Promise<string>> = []
+
+        // Status change
+        if (data.status && data.status !== previousStatus) {
+          timelineEvents.push(
+            unitTimelineService.createUnitTimelineEvent({
+              plot_id: plotId,
+              event_type: 'status_change',
+              title: `Status Changed: ${previousStatus} → ${data.status}`,
+              description: `Unit status changed from ${previousStatus} to ${data.status}`,
+              metadata: {
+                previous_status: previousStatus,
+                new_status: data.status
+              }
+            })
+          )
+
+          // If status changed to sold
+          if (data.status === 'sold') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'sold',
+                title: `Unit Sold`,
+                description: `Unit was sold${data.sold_to ? ` to ${data.sold_to}` : ''}${data.sold_by ? ` by ${data.sold_by}` : ''}`,
+                metadata: {
+                  sold_to: data.sold_to || null,
+                  sold_by: data.sold_by || null,
+                  price: data.price || previousPrice || null
+                }
+              })
+            )
+          }
+
+          // If status changed to hold/strong_hold
+          if (data.status === 'hold' || data.status === 'strong_hold') {
+            const holdBy = data.hold_by || plotData.hold_by || 'Unknown'
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'hold_assigned',
+                title: `Unit Put on Hold`,
+                description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holdBy}${data.hold_valid_till || plotData.hold_valid_till ? ` until ${new Date(data.hold_valid_till || plotData.hold_valid_till || '').toLocaleDateString()}` : ''}`,
+                metadata: {
+                  hold_by: holdBy,
+                  hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null,
+                  previous_hold_by: previousHoldBy || null,
+                  previous_status: previousStatus
+                }
+              })
+            )
+          }
+
+          // If status changed from hold to available
+          if ((previousStatus === 'hold' || previousStatus === 'strong_hold') && data.status === 'available') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'hold_released',
+                title: `Hold Released`,
+                description: `Unit hold was released and is now available`,
+                metadata: {
+                  previous_status: previousStatus,
+                  previous_hold_by: previousHoldBy || null
+                }
+              })
+            )
+          }
+        }
+
+        // Hold assignment change (without status change) - check updated plot status
+        if (data.hold_by !== undefined && data.hold_by !== previousHoldBy) {
+          const currentStatus = plotData.status
+          if (data.hold_by && data.hold_by !== previousHoldBy && (currentStatus === 'hold' || currentStatus === 'strong_hold')) {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'hold_assigned',
+                title: `Hold Reassigned`,
+                description: `Unit hold was reassigned from ${previousHoldBy || 'unassigned'} to ${data.hold_by}`,
+                metadata: {
+                  hold_by: data.hold_by,
+                  previous_hold_by: previousHoldBy || null,
+                  hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null
+                }
+              })
+            )
+          }
+        }
+
+        // Price change
+        if (data.price !== undefined && data.price !== previousPrice) {
+          const priceChange = previousPrice ? Number(data.price) - Number(previousPrice) : null
+          timelineEvents.push(
+            unitTimelineService.createUnitTimelineEvent({
+              plot_id: plotId,
+              event_type: 'price_updated',
+              title: `Price Updated`,
+              description: `Unit price was ${previousPrice ? `updated from ₹${Number(previousPrice).toLocaleString('en-IN')} to ₹${Number(data.price).toLocaleString('en-IN')}` : `set to ₹${Number(data.price).toLocaleString('en-IN')}`}`,
+              metadata: {
+                previous_price: previousPrice || null,
+                new_price: data.price || null,
+                price_change: priceChange
+              }
+            })
+          )
+        }
+
+        // Other details updated
+        const hasOtherChanges = data.plot_number || data.plot_size || data.width || data.length || data.sold_to || data.sold_by
+        if (hasOtherChanges && !data.status && !data.hold_by && data.price === undefined) {
+          timelineEvents.push(
+            unitTimelineService.createUnitTimelineEvent({
+              plot_id: plotId,
+              event_type: 'details_updated',
+              title: `Unit Details Updated`,
+              description: `Unit details were updated`,
+              metadata: {
+                updated_fields: Object.keys(data).filter(key => data[key as keyof UpdatePlotData] !== undefined)
+              }
+            })
+          )
+        }
+
+        // Create all timeline events in parallel (don't wait for them)
+        void Promise.all(timelineEvents).catch((timelineError) => {
+          // Log but don't fail the plot update if timeline events fail
+          console.error('Failed to create timeline events for unit update:', timelineError)
+        })
+      } catch (timelineError) {
+        // Log but don't fail the plot update if timeline event fails
+        console.error('Failed to create timeline events for unit update:', timelineError)
       }
 
       return plotData as Plot

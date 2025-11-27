@@ -6,6 +6,7 @@ import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/
 import { NumberInput } from './NumberInput'
 import Swal from 'sweetalert2'
 import { supabase } from '../../supabase/lib/supabase'
+import UnitTimelineModal from './UnitTimelineModal'
 
 interface PlotDetailsModalProps {
   isOpen: boolean
@@ -86,6 +87,7 @@ export default function PlotDetailsModal({
   const defaultUserName = profile?.name ?? ''
   const [isHoldByValid, setIsHoldByValid] = useState(true)
   const [isSoldByValid, setIsSoldByValid] = useState(true)
+  const [showTimelineModal, setShowTimelineModal] = useState(false)
   const isUserInOrg = useCallback(
     (input: string) => {
       if (!input.trim()) return true
@@ -624,8 +626,10 @@ export default function PlotDetailsModal({
 
   const isSold = formData.status === 'sold'
   const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
+  const isReadOnly = plot?.status === 'sold' // Sold units are read-only
   const disableSubmitButton =
     submitting ||
+    isReadOnly ||
     (plot ? !hasFormChanges : false) ||
     (isHoldStatus && !isHoldByValid) ||
     (isSold && !isSoldByValid)
@@ -644,7 +648,7 @@ export default function PlotDetailsModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-3xl w-full transform transition-all">
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -667,8 +671,8 @@ export default function PlotDetailsModal({
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
-          <div className="p-6 space-y-4 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="flex flex-col max-h-[75vh]">
+          <div className="p-6 space-y-4 overflow-y-auto max-h-[60vh]">
             {/* Unit Number */}
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -685,7 +689,8 @@ export default function PlotDetailsModal({
                 }`}
                 placeholder="e.g., Unit No. 1, A-101"
                 required
-                disabled={submitting}
+                disabled={submitting || isReadOnly}
+                readOnly={isReadOnly}
               />
               {errors.plot_number && (
                 <p className="text-error text-xs mt-1">{errors.plot_number}</p>
@@ -706,7 +711,7 @@ export default function PlotDetailsModal({
                     : 'border-neutral-300 focus:ring-success'
                 }`}
                 required
-                disabled={submitting}
+                disabled={submitting || isReadOnly}
               >
                 {PLOT_STATUSES.map((status) => (
                   <option key={status.value} value={status.value}>
@@ -726,7 +731,7 @@ export default function PlotDetailsModal({
                 value={formData.hold_by}
                 onChange={(val) => updateField('hold_by', val)}
                 suggestions={userSuggestions}
-                disabled={submitting}
+                disabled={submitting || isReadOnly}
                 error={errors.hold_by || (!isHoldByValid ? 'Please pick a user from your organization' : undefined)}
                 helperText="This overrides the hold owner set during deal stages."
               />
@@ -747,7 +752,7 @@ export default function PlotDetailsModal({
                       ? 'border-error focus:ring-error'
                       : 'border-neutral-300 focus:ring-warning'
                   }`}
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
                   required
                 />
                 {errors.hold_valid_till && (
@@ -776,7 +781,8 @@ export default function PlotDetailsModal({
                   }`}
                   placeholder="Buyer name"
                   required={isSold}
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
+                  readOnly={isReadOnly}
                 />
                 {errors.sold_to && (
                   <p className="text-error text-xs mt-1">{errors.sold_to}</p>
@@ -792,7 +798,7 @@ export default function PlotDetailsModal({
                 value={formData.sold_by}
                 onChange={(val) => updateField('sold_by', val)}
                 suggestions={userSuggestions}
-                disabled={submitting}
+                disabled={submitting || isReadOnly}
                 error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
                 helperText="Select the agent responsible for closing this unit."
               />
@@ -821,7 +827,7 @@ export default function PlotDetailsModal({
                   placeholder="e.g., 1200"
                   min="0"
                   step="0.01"
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
                 />
                 <select
                   value={plotSizeUnit}
@@ -837,7 +843,7 @@ export default function PlotDetailsModal({
                     }
                   }}
                   className="px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success bg-white text-sm font-medium"
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
                 >
                   {UNIT_SIZE_UNITS.map(unit => (
                     <option key={unit} value={unit}>
@@ -916,7 +922,7 @@ export default function PlotDetailsModal({
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={submitting}
+                        disabled={submitting || isReadOnly}
                       />
                     </div>
                     {errors.width && (
@@ -951,7 +957,7 @@ export default function PlotDetailsModal({
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={submitting}
+                        disabled={submitting || isReadOnly}
                       />
                     </div>
                     {errors.length && (
@@ -978,9 +984,9 @@ export default function PlotDetailsModal({
                           setErrors(prev => ({ ...prev, dimensions: undefined }))
                         }
                       }}
-                      disabled={submitting || plotSizeUnit === 'gaj'}
+                      disabled={submitting || plotSizeUnit === 'gaj' || isReadOnly}
                       className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${
-                        plotSizeUnit === 'gaj' 
+                        plotSizeUnit === 'gaj' || isReadOnly
                           ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' 
                           : 'bg-white border-neutral-300 focus:ring-primary focus:border-primary text-neutral-700'
                       }`}
@@ -1031,7 +1037,7 @@ export default function PlotDetailsModal({
                   placeholder="0.00"
                   min="0"
                   step="0.01"
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
                 />
               </div>
               {errors.price && (
@@ -1046,19 +1052,40 @@ export default function PlotDetailsModal({
                 </p>
               )}
             </div>
+            {isReadOnly && (
+              <div className="bg-warning-light border border-warning rounded-lg p-3">
+                <div className="flex items-center gap-2">
+                  <i className="fas fa-info-circle text-warning"></i>
+                  <p className="text-sm text-neutral-700">
+                    This unit is sold and cannot be edited. You can view the timeline to see its complete history.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Footer */}
           <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
-            <div>
+            <div className="flex items-center space-x-3">
+              {plot && (
+                <button
+                  type="button"
+                  onClick={() => setShowTimelineModal(true)}
+                  disabled={submitting}
+                  className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                >
+                  <i className="fas fa-history mr-2"></i>
+                  Timeline
+                </button>
+              )}
               {plot && plot.status !== 'sold' && (
                 <button
                   type="button"
                   onClick={handleDelete}
                   disabled={submitting}
-                  className="px-4 py-2 text-error hover:text-error-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+                  className="px-4 py-2 hover:text-error-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium bg-error text-white rounded-md hover:bg-error-dark flex items-center"
                 >
-                  <i className="fas fa-trash mr-2"></i>
+                  <i className="fas fa-trash mr-2 text-white"></i>
                   Delete
                 </button>
               )}
@@ -1072,23 +1099,24 @@ export default function PlotDetailsModal({
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={disableSubmitButton}
-                className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {submitting ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-save mr-2"></i>
-                    {plot ? 'Update Unit' : 'Create Unit'}
-                  </>
-                )}
-              </button>
+              {plot?.status !== 'sold' && (
+                <button
+                  type="submit"
+                  disabled={disableSubmitButton}
+                  className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {submitting ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      {plot ? 'Update' : 'Create'}
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </form>
@@ -1097,7 +1125,20 @@ export default function PlotDetailsModal({
   )
 
   // Render modal using portal to document body
-  return createPortal(modalContent, document.body)
+  return (
+    <>
+      {createPortal(modalContent, document.body)}
+      {plot && (
+        <UnitTimelineModal
+          isOpen={showTimelineModal}
+          onClose={() => setShowTimelineModal(false)}
+          plotId={plot.id}
+          plotNumber={plot.plot_number || undefined}
+          unitTitle={plot.plot_number || undefined}
+        />
+      )}
+    </>
+  )
 }
 
 function UserSuggestionInput({
