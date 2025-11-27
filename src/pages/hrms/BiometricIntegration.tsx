@@ -122,8 +122,11 @@ export default function BiometricIntegration() {
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-neutral-600">Loading biometric integration...</div>
+        <div className="p-12 text-center">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+          </div>
+          <p className="text-neutral-600 text-lg">Loading biometric integration...</p>
         </div>
       </div>
     )
