@@ -8,7 +8,16 @@ export type NotificationType =
   | 'system_alert'
   | 'integration_sync'
   | 'task_reminder'
-  | 'message';
+  | 'message'
+  | 'birthday_reminder'
+  | 'appraisal_due'
+  | 'contract_renewal'
+  | 'leave_request'
+  | 'leave_approved'
+  | 'leave_rejected'
+  | 'attendance_missing'
+  | 'onboarding_task_due'
+  | 'offboarding_task_due';
 
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
 

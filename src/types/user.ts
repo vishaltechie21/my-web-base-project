@@ -5,6 +5,17 @@ export type OrganizationPermission =
   | 'delete_agents'
   | 'add_managers'
   | 'add_agents'
+  | 'view_employees'
+  | 'edit_employees'
+  | 'delete_employees'
+  | 'manage_attendance'
+  | 'approve_leaves'
+  | 'manage_performance'
+  | 'manage_documents'
+  | 'manage_onboarding'
+  | 'manage_offboarding'
+  | 'configure_payroll'
+  | 'configure_biometric'
 
 export type CRMFeature =
   | 'leads'              // Lead Management Module
@@ -16,6 +27,7 @@ export type CRMFeature =
   | 'team_management'    // Team Management Module
   | 'assignment_rules'   // Assignment Rules Module
   | 'inventory_management' // Inventory Management Module
+  | 'hrms'               // Human Resource Management System Module
 
 export interface CrmUserProfile {
   id: string
@@ -33,6 +45,8 @@ export interface CrmUserProfile {
   status: 'active' | 'inactive' | 'suspended'
   phone?: string | null
   is_available_for_calls?: boolean
+  reporting_manager_id?: string | null
+  hr_manager_id?: string | null
   created_at: string
   updated_at: string
 }
