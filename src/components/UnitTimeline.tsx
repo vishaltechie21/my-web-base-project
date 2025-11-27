@@ -145,6 +145,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
     const metadata = event.metadata as Record<string, unknown>
     const items: Array<{ label: string; value: string }> = []
 
+    // Status change
     if (metadata.previous_status && metadata.new_status) {
       items.push({
         label: 'Status Change',
@@ -152,6 +153,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
       })
     }
 
+    // Hold information
     if (metadata.hold_by) {
       items.push({
         label: 'Held By',
@@ -166,17 +168,48 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
       })
     }
 
-    if (metadata.price_change) {
+    if (metadata.hold_valid_till) {
       items.push({
-        label: 'Price Change',
-        value: `₹${Number(metadata.price_change).toLocaleString('en-IN')}`
+        label: 'Hold Valid Till',
+        value: new Date(String(metadata.hold_valid_till)).toLocaleDateString()
       })
     }
 
-    if (metadata.previous_price && metadata.new_price) {
+    // Price information
+    if (metadata.price_change !== undefined && metadata.price_change !== null) {
+      const priceChange = Number(metadata.price_change)
+      items.push({
+        label: 'Price Change',
+        value: `${priceChange >= 0 ? '+' : ''}₹${Math.abs(priceChange).toLocaleString('en-IN')}`
+      })
+    }
+
+    if (metadata.previous_price !== undefined && metadata.new_price !== undefined) {
+      const prevPrice = metadata.previous_price ? Number(metadata.previous_price).toLocaleString('en-IN') : 'N/A'
+      const newPrice = metadata.new_price ? Number(metadata.new_price).toLocaleString('en-IN') : 'N/A'
       items.push({
         label: 'Price',
-        value: `₹${Number(metadata.previous_price).toLocaleString('en-IN')} → ₹${Number(metadata.new_price).toLocaleString('en-IN')}`
+        value: `₹${prevPrice} → ₹${newPrice}`
+      })
+    } else if (metadata.new_price !== undefined && !metadata.previous_price) {
+      items.push({
+        label: 'Price',
+        value: `₹${Number(metadata.new_price).toLocaleString('en-IN')}`
+      })
+    }
+
+    // Sold information
+    if (metadata.sold_to) {
+      items.push({
+        label: 'Sold To',
+        value: String(metadata.sold_to)
+      })
+    }
+
+    if (metadata.sold_by) {
+      items.push({
+        label: 'Sold By',
+        value: String(metadata.sold_by)
       })
     }
 

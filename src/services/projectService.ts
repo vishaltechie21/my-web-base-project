@@ -923,128 +923,228 @@ export class ProjectService {
 
       // Create timeline events for significant changes
       try {
-        const timelineEvents: Array<Promise<string>> = []
+        const changes: Array<{ type: string; data: Record<string, unknown> }> = []
 
-        // Status change
-        if (data.status && data.status !== previousStatus) {
-          timelineEvents.push(
-            unitTimelineService.createUnitTimelineEvent({
-              plot_id: plotId,
-              event_type: 'status_change',
-              title: `Status Changed: ${previousStatus} → ${data.status}`,
-              description: `Unit status changed from ${previousStatus} to ${data.status}`,
-              metadata: {
-                previous_status: previousStatus,
-                new_status: data.status
-              }
-            })
-          )
-
-          // If status changed to sold
-          if (data.status === 'sold') {
-            timelineEvents.push(
-              unitTimelineService.createUnitTimelineEvent({
-                plot_id: plotId,
-                event_type: 'sold',
-                title: `Unit Sold`,
-                description: `Unit was sold${data.sold_to ? ` to ${data.sold_to}` : ''}${data.sold_by ? ` by ${data.sold_by}` : ''}`,
-                metadata: {
-                  sold_to: data.sold_to || null,
-                  sold_by: data.sold_by || null,
-                  price: data.price || previousPrice || null
-                }
-              })
-            )
-          }
-
-          // If status changed to hold/strong_hold
-          if (data.status === 'hold' || data.status === 'strong_hold') {
-            const holdBy = data.hold_by || plotData.hold_by || 'Unknown'
-            timelineEvents.push(
-              unitTimelineService.createUnitTimelineEvent({
-                plot_id: plotId,
-                event_type: 'hold_assigned',
-                title: `Unit Put on Hold`,
-                description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holdBy}${data.hold_valid_till || plotData.hold_valid_till ? ` until ${new Date(data.hold_valid_till || plotData.hold_valid_till || '').toLocaleDateString()}` : ''}`,
-                metadata: {
-                  hold_by: holdBy,
-                  hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null,
-                  previous_hold_by: previousHoldBy || null,
-                  previous_status: previousStatus
-                }
-              })
-            )
-          }
-
-          // If status changed from hold to available
-          if ((previousStatus === 'hold' || previousStatus === 'strong_hold') && data.status === 'available') {
-            timelineEvents.push(
-              unitTimelineService.createUnitTimelineEvent({
-                plot_id: plotId,
-                event_type: 'hold_released',
-                title: `Hold Released`,
-                description: `Unit hold was released and is now available`,
-                metadata: {
-                  previous_status: previousStatus,
-                  previous_hold_by: previousHoldBy || null
-                }
-              })
-            )
-          }
+        // Track status change
+        const hasStatusChange = data.status && data.status !== previousStatus
+        if (hasStatusChange) {
+          changes.push({
+            type: 'status',
+            data: {
+              previous_status: previousStatus,
+              new_status: data.status
+            }
+          })
         }
 
-        // Hold assignment change (without status change) - check updated plot status
-        if (data.hold_by !== undefined && data.hold_by !== previousHoldBy) {
+        // Track hold release (status change from hold to available)
+        const isHoldRelease = hasStatusChange && (previousStatus === 'hold' || previousStatus === 'strong_hold') && data.status === 'available'
+        if (isHoldRelease) {
+          changes.push({
+            type: 'hold_released',
+            data: {
+              previous_status: previousStatus,
+              previous_hold_by: previousHoldBy || null
+            }
+          })
+        }
+
+        // Track hold assignment (status change to hold/strong_hold)
+        const isHoldAssignment = hasStatusChange && (data.status === 'hold' || data.status === 'strong_hold')
+        if (isHoldAssignment) {
+          const holdBy = data.hold_by || plotData.hold_by || 'Unknown'
+          changes.push({
+            type: 'hold_assigned',
+            data: {
+              hold_by: holdBy,
+              hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null,
+              previous_hold_by: previousHoldBy || null,
+              previous_status: previousStatus
+            }
+          })
+        }
+
+        // Track hold reassignment (without status change)
+        const hasHoldReassignment = data.hold_by !== undefined && data.hold_by !== previousHoldBy && !hasStatusChange
+        if (hasHoldReassignment) {
           const currentStatus = plotData.status
           if (data.hold_by && data.hold_by !== previousHoldBy && (currentStatus === 'hold' || currentStatus === 'strong_hold')) {
-            timelineEvents.push(
-              unitTimelineService.createUnitTimelineEvent({
-                plot_id: plotId,
-                event_type: 'hold_assigned',
-                title: `Hold Reassigned`,
-                description: `Unit hold was reassigned from ${previousHoldBy || 'unassigned'} to ${data.hold_by}`,
-                metadata: {
-                  hold_by: data.hold_by,
-                  previous_hold_by: previousHoldBy || null,
-                  hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null
-                }
-              })
-            )
+            changes.push({
+              type: 'hold_reassigned',
+              data: {
+                hold_by: data.hold_by,
+                previous_hold_by: previousHoldBy || null,
+                hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null
+              }
+            })
           }
         }
 
-        // Price change
-        if (data.price !== undefined && data.price !== previousPrice) {
+        // Track price change
+        const hasPriceChange = data.price !== undefined && data.price !== previousPrice
+        if (hasPriceChange) {
           const priceChange = previousPrice ? Number(data.price) - Number(previousPrice) : null
-          timelineEvents.push(
-            unitTimelineService.createUnitTimelineEvent({
-              plot_id: plotId,
-              event_type: 'price_updated',
-              title: `Price Updated`,
-              description: `Unit price was ${previousPrice ? `updated from ₹${Number(previousPrice).toLocaleString('en-IN')} to ₹${Number(data.price).toLocaleString('en-IN')}` : `set to ₹${Number(data.price).toLocaleString('en-IN')}`}`,
-              metadata: {
-                previous_price: previousPrice || null,
-                new_price: data.price || null,
-                price_change: priceChange
-              }
-            })
-          )
+          changes.push({
+            type: 'price',
+            data: {
+              previous_price: previousPrice || null,
+              new_price: data.price || null,
+              price_change: priceChange
+            }
+          })
         }
 
-        // Other details updated
+        // Track sold status
+        const isSold = hasStatusChange && data.status === 'sold'
+        if (isSold) {
+          changes.push({
+            type: 'sold',
+            data: {
+              sold_to: data.sold_to || null,
+              sold_by: data.sold_by || null,
+              price: data.price || previousPrice || null
+            }
+          })
+        }
+
+        // Track other details
         const hasOtherChanges = data.plot_number || data.plot_size || data.width || data.length || data.sold_to || data.sold_by
-        if (hasOtherChanges && !data.status && !data.hold_by && data.price === undefined) {
+        if (hasOtherChanges && !hasStatusChange && !hasHoldReassignment && !hasPriceChange) {
+          changes.push({
+            type: 'other',
+            data: {
+              updated_fields: Object.keys(data).filter(key => data[key as keyof UpdatePlotData] !== undefined)
+            }
+          })
+        }
+
+        // Create timeline event(s)
+        const timelineEvents: Array<Promise<string>> = []
+
+        // If multiple changes, create a single combined event
+        if (changes.length > 1) {
+          const changeDescriptions: string[] = []
+          const combinedMetadata: Record<string, unknown> = {}
+
+          changes.forEach(change => {
+            if (change.type === 'status') {
+              changeDescriptions.push(`Status changed from ${change.data.previous_status} to ${change.data.new_status}`)
+              combinedMetadata.previous_status = change.data.previous_status
+              combinedMetadata.new_status = change.data.new_status
+            } else if (change.type === 'hold_released') {
+              changeDescriptions.push('Hold was released')
+              combinedMetadata.previous_status = change.data.previous_status
+              combinedMetadata.previous_hold_by = change.data.previous_hold_by
+            } else if (change.type === 'hold_assigned') {
+              changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}`)
+              combinedMetadata.hold_by = change.data.hold_by
+              combinedMetadata.hold_valid_till = change.data.hold_valid_till
+              combinedMetadata.previous_hold_by = change.data.previous_hold_by
+            } else if (change.type === 'hold_reassigned') {
+              changeDescriptions.push(`Hold reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`)
+              combinedMetadata.hold_by = change.data.hold_by
+              combinedMetadata.previous_hold_by = change.data.previous_hold_by
+              combinedMetadata.hold_valid_till = change.data.hold_valid_till
+            } else if (change.type === 'price') {
+              const prevPrice = change.data.previous_price ? Number(change.data.previous_price).toLocaleString('en-IN') : 'N/A'
+              const newPrice = change.data.new_price ? Number(change.data.new_price).toLocaleString('en-IN') : 'N/A'
+              changeDescriptions.push(`Price updated from ₹${prevPrice} to ₹${newPrice}`)
+              combinedMetadata.previous_price = change.data.previous_price
+              combinedMetadata.new_price = change.data.new_price
+              combinedMetadata.price_change = change.data.price_change
+            } else if (change.type === 'sold') {
+              changeDescriptions.push(`Unit sold${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
+              combinedMetadata.sold_to = change.data.sold_to
+              combinedMetadata.sold_by = change.data.sold_by
+              combinedMetadata.price = change.data.price
+            }
+          })
+
           timelineEvents.push(
             unitTimelineService.createUnitTimelineEvent({
               plot_id: plotId,
               event_type: 'details_updated',
-              title: `Unit Details Updated`,
-              description: `Unit details were updated`,
-              metadata: {
-                updated_fields: Object.keys(data).filter(key => data[key as keyof UpdatePlotData] !== undefined)
-              }
+              title: 'Unit Updated',
+              description: changeDescriptions.join('; '),
+              metadata: combinedMetadata
             })
           )
+        } else if (changes.length === 1) {
+          // Single change - create specific event type
+          const change = changes[0]
+          if (change.type === 'status') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'status_change',
+                title: `Status Changed: ${change.data.previous_status} → ${change.data.new_status}`,
+                description: `Unit status changed from ${change.data.previous_status} to ${change.data.new_status}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'hold_released') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'hold_released',
+                title: 'Hold Released',
+                description: 'Unit hold was released and is now available',
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'hold_assigned') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'hold_assigned',
+                title: 'Unit Put on Hold',
+                description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'hold_reassigned') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'hold_assigned',
+                title: 'Hold Reassigned',
+                description: `Unit hold was reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'price') {
+            const prevPrice = change.data.previous_price ? Number(change.data.previous_price).toLocaleString('en-IN') : 'N/A'
+            const newPrice = change.data.new_price ? Number(change.data.new_price).toLocaleString('en-IN') : 'N/A'
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'price_updated',
+                title: 'Price Updated',
+                description: `Unit price was ${change.data.previous_price ? `updated from ₹${prevPrice} to ₹${newPrice}` : `set to ₹${newPrice}`}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'sold') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'sold',
+                title: 'Unit Sold',
+                description: `Unit was sold${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'other') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'details_updated',
+                title: 'Unit Details Updated',
+                description: 'Unit details were updated',
+                metadata: change.data
+              })
+            )
+          }
         }
 
         // Create all timeline events in parallel (don't wait for them)
