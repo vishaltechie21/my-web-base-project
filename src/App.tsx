@@ -387,12 +387,16 @@ export default function App() {
                     } />
                     <Route path="/hrms/onboarding" element={
                       <FeatureGuard feature="hrms">
-                        <Onboarding />
+                        <RoleGuard allowedRoles={['organization']}>
+                          <Onboarding />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/offboarding" element={
                       <FeatureGuard feature="hrms">
-                        <Offboarding />
+                        <RoleGuard allowedRoles={['organization']}>
+                          <Offboarding />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/payroll" element={

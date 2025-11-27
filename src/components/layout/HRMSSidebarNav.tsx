@@ -178,27 +178,31 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         />
       </div>
 
-      {/* Onboarding */}
-      <div>
-        <NavItem 
-          to="/hrms/onboarding" 
-          icon={<i className="fas fa-user-plus" aria-hidden></i>} 
-          label="Onboarding" 
-          onClick={onNavigate} 
-          collapsed={collapsed}
-        />
-      </div>
+      {/* Onboarding - Organization Only */}
+      {profile?.role === 'organization' && (
+        <div>
+          <NavItem 
+            to="/hrms/onboarding" 
+            icon={<i className="fas fa-user-plus" aria-hidden></i>} 
+            label="Onboarding" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        </div>
+      )}
 
-      {/* Offboarding */}
-      <div>
-        <NavItem 
-          to="/hrms/offboarding" 
-          icon={<i className="fas fa-user-minus" aria-hidden></i>} 
-          label="Offboarding" 
-          onClick={onNavigate} 
-          collapsed={collapsed}
-        />
-      </div>
+      {/* Offboarding - Organization Only */}
+      {profile?.role === 'organization' && (
+        <div>
+          <NavItem 
+            to="/hrms/offboarding" 
+            icon={<i className="fas fa-user-minus" aria-hidden></i>} 
+            label="Offboarding" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        </div>
+      )}
 
       {/* Integration Section - Admin/Organization Only */}
       {(profile?.role === 'administrator' || profile?.role === 'organization') && (

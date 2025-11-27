@@ -12,6 +12,21 @@ export default function Onboarding() {
   const [activeOnboardings, setActiveOnboardings] = useState<EmployeeOnboarding[]>([])
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
 
+  // Role check: Only organization role can access onboarding
+  if (profile && profile.role !== 'organization') {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">Only Organization role can access onboarding management.</p>
+        </div>
+      </div>
+    )
+  }
+
   useEffect(() => {
     if (!profile) return
 
