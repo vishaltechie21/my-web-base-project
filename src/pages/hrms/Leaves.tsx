@@ -694,26 +694,98 @@ function LeaveTypesTab({
   const [editingType, setEditingType] = useState<LeaveType | null>(null)
   const [formData, setFormData] = useState({
     name: '',
-    max_days_per_year: 0,
+    max_days_per_year: '' as number | '',
     carry_forward_allowed: false,
     requires_approval: true
   })
+  const [maxDaysError, setMaxDaysError] = useState<string | null>(null)
+  const [nameError, setNameError] = useState<string | null>(null)
+  const MAX_DAYS_LIMIT = 365
+  const MAX_NAME_LENGTH = 50
   const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!profile || !isOrgAdmin) return
 
+    // Validate leave type name
+    if (!formData.name.trim()) {
+      setNameError('Leave Type Name is required')
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Please enter a Leave Type Name',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (formData.name.length > MAX_NAME_LENGTH) {
+      setNameError(`Leave Type Name cannot exceed ${MAX_NAME_LENGTH} characters`)
+      await Swal.fire({
+        title: 'Validation Error',
+        text: `Leave Type Name cannot exceed ${MAX_NAME_LENGTH} characters`,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    // Check for digits in name
+    if (/\d/.test(formData.name)) {
+      setNameError('Leave Type Name cannot contain digits')
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Leave Type Name cannot contain digits. Please use only letters and spaces.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    // Validate max_days_per_year
+    const maxDays = typeof formData.max_days_per_year === 'string' 
+      ? (formData.max_days_per_year === '' ? 0 : parseInt(formData.max_days_per_year))
+      : formData.max_days_per_year
+
+    if (!maxDays || maxDays <= 0) {
+      setMaxDaysError('Please enter a valid number greater than 0 for Max Days Per Year')
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Please enter a valid number greater than 0 for Max Days Per Year',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (maxDays > MAX_DAYS_LIMIT) {
+      setMaxDaysError(`Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`)
+      await Swal.fire({
+        title: 'Validation Error',
+        text: `Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
     try {
       const organizationId = profile.organization_id || profile.id
       const policyService = new LeavePolicyService(profile)
 
+      // Convert to number for submission
+      const submitData = {
+        ...formData,
+        max_days_per_year: maxDays
+      }
+
       let response
 
       if (editingType) {
-        response = await policyService.updateLeaveType(editingType.id, formData)
+        response = await policyService.updateLeaveType(editingType.id, submitData)
       } else {
-        response = await policyService.createLeaveType(organizationId, formData)
+        response = await policyService.createLeaveType(organizationId, submitData)
       }
 
       if (response.success) {
@@ -727,10 +799,12 @@ function LeaveTypesTab({
         setEditingType(null)
         setFormData({
           name: '',
-          max_days_per_year: 0,
+          max_days_per_year: '',
           carry_forward_allowed: false,
           requires_approval: true
         })
+        setMaxDaysError(null)
+        setNameError(null)
         onReload()
       } else {
         await Swal.fire({
@@ -755,7 +829,7 @@ function LeaveTypesTab({
     setEditingType(leaveType)
     setFormData({
       name: leaveType.name,
-      max_days_per_year: leaveType.max_days_per_year,
+      max_days_per_year: leaveType.max_days_per_year as number,
       carry_forward_allowed: leaveType.carry_forward_allowed,
       requires_approval: leaveType.requires_approval
     })
@@ -856,10 +930,12 @@ function LeaveTypesTab({
               setEditingType(null)
               setFormData({
                 name: '',
-                max_days_per_year: 0,
+                max_days_per_year: '',
                 carry_forward_allowed: false,
                 requires_approval: true
               })
+              setMaxDaysError(null)
+              setNameError(null)
               setShowCreateForm(true)
             }}
             className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer flex items-center"
@@ -968,10 +1044,12 @@ function LeaveTypesTab({
                   setEditingType(null)
                   setFormData({
                     name: '',
-                    max_days_per_year: 0,
+                    max_days_per_year: '',
                     carry_forward_allowed: false,
                     requires_approval: true
                   })
+                  setMaxDaysError(null)
+                  setNameError(null)
                 }}
                 className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
               >
@@ -986,12 +1064,53 @@ function LeaveTypesTab({
                 </label>
                 <input
                   type="text"
+                  maxLength={MAX_NAME_LENGTH}
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setFormData({ ...formData, name: value })
+                    
+                    // Clear error when user starts typing
+                    if (nameError) {
+                      setNameError(null)
+                    }
+                    
+                    // Validate in real-time
+                    if (value.length > MAX_NAME_LENGTH) {
+                      setNameError(`Leave Type Name cannot exceed ${MAX_NAME_LENGTH} characters`)
+                    } else if (/\d/.test(value)) {
+                      setNameError('Leave Type Name cannot contain digits')
+                    } else {
+                      setNameError(null)
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const value = e.target.value.trim()
+                    if (value.length > MAX_NAME_LENGTH) {
+                      setNameError(`Leave Type Name cannot exceed ${MAX_NAME_LENGTH} characters`)
+                    } else if (/\d/.test(value)) {
+                      setNameError('Leave Type Name cannot contain digits')
+                    } else {
+                      setNameError(null)
+                    }
+                  }}
                   placeholder="e.g., Sick Leave, Casual Leave"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
+                    nameError 
+                      ? 'border-error focus:ring-error' 
+                      : 'border-neutral-300 focus:ring-primary'
+                  }`}
                   required
                 />
+                {nameError && (
+                  <p className="mt-1 text-sm text-error flex items-center">
+                    <i className="fas fa-exclamation-circle mr-1"></i>
+                    {nameError}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-neutral-500">
+                  {formData.name.length} / {MAX_NAME_LENGTH} characters
+                </p>
               </div>
 
               <div>
@@ -1000,14 +1119,56 @@ function LeaveTypesTab({
                 </label>
                 <input
                   type="number"
-                  min="0"
-                  value={formData.max_days_per_year}
-                  onChange={(e) =>
-                    setFormData({ ...formData, max_days_per_year: parseInt(e.target.value) || 0 })
-                  }
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  min="1"
+                  max={MAX_DAYS_LIMIT}
+                  maxLength={3}
+                  value={formData.max_days_per_year === '' ? '' : formData.max_days_per_year}
+                  onChange={(e) => {
+                    // Limit input to 3 digits (max 365)
+                    const inputValue = e.target.value
+                    if (inputValue.length > 3) {
+                      return
+                    }
+                    const value = inputValue === '' ? '' : parseInt(inputValue) || ''
+                    setFormData({ ...formData, max_days_per_year: value })
+                    
+                    // Clear error when user starts typing
+                    if (maxDaysError) {
+                      setMaxDaysError(null)
+                    }
+                    
+                    // Validate max length in real-time
+                    if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
+                      setMaxDaysError(`Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`)
+                    } else if (typeof value === 'number' && value <= 0) {
+                      setMaxDaysError('Max Days Per Year must be greater than 0')
+                    } else {
+                      setMaxDaysError(null)
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const value = e.target.value === '' ? '' : parseInt(e.target.value) || ''
+                    if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
+                      setMaxDaysError(`Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`)
+                    } else if (typeof value === 'number' && value <= 0) {
+                      setMaxDaysError('Max Days Per Year must be greater than 0')
+                    } else {
+                      setMaxDaysError(null)
+                    }
+                  }}
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
+                    maxDaysError 
+                      ? 'border-error focus:ring-error' 
+                      : 'border-neutral-300 focus:ring-primary'
+                  }`}
                   required
                 />
+                {maxDaysError && (
+                  <p className="mt-1 text-sm text-error flex items-center">
+                    <i className="fas fa-exclamation-circle mr-1"></i>
+                    {maxDaysError}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center">
@@ -1044,10 +1205,12 @@ function LeaveTypesTab({
                     setEditingType(null)
                     setFormData({
                       name: '',
-                      max_days_per_year: 0,
+                      max_days_per_year: '',
                       carry_forward_allowed: false,
                       requires_approval: true
                     })
+                    setMaxDaysError(null)
+                    setNameError(null)
                   }}
                   className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors cursor-pointer"
                 >

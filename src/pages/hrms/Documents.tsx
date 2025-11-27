@@ -48,6 +48,9 @@ export default function Documents() {
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [touchStart, setTouchStart] = useState<number | null>(null)
+  const [touchEnd, setTouchEnd] = useState<number | null>(null)
   
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
@@ -201,6 +204,38 @@ export default function Documents() {
 
     return filtered
   }, [documents, zohoFilters, debouncedSearchTerm, employees])
+
+  // Minimum swipe distance (in pixels)
+  const minSwipeDistance = 50
+  
+  const onTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(null)
+    setTouchStart(e.targetTouches[0].clientX)
+  }
+  
+  const onTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX)
+  }
+  
+  const onTouchEnd = () => {
+    if (!touchStart || !touchEnd) return
+    
+    const distance = touchStart - touchEnd
+    const isLeftSwipe = distance > minSwipeDistance
+    const isRightSwipe = distance < -minSwipeDistance
+    
+    if (isLeftSwipe && currentIndex < filteredDocuments.length - 1) {
+      setCurrentIndex(currentIndex + 1)
+    }
+    if (isRightSwipe && currentIndex > 0) {
+      setCurrentIndex(currentIndex - 1)
+    }
+  }
+  
+  // Reset index when filtered documents change
+  useEffect(() => {
+    setCurrentIndex(0)
+  }, [filteredDocuments.length])
 
   const handleApplyFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -374,7 +409,7 @@ export default function Documents() {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
           {/* Header */}
           <div className="mb-8">
@@ -466,9 +501,16 @@ export default function Documents() {
             </div>
           )}
 
-          {/* Documents Grid */}
+          {/* Documents Swipeable Container */}
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-            <h2 className="text-lg font-semibold text-neutral-900 mb-4">Documents</h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
+              {filteredDocuments.length > 0 && (
+                <div className="text-sm text-neutral-600">
+                  {currentIndex + 1} / {filteredDocuments.length}
+                </div>
+              )}
+            </div>
             {filteredDocuments.length === 0 ? (
               <div className="text-center py-12">
                 <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -486,8 +528,17 @@ export default function Documents() {
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredDocuments.map((doc) => {
+              <div 
+                className="relative overflow-hidden"
+                onTouchStart={onTouchStart}
+                onTouchMove={onTouchMove}
+                onTouchEnd={onTouchEnd}
+              >
+                <div 
+                  className="flex transition-transform duration-300 ease-in-out"
+                  style={{ transform: `translateX(-${currentIndex * 100}%)` }}
+                >
+                  {filteredDocuments.map((doc, index) => {
                   // Get employee name from joined data or employees list
                   const employeeName = (doc as any).user?.name || 
                                      employees.find(e => e.id === doc.user_id)?.name || 
@@ -497,7 +548,11 @@ export default function Documents() {
                   const isExpired = doc.expiry_date && new Date(doc.expiry_date) < new Date()
                   
                   return (
-                    <div key={doc.id} className="border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow bg-white">
+                    <div 
+                      key={doc.id} 
+                      className="w-full flex-shrink-0 px-2"
+                    >
+                      <div className="border border-neutral-200 rounded-lg p-6 hover:shadow-md transition-shadow bg-white max-w-2xl mx-auto">
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex items-center flex-1">
                           <div className={`w-12 h-12 rounded-lg flex items-center justify-center mr-3 ${
@@ -566,9 +621,48 @@ export default function Documents() {
                           )}
                         </div>
                       </div>
+                      </div>
                     </div>
                   )
                 })}
+                </div>
+                
+                {/* Navigation Buttons */}
+                {filteredDocuments.length > 1 && (
+                  <div className="flex items-center justify-center gap-4 mt-6">
+                    <button
+                      onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
+                      disabled={currentIndex === 0}
+                      className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <i className="fas fa-chevron-left mr-2"></i>
+                      Previous
+                    </button>
+                    
+                    {/* Pagination Dots */}
+                    <div className="flex items-center gap-2">
+                      {filteredDocuments.map((_, index) => (
+                        <button
+                          key={index}
+                          onClick={() => setCurrentIndex(index)}
+                          className={`w-2 h-2 rounded-full transition-all ${
+                            index === currentIndex ? 'bg-primary w-8' : 'bg-neutral-300'
+                          }`}
+                          aria-label={`Go to document ${index + 1}`}
+                        />
+                      ))}
+                    </div>
+                    
+                    <button
+                      onClick={() => setCurrentIndex(Math.min(filteredDocuments.length - 1, currentIndex + 1))}
+                      disabled={currentIndex === filteredDocuments.length - 1}
+                      className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Next
+                      <i className="fas fa-chevron-right ml-2"></i>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
