@@ -10,6 +10,8 @@ import type { Database } from '../../../supabase/types/database.types'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { useModule } from './ModuleProvider'
 import { useFeatures } from './FeatureProvider'
+import { supabase } from '../../../supabase/lib/supabase'
+import type { CrmUserProfile } from '../../types/user'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -20,6 +22,8 @@ export default function AppLayout() {
     profileImage: string | null
   } | null>(null)
   const [profileImageOverride, setProfileImageOverride] = useState<string | null | undefined>(undefined)
+  const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
+  const [organizationImageError, setOrganizationImageError] = useState(false)
   const { data: profile } = useProfile()
   const { attemptNavigation } = useNavigationGuard()
   const { activeModule, switchToModule } = useModule()
@@ -134,6 +138,52 @@ export default function AppLayout() {
     }
   }, [profile])
 
+  // Fetch organization for HRMS sidebar logo
+  useEffect(() => {
+    const fetchOrganization = async () => {
+      if (!profile) {
+        setOrganization(null)
+        return
+      }
+
+      try {
+        // If user is an organization, use their own profile
+        if (profile.role === 'organization') {
+          setOrganization(profile)
+          return
+        }
+
+        // If user has organization_id, fetch the organization
+        if (profile.organization_id) {
+          const { data: orgData, error } = await supabase
+            .from('users')
+            .select('*')
+            .eq('id', profile.organization_id)
+            .eq('role', 'organization')
+            .single()
+
+          if (!error && orgData) {
+            setOrganization(orgData as unknown as CrmUserProfile)
+          } else {
+            setOrganization(null)
+          }
+        } else {
+          setOrganization(null)
+        }
+      } catch (error) {
+        console.error('Error fetching organization:', error)
+        setOrganization(null)
+      }
+    }
+
+    fetchOrganization()
+  }, [profile])
+
+  // Reset image error when organization changes
+  useEffect(() => {
+    setOrganizationImageError(false)
+  }, [organization?.id, organization?.profile_image])
+
   function formatRoleLabel(value: Database['public']['Enums']['crm_role'] | null): string {
     if (!value) return 'User'
     switch (value) {
@@ -172,7 +222,7 @@ export default function AppLayout() {
     : userData
 
   const isHRMSModule = activeModule === 'hrms'
-  const sidebarBrand = isHRMSModule ? 'HRMS' : 'Maxpine CRM'
+  const sidebarBrand = isHRMSModule ? 'Maxpine HRMS' : 'Maxpine CRM'
   const sidebarLogoClick = isHRMSModule 
     ? () => { void attemptNavigation('/hrms') }
     : () => { void attemptNavigation('/dashboard') }
@@ -214,9 +264,22 @@ export default function AppLayout() {
                 onClick={sidebarLogoClick}
                 title="Go to HRMS Dashboard"
               >
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
-                  <i className="fas fa-user-tie text-white text-xl"></i>
-                </div>
+                {organization && organization.profile_image && !organizationImageError ? (
+                  <img
+                    src={organization.profile_image}
+                    alt={organization.name}
+                    className="w-12 h-12 object-contain rounded-xl"
+                    onError={() => setOrganizationImageError(true)}
+                  />
+                ) : organization ? (
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center">
+                    <Avatar name={organization.name} imageSrc={organization.profile_image} size="md" className="rounded-xl" />
+                  </div>
+                ) : (
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                    <i className="fas fa-user-tie text-white text-xl"></i>
+                  </div>
+                )}
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
               </div>
             </div>
@@ -244,9 +307,22 @@ export default function AppLayout() {
                   }}
                 >
                   {isHRMSModule ? (
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
-                      <i className="fas fa-user-tie text-white text-xl"></i>
-                    </div>
+                    organization && organization.profile_image && !organizationImageError ? (
+                      <img
+                        src={organization.profile_image}
+                        alt={organization.name}
+                        className="w-12 h-12 object-contain rounded-xl"
+                        onError={() => setOrganizationImageError(true)}
+                      />
+                    ) : organization ? (
+                      <div className="w-12 h-12 rounded-xl flex items-center justify-center">
+                        <Avatar name={organization.name} imageSrc={organization.profile_image} size="md" className="rounded-xl" />
+                      </div>
+                    ) : (
+                      <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                        <i className="fas fa-user-tie text-white text-xl"></i>
+                      </div>
+                    )
                   ) : (
                     <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
                   )}
@@ -280,9 +356,29 @@ export default function AppLayout() {
               >
                 <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>
-              <div className="hidden lg:flex items-center text-sm font-semibold text-neutral-800">
-                <Avatar name={displayName} imageSrc={displayImage} size="sm" />
-                <span className="ml-2">Welcome, {displayName}</span>
+              <div className="hidden lg:flex items-center text-sm font-semibold text-neutral-800 gap-2">
+                {isHRMSModule && organization ? (
+                  <>
+                    <div className="rounded-full border border-neutral-200 bg-gray-200 flex items-center justify-center overflow-hidden">
+                      {organization.profile_image && !organizationImageError ? (
+                        <img
+                          src={organization.profile_image}
+                          alt={organization.name}
+                          className="w-8 h-8 object-cover"
+                          onError={() => setOrganizationImageError(true)}
+                        />
+                      ) : (
+                        <Avatar name={organization.name} size="sm" />
+                      )}
+                    </div>
+                    <span>Welcome, {organization.name}</span>
+                  </>
+                ) : (
+                  <>
+                    <Avatar name={displayName} imageSrc={displayImage} size="sm" />
+                    <span>Welcome, {displayName}</span>
+                  </>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-3">
