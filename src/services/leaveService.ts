@@ -206,9 +206,9 @@ export class LeaveService {
     approverId: string
   ): Promise<LeaveRequest> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent') {
-        throw new Error('You do not have permission to approve leave requests')
+      // Check permissions - only organization role can approve
+      if (this.user.role !== 'organization') {
+        throw new Error('Only organization accounts can approve leave requests')
       }
 
       // Get leave request
@@ -294,9 +294,9 @@ export class LeaveService {
     reason: string
   ): Promise<LeaveRequest> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent') {
-        throw new Error('You do not have permission to reject leave requests')
+      // Check permissions - only organization role can reject
+      if (this.user.role !== 'organization') {
+        throw new Error('Only organization accounts can reject leave requests')
       }
 
       const { data, error } = await supabase

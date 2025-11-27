@@ -3,6 +3,8 @@ import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
 import { EmployeeService } from '../../services/employeeService'
 import { LeavePolicyService } from '../../services/leavePolicyService'
+import { LeaveBalanceService } from '../../services/leaveBalanceService'
+import { supabase } from '../../../supabase/lib/supabase'
 import type { LeaveRequest, LeaveType, LeaveBalance } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
@@ -24,6 +26,11 @@ export default function Leaves() {
 
   useEffect(() => {
     if (!profile) return
+
+    // If organization user has balance tab selected, switch to requests tab
+    if (profile.role === 'organization' && activeTab === 'balance') {
+      setActiveTab('requests')
+    }
 
     const loadData = async () => {
       setLoading(true)
@@ -50,9 +57,102 @@ export default function Leaves() {
           })
           setLeaveRequests(requests)
 
-          const currentYear = new Date().getFullYear()
-          const balances = await leaveService.getAllLeaveBalances(profile.id, currentYear)
-          setLeaveBalances(balances)
+          // Load leave balances only for employees (agents and managers), not for organizations
+          // Organizations manage leaves but don't have their own leave balances
+          if (profile.role === 'agent' || profile.role === 'manager') {
+            const currentYear = new Date().getFullYear()
+            const balanceService = new LeaveBalanceService(profile)
+            let balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
+            
+            // If no balances found, auto-initialize them based on active leave types
+            if (balanceResponse.success && balanceResponse.data) {
+              if (balanceResponse.data.length === 0 && organizationId) {
+                // No balances exist, initialize them now
+                const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
+                  profile.id,
+                  organizationId,
+                  currentYear
+                )
+                
+                if (initResponse.success) {
+                  // Reload balances after initialization
+                  balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
+                  if (balanceResponse.success && balanceResponse.data) {
+                    setLeaveBalances(balanceResponse.data)
+                  } else {
+                    setLeaveBalances([])
+                  }
+                } else {
+                  // Initialization failed, but don't block - maybe no leave types exist yet
+                  console.warn('Failed to initialize leave balances:', initResponse.message)
+                  setLeaveBalances([])
+                }
+              } else {
+                // Balances exist, check if we need to add balances for new leave types
+                const activeLeaveTypes = types.filter((lt) => lt.is_active)
+                const balanceTypeIds = new Set(balanceResponse.data.map((b) => b.leave_type_id))
+                const missingTypes = activeLeaveTypes.filter((lt) => !balanceTypeIds.has(lt.id))
+                
+                // If there are new leave types without balances, initialize them
+                if (missingTypes.length > 0 && organizationId) {
+                  // Create balances for missing leave types
+                  for (const leaveType of missingTypes) {
+                    const { data: existing } = await supabase
+                      .from('leave_balances')
+                      .select('id')
+                      .eq('user_id', profile.id)
+                      .eq('leave_type_id', leaveType.id)
+                      .eq('year', currentYear)
+                      .single()
+                    
+                    if (!existing) {
+                      await supabase.from('leave_balances').insert({
+                        user_id: profile.id,
+                        leave_type_id: leaveType.id,
+                        year: currentYear,
+                        allocated_days: leaveType.max_days_per_year || 0,
+                        used_days: 0,
+                        carried_forward_days: 0
+                      })
+                    }
+                  }
+                  
+                  // Reload balances after adding missing ones
+                  balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
+                  if (balanceResponse.success && balanceResponse.data) {
+                    setLeaveBalances(balanceResponse.data)
+                  }
+                } else {
+                  setLeaveBalances(balanceResponse.data)
+                }
+              }
+            } else {
+              // Calculation failed, try initialization
+              if (organizationId) {
+                const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
+                  profile.id,
+                  organizationId,
+                  currentYear
+                )
+                
+                if (initResponse.success) {
+                  balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
+                  if (balanceResponse.success && balanceResponse.data) {
+                    setLeaveBalances(balanceResponse.data)
+                  } else {
+                    setLeaveBalances([])
+                  }
+                } else {
+                  setLeaveBalances([])
+                }
+              } else {
+                setLeaveBalances([])
+              }
+            }
+          } else {
+            // Organizations don't have leave balances
+            setLeaveBalances([])
+          }
         }
       } catch (error) {
         console.error('Error loading leave data:', error)
@@ -80,7 +180,15 @@ export default function Leaves() {
   }
 
   const handleApproveLeave = async (requestId: string) => {
-    if (!profile) return
+    if (!profile || profile.role !== 'organization') {
+      await Swal.fire({
+        title: 'Permission Denied',
+        text: 'Only organization accounts can approve leave requests.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
     try {
       const leaveService = new LeaveService(profile)
       await leaveService.approveLeaveRequest(requestId, profile.id)
@@ -93,7 +201,15 @@ export default function Leaves() {
   }
 
   const handleRejectLeave = async (requestId: string) => {
-    if (!profile) return
+    if (!profile || profile.role !== 'organization') {
+      await Swal.fire({
+        title: 'Permission Denied',
+        text: 'Only organization accounts can reject leave requests.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
     const reason = prompt('Enter rejection reason:')
     if (!reason) return
     try {
@@ -144,12 +260,147 @@ export default function Leaves() {
         )}
       </div>
 
+      {/* Summary Cards for Managers and Agents */}
+      {(profile?.role === 'agent' || profile?.role === 'manager') && (
+        <>
+          {/* Main Summary Stats */}
+          <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {/* Pending Leave Requests */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('requests')}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-neutral-600 mb-1">Pending Requests</p>
+                  <p className="text-3xl font-bold text-warning">
+                    {leaveRequests.filter((r) => r.status === 'pending').length}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-clock text-warning text-xl"></i>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-500 mt-2">
+                {profile?.role === 'agent' ? 'Your pending requests' : 'Team pending requests'}
+              </p>
+            </div>
+
+            {/* Total Available Leave Days */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('balance')}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-neutral-600 mb-1">Available Days</p>
+                  <p className="text-3xl font-bold text-success">
+                    {leaveBalances.reduce((sum, b) => sum + (b.available_days ?? (b.allocated_days + b.carried_forward_days - b.used_days)), 0)}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-calendar-check text-success text-xl"></i>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-500 mt-2">Total across all leave types</p>
+            </div>
+
+            {/* Approved Leaves */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-neutral-600 mb-1">Approved</p>
+                  <p className="text-3xl font-bold text-success">
+                    {leaveRequests.filter((r) => r.status === 'approved').length}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-check-circle text-success text-xl"></i>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-500 mt-2">
+                {profile?.role === 'agent' ? 'Your approved leaves' : 'Team approved leaves'}
+              </p>
+            </div>
+
+            {/* Used Leave Days */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-neutral-600 mb-1">Used Days</p>
+                  <p className="text-3xl font-bold text-info">
+                    {leaveBalances.reduce((sum, b) => sum + b.used_days, 0)}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-calendar-times text-info text-xl"></i>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-500 mt-2">Total days used this year</p>
+            </div>
+          </div>
+
+          {/* Leave Balance by Type Cards */}
+          {leaveBalances.length > 0 && (
+            <div className="mb-8">
+              <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+                <i className="fas fa-chart-pie mr-2 text-neutral-600"></i>
+                Quick Balance Overview
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {leaveBalances.map((balance) => {
+                  // Calculate available days if not provided (fallback for computed column)
+                  const availableDays = balance.available_days ?? (balance.allocated_days + balance.carried_forward_days - balance.used_days)
+                  const utilizationPercent = balance.allocated_days > 0
+                    ? (balance.used_days / balance.allocated_days) * 100
+                    : 0
+
+                  return (
+                    <div
+                      key={balance.id}
+                      className="bg-background-secondary p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow"
+                      onClick={() => setActiveTab('balance')}
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <h3 className="font-semibold text-neutral-900">
+                          {balance.leave_type?.name || 'Leave'}
+                        </h3>
+                        <span className="text-2xl font-bold text-primary">
+                          {availableDays}
+                        </span>
+                      </div>
+                      <div className="text-xs text-neutral-600 mb-2">
+                        <div className="flex justify-between">
+                          <span>Available:</span>
+                          <span className="font-medium text-success">{availableDays} days</span>
+                        </div>
+                      </div>
+                      <div className="w-full bg-neutral-200 rounded-full h-1.5">
+                        <div
+                          className={`h-1.5 rounded-full transition-all ${
+                            utilizationPercent >= 90
+                              ? 'bg-error'
+                              : utilizationPercent >= 70
+                              ? 'bg-warning'
+                              : 'bg-success'
+                          }`}
+                          style={{ width: `${Math.min(utilizationPercent, 100)}%` }}
+                        ></div>
+                      </div>
+                      <div className="flex justify-between text-xs text-neutral-500 mt-1">
+                        <span>Used: {balance.used_days}/{balance.allocated_days}</span>
+                        <span>{utilizationPercent.toFixed(0)}%</span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
       {/* Tabs */}
       <div className="mb-6 border-b border-neutral-200">
         <div className="flex space-x-1">
           {[
             { id: 'requests', label: 'Leave Requests', icon: 'fas fa-list' },
-            { id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' },
+            // Only show Leave Balance tab for employees (agents and managers), not for organizations
+            ...(profile?.role === 'agent' || profile?.role === 'manager' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
             ...(profile?.role === 'administrator' || profile?.role === 'organization' ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : [])
           ].map((tab) => (
@@ -176,10 +427,12 @@ export default function Leaves() {
             requests={leaveRequests}
             onApprove={handleApproveLeave}
             onReject={handleRejectLeave}
-            canApprove={profile?.role !== 'agent'}
+            canApprove={profile?.role === 'organization'}
           />
         )}
-        {activeTab === 'balance' && <LeaveBalanceTab balances={leaveBalances} />}
+        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager') && (
+          <LeaveBalanceTab balances={leaveBalances} />
+        )}
         {activeTab === 'calendar' && <LeaveCalendarTab />}
         {activeTab === 'types' && (
           <LeaveTypesTab 
@@ -330,30 +583,89 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove }: { reque
 function LeaveBalanceTab({ balances }: { balances: LeaveBalance[] }) {
   return (
     <div>
-      <h2 className="text-lg font-semibold text-neutral-900 mb-4">Leave Balance</h2>
+      <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+        <i className="fas fa-chart-pie mr-2 text-neutral-600"></i>
+        Leave Balance ({new Date().getFullYear()})
+      </h2>
       {balances.length === 0 ? (
-        <p className="text-neutral-600">No leave balances found</p>
+        <div className="text-center py-12">
+          <div className="mx-auto w-24 h-24 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
+            <i className="fas fa-calendar-times text-neutral-400 text-2xl"></i>
+          </div>
+          <h3 className="text-lg font-medium text-neutral-900 mb-2">No leave balances found</h3>
+          <p className="text-neutral-600 text-sm">
+            Your leave balances will appear here once they are initialized. Please contact your HR administrator if you need leave balances set up.
+          </p>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {balances.map((balance) => (
-            <div key={balance.id} className="border border-neutral-200 rounded-lg p-4">
-              <h3 className="font-semibold text-neutral-900 mb-2">{balance.leave_type?.name || 'Leave'}</h3>
-              <div className="space-y-1 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-neutral-600">Allocated:</span>
-                  <span className="font-medium">{balance.allocated_days}</span>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {balances.map((balance) => {
+            // Calculate available days if not provided (fallback for computed column)
+            const availableDays = balance.available_days ?? (balance.allocated_days + balance.carried_forward_days - balance.used_days)
+            const utilizationPercent = balance.allocated_days > 0
+              ? (balance.used_days / balance.allocated_days) * 100
+              : 0
+
+            return (
+              <div key={balance.id} className="border border-neutral-200 rounded-lg p-4 bg-white">
+                <div className="flex items-start justify-between mb-3">
+                  <h3 className="text-lg font-semibold text-neutral-900">
+                    {balance.leave_type?.name || 'Leave'}
+                  </h3>
+                  <div className="text-right">
+                    <div className="text-2xl font-bold text-primary">{availableDays}</div>
+                    <div className="text-xs text-neutral-500">Available</div>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-neutral-600">Used:</span>
-                  <span className="font-medium">{balance.used_days}</span>
+
+                {/* Progress Bar */}
+                <div className="mb-3">
+                  <div className="flex justify-between text-xs text-neutral-600 mb-1">
+                    <span>Utilization</span>
+                    <span>{utilizationPercent.toFixed(1)}%</span>
+                  </div>
+                  <div className="w-full bg-neutral-200 rounded-full h-2">
+                    <div
+                      className={`h-2 rounded-full transition-all ${
+                        utilizationPercent >= 90
+                          ? 'bg-error'
+                          : utilizationPercent >= 70
+                          ? 'bg-warning'
+                          : 'bg-success'
+                      }`}
+                      style={{ width: `${Math.min(utilizationPercent, 100)}%` }}
+                    ></div>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-neutral-600">Available:</span>
-                  <span className="font-bold text-primary">{balance.available_days}</span>
+
+                {/* Balance Details */}
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-neutral-600">Allocated:</span>
+                    <span className="font-medium text-neutral-900">{balance.allocated_days}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-neutral-600">Used:</span>
+                    <span className="font-medium text-neutral-900">{balance.used_days}</span>
+                  </div>
+                  {balance.carried_forward_days > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-neutral-600">Carried Forward:</span>
+                      <span className="font-medium text-info">{balance.carried_forward_days}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-2 border-t border-neutral-200">
+                    <span className="font-medium text-neutral-700">Available:</span>
+                    <span className={`font-bold ${
+                      availableDays > 0 ? 'text-success' : 'text-error'
+                    }`}>
+                      {availableDays}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

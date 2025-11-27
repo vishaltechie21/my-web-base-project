@@ -14,6 +14,7 @@ export class LeaveBalanceService {
   /**
    * Initialize leave balance for a new employee
    * This should be called automatically when an employee is created
+   * Allows agents to initialize their own balances
    */
   async initializeLeaveBalanceForEmployee(
     userId: string,
@@ -21,11 +22,11 @@ export class LeaveBalanceService {
     year?: number
   ): Promise<StandardResponse<LeaveBalance[]>> {
     try {
-      // Check permissions - only Org Admin or Manager can initialize balances
-      if (this.user.role === 'agent') {
+      // Check permissions - agents can only initialize their own balances
+      if (this.user.role === 'agent' && this.user.id !== userId) {
         return {
           success: false,
-          message: 'You do not have permission to initialize leave balances'
+          message: 'You can only initialize leave balances for yourself'
         }
       }
 

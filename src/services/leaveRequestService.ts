@@ -403,11 +403,11 @@ export class LeaveRequestService {
     approverId: string
   ): Promise<StandardResponse<LeaveRequest>> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent') {
+      // Check permissions - only organization role can approve
+      if (this.user.role !== 'organization') {
         return {
           success: false,
-          message: 'You do not have permission to approve leave requests'
+          message: 'Only organization accounts can approve leave requests'
         }
       }
 
@@ -534,11 +534,11 @@ export class LeaveRequestService {
     reason: string
   ): Promise<StandardResponse<LeaveRequest>> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent') {
+      // Check permissions - only organization role can reject
+      if (this.user.role !== 'organization') {
         return {
           success: false,
-          message: 'You do not have permission to reject leave requests'
+          message: 'Only organization accounts can reject leave requests'
         }
       }
 

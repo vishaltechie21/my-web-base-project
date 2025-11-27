@@ -192,7 +192,7 @@ export default function LeaveApprovals() {
   }
 
   return (
-    <RoleGuard allowedRoles={['organization', 'administrator']}>
+    <RoleGuard allowedRoles={['organization']}>
       <div className="mx-auto w-full max-w-7xl p-6">
         {/* Header */}
         <div className="mb-8 flex items-center justify-between">
