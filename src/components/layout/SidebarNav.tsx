@@ -115,7 +115,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [teamOpen, setTeamOpen] = useState(false)
   const [inventoryOpen, setInventoryOpen] = useState(false)
   const [orgOpen, setOrgOpen] = useState(false)
-  const [hrmsOpen, setHrmsOpen] = useState(false)
 
   const defaultGuardMessage = 'Please save or cancel your changes before navigating away.'
   const [navigationGuard, setNavigationGuard] = useState<{ disabled: boolean; message: string }>({
@@ -177,7 +176,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const hasAssignmentRulesFeature = hasFeature('assignment_rules')
   const hasTeamManagementFeature = hasFeature('team_management')
   const hasInventoryManagementFeature = hasFeature('inventory_management')
-  const hasHRMSFeature = hasFeature('hrms')
 
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {
@@ -197,7 +195,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     onNavigate?.()
   }
 
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'rules' | 'team' | 'inventory' | 'org' | 'hrms'
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'rules' | 'team' | 'inventory' | 'org'
 
   const toggleSection = (section: SectionKey) => {
     setLeadsOpen((prev) => (section === 'leads' ? !prev : false))
@@ -209,7 +207,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setTeamOpen((prev) => (section === 'team' ? !prev : false))
     setInventoryOpen((prev) => (section === 'inventory' ? !prev : false))
     setOrgOpen((prev) => (section === 'org' ? !prev : false))
-    setHrmsOpen((prev) => (section === 'hrms' ? !prev : false))
   }
 
   return (
@@ -396,39 +393,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && inventoryOpen && (
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to="/projects" icon={<i className="fas fa-warehouse" aria-hidden></i>} label="Projects" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* HRMS Section */}
-      {hasHRMSFeature && (
-        <div>
-          <SectionHeader
-            title="HRMS"
-            icon={<i className="fas fa-user-tie"></i>}
-            isOpen={hrmsOpen}
-            onClick={() => toggleSection('hrms')}
-            collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
-          />
-          {!collapsed && hrmsOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/hrms" icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/hrms/employees" icon={<i className="fas fa-users" aria-hidden></i>} label="Employees" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/hrms/attendance" icon={<i className="fas fa-calendar-check" aria-hidden></i>} label="Attendance" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/hrms/leaves" icon={<i className="fas fa-calendar-times" aria-hidden></i>} label="Leaves" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/hrms/performance" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Performance" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/hrms/documents" icon={<i className="fas fa-file" aria-hidden></i>} label="Documents" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/hrms/onboarding" icon={<i className="fas fa-user-plus" aria-hidden></i>} label="Onboarding" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/hrms/offboarding" icon={<i className="fas fa-user-minus" aria-hidden></i>} label="Offboarding" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              {(profile?.role === 'administrator' || profile?.role === 'organization') && (
-                <>
-                  <NavItem to="/hrms/payroll" icon={<i className="fas fa-dollar-sign" aria-hidden></i>} label="Payroll Integration" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                  <NavItem to="/hrms/biometric" icon={<i className="fas fa-fingerprint" aria-hidden></i>} label="Biometric Integration" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                </>
-              )}
             </div>
           )}
         </div>

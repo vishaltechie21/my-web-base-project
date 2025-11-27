@@ -1,12 +1,15 @@
 import { Outlet } from 'react-router-dom'
 import { useEffect, useState, useCallback } from 'react'
 import SidebarNav from './SidebarNav'
+import HRMSSidebarNav from './HRMSSidebarNav'
 import NotificationCentre from '../NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
 import Avatar from '../Avatar'
 import { useProfile } from '../../hooks/useProfile'
 import type { Database } from '../../../supabase/types/database.types'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { useModule } from './ModuleProvider'
+import { useFeatures } from './FeatureProvider'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -19,6 +22,9 @@ export default function AppLayout() {
   const [profileImageOverride, setProfileImageOverride] = useState<string | null | undefined>(undefined)
   const { data: profile } = useProfile()
   const { attemptNavigation } = useNavigationGuard()
+  const { activeModule, switchToModule } = useModule()
+  const { hasFeature } = useFeatures()
+  const hasHRMSFeature = hasFeature('hrms')
 
   const updateUserFromSession = useCallback(() => {
     const savedSession = localStorage.getItem('user_session')
@@ -165,27 +171,58 @@ export default function AppLayout() {
     ? { name: profile.name, role: profile.role, profileImage: profile.profile_image ?? null }
     : userData
 
+  const isHRMSModule = activeModule === 'hrms'
+  const sidebarBrand = isHRMSModule ? 'HRMS' : 'Maxpine CRM'
+  const sidebarLogoClick = isHRMSModule 
+    ? () => { void attemptNavigation('/hrms') }
+    : () => { void attemptNavigation('/dashboard') }
+
   return (
     <div className="h-screen overflow-hidden bg-neutral-50 text-neutral-900">
       <div className="flex h-full">
         {/* Desktop Sidebar */}
-        <aside
-          className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible`}
-          onMouseEnter={handleSidebarMouseEnter}
-          onMouseLeave={handleSidebarMouseLeave}
-        >
-          <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
-            <div
-              className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
-              onClick={() => { void attemptNavigation('/dashboard') }}
-              title="Go to Dashboard"
-            >
-              <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
-              {isSidebarExpanded && <span className="text-primary font-bold">Maxpine CRM</span>}
+        {activeModule === 'crm' && (
+          <aside
+            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible`}
+            onMouseEnter={handleSidebarMouseEnter}
+            onMouseLeave={handleSidebarMouseLeave}
+          >
+            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
+              <div
+                className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+                onClick={sidebarLogoClick}
+                title="Go to Dashboard"
+              >
+                <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
+              </div>
             </div>
-          </div>
-          <SidebarNav collapsed={!isSidebarExpanded} />
-        </aside>
+            <SidebarNav collapsed={!isSidebarExpanded} />
+          </aside>
+        )}
+
+        {/* HRMS Desktop Sidebar */}
+        {activeModule === 'hrms' && (
+          <aside
+            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible`}
+            onMouseEnter={handleSidebarMouseEnter}
+            onMouseLeave={handleSidebarMouseLeave}
+          >
+            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
+              <div
+                className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+                onClick={sidebarLogoClick}
+                title="Go to HRMS Dashboard"
+              >
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                  <i className="fas fa-user-tie text-white text-xl"></i>
+                </div>
+                {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
+              </div>
+            </div>
+            <HRMSSidebarNav collapsed={!isSidebarExpanded} />
+          </aside>
+        )}
 
         {/* Mobile Sidebar Overlay */}
         {sidebarOpen && (
@@ -199,14 +236,21 @@ export default function AppLayout() {
                 <div
                   className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
                   onClick={async () => {
-                    const navigated = await attemptNavigation('/dashboard')
+                    const targetRoute = isHRMSModule ? '/hrms' : '/dashboard'
+                    const navigated = await attemptNavigation(targetRoute)
                     if (navigated) {
                       setSidebarOpen(false)
                     }
                   }}
                 >
-                  <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
-                  <span className="text-primary font-bold">Maxpine CRM</span>
+                  {isHRMSModule ? (
+                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                      <i className="fas fa-user-tie text-white text-xl"></i>
+                    </div>
+                  ) : (
+                    <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                  )}
+                  <span className="text-primary font-bold">{sidebarBrand}</span>
                 </div>
                 <button
                   aria-label="Close sidebar"
@@ -216,7 +260,11 @@ export default function AppLayout() {
                   <i className="fa-solid fa-xmark text-lg" aria-hidden></i>
                 </button>
               </div>
-              <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+              {isHRMSModule ? (
+                <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} />
+              ) : (
+                <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+              )}
             </aside>
           </div>
         )}
@@ -238,6 +286,35 @@ export default function AppLayout() {
               </div>
             </div>
             <div className="flex items-center gap-3">
+              {/* Module Switcher */}
+              {hasHRMSFeature && (
+                <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
+                  <button
+                    onClick={() => switchToModule('crm')}
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
+                      activeModule === 'crm'
+                        ? 'bg-primary text-white'
+                        : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                    }`}
+                    title="Switch to CRM"
+                  >
+                    <i className="fas fa-briefcase mr-1.5"></i>
+                    <span className="hidden sm:inline">CRM</span>
+                  </button>
+                  <button
+                    onClick={() => switchToModule('hrms')}
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
+                      activeModule === 'hrms'
+                        ? 'bg-primary text-white'
+                        : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                    }`}
+                    title="Switch to HRMS"
+                  >
+                    <i className="fas fa-user-tie mr-1.5"></i>
+                    <span className="hidden sm:inline">HRMS</span>
+                  </button>
+                </div>
+              )}
               <NotificationCentre />
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
             </div>

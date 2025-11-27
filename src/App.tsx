@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './components/layout/AuthProvider'
 import { PermissionProvider } from './components/layout/PermissionProvider'
 import { FeatureProvider } from './components/layout/FeatureProvider'
+import { ModuleProvider } from './components/layout/ModuleProvider'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { RoleGuard } from './components/layout/RoleGuard'
 import { FeatureGuard } from './components/layout/FeatureGuard'
@@ -69,7 +70,8 @@ export default function App() {
           <AuthProvider>
             <PermissionProvider>
               <FeatureProvider>
-                <Routes>
+                <ModuleProvider>
+                  <Routes>
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -410,6 +412,7 @@ export default function App() {
                   </Route>
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Routes>
+                </ModuleProvider>
               </FeatureProvider>
             </PermissionProvider>
           </AuthProvider>
