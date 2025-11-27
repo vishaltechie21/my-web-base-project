@@ -49,6 +49,17 @@ import Projects from './pages/projects/Projects'
 import CreateProject from './pages/projects/CreateProject'
 import EditProject from './pages/projects/EditProject'
 import ProjectDetail from './pages/projects/ProjectDetail'
+import HRMSDashboard from './pages/hrms/Dashboard'
+import Employees from './pages/hrms/Employees'
+import EmployeeProfile from './pages/hrms/EmployeeProfile'
+import Attendance from './pages/hrms/Attendance'
+import Leaves from './pages/hrms/Leaves'
+import Performance from './pages/hrms/Performance'
+import Documents from './pages/hrms/Documents'
+import Onboarding from './pages/hrms/Onboarding'
+import Offboarding from './pages/hrms/Offboarding'
+import PayrollIntegration from './pages/hrms/PayrollIntegration'
+import BiometricIntegration from './pages/hrms/BiometricIntegration'
 
 export default function App() {
   return (
@@ -337,6 +348,65 @@ export default function App() {
                       </RoleGuard>
                     } />
                     <Route path="/profile" element={<ProfileSettings />} />
+                    <Route path="/hrms" element={
+                      <FeatureGuard feature="hrms">
+                        <HRMSDashboard />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/employees" element={
+                      <FeatureGuard feature="hrms">
+                        <Employees />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/employees/:id" element={
+                      <FeatureGuard feature="hrms">
+                        <EmployeeProfile />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/attendance" element={
+                      <FeatureGuard feature="hrms">
+                        <Attendance />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/leaves" element={
+                      <FeatureGuard feature="hrms">
+                        <Leaves />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/performance" element={
+                      <FeatureGuard feature="hrms">
+                        <Performance />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/documents" element={
+                      <FeatureGuard feature="hrms">
+                        <Documents />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/onboarding" element={
+                      <FeatureGuard feature="hrms">
+                        <Onboarding />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/offboarding" element={
+                      <FeatureGuard feature="hrms">
+                        <Offboarding />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/payroll" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <PayrollIntegration />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/biometric" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <BiometricIntegration />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
                   </Route>
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Routes>
