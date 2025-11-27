@@ -123,16 +123,18 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       </div>
 
-      {/* Employees */}
-      <div>
-        <NavItem 
-          to="/hrms/employees" 
-          icon={<i className="fas fa-users" aria-hidden></i>} 
-          label="Employees" 
-          onClick={onNavigate} 
-          collapsed={collapsed}
-        />
-      </div>
+      {/* Employees - Only visible for Administrator and Organization */}
+      {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+        <div>
+          <NavItem 
+            to="/hrms/employees" 
+            icon={<i className="fas fa-users" aria-hidden></i>} 
+            label="Employees" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        </div>
+      )}
 
       {/* Attendance */}
       <div>
