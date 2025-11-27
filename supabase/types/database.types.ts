@@ -703,6 +703,88 @@ export type Database = {
           },
         ]
       }
+      employee_timeline_events: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          duration: number | null
+          employee_id: string
+          event_date: string | null
+          event_subtype: string | null
+          event_type: string
+          id: string
+          is_private: boolean | null
+          metadata: Json | null
+          notes: string | null
+          organization_id: string
+          outcome: string | null
+          priority: string | null
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          duration?: number | null
+          employee_id: string
+          event_date?: string | null
+          event_subtype?: string | null
+          event_type: string
+          id?: string
+          is_private?: boolean | null
+          metadata?: Json | null
+          notes?: string | null
+          organization_id: string
+          outcome?: string | null
+          priority?: string | null
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          duration?: number | null
+          employee_id?: string
+          event_date?: string | null
+          event_subtype?: string | null
+          event_type?: string
+          id?: string
+          is_private?: boolean | null
+          metadata?: Json | null
+          notes?: string | null
+          organization_id?: string
+          outcome?: string | null
+          priority?: string | null
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_timeline_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_timeline_events_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_timeline_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hrms_documents: {
         Row: {
           created_at: string
