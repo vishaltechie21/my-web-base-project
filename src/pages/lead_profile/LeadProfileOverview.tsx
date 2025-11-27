@@ -12,6 +12,8 @@ import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
 
+const sanitizeAlphaInput = (value: string) => value.replace(/[^A-Za-z\s]/g, '')
+
 /**
  * Overview tab content for the lead profile page.
  * Handles personal/contact cards, company/site visit sections, and the sidebar panels.
@@ -79,7 +81,7 @@ export default function LeadProfileOverview({
                                         type="text"
                                         value={formData.first_name || ''}
                                         onChange={(e) => {
-                                            const firstName = e.target.value
+                                            const firstName = sanitizeAlphaInput(e.target.value)
                                             setFormData(prev => ({
                                                 ...prev,
                                                 first_name: firstName,
@@ -95,7 +97,7 @@ export default function LeadProfileOverview({
                                         type="text"
                                         value={formData.last_name || ''}
                                         onChange={(e) => {
-                                            const lastName = e.target.value
+                                            const lastName = sanitizeAlphaInput(e.target.value)
                                             setFormData(prev => ({
                                                 ...prev,
                                                 last_name: lastName,

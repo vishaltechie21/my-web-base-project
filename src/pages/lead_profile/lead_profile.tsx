@@ -113,6 +113,85 @@ const Tooltip = ({ content, className = "", maxLength = 20, children }: { childr
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
+const LETTERS_ONLY_REGEX = /^[A-Za-z\s]+$/
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const POSTAL_CODE_REGEX = /^\d{6}$/
+const ALPHA_ONLY_FIELDS = new Set<keyof LeadRow>(['first_name', 'last_name', 'city', 'state', 'country'])
+const VALIDATED_FIELD_ORDER: Array<keyof LeadRow> = [
+    'first_name',
+    'last_name',
+    'email',
+    'secondary_email',
+    'city',
+    'state',
+    'country',
+    'postal_code'
+]
+const FIELD_LABELS: Record<string, string> = {
+    first_name: 'First Name',
+    last_name: 'Last Name',
+    email: 'Email',
+    secondary_email: 'Secondary Email',
+    city: 'City',
+    state: 'State',
+    country: 'Country',
+    postal_code: 'Postal Code'
+}
+
+const sanitizeAlphaInput = (value: string) => value.replace(/[^A-Za-z\s]/g, '')
+const sanitizePostalInput = (value: string) => value.replace(/\D/g, '').slice(0, 6)
+
+const validateLeadField = (fieldName: keyof LeadRow, rawValue: unknown): string | null => {
+    if (!VALIDATED_FIELD_ORDER.includes(fieldName)) {
+        return null
+    }
+    const label = FIELD_LABELS[fieldName as string] ?? 'Field'
+    const value =
+        typeof rawValue === 'string'
+            ? rawValue.trim()
+            : rawValue == null
+                ? ''
+                : String(rawValue).trim()
+
+    if (!value) {
+        return null
+    }
+
+    if (ALPHA_ONLY_FIELDS.has(fieldName)) {
+        if (!LETTERS_ONLY_REGEX.test(value)) {
+            return `${label} must contain alphabets only.`
+        }
+        return null
+    }
+
+    if (fieldName === 'email' || fieldName === 'secondary_email') {
+        if (!EMAIL_REGEX.test(value)) {
+            return `${label} must be a valid email address.`
+        }
+        return null
+    }
+
+    if (fieldName === 'postal_code') {
+        if (!POSTAL_CODE_REGEX.test(value)) {
+            return `${label} must be a 6-digit number.`
+        }
+        return null
+    }
+
+    return null
+}
+
+const collectLeadValidationErrors = (data: Partial<LeadRow>): string[] => {
+    const errors: string[] = []
+    for (const field of VALIDATED_FIELD_ORDER) {
+        const error = validateLeadField(field, data[field])
+        if (error) {
+            errors.push(error)
+        }
+    }
+    return errors
+}
+
 export default function LeadProfile() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
@@ -1246,6 +1325,18 @@ export default function LeadProfile() {
             }
         }
 
+        const fieldValidationError = validateLeadField(fieldName, newValue)
+        if (fieldValidationError) {
+            await Swal.fire({
+                title: 'Invalid Input',
+                text: fieldValidationError,
+                icon: 'warning',
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#6366f1'
+            })
+            return
+        }
+
         // Skip if value hasn't changed
         if (oldValue === newValue) {
             handleCancelIndividualEdit(fieldName)
@@ -1583,6 +1674,18 @@ export default function LeadProfile() {
             }
         }
 
+        const validationErrors = collectLeadValidationErrors(formData)
+        if (validationErrors.length > 0) {
+            await Swal.fire({
+                title: 'Invalid Input',
+                html: `<ul class="text-left space-y-1">${validationErrors.map(error => `<li>${error}</li>`).join('')}</ul>`,
+                icon: 'warning',
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#6366f1'
+            })
+            return
+        }
+
         try {
             const oldData = { ...lead }
 
@@ -1685,6 +1788,18 @@ export default function LeadProfile() {
             )
         }
 
+        const isAlphaField = ALPHA_ONLY_FIELDS.has(fieldName)
+        const isPostalField = fieldName === 'postal_code'
+        const getSanitizedValue = (inputValue: string) => {
+            if (isAlphaField) {
+                return sanitizeAlphaInput(inputValue)
+            }
+            if (isPostalField) {
+                return sanitizePostalInput(inputValue)
+            }
+            return inputValue
+        }
+
         // Global edit mode - show input field
         if (isEditing) {
             if (fieldName === 'skype_id' || fieldName === 'mobile') {
@@ -1721,11 +1836,19 @@ export default function LeadProfile() {
                 <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
-                        type={type}
-                        value={formData[fieldName] as string || ''}
-                        onChange={(e) => setFormData(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                        type={isPostalField ? 'text' : type}
+                        value={(formData[fieldName] as string) || ''}
+                        onChange={(e) => {
+                            const sanitizedValue = getSanitizedValue(e.target.value)
+                            setFormData(prev => ({ ...prev, [fieldName]: sanitizedValue }))
+                        }}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                        maxLength={isPostalField ? 6 : undefined}
+                        inputMode={isPostalField ? 'numeric' : undefined}
                     />
+                    {isPostalField && (
+                        <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
+                    )}
                 </div>
             )
         }
@@ -1785,13 +1908,21 @@ export default function LeadProfile() {
                 <div className="relative" data-field-edit-container={fieldName}>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
-                        type={type}
+                        type={isPostalField ? 'text' : type}
                         value={individualFieldValues[fieldName] || ''}
-                        onChange={(e) => setIndividualFieldValues(prev => ({ ...prev, [fieldName]: e.target.value }))}
+                        onChange={(e) => {
+                            const sanitizedValue = getSanitizedValue(e.target.value)
+                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: sanitizedValue }))
+                        }}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                         autoFocus
                         data-field-input={fieldName}
+                        maxLength={isPostalField ? 6 : undefined}
+                        inputMode={isPostalField ? 'numeric' : undefined}
                     />
+                    {isPostalField && (
+                        <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
+                    )}
                     <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
                         <button
                             onClick={() => handleIndividualFieldSave(fieldName)}
