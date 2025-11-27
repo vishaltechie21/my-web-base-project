@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
 import { EmployeeService } from '../../services/employeeService'
+import { LeavePolicyService } from '../../services/leavePolicyService'
 import type { LeaveRequest, LeaveType, LeaveBalance } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+import Swal from 'sweetalert2'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
@@ -30,7 +32,16 @@ export default function Leaves() {
         const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
 
         if (organizationId) {
-          const types = await leaveService.getLeaveTypes(organizationId)
+          // Load all types (including inactive) for organization admins, only active for others
+          const includeInactive = profile.role === 'organization' || profile.role === 'administrator'
+          let types: LeaveType[]
+          if (includeInactive) {
+            const policyService = new LeavePolicyService(profile)
+            const response = await policyService.getLeaveTypesByOrg(organizationId, true)
+            types = response.success && response.data ? response.data : []
+          } else {
+            types = await leaveService.getLeaveTypes(organizationId)
+          }
           setLeaveTypes(types)
 
           const requests = await leaveService.getLeaveRequests({
@@ -122,10 +133,10 @@ export default function Leaves() {
             <p className="text-neutral-600 text-lg">Manage leave requests and balances</p>
           </div>
         </div>
-        {profile?.role !== 'administrator' && (
+        {(profile?.role === 'agent' || profile?.role === 'manager') && (
           <button
             onClick={() => setShowRequestForm(true)}
-            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
+            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
           >
             <i className="fas fa-plus mr-2"></i>
             Request Leave
@@ -170,7 +181,30 @@ export default function Leaves() {
         )}
         {activeTab === 'balance' && <LeaveBalanceTab balances={leaveBalances} />}
         {activeTab === 'calendar' && <LeaveCalendarTab />}
-        {activeTab === 'types' && <LeaveTypesTab types={leaveTypes} />}
+        {activeTab === 'types' && (
+          <LeaveTypesTab 
+            types={leaveTypes} 
+            profile={profile}
+            onReload={async () => {
+              if (!profile) return
+              const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
+              if (organizationId) {
+                const includeInactive = profile.role === 'organization' || profile.role === 'administrator'
+                if (includeInactive) {
+                  const policyService = new LeavePolicyService(profile)
+                  const response = await policyService.getLeaveTypesByOrg(organizationId, true)
+                  if (response.success && response.data) {
+                    setLeaveTypes(response.data)
+                  }
+                } else {
+                  const leaveService = new LeaveService(profile)
+                  const types = await leaveService.getLeaveTypes(organizationId)
+                  setLeaveTypes(types)
+                }
+              }
+            }}
+          />
+        )}
       </div>
 
       {/* Request Form Modal */}
@@ -335,31 +369,387 @@ function LeaveCalendarTab() {
   )
 }
 
-function LeaveTypesTab({ types }: { types: LeaveType[] }) {
+function LeaveTypesTab({ 
+  types, 
+  profile, 
+  onReload 
+}: { 
+  types: LeaveType[]
+  profile: CrmUserProfile | null | undefined
+  onReload: () => void
+}) {
+  const [showCreateForm, setShowCreateForm] = useState(false)
+  const [editingType, setEditingType] = useState<LeaveType | null>(null)
+  const [formData, setFormData] = useState({
+    name: '',
+    max_days_per_year: 0,
+    carry_forward_allowed: false,
+    requires_approval: true
+  })
+  const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!profile || !isOrgAdmin) return
+
+    try {
+      const organizationId = profile.organization_id || profile.id
+      const policyService = new LeavePolicyService(profile)
+
+      let response
+
+      if (editingType) {
+        response = await policyService.updateLeaveType(editingType.id, formData)
+      } else {
+        response = await policyService.createLeaveType(organizationId, formData)
+      }
+
+      if (response.success) {
+        await Swal.fire({
+          title: 'Success',
+          text: response.message,
+          icon: 'success',
+          confirmButtonText: 'OK'
+        })
+        setShowCreateForm(false)
+        setEditingType(null)
+        setFormData({
+          name: '',
+          max_days_per_year: 0,
+          carry_forward_allowed: false,
+          requires_approval: true
+        })
+        onReload()
+      } else {
+        await Swal.fire({
+          title: 'Error',
+          text: response.message,
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+      }
+    } catch (error) {
+      console.error('Error saving leave type:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to save leave type',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  const handleEdit = (leaveType: LeaveType) => {
+    setEditingType(leaveType)
+    setFormData({
+      name: leaveType.name,
+      max_days_per_year: leaveType.max_days_per_year,
+      carry_forward_allowed: leaveType.carry_forward_allowed,
+      requires_approval: leaveType.requires_approval
+    })
+    setShowCreateForm(true)
+  }
+
+  const handleDeactivate = async (leaveTypeId: string) => {
+    if (!profile || !isOrgAdmin) return
+
+    const result = await Swal.fire({
+      title: 'Deactivate Leave Type?',
+      text: 'This will prevent new leave requests from using this leave type. Existing requests will not be affected.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, deactivate',
+      cancelButtonText: 'Cancel'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        const policyService = new LeavePolicyService(profile)
+        const response = await policyService.deactivateLeaveType(leaveTypeId)
+
+        if (response.success) {
+          await Swal.fire({
+            title: 'Deactivated',
+            text: response.message,
+            icon: 'success',
+            confirmButtonText: 'OK'
+          })
+          onReload()
+        } else {
+          await Swal.fire({
+            title: 'Error',
+            text: response.message,
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+        }
+      } catch (error) {
+        console.error('Error deactivating leave type:', error)
+        await Swal.fire({
+          title: 'Error',
+          text: 'Failed to deactivate leave type',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+      }
+    }
+  }
+
+  const handleActivate = async (leaveTypeId: string) => {
+    if (!profile || !isOrgAdmin) return
+
+    try {
+      const policyService = new LeavePolicyService(profile)
+      const response = await policyService.updateLeaveType(leaveTypeId, { is_active: true })
+
+      if (response.success) {
+        await Swal.fire({
+          title: 'Activated',
+          text: 'Leave type activated successfully',
+          icon: 'success',
+          confirmButtonText: 'OK'
+        })
+        onReload()
+      } else {
+        await Swal.fire({
+          title: 'Error',
+          text: response.message,
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+      }
+    } catch (error) {
+      console.error('Error activating leave type:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: 'Failed to activate leave type',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
   return (
     <div>
-      <h2 className="text-lg font-semibold text-neutral-900 mb-4">Leave Types</h2>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+          <i className="fas fa-list mr-2 text-neutral-600"></i>
+          Leave Types
+        </h2>
+        {isOrgAdmin && (
+          <button
+            onClick={() => {
+              setEditingType(null)
+              setFormData({
+                name: '',
+                max_days_per_year: 0,
+                carry_forward_allowed: false,
+                requires_approval: true
+              })
+              setShowCreateForm(true)
+            }}
+            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer flex items-center"
+          >
+            <i className="fas fa-plus mr-2"></i>
+            Create Leave Type
+          </button>
+        )}
+      </div>
+
       {types.length === 0 ? (
-        <p className="text-neutral-600">No leave types found</p>
+        <div className="text-center py-12">
+          <div className="mx-auto w-24 h-24 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
+            <i className="fas fa-calendar-times text-neutral-400 text-2xl"></i>
+          </div>
+          <h3 className="text-lg font-medium text-neutral-900 mb-2">No leave types found</h3>
+          <p className="text-neutral-600 text-sm">
+            {isOrgAdmin ? 'Create your first leave type to get started' : 'No leave types have been configured yet'}
+          </p>
+        </div>
       ) : (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {types.map((type) => (
-            <div key={type.id} className="border border-neutral-200 rounded-lg p-4">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="font-semibold text-neutral-900">{type.name}</h3>
-                  <p className="text-sm text-neutral-600 mt-1">
-                    Max {type.max_days_per_year} days per year
-                    {type.carry_forward_allowed && ' • Carry forward allowed'}
-                    {type.requires_approval && ' • Requires approval'}
-                  </p>
-                </div>
-                <span className={`px-2 py-1 rounded text-sm ${type.is_active ? 'bg-success/10 text-success' : 'bg-neutral-200 text-neutral-600'}`}>
+            <div
+              key={type.id}
+              className={`border rounded-lg p-4 ${
+                type.is_active ? 'border-neutral-200 bg-white' : 'border-neutral-300 bg-neutral-50'
+              }`}
+            >
+              <div className="flex items-start justify-between mb-3">
+                <h3 className="text-lg font-semibold text-neutral-900">{type.name}</h3>
+                <span
+                  className={`px-2 py-1 rounded text-xs font-medium ${
+                    type.is_active
+                      ? 'bg-success/10 text-success'
+                      : 'bg-neutral-200 text-neutral-600'
+                  }`}
+                >
                   {type.is_active ? 'Active' : 'Inactive'}
                 </span>
               </div>
+
+              <div className="space-y-2 text-sm text-neutral-600 mb-4">
+                <div className="flex justify-between">
+                  <span>Max Days/Year:</span>
+                  <span className="font-medium text-neutral-900">{type.max_days_per_year}</span>
+                </div>
+                {type.carry_forward_allowed && (
+                  <div className="flex items-center text-success">
+                    <i className="fas fa-check-circle mr-2"></i>
+                    <span>Carry forward allowed</span>
+                  </div>
+                )}
+                {type.requires_approval && (
+                  <div className="flex items-center text-info">
+                    <i className="fas fa-check-circle mr-2"></i>
+                    <span>Requires approval</span>
+                  </div>
+                )}
+              </div>
+
+              {isOrgAdmin && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleEdit(type)}
+                    className="flex-1 px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors cursor-pointer text-sm font-medium"
+                  >
+                    <i className="fas fa-edit mr-1"></i>
+                    Edit
+                  </button>
+                  {type.is_active ? (
+                    <button
+                      onClick={() => void handleDeactivate(type.id)}
+                      className="flex-1 px-3 py-2 bg-error/10 text-error rounded-lg hover:bg-error/20 transition-colors cursor-pointer text-sm font-medium"
+                    >
+                      <i className="fas fa-ban mr-1"></i>
+                      Deactivate
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => void handleActivate(type.id)}
+                      className="flex-1 px-3 py-2 bg-success/10 text-success rounded-lg hover:bg-success/20 transition-colors cursor-pointer text-sm font-medium"
+                    >
+                      <i className="fas fa-check mr-1"></i>
+                      Activate
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Create/Edit Form Modal */}
+      {showCreateForm && isOrgAdmin && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-2xl font-bold text-neutral-900">
+                {editingType ? 'Edit Leave Type' : 'Create Leave Type'}
+              </h2>
+              <button
+                onClick={() => {
+                  setShowCreateForm(false)
+                  setEditingType(null)
+                  setFormData({
+                    name: '',
+                    max_days_per_year: 0,
+                    carry_forward_allowed: false,
+                    requires_approval: true
+                  })
+                }}
+                className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
+              >
+                <i className="fas fa-times text-xl"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Leave Type Name <span className="text-error">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="e.g., Sick Leave, Casual Leave"
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Max Days Per Year <span className="text-error">*</span>
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={formData.max_days_per_year}
+                  onChange={(e) =>
+                    setFormData({ ...formData, max_days_per_year: parseInt(e.target.value) || 0 })
+                  }
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  required
+                />
+              </div>
+
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="carry_forward"
+                  checked={formData.carry_forward_allowed}
+                  onChange={(e) => setFormData({ ...formData, carry_forward_allowed: e.target.checked })}
+                  className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+                />
+                <label htmlFor="carry_forward" className="ml-2 text-sm text-neutral-700">
+                  Allow carry forward to next year
+                </label>
+              </div>
+
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="requires_approval"
+                  checked={formData.requires_approval}
+                  onChange={(e) => setFormData({ ...formData, requires_approval: e.target.checked })}
+                  className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+                />
+                <label htmlFor="requires_approval" className="ml-2 text-sm text-neutral-700">
+                  Requires approval
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateForm(false)
+                    setEditingType(null)
+                    setFormData({
+                      name: '',
+                      max_days_per_year: 0,
+                      carry_forward_allowed: false,
+                      requires_approval: true
+                    })
+                  }}
+                  className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
+                >
+                  {editingType ? 'Update' : 'Create'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
