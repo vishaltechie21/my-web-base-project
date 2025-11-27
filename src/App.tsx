@@ -61,6 +61,10 @@ import Onboarding from './pages/hrms/Onboarding'
 import Offboarding from './pages/hrms/Offboarding'
 import PayrollIntegration from './pages/hrms/PayrollIntegration'
 import BiometricIntegration from './pages/hrms/BiometricIntegration'
+import LeavePolicy from './pages/hrms/leaves/LeavePolicy'
+import LeaveApprovals from './pages/hrms/leaves/LeaveApprovals'
+import LeaveApply from './pages/hrms/leaves/LeaveApply'
+import LeaveBalance from './pages/hrms/leaves/LeaveBalance'
 
 export default function App() {
   return (
@@ -373,6 +377,26 @@ export default function App() {
                     <Route path="/hrms/leaves" element={
                       <FeatureGuard feature="hrms">
                         <Leaves />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/leaves/policy" element={
+                      <FeatureGuard feature="hrms">
+                        <LeavePolicy />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/leaves/approvals" element={
+                      <FeatureGuard feature="hrms">
+                        <LeaveApprovals />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/leaves/apply" element={
+                      <FeatureGuard feature="hrms">
+                        <LeaveApply />
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/leaves/balance" element={
+                      <FeatureGuard feature="hrms">
+                        <LeaveBalance />
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/performance" element={

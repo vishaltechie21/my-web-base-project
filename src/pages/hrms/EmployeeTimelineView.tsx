@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import EmployeeTimelineService from '../../services/employeeTimelineService'
 import EmployeeTimelineEvent from './EmployeeTimelineEvent'
@@ -21,9 +21,14 @@ export default function EmployeeTimelineView({
   const [events, setEvents] = useState<EmployeeTimelineEventRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const hasSyncedInitialEventsRef = useRef(false)
+
+  useEffect(() => {
+    hasSyncedInitialEventsRef.current = false
+  }, [employeeId])
 
   const syncInitialEvents = async () => {
-    if (!profile) return
+    if (!profile || !employeeId || hasSyncedInitialEventsRef.current) return
 
     try {
       // Check if employee created event exists
@@ -33,6 +38,11 @@ export default function EmployeeTimelineView({
         .eq('employee_id', employeeId)
         .eq('event_type', 'employee_created')
         .limit(1)
+
+      if (existingCreated && existingCreated.length > 0) {
+        hasSyncedInitialEventsRef.current = true
+        return
+      }
 
       if (!existingCreated || existingCreated.length === 0) {
         // Get employee data to create initial event
@@ -53,6 +63,8 @@ export default function EmployeeTimelineView({
             }
           })
         }
+
+        hasSyncedInitialEventsRef.current = true
       }
     } catch (error) {
       console.error('Error syncing initial events:', error)
@@ -61,7 +73,7 @@ export default function EmployeeTimelineView({
   }
 
   const loadEvents = async () => {
-    if (!profile) {
+    if (!profile || !employeeId) {
       setLoading(false)
       return
     }

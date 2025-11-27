@@ -61,6 +61,37 @@ CREATE INDEX IF NOT EXISTS idx_employee_timeline_events_employee_date ON employe
 -- Index for metadata queries (attendance_id, leave_request_id, kpi_id, etc.)
 CREATE INDEX IF NOT EXISTS idx_employee_timeline_events_metadata_gin ON employee_timeline_events USING GIN (metadata);
 
+-- Ensure employee_created timeline event is generated only once per employee
+-- First, remove duplicate employee_created events, keeping only the oldest one per employee
+-- This cleanup handles cases where the table already exists with duplicates
+DO $$
+BEGIN
+  -- Delete duplicate employee_created events, keeping the one with the earliest created_at
+  DELETE FROM employee_timeline_events
+  WHERE id IN (
+    SELECT id
+    FROM (
+      SELECT id,
+             ROW_NUMBER() OVER (
+               PARTITION BY employee_id 
+               ORDER BY created_at ASC, event_date ASC
+             ) as rn
+      FROM employee_timeline_events
+      WHERE event_type = 'employee_created'
+    ) t
+    WHERE t.rn > 1
+  );
+EXCEPTION
+  WHEN OTHERS THEN
+    -- If cleanup fails, continue (table might not have duplicates or might not exist yet)
+    NULL;
+END $$;
+
+-- Create unique index to prevent duplicate employee_created events per employee
+CREATE UNIQUE INDEX IF NOT EXISTS idx_employee_timeline_events_employee_created_unique
+ON employee_timeline_events (employee_id)
+WHERE event_type = 'employee_created';
+
 -- Explicitly disable RLS on table
 ALTER TABLE employee_timeline_events DISABLE ROW LEVEL SECURITY;
 
