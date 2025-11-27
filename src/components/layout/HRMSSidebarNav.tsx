@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import type { MouseEvent } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from './FeatureProvider'
 
@@ -55,8 +55,57 @@ function NavItem({
   )
 }
 
+function SectionHeader({
+  title,
+  icon,
+  isOpen,
+  onClick,
+  collapsed,
+  disabled = false,
+  onDisabledAttempt
+}: {
+  title: string
+  icon: React.ReactNode
+  isOpen: boolean
+  onClick: () => void
+  collapsed: boolean
+  disabled?: boolean
+  onDisabledAttempt?: DisabledAttemptHandler
+}) {
+  const handleClick = () => {
+    if (disabled) {
+      onDisabledAttempt?.()
+      return
+    }
+    onClick()
+  }
+
+  return (
+    <button
+      type="button"
+      className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/20'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      onClick={handleClick}
+      aria-expanded={isOpen}
+      aria-disabled={disabled}
+      tabIndex={disabled ? -1 : undefined}
+      title={title}
+    >
+      <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
+        <span className="text-neutral-500 text-lg" aria-hidden>{icon}</span>
+        {!collapsed && <span className="font-medium">{title}</span>}
+      </span>
+      {!collapsed && (
+        <span className="text-neutral-500" aria-hidden>
+          <i className={`fas ${isOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+        </span>
+      )}
+    </button>
+  )
+}
+
 export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const { data: profile } = useProfile()
+  const [integrationsOpen, setIntegrationsOpen] = useState(false)
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
@@ -151,31 +200,35 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         />
       </div>
 
-      {/* Admin/Organization Only Options */}
+      {/* Integration Section - Admin/Organization Only */}
       {(profile?.role === 'administrator' || profile?.role === 'organization') && (
-        <>
-          {/* Payroll Integration */}
-          <div>
-            <NavItem 
-              to="/hrms/payroll" 
-              icon={<i className="fas fa-dollar-sign" aria-hidden></i>} 
-              label="Payroll Integration" 
-              onClick={onNavigate} 
-              collapsed={collapsed}
-            />
-          </div>
-
-          {/* Biometric Integration */}
-          <div>
-            <NavItem 
-              to="/hrms/biometric" 
-              icon={<i className="fas fa-fingerprint" aria-hidden></i>} 
-              label="Biometric Integration" 
-              onClick={onNavigate} 
-              collapsed={collapsed}
-            />
-          </div>
-        </>
+        <div>
+          <SectionHeader
+            title="Integration"
+            icon={<i className="fas fa-plug"></i>}
+            isOpen={integrationsOpen}
+            onClick={() => setIntegrationsOpen(!integrationsOpen)}
+            collapsed={collapsed}
+          />
+          {!collapsed && integrationsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem 
+                to="/hrms/biometric" 
+                icon={<i className="fas fa-fingerprint" aria-hidden></i>} 
+                label="Bio Integration" 
+                onClick={onNavigate} 
+                collapsed={collapsed}
+              />
+              <NavItem 
+                to="/hrms/payroll" 
+                icon={<i className="fas fa-dollar-sign" aria-hidden></i>} 
+                label="Payroll Integration" 
+                onClick={onNavigate} 
+                collapsed={collapsed}
+              />
+            </div>
+          )}
+        </div>
       )}
     </div>
   )
