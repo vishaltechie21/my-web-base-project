@@ -26,6 +26,32 @@ interface DealClosedWonModalProps {
   currentDealValue?: number | null
 }
 
+interface DealUnitDetail {
+  id: string
+  unitNumber: string
+  projectName: string
+  sectionName?: string | null
+  holdBy?: string | null
+  status: string
+}
+
+const normalizeLeadPlotIds = (lead?: {
+  plot_ids?: string[] | null
+  primary_plot_id?: string | null
+  plot_id?: string | null
+}): string[] => {
+  if (lead?.plot_ids && lead.plot_ids.length > 0) {
+    return lead.plot_ids.filter(Boolean) as string[]
+  }
+  if (lead?.primary_plot_id) {
+    return [lead.primary_plot_id]
+  }
+  if (lead?.plot_id) {
+    return [lead.plot_id]
+  }
+  return []
+}
+
 export default function DealClosedWonModal({
   isOpen,
   onClose,
@@ -41,14 +67,9 @@ export default function DealClosedWonModal({
   const [isLoadingDetails, setIsLoadingDetails] = useState(false)
   const [soldTo, setSoldTo] = useState('')
   const [soldBy, setSoldBy] = useState('')
-  const [plotId, setPlotId] = useState<string | null>(null)
-  const [unitDetails, setUnitDetails] = useState<{
-    unitNumber: string
-    projectName: string
-    sectionName?: string | null
-    holdBy?: string | null
-    status: string
-  } | null>(null)
+  const [plotIds, setPlotIds] = useState<string[]>([])
+  const [unitDetails, setUnitDetails] = useState<DealUnitDetail[]>([])
+  const [selectedSoldUnitIds, setSelectedSoldUnitIds] = useState<Set<string>>(new Set())
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
   const defaultUserName = profile?.name ?? ''
   const [isSoldByValid, setIsSoldByValid] = useState(true)
@@ -61,6 +82,18 @@ export default function DealClosedWonModal({
     },
     [userSuggestions]
   )
+
+  const handleSoldUnitToggle = (unitId: string) => {
+    setSelectedSoldUnitIds(prev => {
+      const next = new Set(prev)
+      if (next.has(unitId)) {
+        next.delete(unitId)
+      } else {
+        next.add(unitId)
+      }
+      return next
+    })
+  }
 
   useEffect(() => {
     const fetchOrganizationUsers = async () => {
@@ -113,7 +146,7 @@ export default function DealClosedWonModal({
     try {
       const { data: leadData, error: leadError } = await supabase
         .from('leads')
-        .select('full_name, plot_id, assigned_to, deal_stage')
+        .select('full_name, plot_id, primary_plot_id, plot_ids, assigned_to, deal_stage')
         .eq('id', leadId)
         .single()
 
@@ -122,7 +155,9 @@ export default function DealClosedWonModal({
       }
 
       setSoldTo(leadData?.full_name || '')
-      setPlotId(leadData?.plot_id || null)
+      const linkedPlotIds = normalizeLeadPlotIds(leadData || undefined)
+      setPlotIds(linkedPlotIds)
+      setSelectedSoldUnitIds(new Set(linkedPlotIds))
 
       let assignedUserName = ''
       if (leadData?.assigned_to) {
@@ -136,56 +171,69 @@ export default function DealClosedWonModal({
 
       setSoldBy(assignedUserName || defaultUserName)
 
-      if (hasInventoryFeature && leadData?.plot_id) {
-        const { data: plotRecord, error: plotError } = await supabase
+      if (hasInventoryFeature && linkedPlotIds.length > 0) {
+        const { data: plotRecords, error: plotsError } = await supabase
           .from('plots')
-          .select('plot_number, status, hold_by, project_id, block_id')
-          .eq('id', leadData.plot_id)
-          .single()
+          .select('id, plot_number, status, hold_by, project_id, block_id')
+          .in('id', linkedPlotIds)
 
-        if (plotError) {
-          throw plotError
+        if (plotsError) {
+          throw plotsError
         }
 
-        let projectName = 'Unknown Project'
-        if (plotRecord?.project_id) {
-          const { data: projectData } = await supabase
-            .from('projects')
-            .select('name')
-            .eq('id', plotRecord.project_id)
-            .single()
-          if (projectData?.name) {
-            projectName = projectData.name
+        const enrichedUnits: DealUnitDetail[] = []
+        if (plotRecords) {
+          for (const plot of plotRecords) {
+            let projectName = 'Unknown Project'
+            if (plot.project_id) {
+              const { data: projectData } = await supabase
+                .from('projects')
+                .select('name')
+                .eq('id', plot.project_id)
+                .single()
+              if (projectData?.name) {
+                projectName = projectData.name
+              }
+            }
+
+            let sectionName: string | null = null
+            if (plot.block_id) {
+              const { data: blockData } = await supabase
+                .from('blocks')
+                .select('name')
+                .eq('id', plot.block_id)
+                .single()
+              sectionName = blockData?.name || null
+            }
+
+            enrichedUnits.push({
+              id: plot.id,
+              unitNumber: plot.plot_number || 'N/A',
+              projectName,
+              sectionName,
+              holdBy: plot.hold_by || undefined,
+              status: plot.status || 'available'
+            })
           }
         }
 
-        let sectionName: string | null | undefined = null
-        if (plotRecord?.block_id) {
-          const { data: blockData } = await supabase
-            .from('blocks')
-            .select('name')
-            .eq('id', plotRecord.block_id)
-            .single()
-          sectionName = blockData?.name || null
-        }
+        const sortedUnits = linkedPlotIds
+          .map(id => enrichedUnits.find(unit => unit.id === id))
+          .filter((unit): unit is DealUnitDetail => Boolean(unit))
 
-        setUnitDetails({
-          unitNumber: plotRecord?.plot_number || 'N/A',
-          projectName,
-          sectionName,
-          holdBy: plotRecord?.hold_by,
-          status: plotRecord?.status || 'available'
-        })
+        setUnitDetails(sortedUnits)
 
-        if (plotRecord?.hold_by) {
-          setSoldBy(plotRecord.hold_by)
+        const holdOwner = sortedUnits.find(unit => unit.holdBy)?.holdBy
+        if (holdOwner) {
+          setSoldBy(holdOwner)
         } else if (assignedUserName) {
           setSoldBy(assignedUserName)
         } else {
           setSoldBy(defaultUserName)
         }
       } else {
-        setUnitDetails(null)
+        setUnitDetails([])
+        setSelectedSoldUnitIds(new Set())
         setSoldBy(assignedUserName || defaultUserName)
       }
     } catch (error) {
@@ -211,8 +259,9 @@ export default function DealClosedWonModal({
       // Reset form state when modal closes
       setSoldTo('')
       setSoldBy(defaultUserName)
-      setPlotId(null)
-      setUnitDetails(null)
+      setPlotIds([])
+      setUnitDetails([])
+      setSelectedSoldUnitIds(new Set())
     }
   }, [isOpen, currentDealValue, hasInventoryFeature, defaultUserName, loadDealDetails])
 
@@ -222,7 +271,7 @@ export default function DealClosedWonModal({
 
 
   const handleSave = async () => {
-    if (hasInventoryFeature && !plotId) {
+    if (hasInventoryFeature && plotIds.length === 0) {
       await Swal.fire({
         title: 'Unit Required',
         text: 'Please associate a unit with this deal before closing it as Won.',
@@ -253,6 +302,16 @@ export default function DealClosedWonModal({
     }
 
     const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
+
+    if (hasInventoryFeature && selectedSoldUnitIds.size === 0) {
+      await Swal.fire({
+        title: 'Select Units to Sell',
+        text: 'Please select at least one unit to mark as sold or release the deal instead.',
+        icon: 'warning',
+        didOpen: bringSwalToFront
+      })
+      return
+    }
 
     if (hasInventoryFeature && !soldTo.trim()) {
       await Swal.fire({
@@ -307,87 +366,106 @@ export default function DealClosedWonModal({
 
     setIsSaving(true)
     try {
+      const soldUnitIds = hasInventoryFeature ? Array.from(selectedSoldUnitIds) : []
+      const unitsToReleaseIds = hasInventoryFeature
+        ? plotIds.filter(id => !selectedSoldUnitIds.has(id))
+        : []
+      const nowIso = new Date().toISOString()
+
       // Get current deal data to track old stage
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('deal_stage, plot_id')
+        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
         .eq('id', leadId)
         .single()
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
-      const currentPlotId = currentLead?.plot_id
+
+      if (hasInventoryFeature && plotIds.length > 0) {
+        const { data: latestUnits, error: latestUnitsError } = await supabase
+          .from('plots')
+          .select('id, plot_number, status')
+          .in('id', plotIds)
+
+        if (latestUnitsError) {
+          throw latestUnitsError
+        }
+
+        const alreadySoldUnits =
+          latestUnits?.filter(unit => soldUnitIds.includes(unit.id) && unit.status === 'sold') || []
+
+        if (alreadySoldUnits.length > 0) {
+          await Swal.fire({
+            title: 'Unit Already Sold',
+            html: `The following units are already marked as sold:<br>${alreadySoldUnits
+              .map(unit => unit.plot_number || unit.id)
+              .join(', ')}`,
+            icon: 'warning',
+            didOpen: bringSwalToFront
+          })
+          setIsSaving(false)
+          return
+        }
+
+        await Promise.all(
+          soldUnitIds.map(unitId =>
+            supabase
+              .from('plots')
+              .update({
+                status: 'sold',
+                sold_to: soldTo.trim(),
+                sold_by: soldBy.trim(),
+                hold_by: null,
+                hold_valid_till: null,
+                price: Number(amount),
+                updated_at: nowIso
+              })
+              .eq('id', unitId)
+          )
+        )
+
+        if (unitsToReleaseIds.length > 0) {
+          await Promise.all(
+            unitsToReleaseIds.map(unitId =>
+              supabase
+                .from('plots')
+                .update({
+                  status: 'available',
+                  hold_by: null,
+                  hold_valid_till: null,
+                  sold_to: null,
+                  sold_by: null,
+                  price: null,
+                  updated_at: nowIso
+                })
+                .eq('id', unitId)
+            )
+          )
+        }
+      }
+
+      const primaryUnitId = hasInventoryFeature ? soldUnitIds[0] || null : null
 
       const { error } = await supabase
         .from('leads')
         .update({
           deal_stage: 'Closed Won',
           deal_value: Number(amount),
-          deal_end_date: new Date().toISOString().split('T')[0]
+          deal_end_date: nowIso.split('T')[0],
+          plot_id: hasInventoryFeature ? primaryUnitId : null,
+          primary_plot_id: hasInventoryFeature ? primaryUnitId : null,
+          plot_ids: hasInventoryFeature ? soldUnitIds : []
         })
         .eq('id', leadId)
 
       if (error) throw error
 
-      let unitNumber = ''
-      let projectName = ''
-      let sectionName: string | null = null
-
-      if (hasInventoryFeature && currentPlotId) {
-        const { data: plotRecord, error: plotError } = await supabase
-          .from('plots')
-          .select('plot_number, status, hold_by, project_id, block_id')
-          .eq('id', currentPlotId)
-          .single()
-
-        if (plotError) {
-          throw plotError
-        }
-
-        if (plotRecord?.status === 'sold') {
-          await Swal.fire({
-            title: 'Unit Already Sold',
-            text: `Unit ${plotRecord.plot_number} is already marked as sold.`,
-            icon: 'warning',
-            didOpen: bringSwalToFront
-          })
-        }
-
-        const { error: updateUnitError } = await supabase
-          .from('plots')
-          .update({
-            status: 'sold',
-            sold_to: soldTo.trim(),
-            sold_by: soldBy.trim(),
-            hold_by: null,
-            price: Number(amount),
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', currentPlotId)
-
-        if (updateUnitError) {
-          throw updateUnitError
-        }
-
-        unitNumber = plotRecord?.plot_number || ''
-
-        if (plotRecord?.project_id) {
-          const { data: projectData } = await supabase
-            .from('projects')
-            .select('name')
-            .eq('id', plotRecord.project_id)
-            .single()
-          projectName = projectData?.name || ''
-        }
-
-        if (plotRecord?.block_id) {
-          const { data: blockData } = await supabase
-            .from('blocks')
-            .select('name')
-            .eq('id', plotRecord.block_id)
-            .single()
-          sectionName = blockData?.name || null
-        }
-      }
+      const soldUnitsList = hasInventoryFeature
+        ? unitDetails.filter(unit => soldUnitIds.includes(unit.id))
+        : []
+      const releasedUnitsList = hasInventoryFeature
+        ? unitDetails.filter(unit => unitsToReleaseIds.includes(unit.id))
+        : []
 
       // Get current user info for timeline event
       const savedSession = localStorage.getItem('user_session')
@@ -410,12 +488,23 @@ export default function DealClosedWonModal({
 
       // Create timeline event for closing deal as Won using timelineService directly to get eventId
       try {
+        const soldUnitsDescription =
+          hasInventoryFeature && soldUnitsList.length > 0
+            ? `${soldUnitsList.length === 1 ? 'Unit' : 'Units'} ${soldUnitsList
+                .map(unit => unit.unitNumber)
+                .join(', ')} sold to ${soldTo.trim()}.`
+            : ''
+        const releasedUnitsDescription =
+          hasInventoryFeature && releasedUnitsList.length > 0
+            ? ` Released units: ${releasedUnitsList.map(unit => unit.unitNumber).join(', ')}.`
+            : ''
+
         const eventId = await timelineService.createTimelineEvent({
           lead_id: leadId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Closed Won',
-          description: `Deal stage changed from "${oldStage}" to "Closed Won" by ${userName}. Final deal amount: ₹${Number(amount).toLocaleString('en-IN')}.${hasInventoryFeature ? ` Unit ${unitNumber || 'N/A'} sold to ${soldTo.trim()}.` : ''}`,
+          description: `Deal stage changed from "${oldStage}" to "Closed Won" by ${userName}. Final deal amount: ₹${Number(amount).toLocaleString('en-IN')}. ${soldUnitsDescription}${releasedUnitsDescription}`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Closed Won',
@@ -423,9 +512,24 @@ export default function DealClosedWonModal({
             changed_by: userName,
             deal_amount: Number(amount),
             deal_end_date: new Date().toISOString().split('T')[0],
-            unit_number: hasInventoryFeature ? unitNumber : undefined,
-            project_name: hasInventoryFeature ? projectName : undefined,
-            section_name: hasInventoryFeature ? sectionName : undefined,
+            sold_units:
+              hasInventoryFeature && soldUnitsList.length > 0
+                ? soldUnitsList.map(unit => ({
+                    id: unit.id,
+                    unit_number: unit.unitNumber,
+                    project_name: unit.projectName,
+                    section_name: unit.sectionName
+                  }))
+                : undefined,
+            released_units:
+              hasInventoryFeature && releasedUnitsList.length > 0
+                ? releasedUnitsList.map(unit => ({
+                    id: unit.id,
+                    unit_number: unit.unitNumber,
+                    project_name: unit.projectName,
+                    section_name: unit.sectionName
+                  }))
+                : undefined,
             sold_to: hasInventoryFeature ? soldTo.trim() : undefined,
             sold_by: hasInventoryFeature ? soldBy.trim() : undefined
           },
@@ -445,9 +549,12 @@ export default function DealClosedWonModal({
               event_id: eventId,
               content: [
                 `Deal closed successfully with final amount of ₹${Number(amount).toLocaleString('en-IN')}.`,
-                hasInventoryFeature && unitNumber ? `Unit: ${unitNumber}` : null,
-                hasInventoryFeature && projectName ? `Project: ${projectName}` : null,
-                hasInventoryFeature && sectionName ? `Section: ${sectionName}` : null,
+                hasInventoryFeature && soldUnitsList.length > 0
+                  ? `Sold Units: ${soldUnitsList.map(unit => unit.unitNumber).join(', ')}`
+                  : null,
+                hasInventoryFeature && releasedUnitsList.length > 0
+                  ? `Released Units: ${releasedUnitsList.map(unit => unit.unitNumber).join(', ')}`
+                  : null,
                 hasInventoryFeature ? `Sold To: ${soldTo.trim()}` : null,
                 hasInventoryFeature ? `Sold By: ${soldBy.trim()}` : null
               ]
@@ -597,7 +704,7 @@ export default function DealClosedWonModal({
       )
     }
 
-    if (!plotId || !unitDetails) {
+    if (!plotIds.length || unitDetails.length === 0) {
       return (
         <div className="text-sm text-warning flex items-start gap-2">
           <i className="fas fa-info-circle text-warning mt-0.5" />
@@ -607,23 +714,53 @@ export default function DealClosedWonModal({
     }
 
     return (
-      <div className="space-y-2 text-sm text-neutral-700">
-        <p>
-          <span className="font-medium text-neutral-900">Project:</span> {unitDetails.projectName}
-        </p>
-        <p>
-          <span className="font-medium text-neutral-900">Unit:</span> {unitDetails.unitNumber}
-        </p>
-        {unitDetails.sectionName && (
-          <p>
-            <span className="font-medium text-neutral-900">Section:</span> {unitDetails.sectionName}
-          </p>
-        )}
-        {unitDetails.holdBy && (
-          <p>
-            <span className="font-medium text-neutral-900">Previously Held By:</span> {unitDetails.holdBy}
-          </p>
-        )}
+      <div className="space-y-4 text-sm text-neutral-700">
+        {unitDetails.map(unit => {
+          const isSelected = selectedSoldUnitIds.has(unit.id)
+          return (
+            <div key={unit.id} className="border border-neutral-200 rounded-lg p-4 bg-white shadow-sm">
+              <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                <div className="space-y-1">
+                  <p>
+                    <span className="font-medium text-neutral-900">Project:</span> {unit.projectName}
+                  </p>
+                  <p>
+                    <span className="font-medium text-neutral-900">Unit:</span> {unit.unitNumber}
+                  </p>
+                  {unit.sectionName && (
+                    <p>
+                      <span className="font-medium text-neutral-900">Section:</span> {unit.sectionName}
+                    </p>
+                  )}
+                  {unit.holdBy && (
+                    <p>
+                      <span className="font-medium text-neutral-900">Previously Held By:</span> {unit.holdBy}
+                    </p>
+                  )}
+                  <p>
+                    <span className="font-medium text-neutral-900">Status:</span> {unit.status}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => handleSoldUnitToggle(unit.id)}
+                    className="w-4 h-4 text-primary border-primary rounded focus:ring-primary cursor-pointer"
+                  />
+                  <div className="text-sm text-neutral-800 font-medium">
+                    {isSelected ? 'Mark as Sold' : 'Release this Unit'}
+                  </div>
+                </div>
+              </div>
+              {!isSelected && (
+                <p className="text-xs text-warning mt-2">
+                  This unit will be released back to inventory when the deal closes.
+                </p>
+              )}
+            </div>
+          )
+        })}
       </div>
     )
   }
@@ -752,7 +889,7 @@ export default function DealClosedWonModal({
             disabled={
               isSaving ||
               !amount ||
-              (hasInventoryFeature && (!plotId || !soldTo.trim() || !soldBy.trim()))
+              (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim()))
             }
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >

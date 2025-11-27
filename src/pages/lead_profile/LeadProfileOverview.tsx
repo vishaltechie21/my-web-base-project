@@ -705,7 +705,7 @@ export default function LeadProfileOverview({
                                     <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-calendar text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Lead Date</h3>
+                                            <h3 className="text-sm font-medium text-neutral-600">Lead Date and Time</h3>
                                         </div>
                                         <div className="space-y-1">
                                             <p className="text-lg font-semibold text-neutral-900">

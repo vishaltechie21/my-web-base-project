@@ -1649,8 +1649,8 @@ export default function Leads() {
                             )}
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                               <div className="flex items-center justify-center space-x-3">
-                                {/* Only organizations, managers, and administrators can assign leads */}
-                                {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
+                                {/* Only organizations and managers can assign leads */}
+                                {(profile?.role === 'organization' || profile?.role === 'manager') && (
                                   <div className="flex flex-col items-center space-y-3">
                                     {/* Show assignment status */}
                                     {row.assigned_user ? (

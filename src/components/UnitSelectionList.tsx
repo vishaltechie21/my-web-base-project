@@ -2,9 +2,10 @@ import type { Plot } from '../types/project'
 
 interface UnitSelectionListProps {
   units: Plot[]
-  selectedUnitId: string | null
+  selectedUnitId?: string | null
+  selectedUnitIds?: Set<string>
+  selectionMode?: 'single' | 'multiple'
   onSelect: (unitId: string) => void
-  holdByName?: string | null
   className?: string
 }
 
@@ -44,14 +45,19 @@ const STATUS_LABELS: Record<Plot['status'], string> = {
 export function UnitSelectionList({
   units,
   selectedUnitId,
+  selectedUnitIds,
+  selectionMode = 'single',
   onSelect,
-  holdByName,
   className = ''
 }: UnitSelectionListProps) {
+  const isMultiple = selectionMode === 'multiple'
+
   const renderUnitCard = (unit: Plot) => {
     const styles = STATUS_STYLES[unit.status]
-    const isSelected = unit.id === selectedUnitId
-    const isDisabled = unit.status !== 'available'
+    const isSelected = isMultiple
+      ? Boolean(selectedUnitIds?.has(unit.id))
+      : unit.id === selectedUnitId
+    const isDisabled = unit.status !== 'available' && !(isMultiple && isSelected)
 
     const handleClick = () => {
       if (!isDisabled) {
@@ -80,7 +86,7 @@ export function UnitSelectionList({
           {isSelected && (
             <span className="text-primary text-sm font-semibold">
               <i className="fas fa-check mr-1" />
-              Selected
+              {isMultiple ? 'Added' : 'Selected'}
             </span>
           )}
         </div>

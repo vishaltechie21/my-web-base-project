@@ -1,6 +1,9 @@
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile, CRMFeature } from '../types/user'
 
+// Features we explicitly hide from administrators (superadmins)
+const ADMIN_BLOCKED_FEATURES: CRMFeature[] = ['tasks', 'calling']
+
 // Feature descriptions for UI
 export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
   leads: 'Manage and track all leads in your organization',
@@ -84,7 +87,9 @@ export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeatur
   if (!user) return false
 
   // Administrator has all features
-  if (user.role === 'administrator') return true
+  if (user.role === 'administrator') {
+    return !ADMIN_BLOCKED_FEATURES.includes(feature)
+  }
 
   // Organizations get features from their own record
   if (user.role === 'organization') {
@@ -106,7 +111,9 @@ export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature,
   if (!user) return false
 
   // Administrator has all features
-  if (user.role === 'administrator') return true
+  if (user.role === 'administrator') {
+    return !ADMIN_BLOCKED_FEATURES.includes(feature)
+  }
 
   // Organizations check their own features
   if (user.role === 'organization') {
@@ -139,7 +146,7 @@ export async function getUserFeatures(user: CrmUserProfile | null): Promise<CRMF
 
   // Administrator has all features
   if (user.role === 'administrator') {
-    return getAvailableFeatures()
+    return getAvailableFeatures().filter(feature => !ADMIN_BLOCKED_FEATURES.includes(feature))
   }
 
   // Organizations get features from their own record
