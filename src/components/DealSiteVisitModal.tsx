@@ -4,6 +4,7 @@ import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
 import { useProfile } from '../hooks/useProfile'
+import { useFeatures } from './layout/FeatureProvider'
 import type { Project } from '../types/project'
 
 const bringSwalToFront = () => {
@@ -39,6 +40,8 @@ const TIME_SLOTS = [
   '05:00 PM', '05:30 PM', '06:00 PM'
 ]
 
+const ALPHABET_REGEX = /[A-Za-z]/
+
 const padNumber = (value: number) => value.toString().padStart(2, '0')
 
 const getTodayIsoDate = () => {
@@ -68,8 +71,11 @@ export default function DealSiteVisitModal({
   currentSiteVisitData
 }: DealSiteVisitModalProps) {
   const { data: profile } = useProfile()
+  const { hasFeature } = useFeatures()
+  const hasInventoryFeature = hasFeature('inventory_management')
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [projectNameInput, setProjectNameInput] = useState('')
   const [preferredDate, setPreferredDate] = useState('')
   const [preferredTime, setPreferredTime] = useState('')
   const [numberOfVisitors, setNumberOfVisitors] = useState('1')
@@ -77,14 +83,71 @@ export default function DealSiteVisitModal({
   const [loadingProjects, setLoadingProjects] = useState(false)
 
   useEffect(() => {
-    if (isOpen && profile) {
-      void loadProjects()
-      // Set current values if they exist
-      setPreferredDate(currentSiteVisitData?.date || '')
-      setPreferredTime(currentSiteVisitData?.time || '')
-      setNumberOfVisitors(currentSiteVisitData?.number_of_visitor?.toString() || '1')
+    if (!isOpen) {
+      return
     }
-  }, [isOpen, profile])
+
+    setPreferredDate(currentSiteVisitData?.date || '')
+    setPreferredTime(currentSiteVisitData?.time || '')
+    setNumberOfVisitors(currentSiteVisitData?.number_of_visitor?.toString() || '1')
+
+    if (!hasInventoryFeature) {
+      setProjectNameInput(currentSiteVisitData?.project_interested || '')
+    }
+  }, [
+    isOpen,
+    hasInventoryFeature,
+    currentSiteVisitData?.date,
+    currentSiteVisitData?.time,
+    currentSiteVisitData?.number_of_visitor,
+    currentSiteVisitData?.project_interested
+  ])
+
+  useEffect(() => {
+    if (isOpen && profile && hasInventoryFeature) {
+      let isMounted = true
+      setLoadingProjects(true)
+
+      ;(async () => {
+        try {
+          const fetchedProjects = await ProjectService.getProjects(profile)
+          if (!isMounted) return
+          setProjects(fetchedProjects)
+
+          if (currentSiteVisitData?.project_interested) {
+            const project = fetchedProjects.find(p => p.name === currentSiteVisitData.project_interested)
+            if (project) {
+              setSelectedProjectId(project.id)
+            }
+          } else if (fetchedProjects.length === 1) {
+            setSelectedProjectId(fetchedProjects[0].id)
+          }
+        } catch (error) {
+          console.error('Error loading projects:', error)
+          if (isMounted) {
+            await Swal.fire({
+              title: 'Error',
+              text: error instanceof Error ? error.message : 'Failed to load projects',
+              icon: 'error',
+              didOpen: bringSwalToFront
+            })
+          }
+        } finally {
+          if (isMounted) {
+            setLoadingProjects(false)
+          }
+        }
+      })()
+
+      return () => {
+        isMounted = false
+      }
+    } else if (isOpen && !hasInventoryFeature) {
+      setProjects([])
+      setSelectedProjectId('')
+      setLoadingProjects(false)
+    }
+  }, [isOpen, profile, hasInventoryFeature, currentSiteVisitData?.project_interested])
 
   const todayIsoDate = getTodayIsoDate()
 
@@ -111,6 +174,9 @@ export default function DealSiteVisitModal({
   }, [preferredTime, availableTimeSlots])
 
   useEffect(() => {
+    if (!hasInventoryFeature) {
+      return
+    }
     if (isOpen && currentSiteVisitData?.project_interested && projects.length > 0) {
       // Try to find project by name if provided
       const project = projects.find(p => p.name === currentSiteVisitData.project_interested)
@@ -118,37 +184,7 @@ export default function DealSiteVisitModal({
         setSelectedProjectId(project.id)
       }
     }
-  }, [isOpen, currentSiteVisitData?.project_interested, projects])
-
-  const loadProjects = async () => {
-    if (!profile) return
-    
-    setLoadingProjects(true)
-    try {
-      const fetchedProjects = await ProjectService.getProjects(profile)
-      setProjects(fetchedProjects)
-
-      // Try to find project by current name
-      if (currentSiteVisitData?.project_interested) {
-        const project = fetchedProjects.find(p => p.name === currentSiteVisitData.project_interested)
-        if (project) {
-          setSelectedProjectId(project.id)
-        }
-      } else if (fetchedProjects.length === 1) {
-        setSelectedProjectId(fetchedProjects[0].id)
-      }
-    } catch (error) {
-      console.error('Error loading projects:', error)
-      await Swal.fire({
-        title: 'Error',
-        text: error instanceof Error ? error.message : 'Failed to load projects',
-        icon: 'error',
-        didOpen: bringSwalToFront
-      })
-    } finally {
-      setLoadingProjects(false)
-    }
-  }
+  }, [isOpen, currentSiteVisitData?.project_interested, projects, hasInventoryFeature])
 
   const handleSave = async () => {
     if (!preferredDate) {
@@ -193,25 +229,41 @@ export default function DealSiteVisitModal({
       return
     }
 
-    if (!selectedProjectId) {
-      await Swal.fire({
-        title: 'Project Required!',
-        text: 'Please select a project for the site visit.',
-        icon: 'warning',
-        didOpen: bringSwalToFront
-      })
-      return
-    }
+    let siteVisitProjectName = ''
+    if (hasInventoryFeature) {
+      if (!selectedProjectId) {
+        await Swal.fire({
+          title: 'Project Required!',
+          text: 'Please select a project for the site visit.',
+          icon: 'warning',
+          didOpen: bringSwalToFront
+        })
+        return
+      }
 
-    const selectedProject = projects.find(p => p.id === selectedProjectId)
-    if (!selectedProject) {
-      await Swal.fire({
-        title: 'Project Error!',
-        text: 'Selected project not found. Please try again.',
-        icon: 'error',
-        didOpen: bringSwalToFront
-      })
-      return
+      const selectedProject = projects.find(p => p.id === selectedProjectId)
+      if (!selectedProject) {
+        await Swal.fire({
+          title: 'Project Error!',
+          text: 'Selected project not found. Please try again.',
+          icon: 'error',
+          didOpen: bringSwalToFront
+        })
+        return
+      }
+      siteVisitProjectName = selectedProject.name
+    } else {
+      const trimmedProjectName = projectNameInput.trim()
+      if (!trimmedProjectName || !ALPHABET_REGEX.test(trimmedProjectName)) {
+        await Swal.fire({
+          title: 'Project Name Required!',
+          text: 'Please enter the project or property name using at least one alphabet.',
+          icon: 'warning',
+          didOpen: bringSwalToFront
+        })
+        return
+      }
+      siteVisitProjectName = trimmedProjectName
     }
 
     setIsSaving(true)
@@ -233,11 +285,6 @@ export default function DealSiteVisitModal({
       const formattedDate = preferredDate.includes('-') ? preferredDate :
         new Date(preferredDate).toISOString().split('T')[0]
 
-      const selectedProject = projects.find(p => p.id === selectedProjectId)
-      if (!selectedProject) {
-        throw new Error('Selected project not found')
-      }
-
       // Update deal stage and site visit details
       const { error } = await supabase
         .from('leads')
@@ -245,7 +292,7 @@ export default function DealSiteVisitModal({
           deal_stage: 'Site Visit',
           date: formattedDate,
           time: preferredTime,
-          project_interested: selectedProject.name,
+          project_interested: siteVisitProjectName,
           number_of_visitor: numberOfVisitors ? parseInt(numberOfVisitors, 10) : null
         })
         .eq('id', leadId)
@@ -286,7 +333,7 @@ export default function DealSiteVisitModal({
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Stage Changed to Site Visit',
-          description: `Deal stage changed from "${oldStage}" to "Site Visit" by ${userName}. Site visit scheduled for ${formattedDate} at ${preferredTime} at ${selectedProject.name}.`,
+          description: `Deal stage changed from "${oldStage}" to "Site Visit" by ${userName}. Site visit scheduled for ${formattedDate} at ${preferredTime} at ${siteVisitProjectName}.`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Site Visit',
@@ -294,7 +341,7 @@ export default function DealSiteVisitModal({
             changed_by: userName,
             site_visit_date: formattedDate,
             site_visit_time: preferredTime,
-            site_visit_property: selectedProject.name,
+            site_visit_property: siteVisitProjectName,
             site_visit_visitors: numberOfVisitors ? parseInt(numberOfVisitors, 10) : null,
             old_date: oldDate,
             old_time: oldTime,
@@ -316,7 +363,7 @@ export default function DealSiteVisitModal({
             let noteContent = `Site visit scheduled:\n`
             noteContent += `• Date: ${formattedDate}\n`
             noteContent += `• Time: ${preferredTime}\n`
-            noteContent += `• Project: ${selectedProject.name}\n`
+            noteContent += `• Project: ${siteVisitProjectName}\n`
             if (numberOfVisitors && numberOfVisitors !== '1') {
               noteContent += `• Number of Visitors: ${numberOfVisitors}\n`
             }
@@ -378,6 +425,7 @@ export default function DealSiteVisitModal({
     setPreferredDate('')
     setPreferredTime('')
     setSelectedProjectId('')
+    setProjectNameInput('')
     setNumberOfVisitors('1')
     onClose()
   }
@@ -386,6 +434,9 @@ export default function DealSiteVisitModal({
 
     // Get today's date in YYYY-MM-DD format for min attribute
   const today = todayIsoDate
+  const trimmedProjectName = projectNameInput.trim()
+  const isCustomProjectNameValid = ALPHABET_REGEX.test(trimmedProjectName)
+  const isProjectSelectionValid = hasInventoryFeature ? Boolean(selectedProjectId) : isCustomProjectNameValid
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
@@ -480,33 +531,47 @@ export default function DealSiteVisitModal({
                 Select Project <span className="text-error">*</span>
               </label>
               <div className="relative">
-                {loadingProjects ? (
-                  <div className="w-full px-4 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
-                    <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
-                    <span className="text-neutral-600">Loading projects...</span>
-                  </div>
+                {hasInventoryFeature ? (
+                  loadingProjects ? (
+                    <div className="w-full px-4 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
+                      <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
+                      <span className="text-neutral-600">Loading projects...</span>
+                    </div>
+                  ) : (
+                    <select
+                      value={selectedProjectId}
+                      onChange={(e) => setSelectedProjectId(e.target.value)}
+                      className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                      style={{
+                        backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                        backgroundPosition: 'right 0.5rem center',
+                        backgroundRepeat: 'no-repeat',
+                        backgroundSize: '1.2em 1.2em'
+                      }}
+                    >
+                      <option value="">Select a project</option>
+                      {projects.map((project) => (
+                        <option key={project.id} value={project.id}>
+                          {project.name}
+                        </option>
+                      ))}
+                    </select>
+                  )
                 ) : (
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId(e.target.value)}
-                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                    style={{
-                      backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                      backgroundPosition: 'right 0.5rem center',
-                      backgroundRepeat: 'no-repeat',
-                      backgroundSize: '1.2em 1.2em'
-                    }}
-                  >
-                    <option value="">Select a project</option>
-                    {projects.map((project) => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
+                  <input
+                    type="text"
+                    value={projectNameInput}
+                    onChange={(e) => setProjectNameInput(e.target.value)}
+                    placeholder="Enter the project or property name"
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                  />
                 )}
               </div>
-              <p className="mt-1 text-xs text-neutral-500">Select or change the project to visit</p>
+              <p className="mt-1 text-xs text-neutral-500">
+                {hasInventoryFeature
+                  ? 'Select or change the project to visit'
+                  : 'Enter the project or property name (must include letters)'}
+              </p>
             </div>
 
             {/* Number of Visitors */}
@@ -566,7 +631,13 @@ export default function DealSiteVisitModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={isSaving || !preferredDate || !preferredTime || !selectedProjectId || loadingProjects}
+            disabled={
+              isSaving ||
+              !preferredDate ||
+              !preferredTime ||
+              !isProjectSelectionValid ||
+              (hasInventoryFeature && loadingProjects)
+            }
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
           >
             {isSaving ? (

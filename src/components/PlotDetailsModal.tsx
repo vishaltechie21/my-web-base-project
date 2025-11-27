@@ -32,18 +32,20 @@ const DIMENSION_UNITS = ['ft', 'm', 'yd'] as const
 type DimensionUnit = (typeof DIMENSION_UNITS)[number]
 
 // Unit conversion factors to square feet
-const UNIT_TO_SQFT: Record<string, number> = {
-  'sq ft': 1,
-  'sq yd': 9,
-  'sq m': 10.764,
-  'gaj': 9
+const AREA_TOLERANCE_SQ_METERS = 1e-6
+
+const AREA_UNIT_TO_SQ_METERS: Record<string, number> = {
+  'sq ft': 0.09290304,
+  'sq yd': 0.83612736,
+  'sq m': 1,
+  'gaj': 0.83612736
 }
 
-// Linear unit to feet conversion
-const DIMENSION_TO_FT: Record<string, number> = {
-  'ft': 1,
-  'yd': 3,
-  'm': 3.28084
+// Linear unit to meter conversion
+const DIMENSION_TO_METERS: Record<string, number> = {
+  'ft': 0.3048,
+  'yd': 0.9144,
+  'm': 1
 }
 
 export default function PlotDetailsModal({
@@ -267,19 +269,24 @@ export default function PlotDetailsModal({
     }
   }
 
-  // Calculate area from width × length in square feet
+  // Calculate area from width × length in square meters
   const calculateAreaFromDimensions = (w: number, l: number, dimUnit: string): number => {
-    const widthInFt = w * (DIMENSION_TO_FT[dimUnit] || 1)
-    const lengthInFt = l * (DIMENSION_TO_FT[dimUnit] || 1)
-    return widthInFt * lengthInFt
+    const widthInMeters = w * (DIMENSION_TO_METERS[dimUnit] || 1)
+    const lengthInMeters = l * (DIMENSION_TO_METERS[dimUnit] || 1)
+    return widthInMeters * lengthInMeters
   }
 
-  // Convert plot size to square feet
-  const convertPlotSizeToSqft = (value: string, unit: string): number => {
+  // Convert plot size to square meters
+  const convertPlotSizeToSqMeters = (value: string, unit: string): number => {
     const numValue = parseFloat(value)
     if (isNaN(numValue) || numValue <= 0) return 0
-    const conversionFactor = UNIT_TO_SQFT[unit] || 1
+    const conversionFactor = AREA_UNIT_TO_SQ_METERS[unit] || 1
     return numValue * conversionFactor
+  }
+
+  const convertSqMetersToUnit = (valueSqMeters: number, unit: string): number => {
+    const conversionFactor = AREA_UNIT_TO_SQ_METERS[unit] || 1
+    return valueSqMeters / conversionFactor
   }
 
   const validateForm = (): boolean => {
@@ -290,12 +297,12 @@ export default function PlotDetailsModal({
     if (!unitNumber) {
       newErrors.plot_number = 'Unit number is required'
     } else {
-      const invalidPattern = /[^a-zA-Z0-9\s\-]/ // allow alphanumeric, spaces, hyphen
+      const invalidPattern = /[^a-zA-Z0-9\s-]/ // allow alphanumeric, spaces, hyphen
       if (invalidPattern.test(unitNumber)) {
         newErrors.plot_number = 'Unit number can only contain letters, numbers, spaces, and hyphen (-)'
       }
 
-      if (/[\s\-]{2,}/.test(unitNumber)) {
+      if (/[\s-]{2,}/.test(unitNumber)) {
         newErrors.plot_number = 'Unit number cannot contain repeated separators'
       }
     }
@@ -385,15 +392,18 @@ export default function PlotDetailsModal({
         } else if (isNaN(plotSizeNum) || plotSizeNum <= 0) {
           newErrors.plot_size = 'Plot size must be a positive number'
         } else {
-          // Calculate area from dimensions in square feet
+          // Calculate area from dimensions in square meters
           const areaFromDimensions = calculateAreaFromDimensions(widthNum, lengthNum, dimensionUnit)
-          // Convert plot size to square feet
-          const plotSizeInSqft = convertPlotSizeToSqft(plotSizeValue, plotSizeUnit)
+          // Convert plot size to square meters
+          const plotSizeInSqMeters = convertPlotSizeToSqMeters(plotSizeValue, plotSizeUnit)
 
-          // Allow small tolerance for floating point errors (0.01 sqft)
-          const difference = Math.abs(areaFromDimensions - plotSizeInSqft)
-          if (difference > 0.01) {
-            newErrors.dimensions = `Width × Length (${areaFromDimensions.toFixed(2)} sq ft) does not equal Plot Size (${plotSizeInSqft.toFixed(2)} sq ft). Difference: ${difference.toFixed(2)} sq ft`
+          const difference = Math.abs(areaFromDimensions - plotSizeInSqMeters)
+          if (difference > AREA_TOLERANCE_SQ_METERS) {
+            const areaDisplay = convertSqMetersToUnit(areaFromDimensions, plotSizeUnit)
+            const plotSizeDisplay = convertSqMetersToUnit(plotSizeInSqMeters, plotSizeUnit)
+            const differenceDisplay = convertSqMetersToUnit(difference, plotSizeUnit)
+            const unitLabel = plotSizeUnit
+            newErrors.dimensions = `Width × Length (${areaDisplay.toFixed(2)} ${unitLabel}) does not equal Plot Size (${plotSizeDisplay.toFixed(2)} ${unitLabel}). Difference: ${differenceDisplay.toFixed(2)} ${unitLabel}`
           }
         }
       }

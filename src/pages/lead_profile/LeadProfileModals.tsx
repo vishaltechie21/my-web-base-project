@@ -308,7 +308,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 />
             )}
 
-            {showQuotationModal && lead && (
+            {hasInventoryFeature && showQuotationModal && lead && (
                 <DealQuotationModal
                     isOpen={showQuotationModal}
                     onClose={() => setShowQuotationModal(false)}

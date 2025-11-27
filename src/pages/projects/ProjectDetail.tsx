@@ -110,7 +110,9 @@ export default function ProjectDetail() {
   const [quotationHoldMap, setQuotationHoldMap] = useState<Record<string, string>>({})
 
   // Get blocks and determine if project has blocks
-  const hasBlocks = project && project.blocks && project.blocks.length > 0
+  const blockCount = project?.blocks?.length ?? 0
+  const hasBlocks = blockCount > 0
+  const showInventoryViewToggle = blockCount > 1
 
   const inventoryFilterState = useMemo<InventoryFilterState>(() => {
     const includeBlocks: string[] = []
@@ -730,32 +732,34 @@ export default function ProjectDetail() {
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <div className="inline-flex rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden">
-                  <button
-                    type="button"
-                    className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
-                      inventoryViewMode === 'grid'
-                        ? 'bg-primary text-white'
-                        : 'text-neutral-600 hover:bg-neutral-100'
-                    }`}
-                    onClick={() => setInventoryViewMode('grid')}
-                  >
-                    <i className="fas fa-border-all mr-2"></i>
-                    Grid View
-                  </button>
-                  <button
-                    type="button"
-                    className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
-                      inventoryViewMode === 'list'
-                        ? 'bg-primary text-white'
-                        : 'text-neutral-600 hover:bg-neutral-100'
-                    }`}
-                    onClick={() => setInventoryViewMode('list')}
-                  >
-                    <i className="fas fa-table-list mr-2"></i>
-                    All Units
-                  </button>
-                </div>
+                {showInventoryViewToggle && (
+                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden">
+                    <button
+                      type="button"
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
+                        inventoryViewMode === 'grid'
+                          ? 'bg-primary text-white'
+                          : 'text-neutral-600 hover:bg-neutral-100'
+                      }`}
+                      onClick={() => setInventoryViewMode('grid')}
+                    >
+                      <i className="fas fa-border-all mr-2"></i>
+                      Grid View
+                    </button>
+                    <button
+                      type="button"
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
+                        inventoryViewMode === 'list'
+                          ? 'bg-primary text-white'
+                          : 'text-neutral-600 hover:bg-neutral-100'
+                      }`}
+                      onClick={() => setInventoryViewMode('list')}
+                    >
+                      <i className="fas fa-table-list mr-2"></i>
+                      All Units
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   data-filter-toggle="true"
@@ -1064,19 +1068,19 @@ const InventoryListView = memo(function InventoryListView({
       )
 
       const baseCols = Math.max(0, config.grid_cols || 0)
-      const baseRows = Math.max(0, config.grid_rows || 0)
-      const plannedUnits = config.number_of_plots || sortedPlots.length
+      const plannedUnits = config.number_of_plots ?? sortedPlots.length
+      const targetSlotCount = Math.max(plannedUnits, sortedPlots.length)
 
-      const derivedColumns = baseCols > 0 ? baseCols : Math.max(1, Math.ceil(Math.sqrt(Math.max(plannedUnits, 1))))
+      const derivedColumns = baseCols > 0 ? baseCols : Math.max(1, Math.ceil(Math.sqrt(Math.max(targetSlotCount, 1))))
       const derivedRows =
-        baseRows > 0 ? baseRows : Math.max(1, Math.ceil(Math.max(plannedUnits, sortedPlots.length || 1) / derivedColumns))
+        targetSlotCount > 0 ? Math.max(1, Math.ceil(targetSlotCount / derivedColumns)) : 0
 
-      const totalSlots = derivedColumns * derivedRows
+      const totalSlots = targetSlotCount
       const slotMap = new Map<number, Plot>()
       const overflow: Plot[] = []
 
       sortedPlots.forEach(plot => {
-        const normalizedRow = Math.min(derivedRows - 1, Math.max(0, plot.grid_row ?? 0))
+        const normalizedRow = derivedRows > 0 ? Math.min(derivedRows - 1, Math.max(0, plot.grid_row ?? 0)) : 0
         const normalizedCol = Math.min(derivedColumns - 1, Math.max(0, plot.grid_col ?? 0))
         const index = normalizedRow * derivedColumns + normalizedCol
         if (!slotMap.has(index)) {

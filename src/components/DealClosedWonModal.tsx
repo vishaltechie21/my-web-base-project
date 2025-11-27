@@ -41,7 +41,6 @@ export default function DealClosedWonModal({
   const [isLoadingDetails, setIsLoadingDetails] = useState(false)
   const [soldTo, setSoldTo] = useState('')
   const [soldBy, setSoldBy] = useState('')
-  const [leadName, setLeadName] = useState('')
   const [plotId, setPlotId] = useState<string | null>(null)
   const [unitDetails, setUnitDetails] = useState<{
     unitNumber: string
@@ -109,27 +108,7 @@ export default function DealClosedWonModal({
     void fetchOrganizationUsers()
   }, [profile])
 
-  useEffect(() => {
-    if (isOpen) {
-      // Set current deal value if it exists, otherwise empty
-      setAmount(formatDealValueInput(currentDealValue?.toString() || ''))
-      setSoldBy(defaultUserName)
-      void loadDealDetails()
-    } else {
-      // Reset form state when modal closes
-      setSoldTo('')
-      setSoldBy(defaultUserName)
-      setLeadName('')
-      setPlotId(null)
-      setUnitDetails(null)
-    }
-  }, [isOpen, currentDealValue, hasInventoryFeature, defaultUserName])
-
-  useEffect(() => {
-    setIsSoldByValid(isUserInOrg(soldBy))
-  }, [soldBy, userSuggestions, isUserInOrg])
-
-  const loadDealDetails = async () => {
+  const loadDealDetails = useCallback(async () => {
     setIsLoadingDetails(true)
     try {
       const { data: leadData, error: leadError } = await supabase
@@ -142,7 +121,6 @@ export default function DealClosedWonModal({
         throw leadError
       }
 
-      setLeadName(leadData?.full_name || '')
       setSoldTo(leadData?.full_name || '')
       setPlotId(leadData?.plot_id || null)
 
@@ -221,7 +199,27 @@ export default function DealClosedWonModal({
     } finally {
       setIsLoadingDetails(false)
     }
-  }
+  }, [defaultUserName, hasInventoryFeature, leadId])
+
+  useEffect(() => {
+    if (isOpen) {
+      // Set current deal value if it exists, otherwise empty
+      setAmount(formatDealValueInput(currentDealValue?.toString() || ''))
+      setSoldBy(defaultUserName)
+      void loadDealDetails()
+    } else {
+      // Reset form state when modal closes
+      setSoldTo('')
+      setSoldBy(defaultUserName)
+      setPlotId(null)
+      setUnitDetails(null)
+    }
+  }, [isOpen, currentDealValue, hasInventoryFeature, defaultUserName, loadDealDetails])
+
+  useEffect(() => {
+    setIsSoldByValid(isUserInOrg(soldBy))
+  }, [soldBy, userSuggestions, isUserInOrg])
+
 
   const handleSave = async () => {
     if (hasInventoryFeature && !plotId) {
@@ -254,11 +252,9 @@ export default function DealClosedWonModal({
       return
     }
 
-    const hasLetters = (value: string) => /[A-Za-z]/.test(value)
-
     const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
 
-    if (!soldTo.trim()) {
+    if (hasInventoryFeature && !soldTo.trim()) {
       await Swal.fire({
         title: 'Sold To Required!',
         text: 'Please enter who the unit is sold to.',
@@ -268,7 +264,7 @@ export default function DealClosedWonModal({
       return
     }
 
-    if (!isAlphaOnly(soldTo.trim())) {
+    if (hasInventoryFeature && !isAlphaOnly(soldTo.trim())) {
       await Swal.fire({
         title: 'Letters Only',
         text: 'Sold To should contain letters only.',
@@ -278,7 +274,7 @@ export default function DealClosedWonModal({
       return
     }
 
-    if (!soldBy.trim()) {
+    if (hasInventoryFeature && !soldBy.trim()) {
       await Swal.fire({
         title: 'Sold By Required!',
         text: 'Please enter who sold this unit.',
@@ -288,7 +284,7 @@ export default function DealClosedWonModal({
       return
     }
 
-    if (!isAlphaOnly(soldBy.trim())) {
+    if (hasInventoryFeature && !isAlphaOnly(soldBy.trim())) {
       await Swal.fire({
         title: 'Letters Only',
         text: 'Sold By should contain letters only.',
@@ -298,7 +294,7 @@ export default function DealClosedWonModal({
       return
     }
 
-    if (!isUserInOrg(soldBy)) {
+    if (hasInventoryFeature && !isUserInOrg(soldBy)) {
       await Swal.fire({
         title: 'Unknown Team Member',
         text: 'Please select an agent from your organization.',
@@ -430,8 +426,8 @@ export default function DealClosedWonModal({
             unit_number: hasInventoryFeature ? unitNumber : undefined,
             project_name: hasInventoryFeature ? projectName : undefined,
             section_name: hasInventoryFeature ? sectionName : undefined,
-            sold_to: soldTo.trim(),
-            sold_by: soldBy.trim()
+            sold_to: hasInventoryFeature ? soldTo.trim() : undefined,
+            sold_by: hasInventoryFeature ? soldBy.trim() : undefined
           },
           priority: 'normal',
           is_private: false
@@ -452,8 +448,8 @@ export default function DealClosedWonModal({
                 hasInventoryFeature && unitNumber ? `Unit: ${unitNumber}` : null,
                 hasInventoryFeature && projectName ? `Project: ${projectName}` : null,
                 hasInventoryFeature && sectionName ? `Section: ${sectionName}` : null,
-                `Sold To: ${soldTo.trim()}`,
-                `Sold By: ${soldBy.trim()}`
+                hasInventoryFeature ? `Sold To: ${soldTo.trim()}` : null,
+                hasInventoryFeature ? `Sold By: ${soldBy.trim()}` : null
               ]
                 .filter(Boolean)
                 .join('\n'),
@@ -660,43 +656,46 @@ export default function DealClosedWonModal({
 
         {/* Content */}
         <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
-          <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
-            <h3 className="text-lg font-semibold text-neutral-900 mb-3 flex items-center gap-2">
-              <i className="fas fa-building text-primary" />
-              Unit Details
-            </h3>
-            {renderUnitDetails()}
-          </div>
+          {hasInventoryFeature && (
+            <>
+              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+                <h3 className="text-lg font-semibold text-neutral-900 mb-3 flex items-center gap-2">
+                  <i className="fas fa-building text-primary" />
+                  Unit Details
+                </h3>
+                {renderUnitDetails()}
+              </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
-            {/* Sold To */}
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">Sold To *</label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={soldTo}
-                  onChange={(e) => setSoldTo(e.target.value)}
-                  placeholder="Enter buyer name"
-                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Sold To */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">Sold To *</label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={soldTo}
+                      onChange={(e) => setSoldTo(e.target.value)}
+                      placeholder="Enter buyer name"
+                      className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-neutral-500">Defaults to lead name but can be changed.</p>
+                </div>
+
+                {/* Sold By */}
+                <OrgUserInput
+                  label="Sold By"
+                  value={soldBy}
+                  onChange={setSoldBy}
+                  placeholder="Enter agent/salesperson name"
+                  suggestions={userSuggestions}
+                  disabled={isSaving}
+                  error={!isSoldByValid ? 'Please select a user from your organization' : undefined}
+                  helperText="Defaults to the team member who placed the unit on hold. Update if the closing agent changed."
                 />
               </div>
-              <p className="mt-1 text-xs text-neutral-500">Defaults to lead name but can be changed.</p>
-            </div>
-
-          {/* Sold By */}
-          <OrgUserInput
-            label="Sold By"
-            value={soldBy}
-            onChange={setSoldBy}
-            placeholder="Enter agent/salesperson name"
-            suggestions={userSuggestions}
-            disabled={isSaving}
-            error={!isSoldByValid ? 'Please select a user from your organization' : undefined}
-            helperText="Defaults to the team member who placed the unit on hold. Update if the closing agent changed."
-          />
-          </div>
+            </>
+          )}
 
           {/* Amount Field */}
           <div>
@@ -750,7 +749,11 @@ export default function DealClosedWonModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={isSaving || !amount || !plotId || !soldTo.trim() || !soldBy.trim()}
+            disabled={
+              isSaving ||
+              !amount ||
+              (hasInventoryFeature && (!plotId || !soldTo.trim() || !soldBy.trim()))
+            }
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isSaving ? (
