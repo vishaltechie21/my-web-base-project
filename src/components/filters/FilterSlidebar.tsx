@@ -20,7 +20,7 @@ export interface ZohoFilterData {
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory'
+  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance'
   userRole: string
   userId: string
   organizationId?: string
@@ -307,6 +307,37 @@ export default function ZohoStyleFilterPanel({
       fetchManagerAgents()
     }
   }, [userRole, entityType, userId])
+
+  // Fetch employees for attendance page
+  useEffect(() => {
+    if (normalizedEntityType === 'attendance' && organizationId) {
+      const fetchAttendanceEmployees = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('users')
+            .select('id, name')
+            .eq('organization_id', organizationId)
+            .in('role', ['manager', 'agent'])
+            .order('name')
+
+          if (!error && data) {
+            const attendanceEmployees = data.map(emp => ({
+              id: emp.id,
+              name: emp.name,
+              manager_id: '',
+              manager_name: ''
+            }))
+            setAgents(attendanceEmployees)
+          } else if (error) {
+            console.error('FilterSlidebar: Error fetching employees for attendance:', error)
+          }
+        } catch (error) {
+          console.error('Error fetching attendance employees:', error)
+        }
+      }
+      fetchAttendanceEmployees()
+    }
+  }, [entityType, organizationId])
 
   // Fetch agents for calls page - only agents who have calls in call_logs table
   useEffect(() => {
@@ -1054,6 +1085,49 @@ export default function ZohoStyleFilterPanel({
       ]
 
       return filters
+    } else if (normalizedEntityType === 'attendance') {
+      const filters: FieldFilter[] = [
+        {
+          id: 'user_id',
+          field: 'user_id',
+          label: 'Employee',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.length > 0 ? agents.map(a => a.name) : [],
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['present', 'absent', 'half_day', 'on_leave'],
+          active: false
+        },
+        {
+          id: 'attendance_source',
+          field: 'attendance_source',
+          label: 'Source',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['biometric', 'manual', 'mobile_app'],
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'date',
+          label: 'Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+      return filters
     }
     return []
   }
@@ -1262,6 +1336,24 @@ export default function ZohoStyleFilterPanel({
         return {
           ...filter,
           value: agentIds
+        }
+      }
+
+      // Map employee names to IDs for attendance user_id filter
+      if (filter.id === 'user_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+        const userIds: string[] = []
+        for (const name of filter.value) {
+          if (typeof name === 'string') {
+            const agent = agents.find(a => a.name === name)
+            if (agent?.id) {
+              userIds.push(agent.id)
+            }
+          }
+        }
+
+        return {
+          ...filter,
+          value: userIds
         }
       }
 

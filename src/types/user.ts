@@ -45,6 +45,8 @@ export interface CrmUserProfile {
   status: 'active' | 'inactive' | 'suspended'
   phone?: string | null
   is_available_for_calls?: boolean
+  reporting_manager_id?: string | null
+  hr_manager_id?: string | null
   created_at: string
   updated_at: string
 }

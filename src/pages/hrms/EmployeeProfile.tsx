@@ -36,8 +36,8 @@ export default function EmployeeProfile() {
         const documentService = new DocumentService(profile)
 
         // Load employee basic info
-        const { data: userData } = await employeeService.getEmployeesByOrganization(profile.organization_id || profile.id)
-        const emp = userData.find((e) => e.id === id)
+        const userData = await employeeService.getEmployeesByOrganization(profile.organization_id || profile.id)
+        const emp = userData.find((e: CrmUserProfile) => e.id === id)
         if (emp) {
           setEmployee(emp)
           const empData = await employeeService.getEmployeeProfile(id)
