@@ -57,6 +57,11 @@ export default function Attendance() {
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
+  // Define role-based flags early (before useEffects that use them)
+  const canMarkAttendance = profile?.role === 'administrator' || profile?.role === 'organization'
+  const isEmployee = profile?.role === 'agent' || profile?.role === 'manager'
+  const isViewOnly = profile?.role === 'agent' || profile?.role === 'manager'
+
   useEffect(() => {
     if (!profile) return
 
@@ -81,16 +86,22 @@ export default function Attendance() {
           // Load today's attendance for current user
           try {
             const todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
+            console.log('Today attendance records:', todayRecords)
             if (todayRecords.length > 0) {
-              setTodayAttendance(todayRecords[0])
+              const todayRecord = todayRecords[0]
+              console.log('Setting today attendance:', todayRecord)
+              setTodayAttendance(todayRecord)
               const todayAttendanceMap = new Map<string, AttendanceRecord>()
-              todayAttendanceMap.set(profile.id, todayRecords[0])
+              todayAttendanceMap.set(profile.id, todayRecord)
               setEmployeeTodayAttendance(todayAttendanceMap)
             } else {
+              console.log('No attendance record found for today')
+              setTodayAttendance(null)
               setEmployeeTodayAttendance(new Map())
             }
           } catch (error) {
             console.error('Error loading today attendance:', error)
+            setTodayAttendance(null)
             setEmployeeTodayAttendance(new Map())
           }
 
@@ -115,19 +126,47 @@ export default function Attendance() {
             const records = await attendanceService.getAttendanceRecords(profile.id, startDate, endDate)
             records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
             setAttendanceRecords(records)
+            
+            // Also check if today's record is in the loaded records and update todayAttendance if needed
+            const todayRecordFromHistory = records.find(r => {
+              const recordDate = new Date(r.date)
+              recordDate.setHours(0, 0, 0, 0)
+              return recordDate.getTime() === today.getTime()
+            })
+            
+            if (todayRecordFromHistory && !todayAttendance) {
+              console.log('Found today record in history, setting todayAttendance:', todayRecordFromHistory)
+              setTodayAttendance(todayRecordFromHistory)
+              const todayAttendanceMap = new Map<string, AttendanceRecord>()
+              todayAttendanceMap.set(profile.id, todayRecordFromHistory)
+              setEmployeeTodayAttendance(todayAttendanceMap)
+            }
           } catch (error) {
             console.error('Error loading attendance records:', error)
             setAttendanceRecords([])
           }
 
-          // Set stats for single employee
-          const todayRecord = await attendanceService.getAttendanceRecords(profile.id, today, today)
-          if (todayRecord.length > 0) {
-            setTodayPresent(todayRecord[0].status === 'present' ? 1 : 0)
-            setTodayAbsent(todayRecord[0].status === 'present' ? 0 : 1)
+          // Set stats for single employee - use already loaded todayAttendance or fetch again
+          if (todayAttendance) {
+            setTodayPresent(todayAttendance.status === 'present' ? 1 : 0)
+            setTodayAbsent(todayAttendance.status === 'present' ? 0 : 1)
           } else {
-            setTodayPresent(0)
-            setTodayAbsent(1)
+            // Fallback: fetch again if not set
+            try {
+              const todayRecord = await attendanceService.getAttendanceRecords(profile.id, today, today)
+              if (todayRecord.length > 0) {
+                setTodayAttendance(todayRecord[0])
+                setTodayPresent(todayRecord[0].status === 'present' ? 1 : 0)
+                setTodayAbsent(todayRecord[0].status === 'present' ? 0 : 1)
+              } else {
+                setTodayPresent(0)
+                setTodayAbsent(1)
+              }
+            } catch (error) {
+              console.error('Error fetching today record for stats:', error)
+              setTodayPresent(0)
+              setTodayAbsent(1)
+            }
           }
         } else if (organizationId) {
           // For organizations/administrators, load all employees
@@ -206,6 +245,28 @@ export default function Attendance() {
 
     loadData()
   }, [profile])
+
+  // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
+  useEffect(() => {
+    if (isEmployee && !todayAttendance && attendanceRecords.length > 0 && profile) {
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      
+      const todayRecord = attendanceRecords.find(r => {
+        const recordDate = new Date(r.date)
+        recordDate.setHours(0, 0, 0, 0)
+        return recordDate.getTime() === today.getTime() && r.user_id === profile.id
+      })
+      
+      if (todayRecord) {
+        console.log('Syncing todayAttendance from attendanceRecords:', todayRecord)
+        setTodayAttendance(todayRecord)
+        const todayAttendanceMap = new Map<string, AttendanceRecord>()
+        todayAttendanceMap.set(profile.id, todayRecord)
+        setEmployeeTodayAttendance(todayAttendanceMap)
+      }
+    }
+  }, [attendanceRecords, isEmployee, profile, todayAttendance])
 
   // Apply filters and search to employees based on their attendance
   const filteredEmployees = useMemo(() => {
@@ -323,8 +384,21 @@ export default function Attendance() {
       const attendanceService = new AttendanceService(profile)
       const now = new Date()
       
-      await attendanceService.markAttendance(profile.id, now, 'manual', {
+      const newRecord = await attendanceService.markAttendance(profile.id, now, 'manual', {
         remarks: 'Manual check-in'
+      })
+
+      // Update state immediately
+      setTodayAttendance(newRecord)
+      const todayAttendanceMap = new Map<string, AttendanceRecord>()
+      todayAttendanceMap.set(profile.id, newRecord)
+      setEmployeeTodayAttendance(todayAttendanceMap)
+      
+      // Add to attendance records
+      setAttendanceRecords(prev => {
+        const updated = [newRecord, ...prev]
+        updated.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+        return updated
       })
 
       await Swal.fire({
@@ -333,10 +407,8 @@ export default function Attendance() {
         icon: 'success',
         confirmButtonText: 'OK'
       })
-
-      // Reload data
-      window.location.reload()
     } catch (error) {
+      console.error('Check-in error:', error)
       await Swal.fire({
         title: 'Error',
         text: error instanceof Error ? error.message : 'Failed to mark check-in',
@@ -365,8 +437,31 @@ export default function Attendance() {
         confirmButtonText: 'OK'
       })
 
-      // Reload data
-      window.location.reload()
+      // Reload today's attendance immediately
+      try {
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+        const todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
+        if (todayRecords.length > 0) {
+          setTodayAttendance(todayRecords[0])
+          const todayAttendanceMap = new Map<string, AttendanceRecord>()
+          todayAttendanceMap.set(profile.id, todayRecords[0])
+          setEmployeeTodayAttendance(todayAttendanceMap)
+        }
+        // Reload all records
+        const startDate = new Date()
+        startDate.setMonth(startDate.getMonth() - 3)
+        startDate.setDate(1)
+        startDate.setHours(0, 0, 0, 0)
+        const endDate = new Date()
+        endDate.setHours(23, 59, 59, 999)
+        const records = await attendanceService.getAttendanceRecords(profile.id, startDate, endDate)
+        records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+        setAttendanceRecords(records)
+      } catch (error) {
+        console.error('Error reloading data after check-out:', error)
+        window.location.reload()
+      }
     } catch (error) {
       await Swal.fire({
         title: 'Error',
@@ -491,10 +586,6 @@ export default function Attendance() {
       })
     }
   }
-
-  const canMarkAttendance = profile?.role === 'administrator' || profile?.role === 'organization'
-  const isEmployee = profile?.role === 'agent' || profile?.role === 'manager'
-  const isViewOnly = profile?.role === 'agent' || profile?.role === 'manager'
 
   if (loading) {
     return (
@@ -632,7 +723,7 @@ export default function Attendance() {
                       ) : (
                         <button
                           onClick={handleCheckOut}
-                          className="w-full px-4 py-3 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold"
+                          className="w-full px-6 py-4 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold text-lg"
                         >
                           <i className="fas fa-sign-out-alt mr-2"></i>
                           Check Out
@@ -648,13 +739,18 @@ export default function Attendance() {
                       )}
                     </div>
                   ) : (
-                    <button
-                      onClick={handleCheckIn}
-                      className="w-full px-6 py-4 bg-success text-white rounded-lg hover:bg-success/90 transition-colors font-semibold text-lg"
-                    >
-                      <i className="fas fa-sign-in-alt mr-2"></i>
-                      Check In
-                    </button>
+                    <div className="space-y-3">
+                      <button
+                        onClick={handleCheckIn}
+                        className="w-full px-6 py-4 bg-success text-white rounded-lg hover:bg-success/90 transition-colors font-semibold text-lg"
+                      >
+                        <i className="fas fa-sign-in-alt mr-2"></i>
+                        Check In
+                      </button>
+                      <div className="p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+                        <p className="text-sm text-neutral-600 text-center">Check out will be available after check-in</p>
+                      </div>
+                    </div>
                   )}
                 </div>
 
