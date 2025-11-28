@@ -57,6 +57,7 @@ import Attendance from './pages/hrms/Attendance'
 import Leaves from './pages/hrms/Leaves'
 import Performance from './pages/hrms/Performance'
 import Documents from './pages/hrms/Documents'
+import Tasks from './pages/hrms/Tasks'
 import Onboarding from './pages/hrms/Onboarding'
 import Offboarding from './pages/hrms/Offboarding'
 import PayrollIntegration from './pages/hrms/PayrollIntegration'
@@ -434,6 +435,13 @@ export default function App() {
                       <FeatureGuard feature="hrms">
                         <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
                           <Documents />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/tasks" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent']}>
+                          <Tasks />
                         </RoleGuard>
                       </FeatureGuard>
                     } />

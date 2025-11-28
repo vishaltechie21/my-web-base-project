@@ -10,6 +10,7 @@ import type {
   KPIStatus,
   AppraisalStatus
 } from '../types/hrms'
+import { HrmsTaskService } from './hrmsTaskService'
 
 export class PerformanceService {
   constructor(private user: CrmUserProfile) {}
@@ -416,6 +417,131 @@ export class PerformanceService {
       return (data as Appraisal[]) || []
     } catch (error) {
       console.error('Error in getAppraisals:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Evaluate employee performance based on task completion
+   * Tasks that are overdue or not updated in time will negatively impact performance
+   */
+  async evaluatePerformanceFromTasks(userId: string, period?: string): Promise<{
+    taskCompletionRate: number
+    overdueTasks: number
+    notUpdatedTasks: number
+    performanceRating: number // 1-5 rating based on task performance
+    recommendation: string
+  }> {
+    try {
+      const taskService = new HrmsTaskService(this.user)
+      
+      // Get task statistics
+      const taskStats = await taskService.checkTaskPerformanceImpact(userId)
+      const allTasks = await taskService.getTasks({ assignedTo: userId })
+      
+      // Filter tasks by period if specified
+      let periodTasks = allTasks
+      if (period) {
+        const periodStart = new Date(period)
+        const periodEnd = new Date(periodStart)
+        periodEnd.setMonth(periodEnd.getMonth() + 1)
+        
+        periodTasks = allTasks.filter(task => {
+          const taskDate = new Date(task.created_at)
+          return taskDate >= periodStart && taskDate < periodEnd
+        })
+      }
+      
+      const totalTasks = periodTasks.length
+      const completedTasks = periodTasks.filter(t => t.status === 'completed').length
+      const taskCompletionRate = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 100
+      
+      // Calculate performance rating (1-5 scale)
+      // Base rating starts at 5 (excellent)
+      let performanceRating = 5
+      
+      // Deduct points for overdue tasks
+      if (taskStats.overdueTasks > 0) {
+        const overduePenalty = Math.min(taskStats.overdueTasks * 0.5, 2) // Max 2 point deduction
+        performanceRating -= overduePenalty
+      }
+      
+      // Deduct points for tasks not updated in time
+      if (taskStats.notUpdatedTasks > 0) {
+        const notUpdatedPenalty = Math.min(taskStats.notUpdatedTasks * 0.3, 1.5) // Max 1.5 point deduction
+        performanceRating -= notUpdatedPenalty
+      }
+      
+      // Deduct points for low completion rate
+      if (taskCompletionRate < 80) {
+        const completionPenalty = (80 - taskCompletionRate) / 20 // Up to 1 point deduction
+        performanceRating -= completionPenalty
+      }
+      
+      // Ensure rating is between 1 and 5
+      performanceRating = Math.max(1, Math.min(5, performanceRating))
+      
+      // Generate recommendation
+      let recommendation = 'Excellent task performance!'
+      if (performanceRating < 2) {
+        recommendation = 'Critical: Multiple overdue tasks and poor completion rate. Immediate attention required.'
+      } else if (performanceRating < 3) {
+        recommendation = 'Poor: Significant number of overdue or not updated tasks. Performance improvement needed.'
+      } else if (performanceRating < 4) {
+        recommendation = 'Needs Improvement: Some tasks are overdue or not updated. Focus on timely task completion.'
+      } else if (performanceRating < 4.5) {
+        recommendation = 'Good: Most tasks completed on time. Minor improvements needed.'
+      }
+      
+      return {
+        taskCompletionRate,
+        overdueTasks: taskStats.overdueTasks,
+        notUpdatedTasks: taskStats.notUpdatedTasks,
+        performanceRating: Math.round(performanceRating * 100) / 100, // Round to 2 decimal places
+        recommendation
+      }
+    } catch (error) {
+      console.error('Error evaluating performance from tasks:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Update employee KPI based on task performance
+   * This should be called periodically to update performance metrics
+   */
+  async updateKPIFromTaskPerformance(
+    userId: string,
+    kpiTemplateId: string,
+    period: string
+  ): Promise<EmployeeKPI> {
+    try {
+      const taskEvaluation = await this.evaluatePerformanceFromTasks(userId, period)
+      
+      // Get or create KPI for task completion
+      const existingKPIs = await this.getEmployeeKPIs(userId, period)
+      let taskKPI = existingKPIs.find(kpi => kpi.kpi_template_id === kpiTemplateId)
+      
+      if (!taskKPI) {
+        // Create new KPI if it doesn't exist
+        const kpiData: KPIAssignmentData = {
+          kpi_template_id: kpiTemplateId,
+          period,
+          target_value: 100 // Target is 100% task completion
+        }
+        taskKPI = await this.assignKPI(userId, kpiData)
+      }
+      
+      // Update KPI with actual task completion rate
+      const updatedKPI = await this.updateKPIValue(
+        taskKPI.id,
+        taskEvaluation.taskCompletionRate,
+        `Task completion rate: ${taskEvaluation.taskCompletionRate.toFixed(1)}%. ${taskEvaluation.recommendation}`
+      )
+      
+      return updatedKPI
+    } catch (error) {
+      console.error('Error updating KPI from task performance:', error)
       throw error
     }
   }

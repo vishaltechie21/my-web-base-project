@@ -140,7 +140,7 @@ export class HrController {
         return;
       }
 
-      const employees = await HrService.getHrEmployees(targetHrId, organizationId);
+      const employees = await HrService.getHrEmployees(targetHrId as string, organizationId);
       res.json({ success: true, data: employees });
     } catch (error) {
       res.status(400).json({
@@ -211,7 +211,7 @@ export class HrController {
       const startDate = (req.query.startDate as string | undefined)?.trim();
       const endDate = (req.query.endDate as string | undefined)?.trim();
 
-      const records = await HrService.getAttendanceForHr(hrId, { startDate, endDate });
+      const records = await HrService.getAttendanceForHr(hrId, { startDate: startDate as string, endDate: endDate as string });
       res.json({ success: true, data: records });
     } catch (error) {
       res.status(400).json({

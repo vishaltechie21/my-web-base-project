@@ -100,7 +100,7 @@ interface ApiResponse<T> {
   data?: T
   success?: boolean
   error?: string
-  [key: string]: JsonValue | undefined
+  [key: string]: JsonValue | undefined | T
 }
 
 export class HrManagementService {
