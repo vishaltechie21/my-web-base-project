@@ -32,6 +32,13 @@ type UnitSizeUnit = (typeof UNIT_SIZE_UNITS)[number]
 const DIMENSION_UNITS = ['ft', 'm', 'yd'] as const
 type DimensionUnit = (typeof DIMENSION_UNITS)[number]
 
+const AREA_TO_DIMENSION_UNIT: Record<UnitSizeUnit, DimensionUnit> = {
+  'sq ft': 'ft',
+  'sq yd': 'yd',
+  'sq m': 'm',
+  gaj: 'ft'
+}
+
 // Unit conversion factors to square feet
 const AREA_TOLERANCE_SQ_METERS = 1e-6
 
@@ -79,6 +86,7 @@ export default function PlotDetailsModal({
   })
   const [plotSizeValue, setPlotSizeValue] = useState('')
   const [plotSizeUnit, setPlotSizeUnit] = useState<UnitSizeUnit>('sq ft')
+  const [unitLocation, setUnitLocation] = useState('')
   const [width, setWidth] = useState('')
   const [length, setLength] = useState('')
   const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>('ft')
@@ -118,6 +126,7 @@ export default function PlotDetailsModal({
         formData.hold_valid_till !== originalHoldTill ||
         currentPlotSize !== (plot.plot_size || '') ||
         formData.price !== (plot.price ? String(plot.price) : '') ||
+        unitLocation.trim() !== (plot.unit_location || '').trim() ||
         width !== (plot.width ? String(plot.width) : '') ||
         length !== (plot.length ? String(plot.length) : '') ||
         dimensionUnit !== (plot.dimension_unit || 'ft')
@@ -132,20 +141,12 @@ export default function PlotDetailsModal({
       formData.hold_by.trim() !== defaultUserName ||
       formData.hold_valid_till.trim() !== '' ||
       plotSizeValue.trim() !== '' ||
+      unitLocation.trim() !== '' ||
       width.trim() !== '' ||
       length.trim() !== '' ||
       formData.price.trim() !== ''
     )
-  }, [
-    plot,
-    formData,
-    plotSizeValue,
-    plotSizeUnit,
-    width,
-    length,
-    dimensionUnit,
-    defaultUserName
-  ])
+  }, [plot, formData, plotSizeValue, plotSizeUnit, unitLocation, width, length, dimensionUnit, defaultUserName])
 
   useEffect(() => {
     const fetchOrganizationUsers = async () => {
@@ -193,11 +194,10 @@ export default function PlotDetailsModal({
     void fetchOrganizationUsers()
   }, [profile])
 
-  // When plot size unit changes to "gaj", lock dimension unit to "ft"
+  // Keep dimension unit aligned with selected plot size unit
   useEffect(() => {
-    if (plotSizeUnit === 'gaj') {
-      setDimensionUnit('ft')
-    }
+    const mappedUnit = AREA_TO_DIMENSION_UNIT[plotSizeUnit] ?? 'ft'
+    setDimensionUnit(mappedUnit)
   }, [plotSizeUnit])
 
   useEffect(() => {
@@ -236,6 +236,7 @@ export default function PlotDetailsModal({
         setPlotSizeValue('')
         setPlotSizeUnit('sq ft')
       }
+      setUnitLocation(plot.unit_location || '')
       setWidth(plot.width ? String(plot.width) : '')
       setLength(plot.length ? String(plot.length) : '')
     } else {
@@ -251,6 +252,7 @@ export default function PlotDetailsModal({
       })
       setPlotSizeValue('')
       setPlotSizeUnit('sq ft')
+      setUnitLocation('')
       setWidth('')
       setLength('')
       setDimensionUnit('ft')
@@ -295,6 +297,7 @@ export default function PlotDetailsModal({
     const newErrors: Partial<Record<string, string>> = {}
 
     const unitNumber = formData.plot_number.trim()
+    const unitLocationValue = unitLocation.trim()
 
     if (!unitNumber) {
       newErrors.plot_number = 'Unit number is required'
@@ -307,6 +310,12 @@ export default function PlotDetailsModal({
       if (/[\s-]{2,}/.test(unitNumber)) {
         newErrors.plot_number = 'Unit number cannot contain repeated separators'
       }
+    }
+
+    if (!unitLocationValue) {
+      newErrors.unit_location = 'Unit location is required'
+    } else if (!/[A-Za-z]/.test(unitLocationValue)) {
+      newErrors.unit_location = 'Unit location must include at least one alphabet'
     }
 
     if (formData.status === 'sold') {
@@ -509,6 +518,7 @@ export default function PlotDetailsModal({
         : undefined
       const widthValue = width.trim() ? Number(width) : undefined
       const lengthValue = length.trim() ? Number(length) : undefined
+      const unitLocationValue = unitLocation.trim()
       // If plot size is in gaj, dimension unit must be ft (if dimensions are provided)
       const dimensionUnitValue = (widthValue && lengthValue) 
         ? (plotSizeUnit === 'gaj' ? 'ft' : dimensionUnit)
@@ -528,6 +538,7 @@ export default function PlotDetailsModal({
         // Update existing plot
         const updateData: UpdatePlotData = {
           plot_number: formData.plot_number.trim(),
+          unit_location: unitLocationValue,
           status: formData.status,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
@@ -554,6 +565,7 @@ export default function PlotDetailsModal({
           grid_row: gridRow,
           grid_col: gridCol,
           status: formData.status,
+          unit_location: unitLocationValue,
           block_id: blockId || undefined,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
@@ -705,6 +717,36 @@ export default function PlotDetailsModal({
               {errors.plot_number && (
                 <p className="text-error text-xs mt-1">{errors.plot_number}</p>
               )}
+            </div>
+
+            {/* Unit Location */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Unit Location <span className="text-error">*</span>
+              </label>
+              <input
+                type="text"
+                value={unitLocation}
+                onChange={(e) => {
+                  setUnitLocation(e.target.value)
+                  if (errors.unit_location) {
+                    setErrors(prev => ({ ...prev, unit_location: undefined }))
+                  }
+                }}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                  errors.unit_location ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-success'
+                }`}
+                placeholder="e.g., Near 30ft road, Shani Mandir"
+                required
+                disabled={submitting || isReadOnly}
+                readOnly={isReadOnly}
+              />
+              {errors.unit_location && (
+                <p className="text-error text-xs mt-1">{errors.unit_location}</p>
+              )}
+              <p className="text-xs text-neutral-500 mt-1">
+                Mention landmarks or access notes to help agents locate the unit quickly.
+              </p>
             </div>
 
             {/* Unit Status */}

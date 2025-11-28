@@ -786,6 +786,8 @@ export class ProjectService {
         throw new Error(`Plot number "${data.plot_number}" already exists in this project`)
       }
 
+      const sanitizedLocation = data.unit_location?.trim() || null
+
       const { data: plotData, error } = await supabase
         .from('plots')
         .insert({
@@ -795,6 +797,7 @@ export class ProjectService {
           grid_row: data.grid_row,
           grid_col: data.grid_col,
           status: data.status,
+          unit_location: sanitizedLocation,
           sold_to: data.sold_to || null,
           sold_by: data.sold_by || null,
           hold_by: data.hold_by || null,
@@ -914,9 +917,14 @@ export class ProjectService {
         }
       }
 
+      const updatePayload: UpdatePlotData = { ...data }
+      if (updatePayload.unit_location !== undefined) {
+        updatePayload.unit_location = updatePayload.unit_location.trim()
+      }
+
       const { data: plotData, error } = await supabase
         .from('plots')
-        .update(data)
+        .update(updatePayload)
         .eq('id', plotId)
         .select()
         .single()
@@ -1017,7 +1025,14 @@ export class ProjectService {
         }
 
         // Track other details
-        const hasOtherChanges = data.plot_number || data.plot_size || data.width || data.length || data.sold_to || data.sold_by
+        const hasOtherChanges =
+          data.plot_number ||
+          data.plot_size ||
+          data.width ||
+          data.length ||
+          data.sold_to ||
+          data.sold_by ||
+          data.unit_location
         if (hasOtherChanges && !hasStatusChange && !hasHoldReassignment && !hasPriceChange) {
           changes.push({
             type: 'other',
