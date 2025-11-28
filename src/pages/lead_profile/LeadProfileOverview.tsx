@@ -12,6 +12,8 @@ import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
 
+const sanitizeAlphaInput = (value: string) => value.replace(/[^A-Za-z\s]/g, '')
+
 /**
  * Overview tab content for the lead profile page.
  * Handles personal/contact cards, company/site visit sections, and the sidebar panels.
@@ -79,7 +81,7 @@ export default function LeadProfileOverview({
                                         type="text"
                                         value={formData.first_name || ''}
                                         onChange={(e) => {
-                                            const firstName = e.target.value
+                                            const firstName = sanitizeAlphaInput(e.target.value)
                                             setFormData(prev => ({
                                                 ...prev,
                                                 first_name: firstName,
@@ -95,7 +97,7 @@ export default function LeadProfileOverview({
                                         type="text"
                                         value={formData.last_name || ''}
                                         onChange={(e) => {
-                                            const lastName = e.target.value
+                                            const lastName = sanitizeAlphaInput(e.target.value)
                                             setFormData(prev => ({
                                                 ...prev,
                                                 last_name: lastName,
@@ -705,7 +707,7 @@ export default function LeadProfileOverview({
                                     <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-calendar text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Lead Date</h3>
+                                            <h3 className="text-sm font-medium text-neutral-600">Lead Date and Time</h3>
                                         </div>
                                         <div className="space-y-1">
                                             <p className="text-lg font-semibold text-neutral-900">

@@ -25,6 +25,23 @@ interface DealClosedLostModalProps {
   leadId: string
 }
 
+const normalizeLeadPlotIds = (lead?: {
+  plot_ids?: string[] | null
+  primary_plot_id?: string | null
+  plot_id?: string | null
+}): string[] => {
+  if (lead?.plot_ids && lead.plot_ids.length > 0) {
+    return lead.plot_ids.filter(Boolean) as string[]
+  }
+  if (lead?.primary_plot_id) {
+    return [lead.primary_plot_id]
+  }
+  if (lead?.plot_id) {
+    return [lead.plot_id]
+  }
+  return []
+}
+
 const LOSS_REASONS = [
   'Competitor won',
   'Budget constraints',
@@ -106,55 +123,72 @@ export default function DealClosedLostModal({
       // Get current deal data to track old stage
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('deal_stage, plot_id')
+        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
         .eq('id', leadId)
         .single()
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
-      const plotId = currentLead?.plot_id
+      const linkedPlotIds = normalizeLeadPlotIds(currentLead || undefined)
 
       // Determine the final reason text
       const finalReason = lossReason === 'Other' ? customReason.trim() : lossReason
 
       // Update deal stage to Closed Lost and save loss reason to database
+      const leadUpdatePayload: {
+        deal_stage: string
+        deal_value: number
+        deal_end_date: string
+        deal_loss_reason: string
+        plot_id: string | null
+        primary_plot_id: string | null
+        plot_ids: string[]
+      } = {
+        deal_stage: 'Closed Lost',
+        deal_value: Number(budget),
+        deal_end_date: new Date().toISOString().split('T')[0],
+        deal_loss_reason: finalReason,
+        plot_id: null,
+        primary_plot_id: null,
+        plot_ids: []
+      }
+
       const { error } = await supabase
         .from('leads')
-        .update({
-          deal_stage: 'Closed Lost',
-          deal_value: Number(budget),
-          deal_end_date: new Date().toISOString().split('T')[0],
-          deal_loss_reason: finalReason,
-          plot_id: hasInventoryFeature ? null : undefined
-        })
+        .update(leadUpdatePayload)
         .eq('id', leadId)
 
       if (error) throw error
 
-      let releasedUnitNumber: string | null = null
-      if (hasInventoryFeature && plotId) {
-        const { data: plotRecord } = await supabase
-          .from('plots')
-          .select('plot_number')
-          .eq('id', plotId)
-          .single()
+      const releasedUnitNumbers: string[] = []
+      if (hasInventoryFeature && linkedPlotIds.length > 0) {
+        for (const plotId of linkedPlotIds) {
+          const { data: plotRecord } = await supabase
+            .from('plots')
+            .select('plot_number')
+            .eq('id', plotId)
+            .single()
 
-        const { error: plotResetError } = await supabase
-          .from('plots')
-          .update({
-            status: 'available',
-            sold_to: null,
-            sold_by: null,
-            hold_by: null,
-            price: null,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', plotId)
+          const { error: plotResetError } = await supabase
+            .from('plots')
+            .update({
+              status: 'available',
+              sold_to: null,
+              sold_by: null,
+              hold_by: null,
+              hold_valid_till: null,
+              price: null,
+              updated_at: new Date().toISOString()
+            })
+            .eq('id', plotId)
 
-        if (plotResetError) {
-          throw plotResetError
+          if (plotResetError) {
+            throw plotResetError
+          }
+
+          if (plotRecord?.plot_number) {
+            releasedUnitNumbers.push(plotRecord.plot_number)
+          }
         }
-
-        releasedUnitNumber = plotRecord?.plot_number || null
       }
 
       // Get current user info for timeline event
@@ -183,7 +217,7 @@ export default function DealClosedLostModal({
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Closed Lost',
-          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}${releasedUnitNumber ? `. Unit ${releasedUnitNumber} released back to availability.` : ''}`,
+          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}${releasedUnitNumbers.length > 0 ? `. Units ${releasedUnitNumbers.join(', ')} released back to availability.` : ''}`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Closed Lost',
@@ -192,7 +226,7 @@ export default function DealClosedLostModal({
             budget: Number(budget),
             loss_reason: finalReason,
             deal_end_date: new Date().toISOString().split('T')[0],
-            released_unit: releasedUnitNumber || undefined
+            released_units: releasedUnitNumbers.length > 0 ? releasedUnitNumbers : undefined
           },
           priority: 'normal',
           is_private: false
@@ -208,8 +242,8 @@ export default function DealClosedLostModal({
           try {
             let noteContent = `Deal closed as lost. Budget: ₹${Number(budget).toLocaleString('en-IN')}.`
             noteContent += `\n\nReason for loss: ${finalReason}`
-            if (releasedUnitNumber) {
-              noteContent += `\nUnit ${releasedUnitNumber} has been released and marked as available.`
+            if (releasedUnitNumbers.length > 0) {
+              noteContent += `\nUnits ${releasedUnitNumbers.join(', ')} have been released and marked as available.`
             }
             await timelineService.addTimelineNote({
               event_id: eventId,

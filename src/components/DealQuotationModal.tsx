@@ -6,7 +6,6 @@ import { ProjectService } from '../services/projectService'
 import { QuotationExpiryService } from '../services/quotationExpiryService'
 import { useProfile } from '../hooks/useProfile'
 import { NumberInput } from './NumberInput'
-import { UnitSelectionList } from './UnitSelectionList'
 import { useFeatures } from './layout/FeatureProvider'
 import type { Project, ProjectWithPlots, Plot } from '../types/project'
 import type { Json } from '../../supabase/types/database.types'
@@ -18,6 +17,23 @@ interface DealQuotationModalProps {
   leadId: string
   currentProjectName?: string | null
   currentPlotId?: string | null
+}
+
+const normalizeLeadPlotIds = (lead?: {
+  plot_ids?: string[] | null
+  primary_plot_id?: string | null
+  plot_id?: string | null
+}): string[] => {
+  if (lead?.plot_ids && lead.plot_ids.length > 0) {
+    return lead.plot_ids.filter(Boolean) as string[]
+  }
+  if (lead?.primary_plot_id) {
+    return [lead.primary_plot_id]
+  }
+  if (lead?.plot_id) {
+    return [lead.plot_id]
+  }
+  return []
 }
 
 export default function DealQuotationModal({
@@ -182,16 +198,18 @@ export default function DealQuotationModal({
       // Get current deal stage to check if we're coming from negotiation
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('deal_stage, plot_id')
+        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
         .eq('id', leadId)
         .single()
 
       // Only load existing unit if coming from negotiation stage
-      if (currentLead?.deal_stage === 'Negotiation' && currentLead?.plot_id) {
+      const normalizedPlotIds = normalizeLeadPlotIds(currentLead || undefined)
+
+      if (currentLead?.deal_stage === 'Negotiation' && normalizedPlotIds.length > 0) {
         const { data: unitData } = await supabase
           .from('plots')
           .select('id, plot_number, status, hold_by, project_id, block_id')
-          .eq('id', currentLead.plot_id)
+          .eq('id', normalizedPlotIds[0])
           .single()
 
         if (unitData) {
@@ -392,7 +410,7 @@ export default function DealQuotationModal({
       // Get current deal data
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('deal_stage, project_interested, deal_value')
+        .select('deal_stage, project_interested, deal_value, plot_id, primary_plot_id, plot_ids')
         .eq('id', leadId)
         .single()
 
@@ -681,6 +699,8 @@ export default function DealQuotationModal({
         project_interested: string
         deal_value: number
         plot_id?: string | null
+        primary_plot_id?: string | null
+        plot_ids?: string[]
       } = {
         deal_stage: 'Quotation',
         project_interested: selectedProject.name,
@@ -689,6 +709,12 @@ export default function DealQuotationModal({
 
       if (hasInventoryFeature) {
         updatePayload.plot_id = primaryUnitId || null
+        updatePayload.primary_plot_id = primaryUnitId || null
+        updatePayload.plot_ids = selectedUnitIdsArray
+      } else {
+        updatePayload.plot_id = null
+        updatePayload.primary_plot_id = null
+        updatePayload.plot_ids = []
       }
 
       const { error } = await supabase

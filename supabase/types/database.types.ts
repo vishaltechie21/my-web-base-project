@@ -1284,6 +1284,13 @@ export type Database = {
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "leads_primary_plot_id_fkey"
+            columns: ["primary_plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
         ]
       }
       meta_forms: {

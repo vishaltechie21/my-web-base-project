@@ -404,7 +404,7 @@ export default function LeadProfileHeader({
                         </button>
                     )}
 
-                    {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') && !isDealClosed && (
+                    {!assignedUser && profile?.role !== 'administrator' && (profile?.role === 'organization' || profile?.role === 'manager') && !isDealClosed && (
                         <button
                             data-top-action-button="assign"
                             onClick={handleAssignClick}
