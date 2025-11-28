@@ -78,12 +78,13 @@ export default function Login() {
           {/* Logo and Header */}
           <div className="mb-10">
             <div className="flex items-center mb-10">
-              <img src="/logo.webp" alt="Anquest CRM" className="w-16 h-16 object-contain mr-2" />
-              <span className="text-2xl font-bold text-neutral-900 leading-none"> Anquest CRM</span>
+              <img src="/logo.png" alt="MaxPine CRM" className="w-16 h-16 object-contain mr-2" />
+              <span className="text-2xl font-bold text-neutral-900 leading-none"> MaxPine CRM</span>
             </div>
             
-            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to Anquest CRM</h1>
-            <p className="text-neutral-600 text-lg">to access Anquest CRM</p>
+            
+            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to MaxPine CRM</h1>
+            <p className="text-neutral-600 text-lg">to access MaxPine CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
               <div className="w-12 h-1 bg-primary rounded-full"></div>
@@ -310,7 +311,7 @@ export default function Login() {
                     <div className="w-3 h-3 bg-warning rounded-full"></div>
                     <div className="w-3 h-3 bg-success rounded-full"></div>
                   </div>
-                  <div className="text-xs text-neutral-400 font-medium">Anquest CRM </div>
+                  <div className="text-xs text-neutral-400 font-medium">MaxPine CRM </div>
                 </div>
                 
                 {/* Mock Dashboard Content */}
@@ -376,21 +377,8 @@ export default function Login() {
 
         {/* Enhanced Copyright */}
         <div className="absolute bottom-8 left-8 right-8 text-center">
-          <div className="flex flex-wrap justify-center items-center gap-4 text-sm mb-3">
-            <Link to="/privacy" className="text-neutral-400 hover:text-white transition-colors">
-              Privacy Policy
-            </Link>
-            <span className="text-neutral-300">•</span>
-            <Link to="/terms" className="text-neutral-400 hover:text-white transition-colors">
-              Terms of Service
-            </Link>
-            <span className="text-neutral-300">•</span>
-            <Link to="/support" className="text-neutral-400 hover:text-white transition-colors">
-              Support
-            </Link>
-          </div>
-          <p className="text-sm text-neutral-500">
-            © 2025, Anquest Pvt. Ltd. All Rights Reserved.
+          <p className="text-sm text-neutral-500 mb-2">
+            © 2025, MaxPine Media Pvt. Ltd. All Rights Reserved.
           </p>
         </div>
       </div>

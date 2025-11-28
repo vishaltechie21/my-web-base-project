@@ -10,6 +10,9 @@ import {
 } from './leadProfileWhatsappUtils'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
+import { formatDate } from '../../utils/dateFormat'
+
+const sanitizeAlphaInput = (value: string) => value.replace(/[^A-Za-z\s]/g, '')
 
 /**
  * Overview tab content for the lead profile page.
@@ -78,7 +81,7 @@ export default function LeadProfileOverview({
                                         type="text"
                                         value={formData.first_name || ''}
                                         onChange={(e) => {
-                                            const firstName = e.target.value
+                                            const firstName = sanitizeAlphaInput(e.target.value)
                                             setFormData(prev => ({
                                                 ...prev,
                                                 first_name: firstName,
@@ -94,7 +97,7 @@ export default function LeadProfileOverview({
                                         type="text"
                                         value={formData.last_name || ''}
                                         onChange={(e) => {
-                                            const lastName = e.target.value
+                                            const lastName = sanitizeAlphaInput(e.target.value)
                                             setFormData(prev => ({
                                                 ...prev,
                                                 last_name: lastName,
@@ -444,11 +447,7 @@ export default function LeadProfileOverview({
                                 <div className="group relative">
                                     <h3 className="text-sm font-medium text-neutral-600 mb-1">Visit Date</h3>
                                     <p className="text-base text-neutral-900">
-                                        {new Date(lead.date).toLocaleDateString('en-US', {
-                                            year: 'numeric',
-                                            month: 'long',
-                                            day: 'numeric'
-                                        })}
+                                        {formatDate(lead.date)}
                                     </p>
                                 </div>
                             )}
@@ -545,11 +544,7 @@ export default function LeadProfileOverview({
                                         <h3 className="text-sm font-medium text-neutral-600">Start Date</h3>
                                     </div>
                                     <p className="text-lg font-semibold text-neutral-900">
-                                        {new Date(lead.deal_start_date).toLocaleDateString('en-US', {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            year: 'numeric'
-                                        })}
+                                        {formatDate(lead.deal_start_date)}
                                     </p>
                                 </div>
                             )}
@@ -560,11 +555,7 @@ export default function LeadProfileOverview({
                                         <h3 className="text-sm font-medium text-neutral-600">End Date</h3>
                                     </div>
                                     <p className="text-lg font-semibold text-neutral-900">
-                                        {new Date(lead.deal_end_date).toLocaleDateString('en-US', {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            year: 'numeric'
-                                        })}
+                                        {formatDate(lead.deal_end_date)}
                                     </p>
                                 </div>
                             )}
@@ -716,15 +707,11 @@ export default function LeadProfileOverview({
                                     <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
                                         <div className="flex items-center mb-2">
                                             <i className="fas fa-calendar text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Lead Date</h3>
+                                            <h3 className="text-sm font-medium text-neutral-600">Lead Date and Time</h3>
                                         </div>
                                         <div className="space-y-1">
                                             <p className="text-lg font-semibold text-neutral-900">
-                                                {new Date(lead.created_at).toLocaleDateString('en-US', {
-                                                    month: 'short',
-                                                    day: 'numeric',
-                                                    year: 'numeric'
-                                                })}
+                                                {formatDate(lead.created_at)}
                                             </p>
                                             <p className="text-sm text-neutral-600">
                                                 {new Date(lead.created_at).toLocaleTimeString('en-US', {
@@ -785,11 +772,7 @@ export default function LeadProfileOverview({
                                             <i className="fas fa-calendar text-primary ml-auto"></i>
                                         </div>
                                         <p className="text-lg font-semibold text-neutral-900">
-                                            {lead.date ? new Date(lead.date).toLocaleDateString('en-US', {
-                                                year: 'numeric',
-                                                month: 'long',
-                                                day: 'numeric'
-                                            }) : '-'}
+                                            {lead.date ? formatDate(lead.date) : '-'}
                                         </p>
                                         <button
                                             onClick={() => handleStartIndividualEdit('date')}
@@ -981,27 +964,38 @@ export default function LeadProfileOverview({
     )
 }
 
-const timeOptions = [
-    '09:00 AM',
-    '09:30 AM',
-    '10:00 AM',
-    '10:30 AM',
-    '11:00 AM',
-    '11:30 AM',
-    '12:00 PM',
-    '12:30 PM',
-    '01:00 PM',
-    '01:30 PM',
-    '02:00 PM',
-    '02:30 PM',
-    '03:00 PM',
-    '03:30 PM',
-    '04:00 PM',
-    '04:30 PM',
-    '05:00 PM',
-    '05:30 PM',
-    '06:00 PM'
-]
+// Generate all 24-hour time slots (30-minute intervals)
+const generateTimeSlots = (): string[] => {
+  const slots: string[] = []
+  
+  // Generate times from 12:00 AM to 11:30 PM
+  for (let hour = 0; hour < 24; hour++) {
+    for (let minute = 0; minute < 60; minute += 30) {
+      let displayHour = hour
+      let meridiem = 'AM'
+      
+      if (hour === 0) {
+        displayHour = 12
+        meridiem = 'AM'
+      } else if (hour === 12) {
+        displayHour = 12
+        meridiem = 'PM'
+      } else if (hour > 12) {
+        displayHour = hour - 12
+        meridiem = 'PM'
+      } else {
+        meridiem = 'AM'
+      }
+      
+      const timeString = `${displayHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} ${meridiem}`
+      slots.push(timeString)
+    }
+  }
+  
+  return slots
+}
+
+const timeOptions = generateTimeSlots()
 
 type LeadProfileOverviewProps = {
     lead: LeadRow

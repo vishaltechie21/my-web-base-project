@@ -2,6 +2,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { Database } from '../../supabase/types/database.types'
 import { formatDistanceToNow, parseISO } from 'date-fns'
+import { formatDate } from '../utils/dateFormat'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -993,9 +994,8 @@ export class DashboardService {
       // Generate months in the range
       const current = new Date(startDate)
       while (current <= endDate) {
-        const monthName = current.toLocaleDateString('en-US', { month: 'short' })
-        const yearMonth = `${monthName} ${current.getFullYear()}`
-        months.push({ month: yearMonth, date: new Date(current) })
+        const monthLabel = formatDate(current)
+        months.push({ month: monthLabel, date: new Date(current) })
         current.setMonth(current.getMonth() + 1)
       }
 
@@ -1085,7 +1085,7 @@ export class DashboardService {
       // Generate all months in the range
       while (currentDate <= endDate) {
         const monthKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`
-        const monthName = currentDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+        const monthName = formatDate(currentDate)
 
         months.push({
           monthKey,

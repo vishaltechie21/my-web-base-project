@@ -24,6 +24,9 @@ import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
 import userRoutes from './src/routes/users.js';
+import payrollRoutes from './src/routes/payroll.js';
+import biometricRoutes from './src/routes/biometric.js';
+import hrRoutes from './src/routes/hr.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -110,7 +113,10 @@ app.use('/api/meta-forms', metaFormsRoutes);
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/hr', hrRoutes);
 app.use('/', tataTeleRoutes);
+app.use('/', payrollRoutes);
+app.use('/', biometricRoutes);
 
 // Meta Configuration Routes
 app.post('/api/meta/set-organization', async (req, res) => {

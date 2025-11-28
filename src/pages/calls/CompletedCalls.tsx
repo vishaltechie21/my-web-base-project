@@ -8,6 +8,7 @@ import { useDebounce } from '../../hooks/useDebounce';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
+import { formatDate } from '../../utils/dateFormat';
 
 interface CallLog {
   id: string;
@@ -324,7 +325,7 @@ export default function CompletedCalls() {
         'End Time': call.call_end_time ? new Date(call.call_end_time).toLocaleString() : '',
         'Outcome': call.call_outcome || '',
         'Agent': call.tata_agent_name || '',
-        'Created': new Date(call.created_at).toLocaleDateString()
+        'Created': formatDate(call.created_at)
       }));
 
       if (format === 'csv') {
@@ -676,7 +677,7 @@ export default function CompletedCalls() {
                                 {call.call_start_time ? formatCallTime(call.call_start_time).time : 'N/A'}
                               </div>
                               <div className="text-sm text-neutral-500">
-                                {call.call_start_time ? new Date(call.call_start_time).toLocaleDateString() : ''}
+                                {call.call_start_time ? formatDate(call.call_start_time) : ''}
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">

@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
+import { formatDate } from '../../utils/dateFormat'
 
 export default function Projects() {
   const navigate = useNavigate()
@@ -216,9 +217,11 @@ export default function Projects() {
             >
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-neutral-900 mb-2">{project.name}</h3>
+                  <h3 className="text-lg font-semibold text-neutral-900 mb-2 line-clamp-1 break-words">{project.name}</h3>
                   {project.description && (
-                    <p className="text-sm text-neutral-600 mb-3 line-clamp-2">{project.description}</p>
+                    <p className="text-sm text-neutral-600 mb-3 line-clamp-2 break-words">
+                      {project.description}
+                    </p>
                   )}
                 </div>
                 <div className="ml-4">
@@ -231,7 +234,9 @@ export default function Projects() {
               <div className="space-y-2">
                 <div className="flex items-center text-sm text-neutral-600">
                   <i className="fas fa-map-marker-alt text-neutral-400 mr-2 w-4"></i>
-                  <span className="line-clamp-1">{project.address}</span>
+                  <span className="line-clamp-1 break-words" title={project.address}>
+                    {project.address}
+                  </span>
                 </div>
                 <div className="flex items-center text-sm text-neutral-600">
                   <i className="fas fa-th text-neutral-400 mr-2 w-4"></i>
@@ -241,7 +246,7 @@ export default function Projects() {
 
               <div className="mt-4 pt-4 border-t border-neutral-200">
                 <div className="flex items-center justify-between text-xs text-neutral-500">
-                  <span>Created {new Date(project.created_at).toLocaleDateString()}</span>
+                  <span>Created {formatDate(project.created_at)}</span>
                   <div className="flex items-center gap-3">
                     {profile?.role === 'organization' && (
                       <button
@@ -264,4 +269,3 @@ export default function Projects() {
     </div>
   )
 }
-

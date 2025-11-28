@@ -1,4 +1,4 @@
-# 🚀 RushClick CRM - Lead Management System
+# 🚀 MaxPine CRM - Lead Management System
 
 A comprehensive Customer Relationship Management (CRM) system for lead management with hierarchical user roles and dynamic permissions, built with React.js, TypeScript, Vite, and Supabase.
 
@@ -19,7 +19,7 @@ A comprehensive Customer Relationship Management (CRM) system for lead managemen
 
 ## 🎯 System Overview
 
-RushClick CRM is designed to manage leads through a multi-level hierarchical system where:
+MaxPine CRM is designed to manage leads through a multi-level hierarchical system where:
 - **Administrator** (You - CRM Owner) has full system control
 - **Organization** (Company Owners) manage their organizations
 - **Manager** (Department/Team Managers) handle specific teams
@@ -144,7 +144,7 @@ Administrator (CRM Owner)
 ### 1. Clone Repository
 ```bash
 git clone <repository-url>
-cd RushClick_CRM
+cd MaxPine_CRM
 ```
 
 ### 2. Install Dependencies
@@ -168,7 +168,7 @@ VITE_APP_URL=http://localhost:5173
 
 ## 🌍 Environment Configuration
 
-RushClick CRM supports separate environments for development and production. This ensures proper data isolation and security.
+MaxPine CRM supports separate environments for development and production. This ensures proper data isolation and security.
 
 ### Quick Start
 
@@ -233,11 +233,11 @@ VITE_FIREBASE_APP_ID=your_firebase_app_id
 
 1. **Create Development Project:**
    - Go to [Supabase Dashboard](https://supabase.com/dashboard)
-   - Create new project: `rushclick-crm-dev`
+   - Create new project: `maxpine-crm-dev`
    - Get credentials from Settings > API
 
 2. **Create Production Project:**
-   - Create new project: `rushclick-crm-prod`
+   - Create new project: `maxpine-crm-prod`
    - Use different region if needed
    - Get credentials from Settings > API
 
@@ -324,7 +324,7 @@ Ensure Supabase environment variables are available (either in your shell or a `
 Then run:
 
 ```bash
-npm run create:admin -- --email="test.admin@rushclick.test" --password="TestAdmin#2025" --name="Administrator"
+npm run create:admin -- --email="test.admin@maxpine.test" --password="TestAdmin#2025" --name="Administrator"
 ```
 
 Notes:
@@ -428,7 +428,7 @@ npm run build
 
 ### AWS EC2 Deployment with Custom Domain
 
-This guide covers deploying RushClick CRM to AWS EC2 with your own domain and SSL certificate.
+This guide covers deploying MaxPine CRM to AWS EC2 with your own domain and SSL certificate.
 
 #### Prerequisites
 - AWS EC2 instance (Ubuntu/Amazon Linux)
@@ -570,8 +570,8 @@ NODE_ENV=production
 **On your EC2 instance:**
 ```bash
 # Clone repository
-git clone https://github.com/yourusername/RushClick_CRM.git
-cd RushClick_CRM
+git clone https://github.com/yourusername/MaxPine_CRM.git
+cd MaxPine_CRM
 
 # Create environment file
 cp .env.example .env

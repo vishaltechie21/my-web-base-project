@@ -1,5 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase'
 import { timelineService } from './timelineService'
+import { formatDate } from '../utils/dateFormat'
 
 interface QuotationExpiryMetadata {
   expiry_date: string
@@ -252,11 +253,8 @@ export class QuotationExpiryService {
         }
       }
 
-      let description = `Quotation expired on ${new Date(expiryDate).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric'
-      })}.`
+      const formattedExpiryDate = formatDate(expiryDate)
+      let description = `Quotation expired on ${formattedExpiryDate}.`
       
       if (releasedUnits.length > 0) {
         description += ` Units released from hold: ${releasedUnits.join(', ')}.`
@@ -355,4 +353,3 @@ export class QuotationExpiryService {
     }
   }
 }
-

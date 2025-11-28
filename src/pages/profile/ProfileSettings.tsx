@@ -19,15 +19,13 @@ export default function ProfileSettings() {
   const [initialProfileData, setInitialProfileData] = useState<{
     name: string
     email: string
-    status: 'active' | 'inactive' | 'suspended'
     profileImage: string | null
   } | null>(null)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   // Profile form state
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
-    status: 'active' as 'active' | 'inactive' | 'suspended'
+    email: ''
   })
   
   // Security form state
@@ -62,7 +60,6 @@ export default function ProfileSettings() {
     const nextInitial = {
       name: profile.name,
       email: profile.email,
-      status: profile.status,
       profileImage: profile.profile_image ?? null
     }
 
@@ -70,7 +67,6 @@ export default function ProfileSettings() {
       const isSame =
         prev?.name === nextInitial.name &&
         prev?.email === nextInitial.email &&
-        prev?.status === nextInitial.status &&
         prev?.profileImage === nextInitial.profileImage
 
       if (isSame) {
@@ -79,8 +75,7 @@ export default function ProfileSettings() {
 
       setFormData({
         name: nextInitial.name,
-        email: nextInitial.email,
-        status: nextInitial.status
+        email: nextInitial.email
       })
       setProfileImage(nextInitial.profileImage)
       return nextInitial
@@ -101,6 +96,14 @@ export default function ProfileSettings() {
     if (!file) {
       setProfileImage(null)
       window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: null } }))
+      return
+    }
+
+    // Validate file type - only JPG and PNG allowed
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png']
+    const fileType = file.type.toLowerCase()
+    if (!allowedTypes.includes(fileType)) {
+      setProfileImageError('Only JPG and PNG formats are allowed.')
       return
     }
 
@@ -143,7 +146,6 @@ export default function ProfileSettings() {
     const isDirty =
       formData.name !== initialProfileData.name ||
       formData.email !== initialProfileData.email ||
-      formData.status !== initialProfileData.status ||
       profileImage !== initialProfileData.profileImage
 
     setHasUnsavedChanges((prev) => (prev === isDirty ? prev : isDirty))
@@ -221,8 +223,7 @@ export default function ProfileSettings() {
 
     setFormData({
       name: initialProfileData.name,
-      email: initialProfileData.email,
-      status: initialProfileData.status
+      email: initialProfileData.email
     })
     setProfileImage(initialProfileData.profileImage)
     setProfileImageError(null)
@@ -246,7 +247,6 @@ export default function ProfileSettings() {
         .update({
           name: formData.name,
           email: formData.email,
-          status: formData.status,
           profile_image: profileImage,
           updated_at: new Date().toISOString()
         })
@@ -272,7 +272,6 @@ export default function ProfileSettings() {
       setInitialProfileData({
         name: formData.name,
         email: formData.email,
-        status: formData.status,
         profileImage
       })
       setHasUnsavedChanges(false)
@@ -659,13 +658,6 @@ export default function ProfileSettings() {
                 <div>
                   <h3 className="text-lg font-semibold text-neutral-900">{profile.name}</h3>
                   <p className="text-sm text-neutral-500 capitalize">{profile.role}</p>
-                  <div className={`inline-flex px-2 py-1 rounded-full text-xs font-medium mt-1 ${
-                    profile.status === 'active' ? 'bg-success-light text-success' :
-                    profile.status === 'inactive' ? 'bg-warning-light text-warning' :
-                    'bg-error-light text-error'
-                  }`}>
-                    {profile.status.charAt(0).toUpperCase() + profile.status.slice(1)}
-                  </div>
                   {profile.role === 'administrator' && (
                     <div className="inline-flex px-2 py-1 rounded-full text-xs font-medium mt-1 bg-primary text-white">
                       <i className="fas fa-crown mr-1"></i>
@@ -759,7 +751,7 @@ export default function ProfileSettings() {
                               Upload Photo
                               <input
                                 type="file"
-                                accept="image/*"
+                                accept="image/jpeg,image/jpg,image/png"
                                 className="hidden"
                                 onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                               />
@@ -809,29 +801,10 @@ export default function ProfileSettings() {
                         </p>
                       </div>
 
-                      <div>
-                        <label htmlFor="status" className="block text-sm font-medium text-neutral-700 mb-2">
-                          Account Status
-                        </label>
-                        <select
-                          id="status"
-                          value={formData.status}
-                          onChange={(e) => setFormData({ ...formData, status: e.target.value as 'active' | 'inactive' | 'suspended' })}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-neutral-50 text-neutral-500"
-                          disabled
-                        >
-                          <option value="active">Active</option>
-                          <option value="inactive">Inactive</option>
-                          <option value="suspended">Suspended</option>
-                        </select>
-                      </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-4 pt-6 border-t border-neutral-200 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="text-sm text-neutral-500">
-                      Member since {new Date(profile.created_at).toLocaleDateString()}
-                    </div>
+                  <div className="flex flex-col gap-4 pt-6 border-t border-neutral-200 sm:flex-row sm:items-center sm:justify-end">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                       <button
                         type="submit"

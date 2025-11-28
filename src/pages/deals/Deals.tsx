@@ -4,10 +4,12 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
-import { QuotationExpiryService } from '../../services/quotationExpiryService'
+import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
+import Tooltip from '../../components/Tooltip'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import { formatDate } from '../../utils/dateFormat'
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -29,6 +31,21 @@ type TimelineEventRow = Database['public']['Tables']['timeline_events']['Row']
 
 type TimelineEventWithLead = TimelineEventRow & {
   lead: DealRow | null;
+}
+
+const MAX_REASON_PREVIEW_LENGTH = 140
+
+const truncateReasonText = (text: string, maxLength = MAX_REASON_PREVIEW_LENGTH): string => {
+  if (!text) {
+    return ''
+  }
+
+  if (text.length <= maxLength) {
+    return text
+  }
+
+  const safeLength = Math.max(maxLength - 3, 0)
+  return `${text.slice(0, safeLength)}...`
 }
 
 export default function Deals() {
@@ -268,13 +285,13 @@ export default function Deals() {
           // Check for expired quotations in background (async, don't block UI)
           // Check all deals (not filtered by won/lost) for expired quotations
           if (viewType !== 'won' && viewType !== 'lost') {
-            void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount) => {
+            void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
               if (processedCount > 0 && isMounted) {
                 // Refresh deals data to reflect released units
                 // Note: We don't automatically refresh to avoid disrupting user experience
                 console.log(`Processed ${processedCount} expired quotation(s)`)
               }
-            }).catch((error) => {
+            }).catch((error: unknown) => {
               console.error('Error checking expired quotations:', error)
             })
           }
@@ -498,7 +515,7 @@ export default function Deals() {
           'Deal Value': row.deal_value || '',
           'Company': row.company || '',
           'Status': row.status || '',
-          'Created': new Date(row.created_at).toLocaleDateString()
+          'Created': formatDate(row.created_at)
         }
       })
 
@@ -863,8 +880,14 @@ export default function Deals() {
                 )}
               </thead>
               <tbody className="bg-white divide-y divide-neutral-200">
-                        {paginatedRows.map((row) => (
-                          viewType === 'reopen' ? (
+                        {paginatedRows.map((row) => {
+                          if (viewType === 'reopen') {
+                    const trimmedReason = row.reopenRequest?.reason?.trim() ?? ''
+                    const hasReason = trimmedReason.length > 0
+                    const reasonText = hasReason ? trimmedReason : 'No reason provided'
+                    const truncatedReason = truncateReasonText(reasonText)
+
+                    return (
                     <tr
                       key={`${row.id}-reopen`}
                       className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
@@ -902,9 +925,15 @@ export default function Deals() {
                         <div className="text-xs text-neutral-500 capitalize">{row.reopenRequest?.requestedByRole || 'agent'}</div>
                       </td>
                       <td className="px-6 py-4 align-top text-sm text-neutral-900">
-                        <p className="whitespace-pre-wrap max-w-lg" title={row.reopenRequest?.reason || 'No reason provided'}>
-                          {row.reopenRequest?.reason || 'No reason provided'}
-                        </p>
+                        <Tooltip
+                          content={reasonText}
+                          className="block max-w-sm break-words"
+                          maxLength={MAX_REASON_PREVIEW_LENGTH}
+                        >
+                          <p className="text-sm text-neutral-900 leading-relaxed break-words">
+                            {truncatedReason}
+                          </p>
+                        </Tooltip>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
                         {row.reopenRequest?.requestedAt ? new Date(row.reopenRequest.requestedAt).toLocaleString() : '-'}
@@ -913,7 +942,10 @@ export default function Deals() {
                         {row.assigned_user?.name || 'Unassigned'}
                       </td>
                     </tr>
-                  ) : (
+                    )
+                  }
+
+                  return (
                     <tr
                       key={row.id}
                       className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
@@ -968,11 +1000,11 @@ export default function Deals() {
                         {row.assigned_user?.name || '-'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                        {new Date(row.created_at).toLocaleDateString()}
+                        {formatDate(row.created_at)}
                       </td>
                     </tr>
-                          )
-                        ))}
+                  )
+                        })}
                       </tbody>
                     </table>
                   </div>

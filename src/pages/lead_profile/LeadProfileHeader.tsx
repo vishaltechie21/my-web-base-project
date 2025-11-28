@@ -116,7 +116,9 @@ export default function LeadProfileHeader({
                     requested_stage: (metadata.requested_stage as string) || 'Qualified',
                     requested_by: (metadata.requested_by as string) || 'Unknown',
                     requested_by_id: (metadata.requested_by_id as string) || '',
-                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                    requested_by_role: (metadata.requested_by_role as string) || 'agent',
+                    event_id: reopenRequest.id,
+                    metadata
                 })
             } else {
                 onLatestReopenRequestChange(null)
@@ -154,7 +156,9 @@ export default function LeadProfileHeader({
                     requested_stage: (metadata.requested_stage as string) || 'Qualified',
                     requested_by: (metadata.requested_by as string) || 'Unknown',
                     requested_by_id: (metadata.requested_by_id as string) || '',
-                    requested_by_role: (metadata.requested_by_role as string) || 'agent'
+                    requested_by_role: (metadata.requested_by_role as string) || 'agent',
+                    event_id: pendingRequest.id,
+                    metadata
                 })
             } else {
                 onLatestReopenRequestChange(null)
@@ -400,7 +404,7 @@ export default function LeadProfileHeader({
                         </button>
                     )}
 
-                    {!assignedUser && (profile?.role === 'organization' || profile?.role === 'manager') && !isDealClosed && (
+                    {!assignedUser && profile?.role !== 'administrator' && (profile?.role === 'organization' || profile?.role === 'manager') && !isDealClosed && (
                         <button
                             data-top-action-button="assign"
                             onClick={handleAssignClick}

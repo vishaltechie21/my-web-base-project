@@ -13,6 +13,7 @@ import { sendUserApprovalNotification } from '../../utils/notifications'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import LeadSourceStats from '../../components/LeadSourceStats'
 import { supabase } from '../../../supabase/lib/supabase'
+import { formatDate } from '../../utils/dateFormat'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -922,11 +923,7 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false }: {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                      {new Date(lead.created_at).toLocaleDateString('en-US', { 
-                        month: 'short', 
-                        day: 'numeric', 
-                        year: 'numeric' 
-                      })}
+                      {formatDate(lead.created_at)}
                     </td>
                   </tr>
                 ))
@@ -1029,7 +1026,7 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
                   )}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                  {new Date(lead.created_at).toLocaleDateString()}
+                  {formatDate(lead.created_at)}
                 </td>
               </tr>
             ))}

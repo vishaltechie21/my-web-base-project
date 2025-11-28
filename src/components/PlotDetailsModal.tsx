@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/project'
 import { NumberInput } from './NumberInput'
 import Swal from 'sweetalert2'
+import { supabase } from '../../supabase/lib/supabase'
+import UnitTimelineModal from './UnitTimelineModal'
 
 interface PlotDetailsModalProps {
   isOpen: boolean
@@ -30,19 +32,28 @@ type UnitSizeUnit = (typeof UNIT_SIZE_UNITS)[number]
 const DIMENSION_UNITS = ['ft', 'm', 'yd'] as const
 type DimensionUnit = (typeof DIMENSION_UNITS)[number]
 
-// Unit conversion factors to square feet
-const UNIT_TO_SQFT: Record<string, number> = {
-  'sq ft': 1,
-  'sq yd': 9,
-  'sq m': 10.764,
-  'gaj': 9
+const AREA_TO_DIMENSION_UNIT: Record<UnitSizeUnit, DimensionUnit> = {
+  'sq ft': 'ft',
+  'sq yd': 'yd',
+  'sq m': 'm',
+  gaj: 'ft'
 }
 
-// Linear unit to feet conversion
-const DIMENSION_TO_FT: Record<string, number> = {
-  'ft': 1,
-  'yd': 3,
-  'm': 3.28084
+// Unit conversion factors to square feet
+const AREA_TOLERANCE_SQ_METERS = 1e-6
+
+const AREA_UNIT_TO_SQ_METERS: Record<string, number> = {
+  'sq ft': 0.09290304,
+  'sq yd': 0.83612736,
+  'sq m': 1,
+  'gaj': 0.83612736
+}
+
+// Linear unit to meter conversion
+const DIMENSION_TO_METERS: Record<string, number> = {
+  'ft': 0.3048,
+  'yd': 0.9144,
+  'm': 1
 }
 
 export default function PlotDetailsModal({
@@ -75,18 +86,124 @@ export default function PlotDetailsModal({
   })
   const [plotSizeValue, setPlotSizeValue] = useState('')
   const [plotSizeUnit, setPlotSizeUnit] = useState<UnitSizeUnit>('sq ft')
+  const [unitLocation, setUnitLocation] = useState('')
   const [width, setWidth] = useState('')
   const [length, setLength] = useState('')
   const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>('ft')
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
   const [submitting, setSubmitting] = useState(false)
+  const [userSuggestions, setUserSuggestions] = useState<string[]>([])
 
-  // When plot size unit changes to "gaj", lock dimension unit to "ft"
-  useEffect(() => {
-    if (plotSizeUnit === 'gaj') {
-      setDimensionUnit('ft')
+  const defaultUserName = profile?.name ?? ''
+  const [isHoldByValid, setIsHoldByValid] = useState(true)
+  const [isSoldByValid, setIsSoldByValid] = useState(true)
+  const [showTimelineModal, setShowTimelineModal] = useState(false)
+  const isUserInOrg = useCallback(
+    (input: string) => {
+      if (!input.trim()) return true
+      if (userSuggestions.length === 0) return true
+      const normalized = input.trim().toLowerCase()
+      return userSuggestions.some((name) => name.trim().toLowerCase() === normalized)
+    },
+    [userSuggestions]
+  )
+
+  const hasFormChanges = useMemo(() => {
+    const currentPlotSize = plotSizeValue.trim() ? `${plotSizeValue.trim()} ${plotSizeUnit}` : ''
+    const originalHoldTill = plot?.hold_valid_till
+      ? new Date(plot.hold_valid_till).toISOString().slice(0, 10)
+      : ''
+    const originalSoldBy = plot?.sold_by || defaultUserName
+    const originalHoldBy = plot?.hold_by || defaultUserName
+
+    if (plot) {
+      return (
+        formData.plot_number !== (plot.plot_number || '') ||
+        formData.status !== plot.status ||
+        formData.sold_to !== (plot.sold_to || '') ||
+        formData.sold_by !== originalSoldBy ||
+        formData.hold_by !== originalHoldBy ||
+        formData.hold_valid_till !== originalHoldTill ||
+        currentPlotSize !== (plot.plot_size || '') ||
+        formData.price !== (plot.price ? String(plot.price) : '') ||
+        unitLocation.trim() !== (plot.unit_location || '').trim() ||
+        width !== (plot.width ? String(plot.width) : '') ||
+        length !== (plot.length ? String(plot.length) : '') ||
+        dimensionUnit !== (plot.dimension_unit || 'ft')
+      )
     }
+
+    return (
+      formData.plot_number.trim() !== '' ||
+      formData.status !== 'available' ||
+      formData.sold_to.trim() !== '' ||
+      formData.sold_by.trim() !== defaultUserName ||
+      formData.hold_by.trim() !== defaultUserName ||
+      formData.hold_valid_till.trim() !== '' ||
+      plotSizeValue.trim() !== '' ||
+      unitLocation.trim() !== '' ||
+      width.trim() !== '' ||
+      length.trim() !== '' ||
+      formData.price.trim() !== ''
+    )
+  }, [plot, formData, plotSizeValue, plotSizeUnit, unitLocation, width, length, dimensionUnit, defaultUserName])
+
+  useEffect(() => {
+    const fetchOrganizationUsers = async () => {
+      if (!profile) {
+        setUserSuggestions([])
+        return
+      }
+      const organizationScopeId =
+        profile.role === 'organization'
+          ? profile.id
+          : profile.organization_id ?? profile.parent_id
+
+      try {
+        if (!organizationScopeId) {
+          setUserSuggestions(profile.name ? [profile.name] : [])
+          return
+        }
+
+        const { data, error } = await supabase
+          .from('users')
+          .select('id, name, organization_id')
+          .eq('organization_id', organizationScopeId)
+          .order('name', { ascending: true })
+
+        if (error) {
+          throw error
+        }
+
+        const uniqueNames = new Set<string>()
+        if (profile.name) {
+          uniqueNames.add(profile.name)
+        }
+        data?.forEach(user => {
+          if (user?.name) {
+            uniqueNames.add(user.name)
+          }
+        })
+        setUserSuggestions(Array.from(uniqueNames))
+      } catch (fetchError) {
+        console.error('Error fetching organization users:', fetchError)
+        setUserSuggestions(profile.name ? [profile.name] : [])
+      }
+    }
+
+    void fetchOrganizationUsers()
+  }, [profile])
+
+  // Keep dimension unit aligned with selected plot size unit
+  useEffect(() => {
+    const mappedUnit = AREA_TO_DIMENSION_UNIT[plotSizeUnit] ?? 'ft'
+    setDimensionUnit(mappedUnit)
   }, [plotSizeUnit])
+
+  useEffect(() => {
+    setIsHoldByValid(isUserInOrg(formData.hold_by))
+    setIsSoldByValid(isUserInOrg(formData.sold_by))
+  }, [userSuggestions, formData.hold_by, formData.sold_by, isUserInOrg])
 
   // Initialize form data when plot changes
   useEffect(() => {
@@ -95,8 +212,8 @@ export default function PlotDetailsModal({
         plot_number: plot.plot_number || '',
         status: plot.status,
         sold_to: plot.sold_to || '',
-        sold_by: plot.sold_by || '',
-        hold_by: plot.hold_by || '',
+        sold_by: plot.sold_by || defaultUserName,
+        hold_by: plot.hold_by || defaultUserName,
         hold_valid_till: plot.hold_valid_till
           ? new Date(plot.hold_valid_till).toISOString().slice(0, 10)
           : '',
@@ -119,6 +236,7 @@ export default function PlotDetailsModal({
         setPlotSizeValue('')
         setPlotSizeUnit('sq ft')
       }
+      setUnitLocation(plot.unit_location || '')
       setWidth(plot.width ? String(plot.width) : '')
       setLength(plot.length ? String(plot.length) : '')
     } else {
@@ -127,74 +245,110 @@ export default function PlotDetailsModal({
         plot_number: '',
         status: 'available',
         sold_to: '',
-        sold_by: '',
-        hold_by: '',
+        sold_by: defaultUserName,
+        hold_by: defaultUserName,
         hold_valid_till: '',
         price: ''
       })
       setPlotSizeValue('')
       setPlotSizeUnit('sq ft')
+      setUnitLocation('')
       setWidth('')
       setLength('')
       setDimensionUnit('ft')
     }
     setErrors({})
-  }, [plot, isOpen])
+  }, [plot, isOpen, defaultUserName])
 
   const updateField = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
-    // Clear error when user starts typing
+    if (field === 'hold_by') {
+      setIsHoldByValid(isUserInOrg(value))
+    }
+    if (field === 'sold_by') {
+      setIsSoldByValid(isUserInOrg(value))
+    }
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }))
     }
   }
 
-  // Calculate area from width × length in square feet
+  // Calculate area from width × length in square meters
   const calculateAreaFromDimensions = (w: number, l: number, dimUnit: string): number => {
-    const widthInFt = w * (DIMENSION_TO_FT[dimUnit] || 1)
-    const lengthInFt = l * (DIMENSION_TO_FT[dimUnit] || 1)
-    return widthInFt * lengthInFt
+    const widthInMeters = w * (DIMENSION_TO_METERS[dimUnit] || 1)
+    const lengthInMeters = l * (DIMENSION_TO_METERS[dimUnit] || 1)
+    return widthInMeters * lengthInMeters
   }
 
-  // Convert plot size to square feet
-  const convertPlotSizeToSqft = (value: string, unit: string): number => {
+  // Convert plot size to square meters
+  const convertPlotSizeToSqMeters = (value: string, unit: string): number => {
     const numValue = parseFloat(value)
     if (isNaN(numValue) || numValue <= 0) return 0
-    const conversionFactor = UNIT_TO_SQFT[unit] || 1
+    const conversionFactor = AREA_UNIT_TO_SQ_METERS[unit] || 1
     return numValue * conversionFactor
+  }
+
+  const convertSqMetersToUnit = (valueSqMeters: number, unit: string): number => {
+    const conversionFactor = AREA_UNIT_TO_SQ_METERS[unit] || 1
+    return valueSqMeters / conversionFactor
   }
 
   const validateForm = (): boolean => {
     const newErrors: Partial<Record<string, string>> = {}
 
     const unitNumber = formData.plot_number.trim()
+    const unitLocationValue = unitLocation.trim()
 
     if (!unitNumber) {
       newErrors.plot_number = 'Unit number is required'
     } else {
-      const invalidPattern = /[^a-zA-Z0-9\s\-]/ // allow alphanumeric, spaces, hyphen
+      const invalidPattern = /[^a-zA-Z0-9\s-]/ // allow alphanumeric, spaces, hyphen
       if (invalidPattern.test(unitNumber)) {
         newErrors.plot_number = 'Unit number can only contain letters, numbers, spaces, and hyphen (-)'
       }
 
-      if (/[\s\-]{2,}/.test(unitNumber)) {
+      if (/[\s-]{2,}/.test(unitNumber)) {
         newErrors.plot_number = 'Unit number cannot contain repeated separators'
       }
     }
 
+    if (!unitLocationValue) {
+      newErrors.unit_location = 'Unit location is required'
+    } else if (!/[A-Za-z]/.test(unitLocationValue)) {
+      newErrors.unit_location = 'Unit location must include at least one alphabet'
+    }
+
     if (formData.status === 'sold') {
+      const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
       if (!formData.sold_to.trim()) {
         newErrors.sold_to = 'Sold To is required when status is Sold'
+      } else if (!isAlphaOnly(formData.sold_to.trim())) {
+        newErrors.sold_to = 'Sold To must contain letters only'
       }
       if (!formData.sold_by.trim()) {
         newErrors.sold_by = 'Sold By is required when status is Sold'
+      } else if (!isAlphaOnly(formData.sold_by.trim())) {
+        newErrors.sold_by = 'Sold By must contain letters only'
+      } else if (!isUserInOrg(formData.sold_by)) {
+        newErrors.sold_by = 'Please select a user from your organization'
+        setIsSoldByValid(false)
+      } else {
+        setIsSoldByValid(true)
       }
     }
 
     const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
     if (isHoldStatus) {
+      const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
       if (!formData.hold_by.trim()) {
         newErrors.hold_by = 'Hold By is required when the unit is on hold'
+      } else if (!isAlphaOnly(formData.hold_by.trim())) {
+        newErrors.hold_by = 'Hold By must contain letters only'
+      } else if (!isUserInOrg(formData.hold_by)) {
+        newErrors.hold_by = 'Please select a user from your organization'
+        setIsHoldByValid(false)
+      } else {
+        setIsHoldByValid(true)
       }
       if (!formData.hold_valid_till.trim()) {
         newErrors.hold_valid_till = 'Hold till date is required when the unit is on hold'
@@ -249,15 +403,18 @@ export default function PlotDetailsModal({
         } else if (isNaN(plotSizeNum) || plotSizeNum <= 0) {
           newErrors.plot_size = 'Plot size must be a positive number'
         } else {
-          // Calculate area from dimensions in square feet
+          // Calculate area from dimensions in square meters
           const areaFromDimensions = calculateAreaFromDimensions(widthNum, lengthNum, dimensionUnit)
-          // Convert plot size to square feet
-          const plotSizeInSqft = convertPlotSizeToSqft(plotSizeValue, plotSizeUnit)
+          // Convert plot size to square meters
+          const plotSizeInSqMeters = convertPlotSizeToSqMeters(plotSizeValue, plotSizeUnit)
 
-          // Allow small tolerance for floating point errors (0.01 sqft)
-          const difference = Math.abs(areaFromDimensions - plotSizeInSqft)
-          if (difference > 0.01) {
-            newErrors.dimensions = `Width × Length (${areaFromDimensions.toFixed(2)} sq ft) does not equal Plot Size (${plotSizeInSqft.toFixed(2)} sq ft). Difference: ${difference.toFixed(2)} sq ft`
+          const difference = Math.abs(areaFromDimensions - plotSizeInSqMeters)
+          if (difference > AREA_TOLERANCE_SQ_METERS) {
+            const areaDisplay = convertSqMetersToUnit(areaFromDimensions, plotSizeUnit)
+            const plotSizeDisplay = convertSqMetersToUnit(plotSizeInSqMeters, plotSizeUnit)
+            const differenceDisplay = convertSqMetersToUnit(difference, plotSizeUnit)
+            const unitLabel = plotSizeUnit
+            newErrors.dimensions = `Width × Length (${areaDisplay.toFixed(2)} ${unitLabel}) does not equal Plot Size (${plotSizeDisplay.toFixed(2)} ${unitLabel}). Difference: ${differenceDisplay.toFixed(2)} ${unitLabel}`
           }
         }
       }
@@ -279,31 +436,7 @@ export default function PlotDetailsModal({
       return
     }
 
-    // Check if form has changes
-    const currentPlotSize = plotSizeValue.trim()
-      ? `${plotSizeValue.trim()} ${plotSizeUnit}`
-      : ''
-
-    const hasChanges = plot
-      ? formData.plot_number !== (plot.plot_number || '') ||
-        formData.status !== plot.status ||
-        formData.sold_to !== (plot.sold_to || '') ||
-        formData.sold_by !== (plot.sold_by || '') ||
-        currentPlotSize !== (plot.plot_size || '') ||
-        formData.price !== (plot.price ? String(plot.price) : '') ||
-        width !== (plot.width ? String(plot.width) : '') ||
-        length !== (plot.length ? String(plot.length) : '') ||
-        dimensionUnit !== (plot.dimension_unit || 'ft')
-      : formData.plot_number.trim() !== '' ||
-        formData.status !== 'available' ||
-        formData.sold_to.trim() !== '' ||
-        formData.sold_by.trim() !== '' ||
-        plotSizeValue.trim() !== '' ||
-        width.trim() !== '' ||
-        length.trim() !== '' ||
-        formData.price.trim() !== ''
-
-    if (!hasChanges) {
+    if (!hasFormChanges) {
       onClose()
       return
     }
@@ -342,7 +475,7 @@ export default function PlotDetailsModal({
       }
       // If cancelled, do nothing - stay in modal
     })
-  }, [submitting, plot, formData, onClose, plotSizeValue, plotSizeUnit, width, length, dimensionUnit])
+  }, [submitting, hasFormChanges, onClose])
 
   // Handle escape key
   useEffect(() => {
@@ -385,6 +518,7 @@ export default function PlotDetailsModal({
         : undefined
       const widthValue = width.trim() ? Number(width) : undefined
       const lengthValue = length.trim() ? Number(length) : undefined
+      const unitLocationValue = unitLocation.trim()
       // If plot size is in gaj, dimension unit must be ft (if dimensions are provided)
       const dimensionUnitValue = (widthValue && lengthValue) 
         ? (plotSizeUnit === 'gaj' ? 'ft' : dimensionUnit)
@@ -404,6 +538,7 @@ export default function PlotDetailsModal({
         // Update existing plot
         const updateData: UpdatePlotData = {
           plot_number: formData.plot_number.trim(),
+          unit_location: unitLocationValue,
           status: formData.status,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
@@ -430,6 +565,7 @@ export default function PlotDetailsModal({
           grid_row: gridRow,
           grid_col: gridCol,
           status: formData.status,
+          unit_location: unitLocationValue,
           block_id: blockId || undefined,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
@@ -512,6 +648,13 @@ export default function PlotDetailsModal({
 
   const isSold = formData.status === 'sold'
   const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
+  const isReadOnly = plot?.status === 'sold' // Sold units are read-only
+  const disableSubmitButton =
+    submitting ||
+    isReadOnly ||
+    (plot ? !hasFormChanges : false) ||
+    (isHoldStatus && !isHoldByValid) ||
+    (isSold && !isSoldByValid)
 
   const modalContent = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -527,7 +670,7 @@ export default function PlotDetailsModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-white rounded-lg shadow-xl max-w-3xl w-full transform transition-all">
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -550,8 +693,8 @@ export default function PlotDetailsModal({
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
-          <div className="p-6 space-y-4 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="flex flex-col max-h-[75vh]">
+          <div className="p-6 space-y-4 overflow-y-auto max-h-[60vh]">
             {/* Unit Number */}
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -568,11 +711,42 @@ export default function PlotDetailsModal({
                 }`}
                 placeholder="e.g., Unit No. 1, A-101"
                 required
-                disabled={submitting}
+                disabled={submitting || isReadOnly}
+                readOnly={isReadOnly}
               />
               {errors.plot_number && (
                 <p className="text-error text-xs mt-1">{errors.plot_number}</p>
               )}
+            </div>
+
+            {/* Unit Location */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Unit Location <span className="text-error">*</span>
+              </label>
+              <input
+                type="text"
+                value={unitLocation}
+                onChange={(e) => {
+                  setUnitLocation(e.target.value)
+                  if (errors.unit_location) {
+                    setErrors(prev => ({ ...prev, unit_location: undefined }))
+                  }
+                }}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                  errors.unit_location ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-success'
+                }`}
+                placeholder="e.g., Near 30ft road, Shani Mandir"
+                required
+                disabled={submitting || isReadOnly}
+                readOnly={isReadOnly}
+              />
+              {errors.unit_location && (
+                <p className="text-error text-xs mt-1">{errors.unit_location}</p>
+              )}
+              <p className="text-xs text-neutral-500 mt-1">
+                Mention landmarks or access notes to help agents locate the unit quickly.
+              </p>
             </div>
 
             {/* Unit Status */}
@@ -589,7 +763,7 @@ export default function PlotDetailsModal({
                     : 'border-neutral-300 focus:ring-success'
                 }`}
                 required
-                disabled={submitting}
+                disabled={submitting || isReadOnly}
               >
                 {PLOT_STATUSES.map((status) => (
                   <option key={status.value} value={status.value}>
@@ -603,30 +777,16 @@ export default function PlotDetailsModal({
             </div>
 
             {isHoldStatus && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  Hold By <span className="text-error">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.hold_by}
-                  onChange={(e) => updateField('hold_by', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                    errors.hold_by
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-warning'
-                  }`}
-                  placeholder="Agent or salesperson name"
-                  disabled={submitting}
-                  required
-                />
-                {errors.hold_by && (
-                  <p className="text-error text-xs mt-1">{errors.hold_by}</p>
-                )}
-                <p className="text-xs text-neutral-500 mt-1">
-                  This overrides the hold owner set during deal stages.
-                </p>
-              </div>
+              <UserSuggestionInput
+                label="Hold By"
+                placeholder="Agent or salesperson name"
+                value={formData.hold_by}
+                onChange={(val) => updateField('hold_by', val)}
+                suggestions={userSuggestions}
+                disabled={submitting || isReadOnly}
+                error={errors.hold_by || (!isHoldByValid ? 'Please pick a user from your organization' : undefined)}
+                helperText="This overrides the hold owner set during deal stages."
+              />
             )}
 
             {isHoldStatus && (
@@ -644,7 +804,7 @@ export default function PlotDetailsModal({
                       ? 'border-error focus:ring-error'
                       : 'border-neutral-300 focus:ring-warning'
                   }`}
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
                   required
                 />
                 {errors.hold_valid_till && (
@@ -673,7 +833,8 @@ export default function PlotDetailsModal({
                   }`}
                   placeholder="Buyer name"
                   required={isSold}
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
+                  readOnly={isReadOnly}
                 />
                 {errors.sold_to && (
                   <p className="text-error text-xs mt-1">{errors.sold_to}</p>
@@ -683,27 +844,16 @@ export default function PlotDetailsModal({
 
             {/* Sold By - Conditional */}
             {isSold && (
-              <div>
-                <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  Sold By <span className="text-error">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.sold_by}
-                  onChange={(e) => updateField('sold_by', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                    errors.sold_by
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-success'
-                  }`}
-                  placeholder="Agent/Salesperson name"
-                  required={isSold}
-                  disabled={submitting}
-                />
-                {errors.sold_by && (
-                  <p className="text-error text-xs mt-1">{errors.sold_by}</p>
-                )}
-              </div>
+              <UserSuggestionInput
+                label="Sold By"
+                placeholder="Agent/Salesperson name"
+                value={formData.sold_by}
+                onChange={(val) => updateField('sold_by', val)}
+                suggestions={userSuggestions}
+                disabled={submitting || isReadOnly}
+                error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
+                helperText="Select the agent responsible for closing this unit."
+              />
             )}
 
             {/* Unit Size */}
@@ -729,7 +879,7 @@ export default function PlotDetailsModal({
                   placeholder="e.g., 1200"
                   min="0"
                   step="0.01"
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
                 />
                 <select
                   value={plotSizeUnit}
@@ -745,7 +895,7 @@ export default function PlotDetailsModal({
                     }
                   }}
                   className="px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success bg-white text-sm font-medium"
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
                 >
                   {UNIT_SIZE_UNITS.map(unit => (
                     <option key={unit} value={unit}>
@@ -824,7 +974,7 @@ export default function PlotDetailsModal({
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={submitting}
+                        disabled={submitting || isReadOnly}
                       />
                     </div>
                     {errors.width && (
@@ -859,7 +1009,7 @@ export default function PlotDetailsModal({
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={submitting}
+                        disabled={submitting || isReadOnly}
                       />
                     </div>
                     {errors.length && (
@@ -886,9 +1036,9 @@ export default function PlotDetailsModal({
                           setErrors(prev => ({ ...prev, dimensions: undefined }))
                         }
                       }}
-                      disabled={submitting || plotSizeUnit === 'gaj'}
+                      disabled={submitting || plotSizeUnit === 'gaj' || isReadOnly}
                       className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${
-                        plotSizeUnit === 'gaj' 
+                        plotSizeUnit === 'gaj' || isReadOnly
                           ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' 
                           : 'bg-white border-neutral-300 focus:ring-primary focus:border-primary text-neutral-700'
                       }`}
@@ -939,7 +1089,7 @@ export default function PlotDetailsModal({
                   placeholder="0.00"
                   min="0"
                   step="0.01"
-                  disabled={submitting}
+                  disabled={submitting || isReadOnly}
                 />
               </div>
               {errors.price && (
@@ -954,19 +1104,40 @@ export default function PlotDetailsModal({
                 </p>
               )}
             </div>
+            {isReadOnly && (
+              <div className="bg-warning-light border border-warning rounded-lg p-3">
+                <div className="flex items-center gap-2">
+                  <i className="fas fa-info-circle text-warning"></i>
+                  <p className="text-sm text-neutral-700">
+                    This unit is sold and cannot be edited. You can view the timeline to see its complete history.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Footer */}
           <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
-            <div>
+            <div className="flex items-center space-x-3">
+              {plot && (
+                <button
+                  type="button"
+                  onClick={() => setShowTimelineModal(true)}
+                  disabled={submitting}
+                  className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                >
+                  <i className="fas fa-history mr-2"></i>
+                  Timeline
+                </button>
+              )}
               {plot && plot.status !== 'sold' && (
                 <button
                   type="button"
                   onClick={handleDelete}
                   disabled={submitting}
-                  className="px-4 py-2 text-error hover:text-error-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+                  className="px-4 py-2 hover:text-error-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium bg-error text-white rounded-md hover:bg-error-dark flex items-center"
                 >
-                  <i className="fas fa-trash mr-2"></i>
+                  <i className="fas fa-trash mr-2 text-white"></i>
                   Delete
                 </button>
               )}
@@ -980,23 +1151,24 @@ export default function PlotDetailsModal({
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {submitting ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-save mr-2"></i>
-                {plot ? 'Update Unit' : 'Create Unit'}
-                  </>
-                )}
-              </button>
+              {plot?.status !== 'sold' && (
+                <button
+                  type="submit"
+                  disabled={disableSubmitButton}
+                  className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {submitting ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      {plot ? 'Update' : 'Create'}
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </form>
@@ -1005,6 +1177,98 @@ export default function PlotDetailsModal({
   )
 
   // Render modal using portal to document body
-  return createPortal(modalContent, document.body)
+  return (
+    <>
+      {createPortal(modalContent, document.body)}
+      {plot && (
+        <UnitTimelineModal
+          isOpen={showTimelineModal}
+          onClose={() => setShowTimelineModal(false)}
+          plotId={plot.id}
+          plotNumber={plot.plot_number || undefined}
+          unitTitle={plot.plot_number || undefined}
+        />
+      )}
+    </>
+  )
+}
+
+function UserSuggestionInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  error,
+  disabled,
+  suggestions,
+  helperText
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  error?: string
+  disabled?: boolean
+  suggestions: string[]
+  helperText?: string
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [query, setQuery] = useState(value || '')
+
+  useEffect(() => {
+    setQuery(value)
+  }, [value])
+
+  const filtered = suggestions
+    .filter((name) => name.toLowerCase().includes(query.toLowerCase()))
+    .slice(0, 6)
+
+  return (
+    <div className="space-y-1.5">
+      <label className="block text-sm font-medium text-neutral-600">
+        {label} <span className="text-error">*</span>
+      </label>
+      <div className="relative">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            onChange(e.target.value)
+          }}
+          onFocus={() => setIsOpen(true)}
+          onBlur={() => setTimeout(() => setIsOpen(false), 120)}
+          placeholder={placeholder}
+          disabled={disabled}
+          autoComplete="off"
+          className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+            error ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-primary'
+          }`}
+        />
+        {isOpen && filtered.length > 0 && (
+          <div className="absolute z-50 mt-1 w-full bg-white border border-neutral-200 rounded-lg shadow-lg max-h-40 overflow-auto">
+            {filtered.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className="w-full text-left px-3 py-2 text-sm hover:bg-primary/10"
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  onChange(name)
+                  setQuery(name)
+                  setIsOpen(false)
+                }}
+              >
+                <div className="font-medium text-neutral-900">{name}</div>
+                <div className="text-xs text-neutral-500">Team member</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {helperText && <p className="text-xs text-neutral-500">{helperText}</p>}
+      {error && <p className="text-error text-xs">{error}</p>}
+    </div>
+  )
 }
 

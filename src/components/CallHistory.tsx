@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import type { KeyboardEvent, MouseEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
@@ -107,6 +107,18 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     }
   };
 
+  const handleViewCallDetails = (call: TataTeleCallLog) => {
+    navigate(`/calls/${call.id}`);
+  };
+
+  const handleCardClick = (call: TataTeleCallLog) => {
+    handleViewCallDetails(call);
+  };
+
+  const stopPropagation = (event: React.MouseEvent) => {
+    event.stopPropagation();
+  };
+
   const getCallStatusIcon = (status: TataTeleCallLog['call_status']) => {
     switch (status) {
       case 'completed':
@@ -173,10 +185,14 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
               key={call.id}
               role="button"
               tabIndex={0}
-              aria-label={`View details for ${call.call_type} call ${call.call_start_time ? `on ${formatDateTime(call.call_start_time)}` : ''}`}
-              onClick={() => handleNavigateToCallDetails(call.id)}
-              onKeyDown={(event) => handleCardKeyDown(event, call.id)}
-              className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              onClick={() => handleCardClick(call)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  handleCardClick(call);
+                }
+              }}
+              className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50"
             >
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center">
@@ -237,6 +253,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                     rel="noopener noreferrer"
                     onClick={handleRecordingLinkClick}
                     className="text-primary hover:text-primary-dark text-sm cursor-pointer"
+                    onClick={stopPropagation}
                   >
                     <i className="fas fa-play mr-1"></i>
                     Listen to Recording

@@ -15,20 +15,16 @@ export function SocketProvider({ children }: SocketProviderProps) {
   const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
-    console.log('🚀 SocketProvider: Initializing Socket.IO connection...');
-
     // Connect to Socket.IO
     const socketInstance = metaSocket.connect();
 
     if (socketInstance) {
       // Listen for connection events
       socketInstance.on('connect', () => {
-        console.log('✅ Socket.IO connected');
         setIsConnected(true);
       });
 
       socketInstance.on('disconnect', () => {
-        console.log('❌ Socket.IO disconnected');
         setIsConnected(false);
       });
 
@@ -40,7 +36,6 @@ export function SocketProvider({ children }: SocketProviderProps) {
 
     // Cleanup on unmount
     return () => {
-      console.log('🔌 SocketProvider: Cleaning up...');
       if (socketInstance) {
         socketInstance.off('connect');
         socketInstance.off('disconnect');

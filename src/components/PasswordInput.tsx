@@ -29,4 +29,3 @@ export default function PasswordInput({ className = '', ...props }: PasswordInpu
     </div>
   )
 }
-

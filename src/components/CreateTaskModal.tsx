@@ -16,6 +16,8 @@ interface CreateTaskModalProps {
   initialTaskType?: TaskType
 }
 
+const TASK_SUBJECT_ALPHA_REGEX = /[A-Za-z]/
+
 export default function CreateTaskModal({
   isOpen,
   onClose,
@@ -96,6 +98,7 @@ export default function CreateTaskModal({
 
   // Validation errors
   const [validationError, setValidationError] = useState<string | null>(null)
+  const [taskSubjectError, setTaskSubjectError] = useState<string | null>(null)
 
   // Get today's date in YYYY-MM-DD format for min attribute
   const getTodayDate = () => {
@@ -153,6 +156,7 @@ export default function CreateTaskModal({
         due_time: ''
       })
       setValidationError(null)
+      setTaskSubjectError(null)
     }
   }, [isOpen, asPage])
 
@@ -237,6 +241,16 @@ export default function CreateTaskModal({
     // Clear validation error when user changes input
     if (validationError) {
       setValidationError(null)
+    }
+
+    if (field === 'task_subject') {
+      if (!value.trim()) {
+        setTaskSubjectError(null)
+      } else if (!TASK_SUBJECT_ALPHA_REGEX.test(value)) {
+        setTaskSubjectError('Task subject must include at least one alphabetic character.')
+      } else {
+        setTaskSubjectError(null)
+      }
     }
 
     // Auto-sync due date/time with meeting date/time for meeting tasks
@@ -390,6 +404,11 @@ export default function CreateTaskModal({
     e.preventDefault()
 
     if (!selectedTaskType || !profile) return
+
+    if (!TASK_SUBJECT_ALPHA_REGEX.test(formData.task_subject)) {
+      setTaskSubjectError('Task subject must include at least one alphabetic character.')
+      return
+    }
 
     // Prevent organization users from creating tasks
     if (profile.role === 'organization') {
@@ -627,10 +646,16 @@ export default function CreateTaskModal({
                         type="text"
                         value={formData.task_subject}
                         onChange={(e) => handleInputChange('task_subject', e.target.value)}
-                        className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                        aria-invalid={taskSubjectError ? 'true' : 'false'}
+                        className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
+                          taskSubjectError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                        }`}
                         placeholder="Enter task subject"
                         required
                       />
+                      {taskSubjectError && (
+                        <p className="mt-1 text-sm text-error">{taskSubjectError}</p>
+                      )}
                     </div>
 
                     {/* Task Type and Priority Row */}
@@ -781,7 +806,7 @@ export default function CreateTaskModal({
                       </button>
                       <button
                         type="submit"
-                        disabled={isSubmitting || !formData.task_subject.trim()}
+                        disabled={isSubmitting || !formData.task_subject.trim() || Boolean(taskSubjectError)}
                         className="ml-auto px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 font-medium"
                       >
                         {isSubmitting ? (
@@ -885,10 +910,16 @@ export default function CreateTaskModal({
                     type="text"
                     value={formData.task_subject}
                     onChange={(e) => handleInputChange('task_subject', e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                    aria-invalid={taskSubjectError ? 'true' : 'false'}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                      taskSubjectError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                    }`}
                     placeholder="Enter task subject"
                     required
                   />
+                  {taskSubjectError && (
+                    <p className="mt-1 text-sm text-error">{taskSubjectError}</p>
+                  )}
                 </div>
 
                 {/* Task Type (readonly) */}
@@ -1021,7 +1052,7 @@ export default function CreateTaskModal({
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmitting || !formData.task_subject.trim()}
+                    disabled={isSubmitting || !formData.task_subject.trim() || Boolean(taskSubjectError)}
                     className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                   >
                     {isSubmitting ? (
