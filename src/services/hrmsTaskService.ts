@@ -138,8 +138,21 @@ export class HrmsTaskService {
       throw new Error('You do not have permission to update this task')
     }
 
-    // If employee is updating, update last_updated_at
+    // Agents and managers must provide a note when changing status
+    if (
+      (this.user.role === 'agent' || this.user.role === 'manager') &&
+      data.status &&
+      (!data.status_update_note || data.status_update_note.trim().length === 0)
+    ) {
+      throw new Error('A status update note is required.')
+    }
+
+    // If employee is updating, update timestamps
     const updateData: Record<string, unknown> = { ...data }
+
+    if (typeof data.status_update_note === 'string') {
+      updateData.status_update_note = data.status_update_note.trim()
+    }
     if (this.user.role === 'agent' || this.user.role === 'manager') {
       updateData.last_updated_at = new Date().toISOString()
       updateData.last_updated_by = this.user.id

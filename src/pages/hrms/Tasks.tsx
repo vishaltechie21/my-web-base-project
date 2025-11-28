@@ -5,10 +5,8 @@ import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
-import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
 
 type TaskAssignableUser = {
   id: string
@@ -55,7 +53,7 @@ export default function Tasks() {
   
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -255,9 +253,39 @@ export default function Tasks() {
   const handleUpdateTaskStatus = async (taskId: string, newStatus: HrmsTaskStatus) => {
     if (!profile) return
 
+    let statusUpdateNote: string | null = null
+    const requiresNote = profile.role === 'agent' || profile.role === 'manager'
+
+    if (requiresNote) {
+      const noteResult = await Swal.fire({
+        title: 'Add Status Note',
+        text: 'Please provide a brief note to explain this status update.',
+        input: 'textarea',
+        inputPlaceholder: 'Describe what changed...',
+        inputAttributes: {
+          'aria-label': 'Status update note'
+        },
+        showCancelButton: true,
+        confirmButtonText: 'Save Note',
+        cancelButtonText: 'Cancel',
+        inputValidator: (value) => {
+          if (!value || !value.trim()) {
+            return 'A note is required to change the status.'
+          }
+          return null
+        }
+      })
+
+      if (noteResult.isDismissed) {
+        return
+      }
+
+      statusUpdateNote = (noteResult.value || '').trim()
+    }
+
     try {
       const taskService = new HrmsTaskService(profile)
-      await taskService.updateTask(taskId, { status: newStatus })
+      await taskService.updateTask(taskId, { status: newStatus, status_update_note: statusUpdateNote || undefined })
       
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
@@ -838,6 +866,13 @@ export default function Tasks() {
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Notes</label>
                   <p className="text-neutral-600">{selectedTask.notes}</p>
+                </div>
+              )}
+
+              {selectedTask.status_update_note && (
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">Latest Status Note</label>
+                  <p className="text-neutral-600">{selectedTask.status_update_note}</p>
                 </div>
               )}
 
