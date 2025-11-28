@@ -1,7 +1,12 @@
 // Payroll Service
 // Handles integration with external payroll systems
 
-import type { PayrollConfig } from '../../src/types/hrms.js';
+interface PayrollConfig {
+  payroll_provider: string;
+  api_endpoint: string;
+  api_key: string;
+  api_secret: string;
+}
 
 export interface PayrollSyncResult {
   status: 'success' | 'failed' | 'partial';

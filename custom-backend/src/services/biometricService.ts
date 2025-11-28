@@ -237,11 +237,16 @@ export class BiometricService {
         synced++;
       }
 
-      return {
+      const result: BiometricSyncResult = {
         status: synced === processed ? 'success' : 'partial',
-        records_processed: processed,
-        error_message: synced < processed ? 'Some records failed to sync' : undefined
+        records_processed: processed
       };
+
+      if (synced < processed) {
+        result.error_message = 'Some records failed to sync';
+      }
+
+      return result;
     } catch (error) {
       return {
         status: 'failed',

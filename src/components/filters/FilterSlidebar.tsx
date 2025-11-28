@@ -20,7 +20,7 @@ export interface ZohoFilterData {
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents'
+  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents' | 'employees'
   userRole: string
   userId: string
   organizationId?: string
@@ -308,9 +308,9 @@ export default function ZohoStyleFilterPanel({
     }
   }, [userRole, entityType, userId])
 
-  // Fetch employees for attendance and documents pages
+  // Fetch employees for attendance, documents, and employees pages
   useEffect(() => {
-    if ((normalizedEntityType === 'attendance' || normalizedEntityType === 'documents') && organizationId) {
+    if ((normalizedEntityType === 'attendance' || normalizedEntityType === 'documents' || normalizedEntityType === 'employees') && organizationId) {
       const fetchEmployees = async () => {
         try {
           let query = supabase
@@ -1168,6 +1168,49 @@ export default function ZohoStyleFilterPanel({
         }
       ]
       return filters
+    } else if (normalizedEntityType === 'employees') {
+      const filters: FieldFilter[] = [
+        {
+          id: 'id',
+          field: 'id',
+          label: 'Employee',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.length > 0 ? agents.map(a => a.name) : [],
+          active: false
+        },
+        {
+          id: 'role',
+          field: 'role',
+          label: 'Role',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['manager', 'agent'],
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['active', 'inactive', 'suspended'],
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+      return filters
     }
     return []
   }
@@ -1379,8 +1422,8 @@ export default function ZohoStyleFilterPanel({
         }
       }
 
-      // Map employee names to IDs for attendance and documents user_id filter
-      if (filter.id === 'user_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+      // Map employee names to IDs for attendance, documents user_id filter, and employees id filter
+      if ((filter.id === 'user_id' || filter.id === 'id') && Array.isArray(filter.value) && filter.value.length > 0) {
         const userIds: string[] = []
         for (const name of filter.value) {
           if (typeof name === 'string') {

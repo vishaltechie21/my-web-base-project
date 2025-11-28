@@ -30,10 +30,7 @@ CREATE TABLE IF NOT EXISTS public.employee_onboarding (
   assigned_hr_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
   progress jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  
-  -- Ensure one active onboarding per user
-  UNIQUE(user_id) WHERE status IN ('pending', 'in_progress')
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 -- 4) Create offboarding_checklists table
@@ -60,10 +57,7 @@ CREATE TABLE IF NOT EXISTS public.employee_offboarding (
   assigned_hr_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
   progress jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  
-  -- Ensure one active offboarding per user
-  UNIQUE(user_id) WHERE status IN ('pending', 'in_progress')
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 -- 6) Create indexes
@@ -74,6 +68,8 @@ CREATE INDEX IF NOT EXISTS idx_employee_onboarding_user_id ON public.employee_on
 CREATE INDEX IF NOT EXISTS idx_employee_onboarding_checklist_template_id ON public.employee_onboarding(checklist_template_id);
 CREATE INDEX IF NOT EXISTS idx_employee_onboarding_status ON public.employee_onboarding(status);
 CREATE INDEX IF NOT EXISTS idx_employee_onboarding_assigned_hr_id ON public.employee_onboarding(assigned_hr_id);
+-- Ensure one active onboarding per user
+CREATE UNIQUE INDEX IF NOT EXISTS idx_employee_onboarding_unique_active_user ON public.employee_onboarding(user_id) WHERE status IN ('pending', 'in_progress');
 
 CREATE INDEX IF NOT EXISTS idx_offboarding_checklists_organization_id ON public.offboarding_checklists(organization_id);
 CREATE INDEX IF NOT EXISTS idx_offboarding_checklists_is_default ON public.offboarding_checklists(is_default) WHERE is_default = true;
@@ -83,6 +79,8 @@ CREATE INDEX IF NOT EXISTS idx_employee_offboarding_checklist_template_id ON pub
 CREATE INDEX IF NOT EXISTS idx_employee_offboarding_status ON public.employee_offboarding(status);
 CREATE INDEX IF NOT EXISTS idx_employee_offboarding_exit_date ON public.employee_offboarding(exit_date);
 CREATE INDEX IF NOT EXISTS idx_employee_offboarding_assigned_hr_id ON public.employee_offboarding(assigned_hr_id);
+-- Ensure one active offboarding per user
+CREATE UNIQUE INDEX IF NOT EXISTS idx_employee_offboarding_unique_active_user ON public.employee_offboarding(user_id) WHERE status IN ('pending', 'in_progress');
 
 -- 7) Create updated_at triggers
 DROP TRIGGER IF EXISTS trg_onboarding_checklists_touch_updated_at ON public.onboarding_checklists;

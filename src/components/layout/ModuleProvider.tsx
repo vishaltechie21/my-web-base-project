@@ -19,7 +19,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
 
   // Determine module based on current route
   const determineModuleFromRoute = useCallback((pathname: string): ModuleType => {
-    if (pathname.startsWith('/hrms')) {
+    if (pathname.startsWith('/hrms') || pathname.startsWith('/hr') || pathname.startsWith('/org/hr')) {
       return 'hrms'
     }
     return 'crm'

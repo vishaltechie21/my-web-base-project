@@ -362,19 +362,24 @@ export default function DealNegotiationPlotModal({
       const nowIso = new Date().toISOString()
       const holdBy = holdByName.trim()
 
+      // Update units using ProjectService to ensure timeline events are created
+      if (!profile) {
+        throw new Error('User profile not found')
+      }
+
       await Promise.all(
         unitsData.map(unit =>
-          supabase
-            .from('plots')
-            .update({
+          ProjectService.updatePlot(
+            unit.id,
+            {
               status: holdStatus,
               hold_by: holdBy,
-              sold_to: null,
-              sold_by: null,
-              price: null,
-              updated_at: nowIso
-            })
-            .eq('id', unit.id)
+              sold_to: undefined,
+              sold_by: undefined,
+              price: undefined
+            },
+            profile
+          )
         )
       )
 
@@ -454,20 +459,22 @@ export default function DealNegotiationPlotModal({
                 .single()
 
               if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
-                const { error: releaseError } = await supabase
-                  .from('plots')
-                  .update({
-                    status: 'available',
-                    hold_by: null,
-                    updated_at: nowIso
-                  })
-                  .eq('id', unitId)
-
-                if (releaseError) {
+                try {
+                  if (!profile) {
+                    throw new Error('User profile not found')
+                  }
+                  await ProjectService.updatePlot(
+                    unitId,
+                    {
+                      status: 'available',
+                      hold_by: null
+                    },
+                    profile
+                  )
+                  releasedUnits.push(unitData.plot_number || unitId)
+                } catch (releaseError) {
                   console.error(`Error releasing unit ${unitId}:`, releaseError)
                   failedUnits.push(unitData.plot_number || unitId)
-                } else {
-                  releasedUnits.push(unitData.plot_number || unitId)
                 }
               }
             } catch (releaseError) {
