@@ -139,13 +139,13 @@ export class HrmsDashboardService {
   }
 
   private static getTodayDate(): DateString {
-    return new Date().toISOString().split('T')[0];
+    return new Date().toISOString().slice(0, 10);
   }
 
   private static getUpcomingDate(): DateString {
     const future = new Date();
     future.setDate(future.getDate() + UPCOMING_WINDOW_DAYS);
-    return future.toISOString().split('T')[0];
+    return future.toISOString().slice(0, 10);
   }
 
   private static async getOrganizationEmployeeIds(organizationId: string): Promise<string[]> {
