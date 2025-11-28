@@ -5,6 +5,25 @@ import type { HrmsTask, CreateHrmsTaskData, UpdateHrmsTaskData, HrmsTaskStatus }
 export class HrmsTaskService {
   constructor(private user: CrmUserProfile) {}
 
+  private async getHrManagedEmployeeIds(): Promise<string[]> {
+    if (!this.user || this.user.role !== 'hr') {
+      return []
+    }
+
+    const { data, error } = await supabase
+      .from('users')
+      .select('id')
+      .eq('hr_manager_id', this.user.id)
+      .in('role', ['manager', 'agent'])
+
+    if (error) {
+      console.error('Error fetching HR managed employees:', error)
+      return []
+    }
+
+    return (data ?? []).map((row) => row.id as string)
+  }
+
   /**
    * Create a new HRMS task
    * Only admin, organization, or HR can create tasks
@@ -28,7 +47,7 @@ export class HrmsTaskService {
     // Verify assigned_to is an employee (agent or manager)
     const { data: assignedUser, error: userError } = await supabase
       .from('users')
-      .select('id, role, organization_id')
+      .select('id, role, organization_id, hr_manager_id')
       .eq('id', data.assigned_to)
       .single()
 
@@ -44,6 +63,12 @@ export class HrmsTaskService {
     if (this.user.role !== 'administrator') {
       if (assignedUser.organization_id !== organizationId) {
         throw new Error('Cannot assign task to employee from different organization')
+      }
+    }
+
+    if (this.user.role === 'hr') {
+      if (assignedUser.hr_manager_id !== this.user.id) {
+        throw new Error('You can only assign tasks to employees mapped to you')
       }
     }
 
@@ -100,9 +125,14 @@ export class HrmsTaskService {
     }
 
     // Check permissions
-    const canUpdate = 
+    let canUpdate =
       ['administrator', 'organization', 'hr'].includes(this.user.role) ||
       (this.user.role === 'agent' || this.user.role === 'manager') && task.assigned_to === this.user.id
+
+    if (this.user.role === 'hr' && canUpdate) {
+      const managedIds = await this.getHrManagedEmployeeIds()
+      canUpdate = managedIds.includes(task.assigned_to)
+    }
 
     if (!canUpdate) {
       throw new Error('You do not have permission to update this task')
@@ -177,14 +207,18 @@ export class HrmsTaskService {
 
     // Apply role-based filtering
     if (this.user.role === 'administrator') {
-      // Admin can see all tasks
       if (filters?.organizationId) {
         query = query.eq('organization_id', filters.organizationId)
       }
-    } else if (this.user.role === 'organization' || this.user.role === 'hr') {
-      // Organization/HR can see all tasks in their organization
+    } else if (this.user.role === 'organization') {
       const organizationId = this.user.organization_id || this.user.id
       query = query.eq('organization_id', organizationId)
+    } else if (this.user.role === 'hr') {
+      const managedIds = await this.getHrManagedEmployeeIds()
+      if (managedIds.length === 0) {
+        return []
+      }
+      query = query.in('assigned_to', managedIds)
     } else if (this.user.role === 'agent' || this.user.role === 'manager') {
       // Employees can only see tasks assigned to them
       query = query.eq('assigned_to', this.user.id)
@@ -281,9 +315,14 @@ export class HrmsTaskService {
     }
 
     // Check permissions
-    const canView = 
+    let canView =
       ['administrator', 'organization', 'hr'].includes(this.user.role) ||
       (this.user.role === 'agent' || this.user.role === 'manager') && task.assigned_to === this.user.id
+
+    if (this.user.role === 'hr' && canView) {
+      const managedIds = await this.getHrManagedEmployeeIds()
+      canView = managedIds.includes(task.assigned_to)
+    }
 
     if (!canView) {
       throw new Error('You do not have permission to view this task')
@@ -302,6 +341,23 @@ export class HrmsTaskService {
 
     if (!['administrator', 'organization', 'hr'].includes(this.user.role)) {
       throw new Error('Only administrators, organizations, and HR can delete tasks')
+    }
+
+    if (this.user.role === 'hr') {
+      const { data: task, error } = await supabase
+        .from('hrms_tasks')
+        .select('assigned_to')
+        .eq('id', taskId)
+        .single()
+
+      if (error || !task) {
+        throw new Error('Task not found')
+      }
+
+      const managedIds = await this.getHrManagedEmployeeIds()
+      if (!managedIds.includes(task.assigned_to)) {
+        throw new Error('You can only delete tasks for your assigned employees')
+      }
     }
 
     const { error } = await supabase
@@ -330,16 +386,27 @@ export class HrmsTaskService {
 
     const now = new Date().toISOString()
 
-    // Update tasks that are overdue
-    const { error } = await supabase
+    const query = supabase
       .from('hrms_tasks')
-      .update({ 
+      .update({
         status: 'overdue',
         updated_at: now
       })
       .in('status', ['pending', 'in_progress'])
       .lt('due_date', now)
       .is('completed_at', null)
+
+    if (this.user.role === 'hr') {
+      const managedIds = await this.getHrManagedEmployeeIds()
+      if (managedIds.length === 0) {
+        return
+      }
+      query.in('assigned_to', managedIds)
+    } else if (this.user.role === 'organization') {
+      query.eq('organization_id', this.user.organization_id || this.user.id)
+    }
+
+    const { error } = await query
 
     if (error) {
       console.error('Error marking overdue tasks:', error)

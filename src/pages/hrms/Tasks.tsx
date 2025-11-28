@@ -2,12 +2,22 @@ import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
+import { HrManagementService } from '../../services/hrManagementService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+
+type TaskAssignableUser = {
+  id: string
+  name: string
+  email?: string | null
+  role: string
+  hr_manager_id?: string | null
+  organization_id?: string | null
+}
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -30,7 +40,7 @@ export default function Tasks() {
   const { data: profile } = useProfile()
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<HrmsTask[]>([])
-  const [employees, setEmployees] = useState<CrmUserProfile[]>([])
+  const [employees, setEmployees] = useState<TaskAssignableUser[]>([])
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [selectedTask, setSelectedTask] = useState<HrmsTask | null>(null)
   const [showTaskModal, setShowTaskModal] = useState(false)
@@ -65,9 +75,32 @@ export default function Tasks() {
 
         // Load employees for task assignment (only for admin/organization/hr)
         if (['administrator', 'organization', 'hr'].includes(profile.role)) {
-          if (organizationId) {
+          if (profile.role === 'hr') {
+            const hrEmployees = await HrManagementService.getHrEmployees()
+            const mappedHrEmployees: TaskAssignableUser[] = hrEmployees
+              .filter(emp => ['agent', 'manager'].includes(emp.role))
+              .map((emp) => ({
+                id: emp.id,
+                name: emp.name,
+                email: emp.email,
+                role: emp.role,
+                hr_manager_id: emp.hr_manager_id,
+                organization_id: emp.organization_id
+              }))
+            setEmployees(mappedHrEmployees)
+          } else if (organizationId) {
             const loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
-            setEmployees(loadedEmployees.filter(emp => ['agent', 'manager'].includes(emp.role)))
+            const mappedEmployees: TaskAssignableUser[] = loadedEmployees
+              .filter(emp => ['agent', 'manager'].includes(emp.role))
+              .map((emp) => ({
+                id: emp.id,
+                name: emp.name,
+                email: emp.email,
+                role: emp.role,
+                hr_manager_id: emp.hr_manager_id,
+                organization_id: emp.organization_id
+              }))
+            setEmployees(mappedEmployees)
           }
         }
 
