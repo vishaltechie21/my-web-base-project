@@ -15,6 +15,7 @@ import Leads from './pages/leads/Leads'
 import LeadProfile from './pages/lead_profile/lead_profile'
 import LeadWhatsapp from './pages/lead_profile/lead_whatsapp'
 import Deals from './pages/deals/Deals'
+import AgentUnitReleaseRequests from './pages/deals/AgentUnitReleaseRequests'
 import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
@@ -27,6 +28,7 @@ import './App.css'
 import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
 import MyTeam from './pages/manager/MyTeam'
+import UnitReleaseRequests from './pages/manager/UnitReleaseRequests'
 import ProfileSettings from './pages/profile/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
@@ -136,6 +138,13 @@ export default function App() {
                       <FeatureGuard feature="deals">
                         <Deals />
                       </FeatureGuard>
+                    } />
+                    <Route path="/deals/unit-release-requests" element={
+                      <RoleGuard allowedRoles={['agent']}>
+                        <FeatureGuard feature="deals">
+                          <AgentUnitReleaseRequests />
+                        </FeatureGuard>
+                      </RoleGuard>
                     } />
 
                     <Route path="/organizations" element={<Organizations />} />
@@ -330,6 +339,13 @@ export default function App() {
                       <RoleGuard allowedRoles={['manager']}>
                         <FeatureGuard feature="team_management">
                           <MyTeam />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/manager/unit-release-requests" element={
+                      <RoleGuard allowedRoles={['manager']}>
+                        <FeatureGuard feature="inventory_management">
+                          <UnitReleaseRequests />
                         </FeatureGuard>
                       </RoleGuard>
                     } />

@@ -1,7 +1,6 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { unitTimelineService, type UnitTimelineEventWithCreator } from '../services/unitTimelineService'
 import { formatDate } from '../utils/dateFormat'
-import { useProfile } from '../hooks/useProfile'
 
 interface UnitTimelineProps {
   plotId: string
@@ -11,7 +10,6 @@ interface UnitTimelineProps {
 }
 
 export default function UnitTimeline({ plotId, plotNumber, className = '', hideHeader = false }: UnitTimelineProps) {
-  const { data: profile } = useProfile()
   const [events, setEvents] = useState<UnitTimelineEventWithCreator[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -59,6 +57,12 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
         return 'fas fa-user-plus'
       case 'note':
         return 'fas fa-sticky-note'
+      case 'release_requested':
+        return 'fas fa-hourglass-half'
+      case 'release_approved':
+        return 'fas fa-check-circle'
+      case 'release_rejected':
+        return 'fas fa-times-circle'
       default:
         return 'fas fa-circle'
     }
@@ -86,6 +90,12 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
         return 'text-warning'
       case 'note':
         return 'text-neutral-600'
+      case 'release_requested':
+        return 'text-warning'
+      case 'release_approved':
+        return 'text-success'
+      case 'release_rejected':
+        return 'text-error'
       default:
         return 'text-neutral-600'
     }
@@ -113,6 +123,12 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
         return 'bg-warning-light'
       case 'note':
         return 'bg-neutral-100'
+      case 'release_requested':
+        return 'bg-warning-light'
+      case 'release_approved':
+        return 'bg-success-light'
+      case 'release_rejected':
+        return 'bg-error-light'
       default:
         return 'bg-neutral-100'
     }
@@ -210,6 +226,27 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
       items.push({
         label: 'Sold By',
         value: String(metadata.sold_by)
+      })
+    }
+
+    if (metadata.reason) {
+      items.push({
+        label: 'Reason',
+        value: String(metadata.reason)
+      })
+    }
+
+    if (metadata.decision_notes) {
+      items.push({
+        label: 'Decision Notes',
+        value: String(metadata.decision_notes)
+      })
+    }
+
+    if (metadata.lead_name) {
+      items.push({
+        label: 'Lead',
+        value: String(metadata.lead_name)
       })
     }
 

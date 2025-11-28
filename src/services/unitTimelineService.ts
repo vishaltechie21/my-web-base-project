@@ -14,7 +14,10 @@ export type UnitTimelineEventType =
   | 'price_updated'
   | 'details_updated'
   | 'assignment'
-  | 'note';
+  | 'note'
+  | 'release_requested'
+  | 'release_approved'
+  | 'release_rejected';
 
 export interface UnitTimelineEventWithCreator extends UnitTimelineEvent {
   creator: {

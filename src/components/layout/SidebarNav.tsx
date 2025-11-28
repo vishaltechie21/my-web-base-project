@@ -262,6 +262,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               <NavItem to="/deals/won" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} />
               <NavItem to="/deals/lost" icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} />
               <NavItem to="/deals/reopen" icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={onNavigate} collapsed={collapsed} />
+              {profile?.role === 'agent' && (
+                <NavItem
+                  to="/deals/unit-release-requests"
+                  icon={<i className="fas fa-unlock" aria-hidden></i>}
+                  label="Unit Release Requests"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  {...guardProps}
+                />
+              )}
             </div>
           )}
         </div>
@@ -371,7 +381,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 <NavItem to="/my-organization" icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
               {showManagerOrgSection && (
-                <NavItem to="/manager/my-team" icon={<i className="fas fa-users" aria-hidden></i>} label="My Team" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem
+                  to="/manager/my-team"
+                  icon={<i className="fas fa-users" aria-hidden></i>}
+                  label="My Team"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  {...guardProps}
+                />
               )}
             </div>
           )}
@@ -394,7 +411,24 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && inventoryOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/projects" icon={<i className="fas fa-warehouse" aria-hidden></i>} label="Projects" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem
+                to="/projects"
+                icon={<i className="fas fa-warehouse" aria-hidden></i>}
+                label="Projects"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                {...guardProps}
+              />
+              {profile?.role === 'manager' && (
+                <NavItem
+                  to="/manager/unit-release-requests"
+                  icon={<i className="fas fa-unlock" aria-hidden></i>}
+                  label="Unit Release Requests"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  {...guardProps}
+                />
+              )}
             </div>
           )}
         </div>

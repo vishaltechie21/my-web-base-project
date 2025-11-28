@@ -11,6 +11,8 @@ import {
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
+import LeadUnitHoldCard from './LeadUnitHoldCard'
+import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 
 const sanitizeAlphaInput = (value: string) => value.replace(/[^A-Za-z\s]/g, '')
 
@@ -34,7 +36,12 @@ export default function LeadProfileOverview({
     handleIndividualFieldSave,
     handleCancelIndividualEdit,
     handleEditLead,
-    handleCancelEdit
+    handleCancelEdit,
+    hasInventoryFeature,
+    leadUnits,
+    unitReleaseRequests,
+    unitHoldLoading,
+    onRequestUnitRelease
 }: LeadProfileOverviewProps) {
     const handleFieldValueChange = (field: keyof LeadRow, value: string) => {
         setIndividualFieldValues(prev => ({ ...prev, [field]: value }))
@@ -496,6 +503,17 @@ export default function LeadProfileOverview({
             </div>
 
             <div className="space-y-6">
+                {hasInventoryFeature && (
+                    <LeadUnitHoldCard
+                        lead={lead}
+                        profile={profile}
+                        hasInventoryFeature={hasInventoryFeature}
+                        units={leadUnits}
+                        requests={unitReleaseRequests}
+                        loading={unitHoldLoading}
+                        onRequestRelease={onRequestUnitRelease}
+                    />
+                )}
                 {lead.is_deal && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
@@ -1021,6 +1039,11 @@ type LeadProfileOverviewProps = {
     handleCancelIndividualEdit: (fieldName: keyof LeadRow) => void
     handleEditLead: () => void
     handleCancelEdit: () => void
+    hasInventoryFeature: boolean
+    leadUnits: LeadUnitSummary[]
+    unitReleaseRequests: UnitReleaseRequestWithRelations[]
+    unitHoldLoading: boolean
+    onRequestUnitRelease: (unit: LeadUnitSummary) => void
 }
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
