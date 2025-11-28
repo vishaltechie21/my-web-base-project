@@ -658,26 +658,24 @@ export default function DealQuotationModal({
         const unitsUpdated: string[] = []
         const unitsFailed: string[] = []
 
+        if (!profile) {
+          throw new Error('User profile not found')
+        }
+
         for (const unitId of validUnits) {
           try {
-            const { error: unitUpdateError } = await supabase
-              .from('plots')
-              .update({
+            await ProjectService.updatePlot(
+              unitId,
+              {
                 status: 'hold',
                 hold_by: userName,
                 hold_valid_till: formattedExpiryDate
                   ? new Date(`${formattedExpiryDate}T23:59:59Z`).toISOString()
-                  : null,
-                updated_at: new Date().toISOString()
-              })
-              .eq('id', unitId)
-
-            if (unitUpdateError) {
-              console.error(`Error updating unit ${unitId}:`, unitUpdateError)
-              unitsFailed.push(unitId)
-            } else {
-              unitsUpdated.push(unitId)
-            }
+                  : null
+              },
+              profile
+            )
+            unitsUpdated.push(unitId)
           } catch (unitError) {
             console.error(`Error setting unit ${unitId} to hold:`, unitError)
             unitsFailed.push(unitId)
@@ -783,17 +781,21 @@ export default function DealQuotationModal({
                 hold_valid_till: formattedExpiryDate || null
               })
 
-              const { error: unitUpdateError } = await supabase
-                .from('plots')
-                .update({
-                  hold_valid_till: formattedExpiryDate
-                    ? new Date(`${formattedExpiryDate}T23:59:59Z`).toISOString()
-                    : null
-                })
-                .eq('id', unit.id)
-
-              if (unitUpdateError) {
-                console.error(`Error updating hold expiry for unit ${unit.id}:`, unitUpdateError)
+              // Update hold_valid_till using ProjectService to ensure timeline events are created
+              if (profile) {
+                try {
+                  await ProjectService.updatePlot(
+                    unit.id,
+                    {
+                      hold_valid_till: formattedExpiryDate
+                        ? new Date(`${formattedExpiryDate}T23:59:59Z`).toISOString()
+                        : null
+                    },
+                    profile
+                  )
+                } catch (unitUpdateError) {
+                  console.error(`Error updating hold expiry for unit ${unit.id}:`, unitUpdateError)
+                }
               }
             }
           }
