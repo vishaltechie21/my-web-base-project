@@ -15,6 +15,7 @@ export interface UserCreationData {
   name: string
   email: string
   role: 'agent'
+  phone?: string
   parentId: string
   organizationId: string
 }
@@ -402,6 +403,7 @@ export class ManagerService {
         name: agentData.name,
         email: agentData.email,
         password: undefined, // Backend will auto-generate if not provided
+        phone: agentData.phone || '',
         managerId: this.user.id,
         organizationId: agentData.organizationId
       })
