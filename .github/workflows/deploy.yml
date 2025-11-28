@@ -3,7 +3,7 @@ name: Build and Deploy React Vite App
 on:
   push:
     branches:
-      - maxpine-groups
+      - main
     paths-ignore:
       - '.github/workflows/**'
 
