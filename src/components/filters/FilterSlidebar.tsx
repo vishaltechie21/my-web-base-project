@@ -61,6 +61,7 @@ export default function ZohoStyleFilterPanel({
   const [holdByOptions, setHoldByOptions] = useState<string[]>([])
   const [selectedBlocks, setSelectedBlocks] = useState<string[]>([])
   const [blockScopeMode, setBlockScopeMode] = useState<'all' | 'specific'>(inventoryScope === 'list' ? 'all' : 'specific')
+  const [multiSelectSearchTerms, setMultiSelectSearchTerms] = useState<Record<string, string>>({})
   const sidebarRef = useRef<HTMLDivElement>(null)
 
   const filterStorageKey = projectId
@@ -1304,8 +1305,39 @@ export default function ZohoStyleFilterPanel({
     )
   }
 
+  const clearMultiSelectSearch = (filterId: string) => {
+    setMultiSelectSearchTerms(prev => {
+      if (!(filterId in prev)) {
+        return prev
+      }
+      const { [filterId]: _removed, ...rest } = prev
+      return rest
+    })
+  }
+
+  const handleToggleFilterActive = (filterId: string, isActive: boolean) => {
+    updateFieldFilter(filterId, { active: !isActive })
+    if (isActive) {
+      clearMultiSelectSearch(filterId)
+    }
+  }
+
+  const handleMultiSelectSearchChange = (filterId: string, query: string) => {
+    setMultiSelectSearchTerms(prev => {
+      if (query.trim() === '') {
+        const { [filterId]: _removed, ...rest } = prev
+        return rest
+      }
+      return {
+        ...prev,
+        [filterId]: query
+      }
+    })
+  }
+
   // Handle multiselect checkbox toggle
   const handleMultiSelectToggle = (filterId: string, option: string) => {
+    let shouldClearSearch = false
     setFieldFilters(prev =>
       prev.map(filter => {
         if (filter.id === filterId) {
@@ -1313,11 +1345,17 @@ export default function ZohoStyleFilterPanel({
           const newValue = currentValue.includes(option)
             ? currentValue.filter((v: string) => v !== option)
             : [...currentValue, option]
+          if (newValue.length === 0) {
+            shouldClearSearch = true
+          }
           return { ...filter, value: newValue, active: newValue.length > 0 }
         }
         return filter
       })
     )
+    if (shouldClearSearch) {
+      clearMultiSelectSearch(filterId)
+    }
   }
 
   const handleBlockSelectionToggle = (blockId: string) => {
@@ -1480,6 +1518,7 @@ export default function ZohoStyleFilterPanel({
       active: false,
       value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : f.type === 'number' ? null : ''
     })))
+    setMultiSelectSearchTerms({})
     setSearchTerm('')
     resetSelectedBlocks()
     setBlockScopeMode('specific')
@@ -1713,9 +1752,7 @@ export default function ZohoStyleFilterPanel({
                     <input
                       type="checkbox"
                       checked={filter.active}
-                      onChange={() =>
-                        updateFieldFilter(filter.id, { active: !filter.active })
-                      }
+                      onChange={() => handleToggleFilterActive(filter.id, filter.active)}
                       className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
                     />
                     <span className="ml-3 text-sm font-semibold text-neutral-800">{filter.label}</span>
@@ -1763,30 +1800,54 @@ export default function ZohoStyleFilterPanel({
                     )}
 
                     {/* Multi-Select with Checkboxes */}
-                    {filter.type === 'multiselect' && (
-                      <div className="space-y-2 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
-                        <>
-                          <p className="text-xs text-neutral-600 font-medium mb-2">
-                            Select {filter.operator === 'include' ? 'to include' : 'to exclude'}:
-                          </p>
+                    {filter.type === 'multiselect' && (() => {
+                      const searchValue = multiSelectSearchTerms[filter.id] ?? ''
+                      const normalizedQuery = searchValue.trim().toLowerCase()
+                      const optionList = filter.options ?? []
+                      const filteredOptions = normalizedQuery
+                        ? optionList.filter(option =>
+                          option.toLowerCase().includes(normalizedQuery)
+                        )
+                        : optionList
+
+                      return (
+                        <div className="space-y-3 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
+                          <div>
+                            <p className="text-xs text-neutral-600 font-medium mb-2">
+                              Select {filter.operator === 'include' ? 'to include' : 'to exclude'}:
+                            </p>
+                            <input
+                              type="search"
+                              value={searchValue}
+                              onChange={(e) => handleMultiSelectSearchChange(filter.id, e.target.value)}
+                              placeholder={`Search ${filter.label.toLowerCase()}...`}
+                              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 bg-white"
+                            />
+                          </div>
                           <div className="space-y-2 max-h-48 overflow-y-auto">
-                            {filter.options?.map(option => {
-                              const isChecked = Array.isArray(filter.value) && filter.value.includes(option)
-                              return (
-                                <label
-                                  key={option}
-                                  className="flex items-center p-2 hover:bg-background-secondary rounded-md cursor-pointer transition-colors duration-150"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    onChange={() => handleMultiSelectToggle(filter.id, option)}
-                                    className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
-                                  />
-                                  <span className="ml-3 text-sm text-neutral-700">{option}</span>
-                                </label>
-                              )
-                            })}
+                            {filteredOptions.length > 0 ? (
+                              filteredOptions.map(option => {
+                                const isChecked = Array.isArray(filter.value) && filter.value.includes(option)
+                                return (
+                                  <label
+                                    key={option}
+                                    className="flex items-center p-2 hover:bg-background-secondary rounded-md cursor-pointer transition-colors duration-150"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => handleMultiSelectToggle(filter.id, option)}
+                                      className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
+                                    />
+                                    <span className="ml-3 text-sm text-neutral-700">{option}</span>
+                                  </label>
+                                )
+                              })
+                            ) : (
+                              <p className="text-xs text-neutral-500 px-2 py-1 italic">
+                                No matching options
+                              </p>
+                            )}
                           </div>
                           {Array.isArray(filter.value) && filter.value.length > 0 && (
                             <div className="mt-2 pt-2 border-t border-neutral-200">
@@ -1795,9 +1856,9 @@ export default function ZohoStyleFilterPanel({
                               </p>
                             </div>
                           )}
-                        </>
-                      </div>
-                    )}
+                        </div>
+                      )
+                    })()}
 
                     {/* Date Input */}
                     {filter.type === 'date' && (
