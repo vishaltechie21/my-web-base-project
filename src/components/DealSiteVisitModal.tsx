@@ -31,14 +31,39 @@ interface DealSiteVisitModalProps {
   }
 }
 
-// Time slots for selection
-const TIME_SLOTS = [
-  '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM',
-  '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM',
-  '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM',
-  '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM',
-  '05:00 PM', '05:30 PM', '06:00 PM'
-]
+// Generate all 24-hour time slots (30-minute intervals)
+const generateTimeSlots = (): string[] => {
+  const slots: string[] = []
+  
+  // Generate times from 12:00 AM to 11:30 PM
+  for (let hour = 0; hour < 24; hour++) {
+    for (let minute = 0; minute < 60; minute += 30) {
+      let displayHour = hour
+      let meridiem = 'AM'
+      
+      if (hour === 0) {
+        displayHour = 12
+        meridiem = 'AM'
+      } else if (hour === 12) {
+        displayHour = 12
+        meridiem = 'PM'
+      } else if (hour > 12) {
+        displayHour = hour - 12
+        meridiem = 'PM'
+      } else {
+        meridiem = 'AM'
+      }
+      
+      const timeString = `${displayHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} ${meridiem}`
+      slots.push(timeString)
+    }
+  }
+  
+  return slots
+}
+
+// Time slots for selection (all 24 hours)
+const TIME_SLOTS = generateTimeSlots()
 
 const ALPHABET_REGEX = /[A-Za-z]/
 
