@@ -268,49 +268,6 @@ export default function ProjectDetail() {
     return project.blocks.find(block => block.id === effectiveBlockId) || null
   }, [hasBlocks, project, effectiveBlockId])
 
-  useEffect(() => {
-    setInventoryFilters(null)
-    setShowInventoryFilters(false)
-  }, [id])
-
-  const blockNameMap = useMemo(() => {
-    if (!project?.blocks) return {}
-    return project.blocks.reduce<Record<string, string>>((acc, block) => {
-      acc[block.id] = block.name
-      return acc
-    }, {})
-  }, [project?.blocks])
-
-  const effectiveBlockId = useMemo(() => {
-    if (inventoryViewMode === 'list') {
-      return null
-    }
-    if (inventoryFilterState.includeBlocks.length > 0) {
-      return inventoryFilterState.includeBlocks[0]
-    }
-    return selectedBlockId
-  }, [inventoryFilterState.includeBlocks, selectedBlockId, inventoryViewMode])
-
-  useEffect(() => {
-    if (!hasBlocks) {
-      return
-    }
-
-    if (inventoryFilterState.includeBlocks.length > 0) {
-      const nextBlockId = inventoryFilterState.includeBlocks[0]
-      if (nextBlockId && nextBlockId !== selectedBlockId) {
-        setSelectedBlockId(nextBlockId)
-      }
-    }
-  }, [inventoryFilterState.includeBlocks, hasBlocks, selectedBlockId])
-
-  const activeBlock = useMemo(() => {
-    if (!hasBlocks || !project || !effectiveBlockId) {
-      return null
-    }
-    return project.blocks.find(block => block.id === effectiveBlockId) || null
-  }, [hasBlocks, project, effectiveBlockId])
-
   // Collect plots for current context (block vs legacy)
   const blockScopedPlots = useMemo(() => {
     if (!project) return []

@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
 import { formatDateTime } from '../utils/timeFormat';
-import { useNavigate } from 'react-router-dom';
 
 interface CallHistoryProps {
   leadId: string;
@@ -253,7 +253,6 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                     rel="noopener noreferrer"
                     onClick={handleRecordingLinkClick}
                     className="text-primary hover:text-primary-dark text-sm cursor-pointer"
-                    onClick={stopPropagation}
                   >
                     <i className="fas fa-play mr-1"></i>
                     Listen to Recording
