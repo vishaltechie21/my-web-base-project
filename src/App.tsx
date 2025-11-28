@@ -362,7 +362,7 @@ export default function App() {
                     <Route path="/profile" element={<ProfileSettings />} />
                     <Route path="/hrms" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
                           <HRMSDashboard />
                         </RoleGuard>
                       </FeatureGuard>
@@ -383,7 +383,7 @@ export default function App() {
                     } />
                     <Route path="/hrms/attendance" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
                           <Attendance />
                         </RoleGuard>
                       </FeatureGuard>
@@ -432,7 +432,7 @@ export default function App() {
                     } />
                     <Route path="/hrms/documents" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
                           <Documents />
                         </RoleGuard>
                       </FeatureGuard>
