@@ -173,7 +173,8 @@ export default function OrganizationDetails() {
     name: string
     email: string
     password: string
-    agents: Array<{ name: string; email: string; password: string }>
+    phone?: string
+    agents: Array<{ name: string; email: string; password: string; phone?: string }>
   }) => {
     if (!organization) return
 
@@ -182,7 +183,8 @@ export default function OrganizationDetails() {
         .map(agent => ({
           name: agent.name.trim(),
           email: agent.email.trim(),
-          password: agent.password.trim()
+          password: agent.password.trim(),
+          phone: agent.phone || ''
         }))
         .filter(agent => agent.name && agent.email)
 
@@ -226,11 +228,13 @@ export default function OrganizationDetails() {
         name: managerData.name,
         email: managerData.email,
         password: managerData.password,
+        phone: managerData.phone || '',
         organizationId: organization.id,
         initialAgents: sanitizedAgents.map(agent => ({
           name: agent.name,
           email: agent.email,
-          password: agent.password
+          password: agent.password,
+          phone: agent.phone || ''
         }))
       })
 
@@ -415,7 +419,7 @@ export default function OrganizationDetails() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone?: string }) => {
     if (!selectedManagerForAgent || !organization) return
     if (!selectedManagerForAgent || !organization) return
 
@@ -453,6 +457,7 @@ export default function OrganizationDetails() {
         name: agentData.name,
         email: agentData.email,
         password: agentData.password,
+        phone: agentData.phone || '',
         managerId: selectedManagerForAgent.id,
         organizationId: organization.id
       })

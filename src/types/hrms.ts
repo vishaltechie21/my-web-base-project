@@ -173,6 +173,7 @@ export interface HrmsTask {
   update_reminder_hours: number
   performance_impacted: boolean
   notes: string | null
+  status_update_note: string | null
   created_at: string
   updated_at: string
   // Joined data
@@ -199,6 +200,7 @@ export interface UpdateHrmsTaskData {
   priority?: HrmsTaskPriority
   due_date?: string
   notes?: string
+  status_update_note?: string | null
 }
 
 export interface Appraisal {

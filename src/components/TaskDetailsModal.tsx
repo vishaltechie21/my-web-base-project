@@ -534,7 +534,7 @@ export default function TaskDetailsModal({
             {task.task_metadata.due_date && (
               <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                  Due Date
+                  Due Date{task.task_metadata.due_time && ' & Time'}
                 </label>
                 <div className="flex items-center gap-3 text-neutral-700">
                   <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
@@ -759,7 +759,7 @@ export default function TaskDetailsModal({
               {task.task_metadata.due_date && (
                 <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                   <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                    Due Date
+                    Due Date{task.task_metadata.due_time && ' & Time'}
                   </label>
                   <div className="flex items-center gap-3 text-neutral-700">
                     <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">

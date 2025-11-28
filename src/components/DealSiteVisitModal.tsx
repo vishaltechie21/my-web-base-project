@@ -310,6 +310,11 @@ export default function DealSiteVisitModal({
       const formattedDate = preferredDate.includes('-') ? preferredDate :
         new Date(preferredDate).toISOString().split('T')[0]
 
+      const selectedProject = projects.find(p => p.id === selectedProjectId)
+      if (!selectedProject) {
+        throw new Error('Selected project not found')
+      }
+
       // Update deal stage and site visit details
       const { error } = await supabase
         .from('leads')

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
@@ -29,6 +30,22 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     if (!phone) return '';
     // Remove all non-digit characters
     return phone.replace(/\D/g, '');
+  };
+
+  const handleNavigateToCallDetails = (callId: string) => {
+    if (!callId) return;
+    navigate(`/calls/${callId}`);
+  };
+
+  const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>, callId: string) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      handleNavigateToCallDetails(callId);
+    }
+  };
+
+  const handleRecordingLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    event.stopPropagation();
   };
 
   const loadCallHistory = async () => {
@@ -234,8 +251,8 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                     href={call.recording_url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={handleRecordingLinkClick}
                     className="text-primary hover:text-primary-dark text-sm cursor-pointer"
-                    onClick={stopPropagation}
                   >
                     <i className="fas fa-play mr-1"></i>
                     Listen to Recording

@@ -244,8 +244,21 @@ export default function Login() {
             </button>
           </form>
 
-          {/* Footer Link */}
-          <div className="mt-8 text-center">          
+          {/* Footer Links */}
+          <div className="mt-8 text-center">
+            <div className="flex flex-wrap justify-center items-center gap-4 text-sm">
+              <Link to="/privacy" className="text-neutral-500 hover:text-primary transition-colors">
+                Privacy Policy
+              </Link>
+              <span className="text-neutral-300">•</span>
+              <Link to="/terms" className="text-neutral-500 hover:text-primary transition-colors">
+                Terms of Service
+              </Link>
+              <span className="text-neutral-300">•</span>
+              <Link to="/support" className="text-neutral-500 hover:text-primary transition-colors">
+                Support
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -367,7 +380,6 @@ export default function Login() {
           <p className="text-sm text-neutral-500 mb-2">
             © 2025, MaxPine Media Pvt. Ltd. All Rights Reserved.
           </p>
-          
         </div>
       </div>
     </div>

@@ -137,6 +137,7 @@ export class LeaveService {
    */
   async getLeaveRequests(filters?: {
     userId?: string
+    managerId?: string
     status?: LeaveRequestStatus
     startDate?: string
     endDate?: string
@@ -154,7 +155,21 @@ export class LeaveService {
         `
         )
 
-      if (filters?.userId) {
+      if (filters?.managerId) {
+        const { data: managerAgents, error: managerAgentsError } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'agent')
+          .or(`parent_id.eq.${filters.managerId},reporting_manager_id.eq.${filters.managerId}`)
+
+        if (managerAgentsError) {
+          console.error('Error fetching manager team members:', managerAgentsError)
+          throw new Error('Failed to fetch manager leave requests')
+        }
+
+        const userIds = [filters.managerId, ...(managerAgents?.map((agent) => agent.id) || [])]
+        query = query.in('user_id', userIds)
+      } else if (filters?.userId) {
         query = query.eq('user_id', filters.userId)
       } else if (filters?.organizationId) {
         // Get all users in organization
@@ -206,9 +221,9 @@ export class LeaveService {
     approverId: string
   ): Promise<LeaveRequest> {
     try {
-      // Check permissions - only organization role can approve
-      if (this.user.role !== 'organization') {
-        throw new Error('Only organization accounts can approve leave requests')
+      // Check permissions - only organization or manager roles can approve
+      if (this.user.role !== 'organization' && this.user.role !== 'manager') {
+        throw new Error('Only organization and manager accounts can approve leave requests')
       }
 
       // Get leave request
@@ -294,9 +309,9 @@ export class LeaveService {
     reason: string
   ): Promise<LeaveRequest> {
     try {
-      // Check permissions - only organization role can reject
-      if (this.user.role !== 'organization') {
-        throw new Error('Only organization accounts can reject leave requests')
+      // Check permissions - only organization or manager roles can reject
+      if (this.user.role !== 'organization' && this.user.role !== 'manager') {
+        throw new Error('Only organization and manager accounts can reject leave requests')
       }
 
       const { data, error } = await supabase
