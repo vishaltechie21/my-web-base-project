@@ -2233,7 +2233,7 @@ export type Database = {
         | "integration_sync"
         | "task_reminder"
         | "message"
-      crm_role: "administrator" | "organization" | "manager" | "agent"
+      crm_role: "administrator" | "organization" | "hr" | "manager" | "agent"
       crm_user_status: "active" | "inactive" | "suspended"
       employment_status: "active" | "on_leave" | "terminated" | "resigned"
       employment_type: "full_time" | "part_time" | "contract" | "intern"
@@ -2405,7 +2405,7 @@ export const Constants = {
         "task_reminder",
         "message",
       ],
-      crm_role: ["administrator", "organization", "manager", "agent"],
+      crm_role: ["administrator", "organization", "hr", "manager", "agent"],
       crm_user_status: ["active", "inactive", "suspended"],
       employment_status: ["active", "on_leave", "terminated", "resigned"],
       employment_type: ["full_time", "part_time", "contract", "intern"],

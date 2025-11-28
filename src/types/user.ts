@@ -1,4 +1,4 @@
-export type CrmRole = 'administrator' | 'organization' | 'manager' | 'agent'
+export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent'
 
 export type OrganizationPermission =
   | 'delete_managers'
