@@ -214,7 +214,46 @@ export class HrmsTaskService {
       throw new Error(`Failed to fetch tasks: ${error.message}`)
     }
 
-    return (data || []) as HrmsTask[]
+    const tasks = (data || []) as HrmsTask[]
+    
+    // Automatically check and mark overdue tasks (client-side logic)
+    // This ensures tasks are marked as overdue when fetched
+    const now = new Date()
+    const overdueTaskIds: string[] = []
+    
+    for (const task of tasks) {
+      if (task.status === 'completed' || task.status === 'cancelled' || task.status === 'overdue') {
+        continue
+      }
+      
+      const dueDate = new Date(task.due_date)
+      if (dueDate < now && !task.completed_at) {
+        overdueTaskIds.push(task.id)
+      }
+    }
+    
+    // Update overdue tasks in batch if any found
+    if (overdueTaskIds.length > 0 && ['administrator', 'organization', 'hr'].includes(this.user.role)) {
+      // Only admin/organization/hr can update status, but we check overdue for all users
+      try {
+        await supabase
+          .from('hrms_tasks')
+          .update({ status: 'overdue', updated_at: now.toISOString() })
+          .in('id', overdueTaskIds)
+        
+        // Update local task status
+        for (const task of tasks) {
+          if (overdueTaskIds.includes(task.id)) {
+            task.status = 'overdue'
+          }
+        }
+      } catch (updateError) {
+        // Log but don't fail the request if marking overdue fails
+        console.error('Error marking overdue tasks during fetch:', updateError)
+      }
+    }
+
+    return tasks
   }
 
   /**
@@ -278,6 +317,7 @@ export class HrmsTaskService {
 
   /**
    * Mark tasks as overdue (should be called periodically)
+   * Updates tasks that are past their due date and not completed
    */
   async markOverdueTasks(): Promise<void> {
     if (!this.user) {
@@ -288,8 +328,18 @@ export class HrmsTaskService {
       throw new Error('Only administrators, organizations, and HR can mark tasks as overdue')
     }
 
-    // Call the database function
-    const { error } = await supabase.rpc('fn_mark_overdue_tasks')
+    const now = new Date().toISOString()
+
+    // Update tasks that are overdue
+    const { error } = await supabase
+      .from('hrms_tasks')
+      .update({ 
+        status: 'overdue',
+        updated_at: now
+      })
+      .in('status', ['pending', 'in_progress'])
+      .lt('due_date', now)
+      .is('completed_at', null)
 
     if (error) {
       console.error('Error marking overdue tasks:', error)
