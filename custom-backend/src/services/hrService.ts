@@ -39,9 +39,9 @@ export class HrService {
     return name.trim().replace(/\s+/g, ' ');
   }
 
-  static async createHrUser(orgId: string, name: string, email: string): Promise<{
+  static async createHrUser(orgId: string, name: string, email: string, password?: string): Promise<{
     hr: HrUserRecord;
-    tempPassword: string;
+    tempPassword?: string;
   }> {
     if (!orgId) {
       throw new Error('Organization ID is required');
@@ -68,8 +68,19 @@ export class HrService {
       throw new Error('Email already exists');
     }
 
-    const tempPassword = generateTempPassword();
-    const passwordHash = hashPassword(tempPassword);
+    if (password?.trim()) {
+      const trimmed = password.trim();
+      if (trimmed.length < 8) {
+        throw new Error('Password must be at least 8 characters long');
+      }
+      const complexityRegex = /^(?=.*[A-Za-z])(?=.*\d).+$/;
+      if (!complexityRegex.test(trimmed)) {
+        throw new Error('Password must include at least one letter and one number');
+      }
+    }
+
+    const chosenPassword = password?.trim() || generateTempPassword();
+    const passwordHash = hashPassword(chosenPassword);
 
     const { data: created, error: insertError } = await supabase
       .from('users')
@@ -93,7 +104,7 @@ export class HrService {
 
     return {
       hr: created as HrUserRecord,
-      tempPassword,
+      ...(password ? {} : { tempPassword: chosenPassword }),
     };
   }
 

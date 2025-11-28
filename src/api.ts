@@ -1,10 +1,7 @@
-// For localhost development
-// const API_BASE_URL = 'http://localhost:3002';
-
-// For production (Render)
-const API_BASE_URL = 'https://rushclick-crm-zzn8.onrender.com'
-
-// For production (AWS)
-// const API_BASE_URL = 'https://api.rushclickmedia.com';
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV
+    ? 'http://localhost:3002'
+    : 'https://rushclick-crm-zzn8.onrender.com');
 
 export { API_BASE_URL };

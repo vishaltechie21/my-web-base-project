@@ -8,7 +8,7 @@ import Avatar from '../Avatar'
 import { useProfile } from '../../hooks/useProfile'
 import type { Database } from '../../../supabase/types/database.types'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
-import { useModule } from './ModuleProvider'
+import { useModule } from './module-context'
 import { useFeatures } from './FeatureProvider'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../types/user'
@@ -126,7 +126,7 @@ export default function AppLayout() {
       window.removeEventListener('sessionUpdated', handleSessionUpdate as EventListener)
       window.removeEventListener('profile-image-preview', handleProfilePreview as EventListener)
     }
-  }, [updateUserFromSession])
+  }, [updateUserFromSession, profile])
 
   useEffect(() => {
     if (profile) {
@@ -209,7 +209,6 @@ export default function AppLayout() {
   }, [profile?.profile_image, profileImageOverride])
 
   const displayName = profile?.name ?? userData?.name ?? 'User'
-  const displayRole = profile?.role ?? userData?.role ?? null
   const displayImage =
     profileImageOverride !== undefined ? profileImageOverride : profile?.profile_image ?? userData?.profileImage ?? null
 
@@ -365,7 +364,7 @@ export default function AppLayout() {
             </div>
             <div className="flex items-center gap-3">
               {/* Module Switcher */}
-              {hasHRMSFeature && (
+              {hasHRMSFeature && profile?.role !== 'hr' && (
                 <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                   <button
                     onClick={() => switchToModule('crm')}
