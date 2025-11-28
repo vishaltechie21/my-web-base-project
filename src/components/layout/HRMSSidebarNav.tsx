@@ -184,6 +184,17 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         />
       </div>
 
+      {/* Tasks */}
+      <div>
+        <NavItem 
+          to="/hrms/tasks" 
+          icon={<i className="fas fa-tasks" aria-hidden></i>} 
+          label="Tasks" 
+          onClick={onNavigate} 
+          collapsed={collapsed}
+        />
+      </div>
+
       {/* Onboarding - Organization Only */}
       {isOrganization && (
         <div>

@@ -152,6 +152,55 @@ export interface EmployeeKPI {
 
 export type KPIStatus = 'on_track' | 'at_risk' | 'below_target'
 
+// HRMS Task Management
+export type HrmsTaskStatus = 'pending' | 'in_progress' | 'completed' | 'overdue' | 'cancelled'
+export type HrmsTaskPriority = 'low' | 'normal' | 'high' | 'urgent'
+
+export interface HrmsTask {
+  id: string
+  organization_id: string
+  title: string
+  description: string | null
+  assigned_to: string
+  assigned_by: string
+  status: HrmsTaskStatus
+  priority: HrmsTaskPriority
+  due_date: string
+  completed_at: string | null
+  completed_by: string | null
+  last_updated_at: string | null
+  last_updated_by: string | null
+  update_reminder_hours: number
+  performance_impacted: boolean
+  notes: string | null
+  created_at: string
+  updated_at: string
+  // Joined data
+  assigned_to_user?: { id: string; name: string; email: string; role: string }
+  assigned_by_user?: { id: string; name: string; email: string; role: string }
+  completed_by_user?: { id: string; name: string; email: string; role: string } | null
+  last_updated_by_user?: { id: string; name: string; email: string; role: string } | null
+}
+
+export interface CreateHrmsTaskData {
+  title: string
+  description?: string
+  assigned_to: string
+  priority?: HrmsTaskPriority
+  due_date: string
+  update_reminder_hours?: number
+  notes?: string
+}
+
+export interface UpdateHrmsTaskData {
+  title?: string
+  description?: string
+  status?: HrmsTaskStatus
+  priority?: HrmsTaskPriority
+  due_date?: string
+  notes?: string
+}
+
 export interface Appraisal {
   id: string
   user_id: string
