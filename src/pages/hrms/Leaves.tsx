@@ -79,10 +79,21 @@ export default function Leaves() {
           }
           setLeaveTypes(types)
 
-          const requests = await leaveService.getLeaveRequests({
-            organizationId,
-            userId: profile.role === 'agent' ? profile.id : undefined
-          })
+          const requestFilters: {
+            userId?: string
+            managerId?: string
+            organizationId?: string
+          } = {}
+
+          if (profile.role === 'agent') {
+            requestFilters.userId = profile.id
+          } else if (profile.role === 'manager') {
+            requestFilters.managerId = profile.id
+          } else if (organizationId) {
+            requestFilters.organizationId = organizationId
+          }
+
+          const requests = await leaveService.getLeaveRequests(requestFilters)
           setLeaveRequests(requests)
 
           // Load leave balances only for employees (agents and managers), not for organizations
@@ -207,10 +218,10 @@ export default function Leaves() {
   }
 
   const handleApproveLeave = async (requestId: string) => {
-    if (!profile || profile.role !== 'organization') {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'manager')) {
       await Swal.fire({
         title: 'Permission Denied',
-        text: 'Only organization accounts can approve leave requests.',
+        text: 'Only organization and manager accounts can approve leave requests.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -228,10 +239,10 @@ export default function Leaves() {
   }
 
   const handleRejectLeave = async (requestId: string) => {
-    if (!profile || profile.role !== 'organization') {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'manager')) {
       await Swal.fire({
         title: 'Permission Denied',
-        text: 'Only organization accounts can reject leave requests.',
+        text: 'Only organization and manager accounts can reject leave requests.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -456,7 +467,7 @@ export default function Leaves() {
             requests={leaveRequests}
             onApprove={handleApproveLeave}
             onReject={handleRejectLeave}
-            canApprove={profile?.role === 'organization'}
+            canApprove={profile?.role === 'organization' || profile?.role === 'manager'}
           />
         )}
         {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager') && (
