@@ -142,8 +142,9 @@ export default function Organizations() {
       name: string
       email: string
       password: string
+      phone?: string
       profileImage?: string | null
-      agents: Array<{ name: string; email: string; password: string; profileImage?: string | null }>
+      agents: Array<{ name: string; email: string; password: string; phone?: string; profileImage?: string | null }>
     },
     organizationId: string
   ) => {
@@ -153,6 +154,7 @@ export default function Organizations() {
           name: agent.name.trim(),
           email: agent.email.trim(),
           password: agent.password.trim(),
+          phone: agent.phone || '',
           profileImage: agent.profileImage ?? undefined
         }))
         .filter(agent => agent.name && agent.email)
@@ -200,12 +202,14 @@ export default function Organizations() {
         name: managerData.name,
         email: managerData.email,
         password: managerData.password,
+        phone: managerData.phone || '',
         organizationId,
         profileImage: managerData.profileImage ?? undefined,
         initialAgents: sanitizedAgents.map(agent => ({
           name: agent.name,
           email: agent.email,
           password: agent.password,
+          phone: agent.phone || '',
           profileImage: agent.profileImage ?? undefined
         }))
       })
@@ -321,7 +325,7 @@ export default function Organizations() {
 
   // Create Agent - Using Backend API (secure password hashing on backend)
   const handleCreateUser = async (
-    userData: { name: string; email: string; password: string; profileImage?: string | null },
+    userData: { name: string; email: string; password: string; phone?: string; profileImage?: string | null },
     managerId: string,
     organizationId: string
   ) => {
@@ -348,6 +352,7 @@ export default function Organizations() {
         name: userData.name,
         email: userData.email,
         password: userData.password,
+        phone: userData.phone || '',
         managerId,
         organizationId,
         profileImage: userData.profileImage ?? undefined
@@ -1410,6 +1415,7 @@ type AgentFormState = {
   name: string
   email: string
   password: string
+  phone?: string
   profileImage: string | null
 }
 
@@ -1426,8 +1432,9 @@ function CreateManagerModal({
       name: string
       email: string
       password: string
+      phone?: string
       profileImage?: string | null
-      agents: Array<{ name: string; email: string; password: string; profileImage?: string | null }>
+      agents: Array<{ name: string; email: string; password: string; phone?: string; profileImage?: string | null }>
     },
     organizationId: string
   ) => void
@@ -1439,7 +1446,7 @@ function CreateManagerModal({
     profileImage: null
   })
   const [agents, setAgents] = useState<AgentFormState[]>([
-    { name: '', email: '', password: '', profileImage: null }
+    { name: '', email: '', password: '', phone: '', profileImage: null }
   ])
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -1453,6 +1460,7 @@ function CreateManagerModal({
         name: agent.name.trim(),
         email: agent.email.trim(),
         password: agent.password.trim(),
+        phone: agent.phone || '',
         profileImage: agent.profileImage ?? undefined
       }))
       .filter(agent => agent.name && agent.email)
@@ -1915,7 +1923,7 @@ function CreateAgentModal({
   manager: CrmUserProfile
   organizationId: string
   onClose: () => void
-  onCreate: (data: { name: string; email: string; password: string; profileImage?: string | null }, managerId: string, organizationId: string) => void
+  onCreate: (data: { name: string; email: string; password: string; phone?: string; profileImage?: string | null }, managerId: string, organizationId: string) => void
 }) {
   const [formData, setFormData] = useState<{ name: string; email: string; password: string; profileImage: string | null }>({
     name: '',

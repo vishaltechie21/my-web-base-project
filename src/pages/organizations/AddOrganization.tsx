@@ -50,6 +50,7 @@ type ManagerPlan = {
   name: string
   email: string
   password: string
+  phone?: string
   profileImage: string | null
   usersCount: number | undefined
 }
@@ -60,6 +61,7 @@ type PlannedUser = {
   name: string
   email: string
   password?: string
+  phone?: string
   profileImage?: string | null
 }
 
@@ -395,6 +397,7 @@ export default function AddOrganization() {
           name: u.name.trim(),
           email: u.email.trim(),
           password: u.password ? u.password.trim() : '',
+          phone: u.phone?.trim() || '',
           profileImage: u.profileImage ?? undefined
         }))
 
@@ -415,6 +418,7 @@ export default function AddOrganization() {
           name: s.name.trim(),
           email: s.email.trim(),
           password: s.password,
+          phone: s.phone?.trim() || '',
           organizationId,
           profileImage: s.profileImage ?? undefined,
           initialAgents: sanitizedAgents
@@ -1349,7 +1353,7 @@ function PlannedUsersEditor({
     if (limit > target.length) {
       const toAdd = limit - target.length
       for (let i = 0; i < toAdd; i++) {
-        target.push({ id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', profileImage: null })
+        target.push({ id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', phone: '', profileImage: null })
       }
       if (toAdd > 0) onChange(target)
     } else if (limit < target.length) {
@@ -1369,7 +1373,7 @@ function PlannedUsersEditor({
     const limit = Math.max(1, desiredCount)
     const current = (existing ?? []).length
     if (current >= limit) return
-    onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', profileImage: null }])
+    onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', phone: '', profileImage: null }])
   }
 
   function removeRow(id: string): void {

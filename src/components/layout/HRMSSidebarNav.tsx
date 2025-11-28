@@ -106,6 +106,8 @@ function SectionHeader({
 export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const { data: profile } = useProfile()
   const [integrationsOpen, setIntegrationsOpen] = useState(false)
+  const [hrAdminOpen, setHrAdminOpen] = useState(true)
+  const [hrWorkforceOpen, setHrWorkforceOpen] = useState(true)
 
   const isAdministrator = profile?.role === 'administrator'
   const isOrganization = profile?.role === 'organization'
@@ -257,12 +259,11 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           <SectionHeader
             title="HR Administration"
             icon={<i className="fas fa-user-gear"></i>}
-            isOpen
-            onClick={() => {}}
+            isOpen={hrAdminOpen}
+            onClick={() => setHrAdminOpen(!hrAdminOpen)}
             collapsed={collapsed}
-            disabled
           />
-          {!collapsed && (
+          {!collapsed && hrAdminOpen && (
             <div className="pl-6 space-y-2">
               <NavItem
                 to="/org/hr/list"
@@ -296,12 +297,11 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           <SectionHeader
             title="My Workforce"
             icon={<i className="fas fa-people-group"></i>}
-            isOpen
-            onClick={() => {}}
+            isOpen={hrWorkforceOpen}
+            onClick={() => setHrWorkforceOpen(!hrWorkforceOpen)}
             collapsed={collapsed}
-            disabled
           />
-          {!collapsed && (
+          {!collapsed && hrWorkforceOpen && (
             <div className="pl-6 space-y-2">
               <NavItem
                 to="/hr/employees"

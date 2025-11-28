@@ -851,6 +851,105 @@ export type Database = {
           },
         ]
       }
+      hrms_tasks: {
+        Row: {
+          assigned_by: string
+          assigned_to: string
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          description: string | null
+          due_date: string
+          id: string
+          last_updated_at: string | null
+          last_updated_by: string | null
+          notes: string | null
+          organization_id: string
+          performance_impacted: boolean
+          priority: Database["public"]["Enums"]["hrms_task_priority"]
+          status: Database["public"]["Enums"]["hrms_task_status"]
+          title: string
+          update_reminder_hours: number
+          updated_at: string
+        }
+        Insert: {
+          assigned_by: string
+          assigned_to: string
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          description?: string | null
+          due_date: string
+          id?: string
+          last_updated_at?: string | null
+          last_updated_by?: string | null
+          notes?: string | null
+          organization_id: string
+          performance_impacted?: boolean
+          priority?: Database["public"]["Enums"]["hrms_task_priority"]
+          status?: Database["public"]["Enums"]["hrms_task_status"]
+          title: string
+          update_reminder_hours?: number
+          updated_at?: string
+        }
+        Update: {
+          assigned_by?: string
+          assigned_to?: string
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          description?: string | null
+          due_date?: string
+          id?: string
+          last_updated_at?: string | null
+          last_updated_by?: string | null
+          notes?: string | null
+          organization_id?: string
+          performance_impacted?: boolean
+          priority?: Database["public"]["Enums"]["hrms_task_priority"]
+          status?: Database["public"]["Enums"]["hrms_task_status"]
+          title?: string
+          update_reminder_hours?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hrms_tasks_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hrms_tasks_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hrms_tasks_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hrms_tasks_last_updated_by_fkey"
+            columns: ["last_updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hrms_tasks_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kpi_templates: {
         Row: {
           category: string | null
@@ -2241,6 +2340,13 @@ export type Database = {
         | "salary_slip"
         | "policy"
         | "other"
+      hrms_task_priority: "low" | "normal" | "high" | "urgent"
+      hrms_task_status:
+        | "pending"
+        | "in_progress"
+        | "completed"
+        | "overdue"
+        | "cancelled"
       kpi_status: "on_track" | "at_risk" | "below_target"
       leave_request_status: "pending" | "approved" | "rejected" | "cancelled"
       payroll_sync_status: "success" | "failed" | "partial"
@@ -2413,6 +2519,14 @@ export const Constants = {
         "salary_slip",
         "policy",
         "other",
+      ],
+      hrms_task_priority: ["low", "normal", "high", "urgent"],
+      hrms_task_status: [
+        "pending",
+        "in_progress",
+        "completed",
+        "overdue",
+        "cancelled",
       ],
       kpi_status: ["on_track", "at_risk", "below_target"],
       leave_request_status: ["pending", "approved", "rejected", "cancelled"],
