@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
+import { ProjectService } from '../services/projectService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
+import { useProfile } from '../hooks/useProfile'
 import type { Json } from '../../supabase/types/database.types'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
 
@@ -62,6 +64,7 @@ export default function DealClosedLostModal({
   leadId
 }: DealClosedLostModalProps) {
   const { hasFeature } = useFeatures()
+  const { data: profile } = useProfile()
   const hasInventoryFeature = hasFeature('inventory_management')
   const [budget, setBudget] = useState('')
   const [lossReason, setLossReason] = useState('')
@@ -161,32 +164,38 @@ export default function DealClosedLostModal({
 
       const releasedUnitNumbers: string[] = []
       if (hasInventoryFeature && linkedPlotIds.length > 0) {
+        if (!profile) {
+          throw new Error('User profile not found')
+        }
+
         for (const plotId of linkedPlotIds) {
-          const { data: plotRecord } = await supabase
-            .from('plots')
-            .select('plot_number')
-            .eq('id', plotId)
-            .single()
+          try {
+            const { data: plotRecord } = await supabase
+              .from('plots')
+              .select('plot_number')
+              .eq('id', plotId)
+              .single()
 
-          const { error: plotResetError } = await supabase
-            .from('plots')
-            .update({
-              status: 'available',
-              sold_to: null,
-              sold_by: null,
-              hold_by: null,
-              hold_valid_till: null,
-              price: null,
-              updated_at: new Date().toISOString()
-            })
-            .eq('id', plotId)
+            // Update using ProjectService to ensure timeline events are created
+            await ProjectService.updatePlot(
+              plotId,
+              {
+                status: 'available',
+                sold_to: undefined,
+                sold_by: undefined,
+                hold_by: null,
+                hold_valid_till: null,
+                price: undefined
+              },
+              profile
+            )
 
-          if (plotResetError) {
-            throw plotResetError
-          }
-
-          if (plotRecord?.plot_number) {
-            releasedUnitNumbers.push(plotRecord.plot_number)
+            if (plotRecord?.plot_number) {
+              releasedUnitNumbers.push(plotRecord.plot_number)
+            }
+          } catch (plotResetError) {
+            console.error(`Error releasing unit ${plotId}:`, plotResetError)
+            // Continue with other units even if one fails
           }
         }
       }

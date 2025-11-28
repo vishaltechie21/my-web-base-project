@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
+import { ProjectService } from '../services/projectService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
 import { useProfile } from '../hooks/useProfile'
@@ -407,38 +408,43 @@ export default function DealClosedWonModal({
           return
         }
 
+        // Update units using ProjectService to ensure timeline events are created
+        if (!profile) {
+          throw new Error('User profile not found')
+        }
+
         await Promise.all(
           soldUnitIds.map(unitId =>
-            supabase
-              .from('plots')
-              .update({
+            ProjectService.updatePlot(
+              unitId,
+              {
                 status: 'sold',
                 sold_to: soldTo.trim(),
                 sold_by: soldBy.trim(),
                 hold_by: null,
                 hold_valid_till: null,
-                price: Number(amount),
-                updated_at: nowIso
-              })
-              .eq('id', unitId)
+                price: Number(amount)
+              },
+              profile
+            )
           )
         )
 
         if (unitsToReleaseIds.length > 0) {
           await Promise.all(
             unitsToReleaseIds.map(unitId =>
-              supabase
-                .from('plots')
-                .update({
+              ProjectService.updatePlot(
+                unitId,
+                {
                   status: 'available',
                   hold_by: null,
                   hold_valid_till: null,
-                  sold_to: null,
-                  sold_by: null,
-                  price: null,
-                  updated_at: nowIso
-                })
-                .eq('id', unitId)
+                  sold_to: undefined,
+                  sold_by: undefined,
+                  price: undefined
+                },
+                profile
+              )
             )
           )
         }

@@ -533,7 +533,7 @@ function RootRedirect() {
   }
 
   if (profile.role === 'hr') {
-    return <Navigate to="/hr/employees" replace />
+    return <Navigate to="/hrms" replace />
   }
 
   return <Navigate to="/dashboard" replace />
@@ -547,7 +547,7 @@ function DashboardRoute() {
   }
 
   if (profile?.role === 'hr') {
-    return <Navigate to="/hr/employees" replace />
+    return <Navigate to="/hrms" replace />
   }
 
   return <Dashboard />
