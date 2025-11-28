@@ -6,11 +6,14 @@ import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { UserService } from '../../services/userService'
 import { supabase } from '../../../supabase/lib/supabase'
-import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
+import PasswordInput from '../../components/PasswordInput'
 
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+const PROFILE_IMAGE_COMPRESSED_LIMIT_BYTES = 450 * 1024 // ~0.45 MB payload to keep API request small
+const PROFILE_IMAGE_MAX_DIMENSION = 600
+const PROFILE_IMAGE_COMPRESSION_QUALITY = 0.75
 
 type AgentFormState = {
   id?: string
@@ -34,19 +37,71 @@ type ManagerSnapshot = {
   agents: AgentFormState[]
 }
 
-const readFileAsDataUrl = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
+const loadImageFromFile = (file: File): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => {
+      resolve(image)
+      URL.revokeObjectURL(image.src)
+    }
+    image.onerror = () => {
+      reject(new Error('Unable to preview profile image.'))
+      URL.revokeObjectURL(image.src)
+    }
+    image.src = URL.createObjectURL(file)
+  })
+
+const blobToDataUrl = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => {
+    reader.onloadend = () => {
       if (typeof reader.result === 'string') {
         resolve(reader.result)
       } else {
-        reject(new Error('Unable to read file.'))
+        reject(new Error('Unable to convert image.'))
       }
     }
-    reader.onerror = () => reject(reader.error ?? new Error('Unable to read file.'))
-    reader.readAsDataURL(file)
+    reader.onerror = () => reject(reader.error ?? new Error('Unable to convert image.'))
+    reader.readAsDataURL(blob)
   })
+
+const compressProfileImage = async (file: File): Promise<{ dataUrl: string; size: number }> => {
+  const image = await loadImageFromFile(file)
+  const maxSide = Math.max(image.width, image.height)
+  const scale = maxSide > PROFILE_IMAGE_MAX_DIMENSION ? PROFILE_IMAGE_MAX_DIMENSION / maxSide : 1
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(image.width * scale))
+  canvas.height = Math.max(1, Math.round(image.height * scale))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) {
+    throw new Error('Unable to process profile image.')
+  }
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      blobResult => {
+        if (blobResult) {
+          resolve(blobResult)
+        } else {
+          reject(new Error('Unable to compress profile image.'))
+        }
+      },
+      'image/jpeg',
+      PROFILE_IMAGE_COMPRESSION_QUALITY
+    )
+  })
+
+  if (blob.size > PROFILE_IMAGE_COMPRESSED_LIMIT_BYTES) {
+    throw new Error(
+      `Compressed profile image is still too large (${Math.round(
+        blob.size / 1024
+      )}KB). Please choose a smaller image.`
+    )
+  }
+
+  const dataUrl = await blobToDataUrl(blob)
+  return { dataUrl, size: blob.size }
 }
 
 export default function CreateManager() {
@@ -329,11 +384,14 @@ export default function CreateManager() {
     }
 
     try {
-      const dataUrl = await readFileAsDataUrl(file)
+      const { dataUrl } = await compressProfileImage(file)
       handleManagerInputChange('profileImage', dataUrl)
+      setManagerImageError(null)
     } catch (error) {
       console.error('Error reading manager profile image:', error)
-      setManagerImageError('Unable to read profile image. Please try a different file.')
+      setManagerImageError(
+        error instanceof Error ? error.message : 'Unable to process profile image. Please try a different file.'
+      )
     }
   }
 
@@ -357,7 +415,7 @@ export default function CreateManager() {
     }
 
     try {
-      const dataUrl = await readFileAsDataUrl(file)
+      const { dataUrl } = await compressProfileImage(file)
       setAgents(prev =>
         prev.map((item, agentIndex) =>
           agentIndex === index ? { ...item, profileImage: dataUrl } : item
@@ -368,7 +426,10 @@ export default function CreateManager() {
       console.error('Error reading agent profile image:', error)
       setAgentImageErrors(prev => ({
         ...prev,
-        [key]: 'Unable to read profile image. Please try a different file.'
+        [key]:
+          error instanceof Error
+            ? error.message
+            : 'Unable to process profile image. Please try a different file.'
       }))
     }
   }
@@ -749,7 +810,7 @@ export default function CreateManager() {
                   className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter manager name"
                   required
-                />
+                />  
               </div>
 
               <div>
@@ -1030,4 +1091,3 @@ export default function CreateManager() {
     </div>
   )
 }
-

@@ -7,6 +7,8 @@ import PlotDetailsModal from '../../components/PlotDetailsModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
+import { formatDate, formatDatePreserveInput } from '../../utils/dateFormat'
+import UnitStatusPieChart from '../../components/UnitStatusPieChart'
 
 type InventoryFilterState = {
   includeBlocks: string[]
@@ -46,6 +48,17 @@ const PLOT_STATUS_COLORS: Record<string, { bg: string; text: string; border: str
     border: 'border-chart-purple'
   }
 }
+
+const STATUS_COLOR_TOKENS: Record<string, string> = {
+  available: 'var(--color-success)',
+  sold: 'var(--color-error)',
+  hold: 'var(--color-warning)',
+  strong_hold: 'var(--color-chart-purple)',
+  empty: 'var(--color-gray-200)'
+}
+
+const PLOT_BOX_SIZE_PX = 48
+const GRID_GAP_PX = 12
 
 // Status labels for display
 const STATUS_LABELS: Record<string, string> = {
@@ -103,10 +116,12 @@ export default function ProjectDetail() {
   const [showInventoryFilters, setShowInventoryFilters] = useState(false)
   const [inventoryViewMode, setInventoryViewMode] = useState<'grid' | 'list'>('grid')
   const gridContainerRef = useRef<HTMLDivElement>(null)
-  const [quotationHoldMap, setQuotationHoldMap] = useState<Record<string, string>>({})
+  const [quotationHoldInfoMap, setQuotationHoldInfoMap] = useState<Record<string, { holdTill?: string; holdDate?: string }>>({})
 
   // Get blocks and determine if project has blocks
-  const hasBlocks = project && project.blocks && project.blocks.length > 0
+  const blockCount = project?.blocks?.length ?? 0
+  const hasBlocks = blockCount > 0
+  const showInventoryViewToggle = blockCount > 1
 
   const inventoryFilterState = useMemo<InventoryFilterState>(() => {
     const includeBlocks: string[] = []
@@ -373,17 +388,24 @@ export default function ProjectDetail() {
       return
     }
 
-    const now = new Date()
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const todayStr = today.toISOString().slice(0, 10)
 
     const expiredPlots = project.plots.filter(plot => {
       if (!(plot.status === 'hold' || plot.status === 'strong_hold')) {
         return false
       }
-      if (!plot.hold_valid_till) {
+      const holdInfo = quotationHoldInfoMap[plot.id]
+      const holdSource = plot.hold_valid_till || holdInfo?.holdTill
+      if (!holdSource) {
         return false
       }
-      const expiry = new Date(plot.hold_valid_till)
-      return !Number.isNaN(expiry.getTime()) && expiry < now
+      const holdDateStr =
+        typeof holdSource === 'string'
+          ? holdSource.slice(0, 10)
+          : new Date(holdSource).toISOString().slice(0, 10)
+      return holdDateStr < todayStr
     })
 
     if (!expiredPlots.length) {
@@ -408,7 +430,7 @@ export default function ProjectDetail() {
     } catch (err) {
       console.error('Failed to auto-release expired holds:', err)
     }
-  }, [project, profile, fetchProject])
+  }, [project, profile, fetchProject, quotationHoldInfoMap])
 
   useEffect(() => {
     void releaseExpiredHoldUnits()
@@ -421,11 +443,7 @@ export default function ProjectDetail() {
     const plot =
       filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
 
-    // Only allow editing for Available, Hold, Strong Hold, and empty plots
-    // Sold plots cannot be edited
-    if (plot && plot.status === 'sold') {
-      return // Do not open modal for sold plots
-    }
+    // Allow viewing sold plots (for timeline), but they will be read-only in the modal
 
     setSelectedPlot({
       plot,
@@ -437,9 +455,7 @@ export default function ProjectDetail() {
   }
 
   const handlePlotRowClick = (plot: Plot) => {
-    if (plot.status === 'sold') {
-      return
-    }
+    // Allow viewing sold plots (for timeline), but they will be read-only in the modal
     setSelectedPlot({
       plot,
       gridRow: plot.grid_row ?? 0,
@@ -462,7 +478,7 @@ export default function ProjectDetail() {
 
   const loadQuotationHoldExpiries = useCallback(async () => {
     if (!project?.plots?.length) {
-      setQuotationHoldMap({})
+      setQuotationHoldInfoMap({})
       return
     }
 
@@ -474,6 +490,7 @@ export default function ProjectDetail() {
         .from('timeline_events')
         .select(`
           id,
+          event_date,
           metadata,
           lead_id,
           leads!inner (
@@ -488,22 +505,23 @@ export default function ProjectDetail() {
 
       if (error || !data) {
         console.error('Failed to load quotation hold expiries:', error)
-        setQuotationHoldMap({})
+        setQuotationHoldInfoMap({})
         return
       }
 
-      const nextMap: Record<string, string> = {}
+      const nextMap: Record<string, { holdTill?: string; holdDate?: string }> = {}
 
       data.forEach(event => {
         const metadata = (event.metadata ?? null) as QuotationHoldMetadata | null
         const expiryDate = metadata?.expiry_date
-        if (!expiryDate) {
-          return
-        }
+        const holdDateString = event.event_date ? event.event_date.slice(0, 10) : undefined
 
-        const expiry = new Date(expiryDate)
-        if (Number.isNaN(expiry.getTime()) || expiry < today) {
-          return
+        let holdTillValue: string | undefined
+        if (expiryDate) {
+          const expiry = new Date(expiryDate)
+          if (!Number.isNaN(expiry.getTime()) && expiry >= today) {
+            holdTillValue = expiryDate
+          }
         }
 
         const unitsOnHold = metadata?.units_on_hold ?? []
@@ -511,7 +529,10 @@ export default function ProjectDetail() {
         if (unitsOnHold.length > 0) {
           unitsOnHold.forEach(unit => {
             if (unit.id && relevantPlotIds.has(unit.id)) {
-              nextMap[unit.id] = expiryDate
+              nextMap[unit.id] = {
+                holdTill: holdTillValue,
+                holdDate: holdDateString
+              }
             }
           })
           return
@@ -520,16 +541,19 @@ export default function ProjectDetail() {
         if (Array.isArray(metadata?.selected_unit_ids)) {
           metadata.selected_unit_ids.forEach(unitId => {
             if (unitId && relevantPlotIds.has(unitId)) {
-              nextMap[unitId] = expiryDate
+              nextMap[unitId] = {
+                holdTill: holdTillValue,
+                holdDate: holdDateString
+              }
             }
           })
         }
       })
 
-      setQuotationHoldMap(nextMap)
+      setQuotationHoldInfoMap(nextMap)
     } catch (err) {
       console.error('Unexpected error loading quotation holds:', err)
-      setQuotationHoldMap({})
+      setQuotationHoldInfoMap({})
     }
   }, [project])
 
@@ -557,6 +581,7 @@ export default function ProjectDetail() {
     if (!plot) return 'Click to add unit details'
     
     let content = `Unit: ${plot.plot_number}\nStatus: ${STATUS_LABELS[plot.status]}`
+    if (plot.unit_location) content += `\nLocation: ${plot.unit_location}`
     if (plot.plot_size) content += `\nSize: ${plot.plot_size}`
     
     // Add dimensions if available (width × length)
@@ -575,17 +600,20 @@ export default function ProjectDetail() {
     if (plot.price) content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
     if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
     if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
-    if ((plot.status === 'hold' || plot.status === 'strong_hold') && plot.hold_by) {
-      content += `\nHold By: ${plot.hold_by}`
-
-      const holdExpiry = plot.hold_valid_till || quotationHoldMap[plot.id]
+    const holdInfo = quotationHoldInfoMap[plot.id]
+    const holdExpiry = plot.hold_valid_till || holdInfo?.holdTill
+    const holdDate = holdInfo?.holdDate
+    const isHoldStatus = plot.status === 'hold' || plot.status === 'strong_hold'
+    if (isHoldStatus) {
+      if (plot.hold_by) {
+        content += `\nHold By: ${plot.hold_by}`
+      }
+      if (holdDate) {
+        content += `\nHold Date: ${formatDatePreserveInput(holdDate)}`
+      }
       if (holdExpiry) {
-        const formattedExpiry = new Date(holdExpiry).toLocaleDateString('en-IN', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric'
-        })
-        content += `\nHold till: ${formattedExpiry}`
+        const formattedExpiry = formatDatePreserveInput(holdExpiry)
+        content += `\nHold Till: ${formattedExpiry}`
       }
     }
     
@@ -636,6 +664,21 @@ export default function ProjectDetail() {
   const gridRows = baseGridDimensions.rows
   const gridCols = baseGridDimensions.cols
   const totalBoxes = baseGridDimensions.total
+
+  const pieChartSegments = useMemo(() => {
+    const primarySegments = (['available', 'sold', 'hold', 'strong_hold'] as const).map((status) => ({
+      key: status,
+      label: STATUS_LABELS[status],
+      value: statusSummary[status] || 0,
+      color: STATUS_COLOR_TOKENS[status]
+    }))
+
+    return primarySegments.filter(segment => segment.value > 0)
+  }, [statusSummary])
+
+  const pieChartFooter = inventoryViewMode === 'grid'
+    ? 'Current block snapshot'
+    : 'All blocks combined'
 
   if (profileLoading || loading) {
     return (
@@ -720,37 +763,44 @@ export default function ProjectDetail() {
                   <i className="fas fa-warehouse text-white text-xl"></i>
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">{project.name}</h1>
-                  <p className="text-neutral-600 text-lg">{project.address}</p>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
+                  <p
+                    className="text-neutral-600 text-lg break-words line-clamp-2 max-w-3xl"
+                    title={project.address}
+                  >
+                    {project.address}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <div className="inline-flex rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden">
-                  <button
-                    type="button"
-                    className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
-                      inventoryViewMode === 'grid'
-                        ? 'bg-primary text-white'
-                        : 'text-neutral-600 hover:bg-neutral-100'
-                    }`}
-                    onClick={() => setInventoryViewMode('grid')}
-                  >
-                    <i className="fas fa-border-all mr-2"></i>
-                    Grid View
-                  </button>
-                  <button
-                    type="button"
-                    className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
-                      inventoryViewMode === 'list'
-                        ? 'bg-primary text-white'
-                        : 'text-neutral-600 hover:bg-neutral-100'
-                    }`}
-                    onClick={() => setInventoryViewMode('list')}
-                  >
-                    <i className="fas fa-table-list mr-2"></i>
-                    All Units
-                  </button>
-                </div>
+                {showInventoryViewToggle && (
+                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden">
+                    <button
+                      type="button"
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
+                        inventoryViewMode === 'grid'
+                          ? 'bg-primary text-white'
+                          : 'text-neutral-600 hover:bg-neutral-100'
+                      }`}
+                      onClick={() => setInventoryViewMode('grid')}
+                    >
+                      <i className="fas fa-border-all mr-2"></i>
+                      Grid View
+                    </button>
+                    <button
+                      type="button"
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
+                        inventoryViewMode === 'list'
+                          ? 'bg-primary text-white'
+                          : 'text-neutral-600 hover:bg-neutral-100'
+                      }`}
+                      onClick={() => setInventoryViewMode('list')}
+                    >
+                      <i className="fas fa-table-list mr-2"></i>
+                      All Units
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   data-filter-toggle="true"
@@ -851,104 +901,89 @@ export default function ProjectDetail() {
             </div>
           )}
 
-          {/* Block Summary & Legend */}
-          <div className="mb-6 bg-background-secondary rounded-2xl shadow-lg border border-neutral-200 p-6">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-sm text-neutral-500 mb-1">Current View</p>
-                <h2 className="text-2xl font-semibold text-neutral-900">
-                  {inventoryViewMode === 'list'
-                    ? 'All Units'
-                    : activeBlock
-                      ? activeBlock.name
-                      : 'All Units'}
-                </h2>
-                <p className="text-sm text-neutral-600 mt-1">
-                  <>
-                    Grid {gridRows}×{gridCols} • {totalBoxes} cells
-                    {activeBlock && (
-                      <> • {activeBlock.number_of_plots} units configured</>
-                    )}
-                    {!activeBlock && project && (
-                      <> • {project.number_of_plots} units</>
-                    )}
-                  </>
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-4">
-                {Object.entries(PLOT_STATUS_COLORS).map(([status, colors]) => (
-                  <div key={status} className="flex items-center gap-2">
-                    <span className={`h-3 w-3 rounded-full ${colors.bg}`}></span>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">
-                        {STATUS_LABELS[status]} • {statusSummary[status] || 0}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-                {inventoryViewMode === 'grid' && (
-                  <div className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded-full bg-neutral-200"></span>
-                    <p className="text-xs font-medium text-neutral-600">
-                      Empty Units • {totalBoxes - filteredPlots.length}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
           {inventoryViewMode === 'grid' ? (
-            <div className="p-4 flex justify-center">
-              <div
-                ref={gridContainerRef}
-                className="overflow-auto"
-                style={{
-                  maxHeight: 'calc(100vh - 400px)'
-                }}
-              >
+            <div className="grid gap-6 lg:grid-cols-3">
+              <div className="bg-background-secondary border border-neutral-200 rounded-2xl shadow-lg p-6 flex flex-col items-center justify-center">
+                <UnitStatusPieChart
+                  segments={pieChartSegments}
+                  footerNote={pieChartFooter}
+                  showLegend={false}
+                />
+                <div className="mt-4 w-full space-y-2">
+                  {pieChartSegments.map(segment => (
+                    <div key={segment.key} className="flex items-center justify-between text-sm text-neutral-700">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full inline-block border border-neutral-200"
+                          style={{ backgroundColor: segment.color }}
+                        ></span>
+                        <span className="font-medium">{segment.label}</span>
+                      </div>
+                      <span className="font-semibold text-neutral-900">{segment.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="lg:col-span-2 p-4 flex justify-center">
                 <div
-                  className="grid"
+                  ref={gridContainerRef}
+                  className="overflow-auto"
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: `repeat(${gridCols}, 48px)`,
-                    gap: '2px',
-                    width: 'fit-content'
+                    maxHeight: 'calc(100vh - 400px)'
                   }}
                 >
-                {Array.from({ length: totalBoxes }, (_, index) => {
-                  const gridRow = Math.floor(index / gridCols)
-                  const gridCol = index % gridCols
-                  const plot = getPlotAtPositionOptimized(gridRow, gridCol)
-                  const isEmpty = !plot
-                  const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
-                  const isEditable = isPlotEditable(plot)
+                  <div
+                    className="grid"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${gridCols}, 48px)`,
+                      gap: '2px',
+                      width: 'fit-content'
+                    }}
+                  >
+                  {Array.from({ length: totalBoxes }, (_, index) => {
+                    const gridRow = Math.floor(index / gridCols)
+                    const gridCol = index % gridCols
+                    const plot = getPlotAtPositionOptimized(gridRow, gridCol)
+                    const isEmpty = !plot
+                    const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
+                    const isEditable = isPlotEditable(plot)
 
-                  return (
-                    <PlotBox
-                      key={`${gridRow}-${gridCol}`}
-                      isEmpty={isEmpty}
-                      plot={plot}
-                      statusColors={statusColors}
-                      isEditable={isEditable}
-                      onClick={() => handlePlotClick(gridRow, gridCol)}
-                      tooltipContent={getPlotTooltipContent(plot)}
-                    />
-                  )
-                })}
+                    return (
+                      <PlotBox
+                        key={`${gridRow}-${gridCol}`}
+                        isEmpty={isEmpty}
+                        plot={plot}
+                        statusColors={statusColors}
+                        isEditable={isEditable}
+                        onClick={() => handlePlotClick(gridRow, gridCol)}
+                        tooltipContent={getPlotTooltipContent(plot)}
+                      />
+                    )
+                  })}
+                  </div>
                 </div>
               </div>
             </div>
           ) : (
-            <InventoryListView
-              plots={filteredPlots}
-              onSelectPlot={handlePlotRowClick}
-        onSelectEmptySlot={handleEmptySlotSelection}
-              blockNameMap={blockNameMap}
-              blocks={project.blocks}
-              getPlotTooltipContent={getPlotTooltipContent}
-              isPlotEditable={isPlotEditable}
-            />
+            <>
+              <div className="mb-6 bg-background-secondary border border-neutral-200 rounded-2xl shadow-lg p-6">
+                <UnitStatusPieChart
+                  segments={pieChartSegments}
+                  footerNote={pieChartFooter}
+                  showLegend
+                />
+              </div>
+              <InventoryListView
+                plots={filteredPlots}
+                onSelectPlot={handlePlotRowClick}
+                onSelectEmptySlot={handleEmptySlotSelection}
+                blockNameMap={blockNameMap}
+                blocks={project.blocks}
+                getPlotTooltipContent={getPlotTooltipContent}
+                isPlotEditable={isPlotEditable}
+              />
+            </>
           )}
         </div>
       </div>
@@ -1059,19 +1094,19 @@ const InventoryListView = memo(function InventoryListView({
       )
 
       const baseCols = Math.max(0, config.grid_cols || 0)
-      const baseRows = Math.max(0, config.grid_rows || 0)
-      const plannedUnits = config.number_of_plots || sortedPlots.length
+      const plannedUnits = config.number_of_plots ?? sortedPlots.length
+      const targetSlotCount = Math.max(plannedUnits, sortedPlots.length)
 
-      const derivedColumns = baseCols > 0 ? baseCols : Math.max(1, Math.ceil(Math.sqrt(Math.max(plannedUnits, 1))))
+      const derivedColumns = baseCols > 0 ? baseCols : Math.max(1, Math.ceil(Math.sqrt(Math.max(targetSlotCount, 1))))
       const derivedRows =
-        baseRows > 0 ? baseRows : Math.max(1, Math.ceil(Math.max(plannedUnits, sortedPlots.length || 1) / derivedColumns))
+        targetSlotCount > 0 ? Math.max(1, Math.ceil(targetSlotCount / derivedColumns)) : 0
 
-      const totalSlots = derivedColumns * derivedRows
+      const totalSlots = targetSlotCount
       const slotMap = new Map<number, Plot>()
       const overflow: Plot[] = []
 
       sortedPlots.forEach(plot => {
-        const normalizedRow = Math.min(derivedRows - 1, Math.max(0, plot.grid_row ?? 0))
+        const normalizedRow = derivedRows > 0 ? Math.min(derivedRows - 1, Math.max(0, plot.grid_row ?? 0)) : 0
         const normalizedCol = Math.min(derivedColumns - 1, Math.max(0, plot.grid_col ?? 0))
         const index = normalizedRow * derivedColumns + normalizedCol
         if (!slotMap.has(index)) {
@@ -1124,6 +1159,19 @@ const InventoryListView = memo(function InventoryListView({
 
     return sections
   }, [canRenderUnifiedGrid, normalizedBlocks, blockColors, plotsByBlock, unassignedPlots.length, blockNameMap])
+
+  const minGridHeightPx = useMemo(() => {
+    if (!blockSections.length) {
+      return null
+    }
+    const smallestRows = Math.min(...blockSections.map(section => section.rows))
+    if (smallestRows <= 0) {
+      return null
+    }
+    const rowsHeight = smallestRows * PLOT_BOX_SIZE_PX
+    const gapsHeight = Math.max(0, smallestRows - 1) * GRID_GAP_PX
+    return rowsHeight + gapsHeight
+  }, [blockSections])
 
   const legendEntries = useMemo(() => {
     const entries = normalizedBlocks.map(block => ({
@@ -1257,7 +1305,10 @@ const InventoryListView = memo(function InventoryListView({
                 {section.columns} cols • {section.rows} rows • {section.totalSlots} slots • {section.actualUnits} units
               </span>
             </div>
-            <div className="overflow-auto">
+            <div
+              className="overflow-y-auto"
+              style={minGridHeightPx ? { height: `${minGridHeightPx}px` } : undefined}
+            >
               <div
                 className="grid gap-3 justify-center min-w-max"
                 style={{
@@ -1502,8 +1553,8 @@ const PlotBox = memo(function PlotBox({
         `}
         title={!isEditable ? 'This unit is sold and cannot be edited' : undefined}
         style={{
-          width: '48px',
-          height: '48px'
+          width: PLOT_BOX_SIZE_PX,
+          height: PLOT_BOX_SIZE_PX
         }}
       >
         {isEmpty ? (

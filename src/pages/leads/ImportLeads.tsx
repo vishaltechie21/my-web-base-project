@@ -759,48 +759,51 @@ export default function ImportLeads() {
       } else {
         setIsImporting(false)
         setDuplicateErrors(new Map())
-        
-        // Send notification for bulk import
-        if (profile && leadsToImport.length > 0) {
-          const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id;
-          if (organizationId) {
-            await sendBulkImportNotification({
-              organizationId,
-              organizationName: profile.role === 'organization' ? profile.name : 'Organization',
-              leadCount: leadsToImport.length
-            })
-          }
-        }
-
-        // Create timeline events for each imported lead
-        if (profile && insertData && insertData.length > 0) {
-          const timelinePromises = insertData.map(async (lead) => {
-            try {
-              const leadName = lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead';
-              await createAutoTimelineEvent({
-                leadId: lead.id,
-                eventType: 'assignment',
-                eventSubtype: 'lead_assigned',
-                title: 'Lead Created',
-                description: `New lead "${leadName}" was imported${lead.company ? ` from ${lead.company}` : ''}${lead.lead_source ? ` via ${lead.lead_source}` : ''}`,
-                metadata: {
-                  created_by: profile.name,
-                  lead_source: lead.lead_source || 'Import',
-                  company: lead.company || null,
-                  email: lead.email || null,
-                  phone: lead.phone || null,
-                  imported: true
-                }
-              });
-            } catch (timelineError) {
-              console.error(`Error creating timeline event for imported lead ${lead.id}:`, timelineError);
-              // Don't block import if timeline event fails for individual leads
+        void (async () => {
+          try {
+            if (profile && leadsToImport.length > 0) {
+              const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id
+              if (organizationId) {
+                await sendBulkImportNotification({
+                  organizationId,
+                  organizationName: profile.role === 'organization' ? profile.name : 'Organization',
+                  leadCount: leadsToImport.length
+                })
+              }
             }
-          });
-          
-          // Wait for all timeline events to be created (but don't block on errors)
-          await Promise.allSettled(timelinePromises);
-        }
+
+            if (profile && insertData && insertData.length > 0) {
+              const timelinePromises = insertData.map(async (lead) => {
+                try {
+                  const leadName =
+                    lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead'
+                  await createAutoTimelineEvent({
+                    leadId: lead.id,
+                    eventType: 'assignment',
+                    eventSubtype: 'lead_assigned',
+                    title: 'Lead Created',
+                    description: `New lead "${leadName}" was imported${
+                      lead.company ? ` from ${lead.company}` : ''
+                    }${lead.lead_source ? ` via ${lead.lead_source}` : ''}`,
+                    metadata: {
+                      created_by: profile.name,
+                      lead_source: lead.lead_source || 'Import',
+                      company: lead.company || null,
+                      email: lead.email || null,
+                      phone: lead.phone || null,
+                      imported: true
+                    }
+                  })
+                } catch (timelineError) {
+                  console.error(`Error creating timeline event for imported lead ${lead.id}:`, timelineError)
+                }
+              })
+              await Promise.allSettled(timelinePromises)
+            }
+          } catch (sideEffectError) {
+            console.error('Import side effect error:', sideEffectError)
+          }
+        })()
         
         // Show success popup with duplicate info
         if (duplicateCount > 0) {
@@ -857,15 +860,6 @@ export default function ImportLeads() {
               <p className="text-neutral-600 text-lg">Import leads from Excel, CSV, or VCF files</p>
             </div>
           </div>
-          <a 
-            href="/support" 
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 text-neutral-600 hover:text-primary transition-colors"
-          >
-            <i className="fas fa-question-circle"></i>
-            Help
-          </a>
         </div>
       </div>
 

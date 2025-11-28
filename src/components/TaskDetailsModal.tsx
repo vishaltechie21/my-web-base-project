@@ -331,11 +331,11 @@ export default function TaskDetailsModal({
   }
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    })
+    const date = new Date(dateString);
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}/${month}/${year}`;
   }
 
   const formatDateTime = (dateString: string) => {
@@ -540,7 +540,10 @@ export default function TaskDetailsModal({
                   <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
                     <i className="fas fa-clock text-warning text-sm"></i>
                   </div>
-                  <span className="font-medium">{formatDate(task.task_metadata.due_date)}{task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}</span>
+                  <span className="font-medium">
+                    {formatDate(task.task_metadata.due_date)}
+                    {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                  </span>
                 </div>
               </div>
             )}
@@ -762,7 +765,10 @@ export default function TaskDetailsModal({
                     <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
                       <i className="fas fa-clock text-warning text-sm"></i>
                     </div>
-                    <span className="font-medium">{formatDate(task.task_metadata.due_date)}{task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}</span>
+                    <span className="font-medium">
+                      {formatDate(task.task_metadata.due_date)}
+                      {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                    </span>
                   </div>
                 </div>
               )}

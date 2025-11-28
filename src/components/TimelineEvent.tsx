@@ -3,6 +3,7 @@ import type { TimelineEvent as TimelineEventType, TimelineNote } from '../types/
 import { timelineService } from '../services/timelineService'
 import { useProfile } from '../hooks/useProfile'
 import Swal from 'sweetalert2'
+import { formatDate } from '../utils/dateFormat'
 
 interface TimelineEventProps {
   event: TimelineEventType
@@ -190,7 +191,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
   }
 
-  const formatDate = (dateString: string) => {
+  const formatRelativeDate = (dateString: string): string => {
     const date = new Date(dateString)
     const now = new Date()
     const diffInMs = now.getTime() - date.getTime()
@@ -220,13 +221,12 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     }
     // More than a week - show full date
     else {
-      return date.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+      const formattedDate = formatDate(date)
+      const time = date.toLocaleTimeString('en-GB', {
         hour: '2-digit',
         minute: '2-digit'
       })
+      return `${formattedDate} ${time}`
     }
   }
 
@@ -418,11 +418,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     }
     // More than a week - show full date
     else {
-      return date.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
-      })
+      return formatDate(date)
     }
   }
 
@@ -465,7 +461,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                 <i className="fas fa-clock text-gray-400 text-xs"></i>
                 <span className="text-xs text-gray-500">Created:</span>
                 <span className="text-xs text-gray-700 font-medium">
-                  {showAbsoluteTime ? formatDetailedTime(event.event_date) : `${formatDate(event.event_date)} (${formatTimeWithAMPM(event.event_date)})`}
+                  {showAbsoluteTime ? formatDetailedTime(event.event_date) : `${formatRelativeDate(event.event_date)} (${formatTimeWithAMPM(event.event_date)})`}
                 </span>
                 {!showAbsoluteTime && (
                   <span

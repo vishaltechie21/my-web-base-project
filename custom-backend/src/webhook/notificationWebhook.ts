@@ -277,9 +277,9 @@ function getEmailSubject(payload: NotificationWebhookPayload): string {
     case 'system_alert':
       return `System Alert: ${payload.title}`;
     case 'organization_welcome':
-      return `Welcome to RushClick CRM - ${payload.title}`;
+      return `Welcome to MaxPine CRM - ${payload.title}`;
     default:
-      return payload.title || 'RushClick CRM Notification';
+      return payload.title || 'MaxPine CRM Notification';
   }
 }
 

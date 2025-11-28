@@ -13,6 +13,7 @@ import { usePermissions } from '../../components/layout/permissions-context'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
+import { formatDate } from '../../utils/dateFormat'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -1165,11 +1166,7 @@ export default function MyOrganization() {
   }
 
   const totalAgents = allOrganizationAgents.length
-  const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  })
+  const createdDate = formatDate(organization.created_at)
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -1193,7 +1190,7 @@ export default function MyOrganization() {
         <StatCard 
           title="Managers" 
           value={managers.length.toString()} 
-          icon="fas fa-user-tie"
+          icon="fas fa-people-group"
         />
         <StatCard 
           title="Total Agents" 
@@ -1233,7 +1230,7 @@ export default function MyOrganization() {
               <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                 <div className="p-6">
                   {/* Header */}
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-center space-x-3 min-w-0 flex-1">
                         <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
                         <i className="fas fa-user-tie text-primary text-lg"></i>
@@ -1243,7 +1240,7 @@ export default function MyOrganization() {
                         <p className="text-sm text-neutral-500 truncate" title={manager.email}>{manager.email}</p>
                       </div>
                     </div>
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
+                    <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
                         ? 'bg-success-light text-success'
                         : 'bg-error-light text-error'
                       }`}>
@@ -1343,7 +1340,7 @@ export default function MyOrganization() {
                 >
                   <div className="p-6">
                     {/* Header */}
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="flex items-center space-x-3 min-w-0">
                         <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
                           <i className="fas fa-user text-success text-lg"></i>
@@ -1353,7 +1350,7 @@ export default function MyOrganization() {
                         <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
+                      <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
                           ? 'bg-success-light text-success'
                           : 'bg-error-light text-error'
                         }`}>

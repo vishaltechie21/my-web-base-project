@@ -1,3 +1,5 @@
+import { formatDate } from '../utils/dateFormat'
+
 interface OrganizationMember {
   id: string
   name: string
@@ -36,7 +38,7 @@ export function OrganizationsList({ members }: OrganizationsListProps) {
                 <span className="text-xs text-neutral-500 capitalize">{member.status}</span>
               </div>
               <div className="text-xs text-neutral-400 mt-1">
-                Joined: {new Date(member.created_at).toLocaleDateString()}
+                Joined: {formatDate(member.created_at)}
               </div>
             </div>
           </div>

@@ -378,8 +378,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
-      {/* Inventory Management Section - Not shown to Administrators */}
-      {hasInventoryManagementFeature && profile?.role !== 'administrator' && (
+      {/* Inventory Management Section - Hidden for Administrators and Agents */}
+      {hasInventoryManagementFeature &&
+        profile?.role !== 'administrator' &&
+        profile?.role !== 'agent' && (
         <div>
           <SectionHeader
             title="Inventory Management"
@@ -415,7 +417,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               <NavItem to="/organizations" icon={<i className="fas fa-building" aria-hidden></i>} label="All Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               <NavItem to="/organizations/new" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               <NavItem to="/organizations/tokens" icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/organizations/analytics" icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Organization Analytics" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              {/* Temporarily hide analytics for administrators until feature is ready */}
             </div>
           )}
         </div>

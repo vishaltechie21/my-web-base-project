@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTimeline } from '../hooks/useTimeline';
 import type { CreateTimelineEventData } from '../services/timelineService';
 import type { TimelineEventType, TimelineEventSubtype } from '../types/timeline';
+import { formatDate } from '../utils/dateFormat';
 
 interface TimelineProps {
   leadId: string;
@@ -177,7 +178,7 @@ export function Timeline({ leadId }: TimelineProps) {
                 </div>
                 <div className="text-right text-sm text-gray-500">
                   <div>{event.agent_name}</div>
-                  <div>{event.event_date ? new Date(event.event_date).toLocaleDateString() : 'No date'}</div>
+                  <div>{event.event_date ? formatDate(event.event_date) : 'No date'}</div>
                 </div>
               </div>
 

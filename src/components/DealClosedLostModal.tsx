@@ -2,14 +2,46 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
+import { ProjectService } from '../services/projectService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
+import { useProfile } from '../hooks/useProfile'
+import type { Json } from '../../supabase/types/database.types'
+import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
+
+const bringSwalToFront = () => {
+  const container = document.querySelector('.swal2-container') as HTMLElement | null
+  if (container) {
+    container.style.zIndex = '10001'
+  }
+  const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement | null
+  if (backdrop) {
+    backdrop.style.zIndex = '10000'
+  }
+}
 
 interface DealClosedLostModalProps {
   isOpen: boolean
   onClose: () => void
   onSuccess: () => void
   leadId: string
+}
+
+const normalizeLeadPlotIds = (lead?: {
+  plot_ids?: string[] | null
+  primary_plot_id?: string | null
+  plot_id?: string | null
+}): string[] => {
+  if (lead?.plot_ids && lead.plot_ids.length > 0) {
+    return lead.plot_ids.filter(Boolean) as string[]
+  }
+  if (lead?.primary_plot_id) {
+    return [lead.primary_plot_id]
+  }
+  if (lead?.plot_id) {
+    return [lead.plot_id]
+  }
+  return []
 }
 
 const LOSS_REASONS = [
@@ -32,6 +64,7 @@ export default function DealClosedLostModal({
   leadId
 }: DealClosedLostModalProps) {
   const { hasFeature } = useFeatures()
+  const { data: profile } = useProfile()
   const hasInventoryFeature = hasFeature('inventory_management')
   const [budget, setBudget] = useState('')
   const [lossReason, setLossReason] = useState('')
@@ -52,12 +85,17 @@ export default function DealClosedLostModal({
         title: 'Invalid Budget!',
         text: 'Please enter a valid budget greater than 0.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
+      })
+      return
+    }
+
+    if (!isDealValueWithinLimit(budget)) {
+      await Swal.fire({
+        title: 'Budget Too Large',
+        text: `Please keep the budget within ${DEAL_VALUE_DIGIT_LIMIT} digits before the decimal point.`,
+        icon: 'warning',
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -67,12 +105,7 @@ export default function DealClosedLostModal({
         title: 'Reason Required!',
         text: 'Please select a reason for losing this deal.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -83,12 +116,7 @@ export default function DealClosedLostModal({
         title: 'Custom Reason Required!',
         text: 'Please provide details for "Other" reason.',
         icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
       return
     }
@@ -98,55 +126,78 @@ export default function DealClosedLostModal({
       // Get current deal data to track old stage
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('deal_stage, plot_id')
+        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
         .eq('id', leadId)
         .single()
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
-      const plotId = currentLead?.plot_id
+      const linkedPlotIds = normalizeLeadPlotIds(currentLead || undefined)
 
       // Determine the final reason text
       const finalReason = lossReason === 'Other' ? customReason.trim() : lossReason
 
       // Update deal stage to Closed Lost and save loss reason to database
+      const leadUpdatePayload: {
+        deal_stage: string
+        deal_value: number
+        deal_end_date: string
+        deal_loss_reason: string
+        plot_id: string | null
+        primary_plot_id: string | null
+        plot_ids: string[]
+      } = {
+        deal_stage: 'Closed Lost',
+        deal_value: Number(budget),
+        deal_end_date: new Date().toISOString().split('T')[0],
+        deal_loss_reason: finalReason,
+        plot_id: null,
+        primary_plot_id: null,
+        plot_ids: []
+      }
+
       const { error } = await supabase
         .from('leads')
-        .update({
-          deal_stage: 'Closed Lost',
-          deal_value: Number(budget),
-          deal_end_date: new Date().toISOString().split('T')[0],
-          deal_loss_reason: finalReason,
-          plot_id: hasInventoryFeature ? null : undefined
-        })
+        .update(leadUpdatePayload)
         .eq('id', leadId)
 
       if (error) throw error
 
-      let releasedUnitNumber: string | null = null
-      if (hasInventoryFeature && plotId) {
-        const { data: plotRecord } = await supabase
-          .from('plots')
-          .select('plot_number')
-          .eq('id', plotId)
-          .single()
-
-        const { error: plotResetError } = await supabase
-          .from('plots')
-          .update({
-            status: 'available',
-            sold_to: null,
-            sold_by: null,
-            hold_by: null,
-            price: null,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', plotId)
-
-        if (plotResetError) {
-          throw plotResetError
+      const releasedUnitNumbers: string[] = []
+      if (hasInventoryFeature && linkedPlotIds.length > 0) {
+        if (!profile) {
+          throw new Error('User profile not found')
         }
 
-        releasedUnitNumber = plotRecord?.plot_number || null
+        for (const plotId of linkedPlotIds) {
+          try {
+            const { data: plotRecord } = await supabase
+              .from('plots')
+              .select('plot_number')
+              .eq('id', plotId)
+              .single()
+
+            // Update using ProjectService to ensure timeline events are created
+            await ProjectService.updatePlot(
+              plotId,
+              {
+                status: 'available',
+                sold_to: undefined,
+                sold_by: undefined,
+                hold_by: null,
+                hold_valid_till: null,
+                price: undefined
+              },
+              profile
+            )
+
+            if (plotRecord?.plot_number) {
+              releasedUnitNumbers.push(plotRecord.plot_number)
+            }
+          } catch (plotResetError) {
+            console.error(`Error releasing unit ${plotId}:`, plotResetError)
+            // Continue with other units even if one fails
+          }
+        }
       }
 
       // Get current user info for timeline event
@@ -175,7 +226,7 @@ export default function DealClosedLostModal({
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Closed Lost',
-          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}${releasedUnitNumber ? `. Unit ${releasedUnitNumber} released back to availability.` : ''}`,
+          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}${releasedUnitNumbers.length > 0 ? `. Units ${releasedUnitNumbers.join(', ')} released back to availability.` : ''}`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Closed Lost',
@@ -184,7 +235,7 @@ export default function DealClosedLostModal({
             budget: Number(budget),
             loss_reason: finalReason,
             deal_end_date: new Date().toISOString().split('T')[0],
-            released_unit: releasedUnitNumber || undefined
+            released_units: releasedUnitNumbers.length > 0 ? releasedUnitNumbers : undefined
           },
           priority: 'normal',
           is_private: false
@@ -200,8 +251,8 @@ export default function DealClosedLostModal({
           try {
             let noteContent = `Deal closed as lost. Budget: ₹${Number(budget).toLocaleString('en-IN')}.`
             noteContent += `\n\nReason for loss: ${finalReason}`
-            if (releasedUnitNumber) {
-              noteContent += `\nUnit ${releasedUnitNumber} has been released and marked as available.`
+            if (releasedUnitNumbers.length > 0) {
+              noteContent += `\nUnits ${releasedUnitNumbers.join(', ')} have been released and marked as available.`
             }
             await timelineService.addTimelineNote({
               event_id: eventId,
@@ -217,6 +268,42 @@ export default function DealClosedLostModal({
         // Don't throw - allow the deal update to succeed even if timeline event fails
       }
 
+      // Mark any pending reopen requests as expired when deal is closed lost
+      try {
+        const { data: reopenEvents, error: reopenError } = await supabase
+          .from('timeline_events')
+          .select('id, metadata')
+          .eq('lead_id', leadId)
+          .eq('title', 'Deal Reopen Request')
+
+        if (reopenError) {
+          console.error('Error fetching reopen requests to expire:', reopenError)
+        } else {
+          const nowIso = new Date().toISOString()
+          const eventsToExpire =
+            reopenEvents?.filter((event) => {
+              if (!event.metadata || typeof event.metadata !== 'object') return false
+              const metadata = event.metadata as Record<string, unknown>
+              return metadata.status === 'pending'
+            }) || []
+
+          await Promise.all(
+            eventsToExpire.map((event) => {
+              const metadata = (event.metadata as Record<string, unknown>) || {}
+              const updatedMetadata = {
+                ...metadata,
+                status: 'expired',
+                expired_at: nowIso,
+                expired_reason: 'Deal closed as lost'
+              }
+              return timelineService.updateTimelineEvent(event.id, { metadata: updatedMetadata as Json })
+            })
+          )
+        }
+      } catch (expireError) {
+        console.error('Error expiring pending reopen requests:', expireError)
+      }
+
       // Close modal first, then show success message
       onClose()
       onSuccess()
@@ -230,6 +317,7 @@ export default function DealClosedLostModal({
           timer: 2000,
           showConfirmButton: false,
           didOpen: () => {
+            bringSwalToFront()
             // Ensure SweetAlert appears above everything
             const container = document.querySelector('.swal2-container') as HTMLElement
             if (container) {
@@ -249,12 +337,7 @@ export default function DealClosedLostModal({
         title: 'Error!',
         text: 'Failed to update deal. Please try again.',
         icon: 'error',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
+        didOpen: bringSwalToFront
       })
     } finally {
       setIsSaving(false)
@@ -311,14 +394,16 @@ export default function DealClosedLostModal({
               </div>
               <NumberInput
                 value={budget}
-                onChange={(e) => setBudget(e.target.value)}
+                onChange={(e) => setBudget(formatDealValueInput(e.target.value))}
                 placeholder="Enter budget"
                 min="0"
                 step="0.01"
                 className="w-full pl-8 pr-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
               />
             </div>
-            <p className="mt-1 text-xs text-neutral-500">Enter the budget for this deal</p>
+            <p className="mt-1 text-xs text-neutral-500">
+              Enter the budget for this deal (max {DEAL_VALUE_DIGIT_LIMIT} digits before the decimal)
+            </p>
           </div>
 
           {/* Reason for Loss Dropdown */}
