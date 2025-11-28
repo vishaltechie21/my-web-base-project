@@ -70,15 +70,7 @@ export default function Employees() {
             <p className="text-neutral-600 text-lg">Manage your organization's employees</p>
           </div>
         </div>
-        {(profile?.role === 'administrator' || profile?.role === 'organization') && (
-          <button
-            onClick={() => navigate('/hrms/employees/new')}
-            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
-          >
-            <i className="fas fa-plus mr-2"></i>
-            Add Employee
-          </button>
-        )}
+        {/* Add Employee button intentionally removed per requirements */}
       </div>
 
       {/* Search */}
