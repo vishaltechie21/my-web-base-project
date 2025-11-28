@@ -107,6 +107,10 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
   const { data: profile } = useProfile()
   const [integrationsOpen, setIntegrationsOpen] = useState(false)
 
+  const isAdministrator = profile?.role === 'administrator'
+  const isOrganization = profile?.role === 'organization'
+  const isHr = profile?.role === 'hr'
+
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
       {/* HRMS Dashboard - Always visible */}
@@ -124,7 +128,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       </div>
 
       {/* Employees - Only visible for Administrator and Organization */}
-      {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+      {(isAdministrator || isOrganization) && (
         <div>
           <NavItem 
             to="/hrms/employees" 
@@ -139,7 +143,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {/* Attendance */}
       <div>
         <NavItem 
-          to="/hrms/attendance" 
+          to={isHr ? '/hr/attendance' : '/hrms/attendance'} 
           icon={<i className="fas fa-calendar-check" aria-hidden></i>} 
           label="Attendance" 
           onClick={onNavigate} 
@@ -150,7 +154,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {/* Leaves */}
       <div>
         <NavItem 
-          to="/hrms/leaves" 
+          to={isHr ? '/hr/leaves' : '/hrms/leaves'} 
           icon={<i className="fas fa-calendar-times" aria-hidden></i>} 
           label="Leaves" 
           onClick={onNavigate} 
@@ -181,7 +185,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       </div>
 
       {/* Onboarding - Organization Only */}
-      {profile?.role === 'organization' && (
+      {isOrganization && (
         <div>
           <NavItem 
             to="/hrms/onboarding" 
@@ -194,7 +198,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       )}
 
       {/* Offboarding - Organization Only */}
-      {profile?.role === 'organization' && (
+      {isOrganization && (
         <div>
           <NavItem 
             to="/hrms/offboarding" 
@@ -207,7 +211,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       )}
 
       {/* Integration Section - Admin/Organization Only */}
-      {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+      {(isAdministrator || isOrganization) && (
         <div>
           <SectionHeader
             title="Integration"
@@ -230,6 +234,83 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                 icon={<i className="fas fa-dollar-sign" aria-hidden></i>} 
                 label="Payroll Integration" 
                 onClick={onNavigate} 
+                collapsed={collapsed}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {/* HR Admin specific navigation */}
+      {isOrganization && (
+        <div className="space-y-2">
+          <SectionHeader
+            title="HR Administration"
+            icon={<i className="fas fa-user-gear"></i>}
+            isOpen
+            onClick={() => {}}
+            collapsed={collapsed}
+            disabled
+          />
+          {!collapsed && (
+            <div className="pl-6 space-y-2">
+              <NavItem
+                to="/org/hr/list"
+                icon={<i className="fas fa-address-book" aria-hidden></i>}
+                label="HR Directory"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+              <NavItem
+                to="/org/hr/create"
+                icon={<i className="fas fa-user-plus" aria-hidden></i>}
+                label="Create HR"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+              <NavItem
+                to="/org/hr/assign"
+                icon={<i className="fas fa-random" aria-hidden></i>}
+                label="Assign HR"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* HR executive quick links */}
+      {isHr && (
+        <div className="space-y-2">
+          <SectionHeader
+            title="My Workforce"
+            icon={<i className="fas fa-people-group"></i>}
+            isOpen
+            onClick={() => {}}
+            collapsed={collapsed}
+            disabled
+          />
+          {!collapsed && (
+            <div className="pl-6 space-y-2">
+              <NavItem
+                to="/hr/employees"
+                icon={<i className="fas fa-users" aria-hidden></i>}
+                label="Assigned Team"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+              <NavItem
+                to="/hr/leaves"
+                icon={<i className="fas fa-clipboard-check" aria-hidden></i>}
+                label="Leave Control"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+              <NavItem
+                to="/hr/attendance"
+                icon={<i className="fas fa-clock" aria-hidden></i>}
+                label="Attendance Monitor"
+                onClick={onNavigate}
                 collapsed={collapsed}
               />
             </div>

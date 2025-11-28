@@ -61,6 +61,12 @@ import Onboarding from './pages/hrms/Onboarding'
 import Offboarding from './pages/hrms/Offboarding'
 import PayrollIntegration from './pages/hrms/PayrollIntegration'
 import BiometricIntegration from './pages/hrms/BiometricIntegration'
+import OrganizationHrList from './pages/organizations/hr/HrList'
+import CreateHr from './pages/organizations/hr/CreateHr'
+import AssignHr from './pages/organizations/hr/AssignHr'
+import HrEmployees from './pages/hr/HrEmployees'
+import HrLeaves from './pages/hr/HrLeaves'
+import HrAttendance from './pages/hr/HrAttendance'
 import LeavePolicy from './pages/hrms/leaves/LeavePolicy'
 import LeaveApprovals from './pages/hrms/leaves/LeaveApprovals'
 import LeaveApply from './pages/hrms/leaves/LeaveApply'
@@ -356,57 +362,79 @@ export default function App() {
                     <Route path="/profile" element={<ProfileSettings />} />
                     <Route path="/hrms" element={
                       <FeatureGuard feature="hrms">
-                        <HRMSDashboard />
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
+                          <HRMSDashboard />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/employees" element={
                       <FeatureGuard feature="hrms">
-                        <Employees />
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <Employees />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/employees/:id" element={
                       <FeatureGuard feature="hrms">
-                        <EmployeeProfile />
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <EmployeeProfile />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/attendance" element={
                       <FeatureGuard feature="hrms">
-                        <Attendance />
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
+                          <Attendance />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/leaves" element={
                       <FeatureGuard feature="hrms">
-                        <Leaves />
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
+                          <Leaves />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/leaves/policy" element={
                       <FeatureGuard feature="hrms">
-                        <LeavePolicy />
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <LeavePolicy />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/leaves/approvals" element={
                       <FeatureGuard feature="hrms">
-                        <LeaveApprovals />
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <LeaveApprovals />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/leaves/apply" element={
                       <FeatureGuard feature="hrms">
-                        <LeaveApply />
+                        <RoleGuard allowedRoles={['manager', 'agent']}>
+                          <LeaveApply />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/leaves/balance" element={
                       <FeatureGuard feature="hrms">
-                        <LeaveBalance />
+                        <RoleGuard allowedRoles={['manager', 'agent']}>
+                          <LeaveBalance />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/performance" element={
                       <FeatureGuard feature="hrms">
-                        <Performance />
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <Performance />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/documents" element={
                       <FeatureGuard feature="hrms">
-                        <Documents />
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
+                          <Documents />
+                        </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/onboarding" element={
@@ -434,6 +462,48 @@ export default function App() {
                       <FeatureGuard feature="hrms">
                         <RoleGuard allowedRoles={['administrator', 'organization']}>
                           <BiometricIntegration />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/org/hr/list" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['organization']}>
+                          <OrganizationHrList />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/org/hr/create" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['organization']}>
+                          <CreateHr />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/org/hr/assign" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['organization']}>
+                          <AssignHr />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hr/employees" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['hr']}>
+                          <HrEmployees />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hr/leaves" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['hr']}>
+                          <HrLeaves />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hr/attendance" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['hr']}>
+                          <HrAttendance />
                         </RoleGuard>
                       </FeatureGuard>
                     } />

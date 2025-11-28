@@ -1284,13 +1284,6 @@ export type Database = {
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "leads_primary_plot_id_fkey"
-            columns: ["primary_plot_id"]
-            isOneToOne: false
-            referencedRelation: "plots"
-            referencedColumns: ["id"]
-          },
         ]
       }
       meta_forms: {
@@ -1645,6 +1638,7 @@ export type Database = {
           sold_by: string | null
           sold_to: string | null
           status: Database["public"]["Enums"]["plot_status"]
+          unit_location: string | null
           updated_at: string
           width: number | null
         }
@@ -1665,6 +1659,7 @@ export type Database = {
           sold_by?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
+          unit_location?: string | null
           updated_at?: string
           width?: number | null
         }
@@ -1685,6 +1680,7 @@ export type Database = {
           sold_by?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
+          unit_location?: string | null
           updated_at?: string
           width?: number | null
         }
@@ -2233,7 +2229,7 @@ export type Database = {
         | "integration_sync"
         | "task_reminder"
         | "message"
-      crm_role: "administrator" | "organization" | "manager" | "agent"
+      crm_role: "administrator" | "organization" | "manager" | "agent" | "hr"
       crm_user_status: "active" | "inactive" | "suspended"
       employment_status: "active" | "on_leave" | "terminated" | "resigned"
       employment_type: "full_time" | "part_time" | "contract" | "intern"
@@ -2405,7 +2401,7 @@ export const Constants = {
         "task_reminder",
         "message",
       ],
-      crm_role: ["administrator", "organization", "manager", "agent"],
+      crm_role: ["administrator", "organization", "manager", "agent", "hr"],
       crm_user_status: ["active", "inactive", "suspended"],
       employment_status: ["active", "on_leave", "terminated", "resigned"],
       employment_type: ["full_time", "part_time", "contract", "intern"],
