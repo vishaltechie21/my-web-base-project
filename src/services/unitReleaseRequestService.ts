@@ -64,9 +64,9 @@ class UnitReleaseRequestService {
     }
 
     const allPlotIds = new Set<string>()
-    data.plot_ids?.forEach(id => {
-      if (id) {
-        allPlotIds.add(id)
+    data.plot_ids?.forEach((plotIdentifier: string | null) => {
+      if (plotIdentifier) {
+        allPlotIds.add(plotIdentifier)
       }
     })
 
