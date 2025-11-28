@@ -1,21 +1,43 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-
-type ModuleType = 'crm' | 'hrms'
-
-interface ModuleContextType {
-  activeModule: ModuleType
-  setActiveModule: (module: ModuleType) => void
-  switchToModule: (module: ModuleType) => void
-}
-
-const ModuleContext = createContext<ModuleContextType | undefined>(undefined)
+import type { CrmRole } from '../../types/user'
+import { ModuleContext, type ModuleType } from './module-context'
 
 export function ModuleProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
+  const getRoleFromStorage = () => {
+    if (typeof window === 'undefined') {
+      return null
+    }
+    const savedSession = localStorage.getItem('user_session')
+    if (!savedSession) {
+      return null
+    }
+    try {
+      const parsed = JSON.parse(savedSession) as { role?: CrmRole }
+      return parsed.role ?? null
+    } catch {
+      return null
+    }
+  }
+
   const [activeModule, setActiveModuleState] = useState<ModuleType>('crm')
+  const [storedRole, setStoredRole] = useState<CrmRole | null>(() => getRoleFromStorage())
+
+  useEffect(() => {
+    const handleSessionChange = () => {
+      setStoredRole(getRoleFromStorage())
+    }
+
+    window.addEventListener('sessionUpdated', handleSessionChange as EventListener)
+    window.addEventListener('storage', handleSessionChange)
+    return () => {
+      window.removeEventListener('sessionUpdated', handleSessionChange as EventListener)
+      window.removeEventListener('storage', handleSessionChange)
+    }
+  }, [])
 
   // Determine module based on current route
   const determineModuleFromRoute = useCallback((pathname: string): ModuleType => {
@@ -28,8 +50,18 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   // Update module when route changes
   useEffect(() => {
     const module = determineModuleFromRoute(location.pathname)
+
+    if (storedRole === 'hr' && module === 'crm') {
+      const hrHome = '/hrms'
+      if (location.pathname !== hrHome) {
+        navigate(hrHome, { replace: true })
+      }
+      setActiveModuleState('hrms')
+      return
+    }
+
     setActiveModuleState(module)
-  }, [location.pathname, determineModuleFromRoute])
+  }, [location.pathname, determineModuleFromRoute, storedRole, navigate])
 
   const setActiveModule = useCallback((module: ModuleType) => {
     setActiveModuleState(module)
@@ -37,11 +69,16 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
 
   const switchToModule = useCallback((module: ModuleType) => {
     if (module === 'hrms') {
-      navigate('/hrms')
-    } else {
-      navigate('/dashboard')
+      navigate(storedRole === 'hr' ? '/hrms' : '/hrms')
+      return
     }
-  }, [navigate])
+
+    if (storedRole === 'hr') {
+      return
+    }
+
+    navigate('/dashboard')
+  }, [navigate, storedRole])
 
   return (
     <ModuleContext.Provider
@@ -54,13 +91,5 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
       {children}
     </ModuleContext.Provider>
   )
-}
-
-export function useModule() {
-  const context = useContext(ModuleContext)
-  if (context === undefined) {
-    throw new Error('useModule must be used within a ModuleProvider')
-  }
-  return context
 }
 

@@ -74,7 +74,7 @@ export default function AssignHr() {
       return (
         employee.name.toLowerCase().includes(term) ||
         employee.email.toLowerCase().includes(term) ||
-        (employee.designation?.toLowerCase().includes(term) ?? false)
+        (employee.role?.toLowerCase().includes(term) ?? false)
       )
     })
   }, [employees, searchTerm])
