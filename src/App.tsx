@@ -364,28 +364,28 @@ export default function App() {
                     <Route path="/profile" element={<ProfileSettings />} />
                     <Route path="/hrms" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent']}>
                           <HRMSDashboard />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/employees" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager']}>
                           <Employees />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/employees/:id" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent']}>
                           <EmployeeProfile />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/attendance" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent']}>
                           <Attendance />
                         </RoleGuard>
                       </FeatureGuard>
@@ -399,14 +399,14 @@ export default function App() {
                     } />
                     <Route path="/hrms/leaves/policy" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                           <LeavePolicy />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/leaves/approvals" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                           <LeaveApprovals />
                         </RoleGuard>
                       </FeatureGuard>

@@ -25,4 +25,15 @@ export function formatDate(value: DateInput, options?: Intl.DateTimeFormatOption
   return FORMATTER.format(date);
 }
 
+export function formatDatePreserveInput(value: DateInput): string {
+  if (typeof value === 'string') {
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      const [, year, month, day] = match;
+      return `${day}-${month}-${year}`;
+    }
+  }
+  return formatDate(value);
+}
+
 

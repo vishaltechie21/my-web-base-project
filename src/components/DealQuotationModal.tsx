@@ -6,6 +6,7 @@ import { ProjectService } from '../services/projectService'
 import { QuotationExpiryService } from '../services/quotationExpiryService'
 import { useProfile } from '../hooks/useProfile'
 import { NumberInput } from './NumberInput'
+import { UnitSelectionList } from './UnitSelectionList'
 import { useFeatures } from './layout/FeatureProvider'
 import type { Project, ProjectWithPlots, Plot } from '../types/project'
 import type { Json } from '../../supabase/types/database.types'
@@ -53,6 +54,7 @@ export default function DealQuotationModal({
   const [selectedSectionId, setSelectedSectionId] = useState<string>('')
   const [selectedUnitIds, setSelectedUnitIds] = useState<Set<string>>(new Set())
   const [searchTerm, setSearchTerm] = useState('')
+  const [searchField, setSearchField] = useState<'number' | 'size' | 'location'>('number')
   const [quotationAmount, setQuotationAmount] = useState('')
   const [quotationDate, setQuotationDate] = useState('')
   const [expiryDate, setExpiryDate] = useState('')
@@ -147,17 +149,27 @@ export default function DealQuotationModal({
 
     return projectDetails.plots.filter(plot => {
       const matchesSection = selectedSectionId ? plot.block_id === selectedSectionId : true
-      const matchesSearch = searchTerm
-        ? plot.plot_number.toLowerCase().includes(searchTerm.toLowerCase())
+      const normalizedTerm = searchTerm.trim().toLowerCase()
+      const matchesSearch = normalizedTerm
+        ? (() => {
+            if (searchField === 'number') {
+              return plot.plot_number.toLowerCase().includes(normalizedTerm)
+            }
+            if (searchField === 'size') {
+              return (plot.plot_size || '').toLowerCase().includes(normalizedTerm)
+            }
+            return (plot.unit_location || '').toLowerCase().includes(normalizedTerm)
+          })()
         : true
       // Show available units, units already selected (including previous quotation units),
       // or existing negotiation unit
       // Also show units that are on hold (they might be from previous quotation)
-      const isAvailableOrSelected = plot.status === 'available' || 
-                                    plot.status === 'hold' ||
-                                    plot.status === 'strong_hold' ||
-                                    selectedUnitIds.has(plot.id) ||
-                                    (existingNegotiationUnit?.id === plot.id && keepExistingUnit)
+      const isAvailableOrSelected =
+        plot.status === 'available' ||
+        plot.status === 'hold' ||
+        plot.status === 'strong_hold' ||
+        selectedUnitIds.has(plot.id) ||
+        (existingNegotiationUnit?.id === plot.id && keepExistingUnit)
       return matchesSection && matchesSearch && isAvailableOrSelected
     })
   }, [projectDetails, selectedSectionId, searchTerm, selectedUnitIds, existingNegotiationUnit, keepExistingUnit])
@@ -1063,15 +1075,32 @@ export default function DealQuotationModal({
 
                   <div>
                     <label className="block text-xs font-medium text-neutral-700 mb-2">Search Units</label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        placeholder="Search by unit number"
-                        className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                      />
-                      <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
+                    <div className="space-y-2">
+                      <select
+                        value={searchField}
+                        onChange={(e) => setSearchField(e.target.value as 'number' | 'size' | 'location')}
+                        className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white font-medium"
+                      >
+                        <option value="number">Unit Number</option>
+                        <option value="size">Unit Size</option>
+                        <option value="location">Unit Location</option>
+                      </select>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          placeholder={
+                            searchField === 'number'
+                              ? 'Search by unit number'
+                              : searchField === 'size'
+                                ? 'Search by unit size'
+                                : 'Search by unit location'
+                          }
+                          className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                        />
+                        <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
+                      </div>
                     </div>
                   </div>
 
@@ -1112,40 +1141,17 @@ export default function DealQuotationModal({
                       <div className="text-xs text-neutral-500 mb-2">
                         Click on available units to select/deselect
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-64 overflow-y-auto">
-                        {filteredUnits.map(unit => {
-                          const isSelected = selectedUnitIds.has(unit.id)
-                          const isAvailable = unit.status === 'available'
-                          return (
-                            <button
-                              key={unit.id}
-                              type="button"
-                              onClick={() => isAvailable && handleUnitToggle(unit.id)}
-                              disabled={!isAvailable && !isSelected}
-                              className={`text-left rounded-lg border p-2 text-xs transition ${
-                                isSelected
-                                  ? 'border-primary bg-primary/10 text-primary font-semibold'
-                                  : isAvailable
-                                    ? 'border-neutral-200 hover:border-primary hover:bg-primary/5 cursor-pointer'
-                                    : 'border-neutral-200 bg-neutral-100 opacity-50 cursor-not-allowed'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="font-medium">{unit.plot_number}</span>
-                                {isSelected && (
-                                  <i className="fas fa-check text-primary"></i>
-                                )}
-                              </div>
-                              {unit.status !== 'available' && !isSelected && (
-                                <div className="text-[10px] text-neutral-400 mt-1">
-                                  {unit.status}
-                                </div>
-                              )}
-                            </button>
-                          )
-                        })}
-                      </div>
-                      {filteredUnits.length === 0 && (
+                      {filteredUnits.length > 0 ? (
+                        <div className="max-h-64 overflow-y-auto pr-1">
+                          <UnitSelectionList
+                            units={filteredUnits}
+                            selectionMode="multiple"
+                            selectedUnitIds={selectedUnitIds}
+                            onSelect={handleUnitToggle}
+                            holdFallbackDate={quotationDate || undefined}
+                          />
+                        </div>
+                      ) : (
                         <div className="text-center py-8 text-neutral-500 text-sm">
                           No units found
                         </div>
