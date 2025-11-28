@@ -2047,6 +2047,109 @@ export type Database = {
           },
         ]
       }
+      unit_release_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_notes: string | null
+          hold_by_snapshot: string | null
+          hold_status_snapshot: string | null
+          hold_valid_till_snapshot: string | null
+          id: string
+          lead_id: string
+          new_lead_id: string | null
+          organization_id: string
+          plot_id: string
+          reason: string
+          requested_at: string
+          requested_by: string
+          status: Database["public"]["Enums"]["unit_release_request_status"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_notes?: string | null
+          hold_by_snapshot?: string | null
+          hold_status_snapshot?: string | null
+          hold_valid_till_snapshot?: string | null
+          id?: string
+          lead_id: string
+          new_lead_id?: string | null
+          organization_id: string
+          plot_id: string
+          reason: string
+          requested_at?: string
+          requested_by: string
+          status?: Database["public"]["Enums"]["unit_release_request_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_notes?: string | null
+          hold_by_snapshot?: string | null
+          hold_status_snapshot?: string | null
+          hold_valid_till_snapshot?: string | null
+          id?: string
+          lead_id?: string
+          new_lead_id?: string | null
+          organization_id?: string
+          plot_id?: string
+          reason?: string
+          requested_at?: string
+          requested_by?: string
+          status?: Database["public"]["Enums"]["unit_release_request_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unit_release_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unit_release_requests_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unit_release_requests_new_lead_id_fkey"
+            columns: ["new_lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unit_release_requests_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unit_release_requests_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unit_release_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           aadhaar_number: string | null
@@ -2354,6 +2457,7 @@ export type Database = {
       plot_status: "available" | "sold" | "hold" | "strong_hold"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
+      unit_release_request_status: "requested" | "approved" | "rejected" | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2535,6 +2639,12 @@ export const Constants = {
       plot_status: ["available", "sold", "hold", "strong_hold"],
       task_status: ["open", "closed"],
       task_type: ["call", "meeting", "email"],
+      unit_release_request_status: [
+        "requested",
+        "approved",
+        "rejected",
+        "cancelled",
+      ],
     },
   },
 } as const

@@ -23,6 +23,9 @@ import { createTaskHandlers } from './leadProfileTaskHandlers'
 import { extractWhatsappDigits, sanitizeWhatsappInputDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
 import { countCharacters } from './leadProfileFormatting'
 import { formatDate } from '../../utils/dateFormat'
+import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
+import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
+import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -324,6 +327,12 @@ export default function LeadProfile() {
     const [showQualifiedModal, setShowQualifiedModal] = useState(false)
     const [showQuotationModal, setShowQuotationModal] = useState(false)
 
+    const [unitHoldLoading, setUnitHoldLoading] = useState(false)
+    const [leadUnits, setLeadUnits] = useState<LeadUnitSummary[]>([])
+    const [releaseRequests, setReleaseRequests] = useState<UnitReleaseRequestWithRelations[]>([])
+    const [releaseModalUnit, setReleaseModalUnit] = useState<LeadUnitSummary | null>(null)
+    const [showReleaseModal, setShowReleaseModal] = useState(false)
+
     // Deal reassignment state
     const [showReassignModal, setShowReassignModal] = useState(false)
 
@@ -594,9 +603,103 @@ export default function LeadProfile() {
         }
     }, [id])
 
+    const loadUnitHoldData = useCallback(async () => {
+        if (!lead?.id || !hasInventoryFeature) {
+            setLeadUnits([])
+            setReleaseRequests([])
+            return
+        }
+
+        const trackedUnitIds = new Set<string>()
+        if (Array.isArray(lead.plot_ids)) {
+            lead.plot_ids.forEach(unitId => {
+                if (unitId) {
+                    trackedUnitIds.add(unitId)
+                }
+            })
+        }
+
+        if (lead.plot_id) {
+            trackedUnitIds.add(lead.plot_id)
+        }
+
+        if (lead.primary_plot_id) {
+            trackedUnitIds.add(lead.primary_plot_id)
+        }
+
+        try {
+            setUnitHoldLoading(true)
+
+            if (trackedUnitIds.size > 0) {
+                const { data, error } = await supabase
+                    .from('plots')
+                    .select(`
+                        id,
+                        plot_number,
+                        status,
+                        hold_by,
+                        hold_valid_till,
+                        projects ( name ),
+                        blocks ( name )
+                    `)
+                    .in('id', Array.from(trackedUnitIds))
+
+                if (error) {
+                    throw error
+                }
+
+                const resolveName = (relation: unknown): string | null => {
+                    if (!relation) return null
+                    if (Array.isArray(relation)) {
+                        return relation[0]?.name ?? null
+                    }
+                    const rel = relation as { name?: string }
+                    return rel.name ?? null
+                }
+
+                const parsedUnits: LeadUnitSummary[] = (data ?? []).map(plot => ({
+                    id: plot.id,
+                    plotNumber: plot.plot_number,
+                    status: plot.status as LeadUnitSummary['status'],
+                    holdBy: plot.hold_by,
+                    holdValidTill: plot.hold_valid_till,
+                    projectName: resolveName(plot.projects),
+                    blockName: resolveName(plot.blocks)
+                }))
+
+                setLeadUnits(parsedUnits)
+            } else {
+                setLeadUnits([])
+            }
+
+            const requests = await unitReleaseRequestService.getRequestsByLead(lead.id)
+            setReleaseRequests(requests)
+        } catch (err) {
+            console.error('Failed to load unit hold data:', err)
+        } finally {
+            setUnitHoldLoading(false)
+        }
+    }, [hasInventoryFeature, lead?.id, lead?.plot_id, lead?.plot_ids, lead?.primary_plot_id])
+
     useEffect(() => {
         void refreshLead()
     }, [refreshLead])
+
+    useEffect(() => {
+        if (lead?.id && hasInventoryFeature) {
+            void loadUnitHoldData()
+        }
+    }, [lead?.id, hasInventoryFeature, loadUnitHoldData])
+
+    const handleOpenReleaseModal = useCallback((unit: LeadUnitSummary) => {
+        setReleaseModalUnit(unit)
+        setShowReleaseModal(true)
+    }, [])
+
+    const handleCloseReleaseModal = useCallback(() => {
+        setShowReleaseModal(false)
+        setReleaseModalUnit(null)
+    }, [])
 
     useEffect(() => {
         if (!profile || !lead) {
@@ -2272,6 +2375,11 @@ export default function LeadProfile() {
                     handleCancelIndividualEdit={handleCancelIndividualEdit}
                     handleEditLead={handleEditLead}
                     handleCancelEdit={handleCancelEdit}
+                    hasInventoryFeature={hasInventoryFeature}
+                    leadUnits={leadUnits}
+                    unitReleaseRequests={releaseRequests}
+                    unitHoldLoading={unitHoldLoading}
+                    onRequestUnitRelease={handleOpenReleaseModal}
                 />
             ) : (
                 /* Timeline Tab */
@@ -2319,6 +2427,15 @@ export default function LeadProfile() {
                 setSelectedNewAgent={setSelectedNewAgent}
                 handleReassign={handleReassign}
                 assignedUser={assignedUser}
+            />
+
+            <UnitReleaseRequestModal
+                isOpen={showReleaseModal}
+                onClose={handleCloseReleaseModal}
+                unit={releaseModalUnit}
+                lead={lead}
+                profile={profile || null}
+                onSuccess={loadUnitHoldData}
             />
         </div>
     )

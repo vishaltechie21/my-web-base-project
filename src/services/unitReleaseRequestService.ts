@@ -1,0 +1,446 @@
+import { supabase } from '../../supabase/lib/supabase'
+import type { Database } from '../../supabase/types/database.types'
+import type { CrmUserProfile } from '../types/user'
+import type {
+  CreateUnitReleaseRequestPayload,
+  DecideUnitReleaseRequestPayload,
+  UnitReleaseRequestRow,
+  UnitReleaseRequestWithRelations
+} from '../types/unitRelease'
+import { timelineService } from './timelineService'
+import { unitTimelineService } from './unitTimelineService'
+import { ProjectService } from './projectService'
+
+type LeadRecord = Pick<
+  Database['public']['Tables']['leads']['Row'],
+  'id' | 'plot_id' | 'primary_plot_id' | 'plot_ids' | 'full_name' | 'organization_id'
+>
+
+const requestSelect = `
+  *,
+  plot:plots (
+    id,
+    plot_number,
+    status,
+    project_id,
+    hold_by,
+    hold_valid_till
+  ),
+  lead:leads!unit_release_requests_lead_id_fkey (
+    id,
+    full_name,
+    deal_stage,
+    assigned_to
+  ),
+  new_lead:leads!unit_release_requests_new_lead_id_fkey (
+    id,
+    full_name
+  ),
+  requested_by_user:users!unit_release_requests_requested_by_fkey (
+    id,
+    name,
+    email,
+    reporting_manager_id,
+    parent_id,
+    role
+  ),
+  decided_by_user:users!unit_release_requests_decided_by_fkey (
+    id,
+    name,
+    email
+  )
+`
+
+class UnitReleaseRequestService {
+  private async ensureLeadHasPlot(leadId: string, plotId: string): Promise<LeadRecord> {
+    const { data, error } = await supabase
+      .from('leads')
+      .select('id, plot_id, primary_plot_id, plot_ids, full_name, organization_id')
+      .eq('id', leadId)
+      .single()
+
+    if (error || !data) {
+      throw new Error('Lead not found while creating release request')
+    }
+
+    const allPlotIds = new Set<string>()
+    data.plot_ids?.forEach(id => {
+      if (id) {
+        allPlotIds.add(id)
+      }
+    })
+
+    if (data.plot_id) {
+      allPlotIds.add(data.plot_id)
+    }
+
+    if (data.primary_plot_id) {
+      allPlotIds.add(data.primary_plot_id)
+    }
+
+    if (!allPlotIds.has(plotId)) {
+      throw new Error('Selected unit is not linked with this lead')
+    }
+
+    return data
+  }
+
+  private mapRequest(
+    request: UnitReleaseRequestRow,
+    related: Partial<UnitReleaseRequestWithRelations>
+  ): UnitReleaseRequestWithRelations {
+    return {
+      ...request,
+      plot: related.plot ?? null,
+      lead: related.lead ?? null,
+      new_lead: related.new_lead ?? null,
+      requested_by_user: related.requested_by_user ?? null,
+      decided_by_user: related.decided_by_user ?? null
+    }
+  }
+
+  async createReleaseRequest(
+    payload: CreateUnitReleaseRequestPayload
+  ): Promise<UnitReleaseRequestWithRelations> {
+    const leadRecord = await this.ensureLeadHasPlot(payload.leadId, payload.plotId)
+
+    const { data: existingRequest, error: existingError } = await supabase
+      .from('unit_release_requests')
+      .select('id')
+      .eq('plot_id', payload.plotId)
+      .eq('status', 'requested')
+      .maybeSingle()
+
+    if (existingError) {
+      throw new Error('Unable to validate existing release requests')
+    }
+
+    if (existingRequest) {
+      throw new Error('A release request is already pending for this unit')
+    }
+
+    const now = new Date().toISOString()
+
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .insert({
+        plot_id: payload.plotId,
+        lead_id: payload.leadId,
+        organization_id: leadRecord.organization_id ?? payload.organizationId,
+        requested_by: payload.requestedBy,
+        reason: payload.reason,
+        new_lead_id: payload.newLeadId ?? null,
+        hold_by_snapshot: payload.holdSnapshot?.holdBy ?? null,
+        hold_status_snapshot: payload.holdSnapshot?.status ?? null,
+        hold_valid_till_snapshot: payload.holdSnapshot?.holdValidTill ?? null,
+        requested_at: now,
+        updated_at: now
+      })
+      .select(requestSelect)
+      .single()
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'Failed to create release request')
+    }
+
+    const normalized = this.mapRequest(
+      data as UnitReleaseRequestRow,
+      data as Partial<UnitReleaseRequestWithRelations>
+    )
+
+    await this.logRequestCreationEvent(normalized)
+
+    return normalized
+  }
+
+  async getRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('lead_id', leadId)
+      .order('requested_at', { ascending: false })
+
+    if (error) {
+      throw new Error('Failed to load release requests for this lead')
+    }
+
+    return (data ?? []).map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
+
+  private isRequestFromManagersAgent(
+    request: Partial<UnitReleaseRequestWithRelations>,
+    managerId: string
+  ): boolean {
+    const requester = request.requested_by_user
+    if (!requester) {
+      return false
+    }
+    return requester.reporting_manager_id === managerId || requester.parent_id === managerId
+  }
+
+  async getManagerPendingRequests(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('status', 'requested')
+      .order('requested_at', { ascending: true })
+
+    if (error) {
+      throw new Error('Failed to load pending release requests')
+    }
+
+    const filtered = (data ?? []).filter(request =>
+      this.isRequestFromManagersAgent(
+        request as Partial<UnitReleaseRequestWithRelations>,
+        managerId
+      )
+    )
+
+    return filtered.map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
+
+  async getManagerRecentDecisions(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .neq('status', 'requested')
+      .order('decided_at', { ascending: false })
+      .limit(20)
+
+    if (error) {
+      throw new Error('Failed to load release request history')
+    }
+
+    const filtered = (data ?? []).filter(request =>
+      this.isRequestFromManagersAgent(
+        request as Partial<UnitReleaseRequestWithRelations>,
+        managerId
+      )
+    )
+
+    return filtered.map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
+
+  async getAgentReleaseRequests(
+    agentId: string
+  ): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('requested_by', agentId)
+      .order('requested_at', { ascending: false })
+
+    if (error) {
+      throw new Error('Failed to load your release requests')
+    }
+
+    return (data ?? []).map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
+
+  async decideReleaseRequest(
+    payload: DecideUnitReleaseRequestPayload,
+    profile: CrmUserProfile
+  ): Promise<UnitReleaseRequestWithRelations> {
+    const { data: pendingRequest, error: fetchError } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('id', payload.requestId)
+      .single()
+
+    if (fetchError || !pendingRequest) {
+      throw new Error('Release request not found')
+    }
+
+    if (pendingRequest.status !== 'requested') {
+      throw new Error('This release request was already processed')
+    }
+
+    if (
+      pendingRequest.requested_by_user?.reporting_manager_id &&
+      pendingRequest.requested_by_user.reporting_manager_id !== profile.id
+    ) {
+      throw new Error('You can only process requests raised by your agents')
+    }
+
+    const requestRow = pendingRequest as UnitReleaseRequestRow
+    const now = new Date().toISOString()
+    const nextStatus = payload.action === 'approve' ? 'approved' : 'rejected'
+
+    const { data: updatedRequest, error: updateError } = await supabase
+      .from('unit_release_requests')
+      .update({
+        status: nextStatus,
+        decided_by: profile.id,
+        decided_at: now,
+        decision_notes: payload.decisionNotes ?? null,
+        new_lead_id: payload.targetLeadId ?? requestRow.new_lead_id ?? null,
+        updated_at: now
+      })
+      .eq('id', payload.requestId)
+      .eq('status', 'requested')
+      .select(requestSelect)
+      .single()
+
+    if (updateError || !updatedRequest) {
+      throw new Error('Failed to update release request')
+    }
+
+    if (payload.action === 'approve') {
+      await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile)
+    }
+
+    const normalized = this.mapRequest(
+      updatedRequest as UnitReleaseRequestRow,
+      updatedRequest as Partial<UnitReleaseRequestWithRelations>
+    )
+
+    await this.logDecisionEvent(normalized, payload.action, profile)
+
+    return normalized
+  }
+
+  private async releaseUnitForLead(plotId: string, leadId: string, profile: CrmUserProfile) {
+    await ProjectService.updatePlot(
+      plotId,
+      {
+        status: 'available',
+        hold_by: null,
+        hold_valid_till: null
+      },
+      profile
+    )
+
+    const { data, error } = await supabase
+      .from('leads')
+      .select('plot_id, primary_plot_id, plot_ids')
+      .eq('id', leadId)
+      .single()
+
+    if (error || !data) {
+      return
+    }
+
+    const existingIds = Array.isArray(data.plot_ids) ? [...data.plot_ids] : []
+    const nextIds = existingIds.filter(id => id !== plotId)
+
+    const updatePayload: Database['public']['Tables']['leads']['Update'] = {
+      plot_ids: nextIds.length > 0 ? nextIds : null
+    }
+
+    if (data.plot_id === plotId) {
+      updatePayload.plot_id = nextIds[0] ?? null
+    }
+
+    if (data.primary_plot_id === plotId) {
+      updatePayload.primary_plot_id = nextIds[0] ?? null
+    }
+
+    if (Object.keys(updatePayload).length > 0) {
+      await supabase.from('leads').update(updatePayload).eq('id', leadId)
+    }
+  }
+
+  private async logRequestCreationEvent(request: UnitReleaseRequestWithRelations) {
+    const leadName = request.lead?.full_name ?? request.lead_id
+    const unitName = request.plot?.plot_number ?? request.plot_id
+    const requestedBy = request.requested_by_user?.name ?? 'Agent'
+
+    await timelineService.createTimelineEvent({
+      lead_id: request.lead_id,
+      event_type: 'status_change',
+      event_subtype: 'status_updated',
+      title: 'Unit Release Requested',
+      description: `${requestedBy} requested to release unit ${unitName}.`,
+      metadata: {
+        unit_release_request_id: request.id,
+        plot_id: request.plot_id,
+        plot_number: unitName,
+        status: request.status,
+        reason: request.reason,
+        new_lead_id: request.new_lead_id
+      }
+    })
+
+    await unitTimelineService.createUnitTimelineEvent({
+      plot_id: request.plot_id,
+      event_type: 'release_requested',
+      title: 'Release Requested',
+      description: `${requestedBy} requested to release the unit for lead ${leadName}.`,
+      metadata: {
+        unit_release_request_id: request.id,
+        lead_id: request.lead_id,
+        lead_name: leadName,
+        reason: request.reason,
+        new_lead_id: request.new_lead_id
+      }
+    })
+  }
+
+  private async logDecisionEvent(
+    request: UnitReleaseRequestWithRelations,
+    action: 'approve' | 'reject',
+    profile: CrmUserProfile
+  ) {
+    const unitName = request.plot?.plot_number ?? request.plot_id
+    const leadName = request.lead?.full_name ?? request.lead_id
+    const decisionTitle =
+      action === 'approve' ? 'Unit Release Approved' : 'Unit Release Rejected'
+    const decisionDescription =
+      action === 'approve'
+        ? `${profile.name} approved releasing unit ${unitName}.`
+        : `${profile.name} rejected the release request for unit ${unitName}.`
+
+    await timelineService.createTimelineEvent({
+      lead_id: request.lead_id,
+      event_type: 'status_change',
+      event_subtype: 'status_updated',
+      title: decisionTitle,
+      description: decisionDescription,
+      metadata: {
+        unit_release_request_id: request.id,
+        plot_id: request.plot_id,
+        plot_number: unitName,
+        status: request.status,
+        decision_notes: request.decision_notes,
+        decided_by: profile.name
+      }
+    })
+
+    await unitTimelineService.createUnitTimelineEvent({
+      plot_id: request.plot_id,
+      event_type: action === 'approve' ? 'release_approved' : 'release_rejected',
+      title: decisionTitle,
+      description: `${profile.name} ${action === 'approve' ? 'approved' : 'rejected'} the request for lead ${leadName}.`,
+      metadata: {
+        unit_release_request_id: request.id,
+        lead_id: request.lead_id,
+        lead_name: leadName,
+        decision_notes: request.decision_notes,
+        decided_by: profile.name
+      }
+    })
+  }
+}
+
+export const unitReleaseRequestService = new UnitReleaseRequestService()
+
