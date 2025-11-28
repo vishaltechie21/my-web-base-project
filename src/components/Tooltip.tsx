@@ -77,7 +77,7 @@ const Tooltip: React.FC<TooltipProps> = ({ content, className = '', maxLength = 
             </div>
             {isVisible && shouldShowTooltip && typeof window !== 'undefined' && createPortal(
                 <div
-                    className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[9999] max-w-md break-words whitespace-normal pointer-events-none"
+                    className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[9999] max-w-md break-words whitespace-pre-line pointer-events-none"
                     style={{
                         top: `${tooltipPosition.top}px`,
                         left: `${tooltipPosition.left}px`,
