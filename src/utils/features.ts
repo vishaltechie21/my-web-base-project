@@ -14,7 +14,8 @@ export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
   analytics: 'View reports and performance analytics',
   team_management: 'Manage managers and agents in your team',
   assignment_rules: 'Configure automated lead assignment rules',
-  inventory_management: 'Manage real estate projects and plot inventory'
+  inventory_management: 'Manage real estate projects and plot inventory',
+  hrms: 'Complete HRMS with employee management, attendance, leaves, performance, and payroll'
 }
 
 // Feature icons for UI
@@ -27,7 +28,8 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   analytics: 'fas fa-chart-line',
   team_management: 'fas fa-users-cog',
   assignment_rules: 'fas fa-sitemap',
-  inventory_management: 'fas fa-warehouse'
+  inventory_management: 'fas fa-warehouse',
+  hrms: 'fas fa-user-tie'
 }
 
 // Cache for organization features to avoid repeated DB calls
@@ -173,7 +175,8 @@ export function getAvailableFeatures(): CRMFeature[] {
     'analytics',
     'team_management',
     'assignment_rules',
-    'inventory_management'
+    'inventory_management',
+    'hrms'
   ]
 }
 

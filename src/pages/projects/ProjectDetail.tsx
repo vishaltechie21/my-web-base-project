@@ -427,11 +427,7 @@ export default function ProjectDetail() {
     const plot =
       filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
 
-    // Only allow editing for Available, Hold, Strong Hold, and empty plots
-    // Sold plots cannot be edited
-    if (plot && plot.status === 'sold') {
-      return // Do not open modal for sold plots
-    }
+    // Allow viewing sold plots (for timeline), but they will be read-only in the modal
 
     setSelectedPlot({
       plot,
@@ -443,9 +439,7 @@ export default function ProjectDetail() {
   }
 
   const handlePlotRowClick = (plot: Plot) => {
-    if (plot.status === 'sold') {
-      return
-    }
+    // Allow viewing sold plots (for timeline), but they will be read-only in the modal
     setSelectedPlot({
       plot,
       gridRow: plot.grid_row ?? 0,

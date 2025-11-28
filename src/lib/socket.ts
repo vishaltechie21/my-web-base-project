@@ -11,8 +11,6 @@ class SocketService {
       return this.socket;
     }
 
-    console.log('🔌 Connecting to Socket.IO server...');
-
     try {
       this.socket = io(SOCKET_URL, {
         transports: ['websocket', 'polling'],
@@ -24,11 +22,11 @@ class SocketService {
       });
 
       this.socket.on('connect', () => {
-        console.log('✅ Socket.IO connected:', this.socket?.id);
+        // connection established
       });
 
-      this.socket.on('disconnect', (reason: string) => {
-        console.log('❌ Socket.IO disconnected:', reason);
+      this.socket.on('disconnect', () => {
+        // socket disconnected
       });
 
       this.socket.on('connect_error', (error: Error) => {

@@ -1,0 +1,242 @@
+import { NavLink } from 'react-router-dom'
+import { useState, type MouseEvent } from 'react'
+import { useProfile } from '../../hooks/useProfile'
+import { useFeatures } from './FeatureProvider'
+
+type DisabledAttemptHandler = () => void
+
+function NavItem({
+  to,
+  icon,
+  label,
+  onClick,
+  collapsed,
+  end,
+  disabled = false,
+  onDisabledAttempt
+}: {
+  to: string
+  icon: React.ReactNode
+  label: string
+  onClick?: () => void
+  collapsed?: boolean
+  end?: boolean
+  disabled?: boolean
+  onDisabledAttempt?: DisabledAttemptHandler
+}) {
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (disabled) {
+      event.preventDefault()
+      event.stopPropagation()
+      onDisabledAttempt?.()
+      return
+    }
+    onClick?.()
+  }
+
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      onClick={handleClick}
+      tabIndex={disabled ? -1 : undefined}
+      className={({ isActive }) =>
+        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${isActive
+          ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
+          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary'
+        }`
+      }
+      title={label}
+      aria-disabled={disabled}
+    >
+      <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-neutral-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
+      {!collapsed && <span className="font-medium">{label}</span>}
+    </NavLink>
+  )
+}
+
+function SectionHeader({
+  title,
+  icon,
+  isOpen,
+  onClick,
+  collapsed,
+  disabled = false,
+  onDisabledAttempt
+}: {
+  title: string
+  icon: React.ReactNode
+  isOpen: boolean
+  onClick: () => void
+  collapsed: boolean
+  disabled?: boolean
+  onDisabledAttempt?: DisabledAttemptHandler
+}) {
+  const handleClick = () => {
+    if (disabled) {
+      onDisabledAttempt?.()
+      return
+    }
+    onClick()
+  }
+
+  return (
+    <button
+      type="button"
+      className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/20'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      onClick={handleClick}
+      aria-expanded={isOpen}
+      aria-disabled={disabled}
+      tabIndex={disabled ? -1 : undefined}
+      title={title}
+    >
+      <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
+        <span className="text-neutral-500 text-lg" aria-hidden>{icon}</span>
+        {!collapsed && <span className="font-medium">{title}</span>}
+      </span>
+      {!collapsed && (
+        <span className="text-neutral-500" aria-hidden>
+          <i className={`fas ${isOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+        </span>
+      )}
+    </button>
+  )
+}
+
+export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
+  const { data: profile } = useProfile()
+  const [integrationsOpen, setIntegrationsOpen] = useState(false)
+
+  return (
+    <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
+      {/* HRMS Dashboard - Always visible */}
+      <div>
+        <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
+          <NavItem 
+            to="/hrms" 
+            icon={<i className="fas fa-chart-pie" aria-hidden></i>} 
+            label="Dashboard" 
+            onClick={onNavigate} 
+            collapsed={collapsed} 
+            end={true}
+          />
+        </div>
+      </div>
+
+      {/* Employees - Only visible for Administrator and Organization */}
+      {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+        <div>
+          <NavItem 
+            to="/hrms/employees" 
+            icon={<i className="fas fa-users" aria-hidden></i>} 
+            label="Employees" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        </div>
+      )}
+
+      {/* Attendance */}
+      <div>
+        <NavItem 
+          to="/hrms/attendance" 
+          icon={<i className="fas fa-calendar-check" aria-hidden></i>} 
+          label="Attendance" 
+          onClick={onNavigate} 
+          collapsed={collapsed}
+        />
+      </div>
+
+      {/* Leaves */}
+      <div>
+        <NavItem 
+          to="/hrms/leaves" 
+          icon={<i className="fas fa-calendar-times" aria-hidden></i>} 
+          label="Leaves" 
+          onClick={onNavigate} 
+          collapsed={collapsed}
+        />
+      </div>
+
+      {/* Performance */}
+      <div>
+        <NavItem 
+          to="/hrms/performance" 
+          icon={<i className="fas fa-chart-line" aria-hidden></i>} 
+          label="Performance" 
+          onClick={onNavigate} 
+          collapsed={collapsed}
+        />
+      </div>
+
+      {/* Documents */}
+      <div>
+        <NavItem 
+          to="/hrms/documents" 
+          icon={<i className="fas fa-file" aria-hidden></i>} 
+          label="Documents" 
+          onClick={onNavigate} 
+          collapsed={collapsed}
+        />
+      </div>
+
+      {/* Onboarding - Organization Only */}
+      {profile?.role === 'organization' && (
+        <div>
+          <NavItem 
+            to="/hrms/onboarding" 
+            icon={<i className="fas fa-user-plus" aria-hidden></i>} 
+            label="Onboarding" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        </div>
+      )}
+
+      {/* Offboarding - Organization Only */}
+      {profile?.role === 'organization' && (
+        <div>
+          <NavItem 
+            to="/hrms/offboarding" 
+            icon={<i className="fas fa-user-minus" aria-hidden></i>} 
+            label="Offboarding" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        </div>
+      )}
+
+      {/* Integration Section - Admin/Organization Only */}
+      {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+        <div>
+          <SectionHeader
+            title="Integration"
+            icon={<i className="fas fa-plug"></i>}
+            isOpen={integrationsOpen}
+            onClick={() => setIntegrationsOpen(!integrationsOpen)}
+            collapsed={collapsed}
+          />
+          {!collapsed && integrationsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem 
+                to="/hrms/biometric" 
+                icon={<i className="fas fa-fingerprint" aria-hidden></i>} 
+                label="Bio Integration" 
+                onClick={onNavigate} 
+                collapsed={collapsed}
+              />
+              <NavItem 
+                to="/hrms/payroll" 
+                icon={<i className="fas fa-dollar-sign" aria-hidden></i>} 
+                label="Payroll Integration" 
+                onClick={onNavigate} 
+                collapsed={collapsed}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+

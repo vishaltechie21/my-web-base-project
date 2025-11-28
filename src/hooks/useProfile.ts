@@ -47,7 +47,6 @@ export function useProfile() {
 
       // If user doesn't have organization_token but has organization_id, fetch it from organization
       if (profile && !profile.organization_token && profile.organization_id) {
-        console.log('🔍 User has no organization_token, fetching from organization...');
         const { data: orgData, error: orgErr } = await supabase
           .from('users')
           .select('organization_token')
@@ -56,14 +55,10 @@ export function useProfile() {
           .single();
 
         if (!orgErr && orgData?.organization_token) {
-          console.log('✅ Found organization token:', orgData.organization_token);
           profile.organization_token_inherited = orgData.organization_token;
-        } else {
-          console.log('❌ Could not fetch organization token:', orgErr);
         }
       }
 
-      console.log('Current user profile:', profile) // Debug log
       setData(profile)
     } catch (e) {
       console.error('Profile loading error:', e)
