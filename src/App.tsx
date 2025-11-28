@@ -72,6 +72,7 @@ import LeavePolicy from './pages/hrms/leaves/LeavePolicy'
 import LeaveApprovals from './pages/hrms/leaves/LeaveApprovals'
 import LeaveApply from './pages/hrms/leaves/LeaveApply'
 import LeaveBalance from './pages/hrms/leaves/LeaveBalance'
+import { useProfile } from './hooks/useProfile'
 
 export default function App() {
   return (
@@ -83,7 +84,7 @@ export default function App() {
               <FeatureProvider>
                 <ModuleProvider>
                   <Routes>
-                  <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="/" element={<RootRedirect />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/privacy" element={<PrivacyPolicy />} />
                   <Route path="/terms" element={<TermsOfService />} />
@@ -95,7 +96,7 @@ export default function App() {
                       </ProtectedRoute>
                     }
                   >
-                    <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/dashboard" element={<DashboardRoute />} />
                     <Route path="/leads" element={
                       <FeatureGuard feature="leads">
                         <Leads />
@@ -363,35 +364,35 @@ export default function App() {
                     <Route path="/profile" element={<ProfileSettings />} />
                     <Route path="/hrms" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                           <HRMSDashboard />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/employees" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                           <Employees />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/employees/:id" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                           <EmployeeProfile />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/attendance" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                           <Attendance />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/leaves" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent', 'hr']}>
                           <Leaves />
                         </RoleGuard>
                       </FeatureGuard>
@@ -426,14 +427,14 @@ export default function App() {
                     } />
                     <Route path="/hrms/performance" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                           <Performance />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/documents" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                           <Documents />
                         </RoleGuard>
                       </FeatureGuard>
@@ -526,4 +527,36 @@ export default function App() {
       </BrowserRouter>
     </ErrorBoundary>
   )
+}
+
+function RootRedirect() {
+  const { data: profile, loading } = useProfile()
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center bg-neutral-50 text-neutral-600">Loading...</div>
+  }
+
+  if (!profile) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (profile.role === 'hr') {
+    return <Navigate to="/hrms" replace />
+  }
+
+  return <Navigate to="/dashboard" replace />
+}
+
+function DashboardRoute() {
+  const { data: profile, loading } = useProfile()
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center bg-neutral-50 text-neutral-600">Loading...</div>
+  }
+
+  if (profile?.role === 'hr') {
+    return <Navigate to="/hrms" replace />
+  }
+
+  return <Dashboard />
 }

@@ -1,6 +1,7 @@
 import { API_BASE_URL } from '../api'
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmRole } from '../types/user'
+import { hashPassword } from '../utils/hash'
 
 export interface HrUser {
   id: string
@@ -68,6 +69,7 @@ export interface HrAttendanceRecord {
 interface CreateHrPayload {
   name: string
   email: string
+  password?: string
 }
 
 interface LeaveStatusPayload {
@@ -214,10 +216,70 @@ export class HrManagementService {
   }
 
   static async createHrUser(payload: CreateHrPayload): Promise<{ hr: HrUser; tempPassword?: string }> {
-    return this.request<{ hr: HrUser; tempPassword?: string }>('/users', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    })
+    if (!payload.password?.trim()) {
+      throw new Error('Password is required')
+    }
+
+    try {
+      return await this.request<{ hr: HrUser; tempPassword?: string }>('/users', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ''
+      const shouldFallback = /cannot\s+post/i.test(message) || /404/.test(message)
+      if (!shouldFallback) {
+        throw error instanceof Error ? error : new Error('Failed to create HR user')
+      }
+      return this.createHrUserViaSupabase(payload)
+    }
+  }
+
+  private static async createHrUserViaSupabase(
+    payload: CreateHrPayload
+  ): Promise<{ hr: HrUser; tempPassword?: string }> {
+    const { organizationId, role } = this.getSessionContext()
+
+    if (!organizationId || role !== 'organization') {
+      throw new Error('Only organization accounts can create HR executives')
+    }
+
+    const normalizedEmail = payload.email.trim().toLowerCase()
+    const trimmedName = payload.name.trim()
+
+    const { data: existing } = await supabase
+      .from('users')
+      .select('id')
+      .eq('email', normalizedEmail)
+      .maybeSingle()
+
+    if (existing) {
+      throw new Error('Email already exists')
+    }
+
+    const passwordHash = await hashPassword(payload.password!.trim())
+
+    const { data, error } = await supabase
+      .from('users')
+      .insert({
+        name: trimmedName,
+        email: normalizedEmail,
+        password_hash: passwordHash,
+        role: 'hr',
+        parent_id: organizationId,
+        organization_id: organizationId,
+        status: 'active',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      })
+      .select(this.USER_FIELDS)
+      .single()
+
+    if (error) {
+      throw new Error(error.message)
+    }
+
+    return { hr: this.mapUserRow(data as UserRow) }
   }
 
   static async getHrUsers(): Promise<HrUser[]> {

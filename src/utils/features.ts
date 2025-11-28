@@ -93,6 +93,10 @@ export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeatur
     return !ADMIN_BLOCKED_FEATURES.includes(feature)
   }
 
+  if (user.role === 'hr') {
+    return feature === 'hrms'
+  }
+
   // Organizations get features from their own record
   if (user.role === 'organization') {
     return user.features?.includes(feature) ?? false
@@ -115,6 +119,10 @@ export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature,
   // Administrator has all features
   if (user.role === 'administrator') {
     return !ADMIN_BLOCKED_FEATURES.includes(feature)
+  }
+
+  if (user.role === 'hr') {
+    return feature === 'hrms'
   }
 
   // Organizations check their own features
@@ -149,6 +157,10 @@ export async function getUserFeatures(user: CrmUserProfile | null): Promise<CRMF
   // Administrator has all features
   if (user.role === 'administrator') {
     return getAvailableFeatures().filter(feature => !ADMIN_BLOCKED_FEATURES.includes(feature))
+  }
+
+  if (user.role === 'hr') {
+    return ['hrms']
   }
 
   // Organizations get features from their own record

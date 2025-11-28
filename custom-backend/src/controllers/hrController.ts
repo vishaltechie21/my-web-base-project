@@ -1,9 +1,23 @@
 import { Request, Response } from 'express';
 import { HrService } from '../services/hrService.js';
 
+type AuthenticatedRequest = Request & {
+  userId?: string | null;
+  userRole?: string | null;
+}
+
+function getRequestContext(req: Request): { userId: string | null; userRole: string | null } {
+  const typed = req as AuthenticatedRequest;
+  return {
+    userId: typed.userId ?? null,
+    userRole: typed.userRole ?? null
+  };
+}
+
 interface CreateHrRequest {
   name: string;
   email: string;
+  password?: string;
 }
 
 interface AssignRequest {
@@ -19,15 +33,14 @@ interface LeaveStatusRequest {
 export class HrController {
   static async createHrUser(req: Request, res: Response): Promise<void> {
     try {
-      const role = (req as any).userRole;
-      const orgId = (req as any).userId;
+      const { userRole: role, userId: orgId } = getRequestContext(req);
       if (role !== 'organization' || !orgId) {
         res.status(403).json({ success: false, error: 'Only organizations can create HR users' });
         return;
       }
 
-      const { name, email }: CreateHrRequest = req.body ?? {};
-      const result = await HrService.createHrUser(orgId, name, email);
+      const { name, email, password }: CreateHrRequest = req.body ?? {};
+      const result = await HrService.createHrUser(orgId, name, email, password);
 
       res.status(201).json({
         success: true,
@@ -45,8 +58,7 @@ export class HrController {
 
   static async getHrUsers(req: Request, res: Response): Promise<void> {
     try {
-      const role = (req as any).userRole;
-      const orgId = (req as any).userId;
+      const { userRole: role, userId: orgId } = getRequestContext(req);
       if (role !== 'organization' || !orgId) {
         res.status(403).json({ success: false, error: 'Only organizations can view HR users' });
         return;
@@ -64,8 +76,7 @@ export class HrController {
 
   static async assignEmployee(req: Request, res: Response): Promise<void> {
     try {
-      const role = (req as any).userRole;
-      const orgId = (req as any).userId;
+      const { userRole: role, userId: orgId } = getRequestContext(req);
       if (role !== 'organization' || !orgId) {
         res.status(403).json({ success: false, error: 'Only organizations can assign HR managers' });
         return;
@@ -89,8 +100,7 @@ export class HrController {
 
   static async unassignEmployee(req: Request, res: Response): Promise<void> {
     try {
-      const role = (req as any).userRole;
-      const orgId = (req as any).userId;
+      const { userRole: role, userId: orgId } = getRequestContext(req);
       if (role !== 'organization' || !orgId) {
         res.status(403).json({ success: false, error: 'Only organizations can remove HR assignments' });
         return;
@@ -114,8 +124,7 @@ export class HrController {
 
   static async getHrEmployees(req: Request, res: Response): Promise<void> {
     try {
-      const role = (req as any).userRole;
-      const requesterId = (req as any).userId;
+      const { userRole: role, userId: requesterId } = getRequestContext(req);
 
       if (!role || !requesterId) {
         res.status(403).json({ success: false, error: 'Unauthorized' });
@@ -152,8 +161,7 @@ export class HrController {
 
   static async getHrLeaves(req: Request, res: Response): Promise<void> {
     try {
-      const role = (req as any).userRole;
-      const hrId = (req as any).userId;
+      const { userRole: role, userId: hrId } = getRequestContext(req);
 
       if (role !== 'hr' || !hrId) {
         res.status(403).json({ success: false, error: 'Only HR users can view assigned leave requests' });
@@ -172,8 +180,7 @@ export class HrController {
 
   static async updateLeaveStatus(req: Request, res: Response): Promise<void> {
     try {
-      const role = (req as any).userRole;
-      const hrId = (req as any).userId;
+      const { userRole: role, userId: hrId } = getRequestContext(req);
 
       if (role !== 'hr' || !hrId) {
         res.status(403).json({ success: false, error: 'Only HR users can update leave status' });
@@ -200,8 +207,7 @@ export class HrController {
 
   static async getHrAttendance(req: Request, res: Response): Promise<void> {
     try {
-      const role = (req as any).userRole;
-      const hrId = (req as any).userId;
+      const { userRole: role, userId: hrId } = getRequestContext(req);
 
       if (role !== 'hr' || !hrId) {
         res.status(403).json({ success: false, error: 'Only HR users can view attendance' });
