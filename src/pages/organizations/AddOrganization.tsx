@@ -50,6 +50,7 @@ type ManagerPlan = {
   name: string
   email: string
   password: string
+  phone?: string
   profileImage: string | null
   usersCount: number | undefined
 }
@@ -60,6 +61,7 @@ type PlannedUser = {
   name: string
   email: string
   password?: string
+  phone?: string
   profileImage?: string | null
 }
 
@@ -83,6 +85,24 @@ export default function AddOrganization() {
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
+
+  const trimmedOrganizationName = organization.name.trim()
+  const trimmedOrganizationEmail = organization.email.trim()
+  const isOrganizationNameEmail = trimmedOrganizationName.length > 0 && emailRegex.test(trimmedOrganizationName)
+  const organizationNameError =
+    trimmedOrganizationName.length === 0
+      ? null
+      : isOrganizationNameEmail
+        ? 'Organization name cannot be an email address.'
+        : trimmedOrganizationName.length < 2
+          ? 'Organization name must contain at least 2 characters.'
+          : null
+  const organizationEmailError =
+    trimmedOrganizationEmail.length === 0
+      ? null
+      : emailRegex.test(trimmedOrganizationEmail)
+        ? null
+        : 'Enter a valid email address.'
 
   const reportImageError = (message: string) => {
     setResponseMsg({ type: 'error', text: message })
@@ -208,7 +228,12 @@ export default function AddOrganization() {
   }
 
   function canContinueFromStep1(): boolean {
-    return organization.name.trim().length > 1 && emailRegex.test(organization.email) && organization.password.length >= 8;
+    return (
+      trimmedOrganizationName.length > 1 &&
+      !isOrganizationNameEmail &&
+      emailRegex.test(trimmedOrganizationEmail) &&
+      organization.password.length >= 8
+    )
   }
 
   function canContinueFromStep2(): boolean {
@@ -372,6 +397,7 @@ export default function AddOrganization() {
           name: u.name.trim(),
           email: u.email.trim(),
           password: u.password ? u.password.trim() : '',
+          phone: u.phone?.trim() || '',
           profileImage: u.profileImage ?? undefined
         }))
 
@@ -392,6 +418,7 @@ export default function AddOrganization() {
           name: s.name.trim(),
           email: s.email.trim(),
           password: s.password,
+          phone: s.phone?.trim() || '',
           organizationId,
           profileImage: s.profileImage ?? undefined,
           initialAgents: sanitizedAgents
@@ -550,8 +577,14 @@ export default function AddOrganization() {
                   value={organization.name}
                   autoComplete='off'
                   onChange={(e) => setOrganization((p) => ({ ...p, name: e.target.value }))}
-                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                  aria-invalid={organizationNameError ? 'true' : 'false'}
+                  className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
+                    organizationNameError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  }`}
                 />
+                {organizationNameError && (
+                  <p className="text-xs text-error">{organizationNameError}</p>
+                )}
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-neutral-600">Email Address</label>
@@ -561,8 +594,14 @@ export default function AddOrganization() {
                   value={organization.email}
                   onChange={(e) => setOrganization((p) => ({ ...p, email: e.target.value }))}
                   autoComplete='new-password'
-                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                  aria-invalid={organizationEmailError ? 'true' : 'false'}
+                  className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
+                    organizationEmailError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  }`}
                 />
+                {organizationEmailError && (
+                  <p className="text-xs text-error">{organizationEmailError}</p>
+                )}
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-neutral-600">Password</label>
@@ -1314,7 +1353,7 @@ function PlannedUsersEditor({
     if (limit > target.length) {
       const toAdd = limit - target.length
       for (let i = 0; i < toAdd; i++) {
-        target.push({ id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', profileImage: null })
+        target.push({ id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', phone: '', profileImage: null })
       }
       if (toAdd > 0) onChange(target)
     } else if (limit < target.length) {
@@ -1334,7 +1373,7 @@ function PlannedUsersEditor({
     const limit = Math.max(1, desiredCount)
     const current = (existing ?? []).length
     if (current >= limit) return
-    onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', profileImage: null }])
+    onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', phone: '', profileImage: null }])
   }
 
   function removeRow(id: string): void {

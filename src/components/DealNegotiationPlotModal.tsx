@@ -4,9 +4,9 @@ import { supabase } from '../../supabase/lib/supabase'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import { timelineService } from '../services/timelineService'
-import { QuotationExpiryService } from '../services/quotationExpiryService'
+import { QuotationExpiryService } from '../services/quotationExpiryService.ts'
 import { UnitSelectionList } from './UnitSelectionList'
-import type { Project, ProjectWithPlots, Plot } from '../types/project'
+import type { Project, ProjectWithPlots } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
 
 interface DealNegotiationPlotModalProps {
@@ -54,7 +54,7 @@ export default function DealNegotiationPlotModal({
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [projectDetails, setProjectDetails] = useState<ProjectWithPlots | null>(null)
   const [selectedSectionId, setSelectedSectionId] = useState<string>('')
-  const [selectedUnitId, setSelectedUnitId] = useState<string>('')
+  const [selectedUnitIds, setSelectedUnitIds] = useState<Set<string>>(new Set())
   const [searchTerm, setSearchTerm] = useState('')
   const [holdStatus, setHoldStatus] = useState<HoldStatus>('hold')
   const [holdByName, setHoldByName] = useState(assignedUserName || '')
@@ -68,7 +68,7 @@ export default function DealNegotiationPlotModal({
       setSelectedProjectId('')
       setProjectDetails(null)
       setSelectedSectionId('')
-      setSelectedUnitId('')
+      setSelectedUnitIds(new Set())
       setSearchTerm('')
       setHoldStatus('hold')
       setHoldByName(assignedUserName || '')
@@ -84,12 +84,12 @@ export default function DealNegotiationPlotModal({
       if (!isOpen || !profile) return
 
       // Check for expired quotation when modal opens
-      void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed) => {
+      void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed: boolean) => {
         if (wasProcessed) {
           // Refresh lead data if expiry was processed
           onSuccess()
         }
-      }).catch((error) => {
+      }).catch((error: unknown) => {
         console.error('Error checking quotation expiry:', error)
       })
 
@@ -162,7 +162,7 @@ export default function DealNegotiationPlotModal({
       if (!selectedProjectId || !profile) {
         setProjectDetails(null)
         setSelectedSectionId('')
-        setSelectedUnitId('')
+        setSelectedUnitIds(new Set())
         return
       }
 
@@ -207,7 +207,7 @@ export default function DealNegotiationPlotModal({
         if (unitToSelect) {
           const existingUnit = details.plots.find(plot => plot.id === unitToSelect)
           if (existingUnit) {
-            setSelectedUnitId(existingUnit.id)
+            setSelectedUnitIds(new Set([existingUnit.id]))
             if (existingUnit.block_id) {
               setSelectedSectionId(existingUnit.block_id)
             }
@@ -259,15 +259,18 @@ export default function DealNegotiationPlotModal({
     })
   }, [projectDetails, selectedSectionId, searchTerm])
 
-  const selectedUnit = useMemo(
-    () => filteredUnits.find(plot => plot.id === selectedUnitId) || null,
-    [filteredUnits, selectedUnitId]
-  )
-
   const organizationId = getOrganizationId(profile)
 
   const handleUnitSelection = (unitId: string) => {
-    setSelectedUnitId(unitId)
+    setSelectedUnitIds(prev => {
+      const next = new Set(prev)
+      if (next.has(unitId)) {
+        next.delete(unitId)
+      } else {
+        next.add(unitId)
+      }
+      return next
+    })
   }
 
   const validateSelection = async () => {
@@ -280,10 +283,10 @@ export default function DealNegotiationPlotModal({
       return false
     }
 
-    if (!selectedUnitId) {
+    if (selectedUnitIds.size === 0) {
       await Swal.fire({
         title: 'Unit Required',
-        text: 'Please select a unit to continue.',
+        text: 'Please select at least one unit to continue.',
         icon: 'warning'
       })
       return false
@@ -303,70 +306,87 @@ export default function DealNegotiationPlotModal({
 
   const handleSave = async () => {
     const isValid = await validateSelection()
-    if (!isValid || !selectedUnit) {
+    if (!isValid || selectedUnitIds.size === 0) {
       return
     }
 
     setSaving(true)
     try {
-      // Fetch latest unit data to avoid race conditions
-      const { data: unitData, error: unitFetchError } = await supabase
+      const selectedUnitIdsArray = Array.from(selectedUnitIds)
+      const { data: unitsData, error: unitsFetchError } = await supabase
         .from('plots')
-        .select('status, hold_by, plot_number, project_id, block_id')
-        .eq('id', selectedUnit.id)
-        .single()
+        .select('id, status, hold_by, plot_number, project_id, block_id')
+        .in('id', selectedUnitIdsArray)
 
-      if (unitFetchError) {
-        throw unitFetchError
+      if (unitsFetchError) {
+        throw unitsFetchError
       }
 
-      if (!unitData) {
-        throw new Error('Selected unit not found.')
+      if (!unitsData || unitsData.length === 0) {
+        throw new Error('Selected units not found.')
       }
 
-      if (unitData.status === 'sold') {
+      const soldUnits: string[] = []
+      const heldByOthers: string[] = []
+
+      for (const unit of unitsData) {
+        if (unit.status === 'sold') {
+          soldUnits.push(unit.plot_number)
+        } else if (
+          (unit.status === 'hold' || unit.status === 'strong_hold') &&
+          unit.hold_by &&
+          unit.hold_by.trim() !== holdByName.trim()
+        ) {
+          heldByOthers.push(`${unit.plot_number} (held by ${unit.hold_by})`)
+        }
+      }
+
+      if (soldUnits.length > 0) {
         await Swal.fire({
           title: 'Unit Already Sold',
-          text: `Unit ${selectedUnit.plot_number} has already been sold. Please select a different unit.`,
+          html: `The following units are already sold and cannot be selected:<br>${soldUnits.join(', ')}`,
           icon: 'error'
         })
         return
       }
 
-      if (
-        (unitData.status === 'hold' || unitData.status === 'strong_hold') &&
-        unitData.hold_by &&
-        unitData.hold_by.trim() !== holdByName.trim()
-      ) {
+      if (heldByOthers.length > 0) {
         await Swal.fire({
-          title: 'Unit Already Held',
-          html: `Unit <strong>${selectedUnit.plot_number}</strong> is already held by <strong>${unitData.hold_by}</strong>. Please select a different unit or coordinate with the current holder.`,
+          title: 'Units Already Held',
+          html: `These units are held by someone else:<br>${heldByOthers.join('<br>')}<br><br>Please deselect them or coordinate with the holder.`,
           icon: 'warning'
         })
         return
       }
 
-      // Update unit status and hold_by
-      const { error: unitUpdateError } = await supabase
-        .from('plots')
-        .update({
-          status: holdStatus,
-          hold_by: holdByName.trim(),
-          sold_to: null,
-          sold_by: null,
-          price: null,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', selectedUnit.id)
+      const nowIso = new Date().toISOString()
+      const holdBy = holdByName.trim()
 
-      if (unitUpdateError) {
-        throw unitUpdateError
+      // Update units using ProjectService to ensure timeline events are created
+      if (!profile) {
+        throw new Error('User profile not found')
       }
+
+      await Promise.all(
+        unitsData.map(unit =>
+          ProjectService.updatePlot(
+            unit.id,
+            {
+              status: holdStatus,
+              hold_by: holdBy,
+              sold_to: undefined,
+              sold_by: undefined,
+              price: undefined
+            },
+            profile
+          )
+        )
+      )
 
       // Fetch current lead data
       const { data: currentLead, error: leadFetchError } = await supabase
         .from('leads')
-        .select('deal_stage, plot_id')
+        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
         .eq('id', leadId)
         .single()
 
@@ -376,12 +396,15 @@ export default function DealNegotiationPlotModal({
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
 
-      // Update lead with new stage and plot reference
+      // Update lead with new stage and unit references
+      const primaryUnitId = selectedUnitIdsArray[0]
       const { error: leadUpdateError } = await supabase
         .from('leads')
         .update({
           deal_stage: 'Negotiation',
-          plot_id: selectedUnit.id
+          plot_id: primaryUnitId,
+          primary_plot_id: primaryUnitId,
+          plot_ids: selectedUnitIdsArray
         })
         .eq('id', leadId)
 
@@ -389,8 +412,19 @@ export default function DealNegotiationPlotModal({
         throw leadUpdateError
       }
 
-      // Release other units from Quotation stage if they exist
+      // Release other units from Quotation stage or previous selections if they exist
       try {
+        const releaseCandidates = new Set<string>()
+        const previousPlotIds =
+          (currentLead?.plot_ids && currentLead.plot_ids.length > 0
+            ? currentLead.plot_ids
+            : currentLead?.primary_plot_id
+              ? [currentLead.primary_plot_id]
+              : currentLead?.plot_id
+                ? [currentLead.plot_id]
+                : []) as string[]
+        previousPlotIds.forEach(id => releaseCandidates.add(id))
+
         const quotationEvents = await timelineService.getLeadTimelineEvents(leadId)
         const quotationEvent = quotationEvents.find(
           (event) =>
@@ -405,58 +439,54 @@ export default function DealNegotiationPlotModal({
         if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
           const metadata = quotationEvent.metadata as Record<string, unknown>
           const quotationUnitIds = metadata.selected_unit_ids as string[] | undefined
-          
-          if (quotationUnitIds && quotationUnitIds.length > 0) {
-            // Release all quotation units except the one being selected for negotiation
-            const unitsToRelease = quotationUnitIds.filter(id => id !== selectedUnit.id)
-            
-            if (unitsToRelease.length > 0) {
-              const releasedUnits: string[] = []
-              const failedUnits: string[] = []
+          quotationUnitIds?.forEach(id => releaseCandidates.add(id))
+        }
 
-              for (const unitId of unitsToRelease) {
+        const unitsToRelease = Array.from(releaseCandidates).filter(
+          id => id && !selectedUnitIds.has(id)
+        )
+
+        if (unitsToRelease.length > 0) {
+          const releasedUnits: string[] = []
+          const failedUnits: string[] = []
+
+          for (const unitId of unitsToRelease) {
+            try {
+              const { data: unitData } = await supabase
+                .from('plots')
+                .select('plot_number, status')
+                .eq('id', unitId)
+                .single()
+
+              if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
                 try {
-                  // Check unit status before releasing
-                  const { data: unitData } = await supabase
-                    .from('plots')
-                    .select('plot_number, status')
-                    .eq('id', unitId)
-                    .single()
-
-                  if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
-                    // Release unit
-                    const { error: releaseError } = await supabase
-                      .from('plots')
-                      .update({
-                        status: 'available',
-                        hold_by: null,
-                        updated_at: new Date().toISOString()
-                      })
-                      .eq('id', unitId)
-
-                    if (releaseError) {
-                      console.error(`Error releasing unit ${unitId}:`, releaseError)
-                      failedUnits.push(unitData.plot_number || unitId)
-                    } else {
-                      releasedUnits.push(unitData.plot_number || unitId)
-                    }
-                  } else if (unitData && unitData.status === 'sold') {
-                    // Unit already sold, skip silently
-                    console.log(`Unit ${unitData.plot_number} already sold, skipping release`)
+                  if (!profile) {
+                    throw new Error('User profile not found')
                   }
+                  await ProjectService.updatePlot(
+                    unitId,
+                    {
+                      status: 'available',
+                      hold_by: null
+                    },
+                    profile
+                  )
+                  releasedUnits.push(unitData.plot_number || unitId)
                 } catch (releaseError) {
-                  console.error(`Error processing unit ${unitId} for release:`, releaseError)
-                  failedUnits.push(unitId)
+                  console.error(`Error releasing unit ${unitId}:`, releaseError)
+                  failedUnits.push(unitData.plot_number || unitId)
                 }
               }
-
-              if (releasedUnits.length > 0 || failedUnits.length > 0) {
-                console.log(
-                  `Released ${releasedUnits.length} unit(s) from Quotation stage. ` +
-                  `Failed: ${failedUnits.length}`
-                )
-              }
+            } catch (releaseError) {
+              console.error(`Error processing unit ${unitId} for release:`, releaseError)
+              failedUnits.push(unitId)
             }
+          }
+
+          if (releasedUnits.length > 0 || failedUnits.length > 0) {
+            console.log(
+              `Released ${releasedUnits.length} unit(s) from previous stages. Failed: ${failedUnits.length}`
+            )
           }
         }
       } catch (releaseError) {
@@ -487,22 +517,27 @@ export default function DealNegotiationPlotModal({
 
       // Create timeline event
       try {
+        const holdLabel = holdStatus === 'hold' ? 'Hold' : 'Strong Hold'
+        const unitNumbers = unitsData.map(unit => unit.plot_number)
         const eventId = await timelineService.createTimelineEvent({
           lead_id: leadId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Moved to Negotiation',
-          description: `Deal stage changed from "${oldStage}" to "Negotiation" by ${userName}. Unit ${selectedUnit.plot_number} is now on ${holdStatus === 'hold' ? 'Hold' : 'Strong Hold'} by ${holdByName.trim()}.`,
+          description: `Deal stage changed from "${oldStage}" to "Negotiation" by ${userName}. ${unitNumbers.length === 1 ? `Unit ${unitNumbers[0]} is` : `Units ${unitNumbers.join(', ')} are`} now on ${holdLabel} by ${holdBy}.`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Negotiation',
             field: 'deal_stage',
             changed_by: userName,
-            unit_number: selectedUnit.plot_number,
-            project_id: selectedUnit.project_id,
-            section_id: selectedUnit.block_id,
+            units: unitsData.map(unit => ({
+              id: unit.id,
+              number: unit.plot_number,
+              project_id: unit.project_id,
+              section_id: unit.block_id
+            })),
             hold_status: holdStatus,
-            hold_by: holdByName.trim(),
+            hold_by: holdBy,
             organization_id: organizationId
           },
           priority: 'normal',
@@ -520,10 +555,10 @@ export default function DealNegotiationPlotModal({
             await timelineService.addTimelineNote({
               event_id: eventId,
               content: [
-                `Unit reserved for negotiation:`,
-                `• Unit: ${selectedUnit.plot_number}`,
+                'Units reserved for negotiation:',
+                ...unitsData.map(unit => `• ${unit.plot_number}`),
                 holdStatus === 'hold' ? '• Hold Type: Hold' : '• Hold Type: Strong Hold',
-                `• Hold By: ${holdByName.trim()}`
+                `• Hold By: ${holdBy}`
               ]
                 .filter(Boolean)
                 .join('\n'),
@@ -543,7 +578,7 @@ export default function DealNegotiationPlotModal({
       setTimeout(() => {
         void Swal.fire({
           title: 'Success!',
-          text: 'Deal moved to Negotiation and unit reserved successfully.',
+          text: `Deal moved to Negotiation and ${selectedUnitIdsArray.length === 1 ? 'unit reserved' : 'units reserved'} successfully.`,
           icon: 'success',
           timer: 2500,
           showConfirmButton: false,
@@ -678,9 +713,9 @@ export default function DealNegotiationPlotModal({
                 ) : (
                   <UnitSelectionList
                     units={filteredUnits}
-                    selectedUnitId={selectedUnitId}
+                    selectedUnitIds={selectedUnitIds}
+                    selectionMode="multiple"
                     onSelect={handleUnitSelection}
-                    holdByName={holdByName}
                     className="max-h-[360px] overflow-y-auto pr-1"
                   />
                 )}
@@ -739,7 +774,7 @@ export default function DealNegotiationPlotModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={saving || !selectedProjectId || !selectedUnitId || !holdByName.trim()}
+            disabled={saving || !selectedProjectId || selectedUnitIds.size === 0 || !holdByName.trim()}
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {saving ? (
@@ -759,4 +794,3 @@ export default function DealNegotiationPlotModal({
     </div>
   )
 }
-

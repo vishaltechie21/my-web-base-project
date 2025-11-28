@@ -57,12 +57,12 @@ export default function Support() {
                   {
                     icon: 'fas fa-user-circle',
                     title: 'How do I create an account?',
-                    body: 'Accounts on Anquest CRM are created by your organization administrator. If you need access, please contact your administrator or our support team.'
+                    body: 'Accounts on MaxPine CRM are created by your organization administrator. If you need access, please contact your administrator or our support team.'
                   },
                   {
                     icon: 'fas fa-key',
                     title: 'I forgot my password. How do I reset it?',
-                    body: "If you've forgotten your password, contact your organization administrator or email support@anquest.com for secure assistance."
+                    body: "If you've forgotten your password, contact your organization administrator or email support@maxpine.com for secure assistance."
                   },
                   {
                     icon: 'fas fa-users',
@@ -116,7 +116,7 @@ export default function Support() {
                       <h4 className="font-semibold text-neutral-900">Email Support</h4>
                     </div>
                     <p className="text-neutral-600 mb-3">We typically respond within 24 hours.</p>
-                    <a href="mailto:support@anquest.com" className="text-primary hover:text-primary-dark font-medium">support@anquest.com</a>
+                    <a href="mailto:support@maxpine.com" className="text-primary hover:text-primary-dark font-medium">support@maxpine.com</a>
                   </div>
 
                   <div className="border border-neutral-200 rounded-lg p-6">
@@ -149,7 +149,7 @@ export default function Support() {
                       <h4 className="font-semibold text-neutral-900">Report an Issue</h4>
                     </div>
                     <p className="text-neutral-600 mb-3">Found a bug or have a feature request?</p>
-                    <a href="mailto:bugs@anquest.com" className="text-warning hover:text-warning-dark font-medium">bugs@anquest.com</a>
+                    <a href="mailto:bugs@maxpine.com" className="text-warning hover:text-warning-dark font-medium">bugs@maxpine.com</a>
                   </div>
                 </div>
 

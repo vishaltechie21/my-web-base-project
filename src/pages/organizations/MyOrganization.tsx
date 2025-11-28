@@ -13,6 +13,7 @@ import { usePermissions } from '../../components/layout/permissions-context'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
+import { formatDate } from '../../utils/dateFormat'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -221,8 +222,9 @@ export default function MyOrganization() {
     name: string
     email: string
     password: string
+    phone: string
     profileImage?: string | null
-    agents: Array<{ name: string; email: string; password: string; profileImage?: string | null }>
+    agents: Array<{ name: string; email: string; password: string; phone: string; profileImage?: string | null }>
   }) => {
     if (!organization) return
 
@@ -232,9 +234,10 @@ export default function MyOrganization() {
           name: agent.name.trim(),
           email: agent.email.trim(),
           password: agent.password.trim(),
+          phone: agent.phone.trim(),
           profileImage: agent.profileImage ?? undefined
         }))
-        .filter(agent => agent.name && agent.email)
+        .filter(agent => agent.name && agent.email && agent.phone)
 
       if (sanitizedAgents.length === 0) {
         await Swal.fire({
@@ -275,12 +278,14 @@ export default function MyOrganization() {
         name: managerData.name,
         email: managerData.email,
         password: managerData.password,
+        phone: managerData.phone,
         organizationId: organization.id,
         profileImage: managerData.profileImage ?? undefined,
         initialAgents: sanitizedAgents.map(agent => ({
           name: agent.name,
           email: agent.email,
           password: agent.password,
+          phone: agent.phone,
           profileImage: agent.profileImage
         }))
       })
@@ -449,7 +454,7 @@ export default function MyOrganization() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; profileImage?: string | null }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
@@ -461,6 +466,7 @@ export default function MyOrganization() {
         name: trimmedName,
         email: trimmedEmail,
         password: agentData.password,
+        phone: agentData.phone.trim(),
         managerId: selectedManagerForAgent.id,
         organizationId: organization.id,
         profileImage: agentData.profileImage ?? undefined
@@ -1165,11 +1171,7 @@ export default function MyOrganization() {
   }
 
   const totalAgents = allOrganizationAgents.length
-  const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  })
+  const createdDate = formatDate(organization.created_at)
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -1193,7 +1195,7 @@ export default function MyOrganization() {
         <StatCard 
           title="Managers" 
           value={managers.length.toString()} 
-          icon="fas fa-user-tie"
+          icon="fas fa-people-group"
         />
         <StatCard 
           title="Total Agents" 
@@ -1233,7 +1235,7 @@ export default function MyOrganization() {
               <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                 <div className="p-6">
                   {/* Header */}
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-center space-x-3 min-w-0 flex-1">
                         <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
                         <i className="fas fa-user-tie text-primary text-lg"></i>
@@ -1243,7 +1245,7 @@ export default function MyOrganization() {
                         <p className="text-sm text-neutral-500 truncate" title={manager.email}>{manager.email}</p>
                       </div>
                     </div>
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
+                    <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
                         ? 'bg-success-light text-success'
                         : 'bg-error-light text-error'
                       }`}>
@@ -1343,7 +1345,7 @@ export default function MyOrganization() {
                 >
                   <div className="p-6">
                     {/* Header */}
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="flex items-center space-x-3 min-w-0">
                         <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
                           <i className="fas fa-user text-success text-lg"></i>
@@ -1353,7 +1355,7 @@ export default function MyOrganization() {
                         <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
+                      <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
                           ? 'bg-success-light text-success'
                           : 'bg-error-light text-error'
                         }`}>
@@ -1904,17 +1906,19 @@ function AddAgentModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateAgent: (data: { name: string; email: string; password: string; profileImage?: string | null }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
+    phone: '',
     profileImage: null as string | null
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
-  const hasChanges = Boolean(formData.name || formData.email || formData.password || formData.profileImage)
+  const [formError, setFormError] = useState<string | null>(null)
+  const hasChanges = Boolean(formData.name || formData.email || formData.password || formData.phone || formData.profileImage)
 
   const handleClose = async () => {
     if (loading) {
@@ -1952,6 +1956,26 @@ function AddAgentModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    
+    // Validate phone number
+    if (!formData.phone.trim()) {
+      setFormError('Mobile number is required.')
+      return
+    }
+
+    // Validate phone number format - must have exactly 10 digits after +91
+    const phoneDigits = formData.phone.replace(/\D/g, '')
+    if (formData.phone.startsWith('+91')) {
+      if (phoneDigits.length !== 12) {
+        setFormError('Mobile number must be exactly 10 digits after +91 (e.g., +919876543210)')
+        return
+      }
+    } else if (phoneDigits.length !== 10) {
+      setFormError('Mobile number must be exactly 10 digits')
+      return
+    }
+
+    setFormError(null)
     setLoading(true)
 
     try {
@@ -1963,6 +1987,29 @@ function AddAgentModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    // Extract only digits from the input
+    const digitsOnly = value.replace(/\D/g, '')
+    // Limit to 10 digits maximum (for Indian phone numbers)
+    const limitedDigits = digitsOnly.substring(0, 10)
+    // Always prepend +91 to the digits before updating state, otherwise leave empty
+    const phoneValue = limitedDigits ? '+91' + limitedDigits : ''
+    handleInputChange('phone', phoneValue)
+  }
+
+  // Extract digits from phone number for display (removes +91 prefix)
+  const extractPhoneDigits = (phone: string): string => {
+    if (!phone) return ''
+    const digitsOnly = phone.replace(/\D/g, '')
+    // If it starts with '91', remove it and return the remaining digits (up to 10)
+    if (digitsOnly.startsWith('91')) {
+      return digitsOnly.slice(2, 12)
+    }
+    // Otherwise, return up to 10 digits from the start
+    return digitsOnly.slice(0, 10)
   }
 
   const handleProfileImageChange = async (file?: File) => {
@@ -2060,6 +2107,27 @@ function AddAgentModal({
 
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Mobile Number
+            </label>
+            <div className="flex rounded-lg shadow-sm">
+              <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                +91
+              </span>
+              <input
+                type="tel"
+                value={extractPhoneDigits(formData.phone)}
+                onChange={handlePhoneChange}
+                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                placeholder="9876543210"
+                maxLength={10}
+                required
+              />
+            </div>
+            <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Profile Image (Optional)
             </label>
             <div className="flex items-center gap-3">
@@ -2097,6 +2165,10 @@ function AddAgentModal({
             </div>
           </div>
 
+          {formError && (
+            <p className="text-sm text-error">{formError}</p>
+          )}
+
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
@@ -2130,24 +2202,26 @@ function AddManagerModal({
     name: string
     email: string
     password: string
+    phone: string
     profileImage?: string | null
-    agents: Array<{ name: string; email: string; password: string; profileImage?: string | null }>
+    agents: Array<{ name: string; email: string; password: string; phone: string; profileImage?: string | null }>
   }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
+    phone: '',
     profileImage: null as string | null
   })
-  const [agents, setAgents] = useState<Array<{ name: string; email: string; password: string; profileImage: string | null }>>([
-    { name: '', email: '', password: '', profileImage: null }
+  const [agents, setAgents] = useState<Array<{ name: string; email: string; password: string; phone: string; profileImage: string | null }>>([
+    { name: '', email: '', password: '', phone: '', profileImage: null }
   ])
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
 
-  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string) => {
+  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password' | 'phone', value: string) => {
     setAgents(prevAgents =>
       prevAgents.map((agent, agentIndex) => {
         if (agentIndex !== index) {
@@ -2159,7 +2233,7 @@ function AddManagerModal({
   }
 
   const handleAddAgent = () => {
-    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', profileImage: null }])
+    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', phone: '', profileImage: null }])
   }
 
   const handleRemoveAgent = (index: number) => {
@@ -2172,8 +2246,8 @@ function AddManagerModal({
   }
 
   const hasChanges =
-    Boolean(formData.name || formData.email || formData.password || formData.profileImage) ||
-    agents.some(agent => agent.name || agent.email || agent.password || agent.profileImage)
+    Boolean(formData.name || formData.email || formData.password || formData.phone || formData.profileImage) ||
+    agents.some(agent => agent.name || agent.email || agent.password || agent.phone || agent.profileImage)
 
   const handleProfileImageChange = async (file?: File) => {
     if (!file) {
@@ -2269,18 +2343,55 @@ function AddManagerModal({
         name: agent.name.trim(),
         email: agent.email.trim(),
         password: agent.password.trim(),
+        phone: agent.phone.trim(),
         profileImage: agent.profileImage ?? undefined
       }))
-      .filter(agent => agent.name && agent.email)
+      .filter(agent => agent.name && agent.email && agent.phone)
 
     if (sanitizedAgents.length === 0) {
       setFormError('Please add at least one agent before creating a manager.')
       return
     }
 
+    if (!formData.phone.trim()) {
+      setFormError('Manager mobile number is required.')
+      return
+    }
+
+    // Validate manager phone number - must have exactly 10 digits after +91
+    const managerPhoneDigits = formData.phone.replace(/\D/g, '')
+    if (formData.phone.startsWith('+91')) {
+      if (managerPhoneDigits.length !== 12) {
+        setFormError('Manager mobile number must be exactly 10 digits after +91 (e.g., +919876543210)')
+        return
+      }
+    } else if (managerPhoneDigits.length !== 10) {
+      setFormError('Manager mobile number must be exactly 10 digits')
+      return
+    }
+
     const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
     if (invalidAgent) {
       setFormError('Agent passwords must be at least 8 characters long.')
+      return
+    }
+
+    const invalidAgentPhone = sanitizedAgents.find(agent => !agent.phone.trim())
+    if (invalidAgentPhone) {
+      setFormError('All agents must have a mobile number.')
+      return
+    }
+
+    // Validate agent phone numbers - must have exactly 10 digits after +91
+    const invalidAgentPhoneFormat = sanitizedAgents.find(agent => {
+      const phoneDigits = agent.phone.replace(/\D/g, '')
+      if (agent.phone.startsWith('+91')) {
+        return phoneDigits.length !== 12
+      }
+      return phoneDigits.length !== 10
+    })
+    if (invalidAgentPhoneFormat) {
+      setFormError('All agent mobile numbers must be exactly 10 digits after +91 (e.g., +919876543210)')
       return
     }
 
@@ -2292,6 +2403,7 @@ function AddManagerModal({
         name: formData.name.trim(),
         email: formData.email.trim(),
         password: formData.password,
+        phone: formData.phone.trim(),
         profileImage: formData.profileImage ?? undefined,
         agents: sanitizedAgents
       })
@@ -2302,6 +2414,40 @@ function AddManagerModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+  }
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    // Extract only digits from the input
+    const digitsOnly = value.replace(/\D/g, '')
+    // Limit to 10 digits maximum (for Indian phone numbers)
+    const limitedDigits = digitsOnly.substring(0, 10)
+    // Always prepend +91 to the digits before updating state, otherwise leave empty
+    const phoneValue = limitedDigits ? '+91' + limitedDigits : ''
+    handleInputChange('phone', phoneValue)
+  }
+
+  const handleAgentPhoneChange = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    // Extract only digits from the input
+    const digitsOnly = value.replace(/\D/g, '')
+    // Limit to 10 digits maximum (for Indian phone numbers)
+    const limitedDigits = digitsOnly.substring(0, 10)
+    // Always prepend +91 to the digits before updating state, otherwise leave empty
+    const phoneValue = limitedDigits ? '+91' + limitedDigits : ''
+    handleAgentChange(index, 'phone', phoneValue)
+  }
+
+  // Extract digits from phone number for display (removes +91 prefix)
+  const extractPhoneDigits = (phone: string): string => {
+    if (!phone) return ''
+    const digitsOnly = phone.replace(/\D/g, '')
+    // If it starts with '91', remove it and return the remaining digits (up to 10)
+    if (digitsOnly.startsWith('91')) {
+      return digitsOnly.slice(2, 12)
+    }
+    // Otherwise, return up to 10 digits from the start
+    return digitsOnly.slice(0, 10)
   }
 
   return (
@@ -2371,6 +2517,27 @@ function AddManagerModal({
                 className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
                 required
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Mobile Number
+              </label>
+              <div className="flex rounded-lg shadow-sm">
+                <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                  +91
+                </span>
+                <input
+                  type="tel"
+                  value={extractPhoneDigits(formData.phone)}
+                  onChange={handlePhoneChange}
+                  className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-success focus:border-success"
+                  placeholder="9876543210"
+                  maxLength={10}
+                  required
+                />
+              </div>
+              <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
             </div>
 
             <div>
@@ -2478,6 +2645,27 @@ function AddManagerModal({
                     minLength={8}
                     required
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">
+                      Mobile Number
+                    </label>
+                    <div className="flex rounded-lg shadow-sm">
+                      <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                        +91
+                      </span>
+                      <input
+                        type="tel"
+                        value={extractPhoneDigits(agent.phone)}
+                        onChange={(e) => handleAgentPhoneChange(index, e)}
+                        className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-success focus:border-success"
+                        placeholder="9876543210"
+                        maxLength={10}
+                        required
+                      />
+                    </div>
+                    <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
                   </div>
 
                 <div>

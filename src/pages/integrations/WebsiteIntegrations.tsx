@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { supabase } from '../../../supabase/lib/supabase';
 import WebsiteConfigModal from '../../components/integrations/WebsiteConfigModal';
 import { WebsiteManagementService, type Website } from '../../services/websiteManagementService';
+import { formatDate } from '../../utils/dateFormat';
 
 export default function WebsiteIntegrations() {
   const { data: user, loading: profileLoading } = useProfile();
@@ -196,7 +197,7 @@ export default function WebsiteIntegrations() {
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-neutral-600">Created:</span>
                     <span className="text-neutral-900">
-                      {new Date(website.created_at).toLocaleDateString()}
+                      {formatDate(website.created_at)}
                     </span>
                   </div>
                   

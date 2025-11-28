@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { ProjectService } from '../../services/projectService'
 import type { UpdateProjectData, ProjectWithPlots, Block, UpdateBlockData } from '../../types/project'
 import { NumberInput } from '../../components/NumberInput'
@@ -11,6 +12,7 @@ export default function EditProject() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the project before navigating away.')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [formData, setFormData] = useState<UpdateProjectData>({
     name: '',
@@ -31,6 +33,8 @@ export default function EditProject() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [formSubmitted, setFormSubmitted] = useState(false)
+  const [hasFormChanges, setHasFormChanges] = useState(false)
+  const [guardFormOpen, setGuardFormOpen] = useState(false)
   const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
 
   // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
@@ -60,6 +64,7 @@ export default function EditProject() {
 
     try {
       setLoading(true)
+      setGuardFormOpen(false)
       const projectData = await ProjectService.getProject(id, profile)
       setProject(projectData)
       setFormData({
@@ -73,6 +78,8 @@ export default function EditProject() {
       setBlockErrors({})
       setBlockSectionError(null)
       setFormSubmitted(false)
+      setHasFormChanges(false)
+      setGuardFormOpen(true)
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch project'
       void Swal.fire({
@@ -89,6 +96,9 @@ export default function EditProject() {
 
   const updateField = (field: keyof UpdateProjectData, value: string | number) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
     // Clear error when user starts typing
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }))
@@ -263,6 +273,7 @@ export default function EditProject() {
       }
 
       setFormSubmitted(true)
+      setHasFormChanges(false)
 
       void Swal.fire({
         title: 'Success',
@@ -297,6 +308,9 @@ export default function EditProject() {
     field: 'name' | 'number_of_plots' | 'grid_rows' | 'grid_cols',
     value: string | number
   ) => {
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
     // Clear block errors when user starts typing
     const errorKeyMap: Record<string, string> = {
       name: 'name',
@@ -405,7 +419,7 @@ export default function EditProject() {
   }
 
   // Track if form is active (has changes and not submitted)
-  const isBlockingActive = hasUnsavedChanges() && !formSubmitted && project !== null
+  const isBlockingActive = (guardFormOpen || hasFormChanges || hasUnsavedChanges()) && !formSubmitted && project !== null
 
   useUnsavedChangesPrompt({
     active: isBlockingActive,
@@ -415,6 +429,7 @@ export default function EditProject() {
     cancelText: 'Cancel',
     icon: 'warning',
     onConfirm: async (to, options) => {
+      setGuardFormOpen(false)
       pendingNavigationRef.current = { to: typeof to === 'string' ? to : `/projects/${id}`, options }
       const formElement = document.getElementById('project-form') as HTMLFormElement | null
       if (formElement) {
@@ -438,6 +453,8 @@ export default function EditProject() {
       setBlockSectionError(null)
       setErrors({})
       setFormSubmitted(false)
+      setHasFormChanges(false)
+      setGuardFormOpen(false)
       pendingNavigationRef.current = null
       const targetPath = typeof to === 'string' ? to : (id ? `/projects/${id}` : '/projects')
       navigate(targetPath, options)
@@ -447,9 +464,9 @@ export default function EditProject() {
 
   const handleBack = () => {
     if (id) {
-      navigate(`/projects/${id}`)
+      void attemptNavigation(`/projects/${id}`)
     } else {
-      navigate('/projects')
+      void attemptNavigation('/projects')
     }
   }
 
@@ -865,4 +882,3 @@ export default function EditProject() {
     </div>
   )
 }
-

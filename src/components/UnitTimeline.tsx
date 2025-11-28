@@ -1,0 +1,402 @@
+import { useState, useEffect } from 'react'
+import { unitTimelineService, type UnitTimelineEventWithCreator } from '../services/unitTimelineService'
+import { formatDate } from '../utils/dateFormat'
+
+interface UnitTimelineProps {
+  plotId: string
+  plotNumber?: string
+  className?: string
+  hideHeader?: boolean
+}
+
+export default function UnitTimeline({ plotId, plotNumber, className = '', hideHeader = false }: UnitTimelineProps) {
+  const [events, setEvents] = useState<UnitTimelineEventWithCreator[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const loadEvents = async () => {
+      if (!plotId) return
+
+      try {
+        setLoading(true)
+        setError(null)
+        const timelineEvents = await unitTimelineService.getUnitTimelineEvents(plotId)
+        setEvents(timelineEvents)
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to load timeline'
+        setError(errorMessage)
+        console.error('Error loading unit timeline:', err)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    void loadEvents()
+  }, [plotId])
+
+  const getEventIcon = (eventType: string) => {
+    switch (eventType) {
+      case 'unit_created':
+        return 'fas fa-plus-circle'
+      case 'status_change':
+        return 'fas fa-exchange-alt'
+      case 'hold_assigned':
+        return 'fas fa-lock'
+      case 'hold_released':
+        return 'fas fa-unlock'
+      case 'hold_expired':
+        return 'fas fa-clock'
+      case 'sold':
+        return 'fas fa-handshake'
+      case 'price_updated':
+        return 'fas fa-dollar-sign'
+      case 'details_updated':
+        return 'fas fa-edit'
+      case 'assignment':
+        return 'fas fa-user-plus'
+      case 'note':
+        return 'fas fa-sticky-note'
+      case 'release_requested':
+        return 'fas fa-hourglass-half'
+      case 'release_approved':
+        return 'fas fa-check-circle'
+      case 'release_rejected':
+        return 'fas fa-times-circle'
+      default:
+        return 'fas fa-circle'
+    }
+  }
+
+  const getEventColor = (eventType: string) => {
+    switch (eventType) {
+      case 'unit_created':
+        return 'text-success'
+      case 'status_change':
+        return 'text-primary'
+      case 'hold_assigned':
+        return 'text-warning'
+      case 'hold_released':
+        return 'text-success'
+      case 'hold_expired':
+        return 'text-error'
+      case 'sold':
+        return 'text-error'
+      case 'price_updated':
+        return 'text-info'
+      case 'details_updated':
+        return 'text-primary'
+      case 'assignment':
+        return 'text-warning'
+      case 'note':
+        return 'text-neutral-600'
+      case 'release_requested':
+        return 'text-warning'
+      case 'release_approved':
+        return 'text-success'
+      case 'release_rejected':
+        return 'text-error'
+      default:
+        return 'text-neutral-600'
+    }
+  }
+
+  const getEventBgColor = (eventType: string) => {
+    switch (eventType) {
+      case 'unit_created':
+        return 'bg-success-light'
+      case 'status_change':
+        return 'bg-primary-50'
+      case 'hold_assigned':
+        return 'bg-warning-light'
+      case 'hold_released':
+        return 'bg-success-light'
+      case 'hold_expired':
+        return 'bg-error-light'
+      case 'sold':
+        return 'bg-error-light'
+      case 'price_updated':
+        return 'bg-info-light'
+      case 'details_updated':
+        return 'bg-primary-50'
+      case 'assignment':
+        return 'bg-warning-light'
+      case 'note':
+        return 'bg-neutral-100'
+      case 'release_requested':
+        return 'bg-warning-light'
+      case 'release_approved':
+        return 'bg-success-light'
+      case 'release_rejected':
+        return 'bg-error-light'
+      default:
+        return 'bg-neutral-100'
+    }
+  }
+
+  const formatRelativeDate = (dateString: string): string => {
+    const date = new Date(dateString)
+    const now = new Date()
+    const diffInMs = now.getTime() - date.getTime()
+    const diffInMinutes = Math.floor(diffInMs / (1000 * 60))
+    const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60))
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24))
+
+    if (diffInMinutes < 1) {
+      return 'Just now'
+    } else if (diffInMinutes < 60) {
+      return `${diffInMinutes} minute${diffInMinutes !== 1 ? 's' : ''} ago`
+    } else if (diffInHours < 24) {
+      return `${diffInHours} hour${diffInHours !== 1 ? 's' : ''} ago`
+    } else if (diffInDays < 7) {
+      return `${diffInDays} day${diffInDays !== 1 ? 's' : ''} ago`
+    } else {
+      return formatDate(dateString)
+    }
+  }
+
+  const renderEventMetadata = (event: UnitTimelineEventWithCreator) => {
+    if (!event.metadata || typeof event.metadata !== 'object') return null
+
+    const metadata = event.metadata as Record<string, unknown>
+    const items: Array<{ label: string; value: string }> = []
+
+    // Status change
+    if (metadata.previous_status && metadata.new_status) {
+      items.push({
+        label: 'Status Change',
+        value: `${String(metadata.previous_status)} → ${String(metadata.new_status)}`
+      })
+    }
+
+    // Hold information
+    if (metadata.hold_by) {
+      items.push({
+        label: 'Held By',
+        value: String(metadata.hold_by)
+      })
+    }
+
+    if (metadata.previous_hold_by) {
+      items.push({
+        label: 'Previous Holder',
+        value: String(metadata.previous_hold_by)
+      })
+    }
+
+    if (metadata.hold_valid_till) {
+      items.push({
+        label: 'Hold Valid Till',
+        value: new Date(String(metadata.hold_valid_till)).toLocaleDateString()
+      })
+    }
+
+    // Price information
+    if (metadata.price_change !== undefined && metadata.price_change !== null) {
+      const priceChange = Number(metadata.price_change)
+      items.push({
+        label: 'Price Change',
+        value: `${priceChange >= 0 ? '+' : ''}₹${Math.abs(priceChange).toLocaleString('en-IN')}`
+      })
+    }
+
+    if (metadata.previous_price !== undefined && metadata.new_price !== undefined) {
+      const prevPrice = metadata.previous_price ? Number(metadata.previous_price).toLocaleString('en-IN') : 'N/A'
+      const newPrice = metadata.new_price ? Number(metadata.new_price).toLocaleString('en-IN') : 'N/A'
+      items.push({
+        label: 'Price',
+        value: `₹${prevPrice} → ₹${newPrice}`
+      })
+    } else if (metadata.new_price !== undefined && !metadata.previous_price) {
+      items.push({
+        label: 'Price',
+        value: `₹${Number(metadata.new_price).toLocaleString('en-IN')}`
+      })
+    }
+
+    // Sold information
+    if (metadata.sold_to) {
+      items.push({
+        label: 'Sold To',
+        value: String(metadata.sold_to)
+      })
+    }
+
+    if (metadata.sold_by) {
+      items.push({
+        label: 'Sold By',
+        value: String(metadata.sold_by)
+      })
+    }
+
+    if (metadata.reason) {
+      items.push({
+        label: 'Reason',
+        value: String(metadata.reason)
+      })
+    }
+
+    if (metadata.decision_notes) {
+      items.push({
+        label: 'Decision Notes',
+        value: String(metadata.decision_notes)
+      })
+    }
+
+    if (metadata.lead_name) {
+      items.push({
+        label: 'Lead',
+        value: String(metadata.lead_name)
+      })
+    }
+
+    if (items.length === 0) return null
+
+    return (
+      <div className="mt-3 pt-3 border-t border-neutral-200">
+        <div className="space-y-2">
+          {items.map((item, idx) => (
+            <div key={idx} className="flex items-start gap-2 text-sm">
+              <span className="font-medium text-neutral-700 min-w-[120px]">{item.label}:</span>
+              <span className="text-neutral-600">{item.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className={`bg-background-secondary rounded-lg shadow-lg border p-6 ${className}`}>
+        <div className="flex items-center justify-center py-12">
+          <div className="flex items-center space-x-3">
+            <i className="fas fa-spinner fa-spin text-primary text-xl"></i>
+            <span className="text-neutral-600">Loading timeline...</span>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className={`bg-background-secondary rounded-lg shadow-lg border p-6 ${className}`}>
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <i className="fas fa-exclamation-triangle text-error text-3xl mb-4"></i>
+            <h3 className="text-lg font-medium text-neutral-900 mb-2">Error Loading Timeline</h3>
+            <p className="text-neutral-600">{error}</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className={`bg-background-secondary rounded-lg shadow-lg border ${className}`}>
+      {/* Timeline Header */}
+      {!hideHeader && (
+        <div className="p-6 border-b border-neutral-200">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-xl font-semibold text-neutral-900 flex items-center">
+                <i className="fas fa-history mr-3 text-primary"></i>
+                Unit Timeline
+              </h2>
+              {plotNumber && (
+                <p className="text-sm text-neutral-600 mt-1">Unit: {plotNumber}</p>
+              )}
+            </div>
+            <div className="flex items-center space-x-3">
+              <span className="text-sm text-neutral-500">
+                {events.length} {events.length === 1 ? 'event' : 'events'}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Timeline Content */}
+      <div className="p-6 overflow-hidden">
+        {events.length === 0 ? (
+          <div className="text-center py-12">
+            <div className="mx-auto w-24 h-24 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
+              <i className="fas fa-history text-neutral-400 text-2xl"></i>
+            </div>
+            <h3 className="text-lg font-medium text-neutral-900 mb-2">No timeline events yet</h3>
+            <p className="text-neutral-600">Timeline events will appear here as the unit status changes.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {events.map((event, index) => (
+              <div
+                key={event.id}
+                className={`bg-white border border-neutral-200 rounded-lg p-4 transition-all duration-200 ${
+                  index === 0 ? 'ring-2 ring-primary/20' : ''
+                }`}
+              >
+                <div className="flex items-start gap-4">
+                  {/* Event Icon */}
+                  <div
+                    className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${getEventBgColor(event.event_type)}`}
+                  >
+                    <i className={`${getEventIcon(event.event_type)} ${getEventColor(event.event_type)} text-lg`}></i>
+                  </div>
+
+                  {/* Event Content */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-neutral-900 mb-1">{event.title}</h4>
+                        {event.description && (
+                          <p className="text-sm text-neutral-600 mb-2">{event.description}</p>
+                        )}
+                        {event.notes && (
+                          <p className="text-sm text-neutral-700 italic mb-2">{event.notes}</p>
+                        )}
+                      </div>
+                      <div className="text-right text-sm text-neutral-500 flex-shrink-0">
+                        <div>{formatRelativeDate(event.event_date || event.created_at || '')}</div>
+                        <div className="text-xs mt-1">{formatDate(event.event_date || event.created_at || '')}</div>
+                      </div>
+                    </div>
+
+                    {/* Creator Info */}
+                    {event.creator && (
+                      <div className="flex items-center gap-2 text-sm text-neutral-600 mb-2">
+                        <i className="fas fa-user text-xs"></i>
+                        <span>By {event.creator.name}</span>
+                      </div>
+                    )}
+
+                    {/* Metadata */}
+                    {renderEventMetadata(event)}
+
+                    {/* Priority Badge */}
+                    {event.priority && event.priority !== 'normal' && (
+                      <div className="mt-2">
+                        <span
+                          className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                            event.priority === 'urgent'
+                              ? 'bg-error text-white'
+                              : event.priority === 'high'
+                                ? 'bg-warning text-white'
+                                : 'bg-info text-white'
+                          }`}
+                        >
+                          {event.priority.toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+

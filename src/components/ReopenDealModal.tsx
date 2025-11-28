@@ -4,7 +4,7 @@ import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { NotificationService } from '../services/notificationService'
 import type { CreateNotificationRequest } from '../types/notification'
-import type { Database } from '../../supabase/types/database.types'
+import type { Database, Json } from '../../supabase/types/database.types'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -14,6 +14,8 @@ export interface ReopenRequest {
     requested_by: string
     requested_by_id: string
     requested_by_role: string
+    event_id?: string
+    metadata?: Record<string, unknown> | null
 }
 
 interface ReopenDealModalProps {
@@ -347,6 +349,25 @@ export default function ReopenDealModal({
                     }
                 }
 
+                // Mark pending reopen request as approved (if it exists)
+                if (latestReopenRequest?.event_id) {
+                    try {
+                        const updatedMetadata = {
+                            ...(latestReopenRequest.metadata || {}),
+                            status: 'approved',
+                            approved_at: new Date().toISOString(),
+                            approved_by: userName,
+                            approved_by_role: 'organization',
+                            approved_stage: reopenSelectedStage
+                        }
+                        await timelineService.updateTimelineEvent(latestReopenRequest.event_id, {
+                            metadata: updatedMetadata as Json
+                        })
+                    } catch (updateError) {
+                        console.error('Error updating reopen request status:', updateError)
+                    }
+                }
+
                 // Send notification to the requester (agent/manager) if this was a requested reopen
                 if (latestReopenRequest && latestReopenRequest.requested_by_id) {
                     try {
@@ -613,4 +634,3 @@ export default function ReopenDealModal({
         </div>
     )
 }
-

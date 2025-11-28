@@ -3,8 +3,38 @@ import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
-import type { AssignmentRule } from '../../types/assignment';
+import type { AssignmentRule, AssignmentMethod } from '../../types/assignment';
 import Swal from 'sweetalert2';
+
+const ASSIGNMENT_METHOD_META: Record<
+  AssignmentMethod | 'performance_based' | 'custom',
+  { label: string; badgeClass: string; icon: string; implemented: boolean }
+> = {
+  round_robin: {
+    label: 'Round Robin',
+    badgeClass: 'bg-success-light text-success',
+    icon: 'fa-sync-alt',
+    implemented: true
+  },
+  load_based: {
+    label: 'Load-Based',
+    badgeClass: 'bg-info-light text-info',
+    icon: 'fa-balance-scale',
+    implemented: true
+  },
+  performance_based: {
+    label: 'Performance-Based',
+    badgeClass: 'bg-warning-light text-warning',
+    icon: 'fa-chart-line',
+    implemented: false
+  },
+  custom: {
+    label: 'Custom Algorithm',
+    badgeClass: 'bg-neutral-100 text-neutral-700',
+    icon: 'fa-cogs',
+    implemented: false
+  }
+};
 
 export default function LeadManagement() {
   const navigate = useNavigate();
@@ -448,32 +478,23 @@ function RuleCard({
         <div className="mb-6">
           <h4 className="text-sm font-medium text-neutral-700 mb-2">Assignment Algorithm</h4>
           <div className="flex items-center space-x-2">
-            <span className={`px-2 py-1 rounded text-xs font-medium ${
-              rule.assignment_method === 'round_robin' 
-                ? 'bg-success-light text-success' 
-                : rule.assignment_method === 'load_based'
-                ? 'bg-info-light text-info'
-                : 'bg-warning-light text-warning'
-            }`}>
-              <i className={`fas ${
-                rule.assignment_method === 'round_robin' 
-                  ? 'fa-sync-alt' 
-                  : rule.assignment_method === 'load_based'
-                  ? 'fa-balance-scale'
-                  : 'fa-chart-line'
-              } mr-1`}></i>
-              {rule.assignment_method === 'round_robin' 
-                ? 'Round Robin' 
-                : rule.assignment_method === 'load_based'
-                ? 'Load-Based'
-                : 'Performance-Based'
-              }
-            </span>
-            {rule.assignment_method !== 'round_robin' && (
-              <span className="px-2 py-1 bg-neutral-100 text-neutral-600 text-xs rounded">
-                Coming Soon
-              </span>
-            )}
+            {(() => {
+              const methodMeta =
+                ASSIGNMENT_METHOD_META[rule.assignment_method] ?? ASSIGNMENT_METHOD_META.custom;
+              return (
+                <>
+                  <span className={`px-2 py-1 rounded text-xs font-medium ${methodMeta.badgeClass}`}>
+                    <i className={`fas ${methodMeta.icon} mr-1`}></i>
+                    {methodMeta.label}
+                  </span>
+                  {!methodMeta.implemented && (
+                    <span className="px-2 py-1 bg-neutral-100 text-neutral-600 text-xs rounded">
+                      Coming Soon
+                    </span>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
 

@@ -16,7 +16,7 @@ interface StatusChangeModalProps {
   lead: LeadRow
 }
 
-const MIN_DESCRIPTION_LENGTH = 60
+const MIN_DESCRIPTION_LENGTH = 20
 
 // Helper functions for status styling
 const getStatusColor = (status: string | null) => {

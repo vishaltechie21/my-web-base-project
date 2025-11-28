@@ -9,6 +9,7 @@ import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { TaskWithDetails, TaskType, TaskStatus, TaskPriority } from '../../types/timeline'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import { formatDate } from '../../utils/dateFormat'
 
 export default function Activities() {
   const { data: user } = useProfile()
@@ -425,10 +426,8 @@ export default function Activities() {
         'Status': task.task_metadata.task_status || '',
         'Lead Name': task.lead_name || '',
         'Creator': task.creator_name || '',
-        'Due Date': task.task_metadata.due_date 
-          ? `${new Date(task.task_metadata.due_date).toLocaleDateString()}${task.task_metadata.due_time ? ` at ${task.task_metadata.due_time}` : ''}`
-          : '',
-        'Created': new Date(task.created_at).toLocaleDateString()
+        'Due Date': task.task_metadata.due_date ? formatDate(task.task_metadata.due_date) : '',
+        'Created': formatDate(task.created_at)
       }))
 
       if (format === 'csv') {
@@ -512,23 +511,20 @@ export default function Activities() {
     }
   }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
+  const formatDateWithTime = (dateString: string) => {
+    const time = new Date(dateString).toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit'
     })
+    return `${formatDate(dateString)} ${time}`
   }
 
   const formatDateTime = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
+    const time = new Date(dateString).toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit'
     })
+    return `${formatDate(dateString)} ${time}`
   }
 
   // Render task creation page if on /activities/new route
@@ -877,7 +873,7 @@ export default function Activities() {
                               <div className="flex items-center gap-2 text-sm text-green-600 mb-2">
                                 <i className="fas fa-calendar text-xs"></i>
                                 <span>
-                                  {new Date(task.task_metadata.meeting_date).toLocaleDateString()}
+                                  {formatDate(task.task_metadata.meeting_date)}
                                   {task.task_metadata.meeting_time && ` at ${task.task_metadata.meeting_time}`}
                                 </span>
                               </div>
@@ -887,7 +883,10 @@ export default function Activities() {
                             {task.task_metadata.due_date && (
                               <div className="flex items-center gap-2 text-sm text-orange-600 mb-2">
                                 <i className="fas fa-clock text-xs"></i>
-                                <span>Due: {new Date(task.task_metadata.due_date).toLocaleDateString()}{task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}</span>
+                                <span>
+                                  Due: {formatDate(task.task_metadata.due_date)}
+                                  {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                                </span>
                               </div>
                             )}
 

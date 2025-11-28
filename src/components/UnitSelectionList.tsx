@@ -1,36 +1,44 @@
+import Tooltip from './Tooltip'
 import type { Plot } from '../types/project'
+import { formatDatePreserveInput } from '../utils/dateFormat'
 
 interface UnitSelectionListProps {
   units: Plot[]
-  selectedUnitId: string | null
+  selectedUnitId?: string | null
+  selectedUnitIds?: Set<string>
+  selectionMode?: 'single' | 'multiple'
   onSelect: (unitId: string) => void
-  holdByName?: string | null
   className?: string
+  holdFallbackDate?: string
 }
 
 const STATUS_STYLES: Record<
   Plot['status'],
-  { badge: string; text: string; border: string }
+  { badge: string; text: string; border: string; dot: string }
 > = {
   available: {
     badge: 'bg-success text-white',
     text: 'text-success',
-    border: 'border-success'
+    border: 'border-success',
+    dot: 'bg-success'
   },
   hold: {
     badge: 'bg-warning text-white',
     text: 'text-warning',
-    border: 'border-warning'
+    border: 'border-warning',
+    dot: 'bg-warning'
   },
   strong_hold: {
     badge: 'bg-chart-purple text-white',
     text: 'text-chart-purple',
-    border: 'border-chart-purple'
+    border: 'border-chart-purple',
+    dot: 'bg-chart-purple'
   },
   sold: {
     badge: 'bg-error text-white',
     text: 'text-error',
-    border: 'border-error'
+    border: 'border-error',
+    dot: 'bg-error'
   }
 }
 
@@ -44,14 +52,76 @@ const STATUS_LABELS: Record<Plot['status'], string> = {
 export function UnitSelectionList({
   units,
   selectedUnitId,
+  selectedUnitIds,
+  selectionMode = 'single',
   onSelect,
-  holdByName,
-  className = ''
+  className = '',
+  holdFallbackDate
 }: UnitSelectionListProps) {
+  const isMultiple = selectionMode === 'multiple'
+
+  const formatDimension = (value: number) =>
+    Number(value).toLocaleString('en-IN', {
+      maximumFractionDigits: 2,
+      minimumFractionDigits: value % 1 === 0 ? 0 : 2
+    })
+
+  const formatTooltipLines = (unit: Plot): string[] => {
+    const lines: string[] = [
+      `Unit: ${unit.plot_number}`,
+      `Status: ${STATUS_LABELS[unit.status]}`
+    ]
+
+    if (unit.unit_location) {
+      lines.push(`Location: ${unit.unit_location}`)
+    }
+
+    if (unit.plot_size) {
+      lines.push(`Size: ${unit.plot_size}`)
+    }
+
+    if (unit.width && unit.length && unit.dimension_unit) {
+      lines.push(
+        `Dimensions: ${formatDimension(unit.width)} ${unit.dimension_unit.toUpperCase()} × ${formatDimension(
+          unit.length
+        )} ${unit.dimension_unit.toUpperCase()}`
+      )
+    }
+
+    if (unit.price) {
+      lines.push(`Price: ₹${Number(unit.price).toLocaleString('en-IN')}`)
+    }
+
+    if (unit.hold_by) {
+      lines.push(`Hold By: ${unit.hold_by}`)
+    }
+
+    if (holdFallbackDate) {
+      lines.push(`Hold Date: ${formatDatePreserveInput(holdFallbackDate)}`)
+    }
+
+    if (unit.hold_valid_till) {
+      lines.push(`Hold Till: ${formatDatePreserveInput(unit.hold_valid_till)}`)
+    }
+
+    if (unit.sold_to) {
+      lines.push(`Sold To: ${unit.sold_to}`)
+    }
+
+    if (unit.sold_by) {
+      lines.push(`Sold By: ${unit.sold_by}`)
+    }
+
+    return lines
+  }
+
   const renderUnitCard = (unit: Plot) => {
     const styles = STATUS_STYLES[unit.status]
-    const isSelected = unit.id === selectedUnitId
-    const isDisabled = unit.status !== 'available'
+    const isSelected = isMultiple
+      ? Boolean(selectedUnitIds?.has(unit.id))
+      : unit.id === selectedUnitId
+    const isDisabled = unit.status !== 'available' && !(isMultiple && isSelected)
+    const tooltipLines = formatTooltipLines(unit)
 
     const handleClick = () => {
       if (!isDisabled) {
@@ -59,19 +129,17 @@ export function UnitSelectionList({
       }
     }
 
-    return (
+    const cardButton = (
       <button
-        key={unit.id}
         type="button"
         onClick={handleClick}
         className={`w-full text-left rounded-lg border p-4 transition ${
           isSelected ? 'border-primary bg-primary/5' : styles.border
-        } ${
-          isDisabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-primary'
-        }`}
+        } ${isDisabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-primary'}`}
       >
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
+            <span className={`h-2.5 w-2.5 rounded-full ${styles.dot}`} aria-hidden="true"></span>
             <span className="text-lg font-semibold text-neutral-900">{unit.plot_number}</span>
             <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${styles.badge}`}>
               {STATUS_LABELS[unit.status]}
@@ -80,7 +148,7 @@ export function UnitSelectionList({
           {isSelected && (
             <span className="text-primary text-sm font-semibold">
               <i className="fas fa-check mr-1" />
-              Selected
+              {isMultiple ? 'Added' : 'Selected'}
             </span>
           )}
         </div>
@@ -99,36 +167,36 @@ export function UnitSelectionList({
             <p>
               Dimensions:{' '}
               <span className="font-semibold">
-                {Number(unit.width).toLocaleString('en-IN', {
-                  maximumFractionDigits: 2,
-                  minimumFractionDigits: unit.width % 1 === 0 ? 0 : 2
-                })}{' '}
-                {unit.dimension_unit.toUpperCase()} ×{' '}
-                {Number(unit.length).toLocaleString('en-IN', {
-                  maximumFractionDigits: 2,
-                  minimumFractionDigits: unit.length % 1 === 0 ? 0 : 2
-                })}{' '}
+                {formatDimension(unit.width)} {unit.dimension_unit.toUpperCase()} × {formatDimension(unit.length)}{' '}
                 {unit.dimension_unit.toUpperCase()}
               </span>
             </p>
           )}
           {unit.price && (
             <p>
-              Price:{' '}
-              <span className="font-semibold">₹{Number(unit.price).toLocaleString('en-IN')}</span>
+              Price: <span className="font-semibold">₹{Number(unit.price).toLocaleString('en-IN')}</span>
             </p>
           )}
-          {unit.status === 'hold' && (
-            <p className="text-xs text-warning mt-1">This unit is currently on Hold.</p>
-          )}
-          {unit.status === 'strong_hold' && (
-            <p className="text-xs text-warning mt-1">This unit is on Strong Hold.</p>
-          )}
-          {unit.status === 'sold' && (
-            <p className="text-xs text-error mt-1">This unit is sold and cannot be selected.</p>
-          )}
+          {unit.status === 'hold' && <p className="text-xs text-warning mt-1">This unit is currently on Hold.</p>}
+          {unit.status === 'strong_hold' && <p className="text-xs text-warning mt-1">This unit is on Strong Hold.</p>}
+          {unit.status === 'sold' && <p className="text-xs text-error mt-1">This unit is sold and cannot be selected.</p>}
         </div>
       </button>
+    )
+
+    const buttonWithTooltip =
+      tooltipLines.length > 0 ? (
+        <Tooltip content={tooltipLines.join('\n')} maxLength={0} className="block w-full">
+          {cardButton}
+        </Tooltip>
+      ) : (
+        cardButton
+      )
+
+    return (
+      <div key={unit.id} className="relative">
+        {buttonWithTooltip}
+      </div>
     )
   }
 
@@ -146,4 +214,3 @@ export function UnitSelectionList({
     </div>
   )
 }
-

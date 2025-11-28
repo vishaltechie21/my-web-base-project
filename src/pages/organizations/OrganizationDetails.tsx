@@ -14,6 +14,7 @@ import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
 import PasswordInput from '../../components/PasswordInput'
+import { formatDate } from '../../utils/dateFormat'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -172,7 +173,8 @@ export default function OrganizationDetails() {
     name: string
     email: string
     password: string
-    agents: Array<{ name: string; email: string; password: string }>
+    phone?: string
+    agents: Array<{ name: string; email: string; password: string; phone?: string }>
   }) => {
     if (!organization) return
 
@@ -181,7 +183,8 @@ export default function OrganizationDetails() {
         .map(agent => ({
           name: agent.name.trim(),
           email: agent.email.trim(),
-          password: agent.password.trim()
+          password: agent.password.trim(),
+          phone: agent.phone || ''
         }))
         .filter(agent => agent.name && agent.email)
 
@@ -225,11 +228,13 @@ export default function OrganizationDetails() {
         name: managerData.name,
         email: managerData.email,
         password: managerData.password,
+        phone: managerData.phone || '',
         organizationId: organization.id,
         initialAgents: sanitizedAgents.map(agent => ({
           name: agent.name,
           email: agent.email,
-          password: agent.password
+          password: agent.password,
+          phone: agent.phone || ''
         }))
       })
 
@@ -414,7 +419,7 @@ export default function OrganizationDetails() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone?: string }) => {
     if (!selectedManagerForAgent || !organization) return
     if (!selectedManagerForAgent || !organization) return
 
@@ -452,6 +457,7 @@ export default function OrganizationDetails() {
         name: agentData.name,
         email: agentData.email,
         password: agentData.password,
+        phone: agentData.phone || '',
         managerId: selectedManagerForAgent.id,
         organizationId: organization.id
       })
@@ -1082,12 +1088,7 @@ export default function OrganizationDetails() {
   }
 
   const totalAgents = allOrganizationAgents.length
-  const createdDate = new Date(organization.created_at).toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  })
+  const createdDate = formatDate(organization.created_at)
 
   return (
     <div className="min-h-screen bg-neutral-100">
@@ -1189,19 +1190,19 @@ export default function OrganizationDetails() {
                 <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center space-x-3">
+                    <div className="flex items-start justify-between gap-3 mb-4">
+                      <div className="flex items-center space-x-3 min-w-0">
                         <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
                           <span className="text-white font-bold text-lg">
                             {manager.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                           </span>
                         </div>
-                        <div>
-                          <h3 className="font-semibold text-neutral-800">{manager.name}</h3>
-                          <p className="text-sm text-neutral-500">{manager.email}</p>
+                        <div className="min-w-0">
+                          <h3 className="font-semibold text-neutral-800 truncate" title={manager.name}>{manager.name}</h3>
+                          <p className="text-sm text-neutral-500 truncate" title={manager.email}>{manager.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                      <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${
                         manager.status === 'active'
                           ? 'bg-success-light text-success-dark ring-1 ring-inset ring-success/20'
                           : 'bg-error-light text-error-dark ring-1 ring-inset ring-error/20'
@@ -1299,19 +1300,19 @@ export default function OrganizationDetails() {
                 <div key={agent.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center space-x-3">
+                    <div className="flex items-start justify-between gap-3 mb-4">
+                      <div className="flex items-center space-x-3 min-w-0">
                         <div className="w-12 h-12 bg-success rounded-full flex items-center justify-center">
                           <span className="text-white font-bold text-lg">
                             {agent.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                           </span>
                         </div>
-                        <div>
-                          <h3 className="font-semibold text-neutral-800">{agent.name}</h3>
-                          <p className="text-sm text-neutral-500">{agent.email}</p>
+                        <div className="min-w-0">
+                          <h3 className="font-semibold text-neutral-800 truncate" title={agent.name}>{agent.name}</h3>
+                          <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                      <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${
                         agent.status === 'active'
                           ? 'bg-success-light text-success-dark ring-1 ring-inset ring-success/20'
                           : 'bg-error-light text-error-dark ring-1 ring-inset ring-error/20'

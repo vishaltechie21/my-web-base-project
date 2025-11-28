@@ -87,6 +87,32 @@
 
 @layer utilities {
 
+  /* Multi-line clamp helpers (Tailwind plugin replacement) */
+  .line-clamp-1,
+  .line-clamp-2,
+  .line-clamp-3 {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+  }
+
+  .line-clamp-1 {
+    -webkit-line-clamp: 1;
+  }
+
+  .line-clamp-2 {
+    -webkit-line-clamp: 2;
+  }
+
+  .line-clamp-3 {
+    -webkit-line-clamp: 3;
+  }
+
+  .break-words {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
   /* Primary Colors - Blue */
   .bg-primary {
     background-color: var(--color-primary);

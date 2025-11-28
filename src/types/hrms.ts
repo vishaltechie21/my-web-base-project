@@ -1,0 +1,451 @@
+// HRMS TypeScript types for RushClick CRM
+
+// Employee Profile Extensions
+export interface EmployeeProfile {
+  employee_id?: string | null
+  date_of_joining?: string | null // date
+  date_of_birth?: string | null // date
+  department?: string | null
+  designation?: string | null
+  employment_type?: EmploymentType | null
+  employment_status?: EmploymentStatus | null
+  salary?: number | null
+  bank_account_number?: string | null
+  bank_ifsc?: string | null
+  pan_number?: string | null
+  aadhaar_number?: string | null
+  emergency_contact_name?: string | null
+  emergency_contact_phone?: string | null
+  emergency_contact_relation?: string | null
+  address?: string | null
+  city?: string | null
+  state?: string | null
+  pincode?: string | null
+  reporting_manager_id?: string | null
+  hr_manager_id?: string | null
+  biometric_id?: string | null
+  last_attendance_sync?: string | null
+}
+
+export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'intern'
+export type EmploymentStatus = 'active' | 'on_leave' | 'terminated' | 'resigned'
+
+// Attendance
+export interface AttendanceRecord {
+  id: string
+  user_id: string
+  date: string // date
+  check_in_time: string
+  check_out_time: string | null
+  break_duration_minutes: number
+  total_work_hours: number | null
+  status: AttendanceStatus
+  attendance_source: AttendanceSource
+  biometric_device_id: string | null
+  location: string | null
+  remarks: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type AttendanceStatus = 'present' | 'absent' | 'half_day' | 'on_leave'
+export type AttendanceSource = 'biometric' | 'manual' | 'mobile_app'
+
+export interface AttendanceSummary {
+  total_days: number
+  present_days: number
+  absent_days: number
+  half_days: number
+  on_leave_days: number
+  total_work_hours: number
+  average_work_hours: number
+}
+
+// Leave Management
+export interface LeaveType {
+  id: string
+  organization_id: string
+  name: string
+  max_days_per_year: number
+  carry_forward_allowed: boolean
+  requires_approval: boolean
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface LeaveRequest {
+  id: string
+  user_id: string
+  leave_type_id: string
+  start_date: string // date
+  end_date: string // date
+  total_days: number
+  reason: string
+  status: LeaveRequestStatus
+  approved_by: string | null
+  approved_at: string | null
+  rejection_reason: string | null
+  created_at: string
+  updated_at: string
+  // Joined data
+  leave_type?: LeaveType
+  user?: { id: string; name: string; email: string }
+  approver?: { id: string; name: string; email: string }
+}
+
+export type LeaveRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
+
+export interface LeaveBalance {
+  id: string
+  user_id: string
+  leave_type_id: string
+  year: number
+  allocated_days: number
+  used_days: number
+  carried_forward_days: number
+  available_days: number // Computed
+  updated_at: string
+  // Joined data
+  leave_type?: LeaveType
+}
+
+export interface LeaveCalendarDay {
+  date: string
+  leave_requests: LeaveRequest[]
+  is_holiday?: boolean
+  holiday_name?: string
+}
+
+// Performance Management
+export interface KPITemplate {
+  id: string
+  organization_id: string
+  name: string
+  description: string | null
+  category: string | null
+  target_value: number | null
+  unit: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface EmployeeKPI {
+  id: string
+  user_id: string
+  kpi_template_id: string
+  period: string
+  target_value: number
+  actual_value: number | null
+  achievement_percentage: number // Computed
+  status: KPIStatus
+  notes: string | null
+  evaluated_by: string
+  evaluated_at: string
+  created_at: string
+  updated_at: string
+  // Joined data
+  kpi_template?: KPITemplate
+  evaluator?: { id: string; name: string }
+}
+
+export type KPIStatus = 'on_track' | 'at_risk' | 'below_target'
+
+// HRMS Task Management
+export type HrmsTaskStatus = 'pending' | 'in_progress' | 'completed' | 'overdue' | 'cancelled'
+export type HrmsTaskPriority = 'low' | 'normal' | 'high' | 'urgent'
+
+export interface HrmsTask {
+  id: string
+  organization_id: string
+  title: string
+  description: string | null
+  assigned_to: string
+  assigned_by: string
+  status: HrmsTaskStatus
+  priority: HrmsTaskPriority
+  due_date: string
+  completed_at: string | null
+  completed_by: string | null
+  last_updated_at: string | null
+  last_updated_by: string | null
+  update_reminder_hours: number
+  performance_impacted: boolean
+  notes: string | null
+  status_update_note: string | null
+  created_at: string
+  updated_at: string
+  // Joined data
+  assigned_to_user?: { id: string; name: string; email: string; role: string }
+  assigned_by_user?: { id: string; name: string; email: string; role: string }
+  completed_by_user?: { id: string; name: string; email: string; role: string } | null
+  last_updated_by_user?: { id: string; name: string; email: string; role: string } | null
+}
+
+export interface CreateHrmsTaskData {
+  title: string
+  description?: string
+  assigned_to: string
+  priority?: HrmsTaskPriority
+  due_date: string
+  update_reminder_hours?: number
+  notes?: string
+}
+
+export interface UpdateHrmsTaskData {
+  title?: string
+  description?: string
+  status?: HrmsTaskStatus
+  priority?: HrmsTaskPriority
+  due_date?: string
+  notes?: string
+  status_update_note?: string | null
+}
+
+export interface Appraisal {
+  id: string
+  user_id: string
+  appraisal_period: string
+  start_date: string // date
+  end_date: string // date
+  status: AppraisalStatus
+  overall_rating: number | null
+  reviewer_id: string
+  reviewed_at: string | null
+  employee_comments: string | null
+  manager_comments: string | null
+  created_at: string
+  updated_at: string
+  // Joined data
+  user?: { id: string; name: string; email: string }
+  reviewer?: { id: string; name: string; email: string }
+  feedbacks?: AppraisalFeedback[]
+}
+
+export type AppraisalStatus = 'draft' | 'in_progress' | 'completed' | 'cancelled'
+
+export interface AppraisalFeedback {
+  id: string
+  appraisal_id: string
+  feedback_type: AppraisalFeedbackType
+  title: string
+  description: string
+  added_by: string
+  created_at: string
+  // Joined data
+  added_by_user?: { id: string; name: string }
+}
+
+export type AppraisalFeedbackType = 'strength' | 'improvement_area' | 'goal'
+
+// Document Management
+export interface HRMSDocument {
+  id: string
+  user_id: string
+  document_type: DocumentType
+  title: string
+  file_path: string
+  file_name: string
+  file_size: number
+  mime_type: string
+  uploaded_by: string
+  is_confidential: boolean
+  expiry_date: string | null // date
+  metadata: Record<string, unknown>
+  created_at: string
+  updated_at: string
+  // Joined data
+  uploaded_by_user?: { id: string; name: string }
+}
+
+export type DocumentType =
+  | 'offer_letter'
+  | 'id_proof'
+  | 'address_proof'
+  | 'experience_certificate'
+  | 'salary_slip'
+  | 'policy'
+  | 'other'
+
+// Onboarding/Offboarding
+export interface ChecklistItem {
+  id: string
+  title: string
+  description: string
+  required: boolean
+  assignee_role?: string
+}
+
+export interface OnboardingChecklist {
+  id: string
+  organization_id: string
+  name: string
+  is_default: boolean
+  items: ChecklistItem[]
+  created_at: string
+  updated_at: string
+}
+
+export interface EmployeeOnboarding {
+  id: string
+  user_id: string
+  checklist_template_id: string
+  status: OnboardingStatus
+  started_at: string
+  completed_at: string | null
+  assigned_hr_id: string
+  progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }>
+  created_at: string
+  updated_at: string
+  // Joined data
+  checklist_template?: OnboardingChecklist
+  user?: { id: string; name: string; email: string }
+  assigned_hr?: { id: string; name: string; email: string }
+}
+
+export interface OffboardingChecklist {
+  id: string
+  organization_id: string
+  name: string
+  is_default: boolean
+  items: ChecklistItem[]
+  created_at: string
+  updated_at: string
+}
+
+export interface EmployeeOffboarding {
+  id: string
+  user_id: string
+  checklist_template_id: string
+  exit_date: string // date
+  exit_reason: string
+  status: OnboardingStatus
+  started_at: string
+  completed_at: string | null
+  assigned_hr_id: string
+  progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }>
+  created_at: string
+  updated_at: string
+  // Joined data
+  checklist_template?: OffboardingChecklist
+  user?: { id: string; name: string; email: string }
+  assigned_hr?: { id: string; name: string; email: string }
+}
+
+export type OnboardingStatus = 'pending' | 'in_progress' | 'completed'
+
+// Payroll Integration
+export interface PayrollConfig {
+  id: string
+  organization_id: string
+  payroll_provider: string
+  api_endpoint: string
+  api_key: string
+  api_secret: string
+  sync_enabled: boolean
+  last_sync_at: string | null
+  sync_frequency: PayrollSyncFrequency
+  metadata: Record<string, unknown>
+  created_at: string
+  updated_at: string
+}
+
+export type PayrollSyncFrequency = 'daily' | 'weekly' | 'monthly'
+export type PayrollSyncType = 'salary' | 'incentive' | 'attendance' | 'full'
+export type PayrollSyncStatus = 'success' | 'failed' | 'partial'
+
+export interface PayrollSyncLog {
+  id: string
+  organization_id: string
+  sync_type: PayrollSyncType
+  status: PayrollSyncStatus
+  records_processed: number
+  records_synced: number
+  error_message: string | null
+  sync_started_at: string
+  sync_completed_at: string | null
+  created_at: string
+}
+
+// Biometric Integration
+export interface BiometricDevice {
+  id: string
+  organization_id: string
+  device_name: string
+  device_id: string
+  device_type: string
+  api_endpoint: string | null
+  api_key: string | null
+  location: string
+  is_active: boolean
+  last_sync_at: string | null
+  sync_frequency: BiometricSyncFrequency
+  created_at: string
+  updated_at: string
+}
+
+export type BiometricSyncFrequency = 'realtime' | 'hourly' | 'daily'
+export type BiometricSyncType = 'attendance' | 'users' | 'full'
+export type BiometricSyncStatus = 'success' | 'failed' | 'partial'
+
+export interface BiometricSyncLog {
+  id: string
+  device_id: string
+  sync_type: BiometricSyncType
+  status: BiometricSyncStatus
+  records_processed: number
+  error_message: string | null
+  sync_started_at: string
+  sync_completed_at: string | null
+  created_at: string
+}
+
+// Form Data Types
+export interface EmployeeFormData extends Partial<EmployeeProfile> {
+  name: string
+  email: string
+  phone?: string
+}
+
+export interface LeaveRequestFormData {
+  leave_type_id: string
+  start_date: string
+  end_date: string
+  reason: string
+}
+
+export interface KPIAssignmentData {
+  kpi_template_id: string
+  period: string
+  target_value: number
+}
+
+export interface AppraisalFormData {
+  appraisal_period: string
+  start_date: string
+  end_date: string
+  reviewer_id: string
+}
+
+export interface PayrollConfigFormData {
+  payroll_provider: string
+  api_endpoint: string
+  api_key: string
+  api_secret: string
+  sync_frequency: PayrollSyncFrequency
+  sync_enabled: boolean
+  metadata?: Record<string, unknown>
+}
+
+export interface BiometricDeviceFormData {
+  device_name: string
+  device_id: string
+  device_type: string
+  api_endpoint?: string
+  api_key?: string
+  location: string
+  sync_frequency: BiometricSyncFrequency
+  is_active: boolean
+}
+

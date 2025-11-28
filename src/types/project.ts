@@ -32,6 +32,7 @@ export interface Plot {
   project_id: string
   block_id: string | null
   plot_number: string
+  unit_location: string | null
   grid_row: number
   grid_col: number
   status: PlotStatus
@@ -76,6 +77,7 @@ export interface CreatePlotData {
   grid_row: number
   grid_col: number
   status: PlotStatus
+  unit_location: string
   block_id?: string
   sold_to?: string
   sold_by?: string
@@ -90,6 +92,7 @@ export interface CreatePlotData {
 
 export interface UpdatePlotData {
   plot_number?: string
+  unit_location?: string
   status?: PlotStatus
   block_id?: string
   sold_to?: string
@@ -119,4 +122,3 @@ export interface UpdateBlockData {
   grid_cols?: number
   plot_number_series_start?: string
 }
-

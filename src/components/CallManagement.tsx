@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { useAuth } from './layout/auth-context';
@@ -40,6 +40,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -168,6 +169,35 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           users!call_logs_agent_id_fkey(id, name, phone)
         `, { count: 'exact' })
         .eq('organization_id', user?.organization_id || user?.id);
+
+      // Apply role-based filtering
+      if (user?.role === 'agent') {
+        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
+        if (user.phone) {
+          // Normalize phone number (remove non-digits for comparison)
+          const normalizedPhone = user.phone.replace(/\D/g, '');
+          query = query.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
+        } else {
+          // If no phone, only show calls where agent_id matches
+          query = query.eq('agent_id', user.id);
+        }
+      } else if (user?.role === 'manager') {
+        // Manager: Show calls from agents under this manager
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', user.id)
+          .eq('role', 'agent');
+        
+        if (teamAgents && teamAgents.length > 0) {
+          const agentIds = teamAgents.map(a => a.id);
+          query = query.in('agent_id', agentIds);
+        } else {
+          // No agents under this manager, return empty result
+          query = query.eq('id', 'no-matching-calls-manager-no-agents');
+        }
+      }
+      // Organization role: See all calls (no additional filter needed)
 
       // Apply date range filter
       if (filters.dateRange.start) {
@@ -325,22 +355,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   const loadStatisticsData = async () => {
     try {
-      console.log('📊 Loading statistics data (all calls)...');
+      console.log('📊 Loading statistics data (all-time calls)...');
 
-      // First, get ALL-TIME total calls count (no filters except organization_id)
-      // This is for the "Total Calls" card which should show all-time received calls
-      const { count: allTimeTotalCalls, error: allTimeError } = await supabase
-        .from('call_logs')
-        .select('*', { count: 'exact', head: true })
-        .eq('organization_id', user?.organization_id || user?.id);
-
-      if (allTimeError) {
-        console.error('❌ All-time total calls query error:', allTimeError);
-      }
-
-      console.log('📊 All-time total calls:', allTimeTotalCalls || 0);
-
-      // Build query for filtered statistics - get calls with filters for completed/missed calculations
+      // Build query for ALL-TIME statistics (no date filter)
       let statsQuery = supabase
         .from('call_logs')
         .select(`
@@ -348,22 +365,45 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           call_duration,
           created_at,
           users!call_logs_agent_id_fkey(name)
-        `)
+        `, { count: 'exact' })
         .eq('organization_id', user?.organization_id || user?.id);
 
-      // Apply same filters as paginated query EXCEPT callStatus
-      // We use filtered data for calculating completed/missed calls breakdown
-      if (filters.dateRange.start) {
-        statsQuery = statsQuery.gte('created_at', filters.dateRange.start);
+      // Apply role-based filtering (same as loadCallDataFromDatabase)
+      if (user?.role === 'agent') {
+        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
+        if (user.phone) {
+          // Normalize phone number (remove non-digits for comparison)
+          const normalizedPhone = user.phone.replace(/\D/g, '');
+          statsQuery = statsQuery.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
+        } else {
+          // If no phone, only show calls where agent_id matches
+          statsQuery = statsQuery.eq('agent_id', user.id);
+        }
+      } else if (user?.role === 'manager') {
+        // Manager: Show calls from agents under this manager
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', user.id)
+          .eq('role', 'agent');
+        
+        if (teamAgents && teamAgents.length > 0) {
+          const agentIds = teamAgents.map(a => a.id);
+          statsQuery = statsQuery.in('agent_id', agentIds);
+        } else {
+          // No agents under this manager, return empty result
+          statsQuery = statsQuery.eq('id', 'no-matching-calls-manager-no-agents');
+        }
       }
-      if (filters.dateRange.end) {
-        statsQuery = statsQuery.lte('created_at', filters.dateRange.end + 'T23:59:59');
-      }
+      // Organization role: See all calls (no additional filter needed)
+
+      // Apply other filters (call type, agent, lead, search) but NOT date filter
       if (filters.callType !== 'all') {
         statsQuery = statsQuery.eq('call_type', filters.callType);
       }
 
       // Don't apply call status filter to stats - we want to calculate completed/missed from filtered data
+      // Note: We're NOT applying date filters here - showing all-time data
       if (filters.agentId) {
         statsQuery = statsQuery.eq('agent_id', filters.agentId);
       }
@@ -374,7 +414,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         statsQuery = statsQuery.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
       }
 
-      // Apply Zoho filters to match the paginated query
+      // Apply Zoho filters (but NOT date range filter - we want all-time stats)
       if (zohoFilters && zohoFilters.fieldFilters) {
         zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
           if (!filter.active) return;
@@ -415,45 +455,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             }
           }
 
-          // Date range filter - handle both include and exclude
-          else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-            if (filter.operator === 'exclude') {
-              // For exclude, we want calls outside the date range
-              // Use OR condition: created_at < from OR created_at > to
-              if (typeof filter.value.from === 'string' && filter.value.from && typeof filter.value.to === 'string' && filter.value.to) {
-                // Exclude date range: before from date OR after to date
-                statsQuery = statsQuery.or(`created_at.lt.${filter.value.from},created_at.gt.${filter.value.to}T23:59:59`)
-              } else if (typeof filter.value.from === 'string' && filter.value.from) {
-                // Only from date specified: exclude everything on or after this date
-                statsQuery = statsQuery.lt('created_at', filter.value.from)
-              } else if (typeof filter.value.to === 'string' && filter.value.to) {
-                // Only to date specified: exclude everything on or before this date
-                statsQuery = statsQuery.gt('created_at', filter.value.to + 'T23:59:59')
-              }
-            } else {
-              // For include, use standard date range filtering
-              if (typeof filter.value.from === 'string' && filter.value.from) {
-                statsQuery = statsQuery.gte('created_at', filter.value.from)
-              }
-              if (typeof filter.value.to === 'string' && filter.value.to) {
-                statsQuery = statsQuery.lte('created_at', filter.value.to + 'T23:59:59')
-              }
-            }
-          }
+          // NOTE: We're NOT applying date_range filter here - we want all-time statistics
         });
       }
 
-      const { data: allCalls, error } = await statsQuery;
+      const { data: allCalls, error, count: allTimeTotalCalls } = await statsQuery;
 
       if (error) {
         console.error('❌ Statistics query error:', error);
         return;
       }
 
-      console.log('📊 Filtered statistics data loaded:', allCalls?.length || 0, 'calls');
+      console.log('📊 All-time statistics data loaded:', allCalls?.length || 0, 'calls');
 
       // Use all-time total calls count for the "Total Calls" card
-      // This shows all calls ever received, regardless of filters
+      // This shows all calls ever received (with role-based filtering, but no date filter)
       const totalCalls = allTimeTotalCalls || 0;
 
       // Calculate completed and missed calls
@@ -501,7 +517,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         callsByAgent
       };
 
-      console.log('📈 Statistics calculated from ALL calls:', newStats);
+      console.log('📈 All-time statistics calculated (with role-based filtering):', newStats);
       setStats(newStats);
 
     } catch (error) {
@@ -531,6 +547,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     });
     setCurrentPage(1);
   };
+
+  // Apply phone number filter when navigating from lead profile call history
+  useEffect(() => {
+    const state = location.state as { searchPhone?: string } | null;
+    if (state?.searchPhone) {
+      const phone = state.searchPhone;
+      setSearchInput(phone);
+      setFilters(prev => ({
+        ...prev,
+        searchTerm: phone
+      }));
+      setCurrentPage(1);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, navigate]);
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
