@@ -20,6 +20,7 @@ type AgentFormState = {
   name: string
   email: string
   password: string
+  phone?: string
   profileImage: string | null
   status: 'active' | 'inactive' | 'suspended'
 }
@@ -28,6 +29,7 @@ type ManagerFormState = {
   name: string
   email: string
   password: string
+  phone?: string
   profileImage: string | null
   status: 'active' | 'inactive' | 'suspended'
 }
@@ -355,7 +357,7 @@ export default function CreateManager() {
 
     setAgents(prev => [
       ...prev,
-      { name: '', email: '', password: '', profileImage: null, status: 'active' }
+      { name: '', email: '', password: '', phone: '', profileImage: null, status: 'active' }
     ])
   }
 
@@ -592,6 +594,7 @@ export default function CreateManager() {
         name: agent.name.trim(),
         email: agent.email.trim(),
         password: agent.password.trim(),
+        phone: agent.phone?.trim() || '',
         profileImage: agent.profileImage ?? undefined
       }))
       .filter(agent => agent.name && agent.email)
@@ -613,12 +616,14 @@ export default function CreateManager() {
         name: formData.name.trim(),
         email: formData.email.trim(),
         password: formData.password.trim(),
+        phone: formData.phone?.trim() || '',
         organizationId: profile.id,
         profileImage: formData.profileImage ?? undefined,
         initialAgents: sanitizedAgents.map(agent => ({
           name: agent.name,
           email: agent.email,
           password: agent.password,
+          phone: agent.phone,
           profileImage: agent.profileImage
         }))
       })

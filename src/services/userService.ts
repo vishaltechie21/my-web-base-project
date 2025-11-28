@@ -13,6 +13,7 @@ interface CreateManagerRequest {
   name: string;
   email: string;
   password?: string;
+  phone: string;
   organizationId: string;
   initialAgents: InitialAgentRequest[];
   profileImage?: string;
@@ -22,6 +23,7 @@ interface InitialAgentRequest {
   name: string;
   email: string;
   password: string;
+  phone: string;
   profileImage?: string;
 }
 
@@ -29,6 +31,7 @@ interface CreateAgentRequest {
   name: string;
   email: string;
   password?: string;
+  phone: string;
   managerId: string;
   organizationId: string;
   profileImage?: string;
