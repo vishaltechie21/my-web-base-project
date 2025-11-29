@@ -1,10 +1,10 @@
 # Environment Setup Guide
 
-This guide explains how to set up separate databases and environments for development and production in RushClick CRM.
+This guide explains how to set up separate databases and environments for development and production in Maxpine CRM.
 
 ## Overview
 
-RushClick CRM supports multiple environments to ensure proper separation between development and production data. This setup includes:
+Maxpine CRM supports multiple environments to ensure proper separation between development and production data. This setup includes:
 
 - **Development Environment**: For local development and testing
 - **Production Environment**: For live application deployment

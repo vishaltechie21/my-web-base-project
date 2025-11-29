@@ -3,10 +3,10 @@ description:
 globs:
 alwaysApply: true
 ---
-# RushClick CRM – Cursor Rules
+# Maxpine CRM – Cursor Rules
 
 project_context:
-  name: RushClick CRM
+  name: Maxpine CRM
   goal: Build a professional CRM with authentication, role hierarchy (Administrator → Organization → Manager → Agent), lead pipeline, and responsive UI. Tech: React + TypeScript + Vite + Tailwind + Supabase + React Router.
 engineering_guidelines:
   supabase:
