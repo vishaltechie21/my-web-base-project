@@ -3,6 +3,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
+import { supabase } from '../../../supabase/lib/supabase'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
@@ -71,8 +72,8 @@ export default function Tasks() {
         const employeeService = new EmployeeService(profile)
         const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
 
-        // Load employees for task assignment (only for admin/organization/hr)
-        if (['administrator', 'organization', 'hr'].includes(profile.role)) {
+        // Load employees for task assignment
+        if (['administrator', 'organization', 'hr', 'manager'].includes(profile.role)) {
           if (profile.role === 'hr') {
             const hrEmployees = await HrManagementService.getHrEmployees()
             const mappedHrEmployees: TaskAssignableUser[] = hrEmployees
@@ -86,6 +87,41 @@ export default function Tasks() {
                 organization_id: emp.organization_id
               }))
             setEmployees(mappedHrEmployees)
+          } else if (profile.role === 'manager') {
+            // Load manager's team members (agents who report to this manager via reporting_manager_id or parent_id) + manager themselves
+            const { data: teamMembers, error: teamError } = await supabase
+              .from('users')
+              .select('id, name, email, role, organization_id')
+              .or(`reporting_manager_id.eq.${profile.id},parent_id.eq.${profile.id}`)
+              .eq('role', 'agent')
+              .order('name', { ascending: true })
+
+            if (teamError) {
+              console.error('Error loading team members:', teamError)
+            }
+
+            // Include manager themselves in the list so they can assign tasks to themselves
+            const mappedTeamMembers: TaskAssignableUser[] = [
+              // Manager themselves (first in list)
+              {
+                id: profile.id,
+                name: profile.name || 'Myself',
+                email: profile.email,
+                role: profile.role,
+                hr_manager_id: null,
+                organization_id: profile.organization_id
+              },
+              // Team members
+              ...(teamMembers || []).map((emp) => ({
+                id: emp.id,
+                name: emp.name,
+                email: emp.email,
+                role: emp.role,
+                hr_manager_id: null,
+                organization_id: emp.organization_id
+              }))
+            ]
+            setEmployees(mappedTeamMembers)
           } else if (organizationId) {
             const loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
             const mappedEmployees: TaskAssignableUser[] = loadedEmployees
@@ -104,14 +140,24 @@ export default function Tasks() {
 
         // Load tasks
         const loadedTasks = await taskService.getTasks()
-        setTasks(loadedTasks)
+        setTasks(loadedTasks || [])
 
         // Mark overdue tasks periodically
-        if (['administrator', 'organization', 'hr'].includes(profile.role)) {
+        if (['administrator', 'organization', 'hr', 'manager'].includes(profile.role)) {
           await taskService.markOverdueTasks()
         }
       } catch (error) {
         console.error('Error loading tasks:', error)
+        setTasks([])
+        // Show error message to user
+        if (error instanceof Error) {
+          await Swal.fire({
+            title: 'Error Loading Tasks',
+            text: error.message || 'Failed to load tasks. Please try again.',
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+        }
       } finally {
         setLoading(false)
       }
@@ -348,8 +394,8 @@ export default function Tasks() {
     }
   }
 
-  const canCreateTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
-  const canDeleteTask = canCreateTask
+  const canCreateTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr' || profile?.role === 'manager'
+  const canDeleteTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
 
   const getStatusColor = (status: HrmsTaskStatus) => {
     switch (status) {

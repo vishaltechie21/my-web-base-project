@@ -279,7 +279,7 @@ export class TaskKpiService {
     return {
       user_id: record.user_id as string,
       period_type: periodType as PeriodType,
-      period_value: periodValue,
+      period_value: periodValue || '',
       total_tasks: metadata.total_tasks ?? 0,
       completed_tasks: metadata.completed_tasks ?? 0,
       overdue_tasks: metadata.overdue_tasks ?? 0,
