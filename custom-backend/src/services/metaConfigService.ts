@@ -41,16 +41,36 @@ export class MetaConfigService {
    * Get all Meta webhook configurations
    */
   static async getAllConfigs(): Promise<MetaWebhookConfig[]> {
-    const { data, error } = await supabase
-      .from('meta_webhook_config')
-      .select('*')
-      .order('created_at', { ascending: false });
+    try {
+      const { data, error } = await supabase
+        .from('meta_webhook_config')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-    if (error) {
-      console.error('Error fetching all Meta webhook configs:', error);
-      throw new Error(error.message);
+      if (error) {
+        // Check if it's a network/connection error
+        if (error.message?.includes('fetch failed') || error.message?.includes('ECONNREFUSED') || error.message?.includes('ENOTFOUND')) {
+          console.warn('⚠️  Supabase connection error - database may be unreachable. Returning empty configs.');
+          return [];
+        }
+        console.error('Error fetching all Meta webhook configs:', {
+          message: error.message,
+          details: error.details || error.message,
+          hint: error.hint || '',
+          code: error.code || ''
+        });
+        throw new Error(error.message);
+      }
+      return (data as MetaWebhookConfig[]) || [];
+    } catch (err) {
+      // Catch network errors and other unexpected errors
+      if (err instanceof TypeError && err.message?.includes('fetch failed')) {
+        console.warn('⚠️  Network error connecting to Supabase. Returning empty configs.');
+        return [];
+      }
+      // Re-throw other errors
+      throw err;
     }
-    return data as MetaWebhookConfig[];
   }
 
   /**
