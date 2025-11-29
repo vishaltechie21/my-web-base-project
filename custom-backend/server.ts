@@ -28,6 +28,7 @@ import payrollRoutes from './src/routes/payroll.js';
 import biometricRoutes from './src/routes/biometric.js';
 import hrRoutes from './src/routes/hr.js';
 import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
+import performanceRoutes from './src/routes/performance.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -116,6 +117,7 @@ app.use('/api/email', emailRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/hr', hrRoutes);
 app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
+app.use('/api/performance', performanceRoutes);
 app.use('/', tataTeleRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);

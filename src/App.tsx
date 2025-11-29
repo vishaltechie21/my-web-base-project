@@ -64,6 +64,8 @@ import Onboarding from './pages/hrms/Onboarding'
 import Offboarding from './pages/hrms/Offboarding'
 import PayrollIntegration from './pages/hrms/PayrollIntegration'
 import BiometricIntegration from './pages/hrms/BiometricIntegration'
+import MyPerformance from './pages/hrms/performance/MyPerformance'
+import OrganizationAnalytics from './pages/hrms/performance/OrganizationAnalytics'
 import OrganizationHrList from './pages/organizations/hr/HrList'
 import CreateHr from './pages/organizations/hr/CreateHr'
 import AssignHr from './pages/organizations/hr/AssignHr'
@@ -145,6 +147,20 @@ export default function App() {
                           <AgentUnitReleaseRequests />
                         </FeatureGuard>
                       </RoleGuard>
+                    } />
+                    <Route path="/hrms/performance" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent']}>
+                          <MyPerformance />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/performance/analytics" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <OrganizationAnalytics />
+                        </RoleGuard>
+                      </FeatureGuard>
                     } />
 
                     <Route path="/organizations" element={<Organizations />} />
@@ -549,7 +565,7 @@ function RootRedirect() {
   const { data: profile, loading } = useProfile()
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-neutral-50 text-neutral-600">Loading...</div>
+    return null
   }
 
   if (!profile) {
@@ -567,7 +583,7 @@ function DashboardRoute() {
   const { data: profile, loading } = useProfile()
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-neutral-50 text-neutral-600">Loading...</div>
+    return null
   }
 
   if (profile?.role === 'hr') {

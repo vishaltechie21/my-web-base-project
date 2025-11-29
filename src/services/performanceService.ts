@@ -1,3 +1,88 @@
+import { API_BASE_URL } from '../api';
+
+export type PeriodType = 'daily' | 'weekly' | 'monthly';
+
+export interface EmployeeKpi {
+  user_id: string;
+  period_type: PeriodType;
+  period_value: string;
+  total_tasks: number;
+  completed_tasks: number;
+  overdue_tasks: number;
+  performance_score: number;
+}
+
+type PerformanceSuccessResponse<T> = {
+  success: true;
+  data: T;
+};
+
+type PerformanceErrorResponse = {
+  success: false;
+  error: string;
+};
+
+type PerformanceApiResponse<T> = PerformanceSuccessResponse<T> | PerformanceErrorResponse;
+
+function buildHeaders(): HeadersInit {
+  const savedSession = localStorage.getItem('user_session');
+  if (savedSession) {
+    try {
+      const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string };
+      return {
+        'Content-Type': 'application/json',
+        'X-User-Id': parsed.user_id ?? '',
+        'X-User-Role': parsed.role ?? '',
+      };
+    } catch (error) {
+      console.error('Failed to parse user session', error);
+    }
+  }
+
+  return {
+    'Content-Type': 'application/json',
+    'X-User-Id': '',
+    'X-User-Role': '',
+  };
+}
+
+async function getRequest<T>(path: string, period: PeriodType): Promise<T> {
+  const url = `${API_BASE_URL}/api/performance${path}?period=${period}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: buildHeaders(),
+  });
+
+  const body = (await response.json()) as PerformanceApiResponse<T>;
+
+  if (!response.ok || !body.success) {
+    const message = 'error' in body ? body.error : response.statusText;
+    throw new Error(message || 'Failed to load performance data');
+  }
+
+  return body.data;
+}
+
+export interface OrganizationKpi extends EmployeeKpi {
+  user_name: string;
+  user_email: string | null;
+  user_role: string | null;
+  hr_manager_id: string | null;
+  reporting_manager_id: string | null;
+}
+
+export class TaskPerformanceService {
+  static async getMyPerformance(period: PeriodType = 'monthly'): Promise<EmployeeKpi> {
+    const data = await getRequest<EmployeeKpi>('/my', period);
+    return data;
+  }
+
+  static async getOrganizationPerformance(period: PeriodType = 'monthly'): Promise<OrganizationKpi[]> {
+    const data = await getRequest<OrganizationKpi[]>('/org', period);
+    return data;
+  }
+}
+
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type {
