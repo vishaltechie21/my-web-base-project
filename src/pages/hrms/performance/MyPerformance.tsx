@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react'
-import { TaskPerformanceService, type EmployeeKpi, type PeriodType } from '../../../services/performanceService'
+import { useEffect, useState, useMemo } from 'react'
+import { useProfile } from '../../../hooks/useProfile'
+import { TaskPerformanceService, type EmployeeKpi, type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts'
 
 export default function MyPerformance() {
+  const { data: profile } = useProfile()
   const [period, setPeriod] = useState<PeriodType>('monthly')
   const [data, setData] = useState<EmployeeKpi | null>(null)
+  const [employeeData, setEmployeeData] = useState<OrganizationKpi[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const isOrganizationOrHr = profile?.role === 'organization' || profile?.role === 'hr'
 
   useEffect(() => {
     let isMounted = true
@@ -13,16 +19,29 @@ export default function MyPerformance() {
     const load = async () => {
       try {
         setLoading(true)
-        const kpi = await TaskPerformanceService.getMyPerformance(period)
-        if (isMounted) {
-          setData(kpi)
-          setError(null)
+        if (isOrganizationOrHr) {
+          // Load employee performance data for Organization or HR
+          const employees = profile?.role === 'organization'
+            ? await TaskPerformanceService.getOrganizationPerformance(period)
+            : await TaskPerformanceService.getHrPerformance(period)
+          if (isMounted) {
+            setEmployeeData(employees)
+            setError(null)
+          }
+        } else {
+          // Load personal performance data
+          const kpi = await TaskPerformanceService.getMyPerformance(period)
+          if (isMounted) {
+            setData(kpi)
+            setError(null)
+          }
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to load performance'
         if (isMounted) {
           setError(message)
           setData(null)
+          setEmployeeData([])
         }
       } finally {
         if (isMounted) {
@@ -36,11 +55,276 @@ export default function MyPerformance() {
     return () => {
       isMounted = false
     }
-  }, [period])
+  }, [period, isOrganizationOrHr, profile?.role])
+
+  // Prepare chart data for combo chart
+  const chartData = useMemo(() => {
+    if (!isOrganizationOrHr || employeeData.length === 0) return []
+
+    return employeeData
+      .sort((a, b) => b.performance_score - a.performance_score)
+      .map((emp) => {
+        const completionRate = emp.total_tasks > 0 
+          ? Number(((emp.completed_tasks / emp.total_tasks) * 100).toFixed(1))
+          : 0
+        return {
+          name: emp.user_name.length > 15 ? `${emp.user_name.substring(0, 15)}...` : emp.user_name,
+          fullName: emp.user_name,
+          score: Number(emp.performance_score.toFixed(1)),
+          completionRate,
+          completed: emp.completed_tasks,
+          total: emp.total_tasks,
+          overdue: emp.overdue_tasks,
+        }
+      })
+  }, [employeeData, isOrganizationOrHr])
+
+  // Group employees by performance score for pipeline view
+  const pipelineColumns = useMemo(() => {
+    if (!isOrganizationOrHr || employeeData.length === 0) return []
+
+    const excellent = employeeData.filter(emp => emp.performance_score >= 80)
+    const good = employeeData.filter(emp => emp.performance_score >= 60 && emp.performance_score < 80)
+    const needsImprovement = employeeData.filter(emp => emp.performance_score >= 40 && emp.performance_score < 60)
+    const poor = employeeData.filter(emp => emp.performance_score < 40)
+
+    return [
+      { title: 'Excellent (80-100)', employees: excellent, color: 'bg-success', textColor: 'text-success', borderColor: 'border-success' },
+      { title: 'Good (60-79)', employees: good, color: 'bg-primary', textColor: 'text-primary', borderColor: 'border-primary' },
+      { title: 'Needs Improvement (40-59)', employees: needsImprovement, color: 'bg-warning', textColor: 'text-warning', borderColor: 'border-warning' },
+      { title: 'Poor (0-39)', employees: poor, color: 'bg-error', textColor: 'text-error', borderColor: 'border-error' },
+    ]
+  }, [employeeData, isOrganizationOrHr])
+
+  // Custom tooltip for combo chart
+  const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Array<{ name: string; value: number; payload: { fullName: string; score: number; completionRate: number; completed: number; total: number; overdue: number } }> }) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload
+      return (
+        <div className="bg-white border border-neutral-200 rounded-lg p-3 shadow-lg">
+          <p className="font-semibold text-neutral-900 mb-2">{data.fullName}</p>
+          {payload.map((entry, index) => (
+            <p key={index} className="text-sm text-neutral-600 mb-1">
+              <span className="font-semibold">{entry.name}:</span>{' '}
+              {entry.name === 'KPI Score' ? `${entry.value} / 100` : `${entry.value}%`}
+            </p>
+          ))}
+          <p className="text-sm text-neutral-600 mb-1">
+            <span className="font-semibold">Tasks:</span> {data.completed} / {data.total}
+          </p>
+          {data.overdue > 0 && (
+            <p className="text-sm text-error">
+              <span className="font-semibold">Overdue:</span> {data.overdue}
+            </p>
+          )}
+        </div>
+      )
+    }
+    return null
+  }
+
+  // Get bar color based on score
+  const getBarColor = (score: number) => {
+    if (score >= 80) return 'rgb(5, 118, 66)' // success
+    if (score >= 60) return 'rgb(45, 101, 188)' // primary
+    if (score >= 40) return 'rgb(227, 123, 0)' // warning
+    return 'rgb(211, 50, 47)' // error
+  }
 
   const score = data?.performance_score ?? 0
   const progressWidth = `${Math.min(100, Math.max(0, score))}%`
 
+  // Show pipeline view for Organization and HR roles
+  if (isOrganizationOrHr) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="mb-8 flex items-center justify-between">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-chart-line text-white text-xl" />
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Employees Performance</h1>
+              <p className="text-neutral-600 text-lg">Employee performance pipeline based on HRMS task completion</p>
+            </div>
+          </div>
+
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as PeriodType)}
+            className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
+          >
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </div>
+
+        {loading ? (
+          <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+              <i className="fas fa-spinner fa-spin text-primary text-2xl" />
+            </div>
+            <p className="text-neutral-600 text-lg">Loading employee performance...</p>
+          </div>
+        ) : error ? (
+          <div className="bg-error/10 border border-error rounded-lg p-4 text-center">
+            <p className="text-error font-semibold">{error}</p>
+          </div>
+        ) : employeeData.length === 0 ? (
+          <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
+            <p className="text-neutral-600 text-lg">No employee performance data found for this period.</p>
+          </div>
+        ) : (
+          <>
+            {/* Bar Chart Section */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+                <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600" />
+                Employee Performance Overview
+              </h2>
+              <div className="h-[600px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart
+                    data={chartData}
+                    margin={{ top: 20, right: 50, left: 20, bottom: 60 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
+                    <XAxis
+                      dataKey="name"
+                      angle={-45}
+                      textAnchor="end"
+                      height={60}
+                      stroke="var(--color-gray-500)"
+                      style={{ fontSize: '11px' }}
+                    />
+                    <YAxis
+                      yAxisId="left"
+                      domain={[0, 100]}
+                      stroke="var(--color-gray-500)"
+                      style={{ fontSize: '11px' }}
+                      width={40}
+                      label={{ value: 'KPI Score', angle: -90, position: 'insideLeft', style: { fontSize: '11px' } }}
+                    />
+                    <YAxis
+                      yAxisId="right"
+                      orientation="right"
+                      domain={[0, 100]}
+                      stroke="rgb(227, 123, 0)"
+                      style={{ fontSize: '11px' }}
+                      width={50}
+                      label={{ value: 'Completion %', angle: 90, position: 'insideRight', style: { fontSize: '11px' } }}
+                    />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Legend 
+                      wrapperStyle={{ paddingTop: '10px' }}
+                      iconType="rect"
+                    />
+                    <Bar
+                      yAxisId="left"
+                      dataKey="score"
+                      name="KPI Score"
+                      radius={[4, 4, 0, 0]}
+                      barSize={30}
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={getBarColor(entry.score)}
+                        />
+                      ))}
+                    </Bar>
+                    <Line
+                      yAxisId="right"
+                      type="monotone"
+                      dataKey="completionRate"
+                      name="Completion %"
+                      stroke="rgb(227, 123, 0)"
+                      strokeWidth={2}
+                      dot={{ fill: 'rgb(227, 123, 0)', strokeWidth: 2, r: 3, stroke: 'rgb(255, 255, 255)' }}
+                      activeDot={{ r: 5 }}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Pipeline Cards Section */}
+            <div className="mb-8">
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+                <i className="fas fa-columns w-5 h-5 mr-2 text-neutral-600" />
+                Performance Pipeline
+              </h2>
+              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+              {pipelineColumns.map((column) => (
+                <div key={column.title} className="bg-background-secondary rounded-lg shadow-lg border">
+                  <div className={`${column.color} text-white p-4 rounded-t-lg`}>
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-semibold">{column.title}</h2>
+                      <span className="bg-white/20 px-2 py-1 rounded text-sm font-bold">
+                        {column.employees.length}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-4 space-y-3 max-h-[600px] overflow-y-auto">
+                    {column.employees.length === 0 ? (
+                      <p className="text-neutral-500 text-sm text-center py-4">No employees in this category</p>
+                    ) : (
+                      column.employees.map((employee) => (
+                        <div
+                          key={employee.user_id}
+                          className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow"
+                        >
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex-1">
+                              <h3 className="font-semibold text-neutral-900 text-sm">{employee.user_name}</h3>
+                              {employee.user_email && (
+                                <p className="text-xs text-neutral-500 mt-1">{employee.user_email}</p>
+                              )}
+                              {employee.user_role && (
+                                <span className="inline-block mt-1 px-2 py-0.5 bg-neutral-100 text-neutral-600 text-xs rounded">
+                                  {employee.user_role}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="mt-3 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs text-neutral-600">KPI Score</span>
+                              <span className={`text-sm font-bold ${column.textColor}`}>
+                                {employee.performance_score.toFixed(1)} / 100
+                              </span>
+                            </div>
+                            <div className="w-full bg-neutral-200 rounded-full h-2">
+                              <div
+                                className={`${column.color} h-2 rounded-full transition-all`}
+                                style={{ width: `${Math.min(100, Math.max(0, employee.performance_score))}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-xs text-neutral-600 mt-2">
+                              <span>Tasks: {employee.completed_tasks}/{employee.total_tasks}</span>
+                              {employee.overdue_tasks > 0 && (
+                                <span className="text-error font-semibold">
+                                  Overdue: {employee.overdue_tasks}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          </>
+        )}
+      </div>
+    )
+  }
+
+  // Show personal performance view for other roles
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
       <div className="mb-8 flex items-center justify-between">
