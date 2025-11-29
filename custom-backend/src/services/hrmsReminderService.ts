@@ -2,6 +2,7 @@
 // Scheduled jobs for HRMS automated reminders
 
 import { supabase } from '../config/database.js';
+import { TaskKpiService } from './taskKpiService.js';
 
 export class HRMSReminderService {
   /**
@@ -201,7 +202,8 @@ export class HRMSReminderService {
       this.sendBirthdayReminders(),
       this.sendAppraisalReminders(),
       this.checkContractRenewals(),
-      this.sendAttendanceMissingAlerts()
+      this.sendAttendanceMissingAlerts(),
+      TaskKpiService.calculateAllEmployeesKpi('daily')
     ]);
     console.log('HRMS reminders completed');
   }
