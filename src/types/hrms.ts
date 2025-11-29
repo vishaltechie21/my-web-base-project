@@ -245,10 +245,11 @@ export interface HRMSDocument {
   user_id: string
   document_type: DocumentType
   title: string
-  file_path: string
+  file_path: string | null // Optional if file_data is used
   file_name: string
   file_size: number
   mime_type: string
+  file_data: string | null // Base64 encoded file data
   uploaded_by: string
   is_confidential: boolean
   expiry_date: string | null // date

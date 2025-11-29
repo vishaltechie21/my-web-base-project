@@ -262,8 +262,47 @@ export default function Tasks() {
     }
 
     try {
+      // Ensure due_date is properly formatted in ISO 8601 format with timezone
+      // datetime-local returns YYYY-MM-DDTHH:mm in local time, need to convert to ISO string with timezone
+      let formattedDueDate = createForm.due_date
+      if (formattedDueDate) {
+        if (!formattedDueDate.includes('T')) {
+          // If date doesn't have time component, add default time (end of day) in local timezone
+          const localDate = new Date(`${formattedDueDate}T23:59:59`)
+          formattedDueDate = localDate.toISOString()
+        } else if (formattedDueDate.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
+          // If format is YYYY-MM-DDTHH:mm, convert from local time to ISO string
+          // datetime-local value is in local time, create Date object and convert to ISO
+          const localDate = new Date(formattedDueDate)
+          // Check if date is valid
+          if (isNaN(localDate.getTime())) {
+            throw new Error('Invalid due date format')
+          }
+          formattedDueDate = localDate.toISOString()
+        } else if (formattedDueDate.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/)) {
+          // If format is YYYY-MM-DDTHH:mm:ss, convert from local time to ISO string
+          const localDate = new Date(formattedDueDate)
+          if (isNaN(localDate.getTime())) {
+            throw new Error('Invalid due date format')
+          }
+          formattedDueDate = localDate.toISOString()
+        } else if (formattedDueDate.includes('Z') || formattedDueDate.includes('+') || formattedDueDate.includes('-', 10)) {
+          // Already in ISO format with timezone, use as is - no conversion needed
+        } else {
+          // Fallback: try to parse as local date and convert to ISO
+          const localDate = new Date(formattedDueDate)
+          if (isNaN(localDate.getTime())) {
+            throw new Error('Invalid due date format')
+          }
+          formattedDueDate = localDate.toISOString()
+        }
+      }
+
       const taskService = new HrmsTaskService(profile)
-      await taskService.createTask(createForm)
+      await taskService.createTask({
+        ...createForm,
+        due_date: formattedDueDate
+      })
       
       await Swal.fire({
         title: 'Success!',
@@ -781,10 +820,19 @@ export default function Tasks() {
                   <input
                     type="datetime-local"
                     value={createForm.due_date}
-                    onChange={(e) => setCreateForm({ ...createForm, due_date: e.target.value })}
+                    onChange={(e) => {
+                      // datetime-local input returns value in 24-hour format: YYYY-MM-DDTHH:mm
+                      // Store the value directly - it's already in the correct format
+                      const value = e.target.value
+                      setCreateForm({ ...createForm, due_date: value })
+                    }}
+                    step="60"
                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     required
                   />
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Time is in 24-hour format (HH:mm)
+                  </p>
                 </div>
               </div>
 
