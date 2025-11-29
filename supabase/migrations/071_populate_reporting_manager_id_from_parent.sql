@@ -4,10 +4,10 @@
 
 -- Update all agents to set reporting_manager_id = parent_id
 -- Only update where:
--- 1. role = 'agent'
--- 2. parent_id IS NOT NULL (agent has a parent)
--- 3. reporting_manager_id IS NULL (not already set)
--- 4. parent_id points to a user with role = 'manager' (safety check)
+--   1. role = 'agent'
+--   2. parent_id IS NOT NULL (agent has a parent)
+--   3. reporting_manager_id IS NULL or different from parent_id
+--   4. parent_id points to a user with role = 'manager' (safety check)
 
 UPDATE public.users
 SET reporting_manager_id = parent_id

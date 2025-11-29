@@ -26,16 +26,16 @@ export class HrmsTaskService {
 
   /**
    * Create a new HRMS task
-   * Only admin, organization, or HR can create tasks
+   * Admin, organization, HR, and managers can create tasks
    */
   async createTask(data: CreateHrmsTaskData): Promise<HrmsTask> {
     if (!this.user) {
       throw new Error('User profile is required')
     }
 
-    // Check permissions - only admin, organization, or HR can create tasks
-    if (!['administrator', 'organization', 'hr'].includes(this.user.role)) {
-      throw new Error('Only administrators, organizations, and HR can create tasks')
+    // Check permissions - admin, organization, HR, and managers can create tasks
+    if (!['administrator', 'organization', 'hr', 'manager'].includes(this.user.role)) {
+      throw new Error('Only administrators, organizations, HR, and managers can create tasks')
     }
 
     const organizationId = this.user.role === 'administrator' ? null : this.user.organization_id || this.user.id
@@ -69,6 +69,26 @@ export class HrmsTaskService {
     if (this.user.role === 'hr') {
       if (assignedUser.hr_manager_id !== this.user.id) {
         throw new Error('You can only assign tasks to employees mapped to you')
+      }
+    }
+
+    // For managers, verify they can only assign to their team members or themselves
+    if (this.user.role === 'manager') {
+      // Allow managers to assign tasks to themselves
+      if (data.assigned_to === this.user.id) {
+        // This is allowed - manager assigning to themselves
+      } else {
+        // Otherwise, must be a team member
+        const { data: teamMember, error: teamError } = await supabase
+          .from('users')
+          .select('id, reporting_manager_id')
+          .eq('id', data.assigned_to)
+          .eq('reporting_manager_id', this.user.id)
+          .single()
+
+        if (teamError || !teamMember) {
+          throw new Error('You can only assign tasks to yourself or your team members')
+        }
       }
     }
 
@@ -132,6 +152,20 @@ export class HrmsTaskService {
     if (this.user.role === 'hr' && canUpdate) {
       const managedIds = await this.getHrManagedEmployeeIds()
       canUpdate = managedIds.includes(task.assigned_to)
+    }
+
+    // Managers can update tasks assigned to their team members
+    if (this.user.role === 'manager' && !canUpdate) {
+      const { data: teamMember, error: teamError } = await supabase
+        .from('users')
+        .select('id, reporting_manager_id')
+        .eq('id', task.assigned_to)
+        .eq('reporting_manager_id', this.user.id)
+        .single()
+
+      if (!teamError && teamMember) {
+        canUpdate = true
+      }
     }
 
     if (!canUpdate) {
@@ -232,8 +266,90 @@ export class HrmsTaskService {
         return []
       }
       query = query.in('assigned_to', managedIds)
-    } else if (this.user.role === 'agent' || this.user.role === 'manager') {
-      // Employees can only see tasks assigned to them
+    } else if (this.user.role === 'manager') {
+      // Managers can see:
+      // 1. Tasks assigned TO them (by organization/HR)
+      // 2. Tasks assigned to their team members
+      // 3. Tasks they created (assigned_by = manager.id)
+      try {
+        const { data: teamMembers, error: teamError } = await supabase
+          .from('users')
+          .select('id')
+          .or(`reporting_manager_id.eq.${this.user.id},parent_id.eq.${this.user.id}`)
+          .eq('role', 'agent')
+
+        if (teamError) {
+          console.error('Error fetching manager team members:', teamError)
+          // Continue even if team fetch fails - manager can still see their own tasks
+        }
+
+        const teamMemberIds = (teamMembers || []).map((m) => m.id as string)
+        const allAssignedToIds = [this.user.id, ...teamMemberIds]
+        
+        // Fetch tasks in two queries and combine to avoid OR syntax issues
+        const [assignedTasksResult, createdTasksResult] = await Promise.all([
+          // Tasks assigned to manager or team members
+          allAssignedToIds.length > 0
+            ? supabase
+                .from('hrms_tasks')
+                .select('id')
+                .in('assigned_to', allAssignedToIds)
+            : { data: [], error: null },
+          // Tasks created by manager
+          supabase
+            .from('hrms_tasks')
+            .select('id')
+            .eq('assigned_by', this.user.id)
+        ])
+
+        // Check for errors in task fetching
+        if (assignedTasksResult.error) {
+          console.error('Error fetching assigned tasks:', assignedTasksResult.error)
+        }
+        if (createdTasksResult.error) {
+          console.error('Error fetching created tasks:', createdTasksResult.error)
+        }
+
+        // Combine unique task IDs
+        const taskIds = new Set<string>()
+        if (assignedTasksResult.data) {
+          assignedTasksResult.data.forEach((t: { id: string }) => taskIds.add(t.id))
+        }
+        if (createdTasksResult.data) {
+          createdTasksResult.data.forEach((t: { id: string }) => taskIds.add(t.id))
+        }
+
+        // If no tasks found, return empty array
+        if (taskIds.size === 0) {
+          return []
+        }
+
+        // Create a new query for fetching full task data with the combined IDs
+        const { data: tasksData, error: tasksError } = await supabase
+          .from('hrms_tasks')
+          .select(`
+            *,
+            assigned_to_user:users!hrms_tasks_assigned_to_fkey(id, name, email, role),
+            assigned_by_user:users!hrms_tasks_assigned_by_fkey(id, name, email, role),
+            completed_by_user:users!hrms_tasks_completed_by_fkey(id, name, email, role),
+            last_updated_by_user:users!hrms_tasks_last_updated_by_fkey(id, name, email, role)
+          `)
+          .in('id', Array.from(taskIds))
+          .order('created_at', { ascending: false })
+
+        if (tasksError) {
+          console.error('Error fetching HRMS tasks:', tasksError)
+          throw new Error(`Failed to fetch tasks: ${tasksError.message}`)
+        }
+
+        return (tasksData || []) as HrmsTask[]
+      } catch (error) {
+        console.error('Error in manager task fetching:', error)
+        // Return empty array on error instead of throwing, so page doesn't break
+        return []
+      }
+    } else if (this.user.role === 'agent') {
+      // Agents can only see tasks assigned to them
       query = query.eq('assigned_to', this.user.id)
     }
 
@@ -352,25 +468,43 @@ export class HrmsTaskService {
       throw new Error('User profile is required')
     }
 
-    if (!['administrator', 'organization', 'hr'].includes(this.user.role)) {
-      throw new Error('Only administrators, organizations, and HR can delete tasks')
+    // Get task to check permissions
+    const { data: task, error: taskError } = await supabase
+      .from('hrms_tasks')
+      .select('assigned_to')
+      .eq('id', taskId)
+      .single()
+
+    if (taskError || !task) {
+      throw new Error('Task not found')
     }
 
+    // Check permissions
+    let canDelete = ['administrator', 'organization', 'hr'].includes(this.user.role)
+
     if (this.user.role === 'hr') {
-      const { data: task, error } = await supabase
-        .from('hrms_tasks')
-        .select('assigned_to')
-        .eq('id', taskId)
-        .single()
-
-      if (error || !task) {
-        throw new Error('Task not found')
-      }
-
       const managedIds = await this.getHrManagedEmployeeIds()
       if (!managedIds.includes(task.assigned_to)) {
         throw new Error('You can only delete tasks for your assigned employees')
       }
+    }
+
+    // Managers can delete tasks assigned to their team members
+    if (this.user.role === 'manager') {
+      const { data: teamMember, error: teamError } = await supabase
+        .from('users')
+        .select('id, reporting_manager_id')
+        .eq('id', task.assigned_to)
+        .eq('reporting_manager_id', this.user.id)
+        .single()
+
+      if (!teamError && teamMember) {
+        canDelete = true
+      }
+    }
+
+    if (!canDelete) {
+      throw new Error('You do not have permission to delete this task')
     }
 
     const { error } = await supabase

@@ -127,10 +127,11 @@ export default function ManagerDashboard() {
           onClick={() => navigate('/hrms/performance')}
         />
         <StatCard
-          title="Birthdays This Month"
-          value={stats.birthdaysThisMonth}
-          icon="fas fa-birthday-cake"
+          title="Active Tasks"
+          value={stats.totalTasks}
+          icon="fas fa-tasks"
           variant="info"
+          onClick={() => navigate('/hrms/tasks')}
         />
       </div>
 
