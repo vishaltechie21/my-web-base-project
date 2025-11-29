@@ -12,7 +12,7 @@
 2. Click "My Apps" > "Create App"
 3. Choose "Business" as the app type
 4. Fill in app details:
-   - **App Name:** RushClick CRM Integration
+   - **App Name:** Maxpine CRM Integration
    - **App Contact Email:** your email
    - **Business Account:** Select your business account
 

@@ -32,7 +32,7 @@ interface ManagerStats {
   onLeave: number;
   pendingTeamLeaveRequests: number;
   upcomingAppraisals: number;
-  birthdaysThisMonth: number;
+  totalTasks: number;
 }
 
 interface AttendanceSnapshot {
@@ -129,7 +129,7 @@ export class HrmsDashboardService {
 
   static async getManagerDashboard(managerId: string): Promise<{ stats: ManagerStats }> {
     const teamMemberIds = await this.getManagerTeamIds(managerId);
-    const stats = await this.buildManagerStats(teamMemberIds);
+    const stats = await this.buildManagerStats(teamMemberIds, managerId);
     return { stats };
   }
 
@@ -417,19 +417,19 @@ export class HrmsDashboardService {
     };
   }
 
-  private static async buildManagerStats(teamMemberIds: string[]): Promise<ManagerStats> {
+  private static async buildManagerStats(teamMemberIds: string[], managerId: string): Promise<ManagerStats> {
     const [
       presentToday,
       onLeave,
       pendingTeamLeaveRequests,
       upcomingAppraisals,
-      birthdaysThisMonth,
+      totalTasks,
     ] = await Promise.all([
       this.countPresentToday(teamMemberIds),
       this.countEmployeesOnLeave(teamMemberIds),
       this.countPendingLeaveRequests(teamMemberIds),
       this.countUpcomingAppraisals(teamMemberIds),
-      this.countBirthdaysThisMonth(teamMemberIds),
+      this.countManagerTasks(teamMemberIds, managerId),
     ]);
 
     return {
@@ -438,8 +438,54 @@ export class HrmsDashboardService {
       onLeave,
       pendingTeamLeaveRequests,
       upcomingAppraisals,
-      birthdaysThisMonth,
+      totalTasks,
     };
+  }
+
+  private static async countManagerTasks(teamMemberIds: string[], managerId: string): Promise<number> {
+    // Count tasks assigned to manager, team members, or created by manager
+    // Get team members using both reporting_manager_id and parent_id
+    const { data: allTeamMembers } = await supabase
+      .from(USERS_TABLE)
+      .select('id')
+      .or(`reporting_manager_id.eq.${managerId},parent_id.eq.${managerId}`)
+      .eq('role', 'agent');
+
+    const allTeamMemberIds = (allTeamMembers || []).map((m: { id: string }) => m.id);
+    const allIds = [managerId, ...allTeamMemberIds];
+    
+    // Combine unique task IDs (avoid double counting)
+    const taskIds = new Set<string>();
+    
+    // Get tasks assigned to manager or team members
+    if (allIds.length > 0) {
+      const { data: assignedTasks, error: assignedError } = await supabase
+        .from(HRMS_TASKS_TABLE)
+        .select('id')
+        .in('assigned_to', allIds)
+        .in('status', ['pending', 'in_progress']);
+
+      if (assignedError) {
+        console.error('Error counting assigned tasks:', assignedError);
+      } else if (assignedTasks) {
+        assignedTasks.forEach((task: { id: string }) => taskIds.add(task.id));
+      }
+    }
+
+    // Get tasks created by manager (including those already counted above - Set will dedupe)
+    const { data: createdTasks, error: createdError } = await supabase
+      .from(HRMS_TASKS_TABLE)
+      .select('id')
+      .eq('assigned_by', managerId)
+      .in('status', ['pending', 'in_progress']);
+
+    if (createdError) {
+      console.error('Error counting created tasks:', createdError);
+    } else if (createdTasks) {
+      createdTasks.forEach((task: { id: string }) => taskIds.add(task.id));
+    }
+
+    return taskIds.size;
   }
 
   private static async buildAgentData(agentId: string): Promise<AgentDashboardData> {

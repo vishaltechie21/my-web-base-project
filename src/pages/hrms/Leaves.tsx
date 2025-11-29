@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
 import { EmployeeService } from '../../services/employeeService'
@@ -12,8 +13,10 @@ import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<'requests' | 'calendar' | 'balance' | 'types'>('requests')
+  const [filteredTeamMemberId, setFilteredTeamMemberId] = useState<string | null>(null)
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([])
   const [leaveBalances, setLeaveBalances] = useState<LeaveBalance[]>([])
@@ -53,6 +56,15 @@ export default function Leaves() {
   }, [leaveBalances, leaveTypes, profile, currentYear])
 
   useEffect(() => {
+    // Check for teamMemberId in URL params
+    const teamMemberId = searchParams.get('teamMemberId')
+    if (teamMemberId) {
+      setFilteredTeamMemberId(teamMemberId)
+      setActiveTab('requests')
+    }
+  }, [searchParams])
+
+  useEffect(() => {
     if (!profile) return
 
     // If organization user has balance tab selected, switch to requests tab
@@ -85,7 +97,10 @@ export default function Leaves() {
             organizationId?: string
           } = {}
 
-          if (profile.role === 'agent') {
+          // If filtering by specific team member, use userId filter
+          if (filteredTeamMemberId && profile.role === 'manager') {
+            requestFilters.userId = filteredTeamMemberId
+          } else if (profile.role === 'agent') {
             requestFilters.userId = profile.id
           } else if (profile.role === 'manager') {
             requestFilters.managerId = profile.id
@@ -200,7 +215,7 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [currentYear, profile])
+  }, [currentYear, profile, filteredTeamMemberId])
 
   const handleRequestLeave = async () => {
     if (!profile) return
@@ -292,7 +307,23 @@ export default function Leaves() {
           </div>
           <div>
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">Leave Management</h1>
-            <p className="text-neutral-600 text-lg">Manage leave requests and balances</p>
+            <p className="text-neutral-600 text-lg">
+              {filteredTeamMemberId
+                ? 'Viewing team member leaves'
+                : 'Manage leave requests and balances'}
+            </p>
+            {filteredTeamMemberId && (
+              <button
+                onClick={() => {
+                  setFilteredTeamMemberId(null)
+                  setSearchParams({})
+                }}
+                className="mt-2 text-sm text-primary hover:text-primary/80 flex items-center"
+              >
+                <i className="fas fa-times-circle mr-1" />
+                Clear filter
+              </button>
+            )}
           </div>
         </div>
         {(profile?.role === 'agent' || profile?.role === 'manager') && (

@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the database schema and integration approach for connecting multiple ad platforms (Google Ads, Meta Ads, LinkedIn Ads, etc.) to the RushClick CRM system for lead import functionality.
+This document describes the database schema and integration approach for connecting multiple ad platforms (Google Ads, Meta Ads, LinkedIn Ads, etc.) to the Maxpine CRM system for lead import functionality.
 
 ## Database Schema
 

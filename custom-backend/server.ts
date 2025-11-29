@@ -28,6 +28,7 @@ import payrollRoutes from './src/routes/payroll.js';
 import biometricRoutes from './src/routes/biometric.js';
 import hrRoutes from './src/routes/hr.js';
 import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
+import performanceRoutes from './src/routes/performance.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -58,7 +59,7 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/health', (req, res) => {
   res.json({ 
     status: 'healthy',
-    service: 'RushClick CRM Backend',
+    service: 'Maxpine CRM Backend',
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   });
@@ -116,6 +117,7 @@ app.use('/api/email', emailRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/hr', hrRoutes);
 app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
+app.use('/api/performance', performanceRoutes);
 app.use('/', tataTeleRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
@@ -551,7 +553,7 @@ app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
 
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
-  console.log(`RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
   
@@ -605,7 +607,7 @@ io.on('connection', async (socket: Socket) => {
   
   // Send initial connection confirmation
   socket.emit('connected', {
-    message: 'Connected to RushClick CRM Socket.IO server',
+    message: 'Connected to Maxpine CRM Socket.IO server',
     clientId: socket.id,
     timestamp: new Date().toISOString(),
     serverInfo: {

@@ -48,7 +48,7 @@ export interface ManagerDashboardStats {
   onLeave: number
   pendingTeamLeaveRequests: number
   upcomingAppraisals: number
-  birthdaysThisMonth: number
+  totalTasks: number
 }
 
 export interface AgentDocumentSummary {
