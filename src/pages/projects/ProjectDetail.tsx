@@ -901,6 +901,54 @@ export default function ProjectDetail() {
             </div>
           )}
 
+          {/* Statistics Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-cube text-xl text-primary"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Total Units</p>
+                  <p className="text-2xl font-bold text-neutral-900">{filteredPlots.length}</p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-check-circle text-xl text-error"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Units Sold</p>
+                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.sold || 0}</p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-circle-check text-xl text-success"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Available</p>
+                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.available || 0}</p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-clock text-xl text-warning"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">On Hold</p>
+                  <p className="text-2xl font-bold text-neutral-900">{(statusSummary.hold || 0) + (statusSummary.strong_hold || 0)}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
           {inventoryViewMode === 'grid' ? (
             <div className="grid gap-6 lg:grid-cols-3">
               <div className="bg-background-secondary border border-neutral-200 rounded-2xl shadow-lg p-6 flex flex-col items-center justify-center">
