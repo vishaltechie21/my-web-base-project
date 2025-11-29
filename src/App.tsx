@@ -443,14 +443,14 @@ export default function App() {
                     } />
                     <Route path="/hrms/performance" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', "manager", "agent"]}>
                           <Performance />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
                     <Route path="/hrms/documents" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', "manager", "agent"]}>
                           <Documents />
                         </RoleGuard>
                       </FeatureGuard>
