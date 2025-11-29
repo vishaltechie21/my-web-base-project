@@ -81,6 +81,11 @@ export class TaskPerformanceService {
     const data = await getRequest<OrganizationKpi[]>('/org', period);
     return data;
   }
+
+  static async getHrPerformance(period: PeriodType = 'monthly'): Promise<OrganizationKpi[]> {
+    const data = await getRequest<OrganizationKpi[]>('/hr', period);
+    return data;
+  }
 }
 
 import { supabase } from '../../supabase/lib/supabase'
