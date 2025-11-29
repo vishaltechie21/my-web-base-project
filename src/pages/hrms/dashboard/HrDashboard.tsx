@@ -79,6 +79,7 @@ export default function HrDashboard() {
           value={stats.totalAssignedEmployees}
           icon="fas fa-users"
           variant="primary"
+          onClick={() => navigate('/hrms/employees')}
         />
         <StatCard
           title="Present Today"
@@ -87,7 +88,13 @@ export default function HrDashboard() {
           variant="success"
           onClick={() => navigate('/hrms/attendance')}
         />
-        <StatCard title="On Leave" value={stats.onLeave} icon="fas fa-calendar-minus" variant="warning" />
+        <StatCard 
+          title="On Leave" 
+          value={stats.onLeave} 
+          icon="fas fa-calendar-minus" 
+          variant="warning"
+          onClick={() => navigate('/hrms/leaves')}
+        />
         <StatCard
           title="Pending Leave Requests"
           value={stats.pendingLeaveRequests}
@@ -114,6 +121,7 @@ export default function HrDashboard() {
           value={stats.birthdaysThisMonth}
           icon="fas fa-birthday-cake"
           variant="info"
+          onClick={() => navigate('/hrms/employees')}
         />
       </div>
     </div>

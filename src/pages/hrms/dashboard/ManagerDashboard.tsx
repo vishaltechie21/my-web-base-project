@@ -103,7 +103,13 @@ export default function ManagerDashboard() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-        <StatCard title="Team Members" value={stats.totalTeamMembers} icon="fas fa-users" variant="primary" />
+        <StatCard 
+          title="Team Members" 
+          value={stats.totalTeamMembers} 
+          icon="fas fa-users" 
+          variant="primary"
+          onClick={() => navigate('/hrms/employees')}
+        />
         <StatCard
           title="Present Today"
           value={stats.presentToday}
@@ -111,7 +117,13 @@ export default function ManagerDashboard() {
           variant="success"
           onClick={() => navigate('/hrms/attendance')}
         />
-        <StatCard title="On Leave" value={stats.onLeave} icon="fas fa-calendar-minus" variant="warning" />
+        <StatCard 
+          title="On Leave" 
+          value={stats.onLeave} 
+          icon="fas fa-calendar-minus" 
+          variant="warning"
+          onClick={() => navigate('/hrms/leaves')}
+        />
         <StatCard
           title="Pending Team Leaves"
           value={stats.pendingTeamLeaveRequests}
