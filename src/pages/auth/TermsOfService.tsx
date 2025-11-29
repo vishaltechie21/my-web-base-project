@@ -37,7 +37,7 @@ export default function TermsOfService() {
             By accessing and using MaxPine CRM ("the Service"), you agree to be bound by these terms.
             If you do not agree, you may not use the Service.
           </p>
-          <p className="text-neutral-600">This is a legally binding agreement between you and MaxPine Media Pvt. Ltd.</p>
+          <p className="text-neutral-600">This is a legally binding agreement between you and Maxpine Technologies Pvt. Ltd.</p>
         </div>
 
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
@@ -128,7 +128,7 @@ export default function TermsOfService() {
           </div>
           <div className="bg-neutral-50 p-4 rounded-lg">
             <p className="text-neutral-700 mb-2"><strong>Email:</strong> legal@maxpine.com</p>
-            <p className="text-neutral-700"><strong>Company:</strong> MaxPine Media Pvt. Ltd.</p>
+            <p className="text-neutral-700"><strong>Company:</strong> Maxpine Technologies Pvt. Ltd.</p>
           </div>
         </div>
       </div>

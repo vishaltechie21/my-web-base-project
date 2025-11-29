@@ -378,7 +378,7 @@ export default function Login() {
         {/* Enhanced Copyright */}
         <div className="absolute bottom-8 left-8 right-8 text-center">
           <p className="text-sm text-neutral-500 mb-2">
-            © 2025, MaxPine Media Pvt. Ltd. All Rights Reserved.
+            © 2025, Maxpine Technologies Pvt. Ltd. All Rights Reserved.
           </p>
         </div>
       </div>
