@@ -11,7 +11,7 @@
 1. Go to [LinkedIn Developers](https://developer.linkedin.com/)
 2. Click "My Apps" → "Create App"
 3. Fill in app details:
-   - **App Name:** RushClick CRM Integration
+   - **App Name:** Maxpine CRM Integration
    - **LinkedIn Page:** Select your business page
    - **Privacy Policy URL:** Your privacy policy URL
    - **App Logo:** Upload your app logo

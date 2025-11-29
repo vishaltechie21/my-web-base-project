@@ -207,7 +207,7 @@ curl -X POST http://localhost:3000/api/whatsapp/send \
   -H "Content-Type: application/json" \
   -d '{
     "phoneNumber": "919876543210",
-    "message": "Hello from RushClick CRM!"
+    "message": "Hello from Maxpine CRM!"
   }'
 ```
 

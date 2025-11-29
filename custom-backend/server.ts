@@ -59,7 +59,7 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/health', (req, res) => {
   res.json({ 
     status: 'healthy',
-    service: 'RushClick CRM Backend',
+    service: 'Maxpine CRM Backend',
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   });
@@ -553,7 +553,7 @@ app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
 
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
-  console.log(`RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
   
@@ -607,7 +607,7 @@ io.on('connection', async (socket: Socket) => {
   
   // Send initial connection confirmation
   socket.emit('connected', {
-    message: 'Connected to RushClick CRM Socket.IO server',
+    message: 'Connected to Maxpine CRM Socket.IO server',
     clientId: socket.id,
     timestamp: new Date().toISOString(),
     serverInfo: {

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The RushClick CRM Dashboard system provides role-based data visualization and metrics for different user types in the hierarchical organization structure.
+The Maxpine CRM Dashboard system provides role-based data visualization and metrics for different user types in the hierarchical organization structure.
 
 ## Architecture
 
