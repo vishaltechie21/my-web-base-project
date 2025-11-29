@@ -5,7 +5,7 @@
 
 set -e
 
-echo "🚀 Deploying RushClick CRM to Production Environment..."
+echo "🚀 Deploying Maxpine CRM to Production Environment..."
 
 # Check if .env.production exists
 if [ ! -f ".env.production" ]; then

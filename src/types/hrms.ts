@@ -1,4 +1,4 @@
-// HRMS TypeScript types for RushClick CRM
+// HRMS TypeScript types for Maxpine CRM
 
 // Employee Profile Extensions
 export interface EmployeeProfile {

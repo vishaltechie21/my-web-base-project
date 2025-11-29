@@ -1,4 +1,4 @@
--- RushClick CRM: users table aligned with hierarchy in README
+-- Maxpine CRM: users table aligned with hierarchy in README
 -- NOTE: Uses Supabase auth.users for authentication identity; this table stores CRM profile, role and hierarchy.
 
 -- 1) Role enum matching README

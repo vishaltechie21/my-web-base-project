@@ -2,7 +2,7 @@
 
 ## Overview
 
-The RushClick CRM now uses a **feature-based permission system** that allows administrators to control which modules and features are available to each organization. This replaces the previous role-based conditional system with a more flexible, scalable approach.
+The Maxpine CRM now uses a **feature-based permission system** that allows administrators to control which modules and features are available to each organization. This replaces the previous role-based conditional system with a more flexible, scalable approach.
 
 ## Architecture
 
