@@ -142,8 +142,8 @@ export default function Tasks() {
         const loadedTasks = await taskService.getTasks()
         setTasks(loadedTasks || [])
 
-        // Mark overdue tasks periodically
-        if (['administrator', 'organization', 'hr', 'manager'].includes(profile.role)) {
+        // Mark overdue tasks periodically (only for administrators, organizations, and HR)
+        if (['administrator', 'organization', 'hr'].includes(profile.role)) {
           await taskService.markOverdueTasks()
         }
       } catch (error) {
