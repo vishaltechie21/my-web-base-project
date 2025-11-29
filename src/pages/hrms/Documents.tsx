@@ -76,7 +76,7 @@ export default function Documents() {
             loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
           }
         } else if (profile.role === 'manager') {
-          // Manager can see their team (agents under them)
+          // Manager can see their team (agents under them) and themselves
           const { data: teamData, error: teamError } = await supabase
             .from('users')
             .select('*')
@@ -87,6 +87,8 @@ export default function Documents() {
           if (!teamError && teamData) {
             loadedEmployees = teamData as CrmUserProfile[]
           }
+          // Include manager themselves in the employees list for document viewing
+          loadedEmployees = [profile, ...loadedEmployees]
         } else if (profile.role === 'agent') {
           // Agent can only see themselves
           loadedEmployees = [profile]
@@ -114,11 +116,12 @@ export default function Documents() {
             userIds = loadedEmployees.map(e => e.id)
           }
         } else if (profile.role === 'manager') {
-          // Manager can see their team's documents
+          // Manager can see their team's documents and their own
           if (selectedEmployee) {
             userIds = [selectedEmployee]
           } else {
-            userIds = loadedEmployees.map(e => e.id)
+            // Include manager's own ID along with team members
+            userIds = [profile.id, ...loadedEmployees.map(e => e.id)]
           }
         } else {
           // Agent can only see their own documents
