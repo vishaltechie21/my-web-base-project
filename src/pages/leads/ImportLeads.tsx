@@ -442,12 +442,109 @@ export default function ImportLeads() {
   // }
 
   const assignLeadsToRule = async (leadIds: string[], ruleId: string) => {
-    if (!profile || !ruleId || leadIds.length === 0) return 0
+    if (!profile || !ruleId || leadIds.length === 0) {
+      console.warn('⚠️ assignLeadsToRule: Missing required parameters', {
+        hasProfile: !!profile,
+        ruleId,
+        leadCount: leadIds.length
+      })
+      return 0
+    }
 
     const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id
-    if (!organizationId) return 0
+    if (!organizationId) {
+      console.error('❌ assignLeadsToRule: No organization ID found')
+      return 0
+    }
+
+    console.log('🚀 Starting bulk assignment:', {
+      leadCount: leadIds.length,
+      ruleId,
+      organizationId
+    })
 
     try {
+      // Validate rule exists and is active
+      const { data: ruleData, error: ruleError } = await supabase
+        .from('assignment_rules')
+        .select('rule_name, assignment_method, is_active')
+        .eq('id', ruleId)
+        .single()
+
+      if (ruleError || !ruleData) {
+        console.error('❌ Rule not found or error:', ruleError)
+        return 0
+      }
+
+      if (ruleData.is_active === false) {
+        console.error('❌ Rule is inactive:', ruleId)
+        return 0
+      }
+
+      console.log('✅ Rule validated:', {
+        ruleId,
+        ruleName: ruleData.rule_name,
+        assignmentMethod: ruleData.assignment_method,
+        isActive: ruleData.is_active
+      })
+
+      // Actually check if rule has valid agents (with proper user records)
+      // We need to import AssignmentService to use its private method, so we'll do a direct check
+      const { data: ruleAgentsCheck, error: agentsCheckError } = await supabase
+        .from('assignment_rule_agents')
+        .select(`
+          agent_id,
+          users!assignment_rule_agents_agent_id_fkey(id, role, status)
+        `)
+        .eq('rule_id', ruleId)
+        .eq('is_active', true)
+
+      if (agentsCheckError) {
+        console.error('❌ Error checking rule agents:', agentsCheckError)
+        return 0
+      }
+
+      if (!ruleAgentsCheck || ruleAgentsCheck.length === 0) {
+        console.error('❌ Rule has no assignment_rule_agents entries:', ruleId)
+        return 0
+      }
+
+      // Filter to only count valid agents (role='agent' and status='active')
+      const validAgents = ruleAgentsCheck.filter(item => {
+        // Handle both array and single object cases for the users join
+        let user: { role: string; status: string } | null = null;
+        
+        if (Array.isArray((item as any).users)) {
+          user = (item as any).users[0] || null;
+        } else {
+          user = (item as unknown as { users: { role: string; status: string } | null }).users;
+        }
+        
+        const isValid = user && user.role === 'agent' && user.status === 'active';
+        
+        if (!isValid && user) {
+          console.warn(`⚠️ Agent ${item.agent_id} invalid: role=${user.role}, status=${user.status}`);
+        } else if (!user) {
+          console.warn(`⚠️ Agent ${item.agent_id} has no user record`);
+        }
+        
+        return isValid;
+      })
+
+      if (validAgents.length === 0) {
+        console.error('❌ Rule has no valid active agents (all filtered out):', {
+          ruleId,
+          totalAgentsInRule: ruleAgentsCheck.length,
+          reason: 'Agents may be inactive, have wrong role, or missing user records'
+        })
+        return 0
+      }
+
+      console.log('✅ Rule has valid active agents:', {
+        totalAgentsInRule: ruleAgentsCheck.length,
+        validAgents: validAgents.length
+      })
+
       // Fetch leads
       const { data: leads, error: leadsError } = await supabase
         .from('leads')
@@ -455,105 +552,124 @@ export default function ImportLeads() {
         .in('id', leadIds)
 
       if (leadsError || !leads || leads.length === 0) {
-        console.error('Error fetching leads for assignment:', leadsError)
+        console.error('❌ Error fetching leads for assignment:', leadsError)
         return 0
       }
 
-      // Get rule details for reference
-      const { data: ruleData } = await supabase
-        .from('assignment_rules')
-        .select('rule_name, assignment_method')
-        .eq('id', ruleId)
-        .single()
+      console.log(`✅ Fetched ${leads.length} leads for assignment`)
 
       // Assign each lead to the rule
       let assignedCount = 0
-      const assignmentPromises = leads.map(async (lead) => {
+      let failedCount = 0
+      const assignmentPromises = leads.map(async (lead, index) => {
         try {
+          console.log(`🔄 Assigning lead ${index + 1}/${leads.length}: ${lead.id}`)
+          
           const assignedUserId = await AssignmentService.assignLeadToRule(
             lead as Database['public']['Tables']['leads']['Row'],
             organizationId,
             ruleId
           )
 
-          if (assignedUserId) {
-            // Get assigned user details for notifications
-            const { data: assignedUser } = await supabase
-              .from('users')
-              .select('id, name, email, role')
-              .eq('id', assignedUserId)
-              .single()
-
-            // Update the lead with assigned user
-            const { error: updateError } = await supabase
-              .from('leads')
-              .update({ assigned_to: assignedUserId })
-              .eq('id', lead.id)
-
-            if (updateError) {
-              console.error(`Error updating lead ${lead.id}:`, updateError)
-              return false
-            }
-
-            // Send notifications
-            if (assignedUser) {
-              const leadName = lead.full_name || 
-                `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 
-                'Unknown Lead'
-
-              // Send notifications (fire and forget)
-              sendLeadAssignmentNotifications({
-                leadId: lead.id,
-                leadName: leadName,
-                assignedToUserId: assignedUser.id,
-                assignedToUserName: assignedUser.name,
-                assignedToUserRole: assignedUser.role,
-                assignedByUserId: profile.id,
-                assignedByUserName: profile.name,
-                organizationId: organizationId
-              }).catch(err => {
-                console.error('Failed to send notification:', err)
-              })
-
-              // Create timeline event
-              try {
-                await createAutoTimelineEvent({
-                  leadId: lead.id,
-                  eventType: 'assignment',
-                  eventSubtype: 'lead_assigned',
-                  title: 'Lead Assigned via Rule',
-                  description: `Lead "${leadName}" was assigned to ${assignedUser.name} via assignment rule "${ruleData?.rule_name || 'Unknown Rule'}"`,
-                  metadata: {
-                    assigned_to: assignedUser.id,
-                    assigned_to_name: assignedUser.name,
-                    assigned_by: profile.id,
-                    assigned_by_name: profile.name,
-                    assignment_rule_id: ruleId,
-                    assignment_rule_name: ruleData?.rule_name || null,
-                    assignment_method: ruleData?.assignment_method || null,
-                    imported: true
-                  }
-                })
-              } catch (timelineError) {
-                console.error(`Error creating timeline event for lead ${lead.id}:`, timelineError)
-              }
-            }
-
-            return true
+          if (!assignedUserId) {
+            console.warn(`⚠️ No agent assigned for lead ${lead.id}`)
+            failedCount++
+            return false
           }
-          return false
+
+          // Get assigned user details for notifications
+          const { data: assignedUser, error: userError } = await supabase
+            .from('users')
+            .select('id, name, email, role')
+            .eq('id', assignedUserId)
+            .single()
+
+          if (userError || !assignedUser) {
+            console.error(`❌ Error fetching assigned user ${assignedUserId}:`, userError)
+            failedCount++
+            return false
+          }
+
+          // Update the lead with assigned user
+          const { error: updateError } = await supabase
+            .from('leads')
+            .update({ assigned_to: assignedUserId })
+            .eq('id', lead.id)
+
+          if (updateError) {
+            console.error(`❌ Error updating lead ${lead.id}:`, updateError)
+            failedCount++
+            return false
+          }
+
+          console.log(`✅ Lead ${lead.id} assigned to ${assignedUser.name}`)
+
+          // Send notifications
+          const leadName = lead.full_name || 
+            `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 
+            'Unknown Lead'
+
+          // Send notifications (fire and forget)
+          sendLeadAssignmentNotifications({
+            leadId: lead.id,
+            leadName: leadName,
+            assignedToUserId: assignedUser.id,
+            assignedToUserName: assignedUser.name,
+            assignedToUserRole: assignedUser.role,
+            assignedByUserId: profile.id,
+            assignedByUserName: profile.name,
+            organizationId: organizationId
+          }).catch(err => {
+            console.error('⚠️ Failed to send notification:', err)
+          })
+
+          // Create timeline event
+          try {
+            await createAutoTimelineEvent({
+              leadId: lead.id,
+              eventType: 'assignment',
+              eventSubtype: 'lead_assigned',
+              title: 'Lead Assigned via Rule',
+              description: `Lead "${leadName}" was assigned to ${assignedUser.name} via assignment rule "${ruleData.rule_name}"`,
+              metadata: {
+                assigned_to: assignedUser.id,
+                assigned_to_name: assignedUser.name,
+                assigned_by: profile.id,
+                assigned_by_name: profile.name,
+                assignment_rule_id: ruleId,
+                assignment_rule_name: ruleData.rule_name,
+                assignment_method: ruleData.assignment_method || null,
+                imported: true
+              }
+            })
+          } catch (timelineError) {
+            console.error(`⚠️ Error creating timeline event for lead ${lead.id}:`, timelineError)
+            // Don't fail assignment if timeline event fails
+          }
+
+          assignedCount++
+          return true
         } catch (error) {
-          console.error(`Error assigning lead ${lead.id}:`, error)
+          console.error(`❌ Error assigning lead ${lead.id}:`, error)
+          failedCount++
           return false
         }
       })
 
       const results = await Promise.all(assignmentPromises)
-      assignedCount = results.filter(r => r === true).length
+      const successCount = results.filter(r => r === true).length
 
-      return assignedCount
+      console.log('📊 Assignment summary:', {
+        total: leads.length,
+        successful: successCount,
+        failed: failedCount,
+        ruleId,
+        ruleName: ruleData.rule_name
+      })
+
+      return successCount
     } catch (error) {
-      console.error('Error assigning leads to rule:', error)
+      console.error('❌ Error assigning leads to rule:', error)
       return 0
     }
   }
@@ -650,22 +766,88 @@ export default function ImportLeads() {
 
           const assignedCount = await assignLeadsToRule(leadIds, selectedRule)
           
+          if (assignedCount === 0) {
+            // No leads were assigned - show error message
+            await Swal.fire({
+              title: 'Assignment Failed',
+              html: `
+                <div class="text-center">
+                  <div class="mb-4">
+                    <i class="fas fa-exclamation-triangle text-warning text-6xl"></i>
+                  </div>
+                  <p class="text-lg text-neutral-700 mb-2">
+                    No leads could be assigned
+                  </p>
+                  <div class="bg-warning-light border border-warning/20 rounded-md p-3 mb-4 text-left">
+                    <p class="text-sm text-neutral-700 mb-1">
+                      <strong>Possible reasons:</strong>
+                    </p>
+                    <ul class="text-sm text-neutral-600 list-disc list-inside space-y-1">
+                      <li>The rule has no active agents</li>
+                      <li>All agents in the rule are inactive</li>
+                      <li>The rule is inactive</li>
+                    </ul>
+                  </div>
+                  <p class="text-sm text-neutral-500">
+                    Please check the rule configuration and try again. Leads were imported but not assigned.
+                  </p>
+                </div>
+              `,
+              icon: 'warning',
+              confirmButtonText: 'View Leads',
+              confirmButtonColor: '#2d65bc',
+              showCancelButton: true,
+              cancelButtonText: 'Import More',
+              cancelButtonColor: '#6b7280',
+              customClass: {
+                popup: 'rounded-lg',
+                confirmButton: 'px-6 py-2 rounded-md font-medium',
+                cancelButton: 'px-6 py-2 rounded-md font-medium'
+              },
+              buttonsStyling: false
+            }).then((finalResult) => {
+              if (finalResult.isConfirmed) {
+                navigate('/leads')
+              } else if (finalResult.dismiss === Swal.DismissReason.cancel) {
+                setSelectedFile(null)
+                setPreviewData(null)
+                setMessage(null)
+                setImportedLeadIds([])
+                setSelectedRuleId('')
+                const fileInput = document.getElementById('file-input') as HTMLInputElement
+                if (fileInput) fileInput.value = ''
+              }
+            })
+            return
+          }
+          
+          // Some or all leads were assigned successfully
+          const allAssigned = assignedCount === importedCount
+          
           await Swal.fire({
-            title: 'Assignment Complete!',
+            title: allAssigned ? 'Assignment Complete!' : 'Assignment Partially Complete',
             html: `
               <div class="text-center">
                 <div class="mb-4">
                   <i class="fas fa-check-circle text-success text-6xl"></i>
                 </div>
                 <p class="text-lg text-neutral-700 mb-2">
-                  Assigned <strong class="text-primary">${assignedCount || 0}</strong> of ${importedCount} leads to the rule
+                  Assigned <strong class="text-primary">${assignedCount}</strong> of ${importedCount} leads to the rule
                 </p>
-                <p class="text-sm text-neutral-500">
-                  Leads have been distributed to agents based on the rule's algorithm.
-                </p>
+                ${!allAssigned ? (
+                  `<div class="bg-warning-light border border-warning/20 rounded-md p-3 mb-4">
+                    <p class="text-sm text-neutral-700">
+                      ${importedCount - assignedCount} lead(s) could not be assigned. Check the console for details.
+                    </p>
+                  </div>`
+                ) : (
+                  `<p class="text-sm text-neutral-500">
+                    Leads have been distributed to agents based on the rule's algorithm.
+                  </p>`
+                )}
               </div>
             `,
-            icon: 'success',
+            icon: allAssigned ? 'success' : 'warning',
             confirmButtonText: 'View Leads',
             confirmButtonColor: '#2d65bc',
             showCancelButton: true,

@@ -23,47 +23,101 @@ export class AssignmentService {
   ): Promise<string | null> {
 
     try {
+      console.log('🔄 assignLeadToRule called:', {
+        leadId: lead.id,
+        organizationId,
+        ruleId: ruleId || 'none'
+      });
+
       // Get assignment method from rule if ruleId is provided
       let assignmentMethod: AssignmentMethod = 'round_robin';
+      let ruleName: string | null = null;
 
       if (ruleId) {
         const { data: ruleData, error: ruleError } = await supabase
           .from('assignment_rules')
-          .select('assignment_method')
+          .select('assignment_method, rule_name, is_active')
           .eq('id', ruleId)
           .single();
 
         if (ruleError) {
-          console.error('Error getting rule assignment method:', ruleError);
-        } else if (ruleData?.assignment_method) {
+          console.error('❌ Error getting rule assignment method:', ruleError);
+          return null;
+        }
+
+        if (!ruleData) {
+          console.error('❌ Rule not found:', ruleId);
+          return null;
+        }
+
+        if (ruleData.is_active === false) {
+          console.error('❌ Rule is inactive:', ruleId);
+          return null;
+        }
+
+        ruleName = ruleData.rule_name;
+        if (ruleData.assignment_method) {
           assignmentMethod = ruleData.assignment_method as AssignmentMethod;
         }
+
+        console.log('✅ Rule found:', {
+          ruleId,
+          ruleName,
+          assignmentMethod,
+          isActive: ruleData.is_active
+        });
       }
 
       // Get available agents
+      console.log('👥 Fetching agents...');
       const agents = ruleId
         ? await this.getRuleAgents(ruleId)
         : await this.getOrganizationAgents(organizationId);
 
       if (!agents || agents.length === 0) {
-        console.log('No agents available for assignment');
+        console.error('❌ No agents available for assignment', {
+          ruleId: ruleId || 'none',
+          organizationId,
+          reason: ruleId ? 'No active agents in rule' : 'No active agents in organization'
+        });
         return null;
       }
 
+      console.log(`✅ Found ${agents.length} agents for assignment`);
+
       // Route to appropriate assignment algorithm
+      let assignedAgentId: string | null = null;
       switch (assignmentMethod) {
         case 'round_robin':
-          return await this.assignRoundRobin(agents, ruleId);
+          assignedAgentId = await this.assignRoundRobin(agents, ruleId);
+          break;
         case 'load_based':
-          return await this.assignLoadBased(agents, ruleId);
+          assignedAgentId = await this.assignLoadBased(agents, ruleId);
+          break;
         case 'performance_based':
-          return await this.assignPerformanceBased(agents, ruleId);
+          assignedAgentId = await this.assignPerformanceBased(agents, ruleId);
+          break;
         default:
-          console.warn(`Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
-          return await this.assignRoundRobin(agents, ruleId);
+          console.warn(`⚠️ Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
+          assignedAgentId = await this.assignRoundRobin(agents, ruleId);
       }
+
+      if (assignedAgentId) {
+        const assignedAgent = agents.find(a => a.agent_id === assignedAgentId);
+        console.log('✅ Lead assigned:', {
+          leadId: lead.id,
+          agentId: assignedAgentId,
+          agentName: assignedAgent?.name || 'Unknown',
+          method: assignmentMethod,
+          ruleName: ruleName || 'none'
+        });
+      } else {
+        console.error('❌ Assignment algorithm returned null');
+      }
+
+      return assignedAgentId;
     } catch (error) {
-      console.error('Error in assignLeadToRule:', error);
+      console.error('❌ Error in assignLeadToRule:', error);
       return null;
     }
   }
@@ -115,8 +169,22 @@ export class AssignmentService {
       }
 
       // Update assignment_order for the selected agent to mark it as last assigned
-      // We use a timestamp-based approach to avoid race conditions
-      const newOrder = Date.now();
+      // Use a sequential counter approach: get max order and increment by 1
+      // This keeps values within PostgreSQL integer range (max: 2,147,483,647)
+      const { data: maxOrderData, error: maxOrderError } = await supabase
+        .from('assignment_rule_agents')
+        .select('assignment_order')
+        .eq('rule_id', ruleId)
+        .order('assignment_order', { ascending: false })
+        .limit(1);
+
+      let newOrder = 1; // Default to 1 if no previous assignments
+      
+      if (!maxOrderError && maxOrderData && maxOrderData.length > 0 && maxOrderData[0].assignment_order) {
+        const maxOrder = maxOrderData[0].assignment_order;
+        // Increment by 1, but reset to 1 if we're getting close to integer max
+        newOrder = maxOrder >= 2147483640 ? 1 : maxOrder + 1;
+      }
 
       const { error: updateError } = await supabase
         .from('assignment_rule_agents')
@@ -125,7 +193,7 @@ export class AssignmentService {
         .eq('agent_id', selectedAgent.agent_id);
 
       if (updateError) {
-        console.error('Error updating assignment order:', updateError);
+        console.error('❌ Error updating assignment order:', updateError);
         return null;
       }
 
@@ -211,30 +279,89 @@ export class AssignmentService {
   // Get agents for a specific rule
   private static async getRuleAgents(ruleId: string): Promise<AgentWithLoad[]> {
     try {
+      console.log('🔍 getRuleAgents called for ruleId:', ruleId);
+      
       const { data, error } = await supabase
         .from('assignment_rule_agents')
         .select(`
           agent_id,
           assignment_order,
+          is_active,
           users!assignment_rule_agents_agent_id_fkey(id, name, role, status)
         `)
         .eq('rule_id', ruleId)
-        .eq('is_active', true)
-        .eq('users.role', 'agent')
-        .eq('users.status', 'active');
+        .eq('is_active', true);
 
       if (error) {
-        console.error('Error getting rule agents:', error);
+        console.error('❌ Error getting rule agents:', error);
         return [];
       }
 
-      return data?.map(item => ({
-        agent_id: item.agent_id,
-        name: (item as unknown as { users: { name: string } }).users.name,
-        assignment_order: item.assignment_order
-      })) || [];
+      if (!data || data.length === 0) {
+        console.warn('⚠️ No assignment_rule_agents found for rule:', ruleId);
+        return [];
+      }
+
+      console.log(`📋 Found ${data.length} assignment_rule_agents entries for rule ${ruleId}`);
+      
+      // Debug: Log the actual structure of the first item
+      if (data.length > 0) {
+        console.log('🔍 Sample data structure:', JSON.stringify(data[0], null, 2));
+      }
+
+      // Filter in JavaScript: only include agents with role='agent' and status='active'
+      const validAgents = data
+        .filter(item => {
+          // Handle both array and single object cases for the users join
+          let user: { role: string; status: string } | null = null;
+          
+          // Check if users is an array (one-to-many relationship)
+          if (Array.isArray((item as any).users)) {
+            user = (item as any).users[0] || null;
+          } else {
+            // Single object (one-to-one relationship)
+            user = (item as unknown as { users: { role: string; status: string } | null }).users;
+          }
+          
+          if (!user) {
+            console.warn(`⚠️ Agent ${item.agent_id} has no user record`);
+            return false;
+          }
+
+          const isValid = user.role === 'agent' && user.status === 'active';
+          
+          if (!isValid) {
+            console.warn(`⚠️ Agent ${item.agent_id} filtered out: role=${user.role}, status=${user.status}`);
+          }
+          
+          return isValid;
+        })
+        .map(item => {
+          // Handle both array and single object cases for the users join
+          let user: { name: string } | null = null;
+          
+          if (Array.isArray((item as any).users)) {
+            user = (item as any).users[0] || null;
+          } else {
+            user = (item as unknown as { users: { name: string } | null }).users;
+          }
+          
+          return {
+            agent_id: item.agent_id,
+            name: user?.name || 'Unknown Agent',
+            assignment_order: item.assignment_order || null
+          };
+        });
+
+      console.log(`✅ Filtered to ${validAgents.length} valid active agents for rule ${ruleId}`);
+      
+      if (validAgents.length === 0) {
+        console.warn('⚠️ No valid active agents found after filtering for rule:', ruleId);
+      }
+
+      return validAgents;
     } catch (error) {
-      console.error('Error in getRuleAgents:', error);
+      console.error('❌ Error in getRuleAgents:', error);
       return [];
     }
   }
