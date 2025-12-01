@@ -6,7 +6,10 @@ import { HrManagementService } from '../../../services/hrManagementService'
 import { supabase } from '../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
-import type { CrmUserProfile } from '../../../types/user'
+
+const PHONE_LENGTH = 10
+const AADHAAR_LENGTH = 12
+const PAN_MAX_LENGTH = 15
 
 type ManagerOption = {
   id: string
@@ -55,8 +58,24 @@ export default function CreateOnboarding() {
       try {
         const organizationId = profile.organization_id || profile.id
 
-        // Load HR managers
-        const hrList = await HrManagementService.getHrUsers()
+        // Load HR managers depending on role
+        let hrList: HrUser[] = []
+        if (profile.role === 'organization') {
+          hrList = await HrManagementService.getHrUsers()
+        } else if (profile.role === 'hr') {
+          hrList = [
+            {
+              id: profile.id,
+              name: profile.name ?? 'HR Executive',
+              email: profile.email ?? '',
+              role: 'hr',
+              status: 'active',
+              organization_id: organizationId,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString()
+            }
+          ]
+        }
         setHrManagers(hrList)
 
         // Load managers
@@ -87,8 +106,8 @@ export default function CreateOnboarding() {
         setDepartments(uniqueDepartments.sort())
 
         // Set default HR manager if user is HR
-        if (profile.role === 'hr' && hrList.length > 0 && hrList.find(h => h.id === profile.id)) {
-          setFormData(prev => ({ ...prev, hr_manager_id: profile.id }))
+        if (profile.role === 'hr' && hrList.length > 0) {
+          setFormData(prev => ({ ...prev, hr_manager_id: hrList[0].id }))
         }
       } catch (error) {
         console.error('Error loading form data:', error)
@@ -114,6 +133,18 @@ export default function CreateOnboarding() {
       // Validate required fields
       if (!formData.name || !formData.email || !formData.department || !formData.designation || !formData.hr_manager_id || !formData.date_of_joining) {
         throw new Error('Please fill all required fields')
+      }
+
+      if (formData.phone && formData.phone.length !== PHONE_LENGTH) {
+        throw new Error('Phone number must be exactly 10 digits')
+      }
+
+      if (formData.aadhaar && formData.aadhaar.length !== AADHAAR_LENGTH) {
+        throw new Error('Aadhaar number must be exactly 12 digits')
+      }
+
+      if (formData.pan && formData.pan.length > PAN_MAX_LENGTH) {
+        throw new Error('PAN must be at most 15 characters')
       }
 
       const service = new OnboardingManagementService(profile)
@@ -222,12 +253,22 @@ export default function CreateOnboarding() {
 
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">Phone</label>
-            <input
+            <div className="flex rounded-lg border border-neutral-300 focus-within:ring-2 focus-within:ring-primary">
+              <span className="inline-flex items-center px-3 text-sm text-neutral-600 border-r border-neutral-300">+91</span>
+              <input
               type="tel"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-            />
+                inputMode="numeric"
+                maxLength={PHONE_LENGTH}
+                value={formData.phone}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, PHONE_LENGTH)
+                  setFormData({ ...formData, phone: digits })
+                }}
+                className="w-full px-4 py-2 rounded-r-lg focus:outline-none"
+                placeholder="9876543210"
+              />
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">Indian mobile format, 10 digits only</p>
           </div>
 
           <div>
@@ -400,9 +441,15 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">Aadhaar Number</label>
             <input
               type="text"
+              inputMode="numeric"
+              maxLength={AADHAAR_LENGTH}
               value={formData.aadhaar}
-              onChange={(e) => setFormData({ ...formData, aadhaar: e.target.value })}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, AADHAAR_LENGTH)
+                setFormData({ ...formData, aadhaar: digits })
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="12 digit Aadhaar"
             />
           </div>
 
@@ -410,9 +457,14 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">PAN Number</label>
             <input
               type="text"
+              maxLength={PAN_MAX_LENGTH}
               value={formData.pan}
-              onChange={(e) => setFormData({ ...formData, pan: e.target.value })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              onChange={(e) => {
+                const value = e.target.value.replace(/\s/g, '').slice(0, PAN_MAX_LENGTH)
+                setFormData({ ...formData, pan: value })
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary tracking-widest"
+              placeholder="PAN / Tax ID (max 15 chars)"
             />
           </div>
 

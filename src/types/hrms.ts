@@ -296,7 +296,7 @@ export interface EmployeeOnboarding {
   started_at: string
   completed_at: string | null
   assigned_hr_id: string
-  progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }>
+  progress: Record<string, { completed: boolean; completed_at?: string | null; completed_by?: string | null }>
   created_at: string
   updated_at: string
   // Joined data
@@ -325,13 +325,13 @@ export interface EmployeeOffboarding {
   started_at: string
   completed_at: string | null
   assigned_hr_id: string
-  progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }>
+  progress: Record<string, { completed: boolean; completed_at?: string | null; completed_by?: string | null }>
   created_at: string
   updated_at: string
   // Joined data
   checklist_template?: OffboardingChecklist
   user?: { id: string; name: string; email: string }
-  assigned_hr?: { id: string; name: string; email: string }
+  assigned_hr?: { id: string; name: string; email: string } | null
 }
 
 export type OnboardingStatus = 'pending' | 'in_progress' | 'completed' | 'rejected'
@@ -377,6 +377,22 @@ export interface OnboardingListItem extends EmployeeOnboarding {
   department?: string
   designation?: string
   date_of_joining?: string
+}
+
+export interface OffboardingListItem extends EmployeeOffboarding {
+  user?: {
+    id: string
+    name: string
+    email: string
+    department?: string | null
+    designation?: string | null
+    organization_id?: string | null
+  }
+  assigned_hr?: {
+    id: string
+    name: string
+    email: string
+  } | null
 }
 
 // Payroll Integration

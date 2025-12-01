@@ -64,7 +64,12 @@ import Onboarding from './pages/hrms/Onboarding'
 import OnboardingDashboard from './pages/hrms/onboarding/OnboardingDashboard'
 import CreateOnboarding from './pages/hrms/onboarding/CreateOnboarding'
 import OnboardingDetail from './pages/hrms/onboarding/OnboardingDetail'
+import OnboardingChecklists from './pages/hrms/onboarding/OnboardingChecklists'
 import Offboarding from './pages/hrms/Offboarding'
+import CreateOffboarding from './pages/hrms/offboarding/CreateOffboarding'
+import OffboardingChecklists from './pages/hrms/offboarding/OffboardingChecklists'
+import OffboardingDetail from './pages/hrms/offboarding/OffboardingDetail'
+import MyOffboardingStatus from './pages/hrms/offboarding/MyOffboardingStatus'
 import PayrollIntegration from './pages/hrms/PayrollIntegration'
 import BiometricIntegration from './pages/hrms/BiometricIntegration'
 import MyPerformance from './pages/hrms/performance/MyPerformance'
@@ -495,6 +500,13 @@ export default function App() {
                         </RoleGuard>
                       </FeatureGuard>
                     } />
+                    <Route path="/hrms/onboarding/checklists" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <OnboardingChecklists />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
                     <Route path="/hrms/onboarding/:id" element={
                       <FeatureGuard feature="hrms">
                         <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent']}>
@@ -504,8 +516,36 @@ export default function App() {
                     } />
                     <Route path="/hrms/offboarding" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['organization', 'hr']}>
+                        <RoleGuard allowedRoles={['organization', 'hr', 'manager']}>
                           <Offboarding />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/offboarding/create" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['organization', 'hr']}>
+                          <CreateOffboarding />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/offboarding/checklists" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['administrator', 'organization']}>
+                          <OffboardingChecklists />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/offboarding/:id" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['organization', 'hr', 'manager', 'agent']}>
+                          <OffboardingDetail />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/offboarding/my" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['agent']}>
+                          <MyOffboardingStatus />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
