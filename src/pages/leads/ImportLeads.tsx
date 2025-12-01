@@ -360,6 +360,40 @@ export default function ImportLeads() {
   const [loadingRules, setLoadingRules] = useState(false)
   const [importedLeadIds, setImportedLeadIds] = useState<string[]>([])
 
+  const logLeadCreationEvents = async (leads: Array<Database['public']['Tables']['leads']['Row']>) => {
+    if (!profile || leads.length === 0) {
+      return
+    }
+
+    await Promise.allSettled(
+      leads.map(async lead => {
+        try {
+          const leadName =
+            lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead'
+          await createAutoTimelineEvent({
+            leadId: lead.id,
+            eventType: 'assignment',
+            eventSubtype: 'lead_assigned',
+            title: 'Lead Created',
+            description: `New lead "${leadName}" was imported${
+              lead.company ? ` from ${lead.company}` : ''
+            }${lead.lead_source ? ` via ${lead.lead_source}` : ''}`,
+            metadata: {
+              created_by: profile.name,
+              lead_source: lead.lead_source || 'Import',
+              company: lead.company || null,
+              email: lead.email || null,
+              phone: lead.phone || null,
+              imported: true
+            }
+          })
+        } catch (timelineError) {
+          console.error(`Error creating timeline event for imported lead ${lead.id}:`, timelineError)
+        }
+      })
+    )
+  }
+
   // Load assignment rules
   useEffect(() => {
     const loadRules = async () => {
@@ -450,13 +484,13 @@ export default function ImportLeads() {
         ruleId,
         leadCount: leadIds.length
       })
-      return 0
+      return { assignedCount: 0, assignedLeadIds: new Set<string>() }
     }
 
     const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id
     if (!organizationId) {
       console.error('❌ assignLeadsToRule: No organization ID found')
-      return 0
+      return { assignedCount: 0, assignedLeadIds: new Set<string>() }
     }
 
     console.log('🚀 Starting bulk assignment:', {
@@ -475,12 +509,12 @@ export default function ImportLeads() {
 
       if (ruleError || !ruleData) {
         console.error('❌ Rule not found or error:', ruleError)
-        return 0
+        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
       }
 
       if (ruleData.is_active === false) {
         console.error('❌ Rule is inactive:', ruleId)
-        return 0
+        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
       }
 
       console.log('✅ Rule validated:', {
@@ -503,12 +537,12 @@ export default function ImportLeads() {
 
       if (agentsCheckError) {
         console.error('❌ Error checking rule agents:', agentsCheckError)
-        return 0
+        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
       }
 
       if (!ruleAgentsCheck || ruleAgentsCheck.length === 0) {
         console.error('❌ Rule has no assignment_rule_agents entries:', ruleId)
-        return 0
+        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
       }
 
       // Filter to only count valid agents (role='agent' and allowed statuses)
@@ -545,7 +579,7 @@ export default function ImportLeads() {
           totalAgentsInRule: ruleAgentsCheck.length,
           reason: 'Agents may be inactive, have wrong role, or missing user records'
         })
-        return 0
+        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
       }
 
       console.log('✅ Rule has valid active agents:', {
@@ -561,10 +595,13 @@ export default function ImportLeads() {
 
       if (leadsError || !leads || leads.length === 0) {
         console.error('❌ Error fetching leads for assignment:', leadsError)
-        return 0
+        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
       }
 
       console.log(`✅ Fetched ${leads.length} leads for assignment`)
+
+      // Track assigned leads to avoid duplicate timeline events
+      const assignedLeadIds = new Set<string>()
 
       // Assign each lead sequentially to preserve round-robin order
       let assignedCount = 0
@@ -613,6 +650,7 @@ export default function ImportLeads() {
           }
 
           console.log(`✅ Lead ${lead.id} assigned to ${assignedUser.name}`)
+          assignedLeadIds.add(lead.id)
 
           // Send notifications
           const leadName = lead.full_name || 
@@ -637,8 +675,10 @@ export default function ImportLeads() {
               leadId: lead.id,
               eventType: 'assignment',
               eventSubtype: 'lead_assigned',
-              title: 'Lead Assigned via Rule',
-              description: `Lead "${leadName}" was assigned to ${assignedUser.name} via assignment rule "${ruleData.rule_name}"`,
+              title: 'Lead Created & Assigned',
+              description: `Lead "${leadName}" was imported${
+                lead.company ? ` from ${lead.company}` : ''
+              }${lead.lead_source ? ` via ${lead.lead_source}` : ''} and assigned to ${assignedUser.name} via assignment rule "${ruleData.rule_name}"`,
               metadata: {
                 assigned_to: assignedUser.id,
                 assigned_to_name: assignedUser.name,
@@ -647,7 +687,11 @@ export default function ImportLeads() {
                 assignment_rule_id: ruleId,
                 assignment_rule_name: ruleData.rule_name,
                 assignment_method: ruleData.assignment_method || null,
-                imported: true
+                imported: true,
+                lead_source: lead.lead_source || 'Import',
+                company: lead.company || null,
+                email: lead.email || null,
+                phone: lead.phone || null
               }
             })
           } catch (timelineError) {
@@ -669,14 +713,18 @@ export default function ImportLeads() {
         ruleName: ruleData.rule_name
       })
 
-      return assignedCount
+      return { assignedCount, assignedLeadIds }
     } catch (error) {
       console.error('❌ Error assigning leads to rule:', error)
-      return 0
+      return { assignedCount: 0, assignedLeadIds: new Set<string>() }
     }
   }
 
-  const showSuccessPopup = async (importedCount: number, leadIds: string[]) => {
+  const showSuccessPopup = async (
+    importedCount: number,
+    leadIds: string[],
+    insertedLeads: Array<Database['public']['Tables']['leads']['Row']>
+  ) => {
     setImportedLeadIds(leadIds)
     
     // Always show rule selection after import if rules are available
@@ -766,7 +814,9 @@ export default function ImportLeads() {
             }
           })
 
-          const assignedCount = await assignLeadsToRule(leadIds, selectedRule)
+          const { assignedCount, assignedLeadIds } = await assignLeadsToRule(leadIds, selectedRule)
+          const unassignedLeads = insertedLeads.filter(lead => !assignedLeadIds.has(lead.id))
+          await logLeadCreationEvents(unassignedLeads)
           
           if (assignedCount === 0) {
             // No leads were assigned - show error message
@@ -875,14 +925,17 @@ export default function ImportLeads() {
             }
           })
         } else {
+          await logLeadCreationEvents(insertedLeads)
           // No rule selected, show normal success popup
           showSuccessPopupFinal(importedCount)
         }
       } else {
+        await logLeadCreationEvents(insertedLeads)
         // User skipped assignment
         showSuccessPopupFinal(importedCount)
       }
     } else {
+      await logLeadCreationEvents(insertedLeads)
       // No rules available, show normal success popup
       showSuccessPopupFinal(importedCount)
     }
@@ -1244,7 +1297,6 @@ export default function ImportLeads() {
         
         const leadIds = insertData?.map(lead => lead.id) || []
         
-        void (async () => {
           try {
             if (profile && leadsToImport.length > 0) {
               const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id
@@ -1256,42 +1308,13 @@ export default function ImportLeads() {
                 })
               }
             }
-
-            if (profile && insertData && insertData.length > 0) {
-              const timelinePromises = insertData.map(async (lead) => {
-                try {
-                  const leadName =
-                    lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead'
-                  await createAutoTimelineEvent({
-                    leadId: lead.id,
-                    eventType: 'assignment',
-                    eventSubtype: 'lead_assigned',
-                    title: 'Lead Created',
-                    description: `New lead "${leadName}" was imported${
-                      lead.company ? ` from ${lead.company}` : ''
-                    }${lead.lead_source ? ` via ${lead.lead_source}` : ''}${selectedRuleId ? ' and assigned via rule' : ''}`,
-                    metadata: {
-                      created_by: profile.name,
-                      lead_source: lead.lead_source || 'Import',
-                      company: lead.company || null,
-                      email: lead.email || null,
-                      phone: lead.phone || null,
-                      imported: true
-                    }
-                  })
-                } catch (timelineError) {
-                  console.error(`Error creating timeline event for imported lead ${lead.id}:`, timelineError)
-                }
-              })
-              await Promise.allSettled(timelinePromises)
-            }
           } catch (sideEffectError) {
             console.error('Import side effect error:', sideEffectError)
           }
-        })()
         
         // Show success popup with duplicate info
         if (duplicateCount > 0) {
+          await logLeadCreationEvents(insertData ?? [])
           await Swal.fire({
             title: 'Import Complete!',
             html: `
@@ -1322,7 +1345,7 @@ export default function ImportLeads() {
             }
           })
         } else {
-          await showSuccessPopup(leadsToImport.length, leadIds)
+          await showSuccessPopup(leadsToImport.length, leadIds, insertData ?? [])
         }
       }
     } catch (e) {
