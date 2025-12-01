@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { Database } from '../../../supabase/types/database.types'
-import type { OrganizationPermission, CRMFeature } from '../../types/user'
+import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
 import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
@@ -80,7 +79,7 @@ export default function AddOrganization() {
   const [managers, setManagers] = useState<ManagerPlan[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [responseMsg, setResponseMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null)
-  const [actorRole, setActorRole] = useState<Database['public']['Enums']['crm_role'] | null>(null)
+  const [actorRole, setActorRole] = useState<CrmRole | null>(null)
   const [createdSummary, setCreatedSummary] = useState<{ organizationId: string; managers: Array<{ email: string; usersCreated: number }> } | null>(null)
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)

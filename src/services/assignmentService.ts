@@ -1,10 +1,10 @@
 import { supabase } from '../../supabase/lib/supabase';
-import type { Database } from '../../supabase/types/database.types';
 
 // Assignment algorithm type
 type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based';
 
-type Lead = Database['public']['Tables']['leads']['Row'];
+// Minimal lead shape used by this service (we only need the ID)
+type Lead = { id: string };
 
 interface AgentWithLoad {
   agent_id: string;
