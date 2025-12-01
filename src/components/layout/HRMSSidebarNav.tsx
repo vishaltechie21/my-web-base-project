@@ -1,7 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
-import { useFeatures } from './FeatureProvider'
 
 type DisabledAttemptHandler = () => void
 
@@ -112,8 +111,10 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
   const isAdministrator = profile?.role === 'administrator'
   const isOrganization = profile?.role === 'organization'
   const isHr = profile?.role === 'hr'
+  const isManager = profile?.role === 'manager'
+  const isAgent = profile?.role === 'agent'
   const canAccessOnboarding = isOrganization || isHr
-  const canAccessOffboarding = isOrganization || isHr
+  const canAccessOffboarding = isOrganization || isHr || isManager
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
@@ -209,16 +210,50 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
             onClick={onNavigate} 
             collapsed={collapsed}
           />
+          {isOrganization && (
+            <div className="mt-2 pl-6">
+              <NavItem
+                to="/hrms/onboarding/checklists"
+                icon={<i className="fas fa-list-check" aria-hidden></i>}
+                label="Onboarding Checklists"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+            </div>
+          )}
         </div>
       )}
 
-      {/* Offboarding - Organization + HR */}
+      {/* Offboarding - Organization + HR + Manager */}
       {canAccessOffboarding && (
         <div>
           <NavItem 
             to="/hrms/offboarding" 
             icon={<i className="fas fa-user-minus" aria-hidden></i>} 
             label="Offboarding" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+          {isOrganization && (
+            <div className="mt-2 pl-6">
+              <NavItem
+                to="/hrms/offboarding/checklists"
+                icon={<i className="fas fa-list-check" aria-hidden></i>}
+                label="Offboarding Checklists"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {/* Agent Offboarding Status */}
+      {isAgent && (
+        <div>
+          <NavItem 
+            to="/hrms/offboarding/my" 
+            icon={<i className="fas fa-user-shield" aria-hidden></i>} 
+            label="My Offboarding" 
             onClick={onNavigate} 
             collapsed={collapsed}
           />

@@ -30,6 +30,7 @@ import hrRoutes from './src/routes/hr.js';
 import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
 import performanceRoutes from './src/routes/performance.js';
 import onboardingRoutes from './src/routes/onboarding.js';
+import offboardingRoutes from './src/routes/offboarding.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -120,6 +121,7 @@ app.use('/api/hr', hrRoutes);
 app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
 app.use('/api/performance', performanceRoutes);
 app.use('/api/onboarding', onboardingRoutes);
+app.use('/api/offboarding', offboardingRoutes);
 app.use('/', tataTeleRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);

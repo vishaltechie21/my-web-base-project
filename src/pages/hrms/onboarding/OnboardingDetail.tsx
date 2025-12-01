@@ -124,8 +124,10 @@ export default function OnboardingDetail() {
     setError(null)
     try {
       const service = new OnboardingManagementService(profile)
-      const updated = await service.completeChecklistItem(onboarding.id, itemId, completed)
-      setOnboarding(updated as OnboardingListItem)
+      await service.completeChecklistItem(onboarding.id, itemId, completed)
+      // Reload full onboarding with joined employee + template data
+      const refreshed = await service.getOnboardingById(id!)
+      setOnboarding(refreshed)
       setSuccessMessage('Checklist item updated')
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to update checklist item')

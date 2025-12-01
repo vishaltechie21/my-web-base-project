@@ -88,6 +88,35 @@ export class OnboardingService {
   }
 
   /**
+   * Set onboarding checklist as default
+   */
+  async setDefaultOnboardingChecklist(organizationId: string, checklistId: string): Promise<void> {
+    try {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+        throw new Error('You do not have permission to update onboarding checklists')
+      }
+
+      await supabase
+        .from('onboarding_checklists')
+        .update({ is_default: false })
+        .eq('organization_id', organizationId)
+        .eq('is_default', true)
+
+      const { error } = await supabase
+        .from('onboarding_checklists')
+        .update({ is_default: true })
+        .eq('id', checklistId)
+
+      if (error) {
+        throw new Error(error.message || 'Failed to update default checklist')
+      }
+    } catch (error) {
+      console.error('Error in setDefaultOnboardingChecklist:', error)
+      throw error
+    }
+  }
+
+  /**
    * Start onboarding for employee
    */
   async startOnboarding(
@@ -346,6 +375,35 @@ export class OnboardingService {
       return checklist as OffboardingChecklist
     } catch (error) {
       console.error('Error in createOffboardingChecklist:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Set offboarding checklist as default
+   */
+  async setDefaultOffboardingChecklist(organizationId: string, checklistId: string): Promise<void> {
+    try {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+        throw new Error('You do not have permission to update offboarding checklists')
+      }
+
+      await supabase
+        .from('offboarding_checklists')
+        .update({ is_default: false })
+        .eq('organization_id', organizationId)
+        .eq('is_default', true)
+
+      const { error } = await supabase
+        .from('offboarding_checklists')
+        .update({ is_default: true })
+        .eq('id', checklistId)
+
+      if (error) {
+        throw new Error(error.message || 'Failed to update default checklist')
+      }
+    } catch (error) {
+      console.error('Error in setDefaultOffboardingChecklist:', error)
       throw error
     }
   }
