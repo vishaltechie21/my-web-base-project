@@ -1,13 +1,16 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import LeadsPreviewTable from '../../components/LeadsPreviewTable'
-import { sendBulkImportNotification } from '../../utils/notifications'
+import { sendBulkImportNotification, sendLeadAssignmentNotifications } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
 import { createAutoTimelineEvent } from '../../utils/timelineUtils'
+import { RuleManagementService } from '../../services/ruleManagementService'
+import { AssignmentService } from '../../services/assignmentService'
+import type { AssignmentRule } from '../../types/assignment'
 
 // Duplicate lead types
 type DuplicateLeadInfo = {
@@ -350,6 +353,40 @@ export default function ImportLeads() {
   const [isImporting, setIsImporting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [duplicateErrors, setDuplicateErrors] = useState<Map<number, RowDuplicateInfo>>(new Map())
+  const [assignmentRules, setAssignmentRules] = useState<AssignmentRule[]>([])
+  const [selectedRuleId, setSelectedRuleId] = useState<string>('')
+  const [loadingRules, setLoadingRules] = useState(false)
+  const [importedLeadIds, setImportedLeadIds] = useState<string[]>([])
+
+  // Load assignment rules
+  useEffect(() => {
+    const loadRules = async () => {
+      if (!profile) return
+      
+      const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id
+      if (!organizationId) return
+
+      try {
+        setLoadingRules(true)
+        const rules = await RuleManagementService.getOrganizationRules(organizationId)
+        // Filter to only show active rules
+        const activeRules = rules.filter(rule => rule.is_active !== false)
+        setAssignmentRules(activeRules)
+        
+        // Set default rule if available
+        const defaultRule = activeRules.find(rule => rule.is_default)
+        if (defaultRule) {
+          setSelectedRuleId(defaultRule.id)
+        }
+      } catch (error) {
+        console.error('Error loading assignment rules:', error)
+      } finally {
+        setLoadingRules(false)
+      }
+    }
+
+    loadRules()
+  }, [profile])
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -404,7 +441,270 @@ export default function ImportLeads() {
   //   setSelectedCrm(event.target.value)
   // }
 
-  const showSuccessPopup = (importedCount: number) => {
+  const assignLeadsToRule = async (leadIds: string[], ruleId: string) => {
+    if (!profile || !ruleId || leadIds.length === 0) return 0
+
+    const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id
+    if (!organizationId) return 0
+
+    try {
+      // Fetch leads
+      const { data: leads, error: leadsError } = await supabase
+        .from('leads')
+        .select('*')
+        .in('id', leadIds)
+
+      if (leadsError || !leads || leads.length === 0) {
+        console.error('Error fetching leads for assignment:', leadsError)
+        return 0
+      }
+
+      // Get rule details for reference
+      const { data: ruleData } = await supabase
+        .from('assignment_rules')
+        .select('rule_name, assignment_method')
+        .eq('id', ruleId)
+        .single()
+
+      // Assign each lead to the rule
+      let assignedCount = 0
+      const assignmentPromises = leads.map(async (lead) => {
+        try {
+          const assignedUserId = await AssignmentService.assignLeadToRule(
+            lead as Database['public']['Tables']['leads']['Row'],
+            organizationId,
+            ruleId
+          )
+
+          if (assignedUserId) {
+            // Get assigned user details for notifications
+            const { data: assignedUser } = await supabase
+              .from('users')
+              .select('id, name, email, role')
+              .eq('id', assignedUserId)
+              .single()
+
+            // Update the lead with assigned user
+            const { error: updateError } = await supabase
+              .from('leads')
+              .update({ assigned_to: assignedUserId })
+              .eq('id', lead.id)
+
+            if (updateError) {
+              console.error(`Error updating lead ${lead.id}:`, updateError)
+              return false
+            }
+
+            // Send notifications
+            if (assignedUser) {
+              const leadName = lead.full_name || 
+                `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 
+                'Unknown Lead'
+
+              // Send notifications (fire and forget)
+              sendLeadAssignmentNotifications({
+                leadId: lead.id,
+                leadName: leadName,
+                assignedToUserId: assignedUser.id,
+                assignedToUserName: assignedUser.name,
+                assignedToUserRole: assignedUser.role,
+                assignedByUserId: profile.id,
+                assignedByUserName: profile.name,
+                organizationId: organizationId
+              }).catch(err => {
+                console.error('Failed to send notification:', err)
+              })
+
+              // Create timeline event
+              try {
+                await createAutoTimelineEvent({
+                  leadId: lead.id,
+                  eventType: 'assignment',
+                  eventSubtype: 'lead_assigned',
+                  title: 'Lead Assigned via Rule',
+                  description: `Lead "${leadName}" was assigned to ${assignedUser.name} via assignment rule "${ruleData?.rule_name || 'Unknown Rule'}"`,
+                  metadata: {
+                    assigned_to: assignedUser.id,
+                    assigned_to_name: assignedUser.name,
+                    assigned_by: profile.id,
+                    assigned_by_name: profile.name,
+                    assignment_rule_id: ruleId,
+                    assignment_rule_name: ruleData?.rule_name || null,
+                    assignment_method: ruleData?.assignment_method || null,
+                    imported: true
+                  }
+                })
+              } catch (timelineError) {
+                console.error(`Error creating timeline event for lead ${lead.id}:`, timelineError)
+              }
+            }
+
+            return true
+          }
+          return false
+        } catch (error) {
+          console.error(`Error assigning lead ${lead.id}:`, error)
+          return false
+        }
+      })
+
+      const results = await Promise.all(assignmentPromises)
+      assignedCount = results.filter(r => r === true).length
+
+      return assignedCount
+    } catch (error) {
+      console.error('Error assigning leads to rule:', error)
+      return 0
+    }
+  }
+
+  const showSuccessPopup = async (importedCount: number, leadIds: string[]) => {
+    setImportedLeadIds(leadIds)
+    
+    // Always show rule selection after import if rules are available
+    if (assignmentRules.length > 0 && leadIds.length > 0) {
+      const result = await Swal.fire({
+        title: 'Import Successful!',
+        html: `
+          <div class="text-center">
+            <div class="mb-4">
+              <i class="fas fa-check-circle text-success text-6xl"></i>
+            </div>
+            <p class="text-lg text-neutral-700 mb-4">
+              Successfully imported <strong class="text-primary">${importedCount}</strong> leads
+            </p>
+            <div class="bg-primary/5 border border-primary/20 rounded-lg p-4 mb-4 text-left">
+              <div class="flex items-center gap-2 mb-2">
+                <i class="fas fa-sitemap text-primary"></i>
+                <p class="text-sm font-medium text-primary">Assign to Rule (Optional)</p>
+              </div>
+              <p class="text-sm text-neutral-600 mb-3">
+                Select an assignment rule to automatically assign imported leads to agents
+              </p>
+              <select id="rule-select" class="w-full px-4 py-2.5 border-2 border-primary rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white font-medium">
+                <option value="">-- No Assignment (Assign Later) --</option>
+                ${assignmentRules.map(rule => `
+                  <option value="${rule.id}">
+                    ${rule.rule_name}${rule.is_default ? ' (Default)' : ''}
+                  </option>
+                `).join('')}
+              </select>
+              ${selectedRuleId && assignmentRules.find(r => r.id === selectedRuleId) ? (
+                `<p class="text-xs text-neutral-500 mt-2">
+                  <i class="fas fa-info-circle mr-1"></i>
+                  Leads will be assigned to agents based on the selected rule's algorithm
+                </p>`
+              ) : ''}
+            </div>
+            <p class="text-sm text-neutral-500">
+              You can assign leads later from the Leads page if you skip this step.
+            </p>
+          </div>
+        `,
+        icon: 'success',
+        confirmButtonText: 'Continue',
+        confirmButtonColor: '#2d65bc',
+        showCancelButton: true,
+        cancelButtonText: 'Skip Assignment',
+        cancelButtonColor: '#6b7280',
+        customClass: {
+          popup: 'rounded-lg',
+          confirmButton: 'px-6 py-2 rounded-md font-medium',
+          cancelButton: 'px-6 py-2 rounded-md font-medium'
+        },
+        buttonsStyling: false,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => {
+          const select = document.getElementById('rule-select') as HTMLSelectElement
+          if (select) {
+            // Set default rule if available
+            const defaultRule = assignmentRules.find(r => r.is_default)
+            if (defaultRule) {
+              select.value = defaultRule.id
+            }
+            
+            select.addEventListener('change', (e) => {
+              const target = e.target as HTMLSelectElement
+              setSelectedRuleId(target.value)
+            })
+          }
+        }
+      })
+
+      // If user clicked Continue, check if rule was selected
+      if (result.isConfirmed) {
+        const select = document.getElementById('rule-select') as HTMLSelectElement
+        const selectedRule = select?.value
+
+        if (selectedRule) {
+          Swal.fire({
+            title: 'Assigning Leads...',
+            html: 'Please wait while we assign leads to the selected rule.',
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            didOpen: () => {
+              Swal.showLoading()
+            }
+          })
+
+          const assignedCount = await assignLeadsToRule(leadIds, selectedRule)
+          
+          await Swal.fire({
+            title: 'Assignment Complete!',
+            html: `
+              <div class="text-center">
+                <div class="mb-4">
+                  <i class="fas fa-check-circle text-success text-6xl"></i>
+                </div>
+                <p class="text-lg text-neutral-700 mb-2">
+                  Assigned <strong class="text-primary">${assignedCount || 0}</strong> of ${importedCount} leads to the rule
+                </p>
+                <p class="text-sm text-neutral-500">
+                  Leads have been distributed to agents based on the rule's algorithm.
+                </p>
+              </div>
+            `,
+            icon: 'success',
+            confirmButtonText: 'View Leads',
+            confirmButtonColor: '#2d65bc',
+            showCancelButton: true,
+            cancelButtonText: 'Import More',
+            cancelButtonColor: '#6b7280',
+            customClass: {
+              popup: 'rounded-lg',
+              confirmButton: 'px-6 py-2 rounded-md font-medium',
+              cancelButton: 'px-6 py-2 rounded-md font-medium'
+            },
+            buttonsStyling: false
+          }).then((finalResult) => {
+            if (finalResult.isConfirmed) {
+              navigate('/leads')
+            } else if (finalResult.dismiss === Swal.DismissReason.cancel) {
+              setSelectedFile(null)
+              setPreviewData(null)
+              setMessage(null)
+              setImportedLeadIds([])
+              setSelectedRuleId('')
+              const fileInput = document.getElementById('file-input') as HTMLInputElement
+              if (fileInput) fileInput.value = ''
+            }
+          })
+        } else {
+          // No rule selected, show normal success popup
+          showSuccessPopupFinal(importedCount)
+        }
+      } else {
+        // User skipped assignment
+        showSuccessPopupFinal(importedCount)
+      }
+    } else {
+      // No rules available, show normal success popup
+      showSuccessPopupFinal(importedCount)
+    }
+  }
+
+  const showSuccessPopupFinal = (importedCount: number) => {
     Swal.fire({
       title: 'Import Successful!',
       html: `
@@ -436,14 +736,12 @@ export default function ImportLeads() {
       allowEscapeKey: false
     }).then((result) => {
       if (result.isConfirmed) {
-        // Navigate to leads page
         navigate('/leads')
       } else if (result.dismiss === Swal.DismissReason.cancel) {
-        // Reset form for new import
         setSelectedFile(null)
         setPreviewData(null)
         setMessage(null)
-        // Clear file input
+        setImportedLeadIds([])
         const fileInput = document.getElementById('file-input') as HTMLInputElement
         if (fileInput) fileInput.value = ''
       }
@@ -759,6 +1057,9 @@ export default function ImportLeads() {
       } else {
         setIsImporting(false)
         setDuplicateErrors(new Map())
+        
+        const leadIds = insertData?.map(lead => lead.id) || []
+        
         void (async () => {
           try {
             if (profile && leadsToImport.length > 0) {
@@ -784,7 +1085,7 @@ export default function ImportLeads() {
                     title: 'Lead Created',
                     description: `New lead "${leadName}" was imported${
                       lead.company ? ` from ${lead.company}` : ''
-                    }${lead.lead_source ? ` via ${lead.lead_source}` : ''}`,
+                    }${lead.lead_source ? ` via ${lead.lead_source}` : ''}${selectedRuleId ? ' and assigned via rule' : ''}`,
                     metadata: {
                       created_by: profile.name,
                       lead_source: lead.lead_source || 'Import',
@@ -820,6 +1121,7 @@ export default function ImportLeads() {
                 <p class="text-sm text-neutral-500">
                   ${duplicateCount} duplicate lead(s) were skipped.
                 </p>
+                ${selectedRuleId ? '<p class="text-sm text-success mt-2"><i class="fas fa-check mr-1"></i>Leads assigned to rule</p>' : ''}
               </div>
             `,
             icon: 'success',
@@ -836,7 +1138,7 @@ export default function ImportLeads() {
             }
           })
         } else {
-          showSuccessPopup(leadsToImport.length)
+          await showSuccessPopup(leadsToImport.length, leadIds)
         }
       }
     } catch (e) {
