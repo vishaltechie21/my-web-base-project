@@ -6,6 +6,8 @@ type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based';
 // Minimal lead shape used by this service (we only need the ID)
 type Lead = { id: string };
 
+const VALID_AGENT_STATUSES = new Set(['active', 'available', 'pending']);
+
 interface AgentWithLoad {
   agent_id: string;
   name: string;
@@ -309,18 +311,18 @@ export class AssignmentService {
         console.log('🔍 Sample data structure:', JSON.stringify(data[0], null, 2));
       }
 
-      // Filter in JavaScript: only include agents with role='agent' and status='active'
+      // Filter in JavaScript: only include agents with role='agent' and allowed statuses
       const validAgents = data
         .filter(item => {
           // Handle both array and single object cases for the users join
-          let user: { role: string; status: string } | null = null;
+          let user: { role?: string | null; status?: string | null } | null = null;
           
           // Check if users is an array (one-to-many relationship)
           if (Array.isArray((item as any).users)) {
             user = (item as any).users[0] || null;
           } else {
             // Single object (one-to-one relationship)
-            user = (item as unknown as { users: { role: string; status: string } | null }).users;
+            user = (item as unknown as { users: { role?: string | null; status?: string | null } | null }).users;
           }
           
           if (!user) {
@@ -328,13 +330,16 @@ export class AssignmentService {
             return false;
           }
 
-          const isValid = user.role === 'agent' && user.status === 'active';
+          const normalizedRole = (user.role || '').toLowerCase();
+          const normalizedStatus = (user.status || 'active').toLowerCase();
+          const isValidRole = normalizedRole === 'agent';
+          const isValidStatus = VALID_AGENT_STATUSES.has(normalizedStatus);
           
-          if (!isValid) {
+          if (!isValidRole || !isValidStatus) {
             console.warn(`⚠️ Agent ${item.agent_id} filtered out: role=${user.role}, status=${user.status}`);
           }
           
-          return isValid;
+          return isValidRole && isValidStatus;
         })
         .map(item => {
           // Handle both array and single object cases for the users join
