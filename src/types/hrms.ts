@@ -334,7 +334,50 @@ export interface EmployeeOffboarding {
   assigned_hr?: { id: string; name: string; email: string }
 }
 
-export type OnboardingStatus = 'pending' | 'in_progress' | 'completed'
+export type OnboardingStatus = 'pending' | 'in_progress' | 'completed' | 'rejected'
+
+export type OnboardingSource = 'walk-in' | 'referral' | 'portal'
+
+export interface CreateOnboardingData {
+  name: string
+  email: string
+  phone?: string
+  resume?: File
+  department: string
+  designation: string
+  employment_type: EmploymentType
+  salary?: number
+  hr_manager_id: string
+  reporting_manager_id?: string
+  date_of_joining: string
+  address?: string
+  aadhaar?: string
+  pan?: string
+  bank_account?: string
+  bank_ifsc?: string
+  emergency_contact_name?: string
+  emergency_contact_phone?: string
+  emergency_contact_relation?: string
+  source?: OnboardingSource
+  role?: 'agent' | 'manager'
+}
+
+export interface OnboardingDashboardStats {
+  total: number
+  pending: number
+  in_progress: number
+  completed: number
+  rejected: number
+}
+
+export interface OnboardingListItem extends EmployeeOnboarding {
+  employee_name?: string
+  employee_email?: string
+  employee_phone?: string
+  department?: string
+  designation?: string
+  date_of_joining?: string
+}
 
 // Payroll Integration
 export interface PayrollConfig {

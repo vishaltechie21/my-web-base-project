@@ -112,6 +112,8 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
   const isAdministrator = profile?.role === 'administrator'
   const isOrganization = profile?.role === 'organization'
   const isHr = profile?.role === 'hr'
+  const canAccessOnboarding = isOrganization || isHr
+  const canAccessOffboarding = isOrganization || isHr
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
@@ -197,8 +199,8 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         />
       </div>
 
-      {/* Onboarding - Organization Only */}
-      {isOrganization && (
+      {/* Onboarding - Organization + HR */}
+      {canAccessOnboarding && (
         <div>
           <NavItem 
             to="/hrms/onboarding" 
@@ -210,8 +212,8 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Offboarding - Organization Only */}
-      {isOrganization && (
+      {/* Offboarding - Organization + HR */}
+      {canAccessOffboarding && (
         <div>
           <NavItem 
             to="/hrms/offboarding" 
