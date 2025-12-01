@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { Database } from '../../../supabase/types/database.types'
-import type { OrganizationPermission, CRMFeature } from '../../types/user'
+import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
 import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
@@ -50,7 +49,7 @@ type ManagerPlan = {
   name: string
   email: string
   password: string
-  phone?: string
+  phone: string
   profileImage: string | null
   usersCount: number | undefined
 }
@@ -61,7 +60,7 @@ type PlannedUser = {
   name: string
   email: string
   password?: string
-  phone?: string
+  phone: string
   profileImage?: string | null
 }
 
@@ -80,7 +79,7 @@ export default function AddOrganization() {
   const [managers, setManagers] = useState<ManagerPlan[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [responseMsg, setResponseMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null)
-  const [actorRole, setActorRole] = useState<Database['public']['Enums']['crm_role'] | null>(null)
+  const [actorRole, setActorRole] = useState<CrmRole | null>(null)
   const [createdSummary, setCreatedSummary] = useState<{ organizationId: string; managers: Array<{ email: string; usersCreated: number }> } | null>(null)
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)
@@ -202,7 +201,8 @@ export default function AddOrganization() {
         user.name.trim().length > 1 &&
         user.email.includes('@') &&
         !!user.password &&
-        user.password.trim().length >= 8
+        user.password.trim().length >= 8 &&
+        !!user.phone?.trim()
     )
     return acc + validAgents.length
   }, 0)
@@ -216,6 +216,7 @@ export default function AddOrganization() {
         name: '',
         email: '',
         password: '',
+        phone: '',
         profileImage: null,
         usersCount: 1,
       },
@@ -263,6 +264,11 @@ export default function AddOrganization() {
       if (manager.password.length < 8) {
         return { valid: false, message: `Use a password with at least 8 characters for ${label}.` }
       }
+      const managerPhone = manager.phone.trim()
+      const managerPhoneDigits = managerPhone.replace(/\D/g, '')
+      if (!managerPhone || (managerPhone.startsWith('+91') ? managerPhoneDigits.length !== 12 : managerPhoneDigits.length !== 10)) {
+        return { valid: false, message: `Enter a valid mobile number for ${label}.` }
+      }
       if (typeof manager.usersCount !== 'number' || manager.usersCount < 1) {
         return { valid: false, message: `Set the number of agents to at least 1 for ${label}.` }
       }
@@ -284,7 +290,8 @@ export default function AddOrganization() {
           agent.name.trim().length <= 1 ||
           !agent.email.includes('@') ||
           !agent.password ||
-          agent.password.trim().length < 8
+          agent.password.trim().length < 8 ||
+          !(agent.phone?.trim().length)
       )
 
       if (incompleteAgent) {
@@ -386,7 +393,8 @@ export default function AddOrganization() {
           (u) =>
             u.name.trim().length > 0 ||
             u.email.trim().length > 0 ||
-            (u.password?.trim().length ?? 0) > 0
+            (u.password?.trim().length ?? 0) > 0 ||
+            (u.phone?.trim().length ?? 0) > 0
         )
 
         if (filledAgents.length === 0) {
@@ -405,12 +413,17 @@ export default function AddOrganization() {
           (agent) =>
             agent.name.length > 1 &&
             agent.email.includes('@') &&
-            agent.password.length >= 8
+            agent.password.length >= 8 &&
+            (() => {
+              const digits = agent.phone.replace(/\D/g, '')
+              if (!agent.phone.trim()) return false
+              return agent.phone.startsWith('+91') ? digits.length === 12 : digits.length === 10
+            })()
         )
 
         if (!allAgentsValid) {
           throw new Error(
-            `Provide name, valid email, and password (8+ chars) for every agent planned under ${managerLabel}.`
+            `Provide name, valid email, mobile number, and password (8+ chars) for every agent planned under ${managerLabel}.`
           )
         }
 
@@ -418,7 +431,7 @@ export default function AddOrganization() {
           name: s.name.trim(),
           email: s.email.trim(),
           password: s.password,
-          phone: s.phone?.trim() || '',
+          phone: s.phone.trim(),
           organizationId,
           profileImage: s.profileImage ?? undefined,
           initialAgents: sanitizedAgents
@@ -1058,6 +1071,17 @@ export default function AddOrganization() {
                         className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                       />
                     </div>
+                  <div className="space-y-2">
+                    <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
+                    <input
+                      type="tel"
+                      placeholder="Enter manager mobile number"
+                      value={s.phone}
+                      onChange={(e) => updateManager(s.id, { phone: e.target.value })}
+                      autoComplete="tel"
+                      className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                    />
+                  </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Agents to Create</label>
                       <NumberInput
@@ -1454,7 +1478,7 @@ function PlannedUsersEditor({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-neutral-600">Name</label>
                   <input
@@ -1474,6 +1498,17 @@ function PlannedUsersEditor({
                     value={u.email}
                     autoComplete='off'
                     onChange={(e) => updateRow(u.id, { email: e.target.value })}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-neutral-600">Mobile Number</label>
+                  <input
+                    type="tel"
+                    placeholder="Mobile number"
+                    value={u.phone ?? ''}
+                    autoComplete="tel"
+                    onChange={(e) => updateRow(u.id, { phone: e.target.value })}
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
                 </div>
