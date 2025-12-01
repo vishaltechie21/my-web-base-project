@@ -12,6 +12,8 @@ import { RuleManagementService } from '../../services/ruleManagementService'
 import { AssignmentService } from '../../services/assignmentService'
 import type { AssignmentRule } from '../../types/assignment'
 
+const VALID_AGENT_STATUSES = new Set(['active', 'available', 'pending'])
+
 // Duplicate lead types
 type DuplicateLeadInfo = {
   id: string
@@ -509,26 +511,32 @@ export default function ImportLeads() {
         return 0
       }
 
-      // Filter to only count valid agents (role='agent' and status='active')
+      // Filter to only count valid agents (role='agent' and allowed statuses)
       const validAgents = ruleAgentsCheck.filter(item => {
         // Handle both array and single object cases for the users join
-        let user: { role: string; status: string } | null = null;
+        let user: { role?: string | null; status?: string | null } | null = null;
         
         if (Array.isArray((item as any).users)) {
           user = (item as any).users[0] || null;
         } else {
-          user = (item as unknown as { users: { role: string; status: string } | null }).users;
+          user = (item as unknown as { users: { role?: string | null; status?: string | null } | null }).users;
         }
         
-        const isValid = user && user.role === 'agent' && user.status === 'active';
-        
-        if (!isValid && user) {
-          console.warn(`⚠️ Agent ${item.agent_id} invalid: role=${user.role}, status=${user.status}`);
-        } else if (!user) {
+        if (!user) {
           console.warn(`⚠️ Agent ${item.agent_id} has no user record`);
+          return false
+        }
+
+        const normalizedRole = (user.role || '').toLowerCase()
+        const normalizedStatus = (user.status || 'active').toLowerCase()
+        const isValidRole = normalizedRole === 'agent'
+        const isValidStatus = VALID_AGENT_STATUSES.has(normalizedStatus)
+        
+        if (!isValidRole || !isValidStatus) {
+          console.warn(`⚠️ Agent ${item.agent_id} invalid: role=${user.role}, status=${user.status}`)
         }
         
-        return isValid;
+        return isValidRole && isValidStatus
       })
 
       if (validAgents.length === 0) {
@@ -558,15 +566,17 @@ export default function ImportLeads() {
 
       console.log(`✅ Fetched ${leads.length} leads for assignment`)
 
-      // Assign each lead to the rule
+      // Assign each lead sequentially to preserve round-robin order
       let assignedCount = 0
       let failedCount = 0
-      const assignmentPromises = leads.map(async (lead, index) => {
+
+      for (let index = 0; index < leads.length; index++) {
+        const lead = leads[index] as Database['public']['Tables']['leads']['Row']
         try {
           console.log(`🔄 Assigning lead ${index + 1}/${leads.length}: ${lead.id}`)
           
           const assignedUserId = await AssignmentService.assignLeadToRule(
-            lead as Database['public']['Tables']['leads']['Row'],
+            lead,
             organizationId,
             ruleId
           )
@@ -574,7 +584,7 @@ export default function ImportLeads() {
           if (!assignedUserId) {
             console.warn(`⚠️ No agent assigned for lead ${lead.id}`)
             failedCount++
-            return false
+            continue
           }
 
           // Get assigned user details for notifications
@@ -587,7 +597,7 @@ export default function ImportLeads() {
           if (userError || !assignedUser) {
             console.error(`❌ Error fetching assigned user ${assignedUserId}:`, userError)
             failedCount++
-            return false
+            continue
           }
 
           // Update the lead with assigned user
@@ -599,7 +609,7 @@ export default function ImportLeads() {
           if (updateError) {
             console.error(`❌ Error updating lead ${lead.id}:`, updateError)
             failedCount++
-            return false
+            continue
           }
 
           console.log(`✅ Lead ${lead.id} assigned to ${assignedUser.name}`)
@@ -609,7 +619,6 @@ export default function ImportLeads() {
             `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 
             'Unknown Lead'
 
-          // Send notifications (fire and forget)
           sendLeadAssignmentNotifications({
             leadId: lead.id,
             leadName: leadName,
@@ -623,7 +632,6 @@ export default function ImportLeads() {
             console.error('⚠️ Failed to send notification:', err)
           })
 
-          // Create timeline event
           try {
             await createAutoTimelineEvent({
               leadId: lead.id,
@@ -644,30 +652,24 @@ export default function ImportLeads() {
             })
           } catch (timelineError) {
             console.error(`⚠️ Error creating timeline event for lead ${lead.id}:`, timelineError)
-            // Don't fail assignment if timeline event fails
           }
 
           assignedCount++
-          return true
         } catch (error) {
           console.error(`❌ Error assigning lead ${lead.id}:`, error)
           failedCount++
-          return false
         }
-      })
-
-      const results = await Promise.all(assignmentPromises)
-      const successCount = results.filter(r => r === true).length
+      }
 
       console.log('📊 Assignment summary:', {
         total: leads.length,
-        successful: successCount,
+        successful: assignedCount,
         failed: failedCount,
         ruleId,
         ruleName: ruleData.rule_name
       })
 
-      return successCount
+      return assignedCount
     } catch (error) {
       console.error('❌ Error assigning leads to rule:', error)
       return 0
