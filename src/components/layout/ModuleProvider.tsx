@@ -51,11 +51,19 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const module = determineModuleFromRoute(location.pathname)
 
-    if (storedRole === 'hr' && module === 'crm') {
-      const hrHome = '/hrms'
-      if (location.pathname !== hrHome) {
-        navigate(hrHome, { replace: true })
+    // HR and "other" role users should only access HRMS
+    if ((storedRole === 'hr' || storedRole === 'other') && module === 'crm') {
+      const hrmsHome = '/hrms'
+      if (location.pathname !== hrmsHome) {
+        navigate(hrmsHome, { replace: true })
       }
+      setActiveModuleState('hrms')
+      return
+    }
+
+    // Default "other" role users to HRMS on initial load
+    if (storedRole === 'other' && location.pathname === '/dashboard') {
+      navigate('/hrms', { replace: true })
       setActiveModuleState('hrms')
       return
     }
@@ -69,11 +77,12 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
 
   const switchToModule = useCallback((module: ModuleType) => {
     if (module === 'hrms') {
-      navigate(storedRole === 'hr' ? '/hrms' : '/hrms')
+      navigate('/hrms')
       return
     }
 
-    if (storedRole === 'hr') {
+    // HR and "other" role users cannot switch to CRM
+    if (storedRole === 'hr' || storedRole === 'other') {
       return
     }
 

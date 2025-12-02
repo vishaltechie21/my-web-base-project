@@ -14,7 +14,7 @@ export class HrmsTaskService {
       .from('users')
       .select('id')
       .eq('hr_manager_id', this.user.id)
-      .in('role', ['manager', 'agent'])
+      .in('role', ['manager', 'agent', 'other'])
 
     if (error) {
       console.error('Error fetching HR managed employees:', error)
@@ -55,8 +55,8 @@ export class HrmsTaskService {
       throw new Error('Assigned employee not found')
     }
 
-    if (!['agent', 'manager'].includes(assignedUser.role)) {
-      throw new Error('Tasks can only be assigned to agents or managers')
+    if (!['agent', 'manager', 'other'].includes(assignedUser.role)) {
+      throw new Error('Tasks can only be assigned to agents, managers, or other role employees')
     }
 
     // For non-admin, verify employee belongs to same organization
@@ -147,7 +147,7 @@ export class HrmsTaskService {
     // Check permissions
     let canUpdate =
       ['administrator', 'organization', 'hr'].includes(this.user.role) ||
-      (this.user.role === 'agent' || this.user.role === 'manager') && task.assigned_to === this.user.id
+      (this.user.role === 'agent' || this.user.role === 'manager' || this.user.role === 'other') && task.assigned_to === this.user.id
 
     if (this.user.role === 'hr' && canUpdate) {
       const managedIds = await this.getHrManagedEmployeeIds()
@@ -172,9 +172,9 @@ export class HrmsTaskService {
       throw new Error('You do not have permission to update this task')
     }
 
-    // Agents and managers must provide a note when changing status
+    // Agents, managers, and other role users must provide a note when changing status
     if (
-      (this.user.role === 'agent' || this.user.role === 'manager') &&
+      (this.user.role === 'agent' || this.user.role === 'manager' || this.user.role === 'other') &&
       data.status &&
       (!data.status_update_note || data.status_update_note.trim().length === 0)
     ) {
@@ -187,7 +187,7 @@ export class HrmsTaskService {
     if (typeof data.status_update_note === 'string') {
       updateData.status_update_note = data.status_update_note.trim()
     }
-    if (this.user.role === 'agent' || this.user.role === 'manager') {
+    if (this.user.role === 'agent' || this.user.role === 'manager' || this.user.role === 'other') {
       updateData.last_updated_at = new Date().toISOString()
       updateData.last_updated_by = this.user.id
     }
@@ -348,8 +348,8 @@ export class HrmsTaskService {
         // Return empty array on error instead of throwing, so page doesn't break
         return []
       }
-    } else if (this.user.role === 'agent') {
-      // Agents can only see tasks assigned to them
+    } else if (this.user.role === 'agent' || this.user.role === 'other') {
+      // Agents and other role users can only see tasks assigned to them
       query = query.eq('assigned_to', this.user.id)
     }
 
@@ -446,7 +446,7 @@ export class HrmsTaskService {
     // Check permissions
     let canView =
       ['administrator', 'organization', 'hr'].includes(this.user.role) ||
-      (this.user.role === 'agent' || this.user.role === 'manager') && task.assigned_to === this.user.id
+      (this.user.role === 'agent' || this.user.role === 'manager' || this.user.role === 'other') && task.assigned_to === this.user.id
 
     if (this.user.role === 'hr' && canView) {
       const managedIds = await this.getHrManagedEmployeeIds()

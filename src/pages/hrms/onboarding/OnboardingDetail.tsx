@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { DocumentService } from '../../../services/documentService'
-import { supabase } from '../../../../supabase/lib/supabase'
+import Swal from 'sweetalert2'
 import type { OnboardingListItem, ChecklistItem, OnboardingStatus } from '../../../types/hrms'
 import type { HRMSDocument } from '../../../types/hrms'
 
@@ -75,7 +75,61 @@ export default function OnboardingDetail() {
   const handleApprove = async () => {
     if (!onboarding || !profile) return
 
-    if (!confirm('Are you sure you want to approve this onboarding? The employee will be activated.')) {
+    const employeeEmail = onboarding.employee_email || onboarding.user?.email || 'the employee'
+
+    const { value: formValues } = await Swal.fire({
+      title: 'Approve Onboarding',
+      html: `
+        <div class="text-left">
+          <p class="mb-4 text-sm text-neutral-600">Set a password for ${employeeEmail} to activate their account.</p>
+          <div class="mb-4">
+            <label class="block text-sm font-medium text-neutral-700 mb-2">Password</label>
+            <input
+              id="swal-password"
+              type="password"
+              class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Enter password (min 8 characters)"
+              minlength="8"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-neutral-700 mb-2">Confirm Password</label>
+            <input
+              id="swal-confirm-password"
+              type="password"
+              class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Confirm password"
+              minlength="8"
+            />
+          </div>
+          <p class="text-xs text-neutral-500 mt-3">Password must be at least 8 characters long.</p>
+        </div>
+      `,
+      focusConfirm: false,
+      showCancelButton: true,
+      confirmButtonText: 'Approve & Activate',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#10b981',
+      width: '500px',
+      preConfirm: () => {
+        const password = (document.getElementById('swal-password') as HTMLInputElement)?.value
+        const confirmPassword = (document.getElementById('swal-confirm-password') as HTMLInputElement)?.value
+
+        if (!password || password.length < 8) {
+          Swal.showValidationMessage('Password must be at least 8 characters long')
+          return false
+        }
+
+        if (password !== confirmPassword) {
+          Swal.showValidationMessage('Passwords do not match')
+          return false
+        }
+
+        return password
+      }
+    })
+
+    if (!formValues) {
       return
     }
 
@@ -83,13 +137,27 @@ export default function OnboardingDetail() {
     setError(null)
     try {
       const service = new OnboardingManagementService(profile)
-      await service.approveOnboarding(onboarding.id)
+      await service.approveOnboarding(onboarding.id, formValues)
+      
       // Reload data
       const updated = await service.getOnboardingById(id!)
       setOnboarding(updated)
-      setSuccessMessage('Onboarding approved successfully')
+      
+      await Swal.fire({
+        title: 'Onboarding Approved!',
+        text: `Employee has been activated. They can now login with the password you set.`,
+        icon: 'success',
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#10b981'
+      })
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to approve onboarding')
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to approve onboarding',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     } finally {
       setUpdating(false)
     }
@@ -112,6 +180,93 @@ export default function OnboardingDetail() {
       setSuccessMessage('Onboarding rejected')
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to reject onboarding')
+    } finally {
+      setUpdating(false)
+    }
+  }
+
+  const handleResetPassword = async () => {
+    if (!onboarding || !profile) return
+
+    const employeeEmail = onboarding.employee_email || onboarding.user?.email || 'the employee'
+
+    const { value: formValues } = await Swal.fire({
+      title: 'Set/Reset Password',
+      html: `
+        <div class="text-left">
+          <p class="mb-4 text-sm text-neutral-600">Set a new password for ${employeeEmail}</p>
+          <div class="mb-4">
+            <label class="block text-sm font-medium text-neutral-700 mb-2">New Password</label>
+            <input
+              id="swal-password"
+              type="password"
+              class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Enter new password (min 8 characters)"
+              minlength="8"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-neutral-700 mb-2">Confirm Password</label>
+            <input
+              id="swal-confirm-password"
+              type="password"
+              class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Confirm new password"
+              minlength="8"
+            />
+          </div>
+          <p class="text-xs text-neutral-500 mt-3">Password must be at least 8 characters long.</p>
+        </div>
+      `,
+      focusConfirm: false,
+      showCancelButton: true,
+      confirmButtonText: 'Set Password',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#f59e0b',
+      width: '500px',
+      preConfirm: () => {
+        const password = (document.getElementById('swal-password') as HTMLInputElement)?.value
+        const confirmPassword = (document.getElementById('swal-confirm-password') as HTMLInputElement)?.value
+
+        if (!password || password.length < 8) {
+          Swal.showValidationMessage('Password must be at least 8 characters long')
+          return false
+        }
+
+        if (password !== confirmPassword) {
+          Swal.showValidationMessage('Passwords do not match')
+          return false
+        }
+
+        return password
+      }
+    })
+
+    if (!formValues) {
+      return
+    }
+
+    setUpdating(true)
+    setError(null)
+    try {
+      const service = new OnboardingManagementService(profile)
+      await service.resetEmployeePassword(onboarding.user_id, formValues)
+      
+      await Swal.fire({
+        title: 'Password Set Successfully!',
+        text: `Password has been set for ${employeeEmail}. The employee can now login with this password.`,
+        icon: 'success',
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#10b981'
+      })
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to set password')
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to set password',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     } finally {
       setUpdating(false)
     }
@@ -197,7 +352,7 @@ export default function OnboardingDetail() {
     )
   }
 
-  const checklistItems = (onboarding.checklist_template as any)?.items || []
+  const checklistItems = onboarding.checklist_template?.items || []
   const completedItems = checklistItems.filter((item: ChecklistItem) => onboarding.progress[item.id]?.completed).length
   const totalItems = checklistItems.length
   const progressPercent = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0
@@ -268,10 +423,12 @@ export default function OnboardingDetail() {
             <p className="text-sm text-neutral-600">Department</p>
             <p className="font-medium text-neutral-900">{onboarding.department || 'N/A'}</p>
           </div>
-          <div>
-            <p className="text-sm text-neutral-600">Designation</p>
-            <p className="font-medium text-neutral-900">{onboarding.designation || 'N/A'}</p>
-          </div>
+          {onboarding.user?.role === 'other' && onboarding.user?.profile_type && (
+            <div>
+              <p className="text-sm text-neutral-600">Profile Type</p>
+              <p className="font-medium text-neutral-900">{onboarding.user.profile_type}</p>
+            </div>
+          )}
           <div>
             <p className="text-sm text-neutral-600">Date of Joining</p>
             <p className="font-medium text-neutral-900">
@@ -283,13 +440,13 @@ export default function OnboardingDetail() {
           <div>
             <p className="text-sm text-neutral-600">Assigned HR</p>
             <p className="font-medium text-neutral-900">
-              {(onboarding.assigned_hr as any)?.name || 'N/A'}
+              {onboarding.assigned_hr?.name || 'N/A'}
             </p>
           </div>
           <div>
             <p className="text-sm text-neutral-600">Source</p>
             <p className="font-medium text-neutral-900">
-              {(onboarding.user as any)?.source || 'N/A'}
+              {onboarding.user?.source || 'N/A'}
             </p>
           </div>
         </div>
@@ -362,7 +519,7 @@ export default function OnboardingDetail() {
       </div>
 
       {/* Resume Preview */}
-      {(onboarding.user as any)?.resume_path && (
+      {onboarding.user?.resume_path && (
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
             <i className="fas fa-file-pdf w-5 h-5 mr-2 text-neutral-600"></i>
@@ -452,6 +609,14 @@ export default function OnboardingDetail() {
                 Reject Onboarding
               </button>
             )}
+            <button
+              onClick={handleResetPassword}
+              disabled={updating}
+              className="px-6 py-3 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <i className="fas fa-key mr-2"></i>
+              Set/Reset Password
+            </button>
           </div>
         </div>
       )}

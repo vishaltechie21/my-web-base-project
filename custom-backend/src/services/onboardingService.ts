@@ -15,7 +15,6 @@ interface CreateOnboardingRequest {
   email: string;
   phone?: string;
   department: string;
-  designation: string;
   employment_type: 'full_time' | 'part_time' | 'contract' | 'intern';
   salary?: number;
   hr_manager_id: string;
@@ -30,7 +29,8 @@ interface CreateOnboardingRequest {
   emergency_contact_phone?: string;
   emergency_contact_relation?: string;
   source?: 'walk-in' | 'referral' | 'portal';
-  role?: 'agent' | 'manager';
+  role?: 'agent' | 'manager' | 'other';
+  profile_type?: string;
   resume_file?: Express.Multer.File;
 }
 
@@ -74,8 +74,20 @@ export class OnboardingService {
       throw new Error('Email already exists in the system');
     }
 
+    // Validate profile_type when role is "other"
+    if (data.role === 'other' && !data.profile_type?.trim()) {
+      throw new Error('Profile Type is required when role is "Other"');
+    }
+
     // Generate employee ID
     const employeeId = await this.generateEmployeeId(organizationId);
+
+    // Determine default features based on role
+    let defaultFeatures: string[] | null = null;
+    if (data.role === 'other') {
+      // "Other" role users get HRMS access by default
+      defaultFeatures = ['hrms'];
+    }
 
     // Handle resume upload if provided (store as document)
     let resumePath: string | null = null;
@@ -101,7 +113,6 @@ export class OnboardingService {
         hr_manager_id: data.hr_manager_id,
         employee_id: employeeId,
         department: data.department.trim(),
-        designation: data.designation.trim(),
         employment_type: data.employment_type,
         date_of_joining: data.date_of_joining,
         salary: data.salary || null,
@@ -113,6 +124,8 @@ export class OnboardingService {
         emergency_contact_name: data.emergency_contact_name?.trim() || null,
         emergency_contact_phone: data.emergency_contact_phone?.trim() || null,
         emergency_contact_relation: data.emergency_contact_relation?.trim() || null,
+        profile_type: data.role === 'other' && data.profile_type ? data.profile_type.trim() : null,
+        features: defaultFeatures,
         resume_path: resumePath,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()

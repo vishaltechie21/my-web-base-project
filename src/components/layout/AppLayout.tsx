@@ -364,33 +364,36 @@ export default function AppLayout() {
             </div>
             <div className="flex items-center gap-3">
               {/* Module Switcher */}
+              {/* Hide CRM toggle for "other" role unless they have CRM features explicitly granted */}
               {hasHRMSFeature && profile?.role !== 'hr' && (
-                <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
-                  <button
-                    onClick={() => switchToModule('crm')}
-                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
-                      activeModule === 'crm'
-                        ? 'bg-primary text-white'
-                        : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                    }`}
-                    title="Switch to CRM"
-                  >
-                    <i className="fas fa-briefcase mr-1.5"></i>
-                    <span className="hidden sm:inline">CRM</span>
-                  </button>
-                  <button
-                    onClick={() => switchToModule('hrms')}
-                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
-                      activeModule === 'hrms'
-                        ? 'bg-primary text-white'
-                        : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                    }`}
-                    title="Switch to HRMS"
-                  >
-                    <i className="fas fa-user-tie mr-1.5"></i>
-                    <span className="hidden sm:inline">HRMS</span>
-                  </button>
-                </div>
+                (profile?.role !== 'other' || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
+                  <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
+                    <button
+                      onClick={() => switchToModule('crm')}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
+                        activeModule === 'crm'
+                          ? 'bg-primary text-white'
+                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      }`}
+                      title="Switch to CRM"
+                    >
+                      <i className="fas fa-briefcase mr-1.5"></i>
+                      <span className="hidden sm:inline">CRM</span>
+                    </button>
+                    <button
+                      onClick={() => switchToModule('hrms')}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
+                        activeModule === 'hrms'
+                          ? 'bg-primary text-white'
+                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      }`}
+                      title="Switch to HRMS"
+                    >
+                      <i className="fas fa-user-tie mr-1.5"></i>
+                      <span className="hidden sm:inline">HRMS</span>
+                    </button>
+                  </div>
+                )
               )}
               <NotificationCentre />
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />

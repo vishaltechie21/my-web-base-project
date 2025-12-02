@@ -288,6 +288,26 @@ export interface OnboardingChecklist {
   updated_at: string
 }
 
+export interface OnboardingUserInfo {
+  id: string
+  name: string
+  email: string
+  phone?: string | null
+  department?: string | null
+  designation?: string | null
+  role?: string | null
+  profile_type?: ProfileType | null
+  date_of_joining?: string | null
+  resume_path?: string | null
+  source?: OnboardingSource | null
+}
+
+export interface OnboardingAssignedHr {
+  id: string
+  name: string
+  email: string
+}
+
 export interface EmployeeOnboarding {
   id: string
   user_id: string
@@ -301,8 +321,8 @@ export interface EmployeeOnboarding {
   updated_at: string
   // Joined data
   checklist_template?: OnboardingChecklist
-  user?: { id: string; name: string; email: string }
-  assigned_hr?: { id: string; name: string; email: string }
+  user?: OnboardingUserInfo
+  assigned_hr?: OnboardingAssignedHr
 }
 
 export interface OffboardingChecklist {
@@ -338,13 +358,14 @@ export type OnboardingStatus = 'pending' | 'in_progress' | 'completed' | 'reject
 
 export type OnboardingSource = 'walk-in' | 'referral' | 'portal'
 
+export type ProfileType = 'site_manager' | 'engineer' | 'accountant' | 'receptionist' | 'it'
+
 export interface CreateOnboardingData {
   name: string
   email: string
   phone?: string
   resume?: File
   department: string
-  designation: string
   employment_type: EmploymentType
   salary?: number
   hr_manager_id: string
@@ -359,7 +380,8 @@ export interface CreateOnboardingData {
   emergency_contact_phone?: string
   emergency_contact_relation?: string
   source?: OnboardingSource
-  role?: 'agent' | 'manager'
+  role?: 'agent' | 'manager' | 'other'
+  profile_type?: ProfileType
 }
 
 export interface OnboardingDashboardStats {
