@@ -203,11 +203,13 @@ export default function MyPerformance() {
         </div>
 
         {loading ? (
-          <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-              <i className="fas fa-spinner fa-spin text-primary text-2xl" />
+          <div className="mx-auto w-full max-w-7xl p-6">
+            <div className="p-12 text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+                <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+              </div>
+              <p className="text-neutral-600 text-lg">Loading my performance...</p>
             </div>
-            <p className="text-neutral-600 text-lg">Loading employee performance...</p>
           </div>
         ) : error ? (
           <div className="bg-error/10 border border-error rounded-lg p-4 text-center">
@@ -450,11 +452,13 @@ export default function MyPerformance() {
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
         {loading ? (
-          <div className="p-8 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-              <i className="fas fa-spinner fa-spin text-primary text-2xl" />
+          <div className="mx-auto w-full max-w-7xl p-6">
+            <div className="p-12 text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+                <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+              </div>
+              <p className="text-neutral-600 text-lg">Loading employees...</p>
             </div>
-            <p className="text-neutral-600 text-lg">Calculating your KPI...</p>
           </div>
         ) : error ? (
           <div className="bg-error/10 border border-error rounded-lg p-4 text-center">

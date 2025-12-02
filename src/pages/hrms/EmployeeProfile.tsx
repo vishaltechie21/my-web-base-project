@@ -118,7 +118,7 @@ export default function EmployeeProfile() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
             <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
           </div>
-          <p className="text-neutral-600 text-lg">Loading employee profile...</p>
+          <p className="text-neutral-600 text-lg">Loading employees...</p>
         </div>
       </div>
     )
