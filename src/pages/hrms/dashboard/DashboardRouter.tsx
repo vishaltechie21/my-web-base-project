@@ -3,6 +3,7 @@ import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
 import ManagerDashboard from './ManagerDashboard'
 import AgentDashboard from './AgentDashboard'
+import OtherDashboard from './OtherDashboard'
 
 export default function DashboardRouter() {
   const { data: profile, loading } = useProfile()
@@ -32,6 +33,9 @@ export default function DashboardRouter() {
       return <ManagerDashboard />
     case 'agent':
       return <AgentDashboard />
+    case 'other':
+      // "Other" role users see a custom HRMS dashboard
+      return <OtherDashboard profile={profile} />
     default:
       return <OrganizationDashboard />
   }

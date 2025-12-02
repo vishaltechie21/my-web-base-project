@@ -13,6 +13,7 @@ import type {
 import { DocumentService } from './documentService'
 import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'
 import { NotificationService } from './notificationService'
+import { hashPassword } from '../utils/hash'
 
 /**
  * Enhanced Onboarding Management Service
@@ -82,9 +83,14 @@ export class OnboardingManagementService {
     onboarding: EmployeeOnboarding
   }> {
     try {
-      // Check permissions
-      if (this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('Only Organization and HR can create onboarding')
+      // Check permissions - allow Organization, HR, and Administrators
+      if (!['organization', 'hr', 'administrator'].includes(this.user.role)) {
+        throw new Error('Only Organization, HR, and Administrators can create onboarding')
+      }
+
+      // Validate profile_type when role is "other"
+      if (data.role === 'other' && !data.profile_type?.trim()) {
+        throw new Error('Profile Type is required when role is "Other"')
       }
 
       const organizationId = this.user.organization_id || this.user.id
@@ -103,6 +109,13 @@ export class OnboardingManagementService {
       // Generate employee ID
       const employeeId = await this.generateEmployeeId(organizationId)
 
+      // Determine default features based on role
+      let defaultFeatures: string[] | null = null
+      if (data.role === 'other') {
+        // "Other" role users get HRMS access by default
+        defaultFeatures = ['hrms']
+      }
+
       // Create user with inactive status
       const { data: newUser, error: userError } = await supabase
         .from('users')
@@ -120,7 +133,6 @@ export class OnboardingManagementService {
           hr_manager_id: data.hr_manager_id,
           employee_id: employeeId,
           department: data.department.trim(),
-          designation: data.designation.trim(),
           employment_type: data.employment_type,
           date_of_joining: data.date_of_joining,
           salary: data.salary || null,
@@ -132,6 +144,8 @@ export class OnboardingManagementService {
           emergency_contact_name: data.emergency_contact_name?.trim() || null,
           emergency_contact_phone: data.emergency_contact_phone?.trim() || null,
           emergency_contact_relation: data.emergency_contact_relation?.trim() || null,
+          profile_type: data.role === 'other' && data.profile_type ? data.profile_type.trim() : null,
+          features: defaultFeatures,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -466,13 +480,17 @@ export class OnboardingManagementService {
 
   /**
    * Approve onboarding
+   * Takes a password to set for the employee and activates them
    */
-  async approveOnboarding(onboardingId: string): Promise<EmployeeOnboarding> {
+  async approveOnboarding(onboardingId: string, password: string): Promise<EmployeeOnboarding> {
     try {
-      // Get onboarding
+      // Get onboarding with user details
       const { data: onboarding, error: fetchError } = await supabase
         .from('employee_onboarding')
-        .select('*')
+        .select(`
+          *,
+          user:users!employee_onboarding_user_id_fkey (id, email, password_hash)
+        `)
         .eq('id', onboardingId)
         .single()
 
@@ -481,15 +499,42 @@ export class OnboardingManagementService {
       }
 
       // Check permissions
-      if (this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('Only Organization and HR can approve onboarding')
+      if (this.user.role !== 'organization' && this.user.role !== 'hr' && this.user.role !== 'administrator') {
+        throw new Error('Only Organization, HR, and Administrators can approve onboarding')
       }
 
       if (this.user.role === 'hr' && this.user.id !== onboarding.assigned_hr_id) {
         throw new Error('You can only approve onboarding assigned to you')
       }
 
-      // Update status
+      const user = (onboarding as any).user
+      if (!user) {
+        throw new Error('User not found for this onboarding')
+      }
+
+      // Validate password
+      if (!password || password.trim().length < 8) {
+        throw new Error('Password must be at least 8 characters long')
+      }
+
+      // Hash and set password
+      const passwordHash = await hashPassword(password.trim())
+
+      // Update user with password and activate
+      const { error: userUpdateError } = await supabase
+        .from('users')
+        .update({
+          password_hash: passwordHash,
+          onboarding_status: 'completed',
+          status: 'active'
+        })
+        .eq('id', onboarding.user_id)
+
+      if (userUpdateError) {
+        throw new Error(`Failed to set password: ${userUpdateError.message}`)
+      }
+
+      // Update onboarding status
       const { data: updated, error } = await supabase
         .from('employee_onboarding')
         .update({
@@ -503,15 +548,6 @@ export class OnboardingManagementService {
       if (error) {
         throw new Error(`Failed to approve onboarding: ${error.message}`)
       }
-
-      // Activate user
-      await supabase
-        .from('users')
-        .update({
-          onboarding_status: 'completed',
-          status: 'active'
-        })
-        .eq('id', onboarding.user_id)
 
       // Create timeline event
       await createEmployeeTimelineEvent(this.user, {
@@ -531,7 +567,7 @@ export class OnboardingManagementService {
         await NotificationService.createNotification({
           user_id: onboarding.user_id,
           title: 'Onboarding Approved',
-          body: 'Your onboarding has been approved. You now have system access.',
+          body: 'Your onboarding has been approved. You can now login to the system.',
           type: 'onboarding',
           organization_id: this.user.organization_id || this.user.id,
           metadata: {
@@ -719,6 +755,8 @@ export class OnboardingManagementService {
             phone,
             department,
             designation,
+            role,
+            profile_type,
             date_of_joining
           ),
           assigned_hr:users!employee_onboarding_assigned_hr_id_fkey (
@@ -807,6 +845,8 @@ export class OnboardingManagementService {
             phone,
             department,
             designation,
+            role,
+            profile_type,
             date_of_joining,
             resume_path,
             source
@@ -877,6 +917,91 @@ export class OnboardingManagementService {
       return null
     } catch (error) {
       console.error('Error in getMyOnboardingStatus:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Set or reset employee password
+   * Takes a custom password and sets it for the employee
+   */
+  async resetEmployeePassword(userId: string, password: string): Promise<void> {
+    try {
+      // Check permissions
+      if (this.user.role !== 'organization' && this.user.role !== 'hr' && this.user.role !== 'administrator') {
+        throw new Error('Only Organization, HR, and Administrators can reset passwords')
+      }
+
+      // Validate password
+      if (!password || password.trim().length < 8) {
+        throw new Error('Password must be at least 8 characters long')
+      }
+
+      // Get user details
+      const { data: userData, error: fetchError } = await supabase
+        .from('users')
+        .select('id, email, name, organization_id, status')
+        .eq('id', userId)
+        .single()
+
+      if (fetchError || !userData) {
+        throw new Error('User not found')
+      }
+
+      // Verify user belongs to same organization (unless administrator)
+      if (this.user.role !== 'administrator') {
+        const userOrgId = userData.organization_id || userData.id
+        const currentOrgId = this.user.organization_id || this.user.id
+        if (userOrgId !== currentOrgId) {
+          throw new Error('You can only reset passwords for users in your organization')
+        }
+      }
+
+      // Hash the provided password
+      const passwordHash = await hashPassword(password.trim())
+
+      // Update password
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({
+          password_hash: passwordHash,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', userId)
+
+      if (updateError) {
+        throw new Error(`Failed to reset password: ${updateError.message}`)
+      }
+
+      // Create timeline event
+      await createEmployeeTimelineEvent(this.user, {
+        employee_id: userId,
+        event_type: 'profile_updated',
+        event_subtype: 'password_reset',
+        title: 'Password Reset',
+        description: `Password reset by ${this.user.name}`,
+        metadata: {
+          reset_by: this.user.id
+        }
+      })
+
+      // Send notification
+      try {
+        await NotificationService.createNotification({
+          user_id: userId,
+          title: 'Password Reset',
+          body: 'Your password has been reset. Please contact HR if you need your new password.',
+          type: 'system_alert',
+          organization_id: this.user.organization_id || this.user.id,
+          metadata: {
+            reset_by: this.user.id
+          }
+        })
+      } catch (notifError) {
+        console.error('Error sending notification:', notifError)
+      }
+    } catch (error) {
+      console.error('Error in resetEmployeePassword:', error)
       throw error
     }
   }

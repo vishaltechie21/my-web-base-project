@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { OnboardingService } from '../services/onboardingService.js';
+import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 
 type AuthenticatedRequest = Request & {
   userId?: string | null;
@@ -29,8 +30,8 @@ export class OnboardingController {
         return;
       }
 
-      if (userRole !== 'organization' && userRole !== 'hr') {
-        res.status(403).json({ success: false, error: 'Only Organization and HR can create onboarding' });
+      if (userRole !== 'organization' && userRole !== 'hr' && userRole !== 'administrator') {
+        res.status(403).json({ success: false, error: 'Only Organization, HR, and Administrators can create onboarding' });
         return;
       }
 
@@ -53,7 +54,6 @@ export class OnboardingController {
         email,
         phone,
         department,
-        designation,
         employment_type,
         salary,
         hr_manager_id,
@@ -68,14 +68,24 @@ export class OnboardingController {
         emergency_contact_phone,
         emergency_contact_relation,
         source,
-        role
+        role,
+        profile_type
       } = req.body;
 
       // Validate required fields
-      if (!name || !email || !department || !designation || !employment_type || !hr_manager_id || !date_of_joining) {
+      if (!name || !email || !department || !employment_type || !hr_manager_id || !date_of_joining) {
         res.status(400).json({
           success: false,
-          error: 'Missing required fields: name, email, department, designation, employment_type, hr_manager_id, date_of_joining'
+          error: 'Missing required fields: name, email, department, employment_type, hr_manager_id, date_of_joining'
+        });
+        return;
+      }
+
+      // Validate profile_type when role is "other"
+      if (role === 'other' && !profile_type?.trim()) {
+        res.status(400).json({
+          success: false,
+          error: 'Profile Type is required when role is "Other"'
         });
         return;
       }
@@ -85,7 +95,6 @@ export class OnboardingController {
         email: email.trim().toLowerCase(),
         phone: phone?.trim(),
         department: department.trim(),
-        designation: designation.trim(),
         employment_type,
         salary: salary ? parseFloat(salary) : undefined,
         hr_manager_id,
@@ -101,6 +110,7 @@ export class OnboardingController {
         emergency_contact_relation: emergency_contact_relation?.trim(),
         source,
         role: role || 'agent',
+        profile_type: profile_type?.trim(),
         resume_file: (req as any).file
       };
 
@@ -431,19 +441,46 @@ export class OnboardingController {
         throw new Error(`Failed to approve onboarding: ${error.message}`);
       }
 
-      // Activate user
-      await supabase
+      // Get user details to check if password exists
+      const { data: userData } = await supabase
         .from('users')
-        .update({
-          onboarding_status: 'completed',
-          status: 'active'
-        })
-        .eq('id', onboarding.user_id);
+        .select('id, email, password_hash')
+        .eq('id', onboarding.user_id)
+        .single();
+
+      // Generate temporary password if user doesn't have one
+      let tempPassword: string | undefined
+      if (!userData?.password_hash) {
+        tempPassword = generateTempPassword();
+        const passwordHash = hashPassword(tempPassword);
+
+        // Update user with password and activate
+        await supabase
+          .from('users')
+          .update({
+            password_hash: passwordHash,
+            onboarding_status: 'completed',
+            status: 'active'
+          })
+          .eq('id', onboarding.user_id);
+      } else {
+        // Just activate user
+        await supabase
+          .from('users')
+          .update({
+            onboarding_status: 'completed',
+            status: 'active'
+          })
+          .eq('id', onboarding.user_id);
+      }
 
       res.status(200).json({
         success: true,
         data: updated,
-        message: 'Onboarding approved successfully'
+        tempPassword,
+        message: tempPassword 
+          ? 'Onboarding approved successfully. Employee can login with the temporary password.'
+          : 'Onboarding approved successfully'
       });
     } catch (error) {
       console.error('Error in approveOnboarding:', error);

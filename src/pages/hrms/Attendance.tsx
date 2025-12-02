@@ -59,8 +59,8 @@ export default function Attendance() {
 
   // Define role-based flags early (before useEffects that use them)
   const canMarkAttendance = profile?.role === 'administrator' || profile?.role === 'organization'
-  const isEmployee = profile?.role === 'agent' || profile?.role === 'manager'
-  const isViewOnly = profile?.role === 'agent' || profile?.role === 'manager'
+  const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
+  const isViewOnly = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
 
   useEffect(() => {
     if (!profile) return
@@ -77,8 +77,8 @@ export default function Attendance() {
         today.setHours(0, 0, 0, 0)
         const todayStr = today.toISOString().split('T')[0]
 
-        // For agents and managers, show only their own attendance
-        if (profile.role === 'agent' || profile.role === 'manager') {
+        // For agents, managers, and other role users, show only their own attendance
+        if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other') {
           // Load only current user as employee
           setEmployees([profile])
           setTotalEmployees(1)

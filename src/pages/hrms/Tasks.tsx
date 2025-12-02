@@ -77,7 +77,7 @@ export default function Tasks() {
           if (profile.role === 'hr') {
             const hrEmployees = await HrManagementService.getHrEmployees()
             const mappedHrEmployees: TaskAssignableUser[] = hrEmployees
-              .filter(emp => ['agent', 'manager'].includes(emp.role))
+              .filter(emp => ['agent', 'manager', 'other'].includes(emp.role))
               .map((emp) => ({
                 id: emp.id,
                 name: emp.name,
@@ -125,7 +125,7 @@ export default function Tasks() {
           } else if (organizationId) {
             const loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
             const mappedEmployees: TaskAssignableUser[] = loadedEmployees
-              .filter(emp => ['agent', 'manager'].includes(emp.role))
+              .filter(emp => ['agent', 'manager', 'other'].includes(emp.role))
               .map((emp) => ({
                 id: emp.id,
                 name: emp.name,
@@ -339,7 +339,7 @@ export default function Tasks() {
     if (!profile) return
 
     let statusUpdateNote: string | null = null
-    const requiresNote = profile.role === 'agent' || profile.role === 'manager'
+    const requiresNote = profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other'
 
     if (requiresNote) {
       const noteResult = await Swal.fire({
@@ -716,7 +716,7 @@ export default function Tasks() {
                                 <i className="fas fa-eye mr-1"></i>
                                 View
                               </button>
-                              {(profile?.role === 'agent' || profile?.role === 'manager') && task.assigned_to === profile.id && task.status !== 'completed' && (
+                              {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other') && task.assigned_to === profile.id && task.status !== 'completed' && (
                                 <button
                                   onClick={() => handleUpdateTaskStatus(task.id, 'completed')}
                                   className="px-3 py-1.5 bg-success text-white rounded-lg hover:bg-success/90 transition-colors text-sm"
