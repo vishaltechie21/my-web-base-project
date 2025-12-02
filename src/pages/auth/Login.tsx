@@ -67,8 +67,9 @@ export default function Login() {
       return
     }
     // Small delay to ensure session event is dispatched and processed before navigation
+    // Navigate to root which will redirect to role-based dashboard
     setTimeout(() => {
-      navigate('/dashboard', { replace: true })
+      navigate('/', { replace: true })
     }, 100)
   }
 

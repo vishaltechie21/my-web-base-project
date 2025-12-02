@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { useEffect, useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from './FeatureProvider'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Swal from 'sweetalert2'
 
 type DisabledAttemptHandler = () => void
@@ -214,7 +215,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Dashboard - Always visible */}
       <div>
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem to="/dashboard" icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+          <NavItem to={getRoleBasedRoute('/dashboard', profile?.role)} icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
         </div>
       </div>
 
@@ -232,12 +233,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && leadsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/leads?status=all" end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={`${getRoleBasedRoute('/leads', profile?.role)}?status=all`} end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               {profile?.role !== 'administrator' && (
-                <NavItem to="/leads/create-leads" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/leads/create-leads', profile?.role)} icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
               {profile?.role === 'organization' && (
-                <NavItem to="/leads/import" icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/leads/import', profile?.role)} icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
             </div>
           )}
@@ -258,13 +259,13 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && dealsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/deals" icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/deals/won" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/deals/lost" icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to="/deals/reopen" icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} />
+              <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={onNavigate} collapsed={collapsed} />
               {profile?.role === 'agent' && (
                 <NavItem
-                  to="/deals/unit-release-requests"
+                  to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
                   icon={<i className="fas fa-unlock" aria-hidden></i>}
                   label="Unit Release Requests"
                   onClick={onNavigate}
@@ -291,9 +292,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && callsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/calls" icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/calls/completed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Completed Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/calls/missed" icon={<i className="fas fa-phone-slash" aria-hidden></i>} label="Missed Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/calls/completed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Completed Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/calls/missed', profile?.role)} icon={<i className="fas fa-phone-slash" aria-hidden></i>} label="Missed Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
         </div>
@@ -313,8 +314,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && tasksOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/activities" icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/activities/closed" icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />
             </div>
           )}
         </div>
@@ -334,10 +335,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && integrationsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/integrations/ad-platforms" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/integrations/calling" icon={<i className="fas fa-phone-alt" aria-hidden></i>} label="Calling Platform" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/integrations/website" icon={<i className="fas fa-globe" aria-hidden></i>} label="Website" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/integrations/webhook" icon={<i className="fas fa-code" aria-hidden></i>} label="Webhook" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/integrations/ad-platforms', profile?.role)} icon={<i className="fas fa-ad" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/integrations/calling', profile?.role)} icon={<i className="fas fa-phone-alt" aria-hidden></i>} label="Calling Platform" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/integrations/website', profile?.role)} icon={<i className="fas fa-globe" aria-hidden></i>} label="Website" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/integrations/webhook', profile?.role)} icon={<i className="fas fa-code" aria-hidden></i>} label="Webhook" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
         </div>
@@ -357,7 +358,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && rulesOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/lead-management" icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/lead-management', profile?.role)} icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} {...guardProps} />
             </div>
           )}
         </div>
@@ -378,11 +379,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && teamOpen && (
             <div className="mt-2 space-y-2 pl-6">
               {showTeamSection && (
-                <NavItem to="/my-organization" icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
               {showManagerOrgSection && (
                 <NavItem
-                  to="/manager/my-team"
+                  to={getRoleBasedRoute('/manager/my-team', profile?.role)}
                   icon={<i className="fas fa-users" aria-hidden></i>}
                   label="My Team"
                   onClick={onNavigate}
@@ -412,7 +413,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && inventoryOpen && (
             <div className="mt-2 space-y-2 pl-6">
               <NavItem
-                to="/projects"
+                to={getRoleBasedRoute('/projects', profile?.role)}
                 icon={<i className="fas fa-warehouse" aria-hidden></i>}
                 label="Projects"
                 onClick={onNavigate}
@@ -421,7 +422,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               />
               {profile?.role === 'manager' && (
                 <NavItem
-                  to="/manager/unit-release-requests"
+                  to={getRoleBasedRoute('/manager/unit-release-requests', profile?.role)}
                   icon={<i className="fas fa-unlock" aria-hidden></i>}
                   label="Unit Release Requests"
                   onClick={onNavigate}
@@ -448,9 +449,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && orgOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/organizations" icon={<i className="fas fa-building" aria-hidden></i>} label="All Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/organizations/new" icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/organizations/tokens" icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="All Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/organizations/create', profile?.role)} icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/organizations/tokens', profile?.role)} icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               {/* Temporarily hide analytics for administrators until feature is ready */}
             </div>
           )}

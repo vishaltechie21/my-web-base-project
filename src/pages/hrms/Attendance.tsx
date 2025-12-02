@@ -5,7 +5,7 @@ import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
-import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, AttendanceSource } from '../../types/hrms'
+import type { AttendanceRecord, AttendanceSummary, AttendanceStatus } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 
 // Import useDebounce hook
@@ -38,6 +38,8 @@ export default function Attendance() {
   const [employeeTodayAttendance, setEmployeeTodayAttendance] = useState<Map<string, AttendanceRecord>>(new Map())
   const [showManualForm, setShowManualForm] = useState(false)
   const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null)
+  const [isCheckingIn, setIsCheckingIn] = useState(false)
+  const [isCheckingOut, setIsCheckingOut] = useState(false)
   const [manualForm, setManualForm] = useState({
     employee_id: '',
     date: new Date().toISOString().split('T')[0],
@@ -378,8 +380,9 @@ export default function Attendance() {
 
   // Check-in handler
   const handleCheckIn = async () => {
-    if (!profile) return
+    if (!profile || isCheckingIn || todayAttendance) return
 
+    setIsCheckingIn(true)
     try {
       const attendanceService = new AttendanceService(profile)
       const now = new Date()
@@ -415,13 +418,16 @@ export default function Attendance() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
+    } finally {
+      setIsCheckingIn(false)
     }
   }
 
   // Check-out handler
   const handleCheckOut = async () => {
-    if (!profile || !todayAttendance) return
+    if (!profile || !todayAttendance || isCheckingOut || todayAttendance.check_out_time) return
 
+    setIsCheckingOut(true)
     try {
       const attendanceService = new AttendanceService(profile)
       const now = new Date()
@@ -469,6 +475,8 @@ export default function Attendance() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
+    } finally {
+      setIsCheckingOut(false)
     }
   }
 
@@ -723,10 +731,11 @@ export default function Attendance() {
                       ) : (
                         <button
                           onClick={handleCheckOut}
-                          className="w-full px-6 py-4 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold text-lg"
+                          disabled={isCheckingOut || todayAttendance.check_out_time !== null}
+                          className="w-full px-6 py-4 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <i className="fas fa-sign-out-alt mr-2"></i>
-                          Check Out
+                          {isCheckingOut ? 'Checking Out...' : 'Check Out'}
                         </button>
                       )}
                       {todayAttendance.total_work_hours && (
@@ -742,10 +751,11 @@ export default function Attendance() {
                     <div className="space-y-3">
                       <button
                         onClick={handleCheckIn}
-                        className="w-full px-6 py-4 bg-success text-white rounded-lg hover:bg-success/90 transition-colors font-semibold text-lg"
+                        disabled={isCheckingIn || todayAttendance !== null}
+                        className="w-full px-6 py-4 bg-success text-white rounded-lg hover:bg-success/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <i className="fas fa-sign-in-alt mr-2"></i>
-                        Check In
+                        {isCheckingIn ? 'Checking In...' : 'Check In'}
                       </button>
                       <div className="p-4 bg-neutral-50 rounded-lg border border-neutral-200">
                         <p className="text-sm text-neutral-600 text-center">Check out will be available after check-in</p>

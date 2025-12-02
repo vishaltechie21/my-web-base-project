@@ -501,7 +501,7 @@ export default function Deals() {
             'Requested By': row.reopenRequest?.requestedBy || '',
             'Requester Role': row.reopenRequest?.requestedByRole || '',
             'Reason': row.reopenRequest?.reason || '',
-            'Requested On': row.reopenRequest?.requestedAt ? new Date(row.reopenRequest.requestedAt).toLocaleString() : '',
+          'Requested On': row.reopenRequest?.requestedAt ? `${formatDate(row.reopenRequest.requestedAt)} ${new Date(row.reopenRequest.requestedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '',
             'Current Stage': row.deal_stage || '',
             'Assigned To': row.assigned_user?.name || ''
           }

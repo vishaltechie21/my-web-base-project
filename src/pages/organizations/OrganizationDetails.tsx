@@ -13,6 +13,7 @@ import { UserService } from '../../services/userService'
 import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import PasswordInput from '../../components/PasswordInput'
 import { formatDate } from '../../utils/dateFormat'
 
@@ -110,7 +111,7 @@ export default function OrganizationDetails() {
   }
 
   const handleBack = () => {
-    navigate('/organizations')
+    navigate(getRoleBasedRoute('/organizations', profile?.role))
   }
 
   const handleViewAgents = async (manager: CrmUserProfile) => {

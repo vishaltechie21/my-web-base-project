@@ -310,7 +310,7 @@ export default function OnboardingChecklists() {
           {loading ? (
             <div className="py-12 text-center text-neutral-600">
               <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-              <p className="mt-2">Loading checklists...</p>
+              <p className="mt-2">Loading employees...</p>
             </div>
           ) : checklists.length === 0 ? (
             <div className="py-12 text-center text-neutral-600">
