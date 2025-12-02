@@ -8,7 +8,7 @@ import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
-import { sanitizeAlphabeticInput, validateNameInput, MAX_NAME_LENGTH } from '../../utils/inputSanitizers';
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH } from '../../utils/inputSanitizers';
 
 type LeadFormState = {
   id: string;
@@ -487,6 +487,20 @@ const LeadForm: React.FC = () => {
         if (nameError) {
           newErrors[key] = nameError;
         } else {
+          delete newErrors[key];
+        }
+        return newErrors;
+      });
+    }
+    
+    // Validate email length
+    if (key === 'email') {
+      const emailLengthError = validateInputLength(value, 'email');
+      setErrors((prev) => {
+        const newErrors = { ...prev };
+        if (emailLengthError) {
+          newErrors[key] = emailLengthError;
+        } else if (newErrors[key] && newErrors[key]?.includes('maximum character limit')) {
           delete newErrors[key];
         }
         return newErrors;
@@ -1221,8 +1235,9 @@ const LeadForm: React.FC = () => {
                   value={form.email}
                   onChange={(e) => updateField('email', e.target.value)}
                   onBlur={handleEmailBlur}
+                  maxLength={MAX_EMAIL_LENGTH}
                   placeholder="e.g., john.doe@example.com"
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.email || emailDuplicate ? 'border-error focus:ring-error/20' : ''}`}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.email || emailDuplicate ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                   disabled={checkingEmailDuplicate}
                 />
                 {checkingEmailDuplicate && (

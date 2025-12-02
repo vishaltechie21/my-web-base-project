@@ -10,7 +10,7 @@ import { OrganizationLeadStatusService } from '../../services/organizationLeadSt
 import { NumberInput } from '../../components/NumberInput'
 import { FaUserShield } from 'react-icons/fa'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, MAX_NAME_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 const AVAILABLE_FEATURES = getAvailableFeatures()
 const AVAILABLE_PERMISSIONS = getAvailablePermissions()
@@ -86,6 +86,10 @@ export default function AddOrganization() {
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
   const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>({})
+  const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
+  const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
+  const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
+  const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
 
   const trimmedOrganizationName = organization.name.trim()
   const trimmedOrganizationEmail = organization.email.trim()
@@ -104,9 +108,11 @@ export default function AddOrganization() {
   const organizationEmailError =
     trimmedOrganizationEmail.length === 0
       ? null
-      : emailRegex.test(trimmedOrganizationEmail)
-        ? null
-        : 'Enter a valid email address.'
+      : organizationEmailValidationError
+        ? organizationEmailValidationError
+        : emailRegex.test(trimmedOrganizationEmail)
+          ? null
+          : 'Enter a valid email address.'
 
   const reportImageError = (message: string) => {
     setResponseMsg({ type: 'error', text: message })
@@ -617,7 +623,13 @@ export default function AddOrganization() {
                   type="email"
                   placeholder="Enter your email"
                   value={organization.email}
-                  onChange={(e) => setOrganization((p) => ({ ...p, email: e.target.value }))}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setOrganization((p) => ({ ...p, email: value }))
+                    const emailValidationError = validateInputLength(value, 'email')
+                    setOrganizationEmailValidationError(emailValidationError)
+                  }}
+                  maxLength={MAX_EMAIL_LENGTH}
                   autoComplete='new-password'
                   aria-invalid={organizationEmailError ? 'true' : 'false'}
                   className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
@@ -633,10 +645,23 @@ export default function AddOrganization() {
                 <PasswordInput
                   placeholder="Set a secure password"
                   value={organization.password}
-                  onChange={(e) => setOrganization((p) => ({ ...p, password: e.target.value }))}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setOrganization((p) => ({ ...p, password: value }))
+                    const passwordError = validateInputLength(value, 'password')
+                    setOrganizationPasswordError(passwordError)
+                  }}
+                  maxLength={MAX_PASSWORD_LENGTH}
                   autoComplete="new-password"
-                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 pr-12 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                  className={`w-full rounded-xl border px-4 py-3 pr-12 focus:ring-2 transition-colors duration-200 ${
+                    organizationPasswordError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  }`}
                 />
+                {organizationPasswordError && (
+                  <p className="text-xs text-error mt-1" role="alert">
+                    {organizationPasswordError}
+                  </p>
+                )}
                 <p className="text-xs text-neutral-500">Minimum 8 characters required</p>
               </div>
             </div>
@@ -1085,20 +1110,50 @@ export default function AddOrganization() {
                         type="email"
                         placeholder="Enter your email"
                         value={s.email}
-                        onChange={(e) => updateManager(s.id, { email: e.target.value })}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          updateManager(s.id, { email: value })
+                          const error = validateInputLength(value, 'email')
+                          setManagerEmailErrors(prev => ({ ...prev, [s.id]: error }))
+                        }}
+                        maxLength={MAX_EMAIL_LENGTH}
                         autoComplete='off'
-                        className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
+                          managerEmailErrors[s.id]
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                        }`}
                       />
+                      {managerEmailErrors[s.id] && (
+                        <p className="mt-1 text-xs text-error" role="alert">
+                          {managerEmailErrors[s.id]}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Password</label>
                       <PasswordInput
                         placeholder="Password"
                         value={s.password}
-                        onChange={(e) => updateManager(s.id, { password: e.target.value })}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          updateManager(s.id, { password: value })
+                          const error = validateInputLength(value, 'password')
+                          setManagerPasswordErrors(prev => ({ ...prev, [s.id]: error }))
+                        }}
+                        maxLength={MAX_PASSWORD_LENGTH}
                         autoComplete="new-password"
-                        className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
+                          managerPasswordErrors[s.id]
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                        }`}
                       />
+                      {managerPasswordErrors[s.id] && (
+                        <p className="mt-1 text-xs text-error" role="alert">
+                          {managerPasswordErrors[s.id]}
+                        </p>
+                      )}
                     </div>
                   <div className="space-y-2">
                     <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>

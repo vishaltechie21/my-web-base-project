@@ -7,6 +7,7 @@ import { ExportService } from '../../services/exportService'
 import Swal from 'sweetalert2'
 import Avatar from '../../components/Avatar'
 import PasswordInput from '../../components/PasswordInput'
+import { validateInputLength, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -16,6 +17,9 @@ export default function ProfileSettings() {
   const isAdministrator = profile?.role === 'administrator'
   const [profileImage, setProfileImage] = useState<string | null>(null)
   const [profileImageError, setProfileImageError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null)
   const [initialProfileData, setInitialProfileData] = useState<{
     name: string
     email: string
@@ -788,12 +792,27 @@ export default function ProfileSettings() {
                           type="email"
                           id="email"
                           value={formData.email}
-                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                          onChange={(e) => {
+                            const value = e.target.value
+                            setFormData({ ...formData, email: value })
+                            const error = validateInputLength(value, 'email')
+                            setEmailError(error)
+                          }}
+                          maxLength={MAX_EMAIL_LENGTH}
+                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                            emailError
+                              ? 'border-error focus:ring-error'
+                              : 'border-neutral-300'
+                          } ${
                             isAdministrator ? 'bg-white text-neutral-900' : 'bg-neutral-50 text-neutral-500'
                           }`}
                           disabled={!isAdministrator}
                         />
+                        {emailError && (
+                          <p className="mt-1 text-xs text-error" role="alert">
+                            {emailError}
+                          </p>
+                        )}
                         <p className="text-xs text-neutral-500 mt-1">
                           {isAdministrator
                             ? 'Updating this email changes the username you use to sign in.'
@@ -901,14 +920,29 @@ export default function ProfileSettings() {
                     <PasswordInput
                       id="confirmPassword"
                       value={securityData.confirmPassword}
-                      onChange={(e) => setSecurityData({ ...securityData, confirmPassword: e.target.value })}
-                      className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                      onChange={(e) => {
+                        const value = e.target.value
+                        setSecurityData({ ...securityData, confirmPassword: value })
+                        const error = validateInputLength(value, 'password')
+                        setConfirmPasswordError(error)
+                      }}
+                      maxLength={MAX_PASSWORD_LENGTH}
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                        confirmPasswordError
+                          ? 'border-error focus:ring-error'
+                          : 'border-neutral-300'
+                      } ${
                         profile?.role === 'administrator' 
                           ? 'bg-white text-neutral-900' 
                           : 'bg-neutral-50 text-neutral-500'
                       }`}
                       disabled={profile?.role !== 'administrator'}
                     />
+                    {confirmPasswordError && (
+                      <p className="mt-1 text-xs text-error" role="alert">
+                        {confirmPasswordError}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex justify-end pt-6 border-t border-neutral-200">
