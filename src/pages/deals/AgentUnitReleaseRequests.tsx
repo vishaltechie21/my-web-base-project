@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import type { UnitReleaseRequestWithRelations } from '../../types/unitRelease'
+import { formatDate } from '../../utils/dateFormat'
 
 export default function AgentUnitReleaseRequests() {
   const { data: profile } = useProfile()
@@ -95,7 +96,7 @@ export default function AgentUnitReleaseRequests() {
                 </div>
                 <p className="text-neutral-700">{request.reason}</p>
                 <p className="text-xs text-neutral-500 mt-2">
-                  Requested on {new Date(request.requested_at).toLocaleString()}
+                  Requested on {`${formatDate(request.requested_at)} ${new Date(request.requested_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
                 </p>
               </div>
             ))}
@@ -134,7 +135,12 @@ export default function AgentUnitReleaseRequests() {
                   )}
                 </div>
                 <div className="text-right text-xs text-neutral-500">
-                  <div>{new Date(request.decided_at ?? request.requested_at).toLocaleString()}</div>
+                  <div>
+                    {(() => {
+                      const baseDate = request.decided_at ?? request.requested_at
+                      return `${formatDate(baseDate)} ${new Date(baseDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    })()}
+                  </div>
                 </div>
               </div>
             ))}

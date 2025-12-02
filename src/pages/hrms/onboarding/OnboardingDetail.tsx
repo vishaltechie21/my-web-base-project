@@ -6,6 +6,7 @@ import { DocumentService } from '../../../services/documentService'
 import Swal from 'sweetalert2'
 import type { OnboardingListItem, ChecklistItem, OnboardingStatus } from '../../../types/hrms'
 import type { HRMSDocument } from '../../../types/hrms'
+import { formatDate } from '../../../utils/dateFormat'
 
 export default function OnboardingDetail() {
   const { id } = useParams<{ id: string }>()
@@ -432,9 +433,7 @@ export default function OnboardingDetail() {
           <div>
             <p className="text-sm text-neutral-600">Date of Joining</p>
             <p className="font-medium text-neutral-900">
-              {onboarding.date_of_joining
-                ? new Date(onboarding.date_of_joining).toLocaleDateString()
-                : 'N/A'}
+              {onboarding.date_of_joining ? formatDate(onboarding.date_of_joining) : 'N/A'}
             </p>
           </div>
           <div>
@@ -505,7 +504,7 @@ export default function OnboardingDetail() {
                         )}
                         {isCompleted && progress?.completed_at && (
                           <p className="text-xs text-neutral-500 mt-1">
-                            Completed on {new Date(progress.completed_at).toLocaleString()}
+                            Completed on {`${formatDate(progress.completed_at)} ${new Date(progress.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
                           </p>
                         )}
                       </div>
@@ -563,7 +562,7 @@ export default function OnboardingDetail() {
                   <i className="fas fa-file text-primary text-xl"></i>
                 </div>
                 <p className="text-xs text-neutral-500">
-                  Uploaded on {new Date(doc.created_at).toLocaleDateString()}
+                  Uploaded on {formatDate(doc.created_at)}
                 </p>
               </div>
             ))}
