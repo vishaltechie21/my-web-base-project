@@ -3,6 +3,7 @@ import { useState, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { supabase } from '../../../supabase/lib/supabase'
+import { validateInputLength, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function Login() {
   const { signInWithPassword } = useAuth()
@@ -15,6 +16,7 @@ export default function Login() {
   const [userExists, setUserExists] = useState<boolean | null>(null)
   const [emailFocused, setEmailFocused] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
   const passwordInputRef = useRef<HTMLInputElement | null>(null)
 
   // Debounced checkUser
@@ -183,13 +185,21 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
-                  className="w-full px-4 py-4 pr-12 border border-neutral-300 rounded-lg text-neutral-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                   placeholder="Password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setPassword(value)
+                    const error = validateInputLength(value, 'password')
+                    setPasswordError(error)
+                  }}
+                  maxLength={MAX_PASSWORD_LENGTH}
                   onFocus={() => setPasswordFocused(true)}
                   onBlur={() => setPasswordFocused(false)}
                   ref={passwordInputRef}
+                  className={`w-full px-4 py-4 pr-12 border rounded-lg text-neutral-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 ${
+                    passwordError ? 'border-error focus:ring-error' : 'border-neutral-300'
+                  }`}
                 />
                 <label 
                   htmlFor="password"
@@ -201,6 +211,11 @@ export default function Login() {
                 >
                   Password
                 </label>
+                {passwordError && (
+                  <p className="mt-1 text-xs text-error absolute -bottom-5 left-0" role="alert">
+                    {passwordError}
+                  </p>
+                )}
                 
                 <button
                   type="button"
