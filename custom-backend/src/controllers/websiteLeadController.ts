@@ -90,7 +90,7 @@ export class WebsiteLeadController {
 
       // Check for duplicate leads before inserting
       const duplicateCheckData = {
-        email: email,
+        // email: email,
         phone: phone,
         mobile: mobile,
         organization_id: organization.id
