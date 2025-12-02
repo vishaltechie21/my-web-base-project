@@ -1,7 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
-import { useFeatures } from './FeatureProvider'
 
 type DisabledAttemptHandler = () => void
 
@@ -106,12 +105,17 @@ function SectionHeader({
 export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const { data: profile } = useProfile()
   const [integrationsOpen, setIntegrationsOpen] = useState(false)
-  const [hrAdminOpen, setHrAdminOpen] = useState(true)
-  const [hrWorkforceOpen, setHrWorkforceOpen] = useState(true)
+  const [hrAdminOpen, setHrAdminOpen] = useState(false)
+  const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false)
+  const [boardingOpen, setBoardingOpen] = useState(false)
 
   const isAdministrator = profile?.role === 'administrator'
   const isOrganization = profile?.role === 'organization'
   const isHr = profile?.role === 'hr'
+  const isManager = profile?.role === 'manager'
+  const isAgent = profile?.role === 'agent'
+  const canAccessOnboarding = isOrganization || isHr
+  const canAccessOffboarding = isOrganization || isHr || isManager
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
@@ -197,29 +201,65 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         />
       </div>
 
-      {/* Onboarding - Organization Only */}
-      {isOrganization && (
+      {/* Boarding (Onboarding + Offboarding) */}
+      {(canAccessOnboarding || canAccessOffboarding || isAgent) && (
         <div>
-          <NavItem 
-            to="/hrms/onboarding" 
-            icon={<i className="fas fa-user-plus" aria-hidden></i>} 
-            label="Onboarding" 
-            onClick={onNavigate} 
+          <SectionHeader
+            title="Boarding"
+            icon={<i className="fas fa-user-plus"></i>}
+            isOpen={boardingOpen}
+            onClick={() => setBoardingOpen(!boardingOpen)}
             collapsed={collapsed}
           />
-        </div>
-      )}
-
-      {/* Offboarding - Organization Only */}
-      {isOrganization && (
-        <div>
-          <NavItem 
-            to="/hrms/offboarding" 
-            icon={<i className="fas fa-user-minus" aria-hidden></i>} 
-            label="Offboarding" 
-            onClick={onNavigate} 
-            collapsed={collapsed}
-          />
+          {!collapsed && boardingOpen && (
+            <div className="pl-6 space-y-2">
+              {canAccessOnboarding && (
+                <NavItem
+                  to="/hrms/onboarding"
+                  icon={<i className="fas fa-user-plus" aria-hidden></i>}
+                  label="Onboarding"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                />
+              )}
+              {canAccessOffboarding && (
+                <NavItem
+                  to="/hrms/offboarding"
+                  icon={<i className="fas fa-user-minus" aria-hidden></i>}
+                  label="Offboarding"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                />
+              )}
+              {isOrganization && (
+                <>
+                  <NavItem
+                    to="/hrms/onboarding/checklists"
+                    icon={<i className="fas fa-list-check" aria-hidden></i>}
+                    label="Onboarding Checklists"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                  />
+                  <NavItem
+                    to="/hrms/offboarding/checklists"
+                    icon={<i className="fas fa-list-check" aria-hidden></i>}
+                    label="Offboarding Checklists"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                  />
+                </>
+              )}
+              {isAgent && (
+                <NavItem
+                  to="/hrms/offboarding/my"
+                  icon={<i className="fas fa-user-shield" aria-hidden></i>}
+                  label="My Offboarding"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                />
+              )}
+            </div>
+          )}
         </div>
       )}
 

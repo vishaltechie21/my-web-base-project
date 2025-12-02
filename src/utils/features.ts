@@ -102,6 +102,12 @@ export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeatur
     return user.features?.includes(feature) ?? false
   }
 
+  // "Other" role users only get HRMS access (like HR role) - no CRM features allowed
+  if (user.role === 'other') {
+    // Only allow HRMS feature, ignore any CRM features
+    return feature === 'hrms'
+  }
+
   // Managers and Agents inherit features from their organization
   if (user.role === 'manager' || user.role === 'agent') {
     const orgFeatures = await getOrganizationFeatures(user.organization_id)
@@ -128,6 +134,18 @@ export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature,
   // Organizations check their own features
   if (user.role === 'organization') {
     return user.features?.includes(feature) ?? false
+  }
+
+  // "Other" role users: Default to HRMS only, but can be granted CRM access by organization
+  if (user.role === 'other') {
+    // Always allow HRMS
+    if (feature === 'hrms') return true
+    // Check if CRM features are explicitly granted via features array
+    if (user.features && user.features.includes(feature)) {
+      return true
+    }
+    // Default: no CRM access
+    return false
   }
 
   // For managers/agents, use provided org features or check cache
@@ -166,6 +184,18 @@ export async function getUserFeatures(user: CrmUserProfile | null): Promise<CRMF
   // Organizations get features from their own record
   if (user.role === 'organization') {
     return user.features || []
+  }
+
+  // "Other" role users: Default to HRMS only, but can be granted CRM access by organization
+  if (user.role === 'other') {
+    // Always include HRMS
+    const features: CRMFeature[] = ['hrms']
+    // Add any CRM features explicitly granted
+    if (user.features && user.features.length > 0) {
+      const crmFeatures = user.features.filter(f => f !== 'hrms') as CRMFeature[]
+      features.push(...crmFeatures)
+    }
+    return features
   }
 
   // Managers and Agents inherit features from their organization

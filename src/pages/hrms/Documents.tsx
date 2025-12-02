@@ -76,7 +76,7 @@ export default function Documents() {
             loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
           }
         } else if (profile.role === 'manager') {
-          // Manager can see their team (agents under them)
+          // Manager can see their team (agents under them) and themselves
           const { data: teamData, error: teamError } = await supabase
             .from('users')
             .select('*')
@@ -87,6 +87,8 @@ export default function Documents() {
           if (!teamError && teamData) {
             loadedEmployees = teamData as CrmUserProfile[]
           }
+          // Include manager themselves in the employees list for document viewing
+          loadedEmployees = [profile, ...loadedEmployees]
         } else if (profile.role === 'agent') {
           // Agent can only see themselves
           loadedEmployees = [profile]
@@ -114,11 +116,12 @@ export default function Documents() {
             userIds = loadedEmployees.map(e => e.id)
           }
         } else if (profile.role === 'manager') {
-          // Manager can see their team's documents
+          // Manager can see their team's documents and their own
           if (selectedEmployee) {
             userIds = [selectedEmployee]
           } else {
-            userIds = loadedEmployees.map(e => e.id)
+            // Include manager's own ID along with team members
+            userIds = [profile.id, ...loadedEmployees.map(e => e.id)]
           }
         } else {
           // Agent can only see their own documents
@@ -309,12 +312,13 @@ export default function Documents() {
     if (!profile) return
     try {
       const documentService = new DocumentService(profile)
-      const url = await documentService.getDocumentUrl(documentId)
+      const url = await documentService.getDocumentDataUrl(documentId)
       
       // Open in new tab or download
       const a = document.createElement('a')
       a.href = url
       a.target = '_blank'
+      a.download = '' // Let browser decide download behavior
       a.click()
     } catch (error) {
       console.error('Error downloading document:', error)
@@ -325,6 +329,53 @@ export default function Documents() {
         confirmButtonText: 'OK'
       })
     }
+  }
+
+  const handlePreview = async (document: HRMSDocument) => {
+    if (!profile) return
+    try {
+      const documentService = new DocumentService(profile)
+      const dataUrl = await documentService.getDocumentDataUrl(document.id)
+      
+      // Check if it's an image or PDF
+      const isImage = document.mime_type.startsWith('image/')
+      const isPdf = document.mime_type === 'application/pdf'
+      
+      if (isImage || isPdf) {
+        // Open in modal for preview
+        await Swal.fire({
+          title: document.title,
+          html: isImage 
+            ? `<img src="${dataUrl}" alt="${document.title}" style="max-width: 100%; max-height: 70vh; object-fit: contain;" />`
+            : `<iframe src="${dataUrl}" style="width: 100%; height: 70vh; border: none;"></iframe>`,
+          width: '90%',
+          showCloseButton: true,
+          showConfirmButton: false,
+          customClass: {
+            popup: 'document-preview-modal'
+          }
+        })
+      } else {
+        // For other file types, just download
+        handleDownload(document.id)
+      }
+    } catch (error) {
+      console.error('Error previewing document:', error)
+      await Swal.fire({
+        title: 'Preview Failed',
+        text: error instanceof Error ? error.message : 'Failed to preview document',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  const getDocumentPreviewUrl = (document: HRMSDocument): string | null => {
+    // If document has base64 data, return data URL
+    if (document.file_data) {
+      return `data:${document.mime_type};base64,${document.file_data}`
+    }
+    return null
   }
 
   const handleDelete = async (documentId: string) => {
@@ -555,13 +606,25 @@ export default function Documents() {
                       <div className="border border-neutral-200 rounded-lg p-6 hover:shadow-md transition-shadow bg-white max-w-2xl mx-auto">
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex items-center flex-1">
-                          <div className={`w-12 h-12 rounded-lg flex items-center justify-center mr-3 ${
-                            doc.is_confidential ? 'bg-error/10' : 'bg-primary/10'
-                          }`}>
-                            <i className={`fas fa-file text-2xl ${
-                              doc.is_confidential ? 'text-error' : 'text-primary'
-                            }`}></i>
-                          </div>
+                          {/* Show image preview if available, otherwise show icon */}
+                          {getDocumentPreviewUrl(doc) && doc.mime_type.startsWith('image/') ? (
+                            <div className="w-16 h-16 rounded-lg overflow-hidden mr-3 flex-shrink-0 border border-neutral-200">
+                              <img 
+                                src={getDocumentPreviewUrl(doc)!} 
+                                alt={doc.title}
+                                className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
+                                onClick={() => handlePreview(doc)}
+                              />
+                            </div>
+                          ) : (
+                            <div className={`w-12 h-12 rounded-lg flex items-center justify-center mr-3 ${
+                              doc.is_confidential ? 'bg-error/10' : 'bg-primary/10'
+                            }`}>
+                              <i className={`fas fa-file text-2xl ${
+                                doc.is_confidential ? 'text-error' : 'text-primary'
+                              }`}></i>
+                            </div>
+                          )}
                           <div className="flex-1 min-w-0">
                             <h3 className="font-semibold text-neutral-900 truncate" title={doc.title}>{doc.title}</h3>
                             <p className="text-sm text-neutral-600 capitalize">{doc.document_type.replace(/_/g, ' ')}</p>
@@ -603,9 +666,22 @@ export default function Documents() {
                           </div>
                         )}
                         <div className="flex items-center gap-2">
+                          {(getDocumentPreviewUrl(doc) && (doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf')) ? (
+                            <button
+                              onClick={() => handlePreview(doc)}
+                              className="flex-1 px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm"
+                            >
+                              <i className="fas fa-eye mr-1"></i>
+                              Preview
+                            </button>
+                          ) : null}
                           <button
                             onClick={() => handleDownload(doc.id)}
-                            className="flex-1 px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm"
+                            className={`px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm ${
+                              (getDocumentPreviewUrl(doc) && (doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf')) 
+                                ? '' 
+                                : 'flex-1'
+                            }`}
                           >
                             <i className="fas fa-download mr-1"></i>
                             Download

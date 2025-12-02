@@ -3,6 +3,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
+import { supabase } from '../../../supabase/lib/supabase'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
@@ -71,12 +72,12 @@ export default function Tasks() {
         const employeeService = new EmployeeService(profile)
         const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
 
-        // Load employees for task assignment (only for admin/organization/hr)
-        if (['administrator', 'organization', 'hr'].includes(profile.role)) {
+        // Load employees for task assignment
+        if (['administrator', 'organization', 'hr', 'manager'].includes(profile.role)) {
           if (profile.role === 'hr') {
             const hrEmployees = await HrManagementService.getHrEmployees()
             const mappedHrEmployees: TaskAssignableUser[] = hrEmployees
-              .filter(emp => ['agent', 'manager'].includes(emp.role))
+              .filter(emp => ['agent', 'manager', 'other'].includes(emp.role))
               .map((emp) => ({
                 id: emp.id,
                 name: emp.name,
@@ -86,10 +87,45 @@ export default function Tasks() {
                 organization_id: emp.organization_id
               }))
             setEmployees(mappedHrEmployees)
+          } else if (profile.role === 'manager') {
+            // Load manager's team members (agents who report to this manager via reporting_manager_id or parent_id) + manager themselves
+            const { data: teamMembers, error: teamError } = await supabase
+              .from('users')
+              .select('id, name, email, role, organization_id')
+              .or(`reporting_manager_id.eq.${profile.id},parent_id.eq.${profile.id}`)
+              .eq('role', 'agent')
+              .order('name', { ascending: true })
+
+            if (teamError) {
+              console.error('Error loading team members:', teamError)
+            }
+
+            // Include manager themselves in the list so they can assign tasks to themselves
+            const mappedTeamMembers: TaskAssignableUser[] = [
+              // Manager themselves (first in list)
+              {
+                id: profile.id,
+                name: profile.name || 'Myself',
+                email: profile.email,
+                role: profile.role,
+                hr_manager_id: null,
+                organization_id: profile.organization_id
+              },
+              // Team members
+              ...(teamMembers || []).map((emp) => ({
+                id: emp.id,
+                name: emp.name,
+                email: emp.email,
+                role: emp.role,
+                hr_manager_id: null,
+                organization_id: emp.organization_id
+              }))
+            ]
+            setEmployees(mappedTeamMembers)
           } else if (organizationId) {
             const loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
             const mappedEmployees: TaskAssignableUser[] = loadedEmployees
-              .filter(emp => ['agent', 'manager'].includes(emp.role))
+              .filter(emp => ['agent', 'manager', 'other'].includes(emp.role))
               .map((emp) => ({
                 id: emp.id,
                 name: emp.name,
@@ -104,14 +140,24 @@ export default function Tasks() {
 
         // Load tasks
         const loadedTasks = await taskService.getTasks()
-        setTasks(loadedTasks)
+        setTasks(loadedTasks || [])
 
-        // Mark overdue tasks periodically
+        // Mark overdue tasks periodically (only for administrators, organizations, and HR)
         if (['administrator', 'organization', 'hr'].includes(profile.role)) {
           await taskService.markOverdueTasks()
         }
       } catch (error) {
         console.error('Error loading tasks:', error)
+        setTasks([])
+        // Show error message to user
+        if (error instanceof Error) {
+          await Swal.fire({
+            title: 'Error Loading Tasks',
+            text: error.message || 'Failed to load tasks. Please try again.',
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+        }
       } finally {
         setLoading(false)
       }
@@ -216,8 +262,47 @@ export default function Tasks() {
     }
 
     try {
+      // Ensure due_date is properly formatted in ISO 8601 format with timezone
+      // datetime-local returns YYYY-MM-DDTHH:mm in local time, need to convert to ISO string with timezone
+      let formattedDueDate = createForm.due_date
+      if (formattedDueDate) {
+        if (!formattedDueDate.includes('T')) {
+          // If date doesn't have time component, add default time (end of day) in local timezone
+          const localDate = new Date(`${formattedDueDate}T23:59:59`)
+          formattedDueDate = localDate.toISOString()
+        } else if (formattedDueDate.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
+          // If format is YYYY-MM-DDTHH:mm, convert from local time to ISO string
+          // datetime-local value is in local time, create Date object and convert to ISO
+          const localDate = new Date(formattedDueDate)
+          // Check if date is valid
+          if (isNaN(localDate.getTime())) {
+            throw new Error('Invalid due date format')
+          }
+          formattedDueDate = localDate.toISOString()
+        } else if (formattedDueDate.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/)) {
+          // If format is YYYY-MM-DDTHH:mm:ss, convert from local time to ISO string
+          const localDate = new Date(formattedDueDate)
+          if (isNaN(localDate.getTime())) {
+            throw new Error('Invalid due date format')
+          }
+          formattedDueDate = localDate.toISOString()
+        } else if (formattedDueDate.includes('Z') || formattedDueDate.includes('+') || formattedDueDate.includes('-', 10)) {
+          // Already in ISO format with timezone, use as is - no conversion needed
+        } else {
+          // Fallback: try to parse as local date and convert to ISO
+          const localDate = new Date(formattedDueDate)
+          if (isNaN(localDate.getTime())) {
+            throw new Error('Invalid due date format')
+          }
+          formattedDueDate = localDate.toISOString()
+        }
+      }
+
       const taskService = new HrmsTaskService(profile)
-      await taskService.createTask(createForm)
+      await taskService.createTask({
+        ...createForm,
+        due_date: formattedDueDate
+      })
       
       await Swal.fire({
         title: 'Success!',
@@ -254,7 +339,7 @@ export default function Tasks() {
     if (!profile) return
 
     let statusUpdateNote: string | null = null
-    const requiresNote = profile.role === 'agent' || profile.role === 'manager'
+    const requiresNote = profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other'
 
     if (requiresNote) {
       const noteResult = await Swal.fire({
@@ -348,8 +433,8 @@ export default function Tasks() {
     }
   }
 
-  const canCreateTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
-  const canDeleteTask = canCreateTask
+  const canCreateTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr' || profile?.role === 'manager'
+  const canDeleteTask = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
 
   const getStatusColor = (status: HrmsTaskStatus) => {
     switch (status) {
@@ -631,7 +716,7 @@ export default function Tasks() {
                                 <i className="fas fa-eye mr-1"></i>
                                 View
                               </button>
-                              {(profile?.role === 'agent' || profile?.role === 'manager') && task.assigned_to === profile.id && task.status !== 'completed' && (
+                              {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other') && task.assigned_to === profile.id && task.status !== 'completed' && (
                                 <button
                                   onClick={() => handleUpdateTaskStatus(task.id, 'completed')}
                                   className="px-3 py-1.5 bg-success text-white rounded-lg hover:bg-success/90 transition-colors text-sm"
@@ -735,10 +820,19 @@ export default function Tasks() {
                   <input
                     type="datetime-local"
                     value={createForm.due_date}
-                    onChange={(e) => setCreateForm({ ...createForm, due_date: e.target.value })}
+                    onChange={(e) => {
+                      // datetime-local input returns value in 24-hour format: YYYY-MM-DDTHH:mm
+                      // Store the value directly - it's already in the correct format
+                      const value = e.target.value
+                      setCreateForm({ ...createForm, due_date: value })
+                    }}
+                    step="60"
                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     required
                   />
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Time is in 24-hour format (HH:mm)
+                  </p>
                 </div>
               </div>
 

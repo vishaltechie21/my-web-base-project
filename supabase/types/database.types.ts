@@ -703,6 +703,134 @@ export type Database = {
           },
         ]
       }
+      employee_offboarding: {
+        Row: {
+          assigned_hr_id: string
+          checklist_template_id: string
+          completed_at: string | null
+          created_at: string
+          exit_date: string
+          exit_reason: string
+          id: string
+          progress: Json
+          started_at: string
+          status: Database["public"]["Enums"]["onboarding_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assigned_hr_id: string
+          checklist_template_id: string
+          completed_at?: string | null
+          created_at?: string
+          exit_date: string
+          exit_reason: string
+          id?: string
+          progress?: Json
+          started_at?: string
+          status?: Database["public"]["Enums"]["onboarding_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assigned_hr_id?: string
+          checklist_template_id?: string
+          completed_at?: string | null
+          created_at?: string
+          exit_date?: string
+          exit_reason?: string
+          id?: string
+          progress?: Json
+          started_at?: string
+          status?: Database["public"]["Enums"]["onboarding_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_offboarding_assigned_hr_id_fkey"
+            columns: ["assigned_hr_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_offboarding_checklist_template_id_fkey"
+            columns: ["checklist_template_id"]
+            isOneToOne: false
+            referencedRelation: "offboarding_checklists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_offboarding_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employee_onboarding: {
+        Row: {
+          assigned_hr_id: string
+          checklist_template_id: string
+          completed_at: string | null
+          created_at: string
+          id: string
+          progress: Json
+          started_at: string
+          status: Database["public"]["Enums"]["onboarding_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assigned_hr_id: string
+          checklist_template_id: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          progress?: Json
+          started_at?: string
+          status?: Database["public"]["Enums"]["onboarding_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assigned_hr_id?: string
+          checklist_template_id?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          progress?: Json
+          started_at?: string
+          status?: Database["public"]["Enums"]["onboarding_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_onboarding_assigned_hr_id_fkey"
+            columns: ["assigned_hr_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_onboarding_checklist_template_id_fkey"
+            columns: ["checklist_template_id"]
+            isOneToOne: false
+            referencedRelation: "onboarding_checklists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_onboarding_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employee_timeline_events: {
         Row: {
           created_at: string | null
@@ -790,8 +918,9 @@ export type Database = {
           created_at: string
           document_type: Database["public"]["Enums"]["hrms_document_type"]
           expiry_date: string | null
+          file_data: string | null
           file_name: string
-          file_path: string
+          file_path: string | null
           file_size: number
           id: string
           is_confidential: boolean
@@ -806,8 +935,9 @@ export type Database = {
           created_at?: string
           document_type: Database["public"]["Enums"]["hrms_document_type"]
           expiry_date?: string | null
+          file_data?: string | null
           file_name: string
-          file_path: string
+          file_path?: string | null
           file_size: number
           id?: string
           is_confidential?: boolean
@@ -822,8 +952,9 @@ export type Database = {
           created_at?: string
           document_type?: Database["public"]["Enums"]["hrms_document_type"]
           expiry_date?: string | null
+          file_data?: string | null
           file_name?: string
-          file_path?: string
+          file_path?: string | null
           file_size?: number
           id?: string
           is_confidential?: boolean
@@ -868,6 +999,7 @@ export type Database = {
           performance_impacted: boolean
           priority: Database["public"]["Enums"]["hrms_task_priority"]
           status: Database["public"]["Enums"]["hrms_task_status"]
+          status_update_note: string | null
           title: string
           update_reminder_hours: number
           updated_at: string
@@ -888,6 +1020,7 @@ export type Database = {
           performance_impacted?: boolean
           priority?: Database["public"]["Enums"]["hrms_task_priority"]
           status?: Database["public"]["Enums"]["hrms_task_status"]
+          status_update_note?: string | null
           title: string
           update_reminder_hours?: number
           updated_at?: string
@@ -908,6 +1041,7 @@ export type Database = {
           performance_impacted?: boolean
           priority?: Database["public"]["Enums"]["hrms_task_priority"]
           status?: Database["public"]["Enums"]["hrms_task_status"]
+          status_update_note?: string | null
           title?: string
           update_reminder_hours?: number
           updated_at?: string
@@ -1566,6 +1700,82 @@ export type Database = {
           },
         ]
       }
+      offboarding_checklists: {
+        Row: {
+          created_at: string
+          id: string
+          is_default: boolean
+          items: Json
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          items?: Json
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          items?: Json
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offboarding_checklists_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      onboarding_checklists: {
+        Row: {
+          created_at: string
+          id: string
+          is_default: boolean
+          items: Json
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          items?: Json
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          items?: Json
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_checklists_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organization_tata_tele_config: {
         Row: {
           calling_platform: string | null
@@ -1965,88 +2175,6 @@ export type Database = {
           },
         ]
       }
-      unit_timeline_events: {
-        Row: {
-          created_at: string | null
-          created_by: string | null
-          description: string | null
-          duration: number | null
-          event_date: string | null
-          event_subtype: string | null
-          event_type: string
-          id: string
-          is_private: boolean | null
-          metadata: Json | null
-          notes: string | null
-          organization_id: string
-          outcome: string | null
-          plot_id: string
-          priority: string | null
-          title: string
-          updated_at: string | null
-        }
-        Insert: {
-          created_at?: string | null
-          created_by?: string | null
-          description?: string | null
-          duration?: number | null
-          event_date?: string | null
-          event_subtype?: string | null
-          event_type: string
-          id?: string
-          is_private?: boolean | null
-          metadata?: Json | null
-          notes?: string | null
-          organization_id: string
-          outcome?: string | null
-          plot_id: string
-          priority?: string | null
-          title: string
-          updated_at?: string | null
-        }
-        Update: {
-          created_at?: string | null
-          created_by?: string | null
-          description?: string | null
-          duration?: number | null
-          event_date?: string | null
-          event_subtype?: string | null
-          event_type?: string
-          id?: string
-          is_private?: boolean | null
-          metadata?: Json | null
-          notes?: string | null
-          organization_id?: string
-          outcome?: string | null
-          plot_id?: string
-          priority?: string | null
-          title?: string
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "unit_timeline_events_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "unit_timeline_events_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "unit_timeline_events_plot_id_fkey"
-            columns: ["plot_id"]
-            isOneToOne: false
-            referencedRelation: "plots"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       unit_release_requests: {
         Row: {
           created_at: string
@@ -2150,6 +2278,88 @@ export type Database = {
           },
         ]
       }
+      unit_timeline_events: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          duration: number | null
+          event_date: string | null
+          event_subtype: string | null
+          event_type: string
+          id: string
+          is_private: boolean | null
+          metadata: Json | null
+          notes: string | null
+          organization_id: string
+          outcome: string | null
+          plot_id: string
+          priority: string | null
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          duration?: number | null
+          event_date?: string | null
+          event_subtype?: string | null
+          event_type: string
+          id?: string
+          is_private?: boolean | null
+          metadata?: Json | null
+          notes?: string | null
+          organization_id: string
+          outcome?: string | null
+          plot_id: string
+          priority?: string | null
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          duration?: number | null
+          event_date?: string | null
+          event_subtype?: string | null
+          event_type?: string
+          id?: string
+          is_private?: boolean | null
+          metadata?: Json | null
+          notes?: string | null
+          organization_id?: string
+          outcome?: string | null
+          plot_id?: string
+          priority?: string | null
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unit_timeline_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unit_timeline_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unit_timeline_events_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           aadhaar_number: string | null
@@ -2184,6 +2394,9 @@ export type Database = {
           last_token_refresh: string | null
           lead_statuses: string[] | null
           name: string
+          onboarding_status:
+            | Database["public"]["Enums"]["onboarding_status"]
+            | null
           organization_id: string | null
           organization_token: string | null
           pan_number: string | null
@@ -2194,9 +2407,12 @@ export type Database = {
           pincode: string | null
           preferences: Json | null
           profile_image: string | null
+          profile_type: string | null
           reporting_manager_id: string | null
+          resume_path: string | null
           role: Database["public"]["Enums"]["crm_role"]
           salary: number | null
+          source: string | null
           state: string | null
           status: Database["public"]["Enums"]["crm_user_status"]
           token_active: boolean | null
@@ -2238,6 +2454,9 @@ export type Database = {
           last_token_refresh?: string | null
           lead_statuses?: string[] | null
           name: string
+          onboarding_status?:
+            | Database["public"]["Enums"]["onboarding_status"]
+            | null
           organization_id?: string | null
           organization_token?: string | null
           pan_number?: string | null
@@ -2248,9 +2467,12 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
+          resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
           salary?: number | null
+          source?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
           token_active?: boolean | null
@@ -2292,6 +2514,9 @@ export type Database = {
           last_token_refresh?: string | null
           lead_statuses?: string[] | null
           name?: string
+          onboarding_status?:
+            | Database["public"]["Enums"]["onboarding_status"]
+            | null
           organization_id?: string | null
           organization_token?: string | null
           pan_number?: string | null
@@ -2302,9 +2527,12 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
+          resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
           salary?: number | null
+          source?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
           token_active?: boolean | null
@@ -2431,7 +2659,13 @@ export type Database = {
         | "integration_sync"
         | "task_reminder"
         | "message"
-      crm_role: "administrator" | "organization" | "manager" | "agent" | "hr"
+      crm_role:
+        | "administrator"
+        | "organization"
+        | "manager"
+        | "agent"
+        | "hr"
+        | "other"
       crm_user_status: "active" | "inactive" | "suspended"
       employment_status: "active" | "on_leave" | "terminated" | "resigned"
       employment_type: "full_time" | "part_time" | "contract" | "intern"
@@ -2452,12 +2686,17 @@ export type Database = {
         | "cancelled"
       kpi_status: "on_track" | "at_risk" | "below_target"
       leave_request_status: "pending" | "approved" | "rejected" | "cancelled"
+      onboarding_status: "pending" | "in_progress" | "completed" | "rejected"
       payroll_sync_status: "success" | "failed" | "partial"
       payroll_sync_type: "salary" | "incentive" | "attendance" | "full"
       plot_status: "available" | "sold" | "hold" | "strong_hold"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
-      unit_release_request_status: "requested" | "approved" | "rejected" | "cancelled"
+      unit_release_request_status:
+        | "requested"
+        | "approved"
+        | "rejected"
+        | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2611,7 +2850,14 @@ export const Constants = {
         "task_reminder",
         "message",
       ],
-      crm_role: ["administrator", "organization", "manager", "agent", "hr"],
+      crm_role: [
+        "administrator",
+        "organization",
+        "manager",
+        "agent",
+        "hr",
+        "other",
+      ],
       crm_user_status: ["active", "inactive", "suspended"],
       employment_status: ["active", "on_leave", "terminated", "resigned"],
       employment_type: ["full_time", "part_time", "contract", "intern"],
@@ -2634,6 +2880,7 @@ export const Constants = {
       ],
       kpi_status: ["on_track", "at_risk", "below_target"],
       leave_request_status: ["pending", "approved", "rejected", "cancelled"],
+      onboarding_status: ["pending", "in_progress", "completed", "rejected"],
       payroll_sync_status: ["success", "failed", "partial"],
       payroll_sync_type: ["salary", "incentive", "attendance", "full"],
       plot_status: ["available", "sold", "hold", "strong_hold"],

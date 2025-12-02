@@ -6,7 +6,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { UserService } from '../../services/userService'
 import { supabase } from '../../../supabase/lib/supabase'
-import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_PASSWORD_LENGTH, MAX_EMAIL_LENGTH } from '../../utils/inputSanitizers'
 import PasswordInput from '../../components/PasswordInput'
 
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
@@ -126,6 +126,12 @@ export default function CreateManager() {
   const [formError, setFormError] = useState<string | null>(null)
   const [managerImageError, setManagerImageError] = useState<string | null>(null)
   const [agentImageErrors, setAgentImageErrors] = useState<Record<string, string | null>>({})
+  const [managerNameError, setManagerNameError] = useState<string | null>(null)
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
+  const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
+  const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
   const [submitting, setSubmitting] = useState(false)
   const [loadingExisting, setLoadingExisting] = useState<boolean>(isEditMode)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -327,12 +333,21 @@ export default function CreateManager() {
     if (field === 'profileImage') {
       setManagerImageError(null)
     }
+    if (field === 'password' && value !== null) {
+      const error = validateInputLength(value, 'password')
+      setManagerPasswordError(error)
+    }
+    if (field === 'email' && value !== null) {
+      const error = validateInputLength(value, 'email')
+      setManagerEmailError(error)
+    }
   }
 
   const handleAgentChange = (
     index: number,
     field: 'name' | 'email' | 'password' | 'status',
-    value: string
+    value: string,
+    originalValue?: string
   ) => {
     setAgents(prev =>
       prev.map((agent, agentIndex) => {
@@ -348,6 +363,18 @@ export default function CreateManager() {
       })
     )
     setFormError(null)
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setAgentNameErrors(prev => ({ ...prev, [index]: error }))
+    }
+    if (field === 'password') {
+      const error = validateInputLength(value, 'password')
+      setAgentPasswordErrors(prev => ({ ...prev, [index]: error }))
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setAgentEmailErrors(prev => ({ ...prev, [index]: error }))
+    }
   }
 
   const handleAddAgent = () => {
@@ -811,11 +838,27 @@ export default function CreateManager() {
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={event => handleManagerInputChange('name', sanitizeAlphabeticInput(event.target.value))}
-                  className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+                  onChange={event => {
+                    const originalValue = event.target.value
+                    const sanitized = sanitizeAlphabeticInput(originalValue)
+                    handleManagerInputChange('name', sanitized)
+                    const error = validateNameInput(sanitized, originalValue)
+                    setManagerNameError(error)
+                  }}
+                  maxLength={MAX_NAME_LENGTH}
+                  className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 ${
+                    managerNameError
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-primary'
+                  }`}
                   placeholder="Enter manager name"
                   required
-                />  
+                />
+                {managerNameError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerNameError}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -824,10 +867,20 @@ export default function CreateManager() {
                   type="email"
                   value={formData.email}
                   onChange={event => handleManagerInputChange('email', event.target.value)}
-                  className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+                  maxLength={MAX_EMAIL_LENGTH}
+                  className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 ${
+                    managerEmailError
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-primary'
+                  }`}
                   placeholder="Enter manager email"
                   required
                 />
+                {managerEmailError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerEmailError}
+                  </p>
+                )}
               </div>
 
               {!isEditMode && (
@@ -836,11 +889,21 @@ export default function CreateManager() {
                   <PasswordInput
                     value={formData.password}
                     onChange={event => handleManagerInputChange('password', event.target.value)}
-                    className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+                    maxLength={MAX_PASSWORD_LENGTH}
+                    className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 ${
+                      managerPasswordError
+                        ? 'border-error focus:ring-error'
+                        : 'border-neutral-300 focus:ring-primary'
+                    }`}
                     placeholder="Enter manager password"
                     minLength={8}
                     required
                   />
+                  {managerPasswordError && (
+                    <p className="mt-1 text-xs text-error" role="alert">
+                      {managerPasswordError}
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-neutral-500">Use at least 8 characters.</p>
                 </div>
               )}
@@ -977,9 +1040,24 @@ export default function CreateManager() {
                           <input
                             type="text"
                             value={agent.name}
-                            onChange={event => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
-                            className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                            onChange={event => {
+                              const originalValue = event.target.value
+                              const sanitized = sanitizeAlphabeticInput(originalValue)
+                              handleAgentChange(index, 'name', sanitized, originalValue)
+                            }}
+                            maxLength={MAX_NAME_LENGTH}
+                            className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 text-sm ${
+                              agentNameErrors[index]
+                                ? 'border-error focus:ring-error'
+                                : 'border-neutral-300 focus:ring-primary'
+                            }`}
+                            required
                           />
+                          {agentNameErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentNameErrors[index]}
+                            </p>
+                          )}
                         </div>
 
                         <div>
@@ -990,8 +1068,19 @@ export default function CreateManager() {
                             type="email"
                             value={agent.email}
                             onChange={event => handleAgentChange(index, 'email', event.target.value)}
-                            className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                            maxLength={MAX_EMAIL_LENGTH}
+                            className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 text-sm ${
+                              agentEmailErrors[index]
+                                ? 'border-error focus:ring-error'
+                                : 'border-neutral-300 focus:ring-primary'
+                            }`}
+                            required
                           />
+                          {agentEmailErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentEmailErrors[index]}
+                            </p>
+                          )}
                         </div>
 
                         {!isEditMode && (
@@ -1004,10 +1093,21 @@ export default function CreateManager() {
                               onChange={event =>
                                 handleAgentChange(index, 'password', event.target.value)
                               }
-                              className="w-full rounded-md border border-neutral-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                              maxLength={MAX_PASSWORD_LENGTH}
+                              className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 text-sm ${
+                                agentPasswordErrors[index]
+                                  ? 'border-error focus:ring-error'
+                                  : 'border-neutral-300 focus:ring-primary'
+                              }`}
                               placeholder="Temporary password"
                               minLength={8}
+                              required
                             />
+                            {agentPasswordErrors[index] && (
+                              <p className="mt-1 text-xs text-error" role="alert">
+                                {agentPasswordErrors[index]}
+                              </p>
+                            )}
                           </div>
                         )}
 

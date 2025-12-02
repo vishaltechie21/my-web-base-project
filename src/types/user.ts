@@ -1,4 +1,4 @@
-export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent'
+export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent' | 'other'
 
 export type OrganizationPermission =
   | 'delete_managers'
@@ -47,6 +47,7 @@ export interface CrmUserProfile {
   is_available_for_calls?: boolean
   reporting_manager_id?: string | null
   hr_manager_id?: string | null
+  profile_type?: string | null
   created_at: string
   updated_at: string
 }

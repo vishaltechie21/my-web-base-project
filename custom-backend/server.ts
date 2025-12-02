@@ -28,6 +28,9 @@ import payrollRoutes from './src/routes/payroll.js';
 import biometricRoutes from './src/routes/biometric.js';
 import hrRoutes from './src/routes/hr.js';
 import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
+import performanceRoutes from './src/routes/performance.js';
+import onboardingRoutes from './src/routes/onboarding.js';
+import offboardingRoutes from './src/routes/offboarding.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -116,6 +119,9 @@ app.use('/api/email', emailRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/hr', hrRoutes);
 app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
+app.use('/api/performance', performanceRoutes);
+app.use('/api/onboarding', onboardingRoutes);
+app.use('/api/offboarding', offboardingRoutes);
 app.use('/', tataTeleRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
@@ -580,9 +586,14 @@ facebookLeads.setSocketIO(io);
         const status = facebookLeads.getStatus();
         console.log(`Meta configuration loaded: ${status.forms.length} active forms for org ${config.organization_id}`);
       }
+    } else {
+      console.log('ℹ️  No Meta webhook configurations found in database');
     }
   } catch (error) {
-    console.error('Error loading Meta configurations:', error);
+    // Only log if it's not a connection error (those are handled in the service)
+    if (!(error instanceof Error && error.message?.includes('fetch failed'))) {
+      console.error('Error loading Meta configurations:', error);
+    }
   }
 })();
 
@@ -590,17 +601,23 @@ facebookLeads.setSocketIO(io);
 io.on('connection', async (socket: Socket) => {
   console.log(`Client connected: ${socket.id} (Total: ${io.engine.clientsCount})`);
   
-  // Try to load Meta configuration from database
-  try {
-    const { MetaConfigService } = await import('./src/services/metaConfigService.js');
-    const configs = await MetaConfigService.getAllConfigs();
-    
-    if (configs && configs.length > 0 && configs[0]) {
-      const config = configs[0];
-      await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
+  // Try to load Meta configuration from database (only if not already loaded)
+  // Skip loading on every connection to avoid repeated errors
+  if (!facebookLeads.getStatus().organizationId) {
+    try {
+      const { MetaConfigService } = await import('./src/services/metaConfigService.js');
+      const configs = await MetaConfigService.getAllConfigs();
+      
+      if (configs && configs.length > 0 && configs[0]) {
+        const config = configs[0];
+        await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
+      }
+    } catch (error) {
+      // Silently handle connection errors (already logged in service)
+      if (!(error instanceof Error && error.message?.includes('fetch failed'))) {
+        console.error('Error loading Meta configuration:', error);
+      }
     }
-  } catch (error) {
-    console.error('Error loading Meta configuration:', error);
   }
   
   // Send initial connection confirmation

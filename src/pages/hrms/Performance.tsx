@@ -30,7 +30,7 @@ export default function Performance() {
 
           const appraisalsData = await performanceService.getAppraisals({
             organizationId,
-            userId: profile.role === 'agent' ? profile.id : undefined
+            userId: (profile.role === 'agent' || profile.role === 'other') ? profile.id : undefined
           })
           setAppraisals(appraisalsData)
         }
