@@ -3,19 +3,33 @@ import { useProfile } from '../../hooks/useProfile'
 import { supabase } from '../../../supabase/lib/supabase'
 import { hashPassword, verifyPassword } from '../../utils/hash'
 import type { CrmUserProfile } from '../../types/user'
+import { ExportService } from '../../services/exportService'
 import Swal from 'sweetalert2'
+import Avatar from '../../components/Avatar'
+import PasswordInput from '../../components/PasswordInput'
+import { validateInputLength, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'preferences'>('profile')
-  
+  const isAdministrator = profile?.role === 'administrator'
+  const [profileImage, setProfileImage] = useState<string | null>(null)
+  const [profileImageError, setProfileImageError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null)
+  const [initialProfileData, setInitialProfileData] = useState<{
+    name: string
+    email: string
+    profileImage: string | null
+  } | null>(null)
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   // Profile form state
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
-    status: 'active' as 'active' | 'inactive' | 'suspended'
+    email: ''
   })
   
   // Security form state
@@ -31,25 +45,204 @@ export default function ProfileSettings() {
     darkMode: false
   })
 
+  // Download modal state
+  const [showDownloadModal, setShowDownloadModal] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadOptions, setDownloadOptions] = useState({
+    leads: false,
+    deals: false
+  })
+  const [hasLeadsData, setHasLeadsData] = useState(false)
+  const [hasDealsData, setHasDealsData] = useState(false)
+
   // Load profile data
   useEffect(() => {
-    if (profile) {
+    if (!profile) {
+      return
+    }
+
+    const nextInitial = {
+      name: profile.name,
+      email: profile.email,
+      profileImage: profile.profile_image ?? null
+    }
+
+    setInitialProfileData((prev) => {
+      const isSame =
+        prev?.name === nextInitial.name &&
+        prev?.email === nextInitial.email &&
+        prev?.profileImage === nextInitial.profileImage
+
+      if (isSame) {
+        return prev
+      }
+
       setFormData({
-        name: profile.name,
-        email: profile.email,
-        status: profile.status
+        name: nextInitial.name,
+        email: nextInitial.email
       })
-      
-      // If user is not administrator and security tab is active, switch to profile tab
-      if (profile.role !== 'administrator' && activeTab === 'security') {
-        setActiveTab('profile')
+      setProfileImage(nextInitial.profileImage)
+      return nextInitial
+    })
+  }, [profile])
+
+  useEffect(() => {
+    if (profile?.role !== 'administrator' && activeTab === 'security') {
+      setActiveTab('profile')
+    }
+  }, [activeTab, profile?.role])
+
+  const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
+
+  const handleProfileImageChange = async (file?: File) => {
+    setProfileImageError(null)
+
+    if (!file) {
+      setProfileImage(null)
+      window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: null } }))
+      return
+    }
+
+    // Validate file type - only JPG and PNG allowed
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png']
+    const fileType = file.type.toLowerCase()
+    if (!allowedTypes.includes(fileType)) {
+      setProfileImageError('Only JPG and PNG formats are allowed.')
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setProfileImageError('Profile image must be under 2MB.')
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setProfileImage(dataUrl)
+      window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: dataUrl } }))
+    } catch (error) {
+      console.error('Error reading profile image:', error)
+      setProfileImageError('Unable to read profile image. Please try a different file.')
+    }
+  }
+
+  const readFileAsDataUrl = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result)
+        } else {
+          reject(new Error('Invalid image format'))
+        }
+      }
+      reader.onerror = () => reject(reader.error ?? new Error('Unable to read image'))
+      reader.readAsDataURL(file)
+    })
+  }
+
+  useEffect(() => {
+    if (!initialProfileData) {
+      setHasUnsavedChanges(false)
+      return
+    }
+
+    const isDirty =
+      formData.name !== initialProfileData.name ||
+      formData.email !== initialProfileData.email ||
+      profileImage !== initialProfileData.profileImage
+
+    setHasUnsavedChanges((prev) => (prev === isDirty ? prev : isDirty))
+  }, [formData, profileImage, initialProfileData])
+
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges) {
+        return
+      }
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [hasUnsavedChanges])
+
+  useEffect(() => {
+    const detail = hasUnsavedChanges
+      ? {
+          disabled: true,
+          message: 'You have unsaved profile changes. Please save or discard them before leaving this page.'
+        }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      if (hasUnsavedChanges) {
+        window.dispatchEvent(
+          new CustomEvent('lead-profile-edit-state-change', {
+            detail: { disabled: false }
+          })
+        )
       }
     }
-  }, [profile, activeTab])
+  }, [hasUnsavedChanges])
 
-  const handleProfileUpdate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!profile) return
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [])
+
+  // Check if data exists for download (only for organizations)
+  useEffect(() => {
+    if (profile?.role === 'organization' && profile?.id) {
+      const checkData = async () => {
+        const [leads, deals] = await Promise.all([
+          ExportService.hasLeadsData(profile.id),
+          ExportService.hasDealsData(profile.id)
+        ])
+        setHasLeadsData(leads)
+        setHasDealsData(deals)
+      }
+      checkData()
+    }
+  }, [profile?.role, profile?.id])
+
+  const resetProfileForm = () => {
+    if (!initialProfileData) {
+      return
+    }
+
+    setFormData({
+      name: initialProfileData.name,
+      email: initialProfileData.email
+    })
+    setProfileImage(initialProfileData.profileImage)
+    setProfileImageError(null)
+
+    window.dispatchEvent(
+      new CustomEvent('profile-image-preview', {
+        detail: { image: initialProfileData.profileImage }
+      })
+    )
+  }
+
+  const submitProfileUpdate = async (): Promise<boolean> => {
+    if (!profile) {
+      return false
+    }
 
     setSaving(true)
     try {
@@ -58,12 +251,14 @@ export default function ProfileSettings() {
         .update({
           name: formData.name,
           email: formData.email,
-          status: formData.status,
+          profile_image: profileImage,
           updated_at: new Date().toISOString()
         })
         .eq('id', profile.id)
 
-      if (error) throw error
+      if (error) {
+        throw error
+      }
 
       // Update local session
       const savedSession = localStorage.getItem('user_session')
@@ -71,8 +266,19 @@ export default function ProfileSettings() {
         const parsed = JSON.parse(savedSession)
         parsed.name = formData.name
         parsed.email = formData.email
+        parsed.profile_image = profileImage
         localStorage.setItem('user_session', JSON.stringify(parsed))
       }
+
+      window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: profileImage } }))
+      window.dispatchEvent(new Event('sessionUpdated'))
+
+      setInitialProfileData({
+        name: formData.name,
+        email: formData.email,
+        profileImage
+      })
+      setHasUnsavedChanges(false)
 
       await Swal.fire({
         icon: 'success',
@@ -81,6 +287,7 @@ export default function ProfileSettings() {
         timer: 2000,
         showConfirmButton: false
       })
+      return true
     } catch (error) {
       console.error('Error updating profile:', error)
       await Swal.fire({
@@ -88,9 +295,15 @@ export default function ProfileSettings() {
         title: 'Update Failed',
         text: 'Failed to update profile. Please try again.',
       })
+      return false
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleProfileUpdate = async (event?: React.FormEvent) => {
+    event?.preventDefault()
+    await submitProfileUpdate()
   }
 
   const handlePasswordChange = async (e: React.FormEvent) => {
@@ -270,6 +483,122 @@ export default function ProfileSettings() {
     }
   }
 
+  const handleTabChange = async (tab: 'profile' | 'security' | 'preferences') => {
+    if (tab === activeTab) {
+      return
+    }
+
+    if (hasUnsavedChanges && activeTab === 'profile') {
+      const result = await Swal.fire({
+        icon: 'warning',
+        title: 'Unsaved Changes',
+        text: 'You have unsaved changes to your profile. What would you like to do?',
+        showCancelButton: true,
+        showDenyButton: true,
+        confirmButtonText: 'Save Changes',
+        denyButtonText: 'Discard Changes',
+        cancelButtonText: 'Cancel'
+      })
+
+      if (result.isDismissed) {
+        return
+      }
+
+      if (result.isConfirmed) {
+        const saved = await submitProfileUpdate()
+        if (!saved) {
+          return
+        }
+      }
+
+      if (result.isDenied) {
+        resetProfileForm()
+      }
+    }
+
+    setActiveTab(tab)
+  }
+
+  const handleDownloadClick = () => {
+    setShowDownloadModal(true)
+    setDownloadOptions({ leads: false, deals: false })
+  }
+
+  const handleDownload = async () => {
+    if (!profile?.id || (!downloadOptions.leads && !downloadOptions.deals)) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'Selection Required',
+        text: 'Please select at least one option to download.',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    setDownloading(true)
+    setShowDownloadModal(false)
+
+    try {
+      Swal.fire({
+        title: 'Preparing Download...',
+        text: 'Please wait while we prepare your data.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
+      if (downloadOptions.leads && downloadOptions.deals) {
+        await ExportService.exportLeadsAndDeals(profile.id)
+        await Swal.fire({
+          icon: 'success',
+          title: 'Download Complete!',
+          text: 'Your leads and deals data has been downloaded successfully.',
+          confirmButtonText: 'OK'
+        })
+      } else if (downloadOptions.leads) {
+        await ExportService.exportLeads(profile.id)
+        await Swal.fire({
+          icon: 'success',
+          title: 'Download Complete!',
+          text: 'Your leads data has been downloaded successfully.',
+          confirmButtonText: 'OK'
+        })
+      } else if (downloadOptions.deals) {
+        await ExportService.exportDeals(profile.id)
+        await Swal.fire({
+          icon: 'success',
+          title: 'Download Complete!',
+          text: 'Your deals data has been downloaded successfully.',
+          confirmButtonText: 'OK'
+        })
+      }
+    } catch (error) {
+      console.error('Download error:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Failed to download data'
+      
+      if (errorMessage.includes('No data available')) {
+        await Swal.fire({
+          icon: 'info',
+          title: 'No Data Available',
+          text: 'There is no data available to export for the selected option(s).',
+          confirmButtonText: 'OK'
+        })
+      } else {
+        await Swal.fire({
+          icon: 'error',
+          title: 'Download Failed',
+          text: 'An error occurred while downloading your data. Please try again.',
+          confirmButtonText: 'OK'
+        })
+      }
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   if (profileLoading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -329,21 +658,10 @@ export default function ProfileSettings() {
             {/* Profile Summary */}
             <div className="p-6 border-b border-neutral-200">
               <div className="flex items-center space-x-4">
-                <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center">
-                  <span className="text-white font-bold text-xl">
-                    {profile.name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                  </span>
-                </div>
+                <Avatar name={profile.name} imageSrc={profileImage} size="lg" />
                 <div>
                   <h3 className="text-lg font-semibold text-neutral-900">{profile.name}</h3>
                   <p className="text-sm text-neutral-500 capitalize">{profile.role}</p>
-                  <div className={`inline-flex px-2 py-1 rounded-full text-xs font-medium mt-1 ${
-                    profile.status === 'active' ? 'bg-success-light text-success' :
-                    profile.status === 'inactive' ? 'bg-warning-light text-warning' :
-                    'bg-error-light text-error'
-                  }`}>
-                    {profile.status.charAt(0).toUpperCase() + profile.status.slice(1)}
-                  </div>
                   {profile.role === 'administrator' && (
                     <div className="inline-flex px-2 py-1 rounded-full text-xs font-medium mt-1 bg-primary text-white">
                       <i className="fas fa-crown mr-1"></i>
@@ -358,7 +676,9 @@ export default function ProfileSettings() {
             <div className="p-4">
               <nav className="space-y-2">
                 <button
-                  onClick={() => setActiveTab('profile')}
+                  onClick={() => {
+                    void handleTabChange('profile')
+                  }}
                   className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${
                     activeTab === 'profile'
                       ? 'bg-primary text-white'
@@ -370,7 +690,9 @@ export default function ProfileSettings() {
                 </button>
                 {profile?.role === 'administrator' && (
                   <button
-                    onClick={() => setActiveTab('security')}
+                    onClick={() => {
+                      void handleTabChange('security')
+                    }}
                     className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${
                       activeTab === 'security'
                         ? 'bg-primary text-white'
@@ -382,7 +704,9 @@ export default function ProfileSettings() {
                   </button>
                 )}
                 <button
-                  onClick={() => setActiveTab('preferences')}
+                  onClick={() => {
+                    void handleTabChange('preferences')
+                  }}
                   className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${
                     activeTab === 'preferences'
                       ? 'bg-primary text-white'
@@ -410,64 +734,131 @@ export default function ProfileSettings() {
                 </div>
 
                 <form onSubmit={handleProfileUpdate} className="space-y-6">
-                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-2">
-                        Full Name
-                      </label>
-                      <input
-                        type="text"
-                        id="name"
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-neutral-50 text-neutral-500"
-                        disabled
-                      />
+                  <div className="flex flex-col gap-6 lg:flex-row">
+                    <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-6 lg:w-72">
+                      <h3 className="text-sm font-semibold text-neutral-700 mb-3">Profile Photo</h3>
+                      <div className="flex flex-col items-center gap-4">
+                        <Avatar name={profile.name} imageSrc={profileImage} size="lg" />
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full justify-center">
+                          {profileImage ? (
+                            <button
+                              type="button"
+                              onClick={() => handleProfileImageChange(undefined)}
+                              className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
+                            >
+                              <i className="fas fa-times"></i>
+                              Remove Photo
+                            </button>
+                          ) : (
+                            <label className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                              <i className="fas fa-upload"></i>
+                              Upload Photo
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/jpg,image/png"
+                                className="hidden"
+                                onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
+                              />
+                            </label>
+                          )}
+                        </div>
+                        <p className="text-xs text-neutral-500 text-center">JPG or PNG • Up to 2MB • Appears in navigation and team views</p>
+                      </div>
+                      {profileImageError && (
+                        <p className="mt-3 text-xs font-semibold text-error">{profileImageError}</p>
+                      )}
                     </div>
 
-                    <div>
-                      <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-2">
-                        Email Address
-                      </label>
-                      <input
-                        type="email"
-                        id="email"
-                        value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-neutral-50 text-neutral-500"
-                        disabled
-                      />
+                    <div className="space-y-6 lg:flex-1">
+                      <div>
+                        <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-2">
+                          Full Name
+                        </label>
+                        <input
+                          type="text"
+                          id="name"
+                          value={formData.name}
+                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-neutral-50 text-neutral-500"
+                          disabled
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-2">
+                          Email Address
+                        </label>
+                        <input
+                          type="email"
+                          id="email"
+                          value={formData.email}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            setFormData({ ...formData, email: value })
+                            const error = validateInputLength(value, 'email')
+                            setEmailError(error)
+                          }}
+                          maxLength={MAX_EMAIL_LENGTH}
+                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                            emailError
+                              ? 'border-error focus:ring-error'
+                              : 'border-neutral-300'
+                          } ${
+                            isAdministrator ? 'bg-white text-neutral-900' : 'bg-neutral-50 text-neutral-500'
+                          }`}
+                          disabled={!isAdministrator}
+                        />
+                        {emailError && (
+                          <p className="mt-1 text-xs text-error" role="alert">
+                            {emailError}
+                          </p>
+                        )}
+                        <p className="text-xs text-neutral-500 mt-1">
+                          {isAdministrator
+                            ? 'Updating this email changes the username you use to sign in.'
+                            : 'Contact your Administrator to request an email change.'}
+                        </p>
+                      </div>
+
                     </div>
                   </div>
 
-                  <div>
-                    <label htmlFor="status" className="block text-sm font-medium text-neutral-700 mb-2">
-                      Account Status
-                    </label>
-                    <select
-                      id="status"
-                      value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value as 'active' | 'inactive' | 'suspended' })}
-                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-neutral-50 text-neutral-500"
-                      disabled
-                    >
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                      <option value="suspended">Suspended</option>
-                    </select>
-                  </div>
+                  <div className="flex flex-col gap-4 pt-6 border-t border-neutral-200 sm:flex-row sm:items-center sm:justify-end">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <button
+                        type="submit"
+                        disabled={!hasUnsavedChanges || saving}
+                        className={`flex items-center justify-center gap-2 rounded-lg px-6 py-2 font-semibold transition-colors duration-200 ${
+                          !hasUnsavedChanges || saving
+                            ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                            : 'bg-primary text-white hover:bg-primary-dark'
+                        }`}
+                      >
+                        {saving ? (
+                          <>
+                            <i className="fas fa-spinner fa-spin"></i>
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <i className="fas fa-save"></i>
+                            Save Changes
+                          </>
+                        )}
+                      </button>
 
-                  <div className="flex items-center justify-between pt-6 border-t border-neutral-200">
-                    <div className="text-sm text-neutral-500">
-                      Member since {new Date(profile.created_at).toLocaleDateString()}
+                      {profile.role === 'organization' && (
+                        <button
+                          type="button"
+                          onClick={handleDownloadClick}
+                          disabled={downloading}
+                          className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+                        >
+                          <i className="fas fa-download"></i>
+                          <span>Download Leads & Deals</span>
+                        </button>
+                      )}
                     </div>
-                    <button
-                      type="submit"
-                      disabled={true}
-                      className="px-6 py-2 bg-neutral-300 text-neutral-500 rounded-lg cursor-not-allowed transition-colors duration-200"
-                    >
-                      Save Changes
-                    </button>
                   </div>
                 </form>
               </div>
@@ -491,8 +882,7 @@ export default function ProfileSettings() {
                     <label htmlFor="currentPassword" className="block text-sm font-medium text-neutral-700 mb-2">
                       Current Password
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       id="currentPassword"
                       value={securityData.currentPassword}
                       onChange={(e) => setSecurityData({ ...securityData, currentPassword: e.target.value })}
@@ -509,8 +899,7 @@ export default function ProfileSettings() {
                     <label htmlFor="newPassword" className="block text-sm font-medium text-neutral-700 mb-2">
                       New Password
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       id="newPassword"
                       value={securityData.newPassword}
                       onChange={(e) => setSecurityData({ ...securityData, newPassword: e.target.value })}
@@ -528,18 +917,32 @@ export default function ProfileSettings() {
                     <label htmlFor="confirmPassword" className="block text-sm font-medium text-neutral-700 mb-2">
                       Confirm New Password
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       id="confirmPassword"
                       value={securityData.confirmPassword}
-                      onChange={(e) => setSecurityData({ ...securityData, confirmPassword: e.target.value })}
-                      className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                      onChange={(e) => {
+                        const value = e.target.value
+                        setSecurityData({ ...securityData, confirmPassword: value })
+                        const error = validateInputLength(value, 'password')
+                        setConfirmPasswordError(error)
+                      }}
+                      maxLength={MAX_PASSWORD_LENGTH}
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                        confirmPasswordError
+                          ? 'border-error focus:ring-error'
+                          : 'border-neutral-300'
+                      } ${
                         profile?.role === 'administrator' 
                           ? 'bg-white text-neutral-900' 
                           : 'bg-neutral-50 text-neutral-500'
                       }`}
                       disabled={profile?.role !== 'administrator'}
                     />
+                    {confirmPasswordError && (
+                      <p className="mt-1 text-xs text-error" role="alert">
+                        {confirmPasswordError}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex justify-end pt-6 border-t border-neutral-200">
@@ -675,6 +1078,107 @@ export default function ProfileSettings() {
           </div>
         </div>
       </div>
+
+      {/* Download Modal */}
+      {showDownloadModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 backdrop-blur-sm transition-opacity"
+            style={{
+              backgroundColor: 'var(--color-background-overlay)',
+              backdropFilter: 'blur(4px)'
+            }}
+            onClick={() => setShowDownloadModal(false)}
+            aria-hidden="true"
+          />
+          {/* Modal */}
+          <div className="relative bg-white rounded-lg shadow-lg border border-neutral-200 p-6 max-w-md w-full">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-semibold text-neutral-900">Download Data</h3>
+              <button
+                onClick={() => setShowDownloadModal(false)}
+                className="text-neutral-500 hover:text-neutral-700 transition-colors"
+                type="button"
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+            
+            <p className="text-sm text-neutral-600 mb-6">
+              Select the data you want to download. The data will be exported as an Excel file.
+            </p>
+
+            <div className="space-y-4 mb-6">
+              <label className="flex items-center space-x-3 p-4 border border-neutral-200 rounded-lg cursor-pointer hover:border-primary-200 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={downloadOptions.leads}
+                  onChange={(e) => setDownloadOptions({ ...downloadOptions, leads: e.target.checked })}
+                  disabled={!hasLeadsData}
+                  className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center space-x-2">
+                    <i className="fas fa-user text-primary"></i>
+                    <span className="font-medium text-neutral-900">Leads</span>
+                  </div>
+                  {!hasLeadsData && (
+                    <p className="text-xs text-neutral-500 mt-1">No leads data available</p>
+                  )}
+                </div>
+              </label>
+
+              <label className="flex items-center space-x-3 p-4 border border-neutral-200 rounded-lg cursor-pointer hover:border-primary-200 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={downloadOptions.deals}
+                  onChange={(e) => setDownloadOptions({ ...downloadOptions, deals: e.target.checked })}
+                  disabled={!hasDealsData}
+                  className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center space-x-2">
+                    <i className="fas fa-handshake text-success"></i>
+                    <span className="font-medium text-neutral-900">Deals</span>
+                  </div>
+                  {!hasDealsData && (
+                    <p className="text-xs text-neutral-500 mt-1">No deals data available</p>
+                  )}
+                </div>
+              </label>
+            </div>
+
+            <div className="flex justify-end space-x-3">
+              <button
+                type="button"
+                onClick={() => setShowDownloadModal(false)}
+                className="px-4 py-2 text-neutral-700 bg-neutral-100 rounded-lg hover:bg-neutral-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={(!downloadOptions.leads && !downloadOptions.deals) || downloading}
+                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {downloading ? (
+                  <span className="flex items-center space-x-2">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    <span>Downloading...</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center space-x-2">
+                    <i className="fas fa-download"></i>
+                    <span>Download</span>
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

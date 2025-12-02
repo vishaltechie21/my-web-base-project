@@ -4,13 +4,48 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
+import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
+import Tooltip from '../../components/Tooltip'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import { formatDate } from '../../utils/dateFormat'
+
+type ReopenRequestInfo = {
+  eventId: string;
+  requestedStage: string;
+  requestedBy: string;
+  requestedByRole: string;
+  requestedById: string | null;
+  reason: string;
+  requestedAt: string;
+}
 
 type DealRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
   assigned_user?: { name: string; email: string } | null;
+  reopenRequest?: ReopenRequestInfo | null;
+}
+
+type TimelineEventRow = Database['public']['Tables']['timeline_events']['Row']
+
+type TimelineEventWithLead = TimelineEventRow & {
+  lead: DealRow | null;
+}
+
+const MAX_REASON_PREVIEW_LENGTH = 140
+
+const truncateReasonText = (text: string, maxLength = MAX_REASON_PREVIEW_LENGTH): string => {
+  if (!text) {
+    return ''
+  }
+
+  if (text.length <= maxLength) {
+    return text
+  }
+
+  const safeLength = Math.max(maxLength - 3, 0)
+  return `${text.slice(0, safeLength)}...`
 }
 
 export default function Deals() {
@@ -38,6 +73,7 @@ export default function Deals() {
   const viewType = useMemo(() => {
     if (location.pathname === '/deals/won') return 'won'
     if (location.pathname === '/deals/lost') return 'lost'
+    if (location.pathname === '/deals/reopen') return 'reopen'
     return 'all'
   }, [location.pathname])
 
@@ -45,6 +81,7 @@ export default function Deals() {
   const entityTypeForFilters = useMemo(() => {
     if (viewType === 'won') return 'deals-won'
     if (viewType === 'lost') return 'deals-lost'
+    if (viewType === 'reopen') return 'deals-reopen'
     return 'deals'
   }, [viewType])
 
@@ -67,81 +104,245 @@ export default function Deals() {
   useEffect(() => {
     let isMounted = true
     ;(async () => {
-      if (!profile) return
+      const currentProfile = profile
+      if (!currentProfile) return
 
       setLoading(true)
+      setError(null)
 
-      let query = supabase
-        .from('leads')
-        .select(`
-          *,
-          organization:users!leads_organization_id_fkey(name, email),
-          assigned_user:users!leads_assigned_to_fkey(name, email)
-        `)
-        .eq('is_deal', true)
-        .order('created_at', { ascending: false })
+      try {
+        if (viewType === 'reopen') {
+          let timelineQuery = supabase
+            .from('timeline_events')
+            .select(`
+              id,
+              event_date,
+              organization_id,
+              metadata,
+              lead:leads (
+                *,
+                organization:users!leads_organization_id_fkey(name, email),
+                assigned_user:users!leads_assigned_to_fkey(name, email)
+              )
+            `)
+            .eq('title', 'Deal Reopen Request')
+            .eq('event_type', 'status_change')
+            .contains('metadata', { request_type: 'reopen_deal', status: 'pending' })
+            .order('event_date', { ascending: false })
 
-      // Apply stage filter based on route
-      if (stageFilterValue) {
-        query = query.eq('deal_stage', stageFilterValue)
-      }
+          if (currentProfile.role === 'organization') {
+            timelineQuery = timelineQuery.eq('organization_id', currentProfile.id)
+          } else if (currentProfile.role === 'manager') {
+            // Managers can see all reopen requests from their agents
+            // First, fetch all requests for the organization, then filter client-side
+            // This is necessary because Supabase JSONB queries don't support OR with multiple contains
+            timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id || currentProfile.id)
+          } else if (currentProfile.role === 'agent') {
+            timelineQuery = timelineQuery.contains('metadata', { requested_by_id: currentProfile.id })
+          } else if (currentProfile.role === 'administrator' && currentProfile.organization_id) {
+            timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id)
+          }
 
-      // Apply role-based filtering for deal visibility
-      if (profile?.role === 'organization') {
-        query = query.eq('organization_id', profile.id)
-      } else if (profile?.role === 'manager') {
-        // Managers can only see deals assigned to their agents
-        const { data: managerAgents, error: agentsError } = await supabase
-          .from('users')
-          .select('id')
-          .eq('parent_id', profile.id)
-          .eq('role', 'agent')
+          const { data: timelineData, error: timelineError } = await timelineQuery.returns<TimelineEventWithLead[]>()
 
-        if (agentsError) throw agentsError
+          if (timelineError) {
+            throw timelineError
+          }
 
-        const agentIds = managerAgents?.map(agent => agent.id) || []
-        if (agentIds.length > 0) {
-          query = query.in('assigned_to', agentIds)
+          if (!isMounted) return
+
+          // For managers, get their agent IDs to filter requests
+          let managerAgentIds: string[] = []
+          if (currentProfile.role === 'manager') {
+            const { data: managerAgents, error: agentsError } = await supabase
+              .from('users')
+              .select('id')
+              .eq('parent_id', currentProfile.id)
+              .eq('role', 'agent')
+
+            if (agentsError) {
+              console.error('Error fetching manager agents:', agentsError)
+            } else {
+              managerAgentIds = managerAgents?.map(agent => agent.id) || []
+            }
+          }
+
+          const mappedRows = (timelineData ?? [])
+            .map((event) => {
+              const lead = event.lead as (DealRow | null)
+              if (!lead || lead.is_deal !== true) {
+                return null
+              }
+
+              const metadata = (event.metadata && typeof event.metadata === 'object'
+                ? event.metadata
+                : {}) as Record<string, unknown>
+
+              const requestedStage = typeof metadata.requested_stage === 'string'
+                ? metadata.requested_stage
+                : lead.deal_stage || 'Qualified'
+
+              const requestedBy = typeof metadata.requested_by === 'string'
+                ? metadata.requested_by
+                : 'Unknown'
+
+              const requestedByRole = typeof metadata.requested_by_role === 'string'
+                ? metadata.requested_by_role
+                : 'agent'
+
+              const requestedById = typeof metadata.requested_by_id === 'string'
+                ? metadata.requested_by_id
+                : null
+
+              const reason = typeof metadata.reason === 'string'
+                ? metadata.reason
+                : ''
+
+              const requestedAt = typeof metadata.timestamp === 'string'
+                ? metadata.timestamp
+                : (event.event_date ?? new Date().toISOString())
+
+              const row: DealRow = {
+                ...lead,
+                reopenRequest: {
+                  eventId: event.id,
+                  requestedStage,
+                  requestedBy,
+                  requestedByRole,
+                  requestedById,
+                  reason,
+                  requestedAt
+                }
+              }
+
+              return row
+            })
+            .filter((row): row is DealRow => row !== null)
+            .filter((row) => ['Closed Lost', 'Closed Won'].includes(row.deal_stage || ''))
+            // For managers, only show requests from their agents
+            .filter((row) => {
+              if (currentProfile.role === 'manager') {
+                if (managerAgentIds.length === 0) {
+                  return false // No agents, show nothing
+                }
+                return row.reopenRequest?.requestedById && managerAgentIds.includes(row.reopenRequest.requestedById)
+              }
+              return true
+            })
+
+          setRows(mappedRows)
         } else {
-          // If manager has no agents, show no deals
-          query = query.eq('id', 'no-deals-for-manager')
+          let query = supabase
+            .from('leads')
+            .select(`
+              *,
+              organization:users!leads_organization_id_fkey(name, email),
+              assigned_user:users!leads_assigned_to_fkey(name, email)
+            `)
+            .eq('is_deal', true)
+            .order('created_at', { ascending: false })
+
+          if (stageFilterValue) {
+            query = query.eq('deal_stage', stageFilterValue)
+          }
+
+          if (currentProfile.role === 'organization') {
+            query = query.eq('organization_id', currentProfile.id)
+          } else if (currentProfile.role === 'manager') {
+            const { data: managerAgents, error: agentsError } = await supabase
+              .from('users')
+              .select('id')
+              .eq('parent_id', currentProfile.id)
+              .eq('role', 'agent')
+
+            if (agentsError) throw agentsError
+
+            const agentIds = managerAgents?.map(agent => agent.id) || []
+            if (agentIds.length > 0) {
+              query = query.in('assigned_to', agentIds)
+            } else {
+              query = query.eq('id', 'no-deals-for-manager')
+            }
+          } else if (currentProfile.role === 'agent') {
+            query = query.eq('assigned_to', currentProfile.id)
+          }
+
+          const { data, error } = await query
+
+          if (!isMounted) return
+
+          if (error) {
+            throw error
+          }
+
+          const mappedDeals = (data ?? []).map(deal => ({
+            ...deal,
+            reopenRequest: null
+          }))
+
+          setRows(mappedDeals)
+
+          // Check for expired quotations in background (async, don't block UI)
+          // Check all deals (not filtered by won/lost) for expired quotations
+          if (viewType !== 'won' && viewType !== 'lost') {
+            void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
+              if (processedCount > 0 && isMounted) {
+                // Refresh deals data to reflect released units
+                // Note: We don't automatically refresh to avoid disrupting user experience
+                console.log(`Processed ${processedCount} expired quotation(s)`)
+              }
+            }).catch((error: unknown) => {
+              console.error('Error checking expired quotations:', error)
+            })
+          }
         }
-      } else if (profile?.role === 'agent') {
-        // Agents can only see deals assigned to them
-        query = query.eq('assigned_to', profile.id)
-      }
-
-      const { data, error } = await query
-
-      if (!isMounted) return
-      if (error) {
-        setError(error.message)
+      } catch (fetchError) {
+        if (!isMounted) return
+        const message = fetchError instanceof Error ? fetchError.message : 'Failed to load deals'
+        setError(message)
         setRows([])
-      } else {
-        setRows(data ?? [])
+      } finally {
+        if (isMounted) {
+          setLoading(false)
+        }
       }
-
-      setLoading(false)
     })()
     return () => { isMounted = false }
-  }, [profile?.id, profile?.role, stageFilterValue])
+  }, [profile?.id, profile?.role, profile?.organization_id, stageFilterValue, viewType])
 
   // Filter rows based on search and stage
   const filteredRows = useMemo(() => {
     return rows.filter(row => {
-      // Apply basic filters
-      const matchesSearch = !debouncedSearchTerm ||
-        (row.full_name && row.full_name.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
-        `${row.first_name} ${row.last_name}`.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        row.email?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        row.mobile?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        row.company?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-        row.lead_source?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
+      if (viewType === 'reopen' && !row.reopenRequest) {
+        return false
+      }
 
-      const matchesStage = stageFilter === 'all' || row.deal_stage === stageFilter
+      const searchTermLower = debouncedSearchTerm.toLowerCase()
+      const matchesSearch = !debouncedSearchTerm ||
+        (row.full_name && row.full_name.toLowerCase().includes(searchTermLower)) ||
+        `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim().toLowerCase().includes(searchTermLower) ||
+        row.email?.toLowerCase().includes(searchTermLower) ||
+        row.phone?.toLowerCase().includes(searchTermLower) ||
+        row.mobile?.toLowerCase().includes(searchTermLower) ||
+        row.company?.toLowerCase().includes(searchTermLower) ||
+        row.lead_source?.toLowerCase().includes(searchTermLower) ||
+        (viewType === 'reopen' && (
+          row.reopenRequest?.requestedBy?.toLowerCase().includes(searchTermLower) ||
+          row.reopenRequest?.reason?.toLowerCase().includes(searchTermLower) ||
+          row.reopenRequest?.requestedStage?.toLowerCase().includes(searchTermLower)
+        ))
+
+      const stageToCompare = viewType === 'reopen'
+        ? row.reopenRequest?.requestedStage
+        : row.deal_stage
+
+      const matchesStage = stageFilter === 'all' || stageToCompare === stageFilter
 
       const basicFiltersMatch = matchesSearch && matchesStage
+
+      if (!basicFiltersMatch) {
+        return false
+      }
 
       // Apply Zoho-style filters if active
       if (zohoFilters && zohoFilters.fieldFilters?.length > 0) {
@@ -209,7 +410,7 @@ export default function Deals() {
 
       return basicFiltersMatch
     })
-  }, [rows, debouncedSearchTerm, stageFilter, zohoFilters])
+  }, [rows, debouncedSearchTerm, stageFilter, zohoFilters, viewType])
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
@@ -227,6 +428,39 @@ export default function Deals() {
       }).length
     : 0
 
+  // Get active filter names for display
+  const activeFilterNames = useMemo(() => {
+    const filterNames: string[] = []
+    
+    // Add search term if active
+    if (searchTerm && searchTerm.trim()) {
+      filterNames.push('Search')
+    }
+    
+    // Add Zoho filter names
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
+        let isActive = false
+        
+        if (f.type === 'multiselect') {
+          isActive = Array.isArray(f.value) && f.value.length > 0
+        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          isActive = Boolean(f.value.from || f.value.to)
+        } else if (f.type === 'number') {
+          isActive = typeof f.value === 'number' && f.value > 0
+        } else {
+          isActive = Boolean(f.value)
+        }
+        
+        if (isActive) {
+          filterNames.push(f.label)
+        }
+      })
+    }
+    
+    return filterNames
+  }, [searchTerm, zohoFilters])
+
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -239,7 +473,13 @@ export default function Deals() {
     setSearchTerm('')
     // Clear Zoho filters from localStorage
     try {
-      const entityTypeKey = viewType === 'won' ? 'deals-won' : viewType === 'lost' ? 'deals-lost' : 'deals'
+      const entityTypeKey = viewType === 'won'
+        ? 'deals-won'
+        : viewType === 'lost'
+        ? 'deals-lost'
+        : viewType === 'reopen'
+        ? 'deals-reopen'
+        : 'deals'
       localStorage.removeItem(`filters-${entityTypeKey}`)
     } catch (error) {
       console.error('Failed to clear saved filters from localStorage:', error)
@@ -253,16 +493,31 @@ export default function Deals() {
 
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
     try {
-      const data = filteredRows.map(row => ({
-        'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
-        'Email': row.email || '',
-        'Phone': row.phone || '',
-        'Deal Stage': row.deal_stage || '',
-        'Deal Value': row.deal_value || '',
-        'Company': row.company || '',
-        'Status': row.status || '',
-        'Created': new Date(row.created_at).toLocaleDateString()
-      }))
+      const data = filteredRows.map(row => {
+        if (viewType === 'reopen') {
+          return {
+            'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
+            'Requested Stage': row.reopenRequest?.requestedStage || '',
+            'Requested By': row.reopenRequest?.requestedBy || '',
+            'Requester Role': row.reopenRequest?.requestedByRole || '',
+            'Reason': row.reopenRequest?.reason || '',
+          'Requested On': row.reopenRequest?.requestedAt ? `${formatDate(row.reopenRequest.requestedAt)} ${new Date(row.reopenRequest.requestedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '',
+            'Current Stage': row.deal_stage || '',
+            'Assigned To': row.assigned_user?.name || ''
+          }
+        }
+
+        return {
+          'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
+          'Email': row.email || '',
+          'Phone': row.phone || '',
+          'Deal Stage': row.deal_stage || '',
+          'Deal Value': row.deal_value || '',
+          'Company': row.company || '',
+          'Status': row.status || '',
+          'Created': formatDate(row.created_at)
+        }
+      })
 
       if (format === 'csv') {
         const csvContent = [
@@ -304,6 +559,15 @@ export default function Deals() {
     navigate(`/leads/profile/${dealId}`)
   }
 
+  const handleEmptyStateNavigation = () => {
+    if (viewType === 'reopen') {
+      navigate('/deals')
+      return
+    }
+
+    navigate(-1)
+  }
+
   const getStageColor = (stage: string | null) => {
     switch (stage) {
       case 'Qualified':
@@ -325,6 +589,13 @@ export default function Deals() {
 
   const dealStages = ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost']
 
+  const headerIconName = useMemo(() => {
+    if (viewType === 'won') return 'fa-check-circle'
+    if (viewType === 'lost') return 'fa-times-circle'
+    if (viewType === 'reopen') return 'fa-undo'
+    return 'fa-handshake'
+  }, [viewType])
+
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Filter Sidebar */}
@@ -343,6 +614,7 @@ export default function Deals() {
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
             isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowZohoFilters(false)}
           />
         </div>
       )}
@@ -354,26 +626,20 @@ export default function Deals() {
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center mr-4 shadow-lg ${
-                  viewType === 'won' ? 'bg-success' :
-                  viewType === 'lost' ? 'bg-error' :
-                  'bg-primary'
-                }`}>
-                  <i className={`fas text-white text-xl ${
-                    viewType === 'won' ? 'fa-check-circle' :
-                    viewType === 'lost' ? 'fa-times-circle' :
-                    'fa-handshake'
-                  }`}></i>
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className={`fas ${headerIconName} text-white text-xl`}></i>
                 </div>
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2">
                     {viewType === 'won' ? 'Won Deals Management' :
                      viewType === 'lost' ? 'Lost Deals Management' :
+                     viewType === 'reopen' ? 'Reopen Deal Requests' :
                      'Deals Management'}
                   </h1>
                   <p className="text-neutral-600 text-lg">
                     {viewType === 'won' ? 'View and manage successfully closed deals' :
                      viewType === 'lost' ? 'View and analyze deals that were closed as lost' :
+                     viewType === 'reopen' ? 'Review and action pending deal reopen requests with role-based visibility' :
                      'Track and manage your qualified deals'}
                   </p>
                 </div>
@@ -389,6 +655,7 @@ export default function Deals() {
                     placeholder={
                       viewType === 'won' ? 'Search won deals...' :
                       viewType === 'lost' ? 'Search lost deals...' :
+                      viewType === 'reopen' ? 'Search reopen requests...' :
                       'Search deals...'
                     }
                     value={searchTerm}
@@ -399,7 +666,9 @@ export default function Deals() {
 
                 {/* Filter Toggle Button */}
                 <button
-                  onClick={() => {
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                     if (activeZohoFiltersCount > 0) {
                       setShowZohoFilters(true);
                     } else {
@@ -409,7 +678,7 @@ export default function Deals() {
                   className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
                   <i className="fas fa-filter mr-2 text-primary"></i>
-                  Show Filters
+                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
                   {activeZohoFiltersCount > 0 && (
                     <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                       {activeZohoFiltersCount}
@@ -422,38 +691,47 @@ export default function Deals() {
           {/* End Header */}
         </div>
 
-        {/* Results Summary */}
-        {(filteredRows.length !== rows.length || activeZohoFiltersCount > 0 || searchTerm) && (
-          <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="flex items-center">
-                <i className="fas fa-info-circle text-info mr-2"></i>
-                <span className="text-info font-medium">
-                  Showing {filteredRows.length} of {rows.length} deals
-                </span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => handleExportFilteredResults('csv')}
-                  className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                >
-                  <i className="fas fa-download mr-1"></i>
-                  Export Results
-                </button>
-                <button
-                  onClick={handleClearAllFilters}
-                  className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200 cursor-pointer"
-                >
-                  <i className="fas fa-times mr-1"></i>
-                  Clear Filters
-                </button>
+        <div className="mx-auto w-full max-w-7xl">
+          {/* Results Summary */}
+          {(filteredRows.length !== rows.length || activeZohoFiltersCount > 0 || searchTerm) && (
+            <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex items-center">
+                  <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                    <i className="fas fa-filter text-white text-sm"></i>
+                  </div>
+                  <div>
+                    <span className="text-primary font-semibold text-sm block">
+                      Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                    </span>
+                    <span className="text-primary font-medium text-sm">
+                      Showing {filteredRows.length} of {rows.length} {viewType === 'reopen' ? 'requests' : 'deals'}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => handleExportFilteredResults('csv')}
+                    className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-download mr-1"></i>
+                    Export Results
+                  </button>
+                  <button
+                    onClick={handleClearAllFilters}
+                    className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                  >
+                    <i className="fas fa-times mr-1"></i>
+                    Clear Filters
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-          {/* Table */}
-          <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
+          <div className="mb-8">
+
+            <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
@@ -462,6 +740,7 @@ export default function Deals() {
             <p className="text-neutral-600 text-lg">
               {viewType === 'won' ? 'Loading won deals...' :
                viewType === 'lost' ? 'Loading lost deals...' :
+               viewType === 'reopen' ? 'Loading reopen requests...' :
                'Loading deals...'}
             </p>
           </div>
@@ -473,6 +752,7 @@ export default function Deals() {
                 <h3 className="text-error-dark font-semibold">
                   {viewType === 'won' ? 'Error Loading Won Deals' :
                    viewType === 'lost' ? 'Error Loading Lost Deals' :
+                   viewType === 'reopen' ? 'Error Loading Reopen Requests' :
                    'Error Loading Deals'}
                 </h3>
                 <p className="text-error">{error}</p>
@@ -485,21 +765,24 @@ export default function Deals() {
               <i className={`fas text-neutral-400 text-2xl ${
                 viewType === 'won' ? 'fa-check-circle' :
                 viewType === 'lost' ? 'fa-times-circle' :
+                viewType === 'reopen' ? 'fa-undo' :
                 'fa-handshake'
               }`}></i>
             </div>
             <h3 className="text-lg font-semibold text-neutral-900 mb-2">
               {viewType === 'won' ? 'No won deals found' :
                viewType === 'lost' ? 'No lost deals found' :
+               viewType === 'reopen' ? 'No reopen requests found' :
                'No deals found'}
             </h3>
             <p className="text-neutral-600 mb-4">
               {viewType === 'won' ? 'There are no deals with Closed Won status yet.' :
                viewType === 'lost' ? 'There are no deals with Closed Lost status yet.' :
+               viewType === 'reopen' ? 'There are no pending reopen requests at the moment.' :
                'Get started by converting qualified leads to deals.'}
             </p>
             <button
-              onClick={() => navigate(-1)}
+              onClick={handleEmptyStateNavigation}
               className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
             >
               <i className="fas fa-arrow-left mr-2"></i>
@@ -533,152 +816,253 @@ export default function Deals() {
                 </select>
               </div>
             </div>
-            <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-neutral-200">
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-neutral-200">
               <thead className="bg-neutral-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-user mr-2"></i>
-                    Deal Name
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-envelope mr-2"></i>
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-phone mr-2"></i>
-                    Phone
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-chart-line mr-2"></i>
-                    Stage
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-dollar-sign mr-2"></i>
-                    Deal Value
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-user-tie mr-2"></i>
-                    Assigned To
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-calendar mr-2"></i>
-                    Created
-                  </th>
-                </tr>
+                {viewType === 'reopen' ? (
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-user mr-2"></i>
+                      Deal Name
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-flag mr-2"></i>
+                      Requested Stage
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-user-check mr-2"></i>
+                      Requested By
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-comment-dots mr-2"></i>
+                      Reason
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-clock mr-2"></i>
+                      Requested On
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-user-tie mr-2"></i>
+                      Assigned To
+                    </th>
+                  </tr>
+                ) : (
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-user mr-2"></i>
+                      Deal Name
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-envelope mr-2"></i>
+                      Email
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-phone mr-2"></i>
+                      Phone
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-chart-line mr-2"></i>
+                      Stage
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-indian-rupee-sign mr-2"></i>
+                      Deal Value
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-user-tie mr-2"></i>
+                      Assigned To
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-calendar mr-2"></i>
+                      Created
+                    </th>
+                  </tr>
+                )}
               </thead>
               <tbody className="bg-white divide-y divide-neutral-200">
-                {paginatedRows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
-                    onClick={() => handleRowClick(row.id)}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 ${
-                          viewType === 'won' ? 'bg-success/10' :
-                          viewType === 'lost' ? 'bg-error/10' :
-                          'bg-primary/10'
-                        }`}>
-                          <i className={`fas ${
-                            viewType === 'won' ? 'fa-check-circle text-success' :
-                            viewType === 'lost' ? 'fa-times-circle text-error' :
-                            'fa-handshake text-primary'
-                          }`}></i>
-                        </div>
-                        <div>
-                          <div className="text-sm font-semibold text-neutral-900">
-                            {row.full_name || `${row.first_name} ${row.last_name}` || 'Unknown'}
+                        {paginatedRows.map((row) => {
+                          if (viewType === 'reopen') {
+                    const trimmedReason = row.reopenRequest?.reason?.trim() ?? ''
+                    const hasReason = trimmedReason.length > 0
+                    const reasonText = hasReason ? trimmedReason : 'No reason provided'
+                    const truncatedReason = truncateReasonText(reasonText)
+
+                    return (
+                    <tr
+                      key={`${row.id}-reopen`}
+                      className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
+                      onClick={() => handleRowClick(row.id)}
+                    >
+                      <td className="px-6 py-4 align-top">
+                        <div className="flex items-start">
+                          <div className="w-10 h-10 rounded-full flex items-center justify-center mr-3 bg-warning/10">
+                            <i className="fas fa-undo text-warning"></i>
+                          </div>
+                          <div>
+                            <div className="text-sm font-semibold text-neutral-900">
+                              {row.full_name || `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() || 'Unknown'}
+                            </div>
+                            <div className="text-xs text-neutral-500 mt-1">
+                              {row.email || row.phone || row.mobile || 'No contact details'}
+                            </div>
+                            <div className="mt-2 inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border border-warning text-warning-dark bg-warning-light/40">
+                              <i className="fas fa-clock mr-1"></i>
+                              Pending Approval
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                      {row.email || '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                      {row.phone || '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.deal_stage)}`}>
-                        {row.deal_stage || 'Qualified'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                      {row.deal_value ? (
-                        <span className="font-semibold text-success flex items-center">
-                          <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
-                          {Number(row.deal_value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap align-top">
+                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.reopenRequest?.requestedStage || null)}`}>
+                          {row.reopenRequest?.requestedStage || 'Qualified'}
                         </span>
-                      ) : (
-                        <span className="text-neutral-400">-</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                      {row.assigned_user?.name || '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                      {new Date(row.created_at).toLocaleDateString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
+                        <div className="text-xs text-neutral-500 mt-2">
+                          Current: {row.deal_stage || 'Unknown'}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
+                        <div className="font-semibold text-neutral-900">{row.reopenRequest?.requestedBy || 'Unknown'}</div>
+                        <div className="text-xs text-neutral-500 capitalize">{row.reopenRequest?.requestedByRole || 'agent'}</div>
+                      </td>
+                      <td className="px-6 py-4 align-top text-sm text-neutral-900">
+                        <Tooltip
+                          content={reasonText}
+                          className="block max-w-sm break-words"
+                          maxLength={MAX_REASON_PREVIEW_LENGTH}
+                        >
+                          <p className="text-sm text-neutral-900 leading-relaxed break-words">
+                            {truncatedReason}
+                          </p>
+                        </Tooltip>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
+                        {row.reopenRequest?.requestedAt ? new Date(row.reopenRequest.requestedAt).toLocaleString() : '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
+                        {row.assigned_user?.name || 'Unassigned'}
+                      </td>
+                    </tr>
+                    )
+                  }
 
-            {/* Pagination Controls */}
-            {totalItems > 0 && (
-              <div className="px-6 py-4 border-t border-neutral-200 bg-white">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={() => setCurrentPage(1)}
-                      disabled={currentPage === 1}
-                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  return (
+                    <tr
+                      key={row.id}
+                      className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
+                      onClick={() => handleRowClick(row.id)}
                     >
-                      <i className="fas fa-angle-double-left mr-1"></i>
-                      First
-                    </button>
-                    <button
-                      onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}
-                      disabled={currentPage === 1}
-                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <i className="fas fa-angle-left mr-1"></i>
-                      Previous
-                    </button>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 ${
+                            viewType === 'won' ? 'bg-success/10' :
+                            viewType === 'lost' ? 'bg-error/10' :
+                            'bg-primary/10'
+                          }`}>
+                            <i className={`fas ${
+                              viewType === 'won' ? 'fa-check-circle text-success' :
+                              viewType === 'lost' ? 'fa-times-circle text-error' :
+                              'fa-handshake text-primary'
+                            }`}></i>
+                          </div>
+                          <div>
+                            <div className="text-sm font-semibold text-neutral-900">
+                              {row.full_name || `${row.first_name} ${row.last_name}` || 'Unknown'}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                        {row.email || '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                        {row.phone || '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.deal_stage)}`}>
+                          {row.deal_stage || 'Qualified'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                        {row.deal_value ? (
+                          <span className="font-semibold text-success flex items-center">
+                            <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
+                            {Number(row.deal_value).toLocaleString('en-IN', { 
+                              minimumFractionDigits: 0, 
+                              maximumFractionDigits: 2,
+                              useGrouping: true
+                            })}
+                          </span>
+                        ) : (
+                          <span className="text-neutral-400">-</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                        {row.assigned_user?.name || '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        {formatDate(row.created_at)}
+                      </td>
+                    </tr>
+                  )
+                        })}
+                      </tbody>
+                    </table>
                   </div>
 
-                  <div className="flex items-center space-x-2">
-                    <span className="text-sm text-neutral-600">
-                      Page {currentPage} of {totalPages}
-                    </span>
-                  </div>
+                  {/* Pagination Controls */}
+                  {totalItems > 0 && (
+                    <div className="px-6 py-4 border-t border-neutral-200 bg-white">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => setCurrentPage(1)}
+                            disabled={currentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <i className="fas fa-angle-double-left mr-1"></i>
+                            First
+                          </button>
+                          <button
+                            onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}
+                            disabled={currentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <i className="fas fa-angle-left mr-1"></i>
+                            Previous
+                          </button>
+                        </div>
 
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={() => setCurrentPage(Math.min(currentPage + 1, totalPages))}
-                      disabled={currentPage === totalPages}
-                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Next
-                      <i className="fas fa-angle-right ml-1"></i>
-                    </button>
-                    <button
-                      onClick={() => setCurrentPage(totalPages)}
-                      disabled={currentPage === totalPages}
-                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Last
-                      <i className="fas fa-angle-double-right ml-1"></i>
-                    </button>
-                  </div>
+                        <div className="flex items-center space-x-2">
+                          <span className="text-sm text-neutral-600">
+                            Page {currentPage} of {totalPages}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => setCurrentPage(Math.min(currentPage + 1, totalPages))}
+                            disabled={currentPage === totalPages}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Next
+                            <i className="fas fa-angle-right ml-1"></i>
+                          </button>
+                          <button
+                            onClick={() => setCurrentPage(totalPages)}
+                            disabled={currentPage === totalPages}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Last
+                            <i className="fas fa-angle-double-right ml-1"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        )}
         </div>
       </div>
       {/* End Main Content */}

@@ -1,0 +1,124 @@
+// Plot status enum matching database
+export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold'
+
+// Project interface matching database schema
+export interface Project {
+  id: string
+  organization_id: string
+  name: string
+  description: string | null
+  address: string
+  number_of_plots: number
+  created_at: string
+  updated_at: string
+}
+
+// Block interface matching database schema
+export interface Block {
+  id: string
+  project_id: string
+  name: string
+  number_of_plots: number
+  grid_rows: number
+  grid_cols: number
+  plot_number_series_start: string | null
+  created_at: string
+  updated_at: string
+}
+
+// Plot interface matching database schema
+export interface Plot {
+  id: string
+  project_id: string
+  block_id: string | null
+  plot_number: string
+  unit_location: string | null
+  grid_row: number
+  grid_col: number
+  status: PlotStatus
+  sold_to: string | null
+  sold_by: string | null
+  hold_by: string | null
+  hold_valid_till: string | null
+  plot_size: string | null
+  width: number | null
+  length: number | null
+  dimension_unit: string | null
+  price: number | null
+  created_at: string
+  updated_at: string
+}
+
+// Project with plots (for detail view)
+// blocks array is included but can be empty for projects without blocks (backward compatible)
+export interface ProjectWithPlots extends Project {
+  plots: Plot[]
+  blocks: Block[]
+}
+
+// Form data interfaces
+export interface CreateProjectData {
+  name: string
+  description?: string
+  address: string
+  number_of_plots: number
+  blocks?: CreateBlockData[]
+}
+
+export interface UpdateProjectData {
+  name?: string
+  description?: string
+  address?: string
+  number_of_plots?: number
+}
+
+export interface CreatePlotData {
+  plot_number: string
+  grid_row: number
+  grid_col: number
+  status: PlotStatus
+  unit_location: string
+  block_id?: string
+  sold_to?: string
+  sold_by?: string
+  hold_by?: string | null
+  hold_valid_till?: string | null
+  plot_size?: string
+  width?: number
+  length?: number
+  dimension_unit?: string
+  price?: number
+}
+
+export interface UpdatePlotData {
+  plot_number?: string
+  unit_location?: string
+  status?: PlotStatus
+  block_id?: string
+  sold_to?: string
+  sold_by?: string
+  hold_by?: string | null
+  hold_valid_till?: string | null
+  plot_size?: string
+  width?: number
+  length?: number
+  dimension_unit?: string
+  price?: number
+}
+
+// Block form data interfaces
+export interface CreateBlockData {
+  name: string
+  number_of_plots: number
+  grid_rows: number
+  grid_cols: number
+  plot_number_series_start?: string
+}
+
+export interface UpdateBlockData {
+  name?: string
+  number_of_plots?: number
+  grid_rows?: number
+  grid_cols?: number
+  plot_number_series_start?: string
+}

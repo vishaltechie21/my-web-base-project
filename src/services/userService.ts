@@ -6,21 +6,35 @@ interface CreateOrganizationRequest {
   password?: string;
   permissions?: string[];
   features?: string[];
+  profileImage?: string;
 }
 
 interface CreateManagerRequest {
   name: string;
   email: string;
   password?: string;
+  phone: string;
   organizationId: string;
+  initialAgents: InitialAgentRequest[];
+  profileImage?: string;
+}
+
+interface InitialAgentRequest {
+  name: string;
+  email: string;
+  password: string;
+  phone: string;
+  profileImage?: string;
 }
 
 interface CreateAgentRequest {
   name: string;
   email: string;
   password?: string;
+  phone: string;
   managerId: string;
   organizationId: string;
+  profileImage?: string;
 }
 
 interface UserCreationResponse {
@@ -46,6 +60,14 @@ interface UserCreationResponse {
     role: string;
     status: string;
   };
+  agents?: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    status: string;
+    tempPassword?: string;
+  }>;
   tempPassword?: string;
   message?: string;
   error?: string;

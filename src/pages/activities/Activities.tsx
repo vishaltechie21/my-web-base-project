@@ -9,6 +9,7 @@ import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { TaskWithDetails, TaskType, TaskStatus, TaskPriority } from '../../types/timeline'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import { formatDate } from '../../utils/dateFormat'
 
 export default function Activities() {
   const { data: user } = useProfile()
@@ -26,6 +27,11 @@ export default function Activities() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const defaultNavigationGuardMessage = 'Please save or cancel your changes before leaving.'
+  const [navigationGuard, setNavigationGuard] = useState<{ disabled: boolean; message: string }>({
+    disabled: false,
+    message: defaultNavigationGuardMessage
+  })
 
   // Debounce search input
   const debouncedSearchTerm = useDebounce(searchInput, 300)
@@ -67,12 +73,45 @@ export default function Activities() {
     navigate(-1)
   }
 
+  const handleBackWithGuard = async () => {
+    if (navigationGuard.disabled) {
+      await Swal.fire({
+        title: 'Finish Editing',
+        text: navigationGuard.message || defaultNavigationGuardMessage,
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+    handleBack()
+  }
+
   // Persist leadId when present so sidebar navigation keeps filter
   useEffect(() => {
     if (searchLeadId) {
       try { sessionStorage.setItem('activitiesLeadId', searchLeadId) } catch {}
     }
   }, [searchLeadId])
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string }>
+      const disabled = Boolean(customEvent.detail?.disabled)
+      const messageFromDetail = customEvent.detail?.message?.trim()
+
+      setNavigationGuard({
+        disabled,
+        message: messageFromDetail && messageFromDetail.length > 0
+          ? messageFromDetail
+          : defaultNavigationGuardMessage
+      })
+    }
+
+    window.addEventListener('lead-profile-edit-state-change', handler as EventListener)
+    return () => {
+      window.removeEventListener('lead-profile-edit-state-change', handler as EventListener)
+    }
+  }, [defaultNavigationGuardMessage])
 
   useEffect(() => {
     if (user) {
@@ -306,9 +345,55 @@ export default function Activities() {
         if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           return f.value.from || f.value.to
         }
+        if (f.type === 'number') {
+          return typeof f.value === 'number' && f.value > 0
+        }
         return f.value
       }).length
     : 0
+
+  // Get active filter names for display
+  const activeFilterNames = useMemo(() => {
+    const filterNames: string[] = []
+    
+    // Add search term if active
+    if (debouncedSearchTerm && debouncedSearchTerm.trim()) {
+      filterNames.push('Search')
+    }
+    
+    // Add task type filter if not 'all'
+    if (filter !== 'all') {
+      const taskTypeLabels: Record<string, string> = {
+        'calls': 'Calls',
+        'emails': 'Emails',
+        'meetings': 'Meetings'
+      }
+      filterNames.push(taskTypeLabels[filter] || filter)
+    }
+    
+    // Add Zoho filter names
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
+        let isActive = false
+        
+        if (f.type === 'multiselect') {
+          isActive = Array.isArray(f.value) && f.value.length > 0
+        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          isActive = Boolean(f.value.from || f.value.to)
+        } else if (f.type === 'number') {
+          isActive = typeof f.value === 'number' && f.value > 0
+        } else {
+          isActive = Boolean(f.value)
+        }
+        
+        if (isActive) {
+          filterNames.push(f.label)
+        }
+      })
+    }
+    
+    return filterNames
+  }, [debouncedSearchTerm, filter, zohoFilters])
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
@@ -341,8 +426,8 @@ export default function Activities() {
         'Status': task.task_metadata.task_status || '',
         'Lead Name': task.lead_name || '',
         'Creator': task.creator_name || '',
-        'Due Date': task.task_metadata.due_date ? new Date(task.task_metadata.due_date).toLocaleDateString() : '',
-        'Created': new Date(task.created_at).toLocaleDateString()
+        'Due Date': task.task_metadata.due_date ? formatDate(task.task_metadata.due_date) : '',
+        'Created': formatDate(task.created_at)
       }))
 
       if (format === 'csv') {
@@ -426,33 +511,51 @@ export default function Activities() {
     }
   }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
+  const formatDateWithTime = (dateString: string) => {
+    const time = new Date(dateString).toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit'
     })
+    return `${formatDate(dateString)} ${time}`
   }
 
   const formatDateTime = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
+    const time = new Date(dateString).toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit'
     })
+    return `${formatDate(dateString)} ${time}`
   }
 
   // Render task creation page if on /activities/new route
   if (isCreateTaskPage) {
+    // Block organization users from creating tasks
+    if (user?.role === 'organization') {
+      return (
+        <div className="mx-auto w-full max-w-7xl p-6">
+          <div className="bg-white rounded-lg shadow-lg border border-neutral-200 p-6">
+            <div className="text-center">
+              <i className="fas fa-ban text-error text-4xl mb-4"></i>
+              <h2 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h2>
+              <p className="text-neutral-600 mb-4">Organization users do not have permission to create tasks.</p>
+              <button
+                onClick={handleBackClick}
+                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
+              >
+                Go Back
+              </button>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
     if (!leadId) {
       // If no leadId, show error or redirect
       return (
         <div className="mx-auto w-full max-w-7xl p-6">
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 p-6">
-            <p className="text-red-600">Lead ID is required to create a task.</p>
+            <p className="text-error">Lead ID is required to create a task.</p>
             <button
               onClick={handleBackClick}
               className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark"
@@ -465,23 +568,21 @@ export default function Activities() {
     }
 
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <CreateTaskModal
-          isOpen={true}
-          onClose={handleBackClick}
-          onTaskCreated={handleTaskCreated}
-          leadId={leadId}
-          asPage={true}
-          initialTaskType={taskType as TaskType | undefined}
-        />
-      </div>
+      <CreateTaskModal
+        isOpen={true}
+        onClose={handleBackClick}
+        onTaskCreated={handleTaskCreated}
+        leadId={leadId}
+        asPage={true}
+        initialTaskType={taskType as TaskType | undefined}
+      />
     )
   }
 
   // Render task detail page if taskId exists
   if (isTaskDetailPage) {
     if (taskLoading || !selectedTask) {
-      return (
+      return ( 
         <div className="mx-auto w-full max-w-7xl">
           <div className="animate-pulse">
             <div className="mb-8">
@@ -506,9 +607,10 @@ export default function Activities() {
         <div className="mb-8">
           <div className="flex items-center mb-4">
             <button
-              onClick={handleBack}
-              className="mr-3 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
+              onClick={() => { void handleBackWithGuard() }}
+              className={`mr-3 p-2 rounded-lg transition-colors duration-200 ${navigationGuard.disabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100'}`}
               title="Go back"
+              aria-disabled={navigationGuard.disabled}
             >
               <i className="fas fa-arrow-left text-xl"></i>
             </button>
@@ -529,7 +631,7 @@ export default function Activities() {
         {/* Task Details Content */}
         <TaskDetailsModal
           isOpen={true}
-          onClose={handleBack}
+          onClose={() => { void handleBackWithGuard() }}
           onTaskUpdated={handleTaskUpdated}
           task={selectedTask}
           asPage={true}
@@ -572,6 +674,7 @@ export default function Activities() {
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
             isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowZohoFilters(false)}
           />
         </div>
       )}
@@ -629,7 +732,9 @@ export default function Activities() {
                   </div>
                   
                   <button
-                    onClick={() => {
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                       if (activeZohoFiltersCount > 0) {
                         setShowZohoFilters(true);
                       } else {
@@ -639,7 +744,7 @@ export default function Activities() {
                     className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                   >
                     <i className="fas fa-filter mr-2 text-primary"></i>
-                    Show Filters
+                    {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
                     {activeZohoFiltersCount > 0 && (
                       <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                         {activeZohoFiltersCount}
@@ -652,13 +757,20 @@ export default function Activities() {
 
             {/* Results Summary */}
             {(filteredTasks.length !== tasks.length || activeZohoFiltersCount > 0 || debouncedSearchTerm.trim()) && (
-              <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6 mx-6">
+              <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex items-center">
-                    <i className="fas fa-info-circle text-info mr-2"></i>
-                    <span className="text-info font-medium">
-                      Showing {filteredTasks.length} of {tasks.length} tasks
-                    </span>
+                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-filter text-white text-sm"></i>
+                    </div>
+                    <div>
+                      <span className="text-primary font-semibold text-sm block">
+                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                      </span>
+                      <span className="text-primary font-medium text-sm">
+                        Showing {filteredTasks.length} of {tasks.length} tasks
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center space-x-2">
                     <button
@@ -670,7 +782,7 @@ export default function Activities() {
                     </button>
                     <button
                       onClick={handleClearAllFilters}
-                      className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200 cursor-pointer"
+                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                     >
                       <i className="fas fa-times mr-1"></i>
                       Clear Filters
@@ -761,7 +873,7 @@ export default function Activities() {
                               <div className="flex items-center gap-2 text-sm text-green-600 mb-2">
                                 <i className="fas fa-calendar text-xs"></i>
                                 <span>
-                                  {new Date(task.task_metadata.meeting_date).toLocaleDateString()}
+                                  {formatDate(task.task_metadata.meeting_date)}
                                   {task.task_metadata.meeting_time && ` at ${task.task_metadata.meeting_time}`}
                                 </span>
                               </div>
@@ -771,7 +883,10 @@ export default function Activities() {
                             {task.task_metadata.due_date && (
                               <div className="flex items-center gap-2 text-sm text-orange-600 mb-2">
                                 <i className="fas fa-clock text-xs"></i>
-                                <span>Due: {new Date(task.task_metadata.due_date).toLocaleDateString()}</span>
+                                <span>
+                                  Due: {formatDate(task.task_metadata.due_date)}
+                                  {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                                </span>
                               </div>
                             )}
 

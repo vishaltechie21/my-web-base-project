@@ -1,7 +1,7 @@
 {
-  "name": "rushclick-crm-backend",
+  "name": "maxpine-crm-backend",
   "version": "1.0.0",
-  "description": "TypeScript backend server for RushClick CRM with Google Ads integration",
+  "description": "TypeScript backend server for MaxPine CRM with Google Ads integration",
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc",
@@ -18,15 +18,17 @@
   "dependencies": {
     "@sendgrid/mail": "^8.1.6",
     "@supabase/supabase-js": "^2.38.0",
+    "@types/multer": "^2.0.0",
     "axios": "^1.12.2",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^4.18.2",
-    "puppeteer": "^23.7.0",
     "firebase-admin": "^13.5.0",
+    "multer": "^2.0.2",
     "node-cron": "^3.0.3",
     "nodemailer": "^7.0.9",
     "pino": "^10.1.0",
+    "puppeteer": "^23.7.0",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1"
   },
@@ -48,6 +50,6 @@
     "express",
     "crm"
   ],
-  "author": "RushClick CRM",
+  "author": "MaxPine CRM",
   "license": "MIT"
 }

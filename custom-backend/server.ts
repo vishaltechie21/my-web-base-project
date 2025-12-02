@@ -35,6 +35,13 @@ import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
 import userRoutes from './src/routes/users.js';
+import payrollRoutes from './src/routes/payroll.js';
+import biometricRoutes from './src/routes/biometric.js';
+import hrRoutes from './src/routes/hr.js';
+import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
+import performanceRoutes from './src/routes/performance.js';
+import onboardingRoutes from './src/routes/onboarding.js';
+import offboardingRoutes from './src/routes/offboarding.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -79,7 +86,7 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/health', (req, res) => {
   res.json({ 
     status: 'healthy',
-    service: 'RushClick CRM Backend',
+    service: 'Maxpine CRM Backend',
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   });
@@ -220,8 +227,15 @@ app.use('/api/meta-forms', metaFormsRoutes);
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/hr', hrRoutes);
+app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
+app.use('/api/performance', performanceRoutes);
+app.use('/api/onboarding', onboardingRoutes);
+app.use('/api/offboarding', offboardingRoutes);
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
+app.use('/', payrollRoutes);
+app.use('/', biometricRoutes);
 
 // Meta Configuration Routes
 app.post('/api/meta/set-organization', async (req, res) => {
@@ -651,13 +665,14 @@ app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
 });
 
 // Global error handler for JSON parsing and other errors (must be after all routes)
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): void => {
   // Handle JSON parsing errors
   if (err instanceof SyntaxError && 'body' in err) {
     console.error('❌ [Server] JSON parsing error:', err.message);
     console.error('❌ [Server] Request URL:', req.url);
     console.error('❌ [Server] Content-Type:', req.headers['content-type']);
-    return res.status(400).send('Bad Request: Invalid JSON payload');
+    res.status(400).send('Bad Request: Invalid JSON payload');
+    return;
   }
   
   // Handle other errors
@@ -678,6 +693,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
   console.log(`🌐 Production Webhook URL: ${PRODUCTION_URL}/callerdesk/webhook/${INTEGRATION_KEY}`);
   console.log(`🌐 Production Webhook URL (Integration Key): ${PRODUCTION_URL}/webhooks/callerdesk/${INTEGRATION_KEY}`);
+  console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
+  console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
   
   // Start keep-alive service for Render free tier (with delay to avoid 502 errors)
   if (process.env.NODE_ENV === 'production') {
@@ -704,9 +722,14 @@ facebookLeads.setSocketIO(io);
         const status = facebookLeads.getStatus();
         console.log(`Meta configuration loaded: ${status.forms.length} active forms for org ${config.organization_id}`);
       }
+    } else {
+      console.log('ℹ️  No Meta webhook configurations found in database');
     }
   } catch (error) {
-    console.error('Error loading Meta configurations:', error);
+    // Only log if it's not a connection error (those are handled in the service)
+    if (!(error instanceof Error && error.message?.includes('fetch failed'))) {
+      console.error('Error loading Meta configurations:', error);
+    }
   }
 })();
 
@@ -714,22 +737,28 @@ facebookLeads.setSocketIO(io);
 io.on('connection', async (socket: Socket) => {
   console.log(`Client connected: ${socket.id} (Total: ${io.engine.clientsCount})`);
   
-  // Try to load Meta configuration from database
-  try {
-    const { MetaConfigService } = await import('./src/services/metaConfigService.js');
-    const configs = await MetaConfigService.getAllConfigs();
-    
-    if (configs && configs.length > 0 && configs[0]) {
-      const config = configs[0];
-      await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
+  // Try to load Meta configuration from database (only if not already loaded)
+  // Skip loading on every connection to avoid repeated errors
+  if (!facebookLeads.getStatus().organizationId) {
+    try {
+      const { MetaConfigService } = await import('./src/services/metaConfigService.js');
+      const configs = await MetaConfigService.getAllConfigs();
+      
+      if (configs && configs.length > 0 && configs[0]) {
+        const config = configs[0];
+        await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
+      }
+    } catch (error) {
+      // Silently handle connection errors (already logged in service)
+      if (!(error instanceof Error && error.message?.includes('fetch failed'))) {
+        console.error('Error loading Meta configuration:', error);
+      }
     }
-  } catch (error) {
-    console.error('Error loading Meta configuration:', error);
   }
   
   // Send initial connection confirmation
   socket.emit('connected', {
-    message: 'Connected to RushClick CRM Socket.IO server',
+    message: 'Connected to Maxpine CRM Socket.IO server',
     clientId: socket.id,
     timestamp: new Date().toISOString(),
     serverInfo: {

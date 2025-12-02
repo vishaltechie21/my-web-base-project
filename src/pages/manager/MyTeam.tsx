@@ -43,8 +43,6 @@ export default function MyTeam() {
               .from('leads')
               .select('assigned_to')
               .in('assigned_to', agentIds)
-              // Exclude deals from lead count (only count leads where is_deal is false or null)
-              .or('is_deal.is.null,is_deal.eq.false')
 
             if (!leadsError && leadsData) {
               // Count leads per agent
@@ -159,48 +157,6 @@ export default function MyTeam() {
                     icon: 'info',
                     confirmButtonColor: '#3b82f6'
                 })
-            }
-        })
-    }
-
-    const handleDeleteAgent = (agent: CrmUserProfile) => {
-        Swal.fire({
-            title: 'Delete Agent',
-            text: `Are you sure you want to delete ${agent.name}? This action cannot be undone.`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Delete',
-            cancelButtonText: 'Cancel',
-            confirmButtonColor: '#ef4444',
-            cancelButtonColor: '#6b7280'
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                try {
-                    const { error } = await supabase
-                        .from('users')
-                        .delete()
-                        .eq('id', agent.id)
-
-                    if (error) throw error
-
-                    // Update local state
-                    setAgents(prev => prev.filter(a => a.id !== agent.id))
-
-                    Swal.fire({
-                        title: 'Deleted!',
-                        text: 'Agent has been deleted successfully',
-                        icon: 'success',
-                        confirmButtonColor: '#3b82f6'
-                    })
-                } catch (error) {
-                    Swal.fire({
-                        title: 'Error!',
-                        text: 'Failed to delete agent',
-                        icon: 'error',
-                        confirmButtonColor: '#3b82f6'
-                    })
-                    console.error('Error deleting agent:', error)
-                }
             }
         })
     }
@@ -333,12 +289,6 @@ export default function MyTeam() {
                                     >
                                         <i className="fas fa-list-check mr-2"></i>
                                         Assign Lead
-                                    </button>
-                                    <button
-                                        onClick={() => handleDeleteAgent(agent)}
-                                        className="text-error px-3 py-2 rounded-md text-sm font-medium hover:bg-error-light transition-colors duration-200 flex items-center justify-center"
-                                    >
-                                        <i className="fas fa-trash-can"></i>
                                     </button>
                                 </div>
                             </div>

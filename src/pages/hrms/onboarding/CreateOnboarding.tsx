@@ -1,0 +1,668 @@
+import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useProfile } from '../../../hooks/useProfile'
+import { OnboardingManagementService } from '../../../services/onboardingManagementService'
+import { HrManagementService } from '../../../services/hrManagementService'
+import { supabase } from '../../../../supabase/lib/supabase'
+import type { HrUser } from '../../../services/hrManagementService'
+import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
+
+const PHONE_LENGTH = 10
+const AADHAAR_LENGTH = 12
+const PAN_LENGTH = 10
+const BANK_ACCOUNT_MAX_LENGTH = 30
+const CONTACT_NAME_MAX_LENGTH = 30
+
+type ManagerOption = {
+  id: string
+  name: string
+  email: string
+}
+
+export default function CreateOnboarding() {
+  const { data: profile } = useProfile()
+  const navigate = useNavigate()
+  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [hrManagers, setHrManagers] = useState<HrUser[]>([])
+  const [managers, setManagers] = useState<ManagerOption[]>([])
+  const [departments, setDepartments] = useState<string[]>([])
+
+  const [formData, setFormData] = useState<CreateOnboardingData & { resume?: File }>({
+    name: '',
+    email: '',
+    phone: '',
+    department: '',
+    employment_type: 'full_time',
+    salary: undefined,
+    hr_manager_id: '',
+    reporting_manager_id: '',
+    date_of_joining: '',
+    address: '',
+    aadhaar: '',
+    pan: '',
+    bank_account: '',
+    bank_ifsc: '',
+    emergency_contact_name: '',
+    emergency_contact_phone: '',
+    emergency_contact_relation: '',
+    source: 'portal',
+    role: 'agent',
+    profile_type: undefined
+  })
+
+  useEffect(() => {
+    if (!profile) return
+
+    const loadData = async () => {
+      setLoading(true)
+      try {
+        const organizationId = profile.organization_id || profile.id
+
+        // Load HR managers depending on role
+        let hrList: HrUser[] = []
+        if (profile.role === 'organization') {
+          hrList = await HrManagementService.getHrUsers()
+        } else if (profile.role === 'hr') {
+          hrList = [
+            {
+              id: profile.id,
+              name: profile.name ?? 'HR Executive',
+              email: profile.email ?? '',
+              role: 'hr',
+              status: 'active',
+              organization_id: organizationId,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString()
+            }
+          ]
+        }
+        setHrManagers(hrList)
+
+        // Load managers
+        const { data: managersData } = await supabase
+          .from('users')
+          .select('id, name, email')
+          .eq('organization_id', organizationId)
+          .eq('role', 'manager')
+          .order('name')
+        if (managersData) {
+          const managerOptions: ManagerOption[] = managersData.map((manager) => ({
+            id: String(manager.id),
+            name: String(manager.name ?? ''),
+            email: String(manager.email ?? '')
+          }))
+          setManagers(managerOptions)
+        } else {
+          setManagers([])
+        }
+
+        // Load departments
+        const { data: employeesData } = await supabase
+          .from('users')
+          .select('department')
+          .eq('organization_id', organizationId)
+          .not('department', 'is', null)
+        const uniqueDepartments = [...new Set(employeesData?.map(e => e.department).filter(Boolean) || [])] as string[]
+        setDepartments(uniqueDepartments.sort())
+
+        // Set default HR manager if user is HR
+        if (profile.role === 'hr' && hrList.length > 0) {
+          setFormData(prev => ({ ...prev, hr_manager_id: hrList[0].id }))
+        }
+      } catch (error) {
+        console.error('Error loading form data:', error)
+        setError('Failed to load form data')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadData()
+  }, [profile])
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setSubmitting(true)
+
+    try {
+      if (!profile) {
+        throw new Error('User not authenticated')
+      }
+
+      // Validate required fields
+      if (!formData.name || !formData.email || !formData.department || !formData.hr_manager_id || !formData.date_of_joining) {
+        throw new Error('Please fill all required fields')
+      }
+
+      if (formData.phone && formData.phone.length !== PHONE_LENGTH) {
+        throw new Error('Phone number must be exactly 10 digits')
+      }
+
+      if (formData.aadhaar && formData.aadhaar.length !== AADHAAR_LENGTH) {
+        throw new Error('Aadhaar number must be exactly 12 digits')
+      }
+
+      if (formData.pan && formData.pan.length !== PAN_LENGTH) {
+        throw new Error('PAN must be exactly 10 characters (letters and digits only)')
+      }
+      if (formData.pan && !/^[A-Z0-9]{10}$/.test(formData.pan)) {
+        throw new Error('PAN must contain only uppercase letters and digits')
+      }
+      
+      if (formData.bank_account && !/^\d+$/.test(formData.bank_account)) {
+        throw new Error('Bank account number must contain only digits')
+      }
+      if (formData.bank_account && formData.bank_account.length > BANK_ACCOUNT_MAX_LENGTH) {
+        throw new Error(`Bank account number must be at most ${BANK_ACCOUNT_MAX_LENGTH} digits`)
+      }
+      
+      if (formData.emergency_contact_name && !/^[A-Za-z\s]+$/.test(formData.emergency_contact_name)) {
+        throw new Error('Contact name must contain only letters')
+      }
+      if (formData.emergency_contact_name && formData.emergency_contact_name.length > CONTACT_NAME_MAX_LENGTH) {
+        throw new Error(`Contact name must be at most ${CONTACT_NAME_MAX_LENGTH} characters`)
+      }
+      
+      if (formData.emergency_contact_relation && !/^[A-Za-z\s]+$/.test(formData.emergency_contact_relation)) {
+        throw new Error('Relation must contain only letters')
+      }
+
+      if (formData.role === 'other' && !formData.profile_type?.trim()) {
+        throw new Error('Profile Type is required when role is "Other"')
+      }
+
+      const service = new OnboardingManagementService(profile)
+      const result = await service.createOnboarding(formData)
+
+      // Navigate to detail page
+      navigate(`/hrms/onboarding/${result.onboarding.id}`, {
+        state: { message: 'Onboarding created successfully' }
+      })
+    } catch (error) {
+      console.error('Error creating onboarding:', error)
+      setError(error instanceof Error ? error.message : 'Failed to create onboarding')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (profile && !['organization', 'hr', 'administrator'].includes(profile.role)) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">Only Organization, HR, and Administrators can create onboarding.</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="p-12 text-center">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+          </div>
+          <p className="text-neutral-600 text-lg">Loading employees...</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl p-6">
+      {/* Header */}
+      <div className="mb-8 flex items-center">
+        <button
+          onClick={() => navigate('/hrms/onboarding')}
+          className="mr-4 text-neutral-600 hover:text-neutral-900"
+        >
+          <i className="fas fa-arrow-left text-xl"></i>
+        </button>
+        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+          <i className="fas fa-user-plus text-white text-xl"></i>
+        </div>
+        <div>
+          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Create New Onboarding</h1>
+          <p className="text-neutral-600 text-lg">Fill employee profile and start onboarding process</p>
+        </div>
+      </div>
+
+      {error && (
+        <div className="mb-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
+          <i className="fas fa-exclamation-circle mr-2"></i>
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Basic Information */}
+          <div className="lg:col-span-2">
+            <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-user w-5 h-5 mr-2 text-neutral-600"></i>
+              Basic Information
+            </h2>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Name <span className="text-error">*</span>
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Email <span className="text-error">*</span>
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Phone</label>
+            <div className="flex rounded-lg border border-neutral-300 focus-within:ring-2 focus-within:ring-primary">
+              <span className="inline-flex items-center px-3 text-sm text-neutral-600 border-r border-neutral-300">+91</span>
+              <input
+              type="tel"
+                inputMode="numeric"
+                maxLength={PHONE_LENGTH}
+                value={formData.phone}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, PHONE_LENGTH)
+                  setFormData({ ...formData, phone: digits })
+                }}
+                className="w-full px-4 py-2 rounded-r-lg focus:outline-none"
+                placeholder="9876543210"
+              />
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">Indian mobile format, 10 digits only</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Source
+            </label>
+            <select
+              value={formData.source}
+              onChange={(e) => setFormData({ ...formData, source: e.target.value as OnboardingSource })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="portal">Portal</option>
+              <option value="walk-in">Walk-in</option>
+              <option value="referral">Referral</option>
+            </select>
+          </div>
+
+          {/* Employment Details */}
+          <div className="lg:col-span-2 mt-4">
+            <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-briefcase w-5 h-5 mr-2 text-neutral-600"></i>
+              Employment Details
+            </h2>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Department <span className="text-error">*</span>
+            </label>
+            <input
+              type="text"
+              list="departments"
+              value={formData.department}
+              onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+            <datalist id="departments">
+              {departments.map(dept => <option key={dept} value={dept} />)}
+            </datalist>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Employment Type <span className="text-error">*</span>
+            </label>
+            <select
+              value={formData.employment_type}
+              onChange={(e) => setFormData({ ...formData, employment_type: e.target.value as EmploymentType })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            >
+              <option value="full_time">Full Time</option>
+              <option value="part_time">Part Time</option>
+              <option value="contract">Contract</option>
+              <option value="intern">Intern</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Role <span className="text-error">*</span>
+            </label>
+            <select
+              value={formData.role}
+              onChange={(e) => setFormData({ ...formData, role: e.target.value as 'agent' | 'manager' | 'other', profile_type: e.target.value === 'other' ? formData.profile_type : undefined })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            >
+              <option value="agent">Agent</option>
+              <option value="manager">Manager</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          {formData.role === 'other' && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Profile Type <span className="text-error">*</span>
+              </label>
+              <select
+                value={formData.profile_type || ''}
+                onChange={(e) => setFormData({ ...formData, profile_type: e.target.value ? (e.target.value as ProfileType) : undefined })}
+                className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                required
+              >
+                <option value="">Select Profile Type</option>
+                <option value="site_manager">Site Manager</option>
+                <option value="engineer">Engineer</option>
+                <option value="accountant">Accountant (acc)</option>
+                <option value="receptionist">Receptionist</option>
+                <option value="it">IT</option>
+              </select>
+              <p className="text-xs text-neutral-500 mt-1">Select the specialized profile type for this user</p>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Salary</label>
+            <input
+              type="number"
+              step="0.01"
+              value={formData.salary || ''}
+              onChange={(e) => setFormData({ ...formData, salary: e.target.value ? parseFloat(e.target.value) : undefined })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Date of Joining <span className="text-error">*</span>
+            </label>
+            <input
+              type="date"
+              value={formData.date_of_joining}
+              onChange={(e) => setFormData({ ...formData, date_of_joining: e.target.value })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+          </div>
+
+          {/* Assignments */}
+          <div className="lg:col-span-2 mt-4">
+            <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
+              Assignments
+            </h2>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              HR Manager <span className="text-error">*</span>
+            </label>
+            <select
+              value={formData.hr_manager_id}
+              onChange={(e) => setFormData({ ...formData, hr_manager_id: e.target.value })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            >
+              <option value="">Select HR Manager</option>
+              {hrManagers.map(hr => (
+                <option key={hr.id} value={hr.id}>{hr.name} ({hr.email})</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Reporting Manager</label>
+            <select
+              value={formData.reporting_manager_id || ''}
+              onChange={(e) => setFormData({ ...formData, reporting_manager_id: e.target.value || undefined })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="">Select Reporting Manager (Optional)</option>
+              {managers.map(manager => (
+                <option key={manager.id} value={manager.id}>{manager.name} ({manager.email})</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Personal Information */}
+          <div className="lg:col-span-2 mt-4">
+            <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-id-card w-5 h-5 mr-2 text-neutral-600"></i>
+              Personal Information
+            </h2>
+          </div>
+
+          <div className="lg:col-span-2">
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Address</label>
+            <textarea
+              value={formData.address}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              rows={3}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Aadhaar Number</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={AADHAAR_LENGTH}
+              value={formData.aadhaar}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, AADHAAR_LENGTH)
+                setFormData({ ...formData, aadhaar: digits })
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="12 digit Aadhaar"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">PAN Number</label>
+            <input
+              type="text"
+              maxLength={PAN_LENGTH}
+              value={formData.pan}
+              onChange={(e) => {
+                // Allow only alphanumeric, convert to uppercase, remove spaces
+                const value = e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, PAN_LENGTH)
+                setFormData({ ...formData, pan: value })
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary tracking-widest"
+              placeholder="ABCDE1234F (10 chars, uppercase)"
+            />
+          </div>
+
+          {/* Bank Details */}
+          <div className="lg:col-span-2 mt-4">
+            <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-university w-5 h-5 mr-2 text-neutral-600"></i>
+              Bank Details
+            </h2>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Bank Account Number</label>
+            <input
+              type="text"
+              maxLength={BANK_ACCOUNT_MAX_LENGTH}
+              value={formData.bank_account}
+              onChange={(e) => {
+                // Allow only digits
+                const value = e.target.value.replace(/\D/g, '').slice(0, BANK_ACCOUNT_MAX_LENGTH)
+                setFormData((prev) => ({ ...prev, bank_account: value }))
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Numbers only (max 30 digits)"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">IFSC Code</label>
+            <input
+              type="text"
+              value={formData.bank_ifsc}
+              onChange={(e) => setFormData({ ...formData, bank_ifsc: e.target.value })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
+          {/* Emergency Contact */}
+          <div className="lg:col-span-2 mt-4">
+            <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-phone w-5 h-5 mr-2 text-neutral-600"></i>
+              Emergency Contact
+            </h2>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Contact Name</label>
+            <input
+              type="text"
+              maxLength={CONTACT_NAME_MAX_LENGTH}
+              value={formData.emergency_contact_name}
+              onChange={(e) => {
+                // Allow only letters and spaces
+                const value = e.target.value.replace(/[^A-Za-z\s]/g, '').slice(0, CONTACT_NAME_MAX_LENGTH)
+                setFormData({ ...formData, emergency_contact_name: value })
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Letters only (max 30)"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Contact Phone</label>
+            <div className="flex">
+              <span className="inline-flex items-center px-3 text-sm text-neutral-600 border border-r-0 border-neutral-300 rounded-l-lg bg-neutral-50">
+                +91
+              </span>
+              <input
+                type="tel"
+                maxLength={PHONE_LENGTH}
+                value={formData.emergency_contact_phone}
+                onChange={(e) => {
+                  // Allow only digits
+                  const value = e.target.value.replace(/\D/g, '').slice(0, PHONE_LENGTH)
+                  setFormData({ ...formData, emergency_contact_phone: value })
+                }}
+                className="flex-1 px-4 py-2 border border-neutral-300 rounded-r-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="10-digit number"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Relation</label>
+            <input
+              type="text"
+              value={formData.emergency_contact_relation}
+              onChange={(e) => {
+                // Allow only letters and spaces
+                const value = e.target.value.replace(/[^A-Za-z\s]/g, '')
+                setFormData({ ...formData, emergency_contact_relation: value })
+              }}
+              placeholder="e.g., Spouse, Parent, Sibling"
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
+          {/* Resume Upload */}
+          <div className="lg:col-span-2 mt-4">
+            <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+              <i className="fas fa-file-pdf w-5 h-5 mr-2 text-neutral-600"></i>
+              Resume Upload
+            </h2>
+          </div>
+
+          <div className="lg:col-span-2">
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Resume (PDF/DOC)</label>
+            <input
+              type="file"
+              accept=".pdf,.doc,.docx"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) {
+                  if (file.size > 10 * 1024 * 1024) {
+                    setError('File size must be less than 10MB')
+                    return
+                  }
+                  setFormData({ ...formData, resume: file })
+                }
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+            {formData.resume && (
+              <p className="mt-2 text-sm text-neutral-600">
+                <i className="fas fa-file mr-2"></i>
+                Selected: {formData.resume.name} ({(formData.resume.size / 1024).toFixed(1)} KB)
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Form Actions */}
+        <div className="mt-8 flex justify-end gap-4">
+          <button
+            type="button"
+            onClick={() => navigate('/hrms/onboarding')}
+            className="px-6 py-3 border border-neutral-300 rounded-lg text-neutral-700 hover:bg-neutral-50 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {submitting ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2"></i>
+                Creating...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-check mr-2"></i>
+                Create Onboarding
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+

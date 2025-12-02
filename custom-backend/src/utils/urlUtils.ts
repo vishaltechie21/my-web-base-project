@@ -87,4 +87,3 @@ export function extractDomain(url: string): string {
   const parts = normalized.split('/');
   return parts[0] || '';
 }
-

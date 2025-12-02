@@ -15,13 +15,23 @@ interface CreateManagerRequest {
   name: string;
   email: string;
   password?: string;
+  phone: string;
   organizationId: string;
+  initialAgents?: InitialAgentRequest[];
+}
+
+interface InitialAgentRequest {
+  name: string;
+  email: string;
+  password: string;
+  phone: string;
 }
 
 interface CreateAgentRequest {
   name: string;
   email: string;
   password?: string;
+  phone: string;
   managerId: string;
   organizationId: string;
 }
@@ -90,10 +100,10 @@ export class UserController {
 
       // Generate organization ID
       const organizationId = crypto.randomUUID();
-      
+
       // Generate password if not provided
       const plainPassword = password || generateTempPassword();
-      
+
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
@@ -160,14 +170,16 @@ export class UserController {
         name,
         email,
         password,
-        organizationId
+        phone,
+        organizationId,
+        initialAgents
       }: CreateManagerRequest = req.body;
 
       // Validate required fields
-      if (!name || !email || !organizationId) {
+      if (!name || !email || !phone || !organizationId) {
         res.status(400).json({
           success: false,
-          error: 'Name, email, and organizationId are required'
+          error: 'Name, email, phone, and organizationId are required'
         });
         return;
       }
@@ -178,6 +190,80 @@ export class UserController {
         res.status(400).json({
           success: false,
           error: 'Invalid email format'
+        });
+        return;
+      }
+
+      const agentsPayload = Array.isArray(initialAgents) ? initialAgents : [];
+
+      if (agentsPayload.length === 0) {
+        res.status(400).json({
+          success: false,
+          error: 'At least one agent is required when creating a manager'
+        });
+        return;
+      }
+
+      const trimmedAgents = agentsPayload.map(agent => ({
+        name: agent?.name?.trim() ?? '',
+        email: agent?.email?.trim() ?? '',
+        password: agent?.password?.trim() ?? '',
+        phone: agent?.phone?.trim() ?? ''
+      }));
+
+      const invalidAgent = trimmedAgents.find(agentCandidate => {
+        return !agentCandidate.name || !agentCandidate.email || !agentCandidate.phone;
+      });
+
+      if (invalidAgent) {
+        res.status(400).json({
+          success: false,
+          error: 'Each agent must include a name, email address, and phone number'
+        });
+        return;
+      }
+
+      const weakPasswordAgent = trimmedAgents.find(agentCandidate => agentCandidate.password.length < 8);
+      if (weakPasswordAgent) {
+        res.status(400).json({
+          success: false,
+          error: 'Agent passwords must be at least 8 characters long'
+        });
+        return;
+      }
+
+      const duplicateAgentEmail = (() => {
+        const seen = new Set<string>();
+        for (const agentCandidate of trimmedAgents) {
+          const lowerEmail = agentCandidate.email.toLowerCase();
+          if (seen.has(lowerEmail)) {
+            return true;
+          }
+          seen.add(lowerEmail);
+        }
+        return false;
+      })();
+
+      if (duplicateAgentEmail) {
+        res.status(400).json({
+          success: false,
+          error: 'Duplicate agent email addresses are not allowed'
+        });
+        return;
+      }
+
+      if (trimmedAgents.some(agentCandidate => !emailRegex.test(agentCandidate.email))) {
+        res.status(400).json({
+          success: false,
+          error: 'One or more agent email addresses are invalid'
+        });
+        return;
+      }
+
+      if (trimmedAgents.some(agentCandidate => agentCandidate.email.toLowerCase() === email.toLowerCase())) {
+        res.status(400).json({
+          success: false,
+          error: 'Manager and agent email addresses must be unique'
         });
         return;
       }
@@ -226,9 +312,86 @@ export class UserController {
         return;
       }
 
+      // Check if manager phone number already exists
+      if (phone) {
+        const { data: existingPhoneUser } = await supabase
+          .from('users')
+          .select('id, phone, name')
+          .eq('phone', phone)
+          .single();
+
+        if (existingPhoneUser) {
+          res.status(409).json({
+            success: false,
+            error: `Phone number already exists (used by ${existingPhoneUser.name || 'another user'})`
+          });
+          return;
+        }
+      }
+
+      const agentEmails = trimmedAgents.map(agentCandidate => agentCandidate.email.toLowerCase());
+
+      const { data: existingAgents } = await supabase
+        .from('users')
+        .select('email')
+        .in('email', agentEmails);
+
+      if (existingAgents && existingAgents.length > 0) {
+        res.status(409).json({
+          success: false,
+          error: 'One or more agent email addresses already exist'
+        });
+        return;
+      }
+
+      // Check for duplicate agent phone numbers
+      const agentPhones = trimmedAgents
+        .map(agentCandidate => agentCandidate.phone?.trim())
+        .filter((phone): phone is string => Boolean(phone));
+
+      if (agentPhones.length > 0) {
+        const { data: existingAgentPhones } = await supabase
+          .from('users')
+          .select('phone, name')
+          .in('phone', agentPhones);
+
+        if (existingAgentPhones && existingAgentPhones.length > 0) {
+          const duplicatePhone = existingAgentPhones[0];
+          if (duplicatePhone) {
+            res.status(409).json({
+              success: false,
+              error: `Agent phone number ${duplicatePhone.phone} already exists (used by ${duplicatePhone.name || 'another user'})`
+            });
+            return;
+          }
+        }
+
+        // Check for duplicate phone numbers within the agents being created
+        const phoneSet = new Set<string>();
+        for (const agentPhone of agentPhones) {
+          if (phoneSet.has(agentPhone)) {
+            res.status(409).json({
+              success: false,
+              error: 'Duplicate phone numbers found in the agents list. Each agent must have a unique phone number.'
+            });
+            return;
+          }
+          phoneSet.add(agentPhone);
+        }
+
+        // Check if any agent phone matches the manager phone
+        if (phone && agentPhones.includes(phone)) {
+          res.status(409).json({
+            success: false,
+            error: 'Manager phone number cannot be the same as an agent phone number'
+          });
+          return;
+        }
+      }
+
       // Generate password if not provided
       const plainPassword = password || generateTempPassword();
-      
+
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
@@ -238,6 +401,7 @@ export class UserController {
         .insert({
           name,
           email,
+          phone,
           password_hash: passwordHash,
           role: 'manager',
           parent_id: organizationId,
@@ -258,6 +422,70 @@ export class UserController {
         return;
       }
 
+      const createdAgents: Array<{
+        id: string;
+        name: string;
+        email: string;
+        role: string;
+        status: string;
+        tempPassword?: string;
+      }> = [];
+      const createdAgentIds: string[] = [];
+
+      for (const agentCandidate of trimmedAgents) {
+        const agentPlainPassword = agentCandidate.password;
+        const agentPasswordHash = hashPassword(agentPlainPassword);
+
+        const { data: insertedAgent, error: insertAgentError } = await supabase
+          .from('users')
+          .insert({
+            name: agentCandidate.name,
+            email: agentCandidate.email,
+            phone: agentCandidate.phone,
+            password_hash: agentPasswordHash,
+            role: 'agent',
+            parent_id: insertedManager.id,
+            reporting_manager_id: insertedManager.id,
+            organization_id: organizationId,
+            status: 'active',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+          .select()
+          .single();
+
+        if (insertAgentError || !insertedAgent) {
+          console.error('Error creating agent while creating manager:', insertAgentError);
+
+          if (createdAgentIds.length > 0) {
+            await supabase
+              .from('users')
+              .delete()
+              .in('id', createdAgentIds);
+          }
+
+          await supabase
+            .from('users')
+            .delete()
+            .eq('id', insertedManager.id);
+
+          res.status(500).json({
+            success: false,
+            error: insertAgentError?.message || 'Failed to create required agent for manager'
+          });
+          return;
+        }
+
+        createdAgentIds.push(insertedAgent.id);
+        createdAgents.push({
+          id: insertedAgent.id,
+          name: insertedAgent.name,
+          email: insertedAgent.email,
+          role: insertedAgent.role,
+          status: insertedAgent.status
+        });
+      }
+
       res.status(201).json({
         success: true,
         manager: {
@@ -268,6 +496,7 @@ export class UserController {
           status: insertedManager.status,
         },
         tempPassword: !password ? plainPassword : undefined,
+        agents: createdAgents,
         message: 'Manager created successfully'
       });
 
@@ -290,15 +519,16 @@ export class UserController {
         name,
         email,
         password,
+        phone,
         managerId,
         organizationId
       }: CreateAgentRequest = req.body;
 
       // Validate required fields
-      if (!name || !email || !managerId || !organizationId) {
+      if (!name || !email || !phone || !managerId || !organizationId) {
         res.status(400).json({
           success: false,
-          error: 'Name, email, managerId, and organizationId are required'
+          error: 'Name, email, phone, managerId, and organizationId are required'
         });
         return;
       }
@@ -343,9 +573,9 @@ export class UserController {
       }
 
       // Verify creator has permission (manager, organization, or administrator)
-      if (creatorRole !== 'administrator' && 
-          creatorRole !== 'organization' && 
-          creatorRole !== 'manager') {
+      if (creatorRole !== 'administrator' &&
+        creatorRole !== 'organization' &&
+        creatorRole !== 'manager') {
         res.status(403).json({
           success: false,
           error: 'Unauthorized to create agents'
@@ -384,9 +614,26 @@ export class UserController {
         return;
       }
 
+      // Check if phone number already exists
+      if (phone) {
+        const { data: existingPhoneUser } = await supabase
+          .from('users')
+          .select('id, phone, name')
+          .eq('phone', phone)
+          .single();
+
+        if (existingPhoneUser) {
+          res.status(409).json({
+            success: false,
+            error: `Phone number already exists (used by ${existingPhoneUser.name || 'another user'})`
+          });
+          return;
+        }
+      }
+
       // Generate password if not provided
       const plainPassword = password || generateTempPassword();
-      
+
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
@@ -396,9 +643,11 @@ export class UserController {
         .insert({
           name,
           email,
+          phone,
           password_hash: passwordHash,
           role: 'agent',
           parent_id: managerId,
+          reporting_manager_id: managerId,
           organization_id: organizationId,
           status: 'active',
           created_at: new Date().toISOString(),

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../../types/user'
@@ -12,10 +12,30 @@ import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { hasPermission } from '../../utils/permissions'
 import Swal from 'sweetalert2'
+import PasswordInput from '../../components/PasswordInput'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_PASSWORD_LENGTH, MAX_EMAIL_LENGTH } from '../../utils/inputSanitizers'
+
+const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+
+const readFileAsDataUrl = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+      } else {
+        reject(new Error('Invalid file result'))
+      }
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('Unable to read file'))
+    reader.readAsDataURL(file)
+  })
+}
 
 export default function Organizations() {
   const { data: me, loading } = useProfile()
-  const navigate = useNavigate()
+  const { attemptNavigation } = useNavigationGuard()
   const [organizations, setOrganizations] = useState<CrmUserProfile[]>([])
   const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>({})
   const [userCountBySub, setUserCountBySub] = useState<Record<string, number>>({})
@@ -117,8 +137,49 @@ export default function Organizations() {
   }, [me])
 
   // Create Manager - Using Backend API (secure password hashing on backend)
-  const handleCreateManager = async (managerData: { name: string; email: string; password: string }, organizationId: string) => {
+  const handleCreateManager = async (
+    managerData: {
+      name: string
+      email: string
+      password: string
+      phone?: string
+      profileImage?: string | null
+      agents: Array<{ name: string; email: string; password: string; phone?: string; profileImage?: string | null }>
+    },
+    organizationId: string
+  ) => {
     try {
+      const sanitizedAgents = managerData.agents
+        .map(agent => ({
+          name: agent.name.trim(),
+          email: agent.email.trim(),
+          password: agent.password.trim(),
+          phone: agent.phone || '',
+          profileImage: agent.profileImage ?? undefined
+        }))
+        .filter(agent => agent.name && agent.email)
+
+      if (sanitizedAgents.length === 0) {
+        await Swal.fire({
+          title: 'Add Agents',
+          text: 'Please add at least one agent when creating a manager.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      const invalidPassword = sanitizedAgents.find(agent => agent.password.length < 8)
+      if (invalidPassword) {
+        await Swal.fire({
+          title: 'Add Agent Password',
+          text: 'Agent passwords must be at least 8 characters long.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
       // Check if user has permission to add managers
       if (me && me.role !== 'administrator') {
         const org = organizations.find(o => o.id === organizationId)
@@ -141,7 +202,16 @@ export default function Organizations() {
         name: managerData.name,
         email: managerData.email,
         password: managerData.password,
-        organizationId
+        phone: managerData.phone || '',
+        organizationId,
+        profileImage: managerData.profileImage ?? undefined,
+        initialAgents: sanitizedAgents.map(agent => ({
+          name: agent.name,
+          email: agent.email,
+          password: agent.password,
+          phone: agent.phone || '',
+          profileImage: agent.profileImage ?? undefined
+        }))
       })
 
       if (!result.success || !result.manager) {
@@ -149,9 +219,20 @@ export default function Organizations() {
       }
 
       // Success message (show temp password if auto-generated)
-      const successMessage = result.tempPassword
+      const managerMessage = result.tempPassword
         ? `Manager "${managerData.name}" created! Temporary password: ${result.tempPassword}`
         : `Manager "${managerData.name}" has been created successfully.`
+
+      const agentMessages = (result.agents ?? []).map(createdAgent => {
+        if (createdAgent.tempPassword) {
+          return `Agent "${createdAgent.name}" created with temporary password: ${createdAgent.tempPassword}`
+        }
+        return `Agent "${createdAgent.name}" has been created successfully.`
+      })
+
+      const successMessage = agentMessages.length > 0
+        ? [managerMessage, ...agentMessages].join('\n')
+        : managerMessage
 
       await Swal.fire({
         title: 'Success!',
@@ -174,13 +255,14 @@ export default function Organizations() {
   }
 
   // Create Organization - Using Backend API (secure password hashing on backend)
-  const handleCreateOrganization = async (orgData: { name: string; email: string; password: string }) => {
+  const handleCreateOrganization = async (orgData: { name: string; email: string; password: string; profileImage?: string | null }) => {
     try {
       // Use backend API - password hashing happens on backend
       const result = await UserService.createOrganization({
         name: orgData.name,
         email: orgData.email,
-        password: orgData.password
+        password: orgData.password,
+        profileImage: orgData.profileImage ?? undefined
       })
 
       if (!result.success || !result.organization) {
@@ -242,7 +324,11 @@ export default function Organizations() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateUser = async (userData: { name: string; email: string; password: string }, managerId: string, organizationId: string) => {
+  const handleCreateUser = async (
+    userData: { name: string; email: string; password: string; phone?: string; profileImage?: string | null },
+    managerId: string,
+    organizationId: string
+  ) => {
     try {
       // Check if user has permission to add agents
       if (me && me.role !== 'administrator') {
@@ -266,8 +352,10 @@ export default function Organizations() {
         name: userData.name,
         email: userData.email,
         password: userData.password,
+        phone: userData.phone || '',
         managerId,
-        organizationId
+        organizationId,
+        profileImage: userData.profileImage ?? undefined
       })
 
       if (!result.success || !result.agent) {
@@ -980,7 +1068,7 @@ export default function Organizations() {
               managers={subsByOrg[org.id] ?? []}
               userCountBySub={userCountBySub}
               leadsCount={leadsCountByOrg[org.id] ?? 0}
-              navigate={navigate}
+              attemptNavigation={attemptNavigation}
               onCreateManager={() => {
                 setShowCreateManagerModal(true)
               }}
@@ -991,7 +1079,7 @@ export default function Organizations() {
               onDeleteManager={handleDeleteManager}
               onDeleteAgent={handleDeleteAgent}
               onViewDetails={() => {
-                navigate(`/organizations/${org.id}`)
+                void attemptNavigation(`/organizations/${org.id}`)
               }}
               onEditOrganization={() => handleEditOrganization(org)}
               onToggleStatus={() => handleToggleStatus(org.id, org.status)}
@@ -1106,7 +1194,7 @@ function OrganizationBox({
   managers,
   userCountBySub,
   leadsCount,
-  navigate,
+  attemptNavigation,
   onViewDetails,
   onEditOrganization,
   onToggleStatus,
@@ -1119,7 +1207,7 @@ function OrganizationBox({
   managers: CrmUserProfile[]
   userCountBySub: Record<string, number>
   leadsCount: number
-  navigate: (path: string) => void
+  attemptNavigation: (path: string) => Promise<boolean>
   onCreateManager: () => void
   onCreateUser: (manager: CrmUserProfile) => void
   onDeleteManager: (id: string, name: string) => void
@@ -1166,7 +1254,7 @@ function OrganizationBox({
         <div className="grid grid-cols-3 gap-4 mb-6">
           <div className="text-center">
             <button
-              onClick={() => navigate(`/organizations/${org.id}`)}
+              onClick={() => { void attemptNavigation(`/organizations/${org.id}`) }}
               className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
               title="View managers for this organization"
             >
@@ -1176,7 +1264,7 @@ function OrganizationBox({
           </div>
           <div className="text-center">
             <button
-              onClick={() => navigate(`/organizations/${org.id}`)}
+              onClick={() => { void attemptNavigation(`/organizations/${org.id}`) }}
               className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
               title="View agents for this organization"
             >
@@ -1186,7 +1274,7 @@ function OrganizationBox({
           </div>
           <div className="text-center">
             <button
-              onClick={() => navigate(`/leads?organization=${org.id}`)}
+              onClick={() => { void attemptNavigation(`/leads?organization=${org.id}`) }}
               className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
               title="View leads for this organization"
             >
@@ -1323,6 +1411,14 @@ function OrganizationBox({
   )
 }
 
+type AgentFormState = {
+  name: string
+  email: string
+  password: string
+  phone?: string
+  profileImage: string | null
+}
+
 // Create Manager Modal Component
 function CreateManagerModal({
   organization,
@@ -1331,31 +1427,183 @@ function CreateManagerModal({
 }: {
   organization: CrmUserProfile
   onClose: () => void
-  onCreate: (data: { name: string; email: string; password: string }, organizationId: string) => void
+  onCreate: (
+    data: {
+      name: string
+      email: string
+      password: string
+      phone?: string
+      profileImage?: string | null
+      agents: Array<{ name: string; email: string; password: string; phone?: string; profileImage?: string | null }>
+    },
+    organizationId: string
+  ) => void
 }) {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{ name: string; email: string; password: string; profileImage: string | null }>({
     name: '',
     email: '',
-    password: ''
+    password: '',
+    profileImage: null
   })
+  const [agents, setAgents] = useState<AgentFormState[]>([
+    { name: '', email: '', password: '', phone: '', profileImage: null }
+  ])
   const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [imageError, setImageError] = useState<string | null>(null)
+  const [managerNameError, setManagerNameError] = useState<string | null>(null)
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
+  const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
+  const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    const sanitizedAgents = agents
+      .map(agent => ({
+        name: agent.name.trim(),
+        email: agent.email.trim(),
+        password: agent.password.trim(),
+        phone: agent.phone || '',
+        profileImage: agent.profileImage ?? undefined
+      }))
+      .filter(agent => agent.name && agent.email)
+
+    if (sanitizedAgents.length === 0) {
+      setFormError('Please add at least one agent before creating a manager.')
+      return
+    }
+
+    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    if (invalidAgent) {
+      setFormError('Agent passwords must be at least 8 characters long.')
+      return
+    }
+
+    setFormError(null)
     setLoading(true)
 
     try {
-      await onCreate(formData, organization.id)
+      await onCreate(
+        {
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          password: formData.password,
+          profileImage: formData.profileImage ?? undefined,
+          agents: sanitizedAgents
+        },
+        organization.id
+      )
     } finally {
       setLoading(false)
     }
   }
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string, originalValue?: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setManagerNameError(error)
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setManagerEmailError(error)
+    }
+    if (field === 'password') {
+      const error = validateInputLength(value, 'password')
+      setManagerPasswordError(error)
+    }
   }
 
-  // Handle escape key
+  const handleProfileImageChange = async (file?: File) => {
+    if (!file) {
+      setFormData(prev => ({ ...prev, profileImage: null }))
+      setImageError(null)
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setImageError(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setFormData(prev => ({ ...prev, profileImage: dataUrl }))
+      setImageError(null)
+    } catch (error) {
+      console.error('Error reading manager profile image:', error)
+      setImageError('Unable to read profile image. Please try a different file.')
+    }
+  }
+
+  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string, originalValue?: string) => {
+    setAgents(prevAgents =>
+      prevAgents.map((agent, agentIndex) => {
+        if (agentIndex !== index) {
+          return agent
+        }
+        return { ...agent, [field]: value }
+      })
+    )
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setAgentNameErrors(prev => ({ ...prev, [index]: error }))
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setAgentEmailErrors(prev => ({ ...prev, [index]: error }))
+    }
+    if (field === 'password') {
+      const error = validateInputLength(value, 'password')
+      setAgentPasswordErrors(prev => ({ ...prev, [index]: error }))
+    }
+  }
+
+  const handleAgentProfileImageChange = async (index: number, file?: File) => {
+    if (!file) {
+      setAgents(prevAgents =>
+        prevAgents.map((agent, agentIndex) =>
+          agentIndex === index ? { ...agent, profileImage: null } : agent
+        )
+      )
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setFormError(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setAgents(prevAgents =>
+        prevAgents.map((agent, agentIndex) =>
+          agentIndex === index ? { ...agent, profileImage: dataUrl } : agent
+        )
+      )
+      setFormError(null)
+    } catch (error) {
+      console.error('Error reading agent profile image:', error)
+      setFormError('Unable to read profile image. Please try a different file.')
+    }
+  }
+
+  const handleAddAgent = () => {
+    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', profileImage: null }])
+  }
+
+  const handleRemoveAgent = (index: number) => {
+    setAgents(prevAgents => {
+      if (prevAgents.length === 1) {
+        return prevAgents
+      }
+      return prevAgents.filter((_, agentIndex) => agentIndex !== index)
+    })
+  }
+
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -1366,7 +1614,6 @@ function CreateManagerModal({
     return () => document.removeEventListener('keydown', handleEscape)
   }, [onClose])
 
-  // Prevent body scroll when modal is open
   useEffect(() => {
     document.body.style.overflow = 'hidden'
     return () => {
@@ -1376,7 +1623,6 @@ function CreateManagerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
-      {/* Backdrop */}
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1387,9 +1633,7 @@ function CreateManagerModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
       <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden transform transition-all">
-        {/* Modal Header */}
         <div className="bg-gradient-to-r from-success to-success-light px-3 sm:px-6 py-3 sm:py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 sm:space-x-4">
@@ -1415,81 +1659,307 @@ function CreateManagerModal({
           </div>
         </div>
 
-        {/* Modal Content */}
-        <form onSubmit={handleSubmit} className="p-3 sm:p-6">
-          <div className="space-y-4 sm:space-y-6">
-            {/* Manager Name */}
-            <div>
-              <label htmlFor="name" className="block text-sm font-semibold text-neutral-900 mb-2">
-                Manager Name
-              </label>
-              <input
-                type="text"
-                id="name"
-                value={formData.name}
-                onChange={(e) => handleInputChange('name', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
-                placeholder="Enter manager name"
-                required
-              />
-            </div>
+        <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-6">
+            <div className="space-y-4 sm:space-y-6">
+              <div>
+                <label htmlFor="name" className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Manager Name
+                </label>
+                <input
+                  type="text"
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => {
+                    const originalValue = e.target.value
+                    const sanitized = sanitizeAlphabeticInput(originalValue)
+                    handleInputChange('name', sanitized, originalValue)
+                  }}
+                  maxLength={MAX_NAME_LENGTH}
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                    managerNameError
+                      ? 'border-error focus:ring-error focus:border-error'
+                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                  }`}
+                  placeholder="Enter manager name"
+                  required
+                />
+                {managerNameError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerNameError}
+                  </p>
+                )}
+              </div>
 
-            {/* Email */}
-            <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-neutral-900 mb-2">
-                Email Address
-              </label>
-              <input
-                type="email"
-                id="email"
-                value={formData.email}
-                onChange={(e) => handleInputChange('email', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
-                placeholder="Enter email address"
-                required
-              />
-            </div>
+              <div>
+                <label htmlFor="email" className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  id="email"
+                  value={formData.email}
+                  onChange={(e) => handleInputChange('email', e.target.value)}
+                  maxLength={MAX_EMAIL_LENGTH}
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                    managerEmailError
+                      ? 'border-error focus:ring-error focus:border-error'
+                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                  }`}
+                  placeholder="Enter email address"
+                  required
+                />
+                {managerEmailError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerEmailError}
+                  </p>
+                )}
+              </div>
 
-            {/* Password */}
-            <div>
-              <label htmlFor="password" className="block text-sm font-semibold text-neutral-900 mb-2">
-                Password
-              </label>
-              <input
-                type="password"
-                id="password"
-                value={formData.password}
-                onChange={(e) => handleInputChange('password', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
-                placeholder="Enter Password"
-                required
-                minLength={6}
-              />
-              <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
-            </div>
+              <div>
+                <label htmlFor="password" className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Password
+                </label>
+                <PasswordInput
+                  id="password"
+                  value={formData.password}
+                  onChange={(e) => handleInputChange('password', e.target.value)}
+                  maxLength={MAX_PASSWORD_LENGTH}
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                    managerPasswordError
+                      ? 'border-error focus:ring-error focus:border-error'
+                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                  }`}
+                  placeholder="Enter Password"
+                  required
+                  minLength={6}
+                />
+                {managerPasswordError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerPasswordError}
+                  </p>
+                )}
+                <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
+              </div>
 
-            {/* Organization Info */}
-            <div className="bg-neutral-50 p-3 sm:p-4 rounded-lg sm:rounded-xl">
-              <h4 className="text-sm font-semibold text-neutral-900 mb-2">Organization Information</h4>
-              <div className="space-y-2 text-xs sm:text-sm text-neutral-600">
-                <div className="flex justify-between">
-                  <span>Organization:</span>
-                  <span className="font-medium">{organization.name}</span>
+              <div>
+                <label className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Profile Image (Optional)
+                </label>
+                <div className="flex items-center gap-4">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 overflow-hidden">
+                    {formData.profileImage ? (
+                      <img src={formData.profileImage} alt="Manager profile preview" className="h-full w-full object-cover" />
+                    ) : (
+                      <i className="fas fa-user-circle text-neutral-300 text-2xl"></i>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs sm:text-sm font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                      <i className="fas fa-upload mr-2"></i>
+                      Upload
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
+                      />
+                    </label>
+                    {formData.profileImage && (
+                      <button
+                        type="button"
+                        onClick={() => handleProfileImageChange(undefined)}
+                        className="px-3 py-2 rounded-lg border border-neutral-300 text-xs sm:text-sm font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+                      >
+                        <i className="fas fa-times mr-2"></i>
+                        Remove
+                      </button>
+                    )}
+                    <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                    {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span>Organization:</span>
-                  <span className="font-medium">{organization.email}</span>
+              </div>
+
+              <div className="bg-neutral-50 p-3 sm:p-4 rounded-lg sm:rounded-xl">
+                <h4 className="text-sm font-semibold text-neutral-900 mb-2">Organization Information</h4>
+                <div className="space-y-2 text-xs sm:text-sm text-neutral-600">
+                  <div className="flex justify-between">
+                    <span>Organization:</span>
+                    <span className="font-medium">{organization.name}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Email:</span>
+                    <span className="font-medium">{organization.email}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Role:</span>
+                    <span className="font-medium">Manager</span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span>Role:</span>
-                  <span className="font-medium">Manager</span>
+              </div>
+
+              <div className="bg-background-secondary p-3 sm:p-4 rounded-lg sm:rounded-xl border border-neutral-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                  <div>
+                    <h4 className="text-sm font-semibold text-neutral-900">Agents</h4>
+                    <p className="text-xs text-neutral-500 mt-1">Add at least one agent to assign under this manager.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddAgent}
+                    className="inline-flex items-center justify-center px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-white bg-primary rounded-lg sm:rounded-xl hover:bg-primary-dark transition-colors duration-200 shadow-sm"
+                  >
+                    <i className="fas fa-plus mr-2"></i>
+                    Add Agent
+                  </button>
                 </div>
+
+                <div className="space-y-3 sm:space-y-4">
+                  {agents.map((agent, index) => (
+                    <div
+                      key={`agent-${index}`}
+                      className="bg-white border border-neutral-200 rounded-lg sm:rounded-xl p-3 sm:p-4 space-y-3 sm:space-y-4 shadow-sm"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h5 className="text-sm font-semibold text-neutral-800">Agent {index + 1}</h5>
+                        {agents.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAgent(index)}
+                            className="text-xs sm:text-sm font-semibold text-error hover:text-error-dark transition-colors duration-200"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        <div className="sm:col-span-1">
+                          <label className="block text-xs sm:text-sm font-medium text-neutral-700 mb-1">
+                            Agent Name
+                          </label>
+                          <input
+                            type="text"
+                            value={agent.name}
+                            onChange={(event) => {
+                              const originalValue = event.target.value
+                              const sanitized = sanitizeAlphabeticInput(originalValue)
+                              handleAgentChange(index, 'name', sanitized, originalValue)
+                            }}
+                            maxLength={MAX_NAME_LENGTH}
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                              agentNameErrors[index]
+                                ? 'border-error focus:ring-error focus:border-error'
+                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            }`}
+                            placeholder="Enter agent name"
+                            required
+                          />
+                          {agentNameErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentNameErrors[index]}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="sm:col-span-1">
+                          <label className="block text-xs sm:text-sm font-medium text-neutral-700 mb-1">
+                            Agent Email
+                          </label>
+                          <input
+                            type="email"
+                            value={agent.email}
+                            onChange={(event) => handleAgentChange(index, 'email', event.target.value)}
+                            maxLength={MAX_EMAIL_LENGTH}
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                              agentEmailErrors[index]
+                                ? 'border-error focus:ring-error focus:border-error'
+                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            }`}
+                            placeholder="agent@example.com"
+                            required
+                          />
+                          {agentEmailErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentEmailErrors[index]}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs sm:text-sm font-medium text-neutral-700 mb-1">
+                            Password
+                          </label>
+                          <PasswordInput
+                            value={agent.password}
+                            onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
+                            maxLength={MAX_PASSWORD_LENGTH}
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                              agentPasswordErrors[index]
+                                ? 'border-error focus:ring-error focus:border-error'
+                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            }`}
+                            placeholder="At least 8 characters"
+                            minLength={8}
+                            required
+                          />
+                          {agentPasswordErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentPasswordErrors[index]}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs sm:text-sm font-medium text-neutral-700 mb-1">
+                            Profile Image (Optional)
+                          </label>
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 overflow-hidden">
+                              {agent.profileImage ? (
+                                <img src={agent.profileImage} alt={`Agent ${index + 1} profile preview`} className="h-full w-full object-cover" />
+                              ) : (
+                                <i className="fas fa-user-circle text-neutral-300 text-xl"></i>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs sm:text-sm font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                                <i className="fas fa-upload mr-2"></i>
+                                Upload
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(event) => handleAgentProfileImageChange(index, event.target.files?.[0])}
+                                />
+                              </label>
+                              {agent.profileImage && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAgentProfileImageChange(index, undefined)}
+                                  className="px-3 py-2 rounded-lg border border-neutral-300 text-xs sm:text-sm font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+                                >
+                                  <i className="fas fa-times mr-2"></i>
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {formError && (
+                  <p className="text-xs sm:text-sm text-error font-medium mt-3">{formError}</p>
+                )}
               </div>
             </div>
           </div>
         </form>
 
-        {/* Modal Footer */}
         <div className="bg-neutral-50 px-3 sm:px-6 py-3 sm:py-5 border-t border-neutral-200">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-3 sm:space-y-0">
             <div className="text-xs sm:text-sm text-neutral-600 flex items-center">
@@ -1551,31 +2021,78 @@ function CreateAgentModal({
   manager: CrmUserProfile
   organizationId: string
   onClose: () => void
-  onCreate: (data: { name: string; email: string; password: string }, managerId: string, organizationId: string) => void
+  onCreate: (data: { name: string; email: string; password: string; phone?: string; profileImage?: string | null }, managerId: string, organizationId: string) => void
 }) {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{ name: string; email: string; password: string; profileImage: string | null }>({
     name: '',
     email: '',
-    password: ''
+    password: '',
+    profileImage: null
   })
   const [loading, setLoading] = useState(false)
+  const [imageError, setImageError] = useState<string | null>(null)
+  const [agentNameError, setAgentNameError] = useState<string | null>(null)
+  const [agentEmailError, setAgentEmailError] = useState<string | null>(null)
+  const [agentPasswordError, setAgentPasswordError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
 
     try {
-      await onCreate(formData, manager.id, organizationId)
+      await onCreate(
+        {
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          password: formData.password,
+          profileImage: formData.profileImage ?? undefined
+        },
+        manager.id,
+        organizationId
+      )
     } finally {
       setLoading(false)
     }
   }
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string, originalValue?: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setAgentNameError(error)
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setAgentEmailError(error)
+    }
+    if (field === 'password') {
+      const error = validateInputLength(value, 'password')
+      setAgentPasswordError(error)
+    }
   }
 
-  // Handle escape key
+  const handleProfileImageChange = async (file?: File) => {
+    if (!file) {
+      setFormData(prev => ({ ...prev, profileImage: null }))
+      setImageError(null)
+      return
+    }
+
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setImageError(PROFILE_IMAGE_LIMIT_ERROR)
+      return
+    }
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setFormData(prev => ({ ...prev, profileImage: dataUrl }))
+      setImageError(null)
+    } catch (error) {
+      console.error('Error reading agent profile image:', error)
+      setImageError('Unable to read profile image. Please try a different file.')
+    }
+  }
+
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -1586,7 +2103,6 @@ function CreateAgentModal({
     return () => document.removeEventListener('keydown', handleEscape)
   }, [onClose])
 
-  // Prevent body scroll when modal is open
   useEffect(() => {
     document.body.style.overflow = 'hidden'
     return () => {
@@ -1596,7 +2112,6 @@ function CreateAgentModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
-      {/* Backdrop */}
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1607,9 +2122,7 @@ function CreateAgentModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
       <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden transform transition-all">
-        {/* Modal Header */}
         <div className="bg-gradient-primary px-3 sm:px-6 py-3 sm:py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 sm:space-x-4">
@@ -1635,60 +2148,133 @@ function CreateAgentModal({
           </div>
         </div>
 
-        {/* Modal Content */}
         <form onSubmit={handleSubmit} className="p-3 sm:p-6">
           <div className="space-y-4 sm:space-y-6">
-            {/* Agent Name */}
             <div>
-              <label htmlFor="name" className="block text-sm font-semibold text-neutral-900 mb-2">
+              <label htmlFor="agent-name" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Agent Name
               </label>
               <input
                 type="text"
-                id="name"
+                id="agent-name"
                 value={formData.name}
-                onChange={(e) => handleInputChange('name', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                onChange={(e) => {
+                  const originalValue = e.target.value
+                  const sanitized = sanitizeAlphabeticInput(originalValue)
+                  handleInputChange('name', sanitized, originalValue)
+                }}
+                maxLength={MAX_NAME_LENGTH}
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                  agentNameError
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                }`}
                 placeholder="Enter agent name"
                 required
               />
+              {agentNameError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {agentNameError}
+                </p>
+              )}
             </div>
 
-            {/* Email */}
             <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-neutral-900 mb-2">
+              <label htmlFor="agent-email" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Email Address
               </label>
               <input
                 type="email"
-                id="email"
+                id="agent-email"
                 value={formData.email}
-                onChange={(e) => handleInputChange('email', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                onChange={(e) => {
+                  const originalValue = e.target.value
+                  handleInputChange('email', originalValue, originalValue)
+                }}
+                maxLength={MAX_EMAIL_LENGTH}
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                  agentEmailError
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                }`}
                 placeholder="Enter email address"
                 required
               />
+              {agentEmailError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {agentEmailError}
+                </p>
+              )}
             </div>
 
-            {/* Password */}
             <div>
-              <label htmlFor="password" className="block text-sm font-semibold text-neutral-900 mb-2">
+              <label htmlFor="agent-password" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Password
               </label>
-              <input
-                type="password"
-                id="password"
+              <PasswordInput
+                id="agent-password"
                 value={formData.password}
-                onChange={(e) => handleInputChange('password', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                onChange={(e) => {
+                  const originalValue = e.target.value
+                  handleInputChange('password', originalValue, originalValue)
+                }}
+                maxLength={MAX_PASSWORD_LENGTH}
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                  agentPasswordError
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                }`}
                 placeholder="Enter Password"
                 required
                 minLength={6}
               />
+              {agentPasswordError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {agentPasswordError}
+                </p>
+              )}
               <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
             </div>
 
-            {/* Manager Info */}
+            <div>
+              <label className="block text-sm font-semibold text-neutral-900 mb-2">
+                Profile Image (Optional)
+              </label>
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 overflow-hidden">
+                  {formData.profileImage ? (
+                    <img src={formData.profileImage} alt="Agent profile preview" className="h-full w-full object-cover" />
+                  ) : (
+                    <i className="fas fa-user-circle text-neutral-300 text-2xl"></i>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs sm:text-sm font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                    <i className="fas fa-upload mr-2"></i>
+                    Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
+                    />
+                  </label>
+                  {formData.profileImage && (
+                    <button
+                      type="button"
+                      onClick={() => handleProfileImageChange(undefined)}
+                      className="px-3 py-2 rounded-lg border border-neutral-300 text-xs sm:text-sm font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+                    >
+                      <i className="fas fa-times mr-2"></i>
+                      Remove
+                    </button>
+                  )}
+                  <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                  {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
+                </div>
+              </div>
+            </div>
+
             <div className="bg-neutral-50 p-3 sm:p-4 rounded-lg sm:rounded-xl">
               <h4 className="text-sm font-semibold text-neutral-900 mb-2">Assignment Information</h4>
               <div className="space-y-2 text-xs sm:text-sm text-neutral-600">
@@ -1709,7 +2295,6 @@ function CreateAgentModal({
           </div>
         </form>
 
-        {/* Modal Footer */}
         <div className="bg-neutral-50 px-3 sm:px-6 py-3 sm:py-5 border-t border-neutral-200">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-3 sm:space-y-0">
             <div className="text-xs sm:text-sm text-neutral-600 flex items-center">

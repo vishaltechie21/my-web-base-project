@@ -8,6 +8,25 @@ import type {
   CreateTimelineEventData
 } from '../types/timeline'
 import type { Json } from '../../supabase/types/database.types'
+import type { CrmRole } from '../types/user'
+
+type TaskMetadataPayload = (TaskMetadata & Record<string, unknown>) | null
+
+interface ClosingUserRecord {
+  role: CrmRole
+  name: string | null
+  organization_id: string | null
+}
+
+interface TimelineTaskRow {
+  metadata: TaskMetadataPayload
+  description: string | null
+  lead_id: string
+  title: string
+  organization_id: string | null
+  agent_id: string | null
+  created_at: string
+}
 
 export class TaskService {
   static async createTask(taskData: CreateTaskData): Promise<string> {
@@ -21,6 +40,7 @@ export class TaskService {
         meeting_date: taskData.meeting_date,
         meeting_time: taskData.meeting_time,
         due_date: taskData.due_date,
+        due_time: taskData.due_time,
         assigned_to: taskData.assigned_to
       }
 
@@ -71,7 +91,11 @@ export class TaskService {
         .select(`
           *,
           agent:users!timeline_events_agent_id_fkey(id, name, role),
-          lead:leads(full_name)
+          lead:leads(
+            full_name,
+            assigned_to,
+            assigned_user:users!leads_assigned_to_fkey(id, name, role)
+          )
         `)
         .eq('lead_id', leadId)
         .eq('event_type', 'task')
@@ -108,7 +132,10 @@ export class TaskService {
         task_metadata: task.metadata as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
         creator_role: task.agent?.role || 'unknown',
-        lead_name: task.lead?.full_name
+        lead_name: task.lead?.full_name,
+        assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
+        assigned_agent_name: task.lead?.assigned_user?.name ?? null,
+        assigned_agent_role: task.lead?.assigned_user?.role ?? null
       }))
     } catch (error) {
       console.error('Error in getTasksForLead:', error)
@@ -132,7 +159,11 @@ export class TaskService {
         .select(`
           *,
           agent:users!timeline_events_agent_id_fkey(id, name, role),
-          lead:leads(full_name)
+          lead:leads(
+            full_name,
+            assigned_to,
+            assigned_user:users!leads_assigned_to_fkey(id, name, role)
+          )
         `)
         .eq('event_type', 'task')
         .in('event_subtype', ['task_created', 'task_updated']) // Only get original tasks, not completion events
@@ -199,7 +230,10 @@ export class TaskService {
         task_metadata: task.metadata as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
         creator_role: task.agent?.role || 'unknown',
-        lead_name: task.lead?.full_name
+        lead_name: task.lead?.full_name,
+        assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
+        assigned_agent_name: task.lead?.assigned_user?.name ?? null,
+        assigned_agent_role: task.lead?.assigned_user?.role ?? null
       }))
     } catch (error) {
       console.error('Error in getTasksForUser:', error)
@@ -213,30 +247,155 @@ export class TaskService {
   static async updateTask(
     taskId: string,
     updates: Partial<TaskMetadata>,
-    description?: string
+    description?: string,
+    currentUserId?: string
   ): Promise<boolean> {
     try {
+      let closingUser: ClosingUserRecord | null = null
+
+      // Check permissions if currentUserId is provided
+      if (currentUserId) {
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('role, name, organization_id')
+          .eq('id', currentUserId)
+          .single<ClosingUserRecord>()
+
+        if (userError || !userData) {
+          throw new Error('Failed to verify user permissions')
+        }
+
+        // Check if user is organization - organizations cannot update/close tasks
+        if (userData.role === 'organization') {
+          throw new Error('Organization users do not have permission to update or close tasks')
+        }
+
+        closingUser = userData
+      }
+
       // Get current task data
       const { data: currentTask, error: fetchError } = await supabase
         .from('timeline_events')
-        .select('metadata, description')
+        .select('metadata, description, lead_id, title, organization_id, agent_id, created_at')
         .eq('id', taskId)
-        .single()
+        .single<TimelineTaskRow>()
 
       if (fetchError) {
         console.error('Error fetching current task:', fetchError)
         throw new Error(`Failed to fetch task: ${fetchError.message}`)
       }
 
+      if (!currentTask.metadata) {
+        throw new Error('Task metadata not found for the provided task')
+      }
+
+      const existingMetadata = currentTask.metadata as TaskMetadata
+
       // Merge updates with existing metadata
-      const updatedMetadata = {
-        ...currentTask.metadata,
+      const updatedMetadata: TaskMetadata = {
+        ...existingMetadata,
         ...updates
       }
 
-      // If status is being changed to closed, add completed_at timestamp
-      if (updates.task_status === 'closed' && currentTask.metadata?.task_status !== 'closed') {
+      let completionAgentId: string | undefined
+
+      // If status is being changed to closed, capture completion metadata
+      const statusChangedToClosed =
+        updates.task_status === 'closed' && existingMetadata.task_status !== 'closed'
+
+      if (statusChangedToClosed) {
+        const createdAt = currentTask.created_at ? new Date(currentTask.created_at) : null
+
+        if (!createdAt || Number.isNaN(createdAt.getTime())) {
+          throw new Error('Unable to determine task creation time. Please try again later.')
+        }
+
+        // Check if task has a due date/time
+        const dueDate = existingMetadata.due_date && existingMetadata.due_date.trim() ? existingMetadata.due_date.trim() : null
+        const dueTime = existingMetadata.due_time && existingMetadata.due_time.trim() ? existingMetadata.due_time.trim() : null
+        
+        let canClose = false
+        let errorMessage = ''
+
+        if (dueDate) {
+          // Task has a due date, check if due time has passed
+          try {
+            // Combine due_date and due_time (if provided) to create a due datetime
+            let dueDateTime: Date
+            
+            if (dueTime) {
+              // Parse due_time (format: HH:MM)
+              const [hours, minutes] = dueTime.split(':').map(Number)
+              dueDateTime = new Date(dueDate)
+              dueDateTime.setHours(hours, minutes, 0, 0)
+            } else {
+              // If no due_time, use end of day (23:59:59)
+              dueDateTime = new Date(dueDate)
+              dueDateTime.setHours(23, 59, 59, 999)
+            }
+
+            const now = new Date()
+            
+            // If due time has passed, allow closing
+            if (now >= dueDateTime) {
+              canClose = true
+            } else {
+              // Due time hasn't passed yet, check 12-hour rule
+              const hoursSinceCreation = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60)
+              if (hoursSinceCreation >= 12) {
+                canClose = true
+              } else {
+                const dueDateStr = dueDateTime.toLocaleString('en-US', { 
+                  dateStyle: 'short', 
+                  timeStyle: 'short' 
+                })
+                errorMessage = `Task cannot be closed yet. The due time (${dueDateStr}) has not passed, and the task must be at least 12 hours old.`
+              }
+            }
+          } catch (error) {
+            // If there's an error parsing due date/time, fall back to 12-hour rule
+            console.error('Error parsing due date/time:', error)
+            const hoursSinceCreation = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60)
+            if (hoursSinceCreation >= 12) {
+              canClose = true
+            } else {
+              errorMessage = 'Tasks can only be closed 12 hours after they are created.'
+            }
+          }
+        } else {
+          // No due date, apply 12-hour rule
+          const hoursSinceCreation = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60)
+          if (hoursSinceCreation >= 12) {
+            canClose = true
+          } else {
+            errorMessage = 'Tasks can only be closed 12 hours after they are created.'
+          }
+        }
+
+        if (!canClose) {
+          throw new Error(errorMessage || 'Task cannot be closed at this time.')
+        }
+
+        completionAgentId = currentUserId ?? currentTask.agent_id ?? undefined
+
+        if (!completionAgentId) {
+          throw new Error('Unable to determine the agent who completed the task')
+        }
+
         updatedMetadata.completed_at = new Date().toISOString()
+        updatedMetadata.completed_by = completionAgentId
+        updatedMetadata.completed_by_name = closingUser?.name ?? existingMetadata.completed_by_name ?? null
+        updatedMetadata.completed_by_role = closingUser?.role ?? existingMetadata.completed_by_role ?? null
+      }
+
+      const statusChangedToOpen =
+        updates.task_status === 'open' && existingMetadata.task_status === 'closed'
+
+      if (statusChangedToOpen) {
+        updatedMetadata.completed_at = undefined
+        updatedMetadata.completed_by = undefined
+        updatedMetadata.completed_by_name = null
+        updatedMetadata.completed_by_role = null
       }
 
       // Prepare update data
@@ -264,8 +423,71 @@ export class TaskService {
         throw new Error(`Failed to update task: ${updateError.message}`)
       }
 
-      // Note: We don't create a separate completion event to avoid double counting
-      // The original task with updated status serves as the completion record
+      if (statusChangedToClosed) {
+        const completionOrganizationId =
+          closingUser?.organization_id ?? currentTask.organization_id ?? undefined
+
+        if (!completionOrganizationId) {
+          throw new Error('Unable to determine organization to record task completion')
+        }
+
+        if (!completionAgentId) {
+          throw new Error('Unable to determine the agent who completed the task')
+        }
+
+        const baseDescription =
+          closingUser?.name?.trim().length
+            ? `Task closed by ${closingUser.name}.`
+            : currentUserId
+              ? 'Task closed by team member.'
+              : 'Task marked as completed.'
+
+        const completionDescription =
+          description && description.trim().length > 0
+            ? `${baseDescription}\n\nUpdate: ${description.trim()}`
+            : baseDescription
+
+        const completionMetadata: Record<string, unknown> = {
+          ...updatedMetadata,
+          original_task_id: taskId,
+          completed_by: completionAgentId,
+          completed_by_name: closingUser?.name ?? null,
+          completed_by_role: closingUser?.role ?? null,
+          completion_recorded_at: new Date().toISOString()
+        }
+
+        const completionEventData: CreateTimelineEventData = {
+          lead_id: currentTask.lead_id,
+          event_type: 'task',
+          event_subtype: 'task_completed',
+          title: `Task Closed: ${existingMetadata.task_subject}`,
+          description: completionDescription,
+          metadata: completionMetadata as Json,
+          priority: updatedMetadata.task_priority,
+          is_private: false,
+          agent_id: completionAgentId,
+          organization_id: completionOrganizationId
+        }
+
+        const { data: completionEvent, error: completionError } = await supabase
+          .from('timeline_events')
+          .insert(completionEventData)
+          .select('id')
+          .single<{ id: string }>()
+
+        if (completionError) {
+          console.error('Error recording task completion event:', completionError)
+          throw new Error(`Failed to record task completion event: ${completionError.message}`)
+        }
+
+        if (completionEvent?.id && typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('timelineEventCreated', {
+              detail: { leadId: currentTask.lead_id, eventId: completionEvent.id }
+            })
+          )
+        }
+      }
 
       return true
     } catch (error) {
@@ -274,8 +496,7 @@ export class TaskService {
     }
   }
 
-  // Removed createTaskCompletionEvent to prevent double counting
-  // The original task with updated metadata serves as the complete record
+  // Completion events are created automatically when a task transitions to closed status
 
   /**
    * Get task counts for a lead (for badge display)

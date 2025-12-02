@@ -3,6 +3,7 @@ import { API_BASE_URL } from '../../api';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { tataTeleAPI } from '../../lib/tata-tele-api';
+import PasswordInput from '../../components/PasswordInput';
 
 interface TataTeleConfig {
   id?: string;
@@ -288,8 +289,7 @@ export default function TataTeleConfig() {
               <i className="fas fa-lock text-primary mr-2"></i>
               Smartflo API Secret *
             </label>
-            <input
-              type="password"
+            <PasswordInput
               value={formData.smartflo_api_secret}
               onChange={(e) => handleInputChange('smartflo_api_secret', e.target.value)}
               className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"

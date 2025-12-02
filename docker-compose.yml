@@ -7,7 +7,7 @@ services:
         # Pass Vite envs at build time
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
-        VITE_APP_URL: ${VITE_APP_URL:-https://rushclickmedia.com}
+        VITE_APP_URL: ${VITE_APP_URL:-https://rushclick-crm-zzn8.onrender.com}
         # Additional environment variables for production
         VITE_GOOGLE_ADS_CLIENT_ID: ${VITE_GOOGLE_ADS_CLIENT_ID}
         VITE_GOOGLE_ADS_CLIENT_SECRET: ${VITE_GOOGLE_ADS_CLIENT_SECRET}
@@ -34,7 +34,7 @@ services:
       # Not required at runtime for static SPA, but kept for reference
       VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
       VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
-      VITE_APP_URL: ${VITE_APP_URL:-https://rushclickmedia.com}
+      VITE_APP_URL: ${VITE_APP_URL:-https://rushclick-crm-zzn8.onrender.com}
 
   webhook:
     build:
@@ -51,7 +51,7 @@ services:
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
       NODE_ENV: production
       PORT: 3001
-      CORS_ORIGIN: ${CORS_ORIGIN:-https://rushclickmedia.com}
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://rushclick-crm-zzn8.onrender.com}
     depends_on:
       - web
     command: ["node", "custom-backend/dist/server.js"]

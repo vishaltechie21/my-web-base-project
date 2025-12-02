@@ -3,6 +3,7 @@ import { useState, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { supabase } from '../../../supabase/lib/supabase'
+import { validateInputLength, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function Login() {
   const { signInWithPassword } = useAuth()
@@ -15,6 +16,7 @@ export default function Login() {
   const [userExists, setUserExists] = useState<boolean | null>(null)
   const [emailFocused, setEmailFocused] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
   const passwordInputRef = useRef<HTMLInputElement | null>(null)
 
   // Debounced checkUser
@@ -65,8 +67,9 @@ export default function Login() {
       return
     }
     // Small delay to ensure session event is dispatched and processed before navigation
+    // Navigate to root which will redirect to role-based dashboard
     setTimeout(() => {
-      navigate('/dashboard', { replace: true })
+      navigate('/', { replace: true })
     }, 100)
   }
 
@@ -78,12 +81,13 @@ export default function Login() {
           {/* Logo and Header */}
           <div className="mb-10">
             <div className="flex items-center mb-10">
-              <img src="/logo.png" alt="RushClick CRM" className="w-16 h-16 object-contain mr-2" />
-              <span className="text-2xl font-bold text-neutral-900 leading-none"> RushClick CRM</span>
+              <img src="/logo.png" alt="MaxPine CRM" className="w-16 h-16 object-contain mr-2" />
+              <span className="text-2xl font-bold text-neutral-900 leading-none"> MaxPine CRM</span>
             </div>
             
-            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in</h1>
-            <p className="text-neutral-600 text-lg">to access RushClick CRM</p>
+            
+            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to MaxPine CRM</h1>
+            <p className="text-neutral-600 text-lg">to access MaxPine CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
               <div className="w-12 h-1 bg-primary rounded-full"></div>
@@ -182,13 +186,21 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
-                  className="w-full px-4 py-4 pr-12 border border-neutral-300 rounded-lg text-neutral-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                   placeholder="Password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setPassword(value)
+                    const error = validateInputLength(value, 'password')
+                    setPasswordError(error)
+                  }}
+                  maxLength={MAX_PASSWORD_LENGTH}
                   onFocus={() => setPasswordFocused(true)}
                   onBlur={() => setPasswordFocused(false)}
                   ref={passwordInputRef}
+                  className={`w-full px-4 py-4 pr-12 border rounded-lg text-neutral-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 ${
+                    passwordError ? 'border-error focus:ring-error' : 'border-neutral-300'
+                  }`}
                 />
                 <label 
                   htmlFor="password"
@@ -200,6 +212,11 @@ export default function Login() {
                 >
                   Password
                 </label>
+                {passwordError && (
+                  <p className="mt-1 text-xs text-error absolute -bottom-5 left-0" role="alert">
+                    {passwordError}
+                  </p>
+                )}
                 
                 <button
                   type="button"
@@ -243,14 +260,21 @@ export default function Login() {
             </button>
           </form>
 
-          {/* Footer Link */}
+          {/* Footer Links */}
           <div className="mt-8 text-center">
-            <p className="text-sm text-neutral-600">
-              Don't have a RushClick CRM account? 
-              <a href="#" className="text-primary hover:text-primary-dark font-semibold ml-1 hover:underline transition-colors">
-                Contact Admin
-              </a>
-            </p>
+            <div className="flex flex-wrap justify-center items-center gap-4 text-sm">
+              <Link to="/privacy" className="text-neutral-500 hover:text-primary transition-colors">
+                Privacy Policy
+              </Link>
+              <span className="text-neutral-300">•</span>
+              <Link to="/terms" className="text-neutral-500 hover:text-primary transition-colors">
+                Terms of Service
+              </Link>
+              <span className="text-neutral-300">•</span>
+              <Link to="/support" className="text-neutral-500 hover:text-primary transition-colors">
+                Support
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -303,7 +327,7 @@ export default function Login() {
                     <div className="w-3 h-3 bg-warning rounded-full"></div>
                     <div className="w-3 h-3 bg-success rounded-full"></div>
                   </div>
-                  <div className="text-xs text-neutral-400 font-medium">RushClick CRM</div>
+                  <div className="text-xs text-neutral-400 font-medium">MaxPine CRM </div>
                 </div>
                 
                 {/* Mock Dashboard Content */}
@@ -363,27 +387,15 @@ export default function Login() {
               Advanced security with multi-factor authentication. Protect your business data and never lose access to your CRM system.
             </p>
             
-            <Link to="/support" className="inline-flex items-center text-primary hover:text-primary-dark font-semibold transition-colors group">
-              Learn more 
-              <svg className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </Link>
+           
           </div>
         </div>
 
         {/* Enhanced Copyright */}
         <div className="absolute bottom-8 left-8 right-8 text-center">
           <p className="text-sm text-neutral-500 mb-2">
-            © 2025, RushClick Media Pvt. Ltd. All Rights Reserved.
+            © 2025, Maxpine Technologies Pvt. Ltd. All Rights Reserved.
           </p>
-          <div className="flex justify-center space-x-4 text-xs text-neutral-400">
-            <Link to="/privacy" className="hover:text-neutral-600 transition-colors">Privacy Policy</Link>
-            <span>•</span>
-            <Link to="/terms" className="hover:text-neutral-600 transition-colors">Terms of Service</Link>
-            <span>•</span>
-            <Link to="/support" className="hover:text-neutral-600 transition-colors">Support</Link>
-          </div>
         </div>
       </div>
     </div>

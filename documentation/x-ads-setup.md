@@ -11,7 +11,7 @@
 1. Go to [X Developer Portal](https://developer.twitter.com/)
 2. Click "Create App" or "New Project"
 3. Fill in app details:
-   - **App Name:** RushClick CRM Integration
+   - **App Name:** Maxpine CRM Integration
    - **App Description:** CRM integration for lead import from X Ads
    - **Website URL:** Your website URL
    - **Callback URL:** `http://localhost:5173/integrations/x-ads/callback`

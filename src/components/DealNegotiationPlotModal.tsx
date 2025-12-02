@@ -1,0 +1,796 @@
+import { useEffect, useMemo, useState } from 'react'
+import Swal from 'sweetalert2'
+import { supabase } from '../../supabase/lib/supabase'
+import { useProfile } from '../hooks/useProfile'
+import { ProjectService } from '../services/projectService'
+import { timelineService } from '../services/timelineService'
+import { QuotationExpiryService } from '../services/quotationExpiryService.ts'
+import { UnitSelectionList } from './UnitSelectionList'
+import type { Project, ProjectWithPlots } from '../types/project'
+import type { CrmUserProfile } from '../types/user'
+
+interface DealNegotiationPlotModalProps {
+  isOpen: boolean
+  onClose: () => void
+  onSuccess: () => void
+  leadId: string
+  leadName?: string | null
+  assignedUserName?: string | null
+  currentPlotId?: string | null
+}
+
+type HoldStatus = 'hold' | 'strong_hold'
+
+const HOLD_STATUS_OPTIONS: Array<{ value: HoldStatus; label: string; description: string }> = [
+  {
+    value: 'hold',
+    label: 'Hold',
+    description: 'Temporarily reserve this unit while negotiations are in progress.'
+  },
+  {
+    value: 'strong_hold',
+    label: 'Strong Hold',
+    description: 'High-priority reservation that blocks other agents from selecting this unit.'
+  }
+]
+
+const getOrganizationId = (profile: CrmUserProfile | null): string | null => {
+  if (!profile) return null
+  if (profile.role === 'organization') return profile.id
+  return profile.organization_id
+}
+
+export default function DealNegotiationPlotModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  leadId,
+  leadName,
+  assignedUserName,
+  currentPlotId
+}: DealNegotiationPlotModalProps) {
+  const { data: profile } = useProfile()
+  const [projects, setProjects] = useState<Project[]>([])
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [projectDetails, setProjectDetails] = useState<ProjectWithPlots | null>(null)
+  const [selectedSectionId, setSelectedSectionId] = useState<string>('')
+  const [selectedUnitIds, setSelectedUnitIds] = useState<Set<string>>(new Set())
+  const [searchTerm, setSearchTerm] = useState('')
+  const [holdStatus, setHoldStatus] = useState<HoldStatus>('hold')
+  const [holdByName, setHoldByName] = useState(assignedUserName || '')
+  const [loadingProjects, setLoadingProjects] = useState(false)
+  const [loadingUnits, setLoadingUnits] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  // Reset modal state when closed
+  useEffect(() => {
+    if (!isOpen) {
+      setSelectedProjectId('')
+      setProjectDetails(null)
+      setSelectedSectionId('')
+      setSelectedUnitIds(new Set())
+      setSearchTerm('')
+      setHoldStatus('hold')
+      setHoldByName(assignedUserName || '')
+      setLoadingProjects(false)
+      setLoadingUnits(false)
+      setSaving(false)
+    }
+  }, [isOpen, assignedUserName])
+
+  // Load projects and check for quotation units when modal opens
+  useEffect(() => {
+    const loadProjects = async () => {
+      if (!isOpen || !profile) return
+
+      // Check for expired quotation when modal opens
+      void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed: boolean) => {
+        if (wasProcessed) {
+          // Refresh lead data if expiry was processed
+          onSuccess()
+        }
+      }).catch((error: unknown) => {
+        console.error('Error checking quotation expiry:', error)
+      })
+
+      setLoadingProjects(true)
+      try {
+        const fetchedProjects = await ProjectService.getProjects(profile)
+        setProjects(fetchedProjects)
+
+        // Try to get units from Quotation modal (from timeline events)
+        try {
+          const events = await timelineService.getLeadTimelineEvents(leadId)
+          const quotationEvent = events.find(
+            (event) =>
+              event.title === 'Deal Stage Changed to Quotation' &&
+              event.metadata &&
+              typeof event.metadata === 'object' &&
+              'new_stage' in event.metadata &&
+              event.metadata.new_stage === 'Quotation' &&
+              'selected_unit_ids' in event.metadata
+          )
+
+          if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+            const metadata = quotationEvent.metadata as Record<string, unknown>
+            const selectedUnitIds = metadata.selected_unit_ids as string[] | undefined
+            const primaryUnitId = metadata.primary_unit_id as string | undefined
+
+            // If there are units from Quotation, pre-select project and unit
+            if (selectedUnitIds && selectedUnitIds.length > 0 && primaryUnitId) {
+              // Try to find the project by getting unit details
+              const { data: unitData } = await supabase
+                .from('plots')
+                .select('project_id')
+                .eq('id', primaryUnitId)
+                .single()
+
+              if (unitData?.project_id) {
+                const project = fetchedProjects.find(p => p.id === unitData.project_id)
+                if (project) {
+                  setSelectedProjectId(project.id)
+                }
+              }
+            }
+          }
+        } catch (timelineError) {
+          console.error('Error loading quotation units:', timelineError)
+          // Don't block the modal if timeline check fails
+        }
+
+        if (fetchedProjects.length === 1 && !selectedProjectId) {
+          setSelectedProjectId(fetchedProjects[0].id)
+        }
+      } catch (error) {
+        console.error('Error loading projects:', error)
+        await Swal.fire({
+          title: 'Error',
+          text: error instanceof Error ? error.message : 'Failed to load projects',
+          icon: 'error'
+        })
+      } finally {
+        setLoadingProjects(false)
+      }
+    }
+
+    void loadProjects()
+  }, [isOpen, profile, leadId])
+
+  // Load project details when a project is selected
+  useEffect(() => {
+    const loadProjectDetails = async () => {
+      if (!selectedProjectId || !profile) {
+        setProjectDetails(null)
+        setSelectedSectionId('')
+        setSelectedUnitIds(new Set())
+        return
+      }
+
+      setLoadingUnits(true)
+      try {
+        const details = await ProjectService.getProject(selectedProjectId, profile)
+        setProjectDetails(details)
+
+        if (details.blocks?.length > 0) {
+          setSelectedSectionId(details.blocks[0].id)
+        } else {
+          setSelectedSectionId('')
+        }
+
+        // Pre-populate with unit from Quotation modal if available
+        let unitToSelect = currentPlotId
+
+        // Check for units from Quotation timeline event
+        if (!unitToSelect) {
+          try {
+            const events = await timelineService.getLeadTimelineEvents(leadId)
+            const quotationEvent = events.find(
+              (event) =>
+                event.title === 'Deal Stage Changed to Quotation' &&
+                event.metadata &&
+                typeof event.metadata === 'object' &&
+                'primary_unit_id' in event.metadata
+            )
+
+            if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+              const metadata = quotationEvent.metadata as Record<string, unknown>
+              const primaryUnitId = metadata.primary_unit_id as string | undefined
+              if (primaryUnitId) {
+                unitToSelect = primaryUnitId
+              }
+            }
+          } catch (timelineError) {
+            console.error('Error loading quotation units:', timelineError)
+          }
+        }
+
+        if (unitToSelect) {
+          const existingUnit = details.plots.find(plot => plot.id === unitToSelect)
+          if (existingUnit) {
+            setSelectedUnitIds(new Set([existingUnit.id]))
+            if (existingUnit.block_id) {
+              setSelectedSectionId(existingUnit.block_id)
+            }
+            if (existingUnit.status === 'strong_hold') {
+              setHoldStatus('strong_hold')
+            }
+            if (existingUnit.hold_by) {
+              setHoldByName(existingUnit.hold_by)
+            } else if (assignedUserName) {
+              // Use assigned user name if unit doesn't have hold_by yet
+              setHoldByName(assignedUserName)
+            }
+          }
+        } else if (assignedUserName) {
+          // Set hold_by to assigned user if no unit is pre-selected
+          setHoldByName(assignedUserName)
+        }
+      } catch (error) {
+        console.error('Error loading project details:', error)
+        await Swal.fire({
+          title: 'Error',
+          text: error instanceof Error ? error.message : 'Failed to load units for the selected project',
+          icon: 'error'
+        })
+      } finally {
+        setLoadingUnits(false)
+      }
+    }
+
+    void loadProjectDetails()
+  }, [selectedProjectId, profile, currentPlotId])
+
+  const sectionOptions = useMemo(() => {
+    if (!projectDetails?.blocks?.length) {
+      return []
+    }
+    return projectDetails.blocks
+  }, [projectDetails])
+
+  const filteredUnits = useMemo(() => {
+    if (!projectDetails) return []
+
+    return projectDetails.plots.filter(plot => {
+      const matchesSection = selectedSectionId ? plot.block_id === selectedSectionId : true
+      const matchesSearch = searchTerm
+        ? plot.plot_number.toLowerCase().includes(searchTerm.toLowerCase())
+        : true
+      return matchesSection && matchesSearch
+    })
+  }, [projectDetails, selectedSectionId, searchTerm])
+
+  const organizationId = getOrganizationId(profile)
+
+  const handleUnitSelection = (unitId: string) => {
+    setSelectedUnitIds(prev => {
+      const next = new Set(prev)
+      if (next.has(unitId)) {
+        next.delete(unitId)
+      } else {
+        next.add(unitId)
+      }
+      return next
+    })
+  }
+
+  const validateSelection = async () => {
+    if (!selectedProjectId) {
+      await Swal.fire({
+        title: 'Project Required',
+        text: 'Please select a project before continuing.',
+        icon: 'warning'
+      })
+      return false
+    }
+
+    if (selectedUnitIds.size === 0) {
+      await Swal.fire({
+        title: 'Unit Required',
+        text: 'Please select at least one unit to continue.',
+        icon: 'warning'
+      })
+      return false
+    }
+
+    if (!holdByName.trim()) {
+      await Swal.fire({
+        title: 'Hold By Required',
+        text: 'Please specify who is holding this unit.',
+        icon: 'warning'
+      })
+      return false
+    }
+
+    return true
+  }
+
+  const handleSave = async () => {
+    const isValid = await validateSelection()
+    if (!isValid || selectedUnitIds.size === 0) {
+      return
+    }
+
+    setSaving(true)
+    try {
+      const selectedUnitIdsArray = Array.from(selectedUnitIds)
+      const { data: unitsData, error: unitsFetchError } = await supabase
+        .from('plots')
+        .select('id, status, hold_by, plot_number, project_id, block_id')
+        .in('id', selectedUnitIdsArray)
+
+      if (unitsFetchError) {
+        throw unitsFetchError
+      }
+
+      if (!unitsData || unitsData.length === 0) {
+        throw new Error('Selected units not found.')
+      }
+
+      const soldUnits: string[] = []
+      const heldByOthers: string[] = []
+
+      for (const unit of unitsData) {
+        if (unit.status === 'sold') {
+          soldUnits.push(unit.plot_number)
+        } else if (
+          (unit.status === 'hold' || unit.status === 'strong_hold') &&
+          unit.hold_by &&
+          unit.hold_by.trim() !== holdByName.trim()
+        ) {
+          heldByOthers.push(`${unit.plot_number} (held by ${unit.hold_by})`)
+        }
+      }
+
+      if (soldUnits.length > 0) {
+        await Swal.fire({
+          title: 'Unit Already Sold',
+          html: `The following units are already sold and cannot be selected:<br>${soldUnits.join(', ')}`,
+          icon: 'error'
+        })
+        return
+      }
+
+      if (heldByOthers.length > 0) {
+        await Swal.fire({
+          title: 'Units Already Held',
+          html: `These units are held by someone else:<br>${heldByOthers.join('<br>')}<br><br>Please deselect them or coordinate with the holder.`,
+          icon: 'warning'
+        })
+        return
+      }
+
+      const nowIso = new Date().toISOString()
+      const holdBy = holdByName.trim()
+
+      // Update units using ProjectService to ensure timeline events are created
+      if (!profile) {
+        throw new Error('User profile not found')
+      }
+
+      await Promise.all(
+        unitsData.map(unit =>
+          ProjectService.updatePlot(
+            unit.id,
+            {
+              status: holdStatus,
+              hold_by: holdBy,
+              sold_to: undefined,
+              sold_by: undefined,
+              price: undefined
+            },
+            profile
+          )
+        )
+      )
+
+      // Fetch current lead data
+      const { data: currentLead, error: leadFetchError } = await supabase
+        .from('leads')
+        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
+        .eq('id', leadId)
+        .single()
+
+      if (leadFetchError) {
+        throw leadFetchError
+      }
+
+      const oldStage = currentLead?.deal_stage || 'Not Set'
+
+      // Update lead with new stage and unit references
+      const primaryUnitId = selectedUnitIdsArray[0]
+      const { error: leadUpdateError } = await supabase
+        .from('leads')
+        .update({
+          deal_stage: 'Negotiation',
+          plot_id: primaryUnitId,
+          primary_plot_id: primaryUnitId,
+          plot_ids: selectedUnitIdsArray
+        })
+        .eq('id', leadId)
+
+      if (leadUpdateError) {
+        throw leadUpdateError
+      }
+
+      // Release other units from Quotation stage or previous selections if they exist
+      try {
+        const releaseCandidates = new Set<string>()
+        const previousPlotIds =
+          (currentLead?.plot_ids && currentLead.plot_ids.length > 0
+            ? currentLead.plot_ids
+            : currentLead?.primary_plot_id
+              ? [currentLead.primary_plot_id]
+              : currentLead?.plot_id
+                ? [currentLead.plot_id]
+                : []) as string[]
+        previousPlotIds.forEach(id => releaseCandidates.add(id))
+
+        const quotationEvents = await timelineService.getLeadTimelineEvents(leadId)
+        const quotationEvent = quotationEvents.find(
+          (event) =>
+            event.title === 'Deal Stage Changed to Quotation' &&
+            event.metadata &&
+            typeof event.metadata === 'object' &&
+            'new_stage' in event.metadata &&
+            event.metadata.new_stage === 'Quotation' &&
+            'selected_unit_ids' in event.metadata
+        )
+
+        if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+          const metadata = quotationEvent.metadata as Record<string, unknown>
+          const quotationUnitIds = metadata.selected_unit_ids as string[] | undefined
+          quotationUnitIds?.forEach(id => releaseCandidates.add(id))
+        }
+
+        const unitsToRelease = Array.from(releaseCandidates).filter(
+          id => id && !selectedUnitIds.has(id)
+        )
+
+        if (unitsToRelease.length > 0) {
+          const releasedUnits: string[] = []
+          const failedUnits: string[] = []
+
+          for (const unitId of unitsToRelease) {
+            try {
+              const { data: unitData } = await supabase
+                .from('plots')
+                .select('plot_number, status')
+                .eq('id', unitId)
+                .single()
+
+              if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
+                try {
+                  if (!profile) {
+                    throw new Error('User profile not found')
+                  }
+                  await ProjectService.updatePlot(
+                    unitId,
+                    {
+                      status: 'available',
+                      hold_by: null
+                    },
+                    profile
+                  )
+                  releasedUnits.push(unitData.plot_number || unitId)
+                } catch (releaseError) {
+                  console.error(`Error releasing unit ${unitId}:`, releaseError)
+                  failedUnits.push(unitData.plot_number || unitId)
+                }
+              }
+            } catch (releaseError) {
+              console.error(`Error processing unit ${unitId} for release:`, releaseError)
+              failedUnits.push(unitId)
+            }
+          }
+
+          if (releasedUnits.length > 0 || failedUnits.length > 0) {
+            console.log(
+              `Released ${releasedUnits.length} unit(s) from previous stages. Failed: ${failedUnits.length}`
+            )
+          }
+        }
+      } catch (releaseError) {
+        // Don't block negotiation if unit release fails
+        console.error('Error releasing other quotation units:', releaseError)
+      }
+
+      // Resolve current user name for timeline metadata
+      let userName = 'Unknown User'
+      const savedSession = localStorage.getItem('user_session')
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession) as { user_id?: string }
+          if (parsed?.user_id) {
+            const { data: userProfile } = await supabase
+              .from('users')
+              .select('name')
+              .eq('id', parsed.user_id)
+              .single()
+            if (userProfile?.name) {
+              userName = userProfile.name
+            }
+          }
+        } catch (error) {
+          console.error('Error parsing user session:', error)
+        }
+      }
+
+      // Create timeline event
+      try {
+        const holdLabel = holdStatus === 'hold' ? 'Hold' : 'Strong Hold'
+        const unitNumbers = unitsData.map(unit => unit.plot_number)
+        const eventId = await timelineService.createTimelineEvent({
+          lead_id: leadId,
+          event_type: 'status_change',
+          event_subtype: 'status_updated',
+          title: 'Deal Moved to Negotiation',
+          description: `Deal stage changed from "${oldStage}" to "Negotiation" by ${userName}. ${unitNumbers.length === 1 ? `Unit ${unitNumbers[0]} is` : `Units ${unitNumbers.join(', ')} are`} now on ${holdLabel} by ${holdBy}.`,
+          metadata: {
+            old_stage: oldStage,
+            new_stage: 'Negotiation',
+            field: 'deal_stage',
+            changed_by: userName,
+            units: unitsData.map(unit => ({
+              id: unit.id,
+              number: unit.plot_number,
+              project_id: unit.project_id,
+              section_id: unit.block_id
+            })),
+            hold_status: holdStatus,
+            hold_by: holdBy,
+            organization_id: organizationId
+          },
+          priority: 'normal',
+          is_private: false
+        })
+
+        window.dispatchEvent(
+          new CustomEvent('timelineEventCreated', {
+            detail: { leadId, eventId }
+          })
+        )
+
+        if (eventId) {
+          try {
+            await timelineService.addTimelineNote({
+              event_id: eventId,
+              content: [
+                'Units reserved for negotiation:',
+                ...unitsData.map(unit => `• ${unit.plot_number}`),
+                holdStatus === 'hold' ? '• Hold Type: Hold' : '• Hold Type: Strong Hold',
+                `• Hold By: ${holdBy}`
+              ]
+                .filter(Boolean)
+                .join('\n'),
+              is_private: false
+            })
+          } catch (noteError) {
+            console.error('Error adding timeline note:', noteError)
+          }
+        }
+      } catch (timelineError) {
+        console.error('Error creating negotiation timeline event:', timelineError)
+      }
+
+      onClose()
+      onSuccess()
+
+      setTimeout(() => {
+        void Swal.fire({
+          title: 'Success!',
+          text: `Deal moved to Negotiation and ${selectedUnitIdsArray.length === 1 ? 'unit reserved' : 'units reserved'} successfully.`,
+          icon: 'success',
+          timer: 2500,
+          showConfirmButton: false,
+          didOpen: () => {
+            const container = document.querySelector('.swal2-container') as HTMLElement | null
+            if (container) {
+              container.style.zIndex = '10001'
+            }
+          }
+        })
+      }, 150)
+    } catch (error) {
+      console.error('Error updating negotiation data:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to move deal to Negotiation. Please try again.',
+        icon: 'error'
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!isOpen) {
+    return null
+  }
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      <div
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-5xl mx-4 border border-neutral-200 max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
+          <div>
+            <h2 className="text-2xl font-semibold text-neutral-900">Move Deal to Negotiation</h2>
+            <p className="text-neutral-500 text-sm mt-1">
+              Reserve a unit for {leadName || 'this lead'} and mark the deal as Negotiation.
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded"
+          >
+            <i className="fas fa-times text-xl" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-6 overflow-y-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-1 space-y-6">
+              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+                <label className="block text-sm font-medium text-neutral-700 mb-2">Project *</label>
+                {loadingProjects ? (
+                  <div className="flex items-center justify-center py-6 text-neutral-500">
+                    <i className="fas fa-spinner fa-spin mr-2" />
+                    Loading projects...
+                  </div>
+                ) : (
+                  <select
+                    value={selectedProjectId}
+                    onChange={(event) => setSelectedProjectId(event.target.value)}
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                  >
+                    <option value="">Select Project</option>
+                    {projects.map(project => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {sectionOptions.length > 0 && (
+                <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">Section</label>
+                  <select
+                    value={selectedSectionId}
+                    onChange={(event) => setSelectedSectionId(event.target.value)}
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                  >
+                    {sectionOptions.map(section => (
+                      <option key={section.id} value={section.id}>
+                        {section.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-neutral-500 mt-2">Sections represent blocks/towers/wings.</p>
+                </div>
+              )}
+
+              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+                <label className="block text-sm font-medium text-neutral-700 mb-2">Search Units</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    placeholder="Search by unit number"
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                  />
+                  <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-2 space-y-6">
+              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-neutral-900 flex items-center gap-2">
+                    <i className="fas fa-layer-group text-primary" />
+                    Available Units
+                  </h3>
+                  <span className="text-sm text-neutral-500">
+                    {filteredUnits.length} unit{filteredUnits.length !== 1 ? 's' : ''} found
+                  </span>
+                </div>
+
+                {loadingUnits ? (
+                  <div className="flex items-center justify-center py-10 text-neutral-500">
+                    <i className="fas fa-spinner fa-spin mr-2" />
+                    Loading units...
+                  </div>
+                ) : (
+                  <UnitSelectionList
+                    units={filteredUnits}
+                    selectedUnitIds={selectedUnitIds}
+                    selectionMode="multiple"
+                    onSelect={handleUnitSelection}
+                    className="max-h-[360px] overflow-y-auto pr-1"
+                  />
+                )}
+              </div>
+
+              <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-3">Hold Type *</label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {HOLD_STATUS_OPTIONS.map(option => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setHoldStatus(option.value)}
+                        className={`border rounded-lg p-3 text-left transition ${
+                          holdStatus === option.value
+                            ? 'border-primary bg-primary/5'
+                            : 'border-neutral-200 hover:border-primary'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-semibold text-neutral-900">{option.label}</span>
+                          {holdStatus === option.value && <i className="fas fa-check text-primary" />}
+                        </div>
+                        <p className="text-sm text-neutral-500">{option.description}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">Hold By *</label>
+                  <input
+                    type="text"
+                    value={holdByName}
+                    onChange={(event) => setHoldByName(event.target.value)}
+                    placeholder="Agent or team member name"
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                  />
+                  <p className="text-xs text-neutral-500 mt-2">
+                    Default is the assigned agent. Update if another team member is managing this deal.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
+          <button
+            onClick={onClose}
+            disabled={saving}
+            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving || !selectedProjectId || selectedUnitIds.size === 0 || !holdByName.trim()}
+            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+          >
+            {saving ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-handshake mr-2" />
+                Move to Negotiation
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

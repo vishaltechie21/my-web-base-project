@@ -3,6 +3,7 @@ import { LeadSourceStatsService, type LeadSourceStats } from '../services/leadSo
 
 interface LeadSourceStatsProps {
   organizationId?: string
+  agentId?: string
   className?: string
   userRole?: string
   onCardClick?: (source: string) => void
@@ -13,7 +14,14 @@ interface LeadSourceStatsProps {
  * Component to display mixed lead source statistics as stat cards
  * Website data comes from ad_platform, others from lead_source
  */
-export default function LeadSourceStats({ organizationId, className = '', userRole, onCardClick, activeFilter }: LeadSourceStatsProps) {
+export default function LeadSourceStats({
+  organizationId,
+  agentId,
+  className = '',
+  userRole,
+  onCardClick,
+  activeFilter
+}: LeadSourceStatsProps) {
   const [stats, setStats] = useState<LeadSourceStats[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -24,7 +32,10 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         setLoading(true)
         setError(null)
 
-        const response = await LeadSourceStatsService.getLeadSourceStats(organizationId)
+        const response = await LeadSourceStatsService.getLeadSourceStats({
+          organizationId,
+          agentId
+        })
         const categorizedStats = LeadSourceStatsService.categorizeLeadSources(response.stats)
 
         // Debug: Show categorization details in console
@@ -42,7 +53,7 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
     }
 
     fetchStats()
-  }, [organizationId])
+  }, [organizationId, agentId])
 
   const getSourceIcon = (source: string) => {
     switch (source.toLowerCase()) {
@@ -56,6 +67,8 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         return 'fas fa-globe'
       case 'import lead':
         return 'fas fa-upload'
+      case 'ivr incoming':
+        return 'fas fa-phone-volume'
       case 'other':
         return 'fas fa-ellipsis-h'
       default:
@@ -75,6 +88,8 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         return 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
       case 'import lead':
         return 'bg-gradient-to-r from-orange-500 to-red-500 text-white'
+      case 'ivr incoming':
+        return 'bg-gradient-to-r from-indigo-500 to-blue-600 text-white'
       case 'other':
         return 'bg-gradient-to-r from-gray-500 to-gray-600 text-white'
       default:
@@ -94,8 +109,8 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
 
   if (loading) {
     return (
-      <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 ${className}`}>
-        {[...Array(5)].map((_, index) => (
+      <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 ${className}`}>
+        {[...Array(6)].map((_, index) => (
           <div key={index} className="bg-theme-secondary rounded-lg p-6 animate-pulse">
             <div className="flex items-center justify-between mb-4">
               <div className="w-12 h-12 bg-neutral-200 rounded-lg"></div>
@@ -145,7 +160,7 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
         <h2 className="text-2xl font-bold text-neutral-800">Lead Source Statistics</h2>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {stats.map((stat) => (
           <div
             key={stat.source}
@@ -161,7 +176,7 @@ export default function LeadSourceStats({ organizationId, className = '', userRo
               </div>
               <div className="text-right">
                 <div className="text-2xl font-bold text-neutral-800">{stat.count}</div>
-                <div className="text-sm text-neutral-500">leads</div>
+                <div className="text-sm text-neutral-500">Leads</div>
               </div>
             </div>
 

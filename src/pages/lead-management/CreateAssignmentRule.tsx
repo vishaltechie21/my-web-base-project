@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate, useParams, type NavigateOptions, type To } from 'react-router-dom';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { useProfile } from '../../hooks/useProfile';
 import type { AssignmentRule, AssignmentMethod, Manager, Agent, AssignmentAlgorithmOption } from '../../types/assignment';
 import Swal from 'sweetalert2';
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
+import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 
 export default function CreateAssignmentRule() {
   const navigate = useNavigate();
@@ -23,6 +25,51 @@ export default function CreateAssignmentRule() {
   const [loading, setLoading] = useState(false);
   const [managersLoading, setManagersLoading] = useState(true);
   const [ruleLoading, setRuleLoading] = useState(false);
+  const [isBlockingActive, setIsBlockingActive] = useState(true);
+  const formRef = useRef<HTMLFormElement>(null);
+  const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
+  
+  // State for tracking actual agent counts and selected agents list
+  const [totalAgentCount, setTotalAgentCount] = useState(0);
+  const [agentsFromManagers, setAgentsFromManagers] = useState<Agent[]>([]);
+  const [allSelectedAgents, setAllSelectedAgents] = useState<Agent[]>([]);
+  const [excludedAgents, setExcludedAgents] = useState<string[]>([]); // Agents excluded even if under manager
+
+  const navigateWithGuardRelease = useCallback(
+    (target: To | number, options?: NavigateOptions) => {
+      setIsBlockingActive(false);
+      if (typeof target === 'number') {
+        navigate(target);
+      } else {
+        navigate(target, options);
+      }
+    },
+    [navigate]
+  );
+
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the assignment rule before navigating away.');
+
+  useUnsavedChangesPrompt({
+    active: isBlockingActive,
+    message: 'Please save or cancel the assignment rule before navigating away.',
+    confirmText: 'Save Rule',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      if (!formRef.current) {
+        return false;
+      }
+      pendingNavigationRef.current = { to, options };
+      formRef.current.requestSubmit();
+      return false;
+    },
+    onDeny: async (to, options) => {
+      pendingNavigationRef.current = null;
+      navigateWithGuardRelease(to, options);
+      return false;
+    }
+  });
 
   const loadRuleData = useCallback(async () => {
     if (!ruleId || !profile?.organization_id) return;
@@ -40,7 +87,7 @@ export default function CreateAssignmentRule() {
           icon: 'error',
           confirmButtonText: 'OK'
         });
-        navigate('/lead-management');
+        navigateWithGuardRelease('/lead-management');
       }
     } catch (error) {
       console.error('Error loading rule:', error);
@@ -50,11 +97,11 @@ export default function CreateAssignmentRule() {
         icon: 'error',
         confirmButtonText: 'OK'
       });
-      navigate('/lead-management');
+      navigateWithGuardRelease('/lead-management');
     } finally {
       setRuleLoading(false);
     }
-  }, [ruleId, profile?.organization_id, navigate]);
+  }, [ruleId, profile?.organization_id, navigateWithGuardRelease]);
 
   const fetchManagers = useCallback(async () => {
     if (!profile?.organization_id) return;
@@ -123,17 +170,73 @@ export default function CreateAssignmentRule() {
     }
   }, [selectedManagers, profile?.organization_id, updateAvailableIndividualAgents]);
 
+  // Calculate total agent counts and build selected agents list
+  const calculateAgentCounts = useCallback(async () => {
+    if (!profile?.organization_id) return;
+
+    try {
+      // Get all agents under selected managers
+      const agentsFromManagersList = await Promise.all(
+        selectedManagers.map(async (managerId) => {
+          const agents = await RuleManagementService.getAgentsUnderManager(managerId);
+          return agents;
+        })
+      );
+      const flatAgentsFromManagers = agentsFromManagersList.flat();
+      setAgentsFromManagers(flatAgentsFromManagers);
+
+      // Get individual selected agents details
+      const allAgents = await RuleManagementService.getAvailableAgents(profile.organization_id);
+      const selectedIndividualAgentsList = allAgents.filter(agent => 
+        selectedIndividualAgents.includes(agent.id)
+      );
+
+      // Combine all selected agents (from managers + individual)
+      const allSelected = [...flatAgentsFromManagers, ...selectedIndividualAgentsList];
+      // Remove duplicates (but keep excluded agents in the list for UI purposes)
+      const uniqueSelectedAgents = allSelected.filter((agent, index, self) =>
+        index === self.findIndex(a => a.id === agent.id)
+      );
+      setAllSelectedAgents(uniqueSelectedAgents);
+
+      // Calculate total count (excluding excluded agents)
+      const totalCount = uniqueSelectedAgents.filter(agent => !excludedAgents.includes(agent.id)).length;
+      setTotalAgentCount(totalCount);
+    } catch (error) {
+      console.error('Error calculating agent counts:', error);
+      setTotalAgentCount(0);
+      setAgentsFromManagers([]);
+      setAllSelectedAgents([]);
+    }
+  }, [profile?.organization_id, selectedManagers, selectedIndividualAgents, excludedAgents]);
+
+  // Update agent counts when selections change
+  useEffect(() => {
+    calculateAgentCounts();
+  }, [calculateAgentCounts]);
+
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+    setIsBlockingActive(true);
   };
 
-  const handleManagerToggle = (managerId: string) => {
+  const handleManagerToggle = async (managerId: string) => {
+    const isDeselecting = selectedManagers.includes(managerId);
+    
     setSelectedManagers(prev => {
       const newSelection = prev.includes(managerId)
         ? prev.filter(id => id !== managerId)
         : [...prev, managerId];
       return newSelection;
     });
+    setIsBlockingActive(true);
+
+    // If deselecting a manager, clean up excluded agents that belong to that manager
+    if (isDeselecting && profile?.organization_id) {
+      const managerAgents = await RuleManagementService.getAgentsUnderManager(managerId);
+      const managerAgentIds = managerAgents.map(agent => agent.id);
+      setExcludedAgents(prev => prev.filter(id => !managerAgentIds.includes(id)));
+    }
   };
 
   const handleIndividualAgentToggle = (agentId: string) => {
@@ -143,6 +246,26 @@ export default function CreateAssignmentRule() {
         : [...prev, agentId];
       return newSelection;
     });
+    setIsBlockingActive(true);
+  };
+
+  // Handle agent toggle from preview section
+  const handlePreviewAgentToggle = (agentId: string, isFromManager: boolean, isIndividual: boolean) => {
+    const isCurrentlyExcluded = excludedAgents.includes(agentId);
+    
+    if (isCurrentlyExcluded) {
+      // Re-checking: remove from excluded list
+      setExcludedAgents(prev => prev.filter(id => id !== agentId));
+    } else {
+      // Unchecking: add to excluded list
+      setExcludedAgents(prev => [...prev, agentId]);
+      
+      // Also remove from individual selection if it was individually selected
+      if (isIndividual) {
+        handleIndividualAgentToggle(agentId);
+      }
+    }
+    setIsBlockingActive(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -158,10 +281,19 @@ export default function CreateAssignmentRule() {
       return;
     }
 
-    if (selectedManagers.length === 0 && selectedIndividualAgents.length === 0 && !rule) {
+    // Calculate final agent IDs to validate (exclude excluded agents)
+    const expandedAgentIds = await RuleManagementService.expandManagerSelections(
+      profile!.organization_id!,
+      selectedManagers,
+      selectedIndividualAgents
+    );
+    const finalAgentIds = expandedAgentIds.filter(id => !excludedAgents.includes(id));
+
+    // Validation: Check if at least one agent is selected (for both create and edit)
+    if (finalAgentIds.length === 0) {
       await Swal.fire({
         title: 'Validation Error',
-        text: 'Please select at least one manager or individual agent',
+        text: 'Please select at least one manager or individual agent. At least one agent must be assigned to the rule.',
         icon: 'error',
         confirmButtonText: 'OK'
       });
@@ -181,11 +313,7 @@ export default function CreateAssignmentRule() {
 
         // Only update agents if there are changes in selection
         const currentAgentIds = rule.assignment_rule_agents.map(agent => agent.agent_id);
-        const newAgentIds = await RuleManagementService.expandManagerSelections(
-          profile!.organization_id!,
-          selectedManagers,
-          selectedIndividualAgents
-        );
+        const newAgentIds = finalAgentIds;
 
         // Check if agent selection has changed
         const hasAgentChanges = 
@@ -235,7 +363,13 @@ export default function CreateAssignmentRule() {
         });
       }
 
-      navigate('/lead-management');
+      const pendingNavigation = pendingNavigationRef.current;
+      if (pendingNavigation) {
+        pendingNavigationRef.current = null;
+        navigateWithGuardRelease(pendingNavigation.to, pendingNavigation.options);
+      } else {
+        navigateWithGuardRelease('/lead-management');
+      }
     } catch (error) {
       await Swal.fire({
         title: 'Error!',
@@ -249,7 +383,7 @@ export default function CreateAssignmentRule() {
   };
 
   const handleCancel = () => {
-    navigate('/lead-management');
+    void attemptNavigation('/lead-management');
   };
 
   if (ruleLoading) {
@@ -273,7 +407,7 @@ export default function CreateAssignmentRule() {
         <div className="flex items-center mb-4">
           {/* button for the back navigation */}
           <button
-            onClick={() => navigate('/lead-management')}
+            onClick={() => void attemptNavigation('/lead-management')}
             className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
           >
             <i className="fas fa-arrow-left text-xl"></i>
@@ -293,7 +427,7 @@ export default function CreateAssignmentRule() {
       </div>
 
       {/* Form Content */}
-      <form onSubmit={handleSubmit}>
+      <form id="assignment-rule-form" ref={formRef} onSubmit={handleSubmit}>
         <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 mb-8">
           <div className="px-8 py-6">
             <div className="space-y-6">
@@ -465,6 +599,115 @@ export default function CreateAssignmentRule() {
               </p>
             </div>
 
+            {/* Selected Agents Preview Section */}
+            {allSelectedAgents.length > 0 && (
+              <div>
+                <div className="mb-4">
+                  <div className="flex items-center space-x-3 mb-2">
+                    <div className="w-10 h-10 rounded-lg bg-success-light flex items-center justify-center">
+                      <i className="fas fa-users text-success text-lg"></i>
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-neutral-900">Selected Agents Preview</h3>
+                      <p className="text-xs text-neutral-500">
+                        {allSelectedAgents.length} agent{allSelectedAgents.length !== 1 ? 's' : ''} will be included in this rule
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div className="bg-white rounded-lg shadow-lg border border-neutral-200 p-6">
+                  <div className="mb-4 flex items-start space-x-2 p-3 bg-info-light rounded-lg border border-info/20">
+                    <i className="fas fa-info-circle text-info mt-0.5"></i>
+                    <p className="text-sm text-neutral-700">
+                      These are all agents that will receive leads through this assignment rule. Uncheck any agent to exclude them from this rule. You can re-check them anytime.
+                    </p>
+                  </div>
+                  <div className="space-y-3 max-h-80 overflow-y-auto pr-2">
+                    {allSelectedAgents.map((agent) => {
+                      // Check if agent comes from a manager
+                      const isFromManager = agentsFromManagers.some(a => a.id === agent.id);
+                      const isIndividual = selectedIndividualAgents.includes(agent.id);
+                      const isExcluded = excludedAgents.includes(agent.id);
+                      const isChecked = !isExcluded;
+                      
+                      // Find manager name for this agent
+                      const agentManagerId = agent.parent_id;
+                      const agentManager = agentManagerId 
+                        ? availableManagers.find(m => m.id === agentManagerId)
+                        : null;
+                      const managerName = agentManager?.name || null;
+                      
+                      const inclusionMethod = isFromManager && isIndividual 
+                        ? { label: 'Manager & Individual', color: 'bg-primary text-white', icon: 'fa-users' }
+                        : isFromManager 
+                          ? { label: 'Manager Selection', color: 'bg-primary-100 text-primary', icon: 'fa-user-tie' }
+                          : { label: 'Individual Selection', color: 'bg-success-light text-success', icon: 'fa-user' };
+                      
+                      return (
+                        <label
+                          key={agent.id}
+                          className={`flex items-center space-x-4 p-4 bg-neutral-50 rounded-lg border-2 cursor-pointer transition-all duration-200 group ${
+                            isChecked
+                              ? 'border-neutral-200 hover:shadow-md hover:border-primary-200'
+                              : 'border-neutral-300 bg-neutral-100 opacity-60'
+                          }`}
+                        >
+                          {/* Checkbox */}
+                          <div className="flex-shrink-0">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handlePreviewAgentToggle(agent.id, isFromManager, isIndividual)}
+                              className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          </div>
+                          
+                          {/* Avatar Circle */}
+                          <div className={`flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow ${
+                            isChecked ? 'bg-success-light' : 'bg-neutral-300'
+                          }`}>
+                            <i className={`fas fa-user text-lg ${isChecked ? 'text-success' : 'text-neutral-500'}`}></i>
+                          </div>
+                          
+                          {/* Agent Info */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center space-x-2 mb-1">
+                              <h4 className={`text-sm font-semibold truncate ${isChecked ? 'text-neutral-900' : 'text-neutral-500'}`}>
+                                {agent.name}
+                              </h4>
+                            </div>
+                            <p className={`text-xs truncate mb-1 ${isChecked ? 'text-neutral-500' : 'text-neutral-400'}`}>
+                              {agent.email}
+                            </p>
+                            {managerName && (
+                              <p className={`text-xs truncate mb-2 ${isChecked ? 'text-neutral-600' : 'text-neutral-400'}`}>
+                                <i className="fas fa-user-tie mr-1.5 text-primary"></i>
+                                Manager: <span className="font-medium">{managerName}</span>
+                              </p>
+                            )}
+                            <div className="flex items-center space-x-2">
+                              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium shadow-sm ${
+                                isChecked ? inclusionMethod.color : 'bg-neutral-200 text-neutral-500'
+                              }`}>
+                                <i className={`fas ${inclusionMethod.icon} mr-1.5 text-xs`}></i>
+                                {inclusionMethod.label}
+                              </span>
+                            </div>
+                          </div>
+                          
+                          {/* Status Indicator */}
+                          <div className="flex-shrink-0">
+                            <div className={`w-2 h-2 rounded-full shadow-sm ${isChecked ? 'bg-success' : 'bg-neutral-400'}`}></div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Selection Summary */}
             <div className="bg-primary-50 p-4 rounded-lg border border-primary-200">
               <div className="flex items-center justify-between">
@@ -473,14 +716,14 @@ export default function CreateAssignmentRule() {
                   <div className="mt-1 text-xs text-primary-700">
                     <p>Managers: {selectedManagers.length}</p>
                     <p>Individual Agents: {selectedIndividualAgents.length}</p>
-                    <p className="font-medium">Total Agents: {selectedManagers.length + selectedIndividualAgents.length}</p>
+                    <p className="font-medium">Total Agents: {totalAgentCount}</p>
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="text-lg font-bold text-primary-900">
-                    {selectedManagers.length + selectedIndividualAgents.length}
+                    {totalAgentCount}
                   </div>
-                  <div className="text-xs text-primary-600">Total</div>
+                  <div className="text-xs text-primary-600">Total Agents</div>
                 </div>
               </div>
             </div>

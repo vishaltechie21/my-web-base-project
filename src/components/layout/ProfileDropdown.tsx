@@ -6,15 +6,25 @@ import Swal from 'sweetalert2'
 import type { Database } from '../../../supabase/types/database.types'
 
 interface ProfileDropdownProps {
-  userData: { name: string; role: string } | null
-  formatRoleLabel: (value: Database["public"]["Enums"]["crm_role"] | null) => string
+  userData: {
+    name: string
+    role: Database['public']['Enums']['crm_role']
+    profileImage: string | null
+  } | null
+  avatarImage?: string | null
+  formatRoleLabel: (value: Database['public']['Enums']['crm_role'] | null) => string
 }
 
-export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDropdownProps) {
+export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel }: ProfileDropdownProps) {
   const { signOut } = useAuth()
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const defaultGuardMessage = 'Please save or cancel your changes before signing out.'
+  const [signOutGuard, setSignOutGuard] = useState<{ disabled: boolean; message: string }>({
+    disabled: false,
+    message: defaultGuardMessage
+  })
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -30,7 +40,36 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
     }
   }, [])
 
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string }>
+      const disabled = Boolean(customEvent.detail?.disabled)
+      const messageFromDetail = customEvent.detail?.message?.trim()
+
+      setSignOutGuard({
+        disabled,
+        message: messageFromDetail && messageFromDetail.length > 0 ? messageFromDetail : defaultGuardMessage
+      })
+    }
+
+    window.addEventListener('lead-profile-edit-state-change', handler as EventListener)
+
+    return () => {
+      window.removeEventListener('lead-profile-edit-state-change', handler as EventListener)
+    }
+  }, [defaultGuardMessage])
+
   async function handleLogoutClick() {
+    if (signOutGuard.disabled) {
+      await Swal.fire({
+        title: 'Finish Editing',
+        text: signOutGuard.message,
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
     setIsOpen(false)
 
     const result = await Swal.fire({
@@ -61,10 +100,14 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
           className="flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200 cursor-pointer"
           aria-label="Profile menu"
         >
-          <Avatar name={userData?.name || 'User'} size="sm" />
+          <Avatar
+            name={userData?.name || 'User'}
+            imageSrc={avatarImage !== undefined ? avatarImage : userData?.profileImage ?? null}
+            size="sm"
+          />
           <div className="hidden sm:block text-left">
             <div className="text-sm font-semibold text-neutral-800">{userData?.name || 'User'}</div>
-            <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role as Database["public"]["Enums"]["crm_role"])}</div>
+            <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role ?? null)}</div>
           </div>
           <i className={`fa-solid fa-chevron-down text-neutral-400 text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
         </button>
@@ -75,10 +118,14 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
             {/* Profile Header */}
             <div className="px-4 py-3 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
               <div className="flex items-center gap-3">
-                <Avatar name={userData?.name || 'User'} size="lg" />
+                <Avatar
+                  name={userData?.name || 'User'}
+                  imageSrc={avatarImage !== undefined ? avatarImage : userData?.profileImage ?? null}
+                  size="lg"
+                />
                 <div>
                   <div className="text-sm font-semibold text-neutral-900">{userData?.name || 'User'}</div>
-                  <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role as Database["public"]["Enums"]["crm_role"])}</div>
+                  <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role ?? null)}</div>
                 </div>
               </div>
             </div>
@@ -86,13 +133,24 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
             {/* Menu Items */}
             <div className="py-2">
               <button
-                onClick={() => {
+                onClick={async () => {
+                  if (signOutGuard.disabled) {
+                    await Swal.fire({
+                      title: 'Finish Editing',
+                      text: signOutGuard.message,
+                      icon: 'info',
+                      confirmButtonText: 'OK'
+                    })
+                    return
+                  }
                   setIsOpen(false)
                   navigate('/profile')
                 }}
-                className="flex w-full items-center gap-3 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors duration-200 cursor-pointer"
+                disabled={signOutGuard.disabled}
+                aria-disabled={signOutGuard.disabled}
+                className={`flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors duration-200 ${signOutGuard.disabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-700 hover:bg-neutral-50 cursor-pointer'}`}
               >
-                <i className="fa-solid fa-user-cog text-neutral-400 w-4" aria-hidden></i>
+                <i className={`fa-solid fa-user-cog w-4 ${signOutGuard.disabled ? 'text-neutral-400' : 'text-neutral-400'}`} aria-hidden></i>
                 <span>Profile Settings</span>
               </button>
 
@@ -100,9 +158,10 @@ export default function ProfileDropdown({ userData, formatRoleLabel }: ProfileDr
 
               <button
                 onClick={handleLogoutClick}
-                className="flex w-full items-center gap-3 px-4 py-2 text-sm text-error hover:bg-error-light transition-colors duration-200 cursor-pointer"
+                className={`flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors duration-200 ${signOutGuard.disabled ? 'text-neutral-400 cursor-not-allowed' : 'text-error hover:bg-error-light cursor-pointer'}`}
+                aria-disabled={signOutGuard.disabled}
               >
-                <i className="fa-solid fa-right-from-bracket text-error w-4" aria-hidden></i>
+                <i className={`fa-solid fa-right-from-bracket w-4 ${signOutGuard.disabled ? 'text-neutral-400' : 'text-error'}`} aria-hidden></i>
                 <span>Sign out</span>
               </button>
             </div>

@@ -4,7 +4,10 @@ import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
 import type { Database } from '../../../supabase/types/database.types'
 import { useNavigate } from 'react-router-dom'
+import { useProfile } from '../../hooks/useProfile'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
@@ -12,6 +15,7 @@ import { sendUserApprovalNotification } from '../../utils/notifications'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import LeadSourceStats from '../../components/LeadSourceStats'
 import { supabase } from '../../../supabase/lib/supabase'
+import { formatDate } from '../../utils/dateFormat'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -28,7 +32,13 @@ interface TeamMemberWithPerformance extends UserRow {
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
+  const { data: profile } = useProfile()
   const navigate = useNavigate()
+  
+  // Helper to navigate with role-based routes
+  const navigateTo = (path: string) => {
+    navigate(getRoleBasedRoute(path, profile?.role))
+  }
 
   // State for System Analytics date range
   const [analyticsData, setAnalyticsData] = useState<SystemAnalyticsData[] | undefined>(dashboardData?.systemAnalytics)
@@ -261,7 +271,7 @@ export default function Dashboard() {
               ? 'sm:grid-cols-2 lg:grid-cols-4'
               : 'sm:grid-cols-1 lg:grid-cols-2'
         }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard, agentCount)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard, agentCount, profile)}
       </div>
 
       {/* Main Content Grid */}
@@ -309,11 +319,11 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
           {/* Pipeline Overview - Only for Organization and Agent roles */}
           {(user?.role === 'organization' || user?.role === 'agent') && (
-            <div className="h-full">
-              <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col">
+            <div className="h-full min-w-0">
+              <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
                 <div className="mb-3">
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -337,7 +347,7 @@ export default function Dashboard() {
           )}
           {/* Missed Call Notifications - Only for Organization and Agent roles (not for Manager) */}
           {(user?.role === 'organization' || user?.role === 'agent') && (
-            <div className="h-full">
+            <div className="h-full min-w-0">
               <MissedCallNotifications />
             </div>
           )}
@@ -357,7 +367,7 @@ export default function Dashboard() {
       )} */}
 
       {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData)}
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
     </div>
   )
 }
@@ -389,6 +399,26 @@ function StatCard({ title, value, icon, onClick, isActive }: {
           <p className="text-2xl font-bold text-neutral-900">{value}</p>
         </div>
       </div>
+    </div>
+  )
+}
+
+const renderPipelineLegend = ({ payload }: LegendContentProps) => {
+  if (!payload || payload.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-sm text-neutral-600 justify-center w-full">
+      {payload.map((entry, index) => (
+        <span key={`${entry.value ?? entry.color ?? index}`} className="inline-flex items-center gap-2 whitespace-nowrap font-medium">
+          <span
+            className="w-2.5 h-2.5 rounded-full"
+            style={{ backgroundColor: entry.color ?? 'var(--color-neutral-400)' }}
+          ></span>
+          {entry.value}
+        </span>
+      ))}
     </div>
   )
 }
@@ -452,16 +482,6 @@ function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
 
   return (
     <div className="h-full flex flex-col">
-      <style>
-        {`
-          .recharts-legend-item {
-            margin-right: 32px !important;
-          }
-          .recharts-legend-item:last-child {
-            margin-right: 0 !important;
-          }
-        `}
-      </style>
       <div className="flex-1 min-h-[350px]">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
@@ -490,17 +510,7 @@ function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
               }}
               labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
             />
-            <Legend
-              wrapperStyle={{
-                paddingTop: '10px',
-                paddingLeft: '5px',
-                paddingRight: '5px',
-                paddingBottom: '10px'
-              }}
-              iconType="circle"
-              verticalAlign="bottom"
-              height={60}
-            />
+            <Legend content={renderPipelineLegend} />
 
             {/* Render different lines based on user role */}
             {userRole === 'agent' ? (
@@ -819,68 +829,136 @@ function TeamMembersList({ members, navigate }: {
   )
 }
 
-function RecentLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string }>, navigate?: (path: string) => void }) {
+function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: { 
+  leads: Array<{ 
+    id: string; 
+    full_name: string | null; 
+    email: string | null; 
+    status: string | null; 
+    created_at: string;
+    lead_source?: string | null;
+    subsource?: string | null;
+    assigned_user?: { id: string; name: string; email: string } | null;
+  }>, 
+  navigate?: (path: string) => void;
+  showMoreButton?: boolean;
+  profile?: CrmUserProfile | null;
+}) {
   const handleLeadClick = (leadId: string) => {
     if (navigate) {
-      navigate(`/leads/profile/${leadId}`)
+      const basePath = getRoleBasedRoute('/leads', profile?.role)
+      navigate(`${basePath}/profile/${leadId}`)
+    }
+  }
+
+  const handleShowMore = () => {
+    if (navigate && profile) {
+      navigate(getRoleBasedRoute('/leads', profile?.role))
     }
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-neutral-200">
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-neutral-200">
-          <thead className="bg-neutral-50">
-            <tr>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Company</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
-            </tr>
-          </thead>
-          <tbody className="bg-background-secondary divide-y divide-neutral-100">
-            {leads.map((lead, index) => (
-              <tr
-                key={lead.id}
-                className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
-                onClick={() => handleLeadClick(lead.id)}
-              >
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="flex items-center">
-                    <div className="w-8 h-8 bg-neutral-400 rounded-full flex items-center justify-center mr-3">
-                      <span className="text-white text-xs font-bold">
-                        {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-neutral-800">{lead.full_name || 'N/A'}</div>
-                      {lead.email && (
-                        <div className="text-xs text-neutral-500">{lead.email}</div>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600 font-medium">
-                  {lead.company || 'N/A'}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${lead.status === 'Qualified' ? 'bg-success-light text-success-dark' :
-                    lead.status === 'Contacted' ? 'bg-info-light text-info' :
-                      lead.status === 'Unqualified' ? 'bg-error-light text-error-dark' :
-                        lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800' :
-                          'bg-neutral-100 text-neutral-800'
-                    }`}>
-                    {lead.status || 'Not Contacted'}
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                  {new Date(lead.created_at).toLocaleDateString()}
-                </td>
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-lg border border-neutral-200 bg-background-secondary shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-neutral-200">
+            <thead className="bg-neutral-50">
+              <tr>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Source</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Subsource</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Assigned Agent</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="bg-background-secondary divide-y divide-neutral-100">
+              {leads.length > 0 ? (
+                leads.map((lead, index) => (
+                  <tr
+                    key={lead.id}
+                    className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
+                    onClick={() => handleLeadClick(lead.id)}
+                  >
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center mr-3 shadow-sm">
+                          <span className="text-white text-xs font-bold">
+                            {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
+                          </span>
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold text-neutral-800">{lead.full_name || 'N/A'}</div>
+                          {lead.email && (
+                            <div className="text-xs text-neutral-500">{lead.email}</div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="inline-flex px-2.5 py-1 text-xs font-medium rounded-md bg-info-light text-info-dark border border-info">
+                        {lead.lead_source || 'N/A'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="text-sm text-neutral-600 font-medium">
+                        {lead.subsource || 'N/A'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {lead.assigned_user ? (
+                        <div className="flex items-center">
+                          <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
+                            <span className="text-primary text-xs font-bold">
+                              {lead.assigned_user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                            </span>
+                          </div>
+                          <div>
+                            <div className="text-sm font-medium text-neutral-800">{lead.assigned_user.name}</div>
+                            <div className="text-xs text-neutral-500">{lead.assigned_user.email}</div>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-sm text-neutral-400 italic">Unassigned</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${lead.status === 'Qualified' ? 'bg-success-light text-success-dark border border-success/20' :
+                        lead.status === 'Contacted' ? 'bg-info-light text-info border border-info/20' :
+                          lead.status === 'Unqualified' ? 'bg-error-light text-error-dark border border-error/20' :
+                            lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800 border border-neutral-200' :
+                              'bg-neutral-100 text-neutral-800 border border-neutral-200'
+                        }`}>
+                        {lead.status || 'Not Contacted'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                      {formatDate(lead.created_at)}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-neutral-500">
+                    No recent leads found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
+      {showMoreButton && leads.length > 0 && (
+        <div className="flex justify-end">
+          <button
+            onClick={handleShowMore}
+            className="flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium shadow-sm"
+          >
+            <i className="fas fa-arrow-right mr-2"></i>
+            Show More
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -958,7 +1036,7 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
                   )}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                  {new Date(lead.created_at).toLocaleDateString()}
+                  {formatDate(lead.created_at)}
                 </td>
               </tr>
             ))}
@@ -975,7 +1053,14 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
   teamMembers?: UserRow[],
   activeCard?: string | null,
   setActiveCard?: (card: string | null) => void,
-  agentCount?: number) {
+  agentCount?: number,
+  profile?: CrmUserProfile | null) {
+  
+  // Helper to navigate with role-based routes
+  const navigateTo = (path: string) => {
+    navigate(getRoleBasedRoute(path, profile?.role))
+  }
+  
   switch (userRole) {
     case 'administrator':
       return (
@@ -986,7 +1071,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-building"
             onClick={() => {
               setActiveCard?.('organizations')
-              navigate('/organizations')
+              navigateTo('/organizations')
             }}
             isActive={activeCard === 'organizations'}
           />
@@ -1001,7 +1086,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-chart-bar"
             onClick={() => {
               setActiveCard?.('leads')
-              navigate('/leads')
+              navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
           />
@@ -1017,7 +1102,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-users"
             onClick={() => {
               setActiveCard?.('leads')
-              navigate('/leads')
+              navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
           />
@@ -1027,7 +1112,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-user-tie"
             onClick={() => {
               setActiveCard?.('users')
-              navigate('/my-organization')
+              navigate(getRoleBasedRoute('/my-organization', profile?.role))
             }}
             isActive={activeCard === 'users'}
           />
@@ -1037,7 +1122,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-handshake"
             onClick={() => {
               setActiveCard?.('deals')
-              navigate('/deals')
+              navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
           />
@@ -1047,7 +1132,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-tasks"
             onClick={() => {
               setActiveCard?.('tasks')
-              navigate('/activities')
+              navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
             isActive={activeCard === 'tasks'}
           />
@@ -1063,7 +1148,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-users"
             onClick={() => {
               setActiveCard?.('leads')
-              navigate('/leads')
+              navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
           />
@@ -1073,7 +1158,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-handshake"
             onClick={() => {
               setActiveCard?.('deals')
-              navigate('/deals')
+              navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
           />
@@ -1083,7 +1168,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-user-tie"
             onClick={() => {
               setActiveCard?.('agents')
-              navigate('/manager/my-team')
+              navigateTo('/manager/my-team')
             }}
             isActive={activeCard === 'agents'}
           />
@@ -1100,7 +1185,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-chart-bar"
             onClick={() => {
               setActiveCard?.('all-leads')
-              navigate('/leads?status=all')
+              navigateTo('/leads?status=all')
             }}
             isActive={activeCard === 'all-leads'}
           />
@@ -1110,7 +1195,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-handshake"
             onClick={() => {
               setActiveCard?.('deals')
-              navigate('/deals')
+              navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
           />
@@ -1120,7 +1205,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-phone"
             onClick={() => {
               setActiveCard?.('contacted-leads')
-              navigate('/leads?status=Contacted')
+              navigateTo('/leads?status=Contacted')
             }}
             isActive={activeCard === 'contacted-leads'}
           />
@@ -1130,7 +1215,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-user-clock"
             onClick={() => {
               setActiveCard?.('uncontacted-leads')
-              navigate('/leads?status=Not Contacted')
+              navigateTo('/leads?status=Not Contacted')
             }}
             isActive={activeCard === 'uncontacted-leads'}
           />
@@ -1153,7 +1238,8 @@ function getRoleSpecificSections(
   pipelineLoading?: boolean,
   pipelineAnalyticsData?: PipelineAnalyticsData[],
   managerTeamMembers?: TeamMemberWithPerformance[] | undefined,
-  loadManagerData?: () => void
+  loadManagerData?: () => void,
+  profile?: CrmUserProfile | null
 ) {
   switch (userRole) {
     case 'administrator':
@@ -1187,14 +1273,27 @@ function getRoleSpecificSections(
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                    </svg>
+                    <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
                     Recent Leads
                   </h2>
+                  <p className="text-sm text-neutral-600 mt-1">Latest 10 leads from your organization</p>
                 </div>
-                <div className="p-6">
-                  <RecentLeadsList leads={recentLeads.map(lead => ({ id: lead.id, full_name: lead.full_name, company: lead.company, email: lead.email, status: lead.status, created_at: lead.created_at }))} navigate={navigate} />
+                <div>
+                  <RecentLeadsList 
+                    leads={recentLeads.map(lead => ({ 
+                      id: lead.id, 
+                      full_name: lead.full_name, 
+                      email: lead.email, 
+                      status: lead.status, 
+                      created_at: lead.created_at,
+                      lead_source: lead.lead_source,
+                      subsource: lead.subsource,
+                      assigned_user: (lead as any).assigned_user || null
+                    }))} 
+                    navigate={navigate}
+                    showMoreButton={true}
+                    profile={profile}
+                  />
                 </div>
               </div>
             </div>
@@ -1206,11 +1305,11 @@ function getRoleSpecificSections(
       return (
         <>
           {/* Manager-specific sections grid */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
             {/* Pipeline Overview */}
             {pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
-              <div className="h-full">
-                <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col">
+              <div className="h-full min-w-0">
+                <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
                   <div className="mb-3">
                     <div className="flex items-center justify-between">
                       <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -1234,7 +1333,7 @@ function getRoleSpecificSections(
             )}
 
             {/* Missed Call Notifications */}
-            <div className="h-full">
+            <div className="h-full min-w-0">
               <MissedCallNotifications />
             </div>
           </div>
@@ -1435,21 +1534,36 @@ function PipelineAnalyticsControls({
 
   const currentYear = new Date().getFullYear()
   const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
+  const endYears = years.filter(year => year >= dateRange.startYear)
+
+  const isEndMonthDisabled = (monthIndex: number) =>
+    dateRange.endYear === dateRange.startYear && monthIndex < dateRange.startMonth
+
+  const ensureEndNotBeforeStart = (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => {
+    const start = new Date(range.startYear, range.startMonth, 1).getTime()
+    const end = new Date(range.endYear, range.endMonth, 1).getTime()
+
+    if (end < start) {
+      return { ...range, endYear: range.startYear, endMonth: range.startMonth }
+    }
+
+    return range
+  }
 
   const handleStartYearChange = (year: number) => {
-    onDateRangeChange({ ...dateRange, startYear: year })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startYear: year }))
   }
 
   const handleStartMonthChange = (month: number) => {
-    onDateRangeChange({ ...dateRange, startMonth: month })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startMonth: month }))
   }
 
   const handleEndYearChange = (year: number) => {
-    onDateRangeChange({ ...dateRange, endYear: year })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endYear: year }))
   }
 
   const handleEndMonthChange = (month: number) => {
-    onDateRangeChange({ ...dateRange, endMonth: month })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endMonth: month }))
   }
 
   return (
@@ -1485,7 +1599,7 @@ function PipelineAnalyticsControls({
           disabled={loading}
           className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
         >
-          {years.map(year => (
+          {endYears.map(year => (
             <option key={year} value={year}>{year}</option>
           ))}
         </select>
@@ -1496,7 +1610,9 @@ function PipelineAnalyticsControls({
           className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
         >
           {months.map((month, index) => (
-            <option key={index} value={index}>{month}</option>
+            <option key={index} value={index} disabled={isEndMonthDisabled(index)}>
+              {month}
+            </option>
           ))}
         </select>
       </div>
@@ -1516,6 +1632,7 @@ function SystemAnalyticsControls({
 }) {
   const currentYear = new Date().getFullYear()
   const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i) // Last 5 years
+  const endYears = years.filter(year => year >= dateRange.startYear)
   const months = [
     { value: 0, label: 'Jan' },
     { value: 1, label: 'Feb' },
@@ -1531,20 +1648,34 @@ function SystemAnalyticsControls({
     { value: 11, label: 'Dec' }
   ]
 
+  const isEndMonthDisabled = (monthValue: number) =>
+    dateRange.endYear === dateRange.startYear && monthValue < dateRange.startMonth
+
+  const ensureEndNotBeforeStart = (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => {
+    const start = new Date(range.startYear, range.startMonth, 1).getTime()
+    const end = new Date(range.endYear, range.endMonth, 1).getTime()
+
+    if (end < start) {
+      return { ...range, endYear: range.startYear, endMonth: range.startMonth }
+    }
+
+    return range
+  }
+
   const handleStartYearChange = (year: number) => {
-    onDateRangeChange({ ...dateRange, startYear: year })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startYear: year }))
   }
 
   const handleStartMonthChange = (month: number) => {
-    onDateRangeChange({ ...dateRange, startMonth: month })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startMonth: month }))
   }
 
   const handleEndYearChange = (year: number) => {
-    onDateRangeChange({ ...dateRange, endYear: year })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endYear: year }))
   }
 
   const handleEndMonthChange = (month: number) => {
-    onDateRangeChange({ ...dateRange, endMonth: month })
+    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endMonth: month }))
   }
 
   return (
@@ -1578,7 +1709,7 @@ function SystemAnalyticsControls({
         disabled={loading}
         className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
       >
-        {years.map(year => (
+        {endYears.map(year => (
           <option key={year} value={year}>{year}</option>
         ))}
       </select>
@@ -1589,7 +1720,9 @@ function SystemAnalyticsControls({
         className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
       >
         {months.map(month => (
-          <option key={month.value} value={month.value}>{month.label}</option>
+          <option key={month.value} value={month.value} disabled={isEndMonthDisabled(month.value)}>
+            {month.label}
+          </option>
         ))}
       </select>
     </div>
@@ -1599,20 +1732,21 @@ function SystemAnalyticsControls({
 // Quick Actions Panel Component
 function QuickActionsPanel() {
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
 
   const actions = [
     {
       title: 'Create Organization',
       description: 'Add a new organization',
       icon: '🏢',
-      onClick: () => navigate('/organizations/new'),
+      onClick: () => navigate(getRoleBasedRoute('/organizations/create', profile?.role)),
       color: 'bg-primary-50 hover:bg-primary-100 border-primary-200'
     },
     {
       title: 'Manage Organizations',
       description: 'View all organizations',
       icon: '📋',
-      onClick: () => navigate('/organizations'),
+      onClick: () => navigate(getRoleBasedRoute('/organizations', profile?.role)),
       color: 'bg-success-light hover:bg-success border-success'
     }
   ]
@@ -1679,6 +1813,7 @@ function AssignedLeadsSection({ user }: { user: CrmUserProfile | null }) {
   const [assignedLeads, setAssignedLeads] = useState<(LeadRow & { assigned_user?: { name: string; email: string } | null })[]>([])
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
 
   useEffect(() => {
     const fetchAssignedLeads = async () => {
@@ -1726,7 +1861,10 @@ function AssignedLeadsSection({ user }: { user: CrmUserProfile | null }) {
         <div
           key={lead.id}
           className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg cursor-pointer hover:bg-primary-50 transition-colors duration-200"
-          onClick={() => navigate(`/leads/${lead.id}`)}
+          onClick={() => {
+            const basePath = getRoleBasedRoute('/leads', profile?.role)
+            navigate(`${basePath}/profile/${lead.id}`)
+          }}
         >
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
@@ -1756,7 +1894,7 @@ function AssignedLeadsSection({ user }: { user: CrmUserProfile | null }) {
       {assignedLeads.length > 5 && (
         <div className="text-center pt-2">
           <button
-            onClick={() => navigate('/leads')}
+            onClick={() => navigate(getRoleBasedRoute('/leads', profile?.role))}
             className="text-sm text-primary hover:text-primary-dark font-medium"
           >
             View all {assignedLeads.length} assigned leads

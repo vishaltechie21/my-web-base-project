@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
@@ -16,6 +18,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (user?.organization_token) {
@@ -27,6 +30,22 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     if (!phone) return '';
     // Remove all non-digit characters
     return phone.replace(/\D/g, '');
+  };
+
+  const handleNavigateToCallDetails = (callId: string) => {
+    if (!callId) return;
+    navigate(`/calls/${callId}`);
+  };
+
+  const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>, callId: string) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      handleNavigateToCallDetails(callId);
+    }
+  };
+
+  const handleRecordingLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    event.stopPropagation();
   };
 
   const loadCallHistory = async () => {
@@ -86,6 +105,18 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleViewCallDetails = (call: TataTeleCallLog) => {
+    navigate(`/calls/${call.id}`);
+  };
+
+  const handleCardClick = (call: TataTeleCallLog) => {
+    handleViewCallDetails(call);
+  };
+
+  const stopPropagation = (event: React.MouseEvent) => {
+    event.stopPropagation();
   };
 
   const getCallStatusIcon = (status: TataTeleCallLog['call_status']) => {
@@ -150,7 +181,19 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
       ) : (
         <div className="space-y-3 max-h-[420px] overflow-y-auto pr-2">
           {callLogs.map((call) => (
-            <div key={call.id} className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200">
+            <div
+              key={call.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => handleCardClick(call)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  handleCardClick(call);
+                }
+              }}
+              className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50"
+            >
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center">
                   <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
@@ -208,6 +251,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                     href={call.recording_url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={handleRecordingLinkClick}
                     className="text-primary hover:text-primary-dark text-sm cursor-pointer"
                   >
                     <i className="fas fa-play mr-1"></i>

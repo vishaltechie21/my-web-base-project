@@ -106,11 +106,11 @@ export default function TaskListModal({
   }
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    })
+    const date = new Date(dateString);
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}/${month}/${year}`;
   }
 
   const formatTime = (dateString: string) => {
@@ -239,7 +239,10 @@ export default function TaskListModal({
                         {task.task_metadata.due_date && (
                           <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
                             <i className="fas fa-clock text-xs" />
-                            <span>Due: {formatDate(task.task_metadata.due_date)}</span>
+                            <span>
+                              Due: {formatDate(task.task_metadata.due_date)}
+                              {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                            </span>
                           </div>
                         )}
 

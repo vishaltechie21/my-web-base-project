@@ -1,0 +1,1290 @@
+import { supabase } from '../../supabase/lib/supabase'
+import type { Json } from '../../supabase/types/database.types'
+import type { CrmUserProfile } from '../types/user'
+import type {
+  Project,
+  Block,
+  Plot,
+  ProjectWithPlots,
+  CreateProjectData,
+  UpdateProjectData,
+  CreatePlotData,
+  UpdatePlotData,
+  CreateBlockData,
+  UpdateBlockData
+} from '../types/project'
+import { unitTimelineService } from './unitTimelineService'
+
+type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'other'
+type TimelineChangeData = Record<string, Json | undefined>
+
+interface TimelineChange {
+  type: TimelineChangeType
+  data: TimelineChangeData
+}
+
+export class ProjectService {
+  /**
+   * Calculate grid dimensions for projects without blocks
+   * Returns dimensions that result in approximately number_of_plots total cells
+   */
+  private static calculateGridDimensions(numPlots: number): { rows: number; cols: number } {
+    if (numPlots <= 0) return { rows: 0, cols: 0 }
+    // Calculate square-ish grid: rows = sqrt(numPlots), cols = ceil(numPlots/rows)
+    const rows = Math.ceil(Math.sqrt(numPlots))
+    const cols = Math.ceil(numPlots / rows)
+    return { rows, cols }
+  }
+
+  /**
+   * Validate blocks before creating a project
+   */
+  private static validateBlocksForProjectCreation(blocks: CreateBlockData[], totalPlots: number) {
+    if (!blocks.length) {
+      return
+    }
+
+    if (totalPlots <= 0) {
+      throw new Error('Enter a valid total number of plots before adding blocks')
+    }
+
+    const totalBlockPlots = blocks.reduce((sum, block) => sum + (block.number_of_plots || 0), 0)
+    if (totalBlockPlots !== totalPlots) {
+      throw new Error(
+        `Sum of plots across all blocks (${totalBlockPlots}) must match the total number of plots (${totalPlots})`
+      )
+    }
+
+    const seenNames = new Set<string>()
+    blocks.forEach(block => {
+      const trimmedName = block.name?.trim()
+      if (!trimmedName) {
+        throw new Error('Each block/sector must have a name')
+      }
+
+      const normalizedName = trimmedName.toLowerCase()
+      if (seenNames.has(normalizedName)) {
+        throw new Error(`Duplicate block/sector name detected: "${trimmedName}". Names must be unique.`)
+      }
+      seenNames.add(normalizedName)
+
+      if (!block.number_of_plots || block.number_of_plots < 1) {
+        throw new Error(`Block "${trimmedName}" must have at least 1 plot`)
+      }
+
+      if (!block.grid_rows || block.grid_rows < 1) {
+        throw new Error(`Block "${trimmedName}" must have at least 1 grid row`)
+      }
+
+      if (!block.grid_cols || block.grid_cols < 1) {
+        throw new Error(`Block "${trimmedName}" must have at least 1 grid column`)
+      }
+
+      const capacity = block.grid_rows * block.grid_cols
+      if (capacity < block.number_of_plots) {
+        throw new Error(
+          `Grid capacity for block "${trimmedName}" (${capacity}) must be at least equal to the number of plots (${block.number_of_plots})`
+        )
+      }
+    })
+  }
+  /**
+   * Get organization ID from user profile
+   * For organizations: use their own ID
+   * For managers/agents: use their organization_id
+   */
+  private static getOrganizationId(user: CrmUserProfile): string | null {
+    if (user.role === 'organization') {
+      return user.id
+    }
+    return user.organization_id
+  }
+
+  /**
+   * Get all projects for an organization
+   */
+  static async getProjects(user: CrmUserProfile): Promise<Project[]> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      const { data, error } = await supabase
+        .from('projects')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        console.error('Error fetching projects:', error)
+        throw new Error(`Failed to fetch projects: ${error.message}`)
+      }
+
+      return (data as Project[]) || []
+    } catch (error) {
+      console.error('Error in getProjects:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get a single project with all its plots
+   */
+  static async getProject(projectId: string, user: CrmUserProfile): Promise<ProjectWithPlots> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Fetch project
+      const { data: projectData, error: projectError } = await supabase
+        .from('projects')
+        .select('*')
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (projectError) {
+        console.error('Error fetching project:', projectError)
+        throw new Error(`Failed to fetch project: ${projectError.message}`)
+      }
+
+      if (!projectData) {
+        throw new Error('Project not found')
+      }
+
+      // Fetch plots for this project
+      const { data: plotsData, error: plotsError } = await supabase
+        .from('plots')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: true })
+
+      if (plotsError) {
+        console.error('Error fetching plots:', plotsError)
+        throw new Error(`Failed to fetch plots: ${plotsError.message}`)
+      }
+
+      // Fetch blocks for this project (empty array for backward compatibility)
+      const { data: blocksData, error: blocksError } = await supabase
+        .from('blocks')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: true })
+
+      // Don't throw error if blocks table doesn't exist yet (backward compatibility)
+      // This allows the code to work before migration is applied
+      if (blocksError && blocksError.code !== '42P01') {
+        console.error('Error fetching blocks:', blocksError)
+      }
+
+      return {
+        ...(projectData as Project),
+        plots: (plotsData as Plot[]) || [],
+        blocks: (blocksData as Block[]) || []
+      }
+    } catch (error) {
+      console.error('Error in getProject:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Create a new project (no plots initialized - grid starts empty)
+   */
+  static async createProject(data: CreateProjectData, user: CrmUserProfile): Promise<Project> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Only organizations can create projects
+      if (user.role !== 'organization') {
+        throw new Error('Only organizations can create projects')
+      }
+
+      // Validate number_of_plots
+      if (!data.number_of_plots || data.number_of_plots < 1 || data.number_of_plots === 0) {
+        throw new Error('Number of plots must be at least 1')
+      }
+
+      const blocksPayload = data.blocks || []
+      if (blocksPayload.length > 0) {
+        this.validateBlocksForProjectCreation(blocksPayload, data.number_of_plots)
+      }
+
+      const { data: projectData, error } = await supabase
+        .from('projects')
+        .insert({
+          organization_id: organizationId,
+          name: data.name,
+          description: data.description || null,
+          address: data.address,
+          number_of_plots: data.number_of_plots,
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error creating project:', error)
+        throw new Error(`Failed to create project: ${error.message}`)
+      }
+
+      if (!projectData) {
+        throw new Error('Failed to create project')
+      }
+
+      // If blocks were provided, create them sequentially
+      if (blocksPayload.length > 0) {
+        for (const block of blocksPayload) {
+          await this.createBlock(projectData.id, block, user)
+        }
+      }
+
+      return projectData as Project
+    } catch (error) {
+      console.error('Error in createProject:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Update project details
+   */
+  static async updateProject(
+    projectId: string,
+    data: UpdateProjectData,
+    user: CrmUserProfile
+  ): Promise<Project> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Only organizations can update projects
+      if (user.role !== 'organization') {
+        throw new Error('Only organizations can update projects')
+      }
+
+      // Validate number_of_plots if it's being updated
+      if (data.number_of_plots !== undefined && (data.number_of_plots < 1 || data.number_of_plots === 0)) {
+        throw new Error('Number of plots must be at least 1')
+      }
+
+      // Verify project belongs to organization
+      const { data: existingProject } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!existingProject) {
+        throw new Error('Project not found or access denied')
+      }
+
+      const { data: projectData, error } = await supabase
+        .from('projects')
+        .update(data)
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error updating project:', error)
+        throw new Error(`Failed to update project: ${error.message}`)
+      }
+
+      if (!projectData) {
+        throw new Error('Failed to update project')
+      }
+
+      return projectData as Project
+    } catch (error) {
+      console.error('Error in updateProject:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Delete a project and its related data
+   */
+  static async deleteProject(projectId: string, user: CrmUserProfile): Promise<void> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      if (user.role !== 'organization') {
+        throw new Error('Only organizations can delete projects')
+      }
+
+      const { data: existingProject } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!existingProject) {
+        throw new Error('Project not found or access denied')
+      }
+
+      // Delete plots linked to project
+      const { error: plotsError } = await supabase
+        .from('plots')
+        .delete()
+        .eq('project_id', projectId)
+
+      if (plotsError && plotsError.code !== '42P01') {
+        console.error('Error deleting plots:', plotsError)
+        throw new Error(`Failed to delete project plots: ${plotsError.message}`)
+      }
+
+      // Delete blocks (if table exists)
+      const { error: blocksError } = await supabase
+        .from('blocks')
+        .delete()
+        .eq('project_id', projectId)
+
+      if (blocksError && blocksError.code !== '42P01') {
+        console.error('Error deleting blocks:', blocksError)
+        throw new Error(`Failed to delete project blocks: ${blocksError.message}`)
+      }
+
+      const { error: projectError } = await supabase
+        .from('projects')
+        .delete()
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+
+      if (projectError) {
+        console.error('Error deleting project:', projectError)
+        throw new Error(`Failed to delete project: ${projectError.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deleteProject:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get all blocks for a project
+   */
+  static async getBlocks(projectId: string, user: CrmUserProfile): Promise<Block[]> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Verify project belongs to organization
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Project not found or access denied')
+      }
+
+      const { data: blocksData, error } = await supabase
+        .from('blocks')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: true })
+
+      if (error) {
+        console.error('Error fetching blocks:', error)
+        throw new Error(`Failed to fetch blocks: ${error.message}`)
+      }
+
+      return (blocksData as Block[]) || []
+    } catch (error) {
+      console.error('Error in getBlocks:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Create a new block for a project
+   */
+  static async createBlock(
+    projectId: string,
+    data: CreateBlockData,
+    user: CrmUserProfile
+  ): Promise<Block> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Only organizations can create blocks
+      if (user.role !== 'organization') {
+        throw new Error('Only organizations can create blocks')
+      }
+
+      // Verify project belongs to organization and get total plots
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id, number_of_plots')
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Project not found or access denied')
+      }
+
+      // Validate block data
+      if (!data.name || data.name.trim() === '') {
+        throw new Error('Block name is required')
+      }
+
+      if (!data.number_of_plots || data.number_of_plots < 1) {
+        throw new Error('Number of plots must be at least 1')
+      }
+
+      if (!data.grid_rows || data.grid_rows < 1) {
+        throw new Error('Grid rows must be at least 1')
+      }
+
+      if (!data.grid_cols || data.grid_cols < 1) {
+        throw new Error('Grid columns must be at least 1')
+      }
+
+      // Validate grid size can accommodate the number of plots
+      if (data.grid_rows * data.grid_cols < data.number_of_plots) {
+        throw new Error(`Grid size (${data.grid_rows}×${data.grid_cols} = ${data.grid_rows * data.grid_cols}) must be at least equal to number of plots (${data.number_of_plots})`)
+      }
+
+      // Check if block name already exists in this project
+      const { data: existingBlock } = await supabase
+        .from('blocks')
+        .select('id')
+        .eq('project_id', projectId)
+        .eq('name', data.name.trim())
+        .single()
+
+      if (existingBlock) {
+        throw new Error(`Block name "${data.name}" already exists in this project`)
+      }
+
+      // Get existing blocks to validate total plots sum
+      const { data: existingBlocks } = await supabase
+        .from('blocks')
+        .select('number_of_plots')
+        .eq('project_id', projectId)
+
+      const existingPlotsSum = (existingBlocks || []).reduce((sum, block) => sum + block.number_of_plots, 0)
+      const newTotalPlots = existingPlotsSum + data.number_of_plots
+
+      if (newTotalPlots > project.number_of_plots) {
+        throw new Error(
+          `Total plots in all blocks (${newTotalPlots}) cannot exceed project total plots (${project.number_of_plots}). ` +
+          `Current blocks sum: ${existingPlotsSum}, adding: ${data.number_of_plots}`
+        )
+      }
+
+      const { data: blockData, error } = await supabase
+        .from('blocks')
+        .insert({
+          project_id: projectId,
+          name: data.name.trim(),
+          number_of_plots: data.number_of_plots,
+          grid_rows: data.grid_rows,
+          grid_cols: data.grid_cols,
+          plot_number_series_start: data.plot_number_series_start?.trim() || null,
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error creating block:', error)
+        throw new Error(`Failed to create block: ${error.message}`)
+      }
+
+      if (!blockData) {
+        throw new Error('Failed to create block')
+      }
+
+      return blockData as Block
+    } catch (error) {
+      console.error('Error in createBlock:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Update block details
+   */
+  static async updateBlock(
+    blockId: string,
+    data: UpdateBlockData,
+    user: CrmUserProfile
+  ): Promise<Block> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Only organizations can update blocks
+      if (user.role !== 'organization') {
+        throw new Error('Only organizations can update blocks')
+      }
+
+      // Verify block exists and get project_id
+      const { data: block } = await supabase
+        .from('blocks')
+        .select('project_id, number_of_plots')
+        .eq('id', blockId)
+        .single()
+
+      if (!block) {
+        throw new Error('Block not found')
+      }
+
+      // Verify project belongs to organization and get total plots
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id, number_of_plots')
+        .eq('id', block.project_id)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Access denied')
+      }
+
+      // Validate grid size if being updated
+      if (data.grid_rows !== undefined && data.grid_cols !== undefined) {
+        const number_of_plots = data.number_of_plots !== undefined ? data.number_of_plots : block.number_of_plots
+        if (data.grid_rows * data.grid_cols < number_of_plots) {
+          throw new Error(`Grid size (${data.grid_rows}×${data.grid_cols} = ${data.grid_rows * data.grid_cols}) must be at least equal to number of plots (${number_of_plots})`)
+        }
+      } else if (data.grid_rows !== undefined || data.grid_cols !== undefined) {
+        // If only one dimension is being updated, we need current values
+        const { data: currentBlock } = await supabase
+          .from('blocks')
+          .select('grid_rows, grid_cols, number_of_plots')
+          .eq('id', blockId)
+          .single()
+
+        if (currentBlock) {
+          const newRows = data.grid_rows !== undefined ? data.grid_rows : currentBlock.grid_rows
+          const newCols = data.grid_cols !== undefined ? data.grid_cols : currentBlock.grid_cols
+          const number_of_plots = data.number_of_plots !== undefined ? data.number_of_plots : currentBlock.number_of_plots
+
+          if (newRows * newCols < number_of_plots) {
+            throw new Error(`Grid size (${newRows}×${newCols} = ${newRows * newCols}) must be at least equal to number of plots (${number_of_plots})`)
+          }
+        }
+      }
+
+      // If updating block name, check for uniqueness
+      if (data.name) {
+        const { data: existingBlock } = await supabase
+          .from('blocks')
+          .select('id')
+          .eq('project_id', block.project_id)
+          .eq('name', data.name.trim())
+          .neq('id', blockId)
+          .single()
+
+        if (existingBlock) {
+          throw new Error(`Block name "${data.name}" already exists in this project`)
+        }
+      }
+
+      // If updating number_of_plots, validate total sum
+      if (data.number_of_plots !== undefined) {
+        if (data.number_of_plots < 1) {
+          throw new Error('Number of plots must be at least 1')
+        }
+
+        // Get all blocks for this project
+        const { data: allBlocks } = await supabase
+          .from('blocks')
+          .select('id, number_of_plots')
+          .eq('project_id', block.project_id)
+
+        if (allBlocks) {
+          const otherBlocksSum = allBlocks
+            .filter(b => b.id !== blockId)
+            .reduce((sum, b) => sum + b.number_of_plots, 0)
+          const newTotalPlots = otherBlocksSum + data.number_of_plots
+
+          if (newTotalPlots > project.number_of_plots) {
+            throw new Error(
+              `Total plots in all blocks (${newTotalPlots}) cannot exceed project total plots (${project.number_of_plots}). ` +
+              `Other blocks sum: ${otherBlocksSum}, updating to: ${data.number_of_plots}`
+            )
+          }
+        }
+      }
+
+      const updateData: Record<string, unknown> = {
+        updated_at: new Date().toISOString()
+      }
+
+      if (data.name !== undefined) {
+        updateData.name = data.name.trim()
+      }
+      if (data.number_of_plots !== undefined) {
+        updateData.number_of_plots = data.number_of_plots
+      }
+      if (data.grid_rows !== undefined) {
+        updateData.grid_rows = data.grid_rows
+      }
+      if (data.grid_cols !== undefined) {
+        updateData.grid_cols = data.grid_cols
+      }
+      if (data.plot_number_series_start !== undefined) {
+        updateData.plot_number_series_start = data.plot_number_series_start.trim() || null
+      }
+
+      const { data: blockData, error } = await supabase
+        .from('blocks')
+        .update(updateData)
+        .eq('id', blockId)
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error updating block:', error)
+        throw new Error(`Failed to update block: ${error.message}`)
+      }
+
+      if (!blockData) {
+        throw new Error('Failed to update block')
+      }
+
+      return blockData as Block
+    } catch (error) {
+      console.error('Error in updateBlock:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Create a new plot at specific grid position
+   */
+  static async createPlot(
+    projectId: string,
+    data: CreatePlotData,
+    user: CrmUserProfile
+  ): Promise<Plot> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Verify project belongs to organization
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id, number_of_plots')
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Project not found or access denied')
+      }
+
+      // If block_id is provided, validate it belongs to the project and check grid bounds
+      if (data.block_id) {
+        const { data: block } = await supabase
+          .from('blocks')
+          .select('id, grid_rows, grid_cols, number_of_plots')
+          .eq('id', data.block_id)
+          .eq('project_id', projectId)
+          .single()
+
+        if (!block) {
+          throw new Error('Block not found or does not belong to this project')
+        }
+
+        // Validate grid position is within block bounds
+        if (data.grid_row >= block.grid_rows || data.grid_col >= block.grid_cols) {
+          throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is out of block bounds (${block.grid_rows}×${block.grid_cols})`)
+        }
+
+        // Validate that the grid position maps to a valid cell index (within number_of_plots)
+        // Cell index = row * gridCols + col, must be < number_of_plots
+        const cellIndex = data.grid_row * block.grid_cols + data.grid_col
+        if (cellIndex >= block.number_of_plots) {
+          throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${block.number_of_plots} plots for this block`)
+        }
+
+        // Check if grid position is already occupied in this block
+        const { data: existingPosition } = await supabase
+          .from('plots')
+          .select('id')
+          .eq('block_id', data.block_id)
+          .eq('grid_row', data.grid_row)
+          .eq('grid_col', data.grid_col)
+          .single()
+
+        if (existingPosition) {
+          throw new Error('This grid position is already occupied in this block')
+        }
+      } else {
+        // For plots without blocks, validate against calculated grid bounds
+        const gridDimensions = this.calculateGridDimensions(project.number_of_plots)
+        if (data.grid_row >= gridDimensions.rows || data.grid_col >= gridDimensions.cols) {
+          throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is out of bounds (${gridDimensions.rows}×${gridDimensions.cols})`)
+        }
+
+        // Validate that the grid position maps to a valid cell index (within number_of_plots)
+        // Cell index = row * gridCols + col, must be < number_of_plots
+        const cellIndex = data.grid_row * gridDimensions.cols + data.grid_col
+        if (cellIndex >= project.number_of_plots) {
+          throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${project.number_of_plots} plots`)
+        }
+
+        // Check if grid position is already occupied (for plots without blocks)
+        const { data: existingPosition } = await supabase
+          .from('plots')
+          .select('id')
+          .eq('project_id', projectId)
+          .is('block_id', null)
+          .eq('grid_row', data.grid_row)
+          .eq('grid_col', data.grid_col)
+          .single()
+
+        if (existingPosition) {
+          throw new Error('This grid position is already occupied')
+        }
+      }
+
+      // Check if plot number already exists in this project
+      const { data: existingPlotNumber, error: existingNumberError } = await supabase
+        .from('plots')
+        .select('id')
+        .eq('project_id', projectId)
+        .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
+        .maybeSingle()
+
+      if (existingNumberError && existingNumberError.code !== 'PGRST116') {
+        throw existingNumberError
+      }
+
+      if (existingPlotNumber) {
+        throw new Error(`Plot number "${data.plot_number}" already exists in this project`)
+      }
+
+      const sanitizedLocation = data.unit_location?.trim() || null
+
+      const { data: plotData, error } = await supabase
+        .from('plots')
+        .insert({
+          project_id: projectId,
+          block_id: data.block_id || null,
+          plot_number: data.plot_number,
+          grid_row: data.grid_row,
+          grid_col: data.grid_col,
+          status: data.status,
+          unit_location: sanitizedLocation,
+          sold_to: data.sold_to || null,
+          sold_by: data.sold_by || null,
+          hold_by: data.hold_by || null,
+          hold_valid_till: data.hold_valid_till || null,
+          plot_size: data.plot_size || null,
+          width: data.width || null,
+          length: data.length || null,
+          dimension_unit: data.dimension_unit || null,
+          price: data.price || null,
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error creating plot:', error)
+        if (error.message?.includes('duplicate key') || error.message?.includes('unique constraint')) {
+          if (error.message?.includes('plots_project_id_grid_row_grid_col_key')) {
+            throw new Error('This grid position is already occupied. Please select a different position or refresh the page to see the current plot.')
+          } else if (error.message?.includes('plot_number')) {
+            throw new Error(`Plot number "${data.plot_number}" already exists in this project. Please use a different plot number.`)
+          } else {
+            throw new Error('A plot already exists at this position. Please select a different position or refresh the page.')
+          }
+        }
+        throw new Error(`Failed to create plot: ${error.message}`)
+      }
+
+      if (!plotData) {
+        throw new Error('Failed to create plot')
+      }
+
+      // Create timeline event for unit creation
+      try {
+        await unitTimelineService.createUnitTimelineEvent({
+          plot_id: plotData.id,
+          event_type: 'unit_created',
+          title: `Unit ${data.plot_number} Created`,
+          description: `Unit ${data.plot_number} was created with status: ${data.status}`,
+          metadata: {
+            plot_number: data.plot_number,
+            status: data.status,
+            hold_by: data.hold_by || null,
+            price: data.price || null,
+            plot_size: data.plot_size || null
+          }
+        })
+      } catch (timelineError) {
+        // Log but don't fail the plot creation if timeline event fails
+        console.error('Failed to create timeline event for unit creation:', timelineError)
+      }
+
+      return plotData as Plot
+    } catch (error) {
+      console.error('Error in createPlot:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Update plot details
+   */
+  static async updatePlot(
+    plotId: string,
+    data: UpdatePlotData,
+    user: CrmUserProfile
+  ): Promise<Plot> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Verify plot exists and get current values for comparison
+      const { data: plot } = await supabase
+        .from('plots')
+        .select('*')
+        .eq('id', plotId)
+        .single()
+
+      if (!plot) {
+        throw new Error('Plot not found')
+      }
+
+      const previousStatus = plot.status
+      const previousHoldBy = plot.hold_by
+      const previousPrice = plot.price
+
+      // Verify project belongs to organization
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', plot.project_id)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Access denied')
+      }
+
+      // If updating plot_number, check for uniqueness
+      if (data.plot_number) {
+        const { data: existingPlotNumber, error: existingNumberError } = await supabase
+          .from('plots')
+          .select('id')
+          .eq('project_id', plot.project_id)
+          .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
+          .neq('id', plotId)
+          .maybeSingle()
+
+        if (existingNumberError && existingNumberError.code !== 'PGRST116') {
+            throw existingNumberError
+        }
+
+        if (existingPlotNumber) {
+          throw new Error(`Plot number "${data.plot_number}" already exists in this project`)
+        }
+      }
+
+      const updatePayload: UpdatePlotData = { ...data }
+      if (updatePayload.unit_location !== undefined) {
+        updatePayload.unit_location = updatePayload.unit_location.trim()
+      }
+
+      const { data: plotData, error } = await supabase
+        .from('plots')
+        .update(updatePayload)
+        .eq('id', plotId)
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error updating plot:', error)
+        throw new Error(`Failed to update plot: ${error.message}`)
+      }
+
+      if (!plotData) {
+        throw new Error('Failed to update plot')
+      }
+
+      // Create timeline events for significant changes
+      try {
+        const changes: TimelineChange[] = []
+
+        // Track status change
+        const hasStatusChange = data.status && data.status !== previousStatus
+        if (hasStatusChange) {
+          changes.push({
+            type: 'status',
+            data: {
+              previous_status: previousStatus,
+              new_status: data.status
+            }
+          })
+        }
+
+        // Track hold release (status change from hold to available)
+        const isHoldRelease = hasStatusChange && (previousStatus === 'hold' || previousStatus === 'strong_hold') && data.status === 'available'
+        if (isHoldRelease) {
+          changes.push({
+            type: 'hold_released',
+            data: {
+              previous_status: previousStatus,
+              previous_hold_by: previousHoldBy || null
+            }
+          })
+        }
+
+        // Track hold assignment (status change to hold/strong_hold)
+        const isHoldAssignment = hasStatusChange && (data.status === 'hold' || data.status === 'strong_hold')
+        if (isHoldAssignment) {
+          const holdBy = data.hold_by || plotData.hold_by || 'Unknown'
+          changes.push({
+            type: 'hold_assigned',
+            data: {
+              hold_by: holdBy,
+              hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null,
+              previous_hold_by: previousHoldBy || null,
+              previous_status: previousStatus
+            }
+          })
+        }
+
+        // Track hold reassignment (without status change)
+        const hasHoldReassignment = data.hold_by !== undefined && data.hold_by !== previousHoldBy && !hasStatusChange
+        if (hasHoldReassignment) {
+          const currentStatus = plotData.status
+          if (data.hold_by && data.hold_by !== previousHoldBy && (currentStatus === 'hold' || currentStatus === 'strong_hold')) {
+            changes.push({
+              type: 'hold_reassigned',
+              data: {
+                hold_by: data.hold_by,
+                previous_hold_by: previousHoldBy || null,
+                hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null
+              }
+            })
+          }
+        }
+
+        // Track price change
+        const hasPriceChange = data.price !== undefined && data.price !== previousPrice
+        if (hasPriceChange) {
+          const priceChange = previousPrice ? Number(data.price) - Number(previousPrice) : null
+          changes.push({
+            type: 'price',
+            data: {
+              previous_price: previousPrice || null,
+              new_price: data.price || null,
+              price_change: priceChange
+            }
+          })
+        }
+
+        // Track sold status
+        const isSold = hasStatusChange && data.status === 'sold'
+        if (isSold) {
+          changes.push({
+            type: 'sold',
+            data: {
+              sold_to: data.sold_to || null,
+              sold_by: data.sold_by || null,
+              price: data.price || previousPrice || null
+            }
+          })
+        }
+
+        // Track other details
+        const hasOtherChanges =
+          data.plot_number ||
+          data.plot_size ||
+          data.width ||
+          data.length ||
+          data.sold_to ||
+          data.sold_by ||
+          data.unit_location
+        if (hasOtherChanges && !hasStatusChange && !hasHoldReassignment && !hasPriceChange) {
+          changes.push({
+            type: 'other',
+            data: {
+              updated_fields: Object.keys(data).filter(key => data[key as keyof UpdatePlotData] !== undefined)
+            }
+          })
+        }
+
+        // Create timeline event(s)
+        const timelineEvents: Array<Promise<string>> = []
+
+        // If multiple changes, create a single combined event
+        if (changes.length > 1) {
+          const changeDescriptions: string[] = []
+          const combinedMetadata: TimelineChangeData = {}
+
+          changes.forEach(change => {
+            if (change.type === 'status') {
+              changeDescriptions.push(`Status changed from ${change.data.previous_status} to ${change.data.new_status}`)
+              combinedMetadata.previous_status = change.data.previous_status
+              combinedMetadata.new_status = change.data.new_status
+            } else if (change.type === 'hold_released') {
+              changeDescriptions.push('Hold was released')
+              combinedMetadata.previous_status = change.data.previous_status
+              combinedMetadata.previous_hold_by = change.data.previous_hold_by
+            } else if (change.type === 'hold_assigned') {
+              changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}`)
+              combinedMetadata.hold_by = change.data.hold_by
+              combinedMetadata.hold_valid_till = change.data.hold_valid_till
+              combinedMetadata.previous_hold_by = change.data.previous_hold_by
+            } else if (change.type === 'hold_reassigned') {
+              changeDescriptions.push(`Hold reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`)
+              combinedMetadata.hold_by = change.data.hold_by
+              combinedMetadata.previous_hold_by = change.data.previous_hold_by
+              combinedMetadata.hold_valid_till = change.data.hold_valid_till
+            } else if (change.type === 'price') {
+              const prevPrice = change.data.previous_price ? Number(change.data.previous_price).toLocaleString('en-IN') : 'N/A'
+              const newPrice = change.data.new_price ? Number(change.data.new_price).toLocaleString('en-IN') : 'N/A'
+              changeDescriptions.push(`Price updated from ₹${prevPrice} to ₹${newPrice}`)
+              combinedMetadata.previous_price = change.data.previous_price
+              combinedMetadata.new_price = change.data.new_price
+              combinedMetadata.price_change = change.data.price_change
+            } else if (change.type === 'sold') {
+              changeDescriptions.push(`Unit sold${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
+              combinedMetadata.sold_to = change.data.sold_to
+              combinedMetadata.sold_by = change.data.sold_by
+              combinedMetadata.price = change.data.price
+            }
+          })
+
+          timelineEvents.push(
+            unitTimelineService.createUnitTimelineEvent({
+              plot_id: plotId,
+              event_type: 'details_updated',
+              title: 'Unit Updated',
+              description: changeDescriptions.join('; '),
+              metadata: combinedMetadata
+            })
+          )
+        } else if (changes.length === 1) {
+          // Single change - create specific event type
+          const change = changes[0]
+          if (change.type === 'status') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'status_change',
+                title: `Status Changed: ${change.data.previous_status} → ${change.data.new_status}`,
+                description: `Unit status changed from ${change.data.previous_status} to ${change.data.new_status}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'hold_released') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'hold_released',
+                title: 'Hold Released',
+                description: 'Unit hold was released and is now available',
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'hold_assigned') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'hold_assigned',
+                title: 'Unit Put on Hold',
+                description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'hold_reassigned') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'hold_assigned',
+                title: 'Hold Reassigned',
+                description: `Unit hold was reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'price') {
+            const prevPrice = change.data.previous_price ? Number(change.data.previous_price).toLocaleString('en-IN') : 'N/A'
+            const newPrice = change.data.new_price ? Number(change.data.new_price).toLocaleString('en-IN') : 'N/A'
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'price_updated',
+                title: 'Price Updated',
+                description: `Unit price was ${change.data.previous_price ? `updated from ₹${prevPrice} to ₹${newPrice}` : `set to ₹${newPrice}`}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'sold') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'sold',
+                title: 'Unit Sold',
+                description: `Unit was sold${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'other') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'details_updated',
+                title: 'Unit Details Updated',
+                description: 'Unit details were updated',
+                metadata: change.data
+              })
+            )
+          }
+        }
+
+        // Create all timeline events in parallel (don't wait for them)
+        void Promise.all(timelineEvents).catch((timelineError) => {
+          // Log but don't fail the plot update if timeline events fail
+          console.error('Failed to create timeline events for unit update:', timelineError)
+        })
+      } catch (timelineError) {
+        // Log but don't fail the plot update if timeline event fails
+        console.error('Failed to create timeline events for unit update:', timelineError)
+      }
+
+      return plotData as Plot
+    } catch (error) {
+      console.error('Error in updatePlot:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Delete a plot
+   */
+  static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Verify plot exists and get project_id
+      const { data: plot } = await supabase
+        .from('plots')
+        .select('project_id')
+        .eq('id', plotId)
+        .single()
+
+      if (!plot) {
+        throw new Error('Plot not found')
+      }
+
+      // Verify project belongs to organization
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', plot.project_id)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Access denied')
+      }
+
+      const { error } = await supabase
+        .from('plots')
+        .delete()
+        .eq('id', plotId)
+
+      if (error) {
+        console.error('Error deleting plot:', error)
+        throw new Error(`Failed to delete plot: ${error.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deletePlot:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get plot at specific grid position
+   */
+  static async getPlotByGridPosition(
+    projectId: string,
+    gridRow: number,
+    gridCol: number,
+    user: CrmUserProfile
+  ): Promise<Plot | null> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Verify project belongs to organization
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Project not found or access denied')
+      }
+
+      const { data: plotData, error } = await supabase
+        .from('plots')
+        .select('*')
+        .eq('project_id', projectId)
+        .eq('grid_row', gridRow)
+        .eq('grid_col', gridCol)
+        .single()
+
+      if (error) {
+        // If no plot found at this position, return null (not an error)
+        if (error.code === 'PGRST116') {
+          return null
+        }
+        console.error('Error fetching plot by grid position:', error)
+        throw new Error(`Failed to fetch plot: ${error.message}`)
+      }
+
+      return plotData as Plot
+    } catch (error) {
+      console.error('Error in getPlotByGridPosition:', error)
+      throw error
+    }
+  }
+}
+

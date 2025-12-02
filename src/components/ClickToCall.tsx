@@ -5,6 +5,7 @@ import { tataTeleAPI } from '../lib/tata-tele-api';
 import { callerdeskAPI } from '../lib/callerdesk-api';
 import { createCallTimelineEvent } from '../utils/timelineUtils';
 import { supabase } from '../../supabase/lib/supabase';
+import Swal from 'sweetalert2';
 
 const normalizeForCallerDesk = (input?: string | null): string => {
   if (!input) return '';
@@ -41,8 +42,8 @@ interface ClickToCallProps {
 export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '' }: ClickToCallProps) {
   const { data: user } = useProfile();
   const [isCalling, setIsCalling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [tataTeleConfigured, setTataTeleConfigured] = useState(false);
   const [callerDeskConfigured, setCallerDeskConfigured] = useState(false);
@@ -398,6 +399,17 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
     setShowMenu(true);
   };
 
+  const showErrorAlert = (message: string) => {
+    setError(message);
+    setSuccess(null);
+    void Swal.fire({
+      title: 'Call Unavailable',
+      text: message,
+      icon: 'error',
+      confirmButtonText: 'OK'
+    });
+  };
+
   const handleCall = async (platform: 'tata_tele' | 'callerdesk') => {
     setShowMenu(false);
     
@@ -405,7 +417,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
     const orgToken = user?.organization_token || user?.organization_token_inherited;
 
     if (!orgToken) {
-      setError('Organization token not found');
+      showErrorAlert('Organization token not found');
       return;
     }
 
@@ -416,7 +428,6 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
 
     try {
       setIsCalling(true);
-      setError(null);
       setSuccess(null);
 
       let result;
@@ -424,12 +435,20 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       if (platform === 'tata_tele') {
         // Get available agents for Tata Tele
         const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
+        console.log(`📊 [ClickToCall] Available agents: ${availableAgents.length}`, availableAgents.map(a => ({ id: a.agent_id, name: a.agent_name, available: a.is_available })));
+        console.log(`📊 [ClickToCall] Looking for assigned agent: ${assignedAgentId}`);
+        console.log(`🔍 [ClickToCall] Available agent IDs:`, availableAgents.map(a => a.agent_id));
+        console.log(`🔍 [ClickToCall] Match check:`, availableAgents.some(a => a.agent_id === assignedAgentId));
+
         const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
 
         if (!assignedAgent) {
-          setError('The assigned agent is not available. Please try again later or assign a different agent.');
+          showErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.');
           return;
         }
+
+        console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name}`);
+        console.log(`🚀 [ClickToCall] Initiating call with agent: ${assignedAgent.agent_name} (ID: ${assignedAgent.agent_id})`);
 
         result = await tataTeleAPI.initiateCall({
           organizationToken: orgToken,
@@ -494,7 +513,6 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         });
       }
 
-      // Handle result
       if (result.success) {
         setSuccess(`Call initiated successfully via ${platform === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'}! Call ID: ${result.callId}`);
 
@@ -515,7 +533,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       } else {
         // Show the backend error message if available
         const errorMessage = result.message || result.error || 'Failed to initiate call';
-        setError(errorMessage);
+        showErrorAlert(errorMessage);
         
         // Log detailed error for debugging
         console.error('❌ [ClickToCall] Call initiation failed:', {
@@ -527,11 +545,16 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       }
     } catch (err) {
       console.error('Error initiating call:', err);
-      setError('Failed to initiate call');
+      showErrorAlert('Failed to initiate call');
     } finally {
       setIsCalling(false);
     }
   };
+
+  // Only show call button to agents
+  if (user?.role !== 'agent') {
+    return null;
+  }
 
   return (
     <>

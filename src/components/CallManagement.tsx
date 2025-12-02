@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { useAuth } from './layout/auth-context';
@@ -40,6 +40,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -168,6 +169,35 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           users!call_logs_agent_id_fkey(id, name, phone)
         `, { count: 'exact' })
         .eq('organization_id', user?.organization_id || user?.id);
+
+      // Apply role-based filtering
+      if (user?.role === 'agent') {
+        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
+        if (user.phone) {
+          // Normalize phone number (remove non-digits for comparison)
+          const normalizedPhone = user.phone.replace(/\D/g, '');
+          query = query.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
+        } else {
+          // If no phone, only show calls where agent_id matches
+          query = query.eq('agent_id', user.id);
+        }
+      } else if (user?.role === 'manager') {
+        // Manager: Show calls from agents under this manager
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', user.id)
+          .eq('role', 'agent');
+        
+        if (teamAgents && teamAgents.length > 0) {
+          const agentIds = teamAgents.map(a => a.id);
+          query = query.in('agent_id', agentIds);
+        } else {
+          // No agents under this manager, return empty result
+          query = query.eq('id', 'no-matching-calls-manager-no-agents');
+        }
+      }
+      // Organization role: See all calls (no additional filter needed)
 
       // Apply date range filter
       if (filters.dateRange.start) {
@@ -325,22 +355,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   const loadStatisticsData = async () => {
     try {
-      console.log('📊 Loading statistics data (all calls)...');
+      console.log('📊 Loading statistics data (all-time calls)...');
 
-      // First, get ALL-TIME total calls count (no filters except organization_id)
-      // This is for the "Total Calls" card which should show all-time received calls
-      const { count: allTimeTotalCalls, error: allTimeError } = await supabase
-        .from('call_logs')
-        .select('*', { count: 'exact', head: true })
-        .eq('organization_id', user?.organization_id || user?.id);
-
-      if (allTimeError) {
-        console.error('❌ All-time total calls query error:', allTimeError);
-      }
-
-      console.log('📊 All-time total calls:', allTimeTotalCalls || 0);
-
-      // Build query for filtered statistics - get calls with filters for completed/missed calculations
+      // Build query for ALL-TIME statistics (no date filter)
       let statsQuery = supabase
         .from('call_logs')
         .select(`
@@ -348,22 +365,45 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           call_duration,
           created_at,
           users!call_logs_agent_id_fkey(name)
-        `)
+        `, { count: 'exact' })
         .eq('organization_id', user?.organization_id || user?.id);
 
-      // Apply same filters as paginated query EXCEPT callStatus
-      // We use filtered data for calculating completed/missed calls breakdown
-      if (filters.dateRange.start) {
-        statsQuery = statsQuery.gte('created_at', filters.dateRange.start);
+      // Apply role-based filtering (same as loadCallDataFromDatabase)
+      if (user?.role === 'agent') {
+        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
+        if (user.phone) {
+          // Normalize phone number (remove non-digits for comparison)
+          const normalizedPhone = user.phone.replace(/\D/g, '');
+          statsQuery = statsQuery.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
+        } else {
+          // If no phone, only show calls where agent_id matches
+          statsQuery = statsQuery.eq('agent_id', user.id);
+        }
+      } else if (user?.role === 'manager') {
+        // Manager: Show calls from agents under this manager
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', user.id)
+          .eq('role', 'agent');
+        
+        if (teamAgents && teamAgents.length > 0) {
+          const agentIds = teamAgents.map(a => a.id);
+          statsQuery = statsQuery.in('agent_id', agentIds);
+        } else {
+          // No agents under this manager, return empty result
+          statsQuery = statsQuery.eq('id', 'no-matching-calls-manager-no-agents');
+        }
       }
-      if (filters.dateRange.end) {
-        statsQuery = statsQuery.lte('created_at', filters.dateRange.end + 'T23:59:59');
-      }
+      // Organization role: See all calls (no additional filter needed)
+
+      // Apply other filters (call type, agent, lead, search) but NOT date filter
       if (filters.callType !== 'all') {
         statsQuery = statsQuery.eq('call_type', filters.callType);
       }
 
       // Don't apply call status filter to stats - we want to calculate completed/missed from filtered data
+      // Note: We're NOT applying date filters here - showing all-time data
       if (filters.agentId) {
         statsQuery = statsQuery.eq('agent_id', filters.agentId);
       }
@@ -374,7 +414,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         statsQuery = statsQuery.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
       }
 
-      // Apply Zoho filters to match the paginated query
+      // Apply Zoho filters (but NOT date range filter - we want all-time stats)
       if (zohoFilters && zohoFilters.fieldFilters) {
         zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
           if (!filter.active) return;
@@ -415,45 +455,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             }
           }
 
-          // Date range filter - handle both include and exclude
-          else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-            if (filter.operator === 'exclude') {
-              // For exclude, we want calls outside the date range
-              // Use OR condition: created_at < from OR created_at > to
-              if (typeof filter.value.from === 'string' && filter.value.from && typeof filter.value.to === 'string' && filter.value.to) {
-                // Exclude date range: before from date OR after to date
-                statsQuery = statsQuery.or(`created_at.lt.${filter.value.from},created_at.gt.${filter.value.to}T23:59:59`)
-              } else if (typeof filter.value.from === 'string' && filter.value.from) {
-                // Only from date specified: exclude everything on or after this date
-                statsQuery = statsQuery.lt('created_at', filter.value.from)
-              } else if (typeof filter.value.to === 'string' && filter.value.to) {
-                // Only to date specified: exclude everything on or before this date
-                statsQuery = statsQuery.gt('created_at', filter.value.to + 'T23:59:59')
-              }
-            } else {
-              // For include, use standard date range filtering
-              if (typeof filter.value.from === 'string' && filter.value.from) {
-                statsQuery = statsQuery.gte('created_at', filter.value.from)
-              }
-              if (typeof filter.value.to === 'string' && filter.value.to) {
-                statsQuery = statsQuery.lte('created_at', filter.value.to + 'T23:59:59')
-              }
-            }
-          }
+          // NOTE: We're NOT applying date_range filter here - we want all-time statistics
         });
       }
 
-      const { data: allCalls, error } = await statsQuery;
+      const { data: allCalls, error, count: allTimeTotalCalls } = await statsQuery;
 
       if (error) {
         console.error('❌ Statistics query error:', error);
         return;
       }
 
-      console.log('📊 Filtered statistics data loaded:', allCalls?.length || 0, 'calls');
+      console.log('📊 All-time statistics data loaded:', allCalls?.length || 0, 'calls');
 
       // Use all-time total calls count for the "Total Calls" card
-      // This shows all calls ever received, regardless of filters
+      // This shows all calls ever received (with role-based filtering, but no date filter)
       const totalCalls = allTimeTotalCalls || 0;
 
       // Calculate completed and missed calls
@@ -501,7 +517,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         callsByAgent
       };
 
-      console.log('📈 Statistics calculated from ALL calls:', newStats);
+      console.log('📈 All-time statistics calculated (with role-based filtering):', newStats);
       setStats(newStats);
 
     } catch (error) {
@@ -531,6 +547,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     });
     setCurrentPage(1);
   };
+
+  // Apply phone number filter when navigating from lead profile call history
+  useEffect(() => {
+    const state = location.state as { searchPhone?: string } | null;
+    if (state?.searchPhone) {
+      const phone = state.searchPhone;
+      setSearchInput(phone);
+      setFilters(prev => ({
+        ...prev,
+        searchTerm: phone
+      }));
+      setCurrentPage(1);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, navigate]);
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
@@ -610,9 +641,65 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
         return f.value.from || f.value.to;
       }
+      if (f.type === 'number') {
+        return typeof f.value === 'number' && f.value > 0;
+      }
       return f.value;
     }).length
     : 0;
+
+  // Get active filter names for display
+  const activeFilterNames = useMemo(() => {
+    const filterNames: string[] = [];
+    
+    // Add search term if active
+    if (filters.searchTerm && filters.searchTerm.trim()) {
+      filterNames.push('Search');
+    }
+    
+    // Add call type filter if not 'all'
+    if (filters.callType !== 'all') {
+      filterNames.push('Call Type');
+    }
+    
+    // Add call status filter if not 'all'
+    if (filters.callStatus !== 'all') {
+      filterNames.push('Call Status');
+    }
+    
+    // Add agent filter if active
+    if (filters.agentId) {
+      filterNames.push('Agent');
+    }
+    
+    // Add lead filter if active
+    if (filters.leadId) {
+      filterNames.push('Lead');
+    }
+    
+    // Add Zoho filter names
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
+        let isActive = false;
+        
+        if (f.type === 'multiselect') {
+          isActive = Array.isArray(f.value) && f.value.length > 0;
+        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          isActive = Boolean(f.value.from || f.value.to);
+        } else if (f.type === 'number') {
+          isActive = typeof f.value === 'number' && f.value > 0;
+        } else {
+          isActive = Boolean(f.value);
+        }
+        
+        if (isActive) {
+          filterNames.push(f.label);
+        }
+      });
+    }
+    
+    return filterNames;
+  }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, zohoFilters]);
 
   // Pagination functions
   const goToFirstPage = () => setCurrentPage(1);
@@ -720,6 +807,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
             isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowZohoFilters(false)}
           />
         </div>
       )}
@@ -761,7 +849,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 </div>
                 {/* Filter Toggle Button */}
                 <button
-                  onClick={() => {
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                     if (activeZohoFiltersCount > 0) {
                       setShowZohoFilters(true);
                     } else {
@@ -771,30 +861,32 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
                   <i className="fas fa-filter mr-2 text-primary"></i>
-                  Show Filters
+                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
                   {activeZohoFiltersCount > 0 && (
                     <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                       {activeZohoFiltersCount}
                     </span>
                   )}
                 </button>
-                <button
-                  onClick={handleMakeCallClick}
-                  disabled={initiatingCall || availableAgents.length === 0}
-                  className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {initiatingCall ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Initiating...
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-phone mr-2"></i>
-                      Make Call
-                    </>
-                  )}
-                </button>
+                {user?.role === 'agent' && (
+                  <button
+                    onClick={handleMakeCallClick}
+                    disabled={initiatingCall || availableAgents.length === 0}
+                    className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {initiatingCall ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin mr-2"></i>
+                        Initiating...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-phone mr-2"></i>
+                        Make Call
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -991,13 +1083,20 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
           {/* Results Summary */}
           {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.callStatus !== 'all' || filters.agentId || filters.leadId) && (
-            <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
+            <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex items-center">
-                  <i className="fas fa-info-circle text-info mr-2"></i>
-                  <span className="text-info font-medium">
-                    Showing {totalCallsCount} calls
-                  </span>
+                  <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                    <i className="fas fa-filter text-white text-sm"></i>
+                  </div>
+                  <div>
+                    <span className="text-primary font-semibold text-sm block">
+                      Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                    </span>
+                    <span className="text-primary font-medium text-sm">
+                      Showing {totalCallsCount} calls
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center space-x-2">
                   <button
@@ -1009,7 +1108,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </button>
                   <button
                     onClick={handleClearAllFilters}
-                    className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200 cursor-pointer"
+                    className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                   >
                     <i className="fas fa-times mr-1"></i>
                     Clear Filters

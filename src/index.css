@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* RushClick CRM Color Theme - Professional */
+/* MaxPine CRM Color Theme - Professional */
 @layer base {
   :root {
     /* Primary Blue */
@@ -86,6 +86,32 @@
 }
 
 @layer utilities {
+
+  /* Multi-line clamp helpers (Tailwind plugin replacement) */
+  .line-clamp-1,
+  .line-clamp-2,
+  .line-clamp-3 {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+  }
+
+  .line-clamp-1 {
+    -webkit-line-clamp: 1;
+  }
+
+  .line-clamp-2 {
+    -webkit-line-clamp: 2;
+  }
+
+  .line-clamp-3 {
+    -webkit-line-clamp: 3;
+  }
+
+  .break-words {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
 
   /* Primary Colors - Blue */
   .bg-primary {
@@ -686,4 +712,28 @@ input[type="number"]::-webkit-outer-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* Custom Thin Scrollbar for Sidebar */
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgb(203, 213, 225);
+  border-radius: 3px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(148, 163, 184);
+}
+
+/* Firefox scrollbar */
+.sidebar-scrollbar {
+  scrollbar-width: none;
+  scrollbar-color: rgb(203, 213, 225) transparent;
 }

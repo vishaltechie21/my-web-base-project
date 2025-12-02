@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
+import { NumberInput } from '../NumberInput'
+import { formatDate } from '../../utils/dateFormat'
 
 export interface FieldFilter {
   id: string
@@ -10,6 +12,7 @@ export interface FieldFilter {
   value: string | string[] | number | { from?: string; to?: string } | null
   options?: string[]
   active: boolean
+  disableOperatorToggle?: boolean
 }
 
 export interface ZohoFilterData {
@@ -17,14 +20,18 @@ export interface ZohoFilterData {
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost'
+  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents' | 'employees'
   userRole: string
   userId: string
   organizationId?: string
+  projectId?: string
   onApplyFilters: (filters: ZohoFilterData) => void
   onClearFilters: () => void
   activeFilterCount?: number
   isCollapsed?: boolean
+  onClose?: () => void
+  inventoryScope?: 'grid' | 'list'
+  onInventoryScopeChange?: (scope: 'grid' | 'list') => void
 }
 
 export default function ZohoStyleFilterPanel({
@@ -32,10 +39,14 @@ export default function ZohoStyleFilterPanel({
   userRole,
   userId,
   organizationId,
+  projectId,
   onApplyFilters,
   onClearFilters,
   activeFilterCount: _activeFilterCount = 0,
-  isCollapsed = false
+  isCollapsed = false,
+  onClose,
+  inventoryScope = 'grid',
+  onInventoryScopeChange
 }: ZohoStyleFilterPanelProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -43,9 +54,44 @@ export default function ZohoStyleFilterPanel({
   const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
   const [subsources, setSubsources] = useState<string[]>([])
   const [formNames, setFormNames] = useState<string[]>([])
+  const [projectBlocks, setProjectBlocks] = useState<Array<{ id: string, name: string }>>([])
+  const [plotSizes, setPlotSizes] = useState<string[]>([])
+  const [soldByOptions, setSoldByOptions] = useState<string[]>([])
+  const [soldToOptions, setSoldToOptions] = useState<string[]>([])
+  const [holdByOptions, setHoldByOptions] = useState<string[]>([])
+  const [selectedBlocks, setSelectedBlocks] = useState<string[]>([])
+  const [blockScopeMode, setBlockScopeMode] = useState<'all' | 'specific'>(inventoryScope === 'list' ? 'all' : 'specific')
+  const [multiSelectSearchTerms, setMultiSelectSearchTerms] = useState<Record<string, string>>({})
+  const sidebarRef = useRef<HTMLDivElement>(null)
+
+  const filterStorageKey = projectId
+    ? `filters-${entityType}-${projectId}`
+    : `filters-${entityType}`
+  const blockScopeStorageKey = `${filterStorageKey}-inventory-scope`
+
+  const persistSelectedBlocks = (blocks: string[]) => {
+    try {
+      if (blocks.length > 0) {
+        localStorage.setItem(`${filterStorageKey}-inventory-blocks`, JSON.stringify(blocks))
+      } else {
+        localStorage.removeItem(`${filterStorageKey}-inventory-blocks`)
+      }
+    } catch (error) {
+      console.error('Failed to save block selections:', error)
+    }
+  }
+
+  const resetSelectedBlocks = () => {
+    setSelectedBlocks([])
+    try {
+      localStorage.removeItem(`${filterStorageKey}-inventory-blocks`)
+    } catch (error) {
+      console.error('Failed to clear block selections:', error)
+    }
+  }
 
   // Normalize entity type for filter logic (variant types use same filters as their base types)
-  const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' 
+  const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
     ? 'deals' 
     : entityType === 'activities-closed' 
     ? 'activities' 
@@ -55,7 +101,7 @@ export default function ZohoStyleFilterPanel({
 
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
-    const savedFilters = localStorage.getItem(`filters-${entityType}`)
+    const savedFilters = localStorage.getItem(filterStorageKey)
     if (!savedFilters) return newFilters
 
     try {
@@ -76,7 +122,9 @@ export default function ZohoStyleFilterPanel({
             ...newFilter,
             active: savedFilter.active,
             value: savedFilter.value,
-            operator: savedFilter.operator || newFilter.operator,
+            operator: newFilter.disableOperatorToggle
+              ? newFilter.operator
+              : (savedFilter.operator || newFilter.operator),
             // Update options if they're different (for dynamic options like agents, organizations)
             options: newFilter.options && newFilter.options.length > 0 
               ? newFilter.options 
@@ -93,7 +141,7 @@ export default function ZohoStyleFilterPanel({
 
   // Load saved filters on mount
   useEffect(() => {
-    const savedFilters = localStorage.getItem(`filters-${entityType}`)
+    const savedFilters = localStorage.getItem(filterStorageKey)
     if (savedFilters) {
       try {
         const parsed = JSON.parse(savedFilters)
@@ -106,7 +154,56 @@ export default function ZohoStyleFilterPanel({
         console.error('Failed to load saved filters:', error)
       }
     }
-  }, [entityType])
+  }, [filterStorageKey])
+
+  useEffect(() => {
+    if (normalizedEntityType !== 'inventory') {
+      resetSelectedBlocks()
+      setBlockScopeMode('specific')
+      return
+    }
+
+    try {
+      const saved = localStorage.getItem(`${filterStorageKey}-inventory-blocks`)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        setSelectedBlocks(Array.isArray(parsed) ? parsed : [])
+      } else {
+        setSelectedBlocks([])
+      }
+    } catch (error) {
+      console.error('Failed to load block selections:', error)
+      setSelectedBlocks([])
+    }
+
+    try {
+      const savedScope = localStorage.getItem(blockScopeStorageKey)
+      if (savedScope === 'all' || savedScope === 'specific') {
+        setBlockScopeMode(savedScope)
+      } else {
+        const nextScope = inventoryScope === 'list' ? 'all' : 'specific'
+        setBlockScopeMode(nextScope)
+        localStorage.setItem(blockScopeStorageKey, nextScope)
+      }
+    } catch (error) {
+      console.error('Failed to load block scope:', error)
+      const fallbackScope = inventoryScope === 'list' ? 'all' : 'specific'
+      setBlockScopeMode(fallbackScope)
+    }
+  }, [filterStorageKey, normalizedEntityType, inventoryScope, blockScopeStorageKey])
+
+  useEffect(() => {
+    if (normalizedEntityType !== 'inventory') {
+      return
+    }
+    const nextScope = inventoryScope === 'list' ? 'all' : 'specific'
+    setBlockScopeMode(nextScope)
+    try {
+      localStorage.setItem(blockScopeStorageKey, nextScope)
+    } catch (error) {
+      console.error('Failed to persist block scope:', error)
+    }
+  }, [inventoryScope, normalizedEntityType, blockScopeStorageKey])
 
   // Fetch organizations for admin users in leads, deals, and activities pages
   useEffect(() => {
@@ -211,6 +308,44 @@ export default function ZohoStyleFilterPanel({
       fetchManagerAgents()
     }
   }, [userRole, entityType, userId])
+
+  // Fetch employees for attendance, documents, and employees pages
+  useEffect(() => {
+    if ((normalizedEntityType === 'attendance' || normalizedEntityType === 'documents' || normalizedEntityType === 'employees') && organizationId) {
+      const fetchEmployees = async () => {
+        try {
+          let query = supabase
+            .from('users')
+            .select('id, name')
+            .eq('organization_id', organizationId)
+            .in('role', ['manager', 'agent'])
+            .order('name')
+
+          // For manager role, only show their team
+          if (userRole === 'manager') {
+            query = query.eq('parent_id', userId)
+          }
+
+          const { data, error } = await query
+
+          if (!error && data) {
+            const employees = data.map(emp => ({
+              id: emp.id,
+              name: emp.name,
+              manager_id: '',
+              manager_name: ''
+            }))
+            setAgents(employees)
+          } else if (error) {
+            console.error(`FilterSlidebar: Error fetching employees for ${normalizedEntityType}:`, error)
+          }
+        } catch (error) {
+          console.error(`Error fetching ${normalizedEntityType} employees:`, error)
+        }
+      }
+      fetchEmployees()
+    }
+  }, [entityType, organizationId, userRole, userId, normalizedEntityType])
 
   // Fetch agents for calls page - only agents who have calls in call_logs table
   useEffect(() => {
@@ -330,6 +465,83 @@ export default function ZohoStyleFilterPanel({
     }
   }, [entityType])
 
+  // Fetch blocks for project inventory filters
+  useEffect(() => {
+    if (normalizedEntityType !== 'inventory' || !projectId) {
+      setProjectBlocks([])
+      return
+    }
+
+    const fetchBlocks = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('blocks')
+          .select('id, name')
+          .eq('project_id', projectId)
+          .order('name')
+
+        if (error && error.code !== '42P01') {
+          console.error('Error fetching project blocks:', error)
+          return
+        }
+
+        setProjectBlocks(data || [])
+      } catch (error) {
+        console.error('Error fetching project blocks:', error)
+      }
+    }
+
+    void fetchBlocks()
+  }, [normalizedEntityType, projectId])
+
+  // Fetch unique plot sizes for inventory filters
+  useEffect(() => {
+    if (normalizedEntityType !== 'inventory' || !projectId) {
+      setPlotSizes([])
+      setSoldByOptions([])
+      setSoldToOptions([])
+      setHoldByOptions([])
+      return
+    }
+
+    const fetchInventoryMeta = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('plots')
+          .select('plot_size, sold_by, sold_to, hold_by')
+          .eq('project_id', projectId)
+
+        if (error && error.code !== '42P01') {
+          console.error('Error fetching plot metadata:', error)
+          return
+        }
+
+        const sizeSet = new Set<string>()
+        const soldBySet = new Set<string>()
+        const soldToSet = new Set<string>()
+        const holdBySet = new Set<string>()
+
+        ;(data || []).forEach(item => {
+          if (item.plot_size) sizeSet.add(item.plot_size)
+          if (item.sold_by) soldBySet.add(item.sold_by)
+          if (item.sold_to) soldToSet.add(item.sold_to)
+          if (item.hold_by) holdBySet.add(item.hold_by)
+        })
+
+        const sortStrings = (values: Set<string>) => Array.from(values).sort((a, b) => a.localeCompare(b))
+
+        setPlotSizes(sortStrings(sizeSet))
+        setSoldByOptions(sortStrings(soldBySet))
+        setSoldToOptions(sortStrings(soldToSet))
+        setHoldByOptions(sortStrings(holdBySet))
+      } catch (error) {
+        console.error('Error fetching plot sizes and attribution data:', error)
+      }
+    }
+
+    void fetchInventoryMeta()
+  }, [normalizedEntityType, projectId])
+
   // Field-based filters - relevant to each page
   const getFieldFilters = (): FieldFilter[] => {
     if (normalizedEntityType === 'leads') {
@@ -378,7 +590,7 @@ export default function ZohoStyleFilterPanel({
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead'],
+          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'IVR Incoming'],
           active: false
         },
         {
@@ -826,6 +1038,180 @@ export default function ZohoStyleFilterPanel({
       }
 
       return baseFilters
+    } else if (normalizedEntityType === 'inventory') {
+      const filters: FieldFilter[] = [
+        {
+        id: 'plot_status',
+        field: 'status',
+        label: 'Unit Status',
+        type: 'multiselect',
+        operator: 'include',
+        value: [],
+        options: ['Available', 'Hold', 'Strong Hold', 'Sold'],
+        active: false
+        },
+        {
+          id: 'plot_size',
+          field: 'plot_size',
+          label: 'Unit Size',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: plotSizes,
+          active: false
+        },
+        {
+          id: 'sold_by',
+          field: 'sold_by',
+          label: 'Sold By',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: soldByOptions,
+          active: false
+        },
+        {
+          id: 'sold_to',
+          field: 'sold_to',
+          label: 'Sold To',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: soldToOptions,
+          active: false
+        },
+        {
+          id: 'hold_by',
+          field: 'hold_by',
+          label: 'Hold By',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: holdByOptions,
+          active: false
+        }
+      ]
+
+      return filters
+    } else if (normalizedEntityType === 'attendance') {
+      const filters: FieldFilter[] = [
+        {
+          id: 'user_id',
+          field: 'user_id',
+          label: 'Employee',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.length > 0 ? agents.map(a => a.name) : [],
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['present', 'absent', 'half_day', 'on_leave'],
+          active: false
+        },
+        {
+          id: 'attendance_source',
+          field: 'attendance_source',
+          label: 'Source',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['biometric', 'manual', 'mobile_app'],
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'date',
+          label: 'Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+      return filters
+    } else if (normalizedEntityType === 'documents') {
+      const filters: FieldFilter[] = [
+        {
+          id: 'user_id',
+          field: 'user_id',
+          label: 'Employee',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.length > 0 ? agents.map(a => a.name) : [],
+          active: false
+        },
+        {
+          id: 'document_type',
+          field: 'document_type',
+          label: 'Document Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['offer_letter', 'id_proof', 'address_proof', 'experience_certificate', 'salary_slip', 'policy', 'other'],
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+      return filters
+    } else if (normalizedEntityType === 'employees') {
+      const filters: FieldFilter[] = [
+        {
+          id: 'id',
+          field: 'id',
+          label: 'Employee',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.length > 0 ? agents.map(a => a.name) : [],
+          active: false
+        },
+        {
+          id: 'role',
+          field: 'role',
+          label: 'Role',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['manager', 'agent'],
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['active', 'inactive', 'suspended'],
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+      return filters
     }
     return []
   }
@@ -884,6 +1270,27 @@ export default function ZohoStyleFilterPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
 
+  // Update filters when inventory-specific data loads
+  useEffect(() => {
+    if (normalizedEntityType === 'inventory') {
+      if (projectBlocks.length === 0) {
+        resetSelectedBlocks()
+      } else {
+        const validIds = new Set(projectBlocks.map(block => block.id))
+        const filtered = selectedBlocks.filter(id => validIds.has(id))
+        if (filtered.length !== selectedBlocks.length) {
+          setSelectedBlocks(filtered)
+          persistSelectedBlocks(filtered)
+        }
+      }
+
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectBlocks, plotSizes, normalizedEntityType])
+
   // Filter search results
   const filteredFieldFilters = fieldFilters.filter(filter =>
     filter.label.toLowerCase().includes(searchTerm.toLowerCase())
@@ -898,8 +1305,39 @@ export default function ZohoStyleFilterPanel({
     )
   }
 
+  const clearMultiSelectSearch = (filterId: string) => {
+    setMultiSelectSearchTerms(prev => {
+      if (!(filterId in prev)) {
+        return prev
+      }
+      const { [filterId]: _removed, ...rest } = prev
+      return rest
+    })
+  }
+
+  const handleToggleFilterActive = (filterId: string, isActive: boolean) => {
+    updateFieldFilter(filterId, { active: !isActive })
+    if (isActive) {
+      clearMultiSelectSearch(filterId)
+    }
+  }
+
+  const handleMultiSelectSearchChange = (filterId: string, query: string) => {
+    setMultiSelectSearchTerms(prev => {
+      if (query.trim() === '') {
+        const { [filterId]: _removed, ...rest } = prev
+        return rest
+      }
+      return {
+        ...prev,
+        [filterId]: query
+      }
+    })
+  }
+
   // Handle multiselect checkbox toggle
   const handleMultiSelectToggle = (filterId: string, option: string) => {
+    let shouldClearSearch = false
     setFieldFilters(prev =>
       prev.map(filter => {
         if (filter.id === filterId) {
@@ -907,11 +1345,41 @@ export default function ZohoStyleFilterPanel({
           const newValue = currentValue.includes(option)
             ? currentValue.filter((v: string) => v !== option)
             : [...currentValue, option]
+          if (newValue.length === 0) {
+            shouldClearSearch = true
+          }
           return { ...filter, value: newValue, active: newValue.length > 0 }
         }
         return filter
       })
     )
+    if (shouldClearSearch) {
+      clearMultiSelectSearch(filterId)
+    }
+  }
+
+  const handleBlockSelectionToggle = (blockId: string) => {
+    setSelectedBlocks(prev => {
+      const nextSelection = prev.includes(blockId)
+        ? prev.filter(id => id !== blockId)
+        : [...prev, blockId]
+      persistSelectedBlocks(nextSelection)
+      return nextSelection
+    })
+  }
+
+  const handleBlockScopeChange = (scope: 'all' | 'specific') => {
+    setBlockScopeMode(scope)
+    try {
+      localStorage.setItem(blockScopeStorageKey, scope)
+    } catch (error) {
+      console.error('Failed to persist block scope:', error)
+    }
+    if (scope === 'all') {
+      onInventoryScopeChange?.('list')
+    } else {
+      onInventoryScopeChange?.('grid')
+    }
   }
 
   // Apply filters
@@ -992,16 +1460,48 @@ export default function ZohoStyleFilterPanel({
         }
       }
 
+      // Map employee names to IDs for attendance, documents user_id filter, and employees id filter
+      if ((filter.id === 'user_id' || filter.id === 'id') && Array.isArray(filter.value) && filter.value.length > 0) {
+        const userIds: string[] = []
+        for (const name of filter.value) {
+          if (typeof name === 'string') {
+            const agent = agents.find(a => a.name === name)
+            if (agent?.id) {
+              userIds.push(agent.id)
+            }
+          }
+        }
+
+        return {
+          ...filter,
+          value: userIds
+        }
+      }
+
       return filter
     })
 
+    const extraFilters: FieldFilter[] = []
+    if (normalizedEntityType === 'inventory' && blockScopeMode === 'specific' && selectedBlocks.length > 0) {
+      extraFilters.push({
+        id: 'block_id',
+        field: 'block_id',
+        label: 'Block / Sector',
+        type: 'multiselect',
+        operator: 'include',
+        value: selectedBlocks,
+        options: projectBlocks.map(block => block.name),
+        active: true
+      })
+    }
+
     const filterData = {
-      fieldFilters: filtersWithIds
+      fieldFilters: [...filtersWithIds, ...extraFilters]
     }
 
     // Save filters to localStorage
     try {
-      localStorage.setItem(`filters-${entityType}`, JSON.stringify({
+      localStorage.setItem(filterStorageKey, JSON.stringify({
         fieldFilters
       }))
     } catch (error) {
@@ -1018,17 +1518,83 @@ export default function ZohoStyleFilterPanel({
       active: false,
       value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : f.type === 'number' ? null : ''
     })))
+    setMultiSelectSearchTerms({})
     setSearchTerm('')
+    resetSelectedBlocks()
+    setBlockScopeMode('specific')
+    if (normalizedEntityType === 'inventory') {
+      onInventoryScopeChange?.('grid')
+      try {
+        localStorage.removeItem(blockScopeStorageKey)
+      } catch (error) {
+        console.error('Failed to clear block scope:', error)
+      }
+    }
 
     // Clear saved filters from localStorage
     try {
-      localStorage.removeItem(`filters-${entityType}`)
+      localStorage.removeItem(filterStorageKey)
     } catch (error) {
       console.error('Failed to clear saved filters:', error)
     }
 
     onClearFilters()
+    
+    // Close the sidebar when resetting filters
+    if (onClose) {
+      onClose()
+    }
   }
+
+  // Click outside detection to close sidebar
+  useEffect(() => {
+    if (!onClose || isCollapsed) return
+
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement
+      
+      // Check if click is on the filter toggle button or its children
+      let element = target
+      while (element) {
+        if (element.dataset?.filterToggle === 'true') {
+          return // Don't close if clicking the filter toggle button
+        }
+        element = element.parentElement as HTMLElement
+      }
+      
+      // Check if click is inside the sidebar component
+      if (sidebarRef.current && sidebarRef.current.contains(target as Node)) {
+        return
+      }
+      
+      // Check if click is inside the wrapper div (parent of sidebar)
+      // The wrapper div is a sibling of the main content, so we need to check parent elements
+      element = target
+      while (element) {
+        // Check if this element is the wrapper div (has the width classes that indicate it's the filter sidebar wrapper)
+        if (element.classList.contains('w-80') || element.classList.contains('w-20')) {
+          // Check if it's likely the filter sidebar wrapper by checking if it contains our sidebar
+          if (sidebarRef.current && element.contains(sidebarRef.current)) {
+            return
+          }
+        }
+        element = element.parentElement as HTMLElement
+      }
+      
+      // Click is outside both the sidebar and its wrapper, so close it
+      onClose()
+    }
+
+    // Add event listener after a small delay to avoid immediate closure
+    const timeoutId = setTimeout(() => {
+      document.addEventListener('mousedown', handleClickOutside)
+    }, 100)
+
+    return () => {
+      clearTimeout(timeoutId)
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [onClose, isCollapsed])
 
   // Count active filters
   const activeFiltersCount = fieldFilters.filter(f => {
@@ -1047,7 +1613,7 @@ export default function ZohoStyleFilterPanel({
   // Collapsed view - just show icon with notification badge
   if (isCollapsed) {
     return (
-      <div className="h-full flex flex-col bg-background-secondary shadow-sm">
+      <div ref={sidebarRef} className="h-full flex flex-col bg-background-secondary shadow-sm">
         <div className="flex items-center justify-center pt-6">
           <div className="relative">
             <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -1065,7 +1631,7 @@ export default function ZohoStyleFilterPanel({
   }
 
   return (
-    <div className="h-full flex flex-col bg-background-secondary shadow-sm">
+    <div ref={sidebarRef} className="h-full flex flex-col bg-background-secondary shadow-sm">
       {/* Header */}
       <div className="p-4 border-b border-neutral-200">
         <div className="flex items-center justify-between mb-3">
@@ -1090,7 +1656,7 @@ export default function ZohoStyleFilterPanel({
             placeholder="Search filters..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+            className="w-full pl-9 pr-4 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200"
           />
         </div>
       </div>
@@ -1104,6 +1670,77 @@ export default function ZohoStyleFilterPanel({
           </div>
         ) : (
           <div className="space-y-1">
+            {normalizedEntityType === 'inventory' && projectBlocks.length > 0 && (
+              <div className="p-4 border-b border-neutral-100">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <p className="text-sm font-semibold text-neutral-800">Inventory Scope</p>
+                    <p className="text-xs text-neutral-500">Toggle between all blocks or a specific block view.</p>
+                  </div>
+                  <span className="text-xs text-neutral-500">
+                    {blockScopeMode === 'all' ? 'All Blocks' : `${selectedBlocks.length}/${projectBlocks.length} selected`}
+                  </span>
+                </div>
+                <div className="inline-flex rounded-lg border border-neutral-200 overflow-hidden">
+                  <button
+                    type="button"
+                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${
+                      blockScopeMode === 'all' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                    }`}
+                    onClick={() => handleBlockScopeChange('all')}
+                  >
+                    <i className="fas fa-layer-group mr-2"></i>
+                    All Blocks
+                  </button>
+                  <button
+                    type="button"
+                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${
+                      blockScopeMode === 'specific' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                    }`}
+                    onClick={() => handleBlockScopeChange('specific')}
+                  >
+                    <i className="fas fa-th-large mr-2"></i>
+                    Specific Blocks
+                  </button>
+                </div>
+                {blockScopeMode === 'specific' && (
+                  <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 max-h-48 overflow-y-auto">
+                    {projectBlocks.map(block => {
+                      const isSelected = selectedBlocks.includes(block.id)
+                      return (
+                        <label
+                          key={block.id}
+                          className="flex items-center gap-2 px-3 py-2 hover:bg-neutral-100 cursor-pointer text-sm text-neutral-700"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleBlockSelectionToggle(block.id)}
+                            className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
+                          />
+                          <span>{block.name}</span>
+                        </label>
+                      )
+                    })}
+                    {projectBlocks.length === 0 && (
+                      <p className="text-xs text-neutral-500 px-3 py-2">No blocks configured yet.</p>
+                    )}
+                  </div>
+                )}
+                {blockScopeMode === 'all' && (
+                  <p className="mt-3 text-xs text-neutral-500 flex items-center gap-1">
+                    <i className="fas fa-info-circle"></i>
+                    Status filters will apply across every block.
+                  </p>
+                )}
+                {blockScopeMode === 'specific' && selectedBlocks.length === 0 && (
+                  <p className="mt-3 text-xs text-warning flex items-center gap-1">
+                    <i className="fas fa-exclamation-circle"></i>
+                    Select at least one block to filter inventory data.
+                  </p>
+                )}
+              </div>
+            )}
             {filteredFieldFilters.map(filter => (
               <div
                 key={filter.id}
@@ -1115,9 +1752,7 @@ export default function ZohoStyleFilterPanel({
                     <input
                       type="checkbox"
                       checked={filter.active}
-                      onChange={() =>
-                        updateFieldFilter(filter.id, { active: !filter.active })
-                      }
+                      onChange={() => handleToggleFilterActive(filter.id, filter.active)}
                       className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
                     />
                     <span className="ml-3 text-sm font-semibold text-neutral-800">{filter.label}</span>
@@ -1165,39 +1800,65 @@ export default function ZohoStyleFilterPanel({
                     )}
 
                     {/* Multi-Select with Checkboxes */}
-                    {filter.type === 'multiselect' && (
-                      <div className="space-y-2 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
-                        <p className="text-xs text-neutral-600 font-medium mb-2">
-                          Select {filter.operator === 'include' ? 'to include' : 'to exclude'}:
-                        </p>
-                        <div className="space-y-2 max-h-48 overflow-y-auto">
-                          {filter.options?.map(option => {
-                            const isChecked = Array.isArray(filter.value) && filter.value.includes(option)
-                            return (
-                              <label
-                                key={option}
-                                className="flex items-center p-2 hover:bg-background-secondary rounded-md cursor-pointer transition-colors duration-150"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={() => handleMultiSelectToggle(filter.id, option)}
-                                  className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
-                                />
-                                <span className="ml-3 text-sm text-neutral-700">{option}</span>
-                              </label>
-                            )
-                          })}
-                        </div>
-                        {Array.isArray(filter.value) && filter.value.length > 0 && (
-                          <div className="mt-2 pt-2 border-t border-neutral-200">
-                            <p className="text-xs text-neutral-600">
-                              <span className="font-medium">{filter.value.length}</span> selected
+                    {filter.type === 'multiselect' && (() => {
+                      const searchValue = multiSelectSearchTerms[filter.id] ?? ''
+                      const normalizedQuery = searchValue.trim().toLowerCase()
+                      const optionList = filter.options ?? []
+                      const filteredOptions = normalizedQuery
+                        ? optionList.filter(option =>
+                          option.toLowerCase().includes(normalizedQuery)
+                        )
+                        : optionList
+
+                      return (
+                        <div className="space-y-3 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
+                          <div>
+                            <p className="text-xs text-neutral-600 font-medium mb-2">
+                              Select {filter.operator === 'include' ? 'to include' : 'to exclude'}:
                             </p>
+                            <input
+                              type="search"
+                              value={searchValue}
+                              onChange={(e) => handleMultiSelectSearchChange(filter.id, e.target.value)}
+                              placeholder={`Search ${filter.label.toLowerCase()}...`}
+                              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200 bg-white"
+                            />
                           </div>
-                        )}
-                      </div>
-                    )}
+                          <div className="space-y-2 max-h-48 overflow-y-auto">
+                            {filteredOptions.length > 0 ? (
+                              filteredOptions.map(option => {
+                                const isChecked = Array.isArray(filter.value) && filter.value.includes(option)
+                                return (
+                                  <label
+                                    key={option}
+                                    className="flex items-center p-2 hover:bg-background-secondary rounded-md cursor-pointer transition-colors duration-150"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => handleMultiSelectToggle(filter.id, option)}
+                                      className="h-4 w-4 text-primary border-neutral-300 rounded focus:ring-primary focus:ring-2 cursor-pointer"
+                                    />
+                                    <span className="ml-3 text-sm text-neutral-700">{option}</span>
+                                  </label>
+                                )
+                              })
+                            ) : (
+                              <p className="text-xs text-neutral-500 px-2 py-1 italic">
+                                No matching options
+                              </p>
+                            )}
+                          </div>
+                          {Array.isArray(filter.value) && filter.value.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-neutral-200">
+                              <p className="text-xs text-neutral-600">
+                                <span className="font-medium">{filter.value.length}</span> selected
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })()}
 
                     {/* Date Input */}
                     {filter.type === 'date' && (
@@ -1252,7 +1913,7 @@ export default function ZohoStyleFilterPanel({
                           <div className="mt-2 pt-2 border-t border-neutral-200">
                             <p className="text-xs text-neutral-600">
                               <i className="fas fa-calendar-alt mr-1 text-primary"></i>
-                              From <span className="font-medium">{new Date(filter.value.from).toLocaleDateString()}</span> to <span className="font-medium">{new Date(filter.value.to).toLocaleDateString()}</span>
+                              From <span className="font-medium">{filter.value.from ? formatDate(filter.value.from) : '--/--/----'}</span> to <span className="font-medium">{filter.value.to ? formatDate(filter.value.to) : '--/--/----'}</span>
                             </p>
                           </div>
                         )}
@@ -1261,8 +1922,7 @@ export default function ZohoStyleFilterPanel({
 
                     {/* Number Input */}
                     {filter.type === 'number' && (
-                      <input
-                        type="number"
+                      <NumberInput
                         min="0"
                         step="0.01"
                         placeholder={`Enter ${filter.label.toLowerCase()}...`}

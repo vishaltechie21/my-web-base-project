@@ -1,5 +1,5 @@
 
--- Enhanced notification system for RushClick CRM
+-- Enhanced notification system for MaxPine CRM
 -- Supports hierarchical user structure and lead management workflow
 
 do $$

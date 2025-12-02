@@ -20,17 +20,26 @@ export class LeadSourceStatsService {
    * Fetch mixed lead source statistics with counts and percentages
    * Website data comes from ad_platform column, others from lead_source column
    */
-  static async getLeadSourceStats(organizationId?: string): Promise<LeadSourceStatsResponse> {
+  static async getLeadSourceStats({
+    organizationId,
+    agentId
+  }: {
+    organizationId?: string
+    agentId?: string
+  }): Promise<LeadSourceStatsResponse> {
     try {
       let query = supabase
         .from('leads')
         .select('ad_platform, lead_source')
-        // Exclude deals from lead count (only count leads where is_deal is false or null)
-        .or('is_deal.is.null,is_deal.eq.false')
+        // Include both leads and deals in the count
 
       // Filter by organization if provided
       if (organizationId) {
         query = query.eq('organization_id', organizationId)
+      }
+
+      if (agentId) {
+        query = query.eq('assigned_to', agentId)
       }
 
       const { data, error } = await query
@@ -86,6 +95,7 @@ export class LeadSourceStatsService {
     console.log('• Meta: lead_source contains "facebook" or "meta"')
     console.log('• Manual: lead_source contains "manual", "cold call", "external referral", or "web research"')
     console.log('• Import Lead: lead_source contains "import", "upload", "excel", or "csv"')
+    console.log('• IVR Incoming: lead_source contains "inbound" or "ivr"')
     console.log('• Other: All sources that don\'t match the above categories')
     console.log('')
     console.log('📝 Common lead sources that fall into "Other":')
@@ -109,7 +119,7 @@ export class LeadSourceStatsService {
   }
 
   /**
-   * Get categorized lead sources (grouping similar sources) - 5 categories
+   * Get categorized lead sources (grouping similar sources) - 6 categories
    * Website category comes from ad_platform, others from lead_source
    */
   static categorizeLeadSources(stats: LeadSourceStats[]): LeadSourceStats[] {
@@ -125,7 +135,15 @@ export class LeadSourceStatsService {
         category = 'Website'
       } else {
         // Check if it should be grouped into Manual category
-        if (source === 'cold call' || source === 'external referral' || source === 'manual' || source === 'web research') {
+        const isManualSource =
+          source === 'cold call' ||
+          source === 'external referral' ||
+          source === 'manual' ||
+          source === 'manual entry' ||
+          source === 'web research' ||
+          source.includes('manual')
+
+        if (isManualSource) {
           category = 'Manual'
           // Track the individual source counts for Manual subcategories
           manualSources[stat.source] = (manualSources[stat.source] || 0) + stat.count
@@ -136,6 +154,8 @@ export class LeadSourceStatsService {
         } else if (source.includes('import') || source.includes('upload') ||
           source.includes('excel') || source.includes('csv')) {
           category = 'Import Lead'
+        } else if (source.includes('inbound') || source.includes('ivr')) {
+          category = 'IVR Incoming'
         } else {
           // Skip sources that don't match any category
           return
@@ -155,8 +175,8 @@ export class LeadSourceStatsService {
       }
     })
 
-    // Ensure all 5 categories are present, even with 0 counts (excluding "Other")
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead']
+    // Ensure all categories are present, even with 0 counts (excluding "Other")
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead', 'IVR Incoming']
     const result: LeadSourceStats[] = []
 
     requiredCategories.forEach(category => {

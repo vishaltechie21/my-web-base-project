@@ -16,7 +16,7 @@ create index if not exists leads_time_idx on public.leads (time);
 create index if not exists leads_number_of_visitor_idx on public.leads (number_of_visitor);
 
 -- Add comments to document the columns
-comment on column public.leads.project_interested is 'Project that the lead is interested in (e.g., Maxpine Group, Anugrah Homes, etc.)';
+comment on column public.leads.project_interested is 'Project that the lead is interested in (e.g., MaxPine Group, Anugrah Homes, etc.)';
 comment on column public.leads.subsource is 'Sub-source of the lead (e.g., Contact Us Form, Site Visite Form, Wesite Popup, etc.)';
 comment on column public.leads.time is 'Time when the client will visit the site';
 comment on column public.leads.date is 'Date when the client will visit the site';

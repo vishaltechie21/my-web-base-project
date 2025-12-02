@@ -709,10 +709,19 @@ export class CallerDeskService {
       // Try each endpoint until one works
       for (let i = 0; i < makeCallUrls.length; i++) {
         const callUrl = makeCallUrls[i];
-        console.log(`📡 [CallerDeskService] Step 2 - Attempting to make call (method ${i + 1}):`, callUrl.replace(config.api_key, '***'));
+        if (!callUrl) {
+          console.warn(
+            `⚠️ [CallerDeskService] Skipping empty call URL for method ${i + 1}`
+          );
+          continue;
+        }
+        console.log(
+          `📡 [CallerDeskService] Step 2 - Attempting to make call (method ${i + 1}):`,
+          callUrl.replace(config.api_key, '***')
+        );
 
         try {
-          const callResponse = await fetch(callUrl, { 
+          const callResponse = await fetch(callUrl, {
             method: 'GET' 
           });
 

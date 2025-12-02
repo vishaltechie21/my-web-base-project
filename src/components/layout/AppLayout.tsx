@@ -1,15 +1,51 @@
-import { Outlet, useNavigate } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { Outlet } from 'react-router-dom'
+import { useEffect, useState, useCallback } from 'react'
 import SidebarNav from './SidebarNav'
+import HRMSSidebarNav from './HRMSSidebarNav'
 import NotificationCentre from '../NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
+import Avatar from '../Avatar'
+import { useProfile } from '../../hooks/useProfile'
 import type { Database } from '../../../supabase/types/database.types'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { useModule } from './module-context'
+import { useFeatures } from './FeatureProvider'
+import { supabase } from '../../../supabase/lib/supabase'
+import type { CrmUserProfile } from '../../types/user'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
-  const [userData, setUserData] = useState<{ name: string; role: string } | null>(null)
-  const navigate = useNavigate()
+  const [userData, setUserData] = useState<{
+    name: string
+    role: Database['public']['Enums']['crm_role']
+    profileImage: string | null
+  } | null>(null)
+  const [profileImageOverride, setProfileImageOverride] = useState<string | null | undefined>(undefined)
+  const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
+  const [organizationImageError, setOrganizationImageError] = useState(false)
+  const { data: profile } = useProfile()
+  const { attemptNavigation } = useNavigationGuard()
+  const { activeModule, switchToModule } = useModule()
+  const { hasFeature } = useFeatures()
+  const hasHRMSFeature = hasFeature('hrms')
+
+  const updateUserFromSession = useCallback(() => {
+    const savedSession = localStorage.getItem('user_session')
+    if (savedSession) {
+      try {
+        const parsed = JSON.parse(savedSession)
+        setUserData({
+          name: parsed.name,
+          role: parsed.role as Database['public']['Enums']['crm_role'],
+          profileImage: parsed.profile_image ?? null
+        })
+      } catch (e) {
+        console.error('Error parsing session:', e)
+        localStorage.removeItem('user_session')
+      }
+    }
+  }, [])
 
   // Handle sidebar mouse enter/leave for hover functionality
   const handleSidebarMouseEnter = () => {
@@ -48,32 +84,115 @@ export default function AppLayout() {
   // Load user data
   useEffect(() => {
     let isMounted = true
-      ; (async () => {
-        const savedSession = localStorage.getItem('user_session')
-        if (savedSession) {
-          try {
-            const parsed = JSON.parse(savedSession)
-            if (isMounted) {
-              setUserData({ name: parsed.name, role: parsed.role })
-            }
-          } catch (e) {
-            console.error('Error parsing session:', e)
-            localStorage.removeItem('user_session')
-          }
-        }
-      })()
+    ;(async () => {
+      if (isMounted) {
+        updateUserFromSession()
+      }
+    })()
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [updateUserFromSession, profile])
 
-  function formatRoleLabel(value: Database["public"]["Enums"]["crm_role"] | null): string {
+  useEffect(() => {
+    const handleSessionUpdate = () => {
+      updateUserFromSession()
+      setProfileImageOverride(undefined)
+    }
+
+    const handleProfilePreview = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        image: string | null
+        name?: string
+        role?: Database['public']['Enums']['crm_role']
+      }>).detail
+      setProfileImageOverride(detail?.image ?? null)
+      setUserData((prev) => {
+        const image = detail?.image ?? null
+        if (prev) {
+          return { ...prev, profileImage: image }
+        }
+        if (profile) {
+          return { name: profile.name, role: profile.role, profileImage: image }
+        }
+        return null
+      })
+    }
+
+    window.addEventListener('sessionUpdated', handleSessionUpdate as EventListener)
+    window.addEventListener('profile-image-preview', handleProfilePreview as EventListener)
+
+    return () => {
+      window.removeEventListener('sessionUpdated', handleSessionUpdate as EventListener)
+      window.removeEventListener('profile-image-preview', handleProfilePreview as EventListener)
+    }
+  }, [updateUserFromSession, profile])
+
+  useEffect(() => {
+    if (profile) {
+      setUserData({
+        name: profile.name,
+        role: profile.role,
+        profileImage: profile.profile_image ?? null
+      })
+    }
+  }, [profile])
+
+  // Fetch organization for HRMS sidebar logo
+  useEffect(() => {
+    const fetchOrganization = async () => {
+      if (!profile) {
+        setOrganization(null)
+        return
+      }
+
+      try {
+        // If user is an organization, use their own profile
+        if (profile.role === 'organization') {
+          setOrganization(profile)
+          return
+        }
+
+        // If user has organization_id, fetch the organization
+        if (profile.organization_id) {
+          const { data: orgData, error } = await supabase
+            .from('users')
+            .select('*')
+            .eq('id', profile.organization_id)
+            .eq('role', 'organization')
+            .single()
+
+          if (!error && orgData) {
+            setOrganization(orgData as unknown as CrmUserProfile)
+          } else {
+            setOrganization(null)
+          }
+        } else {
+          setOrganization(null)
+        }
+      } catch (error) {
+        console.error('Error fetching organization:', error)
+        setOrganization(null)
+      }
+    }
+
+    fetchOrganization()
+  }, [profile])
+
+  // Reset image error when organization changes
+  useEffect(() => {
+    setOrganizationImageError(false)
+  }, [organization?.id, organization?.profile_image])
+
+  function formatRoleLabel(value: Database['public']['Enums']['crm_role'] | null): string {
     if (!value) return 'User'
     switch (value) {
       case 'administrator':
         return 'Administrator'
       case 'organization':
         return 'Organization'
+      case 'hr':
+        return 'HR Executive'
       case 'manager':
         return 'Manager'
       case 'agent':
@@ -83,27 +202,91 @@ export default function AppLayout() {
     }
   }
 
+  useEffect(() => {
+    if (profileImageOverride !== undefined && profile?.profile_image === profileImageOverride) {
+      setProfileImageOverride(undefined)
+    }
+  }, [profile?.profile_image, profileImageOverride])
+
+  const displayName = profile?.name ?? userData?.name ?? 'User'
+  const displayImage =
+    profileImageOverride !== undefined ? profileImageOverride : profile?.profile_image ?? userData?.profileImage ?? null
+
+  const dropdownData:
+    | {
+        name: string
+        role: Database['public']['Enums']['crm_role']
+        profileImage: string | null
+      }
+    | null = profile
+    ? { name: profile.name, role: profile.role, profileImage: profile.profile_image ?? null }
+    : userData
+
+  const isHRMSModule = activeModule === 'hrms'
+  const sidebarBrand = isHRMSModule ? 'Maxpine HRMS' : 'Maxpine CRM'
+  const sidebarLogoClick = isHRMSModule 
+    ? () => { void attemptNavigation('/hrms') }
+    : () => { void attemptNavigation('/dashboard') }
+
   return (
     <div className="h-screen overflow-hidden bg-neutral-50 text-neutral-900">
       <div className="flex h-full">
         {/* Desktop Sidebar */}
-        <aside
-          className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible`}
-          onMouseEnter={handleSidebarMouseEnter}
-          onMouseLeave={handleSidebarMouseLeave}
-        >
-          <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
-            <div
-              className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
-              onClick={() => navigate('/dashboard')}
-              title="Go to Dashboard"
-            >
-              <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
-              {isSidebarExpanded && <span className="text-primary font-bold">RushClick CRM</span>}
+        {activeModule === 'crm' && (
+          <aside
+            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible`}
+            onMouseEnter={handleSidebarMouseEnter}
+            onMouseLeave={handleSidebarMouseLeave}
+          >
+            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
+              <div
+                className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+                onClick={sidebarLogoClick}
+                title="Go to Dashboard"
+              >
+                <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
+              </div>
             </div>
-          </div>
-          <SidebarNav collapsed={!isSidebarExpanded} />
-        </aside>
+            <SidebarNav collapsed={!isSidebarExpanded} />
+          </aside>
+        )}
+
+        {/* HRMS Desktop Sidebar */}
+        {activeModule === 'hrms' && (
+          <aside
+            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible`}
+            onMouseEnter={handleSidebarMouseEnter}
+            onMouseLeave={handleSidebarMouseLeave}
+          >
+            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
+              <div
+                className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+                onClick={sidebarLogoClick}
+                title="Go to HRMS Dashboard"
+              >
+                {organization && organization.profile_image && !organizationImageError ? (
+                  <img
+                    src={organization.profile_image}
+                    alt={organization.name}
+                    className="w-12 h-12 object-contain rounded-xl"
+                    onError={() => setOrganizationImageError(true)}
+                  />
+                ) : organization ? (
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center">
+                    <Avatar name={organization.name} imageSrc={organization.profile_image} size="md" className="rounded-xl" />
+                  </div>
+                ) : (
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                    <i className="fas fa-user-tie text-white text-xl"></i>
+                  </div>
+                )}
+                {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
+              </div>
+            </div>
+            <HRMSSidebarNav collapsed={!isSidebarExpanded} />
+          </aside>
+        )}
 
         {/* Mobile Sidebar Overlay */}
         {sidebarOpen && (
@@ -114,9 +297,37 @@ export default function AppLayout() {
             ></div>
             <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0">
               <div className="h-16 border-b border-neutral-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
-                <div className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200" onClick={() => navigate('/dashboard')}>
-                  <img src="/logo.png" alt="RushClick CRM" className="w-12 h-12 object-contain" />
-                  <span className="text-primary font-bold">RushClick CRM</span>
+                <div
+                  className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+                  onClick={async () => {
+                    const targetRoute = isHRMSModule ? '/hrms' : '/dashboard'
+                    const navigated = await attemptNavigation(targetRoute)
+                    if (navigated) {
+                      setSidebarOpen(false)
+                    }
+                  }}
+                >
+                  {isHRMSModule ? (
+                    organization && organization.profile_image && !organizationImageError ? (
+                      <img
+                        src={organization.profile_image}
+                        alt={organization.name}
+                        className="w-12 h-12 object-contain rounded-xl"
+                        onError={() => setOrganizationImageError(true)}
+                      />
+                    ) : organization ? (
+                      <div className="w-12 h-12 rounded-xl flex items-center justify-center">
+                        <Avatar name={organization.name} imageSrc={organization.profile_image} size="md" className="rounded-xl" />
+                      </div>
+                    ) : (
+                      <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                        <i className="fas fa-user-tie text-white text-xl"></i>
+                      </div>
+                    )
+                  ) : (
+                    <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                  )}
+                  <span className="text-primary font-bold">{sidebarBrand}</span>
                 </div>
                 <button
                   aria-label="Close sidebar"
@@ -126,7 +337,11 @@ export default function AppLayout() {
                   <i className="fa-solid fa-xmark text-lg" aria-hidden></i>
                 </button>
               </div>
-              <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+              {isHRMSModule ? (
+                <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} />
+              ) : (
+                <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+              )}
             </aside>
           </div>
         )}
@@ -142,13 +357,46 @@ export default function AppLayout() {
               >
                 <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>
-              <div className="hidden lg:block">
-                <div className="text-sm font-semibold text-neutral-800">Welcome, {userData?.name || 'User'}</div>
+              <div className="hidden lg:flex items-center text-sm font-semibold text-neutral-800 gap-2">
+                <Avatar name={displayName} imageSrc={displayImage} size="sm" />
+                <span>Welcome, {displayName}</span>
               </div>
             </div>
             <div className="flex items-center gap-3">
+              {/* Module Switcher */}
+              {/* Hide CRM toggle for "other" role unless they have CRM features explicitly granted */}
+              {hasHRMSFeature && profile?.role !== 'hr' && (
+                (profile?.role !== 'other' || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
+                  <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
+                    <button
+                      onClick={() => switchToModule('crm')}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
+                        activeModule === 'crm'
+                          ? 'bg-primary text-white'
+                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      }`}
+                      title="Switch to CRM"
+                    >
+                      <i className="fas fa-briefcase mr-1.5"></i>
+                      <span className="hidden sm:inline">CRM</span>
+                    </button>
+                    <button
+                      onClick={() => switchToModule('hrms')}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
+                        activeModule === 'hrms'
+                          ? 'bg-primary text-white'
+                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      }`}
+                      title="Switch to HRMS"
+                    >
+                      <i className="fas fa-user-tie mr-1.5"></i>
+                      <span className="hidden sm:inline">HRMS</span>
+                    </button>
+                  </div>
+                )
+              )}
               <NotificationCentre />
-              <ProfileDropdown userData={userData} formatRoleLabel={formatRoleLabel} />
+              <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-neutral-50 w-full">

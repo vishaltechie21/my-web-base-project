@@ -1,0 +1,391 @@
+import { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { useProfile } from '../../hooks/useProfile'
+import { EmployeeService } from '../../services/employeeService'
+import { AttendanceService } from '../../services/attendanceService'
+import { LeaveService } from '../../services/leaveService'
+import { PerformanceService } from '../../services/performanceService'
+import { DocumentService } from '../../services/documentService'
+import { supabase } from '../../../supabase/lib/supabase'
+import { FEATURE_DESCRIPTIONS } from '../../utils/features'
+import { clearOrganizationFeaturesCache } from '../../utils/features'
+import Swal from 'sweetalert2'
+import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../../types/hrms'
+import type { CrmUserProfile, CRMFeature } from '../../types/user'
+import EmployeeProfileHeader from './EmployeeProfileHeader'
+import EmployeeProfileOverview from './EmployeeProfileOverview'
+import EmployeeTimelineView from './EmployeeTimelineView'
+
+export default function EmployeeProfile() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const { data: profile } = useProfile()
+  const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
+  const [loading, setLoading] = useState(true)
+  const [employee, setEmployee] = useState<CrmUserProfile | null>(null)
+  const [employeeData, setEmployeeData] = useState<EmployeeProfile | null>(null)
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
+  const [kpis, setKpis] = useState<EmployeeKPI[]>([])
+  const [appraisals, setAppraisals] = useState<Appraisal[]>([])
+  const [documents, setDocuments] = useState<HRMSDocument[]>([])
+  const [showFeatureModal, setShowFeatureModal] = useState(false)
+
+  useEffect(() => {
+    if (!id || !profile) return
+
+    const loadData = async () => {
+      setLoading(true)
+      try {
+        const employeeService = new EmployeeService(profile)
+        const attendanceService = new AttendanceService(profile)
+        const leaveService = new LeaveService(profile)
+        const performanceService = new PerformanceService(profile)
+        const documentService = new DocumentService(profile)
+
+        // Load employee basic info directly by ID
+        const emp = await employeeService.getEmployeeById(id)
+        if (emp) {
+          setEmployee(emp)
+          try {
+            const empData = await employeeService.getEmployeeProfile(id)
+            setEmployeeData(empData)
+          } catch (error) {
+            console.error('Error loading employee profile data:', error)
+            // Continue even if profile data fails
+          }
+        } else {
+          // Employee not found
+          setLoading(false)
+          return
+        }
+
+        // Load attendance
+        try {
+          const today = new Date()
+          const startDate = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+          const attendance = await attendanceService.getAttendanceRecords(id, startDate, today)
+          setAttendanceRecords(attendance)
+        } catch (error) {
+          console.error('Error loading attendance:', error)
+        }
+
+        // Load leaves
+        try {
+          const leaves = await leaveService.getLeaveRequests({ userId: id })
+          setLeaveRequests(leaves)
+        } catch (error) {
+          console.error('Error loading leaves:', error)
+        }
+
+        // Load KPIs
+        try {
+          const employeeKpis = await performanceService.getEmployeeKPIs(id)
+          setKpis(employeeKpis)
+        } catch (error) {
+          console.error('Error loading KPIs:', error)
+        }
+
+        // Load appraisals
+        try {
+          const employeeAppraisals = await performanceService.getAppraisals({ userId: id })
+          setAppraisals(employeeAppraisals)
+        } catch (error) {
+          console.error('Error loading appraisals:', error)
+        }
+
+        // Load documents
+        try {
+          const docs = await documentService.getDocuments(id)
+          setDocuments(docs)
+        } catch (error) {
+          console.error('Error loading documents:', error)
+        }
+      } catch (error) {
+        console.error('Error loading employee profile:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadData()
+  }, [id, profile])
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="p-12 text-center">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+          </div>
+          <p className="text-neutral-600 text-lg">Loading employees...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!employee) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <p className="text-neutral-600">Employee not found</p>
+          <button
+            onClick={() => navigate('/hrms/employees')}
+            className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
+          >
+            Back to Employees
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl p-6">
+      {/* Header */}
+      <EmployeeProfileHeader
+        employee={employee}
+        onBack={() => navigate('/hrms/employees')}
+      />
+
+      {/* Tab Navigation */}
+      <div className="mb-4">
+        <div className="border-b border-neutral-200">
+          <nav className="-mb-px flex space-x-8">
+            <button
+              onClick={() => setActiveTab('overview')}
+              className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'overview'
+                  ? 'border-primary text-primary cursor-pointer'
+                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+              }`}
+            >
+              <i className="fas fa-user mr-2"></i>
+              Overview
+            </button>
+            <button
+              onClick={() => setActiveTab('timeline')}
+              className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'timeline'
+                  ? 'border-primary text-primary cursor-pointer'
+                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+              }`}
+            >
+              <i className="fas fa-history mr-2"></i>
+              Timeline
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      {/* Tab Content */}
+      {activeTab === 'overview' ? (
+        <EmployeeProfileOverview
+          employee={employee}
+          employeeData={employeeData}
+          attendanceRecords={attendanceRecords}
+          leaveRequests={leaveRequests}
+          kpis={kpis}
+          appraisals={appraisals}
+          documents={documents}
+          onManageFeatures={() => setShowFeatureModal(true)}
+          canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator'}
+        />
+      ) : (
+        /* Timeline Tab */
+        <EmployeeTimelineView
+          employeeId={employee?.id || ''}
+        />
+      )}
+
+      {/* Feature Management Modal */}
+      {showFeatureModal && employee && (
+        <EmployeeFeatureManagementModal
+          employee={employee}
+          onClose={() => setShowFeatureModal(false)}
+          onUpdate={async (features) => {
+            await handleUpdateFeatures(employee.id, features)
+            // Reload employee to get updated features
+            const emp = await new EmployeeService(profile!).getEmployeeById(employee.id)
+            if (emp) {
+              setEmployee(emp)
+            }
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+async function handleUpdateFeatures(employeeId: string, features: CRMFeature[]): Promise<void> {
+  try {
+    const { error } = await supabase
+      .from('users')
+      .update({ features })
+      .eq('id', employeeId)
+
+    if (error) throw error
+
+    // Clear feature cache
+    clearOrganizationFeaturesCache(employeeId)
+
+    await Swal.fire({
+      title: 'Success!',
+      text: 'Features have been updated successfully.',
+      icon: 'success',
+      timer: 2000,
+      showConfirmButton: false
+    })
+  } catch (e) {
+    await Swal.fire({
+      title: 'Error!',
+      text: e instanceof Error ? e.message : 'Failed to update features',
+      icon: 'error',
+      confirmButtonText: 'OK'
+    })
+    throw e
+  }
+}
+
+// Feature Management Modal Component
+function EmployeeFeatureManagementModal({
+  employee,
+  onClose,
+  onUpdate
+}: {
+  employee: CrmUserProfile
+  onClose: () => void
+  onUpdate: (features: CRMFeature[]) => Promise<void>
+}) {
+  const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>(
+    (employee.features as CRMFeature[]) || ['hrms']
+  )
+  const [saving, setSaving] = useState(false)
+
+  // Ensure HRMS is always selected for "other" role
+  useEffect(() => {
+    if (employee.role === 'other' && !selectedFeatures.includes('hrms')) {
+      setSelectedFeatures(prev => ['hrms', ...prev])
+    }
+  }, [employee.role, selectedFeatures])
+
+  const handleFeatureToggle = (feature: CRMFeature) => {
+    // HRMS is always required for "other" role
+    if (employee.role === 'other' && feature === 'hrms') {
+      return
+    }
+
+    setSelectedFeatures(prev =>
+      prev.includes(feature)
+        ? prev.filter(f => f !== feature)
+        : [...prev, feature]
+    )
+  }
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      await onUpdate(selectedFeatures)
+      onClose()
+    } catch (error) {
+      // Error already handled in onUpdate
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Only show HRMS and CRM-related features for "other" role
+  const availableFeatures = employee.role === 'other'
+    ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f => 
+        f === 'hrms' || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
+      )
+    : (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-primary to-primary/80 px-6 py-4 text-white flex-shrink-0">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">Manage Features</h2>
+              <p className="text-primary-lighter">{employee.name}</p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-white hover:text-neutral-200 transition-colors"
+              disabled={saving}
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
+          <div className="mb-4">
+            <p className="text-sm text-neutral-600">
+              {employee.role === 'other' 
+                ? 'Grant access to features for this employee. HRMS is always included by default.'
+                : 'Select features to grant access to this employee.'}
+            </p>
+          </div>
+          <div className="space-y-4">
+            {availableFeatures.map((feature) => {
+              const isRequired = employee.role === 'other' && feature === 'hrms'
+              return (
+                <div key={feature} className={`flex items-start space-x-3 p-4 border rounded-lg ${isRequired ? 'bg-neutral-50 border-primary' : 'border-neutral-200'}`}>
+                  <input
+                    type="checkbox"
+                    id={feature}
+                    checked={selectedFeatures.includes(feature)}
+                    onChange={() => handleFeatureToggle(feature)}
+                    disabled={isRequired || saving}
+                    className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded"
+                  />
+                  <div className="flex-1">
+                    <label htmlFor={feature} className={`text-sm font-medium cursor-pointer ${isRequired ? 'text-neutral-700' : 'text-neutral-900'}`}>
+                      {feature.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                      {isRequired && <span className="ml-2 text-xs text-neutral-500">(Required)</span>}
+                    </label>
+                    <p className="text-sm text-neutral-500 mt-1">{FEATURE_DESCRIPTIONS[feature]}</p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-neutral-600 text-white text-sm font-medium rounded-md hover:bg-neutral-700 transition-colors"
+            disabled={saving}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary/90 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {saving ? 'Saving...' : 'Save Features'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

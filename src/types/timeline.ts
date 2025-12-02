@@ -1,4 +1,5 @@
 import type { Json } from '../../supabase/types/database.types'
+import type { CrmRole } from './user'
 
 export type TimelineEventType =
   | 'call'
@@ -137,8 +138,12 @@ export interface TaskMetadata {
   meeting_date?: string // ISO string for meeting tasks
   meeting_time?: string // Time in HH:MM format
   due_date?: string // ISO string
+  due_time?: string // Time in HH:MM format
   assigned_to?: string // User ID
   completed_at?: string // ISO string when task is closed
+  completed_by?: string // User ID of the person who closed the task
+  completed_by_name?: string | null
+  completed_by_role?: CrmRole | null
 }
 
 export interface CreateTaskData {
@@ -150,6 +155,7 @@ export interface CreateTaskData {
   meeting_date?: string
   meeting_time?: string
   due_date?: string
+  due_time?: string
   assigned_to?: string
   agent_id: string
   organization_id: string
@@ -160,6 +166,9 @@ export interface TaskWithDetails extends TimelineEvent {
   creator_name: string
   creator_role: string
   lead_name?: string
+  assigned_agent_id?: string | null
+  assigned_agent_name?: string | null
+  assigned_agent_role?: CrmRole | null
 }
 
 export interface TimelineFilter {

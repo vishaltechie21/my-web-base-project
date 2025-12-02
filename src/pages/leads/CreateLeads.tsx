@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate, type NavigateOptions, type To } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
-import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService';
 import Swal from 'sweetalert2';
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
+import { useNavigationGuard } from '../../hooks/useNavigationGuard';
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH } from '../../utils/inputSanitizers';
 
 type LeadFormState = {
   id: string;
@@ -26,9 +28,7 @@ type LeadFormState = {
   dateOfBirth: string;
   email: string;
   priority: string;
-  private: boolean;
   webPage: string;
-  emailOptOut: boolean;
   salutation: string;
   leadSource: string;
   status: string;
@@ -286,9 +286,7 @@ const defaultState: LeadFormState = {
   dateOfBirth: '',
   email: '',
   priority: 'Normal',
-  private: false,
   webPage: '',
-  emailOptOut: false,
   salutation: '',
   leadSource: '',
   status: 'Not Contacted',
@@ -306,14 +304,19 @@ const defaultState: LeadFormState = {
  * Handles form validation, data submission, and error states.
  */
 const LeadForm: React.FC = () => {
+  const navigate = useNavigate();
   const [form, setForm] = useState<LeadFormState>(defaultState);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isBlockingActive, setIsBlockingActive] = useState(true);
   const { data: me, loading: profileLoading } = useProfile();
   const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [checkingPhoneDuplicate, setCheckingPhoneDuplicate] = useState(false);
   const [checkingEmailDuplicate, setCheckingEmailDuplicate] = useState(false);
+  const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
+  const maxDateOfBirth = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const leadSourceOptions = useMemo(
     () => [
@@ -327,10 +330,6 @@ const LeadForm: React.FC = () => {
 
   // Only allow default statuses (Not Contacted, Contacted) when creating new leads
   // Other statuses can be changed later from lead profile
-  const leadStatusOptions = useMemo(
-    () => OrganizationLeadStatusService.getDefaultStatuses(),
-    []
-  );
 
   const industryOptions = useMemo(
     () => [
@@ -371,6 +370,57 @@ const LeadForm: React.FC = () => {
     []
   );
 
+  const releaseAndNavigate = useCallback(
+    (target: To | number, options?: NavigateOptions) => {
+      setIsBlockingActive(false);
+      if (typeof target === 'number') {
+        navigate(target);
+      } else {
+        navigate(target, options);
+      }
+    },
+    [navigate]
+  );
+
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the lead before navigating away.');
+
+  /**
+   * Handle browser navigation (refresh, close tab, etc.)
+   */
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!isBlockingActive) return;
+      e.preventDefault();
+      e.returnValue = ''; // Required for Chrome
+      return ''; // Required for some browsers
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isBlockingActive]);
+
+  /**
+   * Intercept navigation clicks (React Router NavLink and regular links)
+   */
+  /**
+   * Auto-generate full name from first name and last name
+   */
+  useEffect(() => {
+    const firstName = form.firstName.trim();
+    const lastName = form.lastName.trim();
+    
+    if (firstName || lastName) {
+      const generatedFullName = lastName 
+        ? `${firstName} ${lastName}`.trim() 
+        : firstName.trim();
+      setForm((prev) => ({ ...prev, fullName: generatedFullName }));
+    } else {
+      setForm((prev) => ({ ...prev, fullName: '' }));
+    }
+  }, [form.firstName, form.lastName]);
+
   /**
    * Helper function to count characters in text
    */
@@ -380,12 +430,46 @@ const LeadForm: React.FC = () => {
   };
 
   /**
+   * Sanitize name inputs to allow only alphabetic characters and spaces, limited to MAX_NAME_LENGTH
+   */
+  const sanitizeNameInput = (value: string): string => sanitizeAlphabeticInput(value)
+
+  /**
+   * Sanitize alpha-only inputs (city/state/country)
+   */
+  const sanitizeAlphaInput = (value: string): string => value.replace(/[^A-Za-z\s]/g, '')
+
+  /**
+   * Sanitize alphanumeric inputs (street)
+   */
+  const sanitizeAlphaNumericInput = (value: string): string => value.replace(/[^A-Za-z0-9\s,./#-]/g, '')
+
+  /**
+   * Sanitize postal code input to digits (exactly 6 digits when valid)
+   */
+  const sanitizePostalCodeInput = (value: string): string => value.replace(/\D/g, '').slice(0, 6)
+
+  /**
+   * Sanitize fax input to digits (max 15 digits)
+   */
+  const sanitizeFaxInput = (value: string): string => value.replace(/\D/g, '').slice(0, 15)
+
+  /**
    * Updates a specific form field value
    * @param key - The field key to update
    * @param value - The new value for the field
    */
   const updateField = (key: keyof LeadFormState, value: string): void => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    
+    // Reset formSubmitted flag when user makes changes (in case form was previously submitted)
+    if (formSubmitted) {
+      setFormSubmitted(false);
+    }
+
+    if (!isBlockingActive) {
+      setIsBlockingActive(true);
+    }
     
     // Clear duplicate errors when user changes phone or email
     if (key === 'phone') {
@@ -394,6 +478,95 @@ const LeadForm: React.FC = () => {
     if (key === 'email') {
       setEmailDuplicate(null);
     }
+    
+    // Validate name fields
+    if (key === 'firstName' || key === 'lastName') {
+      const nameError = validateNameInput(value);
+      setErrors((prev) => {
+        const newErrors = { ...prev };
+        if (nameError) {
+          newErrors[key] = nameError;
+        } else {
+          delete newErrors[key];
+        }
+        return newErrors;
+      });
+    }
+    
+    // Validate email length
+    if (key === 'email') {
+      const emailLengthError = validateInputLength(value, 'email');
+      setErrors((prev) => {
+        const newErrors = { ...prev };
+        if (emailLengthError) {
+          newErrors[key] = emailLengthError;
+        } else if (newErrors[key] && newErrors[key]?.includes('maximum character limit')) {
+          delete newErrors[key];
+        }
+        return newErrors;
+      });
+    } else {
+      // Clear validation error for the field being updated
+      setErrors((prev) => {
+        const newErrors = { ...prev };
+        delete newErrors[key];
+        return newErrors;
+      });
+    }
+  };
+
+  /**
+   * Handles phone number input - only digits (without +91 prefix which is fixed in UI)
+   */
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const value = e.target.value;
+    
+    // Extract only digits from the input
+    const digitsOnly = value.replace(/\D/g, '');
+    
+    // Limit to 10 digits maximum (for Indian phone numbers)
+    const limitedDigits = digitsOnly.substring(0, 10);
+    
+    // Always prepend +91 to the digits before updating state, otherwise leave empty
+    const phoneValue = limitedDigits ? '+91' + limitedDigits : '';
+    
+    updateField('phone', phoneValue);
+  };
+
+  /**
+   * Handles alternate mobile number input - only 10 digits (without +91 prefix which is fixed in UI)
+   */
+  const handleMobileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const value = e.target.value;
+    
+    // Extract only digits from the input (reject any alphabets or special characters)
+    const digitsOnly = value.replace(/\D/g, '');
+    
+    // Limit to 10 digits maximum (excluding the +91 prefix which is fixed)
+    const limitedDigits = digitsOnly.substring(0, 10);
+    
+    // Always prepend +91 to the digits before updating state, otherwise leave empty
+    const mobileValue = limitedDigits ? '+91' + limitedDigits : '';
+    
+    updateField('mobile', mobileValue);
+  };
+
+  /**
+   * Handles WhatsApp number input - only digits (without +91 prefix which is fixed in UI)
+   */
+  const handleWhatsAppChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const value = e.target.value;
+    
+    // Extract only digits from the input
+    const digitsOnly = value.replace(/\D/g, '');
+    
+    // Limit to 10 digits maximum (for Indian WhatsApp numbers)
+    const limitedDigits = digitsOnly.substring(0, 10);
+    
+    // Always prepend +91 to the digits before updating state
+    const whatsappValue = limitedDigits ? '+91' + limitedDigits : '';
+    
+    updateField('skypeId', whatsappValue);
   };
 
   /**
@@ -502,12 +675,8 @@ const LeadForm: React.FC = () => {
   const validate = (): boolean => {
     const newErrors: FormErrors = {};
 
-    if (!form.company.trim()) {
-      newErrors.company = 'Company is required';
-    }
-
-    if (!form.lastName.trim()) {
-      newErrors.lastName = 'Last name is required';
+    if (!form.firstName.trim()) {
+      newErrors.firstName = 'First name is required';
     }
 
     // Require Lead Source to be selected
@@ -515,45 +684,95 @@ const LeadForm: React.FC = () => {
       newErrors.leadSource = 'Lead Source is required';
     }
 
-    // Phone validation: require between 10 and 12 digits
-    if (form.phone.trim()) {
-      const phoneDigits = form.phone.trim().replace(/\D/g, ''); // Remove non-digits
-      if (phoneDigits.length < 10 || phoneDigits.length > 12) {
-        newErrors.phone = 'Phone number must be between 10 and 12 digits';
+    // Email format validation (if provided)
+    if (form.email.trim()) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(form.email.trim())) {
+        newErrors.email = 'Please enter a valid email address';
       }
     }
 
-    // Mobile validation: require between 10 and 12 digits
-    if (form.mobile.trim()) {
-      const mobileDigits = form.mobile.trim().replace(/\D/g, ''); // Remove non-digits
-      if (mobileDigits.length < 10 || mobileDigits.length > 12) {
-        newErrors.mobile = 'Mobile number must be between 10 and 12 digits';
+    // Phone number is required
+    const phoneValue = form.phone.trim();
+    if (!phoneValue) {
+      newErrors.phone = 'Phone number is required';
+    } else {
+      // Mobile validation (phone field): require exactly 12 digits for +91 (country code + 10 digit number)
+      const phoneDigits = phoneValue.replace(/\D/g, ''); // Remove non-digits
+      // If phone starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
+      if (phoneValue.startsWith('+91')) {
+        if (phoneDigits.length !== 12) {
+          newErrors.phone = 'Mobile number must be exactly 10 digits after +91 (e.g., +919876543210)';
+        }
+      } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+        newErrors.phone = 'Mobile number must be between 10 and 13 digits';
       }
     }
 
-    // Require at least one of email or phone
-    if (!form.email.trim() && !form.phone.trim()) {
-      newErrors.email = 'Provide email or phone';
-      newErrors.phone = 'Provide email or phone';
+    // Alternate Number validation (mobile field): optional, but if provided, must be valid
+    // Only validate if mobile has more than just the '+91' prefix (i.e., user has entered digits)
+    const mobileValue = form.mobile.trim();
+    const mobileDigits = mobileValue.replace(/\D/g, ''); // Remove non-digits
+    // Check if mobile has actual digits beyond the country code (more than 2 digits means user entered a number)
+    if (mobileValue && mobileDigits.length > 2) {
+      // If mobile starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digits)
+      if (mobileValue.startsWith('+91')) {
+        const digitsAfterPrefix = mobileDigits.length - 2; // Subtract 91 from total
+        if (digitsAfterPrefix !== 10) {
+          newErrors.mobile = 'Alternate number must be exactly 10 digits after +91';
+        }
+      } else if (mobileDigits.length !== 10) {
+        newErrors.mobile = 'Alternate number must be exactly 10 digits';
+      }
+    }
+
+    const streetValue = form.street.trim();
+    if (streetValue) {
+      if (!/[A-Za-z]/.test(streetValue)) {
+        newErrors.street = 'Street must include alphabetic characters';
+      }
+    }
+
+    if (form.city.trim() && !/^[A-Za-z\s]+$/.test(form.city.trim())) {
+      newErrors.city = 'City can contain only alphabets and spaces';
+    }
+
+    if (form.state.trim() && !/^[A-Za-z\s]+$/.test(form.state.trim())) {
+      newErrors.state = 'State can contain only alphabets and spaces';
+    }
+
+    if (form.country.trim() && !/^[A-Za-z\s]+$/.test(form.country.trim())) {
+      newErrors.country = 'Country can contain only alphabets and spaces';
+    }
+
+    const postalValue = form.postalCode.trim();
+    if (postalValue && postalValue.length !== 6) {
+      newErrors.postalCode = 'Postal code must be exactly 6 digits';
+    }
+
+    if (form.dateOfBirth) {
+      const selectedDate = new Date(form.dateOfBirth);
+      const today = new Date();
+      if (selectedDate > today) {
+        newErrors.dateOfBirth = 'Date of birth cannot be in the future';
+      }
+    }
+
+    // Description validation: if description is provided, it must have at least 20 characters
+    if (form.description && countCharacters(form.description) < 20) {
+      newErrors.description = `Description must contain at least 20 characters. Current character count: ${countCharacters(form.description)}`;
     }
 
     setErrors(newErrors);
     const isValid = Object.keys(newErrors).length === 0;
     
-    // Scroll to first error if validation failed
+    // If validation failed, scroll to the form to show all errors (no popup, all errors shown inline)
     if (!isValid) {
       setTimeout(() => {
-        const firstErrorKey = Object.keys(newErrors)[0];
-        if (firstErrorKey) {
-          // Try to find the error field by ID or name
-          const errorElement = document.getElementById(firstErrorKey) || 
-                              document.querySelector(`[name="${firstErrorKey}"]`) ||
-                              document.querySelector(`input[aria-describedby*="${firstErrorKey}"]`) ||
-                              document.querySelector(`select[aria-describedby*="${firstErrorKey}"]`);
-          if (errorElement) {
-            errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            (errorElement as HTMLElement).focus();
-          }
+        // Scroll to the form container to ensure all validation errors are visible
+        const formElement = document.getElementById('lead-form');
+        if (formElement) {
+          formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       }, 100);
     }
@@ -569,7 +788,32 @@ const LeadForm: React.FC = () => {
     setErrors({});
     setPhoneDuplicate(null);
     setEmailDuplicate(null);
+    setFormSubmitted(false);
+    setIsBlockingActive(false);
   };
+
+  useUnsavedChangesPrompt({
+    active: isBlockingActive,
+    message: 'Please save or cancel the lead before navigating away.',
+    confirmText: 'Save Lead',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      pendingNavigationRef.current = { to, options };
+      const formElement = document.getElementById('lead-form') as HTMLFormElement | null;
+      if (formElement) {
+        formElement.requestSubmit();
+      }
+      return false;
+    },
+    onDeny: async (to, options) => {
+      handleFormReset();
+      pendingNavigationRef.current = null;
+      releaseAndNavigate(to, options);
+      return false;
+    }
+  });
 
   /**
    * Handles form submission with proper error handling and early returns
@@ -578,22 +822,7 @@ const LeadForm: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
 
-    // Validate character count for description field (min 60 characters)
-    if (form.description) {
-      const charCount = countCharacters(form.description);
-      if (charCount < 60) {
-        await Swal.fire({
-          title: 'Character Limit Too Short',
-          text: `Description must contain at least 60 characters. Current character count: ${charCount}`,
-          icon: 'warning',
-          confirmButtonText: 'OK',
-          confirmButtonColor: '#6366f1'
-        });
-        return;
-      }
-    }
-
-    // Validate form first
+    // Validate form first (includes description validation)
     if (!validate()) {
       return;
     }
@@ -675,8 +904,8 @@ const LeadForm: React.FC = () => {
         id: form.id || `zcrm_${Date.now()}`,
         title: form.title || null,
         first_name: form.firstName || null,
-        last_name: form.lastName,
-        full_name: form.fullName || `${form.firstName} ${form.lastName}`.trim(),
+        last_name: form.lastName || null,
+        full_name: form.fullName || (form.lastName ? `${form.firstName} ${form.lastName}`.trim() : form.firstName.trim()) || null,
         company: form.company,
         street: form.street || null,
         city: form.city || null,
@@ -689,9 +918,9 @@ const LeadForm: React.FC = () => {
         date_of_birth: form.dateOfBirth || null,
         email: form.email || null,
         priority: (form.priority as Database['public']['Enums']['crm_lead_priority']) || 'Normal',
-        private: form.private,
+        private: false,
         web_page: form.webPage || null,
-        email_opt_out: form.emailOptOut,
+        email_opt_out: false,
         salutation: form.salutation || null,
         lead_source: form.leadSource || null,
         status: form.status || 'Not Contacted',
@@ -741,19 +970,28 @@ const LeadForm: React.FC = () => {
       setErrors({});
       setPhoneDuplicate(null);
       setEmailDuplicate(null);
+      setFormSubmitted(true); // Mark form as submitted to prevent navigation blocking
+      setIsBlockingActive(false);
 
       // Reset submitting state immediately
       setIsSubmitting(false);
 
-      // Show success popup (non-blocking - don't await)
-      // Using void to explicitly ignore the promise
-      void Swal.fire({
+      // Show success popup and then redirect
+      await Swal.fire({
         title: 'Success!',
         text: 'Lead created successfully',
         icon: 'success',
         timer: 2000,
         showConfirmButton: false
       });
+
+      const pendingNavigation = pendingNavigationRef.current;
+      if (pendingNavigation) {
+        pendingNavigationRef.current = null;
+        releaseAndNavigate(pendingNavigation.to, pendingNavigation.options);
+      } else {
+        releaseAndNavigate('/leads?status=all');
+      }
 
       // Send notification and create timeline event asynchronously in background (non-blocking)
       if (insertedLead && me) {
@@ -791,7 +1029,7 @@ const LeadForm: React.FC = () => {
                 eventType: 'assignment',
                 eventSubtype: insertedLead.assigned_to ? 'lead_assigned' : undefined,
                 title: insertedLead.assigned_to ? 'Lead Created & Assigned' : 'Lead Created',
-                description: `New lead "${leadName}" was created${assignmentNote}${insertedLead.company ? ` from ${insertedLead.company}` : ''}${insertedLead.lead_source ? ` via ${insertedLead.lead_source}` : ''}`,
+                description: `New lead "${leadName}" was created${assignmentNote}${insertedLead.lead_source ? ` via ${insertedLead.lead_source}` : ''}`,
                 metadata: {
                   created_by: me.name,
                   assigned_to: insertedLead.assigned_to || null,
@@ -834,6 +1072,14 @@ const LeadForm: React.FC = () => {
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center">
+              <button
+                type="button"
+                onClick={() => void attemptNavigation('/leads?status=all')}
+                className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                title="Back to Leads"
+              >
+                <i className="fas fa-arrow-left text-xl"></i>
+              </button>
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                 <i className="fas fa-user-plus text-white text-xl"></i>
               </div>
@@ -873,23 +1119,24 @@ const LeadForm: React.FC = () => {
                     type="text"
                     value={form.title}
                     onChange={(e) => updateField('title', e.target.value)}
+                    placeholder="e.g., CEO, Director, Manager"
                     className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="company" className="block text-sm font-medium text-neutral-700">
-                    Company<span className="text-error" aria-label="required"> *</span>
+                    Company
                   </label>
                   <input
                     id="company"
                     type="text"
                     value={form.company}
                     onChange={(e) => updateField('company', e.target.value)}
+                    placeholder="Enter company name"
                     className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.company ? 'border-error focus:ring-error/20' : ''}`}
                     aria-invalid={!!errors.company}
                     aria-describedby={errors.company ? 'company-error' : undefined}
-                    required
                   />
                   {errors.company && (
                     <p id="company-error" className="text-xs text-error mt-1" role="alert">
@@ -917,29 +1164,44 @@ const LeadForm: React.FC = () => {
                   </select>
                 </div>
                 <div className="col-span-3">
-                  <label className="block text-sm font-medium text-neutral-700">First Name</label>
+                  <label className="block text-sm font-medium text-neutral-700">
+                    First Name<span className="text-error"> *</span>
+                  </label>
                   <input
                     type="text"
                     value={form.firstName}
-                    onChange={(e) => updateField('firstName', e.target.value)}
-                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                    onChange={(e) => updateField('firstName', sanitizeNameInput(e.target.value))}
+                    maxLength={MAX_NAME_LENGTH}
+                    placeholder="Enter first name"
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
+                      errors.firstName ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                    }`}
+                    aria-invalid={!!errors.firstName}
+                    aria-describedby={errors.firstName ? 'firstname-error' : undefined}
+                    required
                   />
+                  {errors.firstName && (
+                    <p id="firstname-error" className="text-xs text-error mt-1" role="alert">
+                      {errors.firstName}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Last Name<span className="text-error"> *</span></label>
+                <label className="block text-sm font-medium text-neutral-700">Last Name</label>
                 <input
                   type="text"
                   value={form.lastName}
-                  onChange={(e) => updateField('lastName', e.target.value)}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.lastName ? 'border-error focus:ring-error/20' : ''}`}
-                  aria-invalid={!!errors.lastName}
-                  aria-describedby={errors.lastName ? 'lastname-error' : undefined}
-                  required
+                  onChange={(e) => updateField('lastName', sanitizeNameInput(e.target.value))}
+                  maxLength={MAX_NAME_LENGTH}
+                  placeholder="Enter last name"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
+                    errors.lastName ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                  }`}
                 />
                 {errors.lastName && (
-                  <p id="lastname-error" className="text-xs text-error mt-1" role="alert">
+                  <p className="mt-1 text-xs text-error" role="alert">
                     {errors.lastName}
                   </p>
                 )}
@@ -950,9 +1212,10 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.fullName}
-                  onChange={(e) => updateField('fullName', e.target.value)}
+                  readOnly
+                  disabled
                   placeholder="Auto-generated from first + last name"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-neutral-100 text-neutral-600 placeholder-neutral-400 cursor-not-allowed"
                 />
               </div>
               </div>
@@ -966,13 +1229,15 @@ const LeadForm: React.FC = () => {
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Email<span className="text-error"> *</span></label>
+                <label className="block text-sm font-medium text-neutral-700">Email</label>
                 <input
                   type="email"
                   value={form.email}
                   onChange={(e) => updateField('email', e.target.value)}
                   onBlur={handleEmailBlur}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.email || emailDuplicate ? 'border-error focus:ring-error/20' : ''}`}
+                  maxLength={MAX_EMAIL_LENGTH}
+                  placeholder="e.g., john.doe@example.com"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.email || emailDuplicate ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                   disabled={checkingEmailDuplicate}
                 />
                 {checkingEmailDuplicate && (
@@ -985,15 +1250,22 @@ const LeadForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Phone<span className="text-error"> *</span></label>
-                <input
-                  type="tel"
-                  value={form.phone}
-                  onChange={(e) => updateField('phone', e.target.value)}
-                  onBlur={handlePhoneBlur}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.phone || phoneDuplicate ? 'border-error focus:ring-error/20' : ''}`}
-                  disabled={checkingPhoneDuplicate}
-                />
+                <label className="block text-sm font-medium text-neutral-700">Mobile<span className="text-error"> *</span></label>
+                <div className="mt-1 flex rounded-lg shadow-sm">
+                  <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    value={form.phone.startsWith('+91') ? form.phone.substring(3) : form.phone.replace(/\D/g, '')}
+                    onChange={handlePhoneChange}
+                    onBlur={handlePhoneBlur}
+                    maxLength={10}
+                    placeholder="9876543210"
+                    className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.phone || phoneDuplicate ? 'border-error focus:ring-error/20' : ''}`}
+                    disabled={checkingPhoneDuplicate}
+                  />
+                </div>
                 {checkingPhoneDuplicate && (
                   <p className="text-xs text-neutral-500 mt-1">Checking for duplicates...</p>
                 )}
@@ -1001,16 +1273,24 @@ const LeadForm: React.FC = () => {
                 {phoneDuplicate && !errors.phone && !checkingPhoneDuplicate && (
                   <DuplicateLeadError duplicateLead={phoneDuplicate} duplicateType="phone" />
                 )}
+               
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Mobile</label>
-                <input
-                  type="tel"
-                  value={form.mobile}
-                  onChange={(e) => updateField('mobile', e.target.value)}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.mobile ? 'border-error focus:ring-error/20' : ''}`}
-                />
+                <label className="block text-sm font-medium text-neutral-700">Alternate Number</label>
+                <div className="mt-1 flex rounded-lg shadow-sm">
+                  <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    value={form.mobile.startsWith('+91') ? form.mobile.substring(3) : form.mobile.replace(/\D/g, '')}
+                    onChange={handleMobileChange}
+                    maxLength={10}
+                    placeholder="Enter mobile number"
+                    className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.mobile ? 'border-error focus:ring-error/20' : ''}`}
+                  />
+                </div>
                 {errors.mobile && <p className="text-xs text-error mt-1">{errors.mobile}</p>}
               </div>
 
@@ -1019,7 +1299,8 @@ const LeadForm: React.FC = () => {
                 <input
                   type="tel"
                   value={form.fax}
-                  onChange={(e) => updateField('fax', e.target.value)}
+                  onChange={(e) => updateField('fax', sanitizeFaxInput(e.target.value))}
+                  placeholder="e.g., +1234567890"
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
               </div>
@@ -1030,6 +1311,7 @@ const LeadForm: React.FC = () => {
                   type="url"
                   value={form.website}
                   onChange={(e) => updateField('website', e.target.value)}
+                  placeholder="https://www.example.com"
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
               </div>
@@ -1040,6 +1322,7 @@ const LeadForm: React.FC = () => {
                   type="url"
                   value={form.webPage}
                   onChange={(e) => updateField('webPage', e.target.value)}
+                  placeholder="https://www.example.com/page"
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
               </div>
@@ -1050,18 +1333,26 @@ const LeadForm: React.FC = () => {
                   type="email"
                   value={form.secondaryEmail}
                   onChange={(e) => updateField('secondaryEmail', e.target.value)}
+                  placeholder="e.g., alternate@example.com"
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Skype ID</label>
-                <input
-                  type="text"
-                  value={form.skypeId}
-                  onChange={(e) => updateField('skypeId', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                />
+                <label className="block text-sm font-medium text-neutral-700">WhatsApp No.</label>
+                <div className="mt-1 flex rounded-lg shadow-sm">
+                  <span className="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    value={form.skypeId.startsWith('+91') ? form.skypeId.substring(3) : form.skypeId.replace(/\D/g, '')}
+                    onChange={handleWhatsAppChange}
+                    maxLength={10}
+                    placeholder="9876543210"
+                    className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-4 py-2.5 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  />
+                </div>
               </div>
 
               <div>
@@ -1070,6 +1361,7 @@ const LeadForm: React.FC = () => {
                   type="text"
                   value={form.twitter}
                   onChange={(e) => updateField('twitter', e.target.value)}
+                  placeholder="@username"
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
               </div>
@@ -1087,9 +1379,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.street}
-                  onChange={(e) => updateField('street', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  onChange={(e) => updateField('street', sanitizeAlphaNumericInput(e.target.value))}
+                  placeholder="Enter street address"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.street ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.street}
+                  aria-describedby={errors.street ? 'street-error' : undefined}
                 />
+                {errors.street && (
+                  <p id="street-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.street}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1097,9 +1397,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.city}
-                  onChange={(e) => updateField('city', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  onChange={(e) => updateField('city', sanitizeAlphaInput(e.target.value))}
+                  placeholder="Enter city name"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.city ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.city}
+                  aria-describedby={errors.city ? 'city-error' : undefined}
                 />
+                {errors.city && (
+                  <p id="city-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.city}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1107,9 +1415,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.state}
-                  onChange={(e) => updateField('state', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  onChange={(e) => updateField('state', sanitizeAlphaInput(e.target.value))}
+                  placeholder="Enter state or province"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.state ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.state}
+                  aria-describedby={errors.state ? 'state-error' : undefined}
                 />
+                {errors.state && (
+                  <p id="state-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.state}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1117,9 +1433,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.postalCode}
-                  onChange={(e) => updateField('postalCode', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  onChange={(e) => updateField('postalCode', sanitizePostalCodeInput(e.target.value))}
+                  placeholder="Enter postal/zip code"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.postalCode ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.postalCode}
+                  aria-describedby={errors.postalCode ? 'postalcode-error' : undefined}
                 />
+                {errors.postalCode && (
+                  <p id="postalcode-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.postalCode}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1127,17 +1451,25 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.country}
-                  onChange={(e) => updateField('country', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  onChange={(e) => updateField('country', sanitizeAlphaInput(e.target.value))}
+                  placeholder="Enter country name"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.country ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.country}
+                  aria-describedby={errors.country ? 'country-error' : undefined}
                 />
+                {errors.country && (
+                  <p id="country-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.country}
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Business Information Section */}
+            {/* Lead Information Section */}
             <div className="my-6 border-t border-neutral-200"></div>
             <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-briefcase text-primary mr-2"></i>
-              Business Information
+              Lead Information
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
               <div>
@@ -1162,20 +1494,7 @@ const LeadForm: React.FC = () => {
                 )}
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700">Status</label>
-                <select
-                  value={form.status}
-                  onChange={(e) => updateField('status', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
-                >
-                  {leadStatusOptions.map((opt) => (
-                    <option key={opt} value={opt}>{opt}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
+              <div className="relative pb-32">
                 <label className="block text-sm font-medium text-neutral-700">Industry</label>
                 <select
                   value={form.industry}
@@ -1215,6 +1534,7 @@ const LeadForm: React.FC = () => {
                   type="datetime-local"
                   value={form.activityTime}
                   onChange={(e) => updateField('activityTime', e.target.value)}
+                  placeholder="Select date and time"
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
               </div>
@@ -1225,36 +1545,16 @@ const LeadForm: React.FC = () => {
                   type="date"
                   value={form.dateOfBirth}
                   onChange={(e) => updateField('dateOfBirth', e.target.value)}
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  max={maxDateOfBirth}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.dateOfBirth ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  aria-invalid={!!errors.dateOfBirth}
+                  aria-describedby={errors.dateOfBirth ? 'dob-error' : undefined}
                 />
-              </div>
-
-              <div className="flex items-center space-x-4">
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    id="private"
-                    checked={form.private}
-                    onChange={(e) => setForm(prev => ({ ...prev, private: e.target.checked }))}
-                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
-                  />
-                  <label htmlFor="private" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
-                    Private
-                  </label>
-                </div>
-
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    id="emailOptOut"
-                    checked={form.emailOptOut}
-                    onChange={(e) => setForm(prev => ({ ...prev, emailOptOut: e.target.checked }))}
-                    className="h-4 w-4 text-error focus:ring-error border-neutral-300 rounded cursor-pointer"
-                  />
-                  <label htmlFor="emailOptOut" className="ml-2 block text-sm text-neutral-900 cursor-pointer">
-                    Email Opt Out
-                  </label>
-                </div>
+                {errors.dateOfBirth && (
+                  <p id="dob-error" className="text-xs text-error mt-1" role="alert">
+                    {errors.dateOfBirth}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1269,25 +1569,33 @@ const LeadForm: React.FC = () => {
                 Description
               </label>
               <textarea
+                id="description"
                 value={form.description}
                 onChange={(e) => updateField('description', e.target.value)}
                 rows={4}
-                placeholder="Enter additional notes or details about the lead... (Minimum 60 characters)"
-                className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-y"
+                placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
+                className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-y ${errors.description ? 'border-error focus:ring-error/20' : ''}`}
+                aria-invalid={!!errors.description}
+                aria-describedby={errors.description ? 'description-error' : undefined}
               />
               <div className="mt-2 flex items-center justify-between text-sm">
                 <span className="text-neutral-500">
                   Character count: <span className={`font-semibold ${
-                    countCharacters(form.description) < 60 ? 'text-error' : 
+                    countCharacters(form.description) < 20 ? 'text-error' : 
                     'text-neutral-700'
                   }`}>
                     {countCharacters(form.description)}
                   </span>
                 </span>
-                {countCharacters(form.description) < 60 && countCharacters(form.description) > 0 && (
-                  <span className="text-error text-xs font-medium">Minimum 60 characters required</span>
+                {countCharacters(form.description) < 20 && countCharacters(form.description) > 0 && !errors.description && (
+                  <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
                 )}
               </div>
+              {errors.description && (
+                <p id="description-error" className="text-xs text-error mt-1" role="alert">
+                  {errors.description}
+                </p>
+              )}
             </div>
 
             <div className="mt-6 flex items-center gap-3">

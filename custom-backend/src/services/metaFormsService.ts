@@ -307,16 +307,101 @@ export class MetaFormsService {
    */
   static async setFormAssignmentRule(formId: string, ruleId: string | null, assignExistingLeads: boolean = true): Promise<MetaForm> {
     try {
-      // First, get the form to retrieve form_id and organization_id
-      const { data: formData, error: formError } = await supabase
+      // Trim and clean formId
+      formId = formId.trim();
+      
+      console.log('🔍 Searching for form:', { 
+        formId, 
+        length: formId.length,
+        isUUID: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(formId)
+      });
+      
+      // First, try to get the form by UUID id
+      // Use maybeSingle() first to avoid throwing error if not found, then check result
+      let { data: formData, error: formError } = await supabase
         .from('meta_forms')
         .select('id, form_id, form_name, organization_id')
         .eq('id', formId)
-        .single();
+        .maybeSingle(); // Use maybeSingle() instead of single() to avoid throwing on not found
 
+      // If not found by UUID, try searching by form_name (for debugging/fallback)
+      // Check for PGRST116 error code (no rows found) or any other error
+      const isNotFoundError = formError?.code === 'PGRST116' || formError?.message?.includes('No rows') || !formData;
+      
       if (formError || !formData) {
-        logger.error({ formId, formError }, 'Form not found');
-        throw new Error('Form not found');
+        console.log('⚠️ Form not found by UUID:', formId);
+        console.log('⚠️ Error details:', { 
+          code: formError?.code, 
+          message: formError?.message, 
+          details: formError?.details,
+          hint: formError?.hint,
+          fullError: formError 
+        });
+        console.log('⚠️ Trying form_name search as fallback...');
+        
+        // Try exact match first
+        let { data: formByName, error: nameError } = await supabase
+          .from('meta_forms')
+          .select('id, form_id, form_name, organization_id')
+          .eq('form_name', formId)
+          .maybeSingle();
+        
+        // If not found, try case-insensitive search
+        if (!formByName && !nameError) {
+          console.log('⚠️ Exact form_name match not found, trying case-insensitive...');
+          const { data: formsList } = await supabase
+            .from('meta_forms')
+            .select('id, form_id, form_name, organization_id')
+            .ilike('form_name', formId);
+          
+          if (formsList && formsList.length > 0) {
+            const matchedForm = formsList[0];
+            if (matchedForm) {
+              formByName = matchedForm;
+              console.log(`✅ Found ${formsList.length} form(s) with case-insensitive match, using first one`);
+            }
+          }
+        }
+        
+        if (formByName) {
+          console.log('✅ Form found by form_name, using UUID:', formByName.id);
+          console.log('✅ Form details:', { 
+            id: formByName.id, 
+            form_name: formByName.form_name, 
+            organization_id: formByName.organization_id 
+          });
+          formData = formByName;
+          formError = null;
+        } else {
+          // Still not found - get all forms for debugging
+          console.log('❌ Form not found by UUID or form_name, fetching all forms for debugging...');
+          const { data: allForms, error: allFormsError } = await supabase
+            .from('meta_forms')
+            .select('id, form_id, form_name, organization_id')
+            .limit(50);
+          
+          console.log('📋 All forms in database:', allForms?.length || 0);
+          if (allForms) {
+            console.log('📋 Forms list:', allForms.map(f => ({ 
+              id: f.id, 
+              form_name: f.form_name, 
+              form_id: f.form_id,
+              organization_id: f.organization_id 
+            })));
+          }
+          
+          logger.error({ 
+            formId, 
+            formError: formError || null, 
+            nameError: nameError || null,
+            allFormsError: allFormsError || null,
+            searchedBy: 'UUID then form_name (exact and case-insensitive)',
+            availableForms: allForms?.map(f => ({ id: f.id, form_name: f.form_name, form_id: f.form_id, organization_id: f.organization_id })) || []
+          }, 'Form not found');
+          
+          const availableFormNames = allForms?.map(f => `${f.form_name} (${f.id})`).join(', ') || 'none';
+          throw new Error(`Form not found. Searched for ID/name: "${formId}". Available forms: ${availableFormNames}`);
+        }
       }
 
       console.log('📋 Form found:', { 
@@ -347,28 +432,64 @@ export class MetaFormsService {
         });
       }
 
-      // Update the assignment rule
+      // Update the assignment rule - use formData.id (the actual UUID) instead of formId parameter
+      // This ensures we use the correct UUID even if we found the form by form_name
+      const actualFormId = formData.id;
+      
+      console.log('💾 Updating assignment_rule in database:', {
+        actualFormId,
+        ruleId,
+        ruleIdType: typeof ruleId,
+        ruleIdIsNull: ruleId === null,
+        ruleIdIsUndefined: ruleId === undefined
+      });
+      
+      // Prepare update payload - explicitly handle NULL values
+      const updatePayload: { assignment_rule: string | null } = {
+        assignment_rule: ruleId || null // Ensure null instead of undefined
+      };
+      
+      console.log('💾 Update payload:', updatePayload);
+      
       const { data, error } = await supabase
         .from('meta_forms')
-        .update({ assignment_rule: ruleId })
-        .eq('id', formId)
+        .update(updatePayload)
+        .eq('id', actualFormId)
         .select()
         .single();
 
       if (error) {
-        logger.error({ formId, ruleId, error, errorDetails: JSON.stringify(error) }, 'Error updating assignment_rule column');
+        logger.error({ 
+          actualFormId, 
+          ruleId, 
+          updatePayload,
+          error, 
+          errorCode: error.code,
+          errorMessage: error.message,
+          errorDetails: error.details,
+          errorHint: error.hint,
+          errorDetailsString: JSON.stringify(error) 
+        }, 'Error updating assignment_rule column');
         console.error('❌ Database error details:', {
           code: error.code,
           message: error.message,
           details: error.details,
-          hint: error.hint
+          hint: error.hint,
+          fullError: error
         });
         throw new Error(`Database error: ${error.message || 'Failed to update assignment rule'}`);
       }
 
       if (!data) {
-        throw new Error('Form not found');
+        console.error('❌ Update succeeded but no data returned. Form might have been deleted.');
+        throw new Error('Form not found after update');
       }
+      
+      console.log('✅ Assignment rule updated successfully:', {
+        formId: data.id,
+        form_name: data.form_name,
+        assignment_rule: data.assignment_rule
+      });
 
       // Assign existing leads if rule is provided and assignExistingLeads is true
       if (ruleId && assignExistingLeads && formData.form_id && formData.organization_id) {

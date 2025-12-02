@@ -1,10 +1,11 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
+import { createAutoTimelineEvent } from '../../utils/timelineUtils'
 import LeadSourceStats from '../../components/LeadSourceStats'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
@@ -34,7 +35,7 @@ export default function Leads() {
   const [organizations, setOrganizations] = useState<{ id: string, name: string }[]>([])
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [assigningLead, setAssigningLead] = useState<LeadRow | null>(null)
-  const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string }[]>([])
+  const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, organization_id: string | null }[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
 
   // Bulk selection state
@@ -83,23 +84,20 @@ export default function Leads() {
   // Check if user has permission to view leads
   const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent'
 
+  // Track whether we've already applied URL-based filters to avoid re-running effects
+  const hasAppliedUrlFilters = useRef(false)
+
   // Handle URL parameters for organization filter
   useEffect(() => {
+    if (hasAppliedUrlFilters.current) {
+      return
+    }
+
     const organizationParam = searchParams.get('organization')
     if (organizationParam && profile?.role === 'administrator') {
       setOrganizationFilter(organizationParam)
     }
-  }, [searchParams, profile?.role])
-
-  // Handle URL parameters for status filter
-  useEffect(() => {
-    const statusParam = searchParams.get('status')
-    if (statusParam && statusParam !== 'all') {
-      setStatusFilter(statusParam)
-    } else if (statusParam === 'all') {
-      setStatusFilter('all') // Explicitly set to 'all' to show all leads
-    }
-  }, [searchParams])
+  }, [searchParams, profile?.role, hasAppliedUrlFilters])
 
   useEffect(() => {
     let isMounted = true
@@ -227,25 +225,33 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
 
-  // Fetch assignable users (only organizations can assign leads)
+  // Fetch assignable users (organizations can assign managers/agents; managers can assign their agents)
   useEffect(() => {
     const fetchAssignableUsers = async () => {
-      // Only organizations can assign leads
-      if (!profile || profile.role !== 'organization') {
+      if (!profile) {
         setAssignableUsers([])
         return
       }
 
       setLoadingUsers(true)
       try {
-        const { data, error } = await supabase
+        let query = supabase
           .from('users')
-          .select('id, name, email, role')
-          .in('role', ['manager', 'agent'])
+          .select('id, name, email, role, organization_id')
           .eq('status', 'active')
-          .eq('organization_id', profile.id)
           .order('name')
 
+        if (profile.role === 'organization') {
+          query = query.in('role', ['manager', 'agent']).eq('organization_id', profile.id)
+        } else if (profile.role === 'manager') {
+          query = query.eq('parent_id', profile.id).eq('role', 'agent')
+        } else {
+          setAssignableUsers([])
+          setLoadingUsers(false)
+          return
+        }
+
+        const { data, error } = await query
         if (error) throw error
         setAssignableUsers(data || [])
       } catch (error) {
@@ -430,20 +436,6 @@ export default function Leads() {
     setCurrentPage(1)
   }
 
-  const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
-    try {
-      await FilterUtils.exportFilteredData(rows, advancedFilters, format)
-    } catch (error) {
-      console.error('Export failed:', error)
-      await Swal.fire({
-        title: 'Export Failed',
-        text: 'Failed to export filtered results. Please try again.',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    }
-  }
-
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -456,9 +448,54 @@ export default function Leads() {
     setCurrentPage(1)
   }
 
+  // Handle URL parameters for status filter and ensure "all" shows every lead without saved filters
+  useEffect(() => {
+    if (hasAppliedUrlFilters.current) {
+      return
+    }
+
+    const statusParam = searchParams.get('status')
+
+    if (!statusParam) {
+      return
+    }
+
+    if (statusParam === 'all') {
+      // When coming from links like /leads?status=all, clear all saved filters
+      const emptyFilterGroup: FilterGroup = {
+        id: 'empty',
+        name: 'Empty',
+        conditions: [],
+        logic: 'AND'
+      }
+
+      setAdvancedFilters(emptyFilterGroup)
+      setLeadSourceFilter('all')
+      setSearchTerm('')
+      setStatusFilter('all')
+      setZohoFilters(null)
+
+      try {
+        localStorage.removeItem('filters-leads')
+      } catch (error) {
+        console.error('Failed to clear saved filters from localStorage:', error)
+      }
+
+      FilterUtils.clearSavedFilters()
+      setCurrentPage(1)
+    } else {
+      setStatusFilter(statusParam)
+    }
+
+    hasAppliedUrlFilters.current = true
+  }, [searchParams])
+
   // Enhanced filtering logic that combines basic and advanced filters with performance tracking
   const filteredRows = useMemo(() => {
     const result = rows.filter(row => {
+      const leadSourceLower = row.lead_source?.toLowerCase() || ''
+      const adPlatformValue = row.ad_platform || ''
+
       // Apply basic filters (existing logic) - use debounced search term
       const matchesSearch = !debouncedSearchTerm ||
         (row.full_name && row.full_name.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
@@ -474,42 +511,52 @@ export default function Leads() {
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
       const matchesLeadSource = leadSourceFilter === 'all' ||
-        (leadSourceFilter === 'Website' && row.ad_platform === 'website') ||
+        (leadSourceFilter === 'Website' && adPlatformValue === 'website') ||
         (leadSourceFilter === 'Google' && (
-          row.lead_source?.toLowerCase().includes('google') ||
-          row.lead_source?.toLowerCase().includes('ads')
+          leadSourceLower.includes('google') ||
+          leadSourceLower.includes('ads')
         )) ||
         (leadSourceFilter === 'Meta' && (
-          row.lead_source?.toLowerCase().includes('facebook') ||
-          row.lead_source?.toLowerCase().includes('meta')
+          leadSourceLower.includes('facebook') ||
+          leadSourceLower.includes('meta')
         )) ||
         (leadSourceFilter === 'Manual' && (
-          row.lead_source?.toLowerCase() === 'manual' ||
-          row.lead_source?.toLowerCase() === 'cold call' ||
-          row.lead_source?.toLowerCase() === 'external referral' ||
-          row.lead_source?.toLowerCase() === 'web research'
+          leadSourceLower === 'manual' ||
+          leadSourceLower === 'manual entry' ||
+          leadSourceLower === 'cold call' ||
+          leadSourceLower === 'external referral' ||
+          leadSourceLower === 'web research' ||
+          leadSourceLower.includes('manual')
         )) ||
         (leadSourceFilter === 'Import Lead' && (
-          row.lead_source?.toLowerCase().includes('import') ||
-          row.lead_source?.toLowerCase().includes('upload') ||
-          row.lead_source?.toLowerCase().includes('excel') ||
-          row.lead_source?.toLowerCase().includes('csv')
+          leadSourceLower.includes('import') ||
+          leadSourceLower.includes('upload') ||
+          leadSourceLower.includes('excel') ||
+          leadSourceLower.includes('csv')
+        )) ||
+        (leadSourceFilter === 'IVR Incoming' && (
+          leadSourceLower.includes('inbound') ||
+          leadSourceLower.includes('ivr')
         )) ||
         (leadSourceFilter === 'Other' && (
           // Other includes all leads that don't match the above categories
-          row.ad_platform !== 'website' &&
-          !row.lead_source?.toLowerCase().includes('google') &&
-          !row.lead_source?.toLowerCase().includes('ads') &&
-          !row.lead_source?.toLowerCase().includes('facebook') &&
-          !row.lead_source?.toLowerCase().includes('meta') &&
-          row.lead_source?.toLowerCase() !== 'manual' &&
-          row.lead_source?.toLowerCase() !== 'cold call' &&
-          row.lead_source?.toLowerCase() !== 'external referral' &&
-          row.lead_source?.toLowerCase() !== 'web research' &&
-          !row.lead_source?.toLowerCase().includes('import') &&
-          !row.lead_source?.toLowerCase().includes('upload') &&
-          !row.lead_source?.toLowerCase().includes('excel') &&
-          !row.lead_source?.toLowerCase().includes('csv')
+          adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('google') &&
+          !leadSourceLower.includes('ads') &&
+          !leadSourceLower.includes('facebook') &&
+          !leadSourceLower.includes('meta') &&
+          leadSourceLower !== 'manual' &&
+          leadSourceLower !== 'manual entry' &&
+          leadSourceLower !== 'cold call' &&
+          leadSourceLower !== 'external referral' &&
+          leadSourceLower !== 'web research' &&
+          !leadSourceLower.includes('manual') &&
+          !leadSourceLower.includes('import') &&
+          !leadSourceLower.includes('upload') &&
+          !leadSourceLower.includes('excel') &&
+          !leadSourceLower.includes('csv') &&
+          !leadSourceLower.includes('inbound') &&
+          !leadSourceLower.includes('ivr')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
@@ -543,6 +590,8 @@ export default function Leads() {
                   return (fieldValue as string)?.toLowerCase().includes('chat') || (fieldValue as string)?.toLowerCase().includes('live chat')
                 } else if (sourceValue === 'Import Lead') {
                   return (fieldValue as string)?.toLowerCase().includes('import') || (fieldValue as string)?.toLowerCase().includes('upload')
+                  } else if (sourceValue === 'IVR Incoming') {
+                    return (fieldValue as string)?.toLowerCase().includes('inbound') || (fieldValue as string)?.toLowerCase().includes('ivr')
                 }
                 return fieldValue === sourceValue
               })
@@ -609,6 +658,35 @@ export default function Leads() {
 
     return result
   }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters, zohoFilters])
+
+  const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+    try {
+      const dataset =
+        advancedFilters.conditions.length > 0
+          ? FilterUtils.applyFilters(filteredRows, advancedFilters)
+          : filteredRows
+
+      if (dataset.length === 0) {
+        await Swal.fire({
+          title: 'No Results',
+          text: 'There are no leads matching the current filters to export.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      await FilterUtils.exportFilteredData(dataset, advancedFilters, format)
+    } catch (error) {
+      console.error('Export failed:', error)
+      await Swal.fire({
+        title: 'Export Failed',
+        text: 'Failed to export filtered results. Please try again.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
 
   // Pagination calculations
   const totalItems = filteredRows.length
@@ -711,6 +789,12 @@ export default function Leads() {
   const handleAssignLeadToUser = async (userId: string, userName: string) => {
     if (!assigningLead) return
 
+    const leadId = assigningLead.id
+    const previousAssigneeId = assigningLead.assigned_to
+    const previousAssigneeName = assigningLead.assigned_user?.name || 'Unassigned'
+    const assignedByName = profile?.name || 'Unknown User'
+    const isInitialAssignment = !previousAssigneeId
+
     // Prevent assignment of junk or unqualified leads
     if (assigningLead.status === 'Junk Lead' || assigningLead.status === 'Unqualified') {
       await Swal.fire({
@@ -759,7 +843,7 @@ export default function Leads() {
       if (!userData) {
         const { data: fetchedUserData, error: userError } = await supabase
           .from('users')
-          .select('id, name, email, role')
+          .select('id, name, email, role, organization_id')
           .eq('id', userId)
           .single()
 
@@ -824,6 +908,31 @@ export default function Leads() {
             : row
         )
       )
+
+      const assignedAgentName = userData?.name ?? userName
+
+      try {
+        await createAutoTimelineEvent({
+          leadId,
+          eventType: 'assignment',
+          eventSubtype: isInitialAssignment ? 'lead_assigned' : 'lead_reassigned',
+          title: isInitialAssignment ? 'Lead Assigned' : 'Lead Reassigned',
+          description: isInitialAssignment
+            ? `Lead assigned to "${assignedAgentName}" by ${assignedByName}`
+            : `Lead reassigned from "${previousAssigneeName}" to "${assignedAgentName}" by ${assignedByName}`,
+          metadata: {
+            old_agent: previousAssigneeName,
+            old_agent_id: previousAssigneeId || '',
+            new_agent: assignedAgentName,
+            new_agent_id: userId,
+            assigned_by: assignedByName,
+            reassigned_by: assignedByName,
+            field: 'assigned_to'
+          }
+        })
+      } catch (timelineError) {
+        console.error('Error recording assignment timeline event:', timelineError)
+      }
 
       console.log('Local state updated, closing modal')
 
@@ -947,9 +1056,53 @@ export default function Leads() {
         if (f.type === 'multiselect') {
           return Array.isArray(f.value) && f.value.length > 0
         }
+        if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          return f.value.from || f.value.to
+        }
+        if (f.type === 'number') {
+          return typeof f.value === 'number' && f.value > 0
+        }
         return f.value
       }).length
     : 0
+
+  // Get active filter names for display
+  const activeFilterNames = useMemo(() => {
+    const filterNames: string[] = []
+    
+    // Add search term if active
+    if (searchTerm && searchTerm.trim()) {
+      filterNames.push('Search')
+    }
+    
+    // Add lead source filter if active
+    if (leadSourceFilter !== 'all') {
+      filterNames.push('Lead Source')
+    }
+    
+    // Add Zoho filter names
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
+        let isActive = false
+        
+        if (f.type === 'multiselect') {
+          isActive = Array.isArray(f.value) && f.value.length > 0
+        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+          isActive = Boolean(f.value.from || f.value.to)
+        } else if (f.type === 'number') {
+          isActive = typeof f.value === 'number' && f.value > 0
+        } else {
+          isActive = Boolean(f.value)
+        }
+        
+        if (isActive) {
+          filterNames.push(f.label)
+        }
+      })
+    }
+    
+    return filterNames
+  }, [searchTerm, leadSourceFilter, zohoFilters])
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -969,6 +1122,7 @@ export default function Leads() {
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
             isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowZohoFilters(false)}
           />
         </div>
       )}
@@ -1064,7 +1218,9 @@ export default function Leads() {
 
                 {/* Filter Toggle Button */}
                 <button
-                  onClick={() => {
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                     if (activeZohoFiltersCount > 0) {
                       setShowZohoFilters(true);
                     } else {
@@ -1074,7 +1230,7 @@ export default function Leads() {
                   className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
                   <i className="fas fa-filter mr-2 text-primary"></i>
-                  Show Filters
+                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
                   {activeZohoFiltersCount > 0 && (
                     <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                       {activeZohoFiltersCount}
@@ -1100,9 +1256,9 @@ export default function Leads() {
               </div>
             )}
 
-            {/* Stats Cards - Show for all roles except administrators */}
-            {profile?.role !== 'administrator' && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+            {/* Stats Cards - Show for all roles including administrators */}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+                {/* Total Leads */}
                 <div 
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1117,7 +1273,7 @@ export default function Leads() {
                     </div>
                     <div>
                       <p className="text-xs font-medium text-neutral-600">
-                        {profile?.role === 'organization' ? 'Total Leads' :
+                        {profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
                           profile?.role === 'manager' ? 'Agent Leads' :
                             'My Leads'}
                       </p>
@@ -1126,25 +1282,23 @@ export default function Leads() {
                   </div>
                 </div>
 
+                {/* Total Deals – moved directly after total leads */}
                 <div 
-                  onClick={() => setStatusFilter('Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Contacted' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
+                  onClick={() => navigate('/deals')}
+                  className="bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 border hover:border-primary"
                 >
                   <div className="flex items-center">
-                    <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-phone text-primary text-lg"></i>
+                    <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-handshake text-success text-lg"></i>
                     </div>
                     <div>
-                      <p className="text-xs font-medium text-neutral-600">Contacted</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Contacted').length}</p>
+                      <p className="text-xs font-medium text-neutral-600">Total Deals</p>
+                      <p className="text-xl font-bold text-neutral-900">{totalDeals}</p>
                     </div>
                   </div>
                 </div>
 
+                {/* Not Contacted */}
                 <div 
                   onClick={() => setStatusFilter('Not Contacted')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1164,6 +1318,27 @@ export default function Leads() {
                   </div>
                 </div>
 
+                {/* Attempted to Contact */}
+                <div 
+                  onClick={() => setStatusFilter('Attempted to Contact')}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Attempted to Contact' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
+                >
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-clock text-warning-dark text-lg"></i>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-neutral-600">Attempted to Contact</p>
+                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Attempted to Contact').length}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Other */}
                 <div 
                   onClick={() => setStatusFilter('Other')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1179,28 +1354,12 @@ export default function Leads() {
                     <div>
                       <p className="text-xs font-medium text-neutral-600">Other</p>
                       <p className="text-xl font-bold text-neutral-900">
-                        {rows.filter(r => r.status === 'Unqualified' || r.status === 'Junk Lead' || r.status === 'Attempted to Contact').length}
+                        {rows.filter(r => r.status === 'Unqualified' || r.status === 'Junk Lead').length}
                       </p>
                     </div>
                   </div>
                 </div>
-
-                <div 
-                  onClick={() => navigate('/deals')}
-                  className="bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 border hover:border-primary"
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-handshake text-success text-lg"></i>
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">Total Deals</p>
-                      <p className="text-xl font-bold text-neutral-900">{totalDeals}</p>
-                    </div>
-                  </div>
-                </div>
               </div>
-            )}
 
             {/* Bulk Action Bar */}
             {selectedLeads.size > 0 && (
@@ -1242,6 +1401,7 @@ export default function Leads() {
             <div className="mb-8">
               <LeadSourceStats
                 organizationId={profile?.organization_id || undefined}
+              agentId={viewMode === 'agent' ? selectedAgent?.id : undefined}
                 userRole={profile?.role}
                 onCardClick={handleCardClick}
                 activeFilter={leadSourceFilter === 'all' ? undefined : leadSourceFilter}
@@ -1250,22 +1410,29 @@ export default function Leads() {
 
             {/* Results Summary */}
             {(filteredRows.length !== rows.length || leadSourceFilter !== 'all' || activeZohoFiltersCount > 0) && (
-              <div className="bg-info/10 border border-info/20 rounded-lg p-4 mb-6">
+              <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex items-center">
-                    <i className="fas fa-info-circle text-info mr-2"></i>
-                    <span className="text-info font-medium">
-                      {leadSourceFilter !== 'all' ? (
-                        <>
-                          Showing {filteredRows.length} leads from <span className="font-semibold">{leadSourceFilter}</span> source
-                          {filteredRows.length !== rows.length && (
-                            <> (filtered from {rows.length} total leads)</>
-                          )}
-                        </>
-                      ) : (
-                        <>Showing {filteredRows.length} of {rows.length} leads</>
-                      )}
-                    </span>
+                    <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
+                      <i className="fas fa-filter text-white text-base"></i>
+                    </div>
+                    <div>
+                      <span className="text-primary font-bold text-base block mb-1">
+                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                      </span>
+                      <span className="text-primary font-semibold text-sm">
+                        {leadSourceFilter !== 'all' ? (
+                          <>
+                            Showing {filteredRows.length} leads from <span className="font-bold">{leadSourceFilter}</span> source
+                            {filteredRows.length !== rows.length && (
+                              <> (filtered from {rows.length} total leads)</>
+                            )}
+                          </>
+                        ) : (
+                          <>Showing {filteredRows.length} of {rows.length} leads</>
+                        )}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center space-x-2">
                     <button
@@ -1277,7 +1444,7 @@ export default function Leads() {
                     </button>
                     <button
                       onClick={handleClearAdvancedFilters}
-                      className="text-sm text-neutral-600 hover:text-neutral-800 font-medium transition-colors duration-200 cursor-pointer"
+                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                     >
                       <i className="fas fa-times mr-1"></i>
                       Clear Filters
@@ -1393,10 +1560,10 @@ export default function Leads() {
                             Phone
                           </th>
                           <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            <i className="fas fa-source mr-2"></i>
+                            <i className="fas fa-bullhorn mr-2"></i>
                             Source
                           </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[160px]">
                             <i className="fas fa-tag mr-2"></i>
                             Subsources
                           </th>
@@ -1472,13 +1639,14 @@ export default function Leads() {
                               </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap">
-                              <span
-                                className="bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block"
-                                title={row.subsource ?? '-'}
-                                style={{ maxWidth: '120px' }}
-                              >
-                                {row.subsource ?? '-'}
-                              </span>
+                            <span
+                              className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help"
+                              title={row.subsource ?? '-'}
+                              style={{ maxWidth: '180px' }}
+                            >
+                              <i className="fas fa-tag text-[10px]"></i>
+                              <span className="truncate">{row.subsource ?? '-'}</span>
+                            </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap">
                               <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(row.status)}`}>
@@ -1494,7 +1662,13 @@ export default function Leads() {
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
                               <div className="flex items-center">
                                 <i className="fas fa-clock mr-2 text-primary"></i>
-                                {new Date(row.created_at).toLocaleDateString()}
+                                {(() => {
+                                    const date = new Date(row.created_at);
+                                    const day = String(date.getDate()).padStart(2, '0');
+                                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                                    const year = date.getFullYear();
+                                    return `${day}/${month}/${year}`;
+                                })()}
                               </div>
                             </td>
                             {profile?.role === 'administrator' && (
@@ -1520,8 +1694,8 @@ export default function Leads() {
                             )}
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                               <div className="flex items-center justify-center space-x-3">
-                                {/* Only organizations, managers, and administrators can assign leads */}
-                                {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
+                                {/* Only organizations and managers can assign leads */}
+                                {(profile?.role === 'organization' || profile?.role === 'manager') && (
                                   <div className="flex flex-col items-center space-y-3">
                                     {/* Show assignment status */}
                                     {row.assigned_user ? (
@@ -1662,12 +1836,21 @@ function AssignLeadModal({
   onAssign
 }: {
   lead: LeadRow
-  assignableUsers: { id: string, name: string, email: string, role: string }[]
+  assignableUsers: { id: string, name: string, email: string, role: string, organization_id: string | null }[]
   loadingUsers: boolean
   onClose: () => void
   onAssign: (userId: string, userName: string) => void
 }) {
   const [selectedUserId, setSelectedUserId] = useState('')
+
+  // Filter assignable users to show only those from the same organization (and not the current owner)
+  const filteredAssignableUsers = useMemo(() => {
+    const byOrganization = lead.organization_id
+      ? assignableUsers.filter(user => user.organization_id === lead.organization_id)
+      : assignableUsers
+
+    return byOrganization.filter(user => user.id !== lead.assigned_to)
+  }, [assignableUsers, lead.organization_id, lead.assigned_to])
 
   // Reset form when modal opens
   useEffect(() => {
@@ -1679,7 +1862,7 @@ function AssignLeadModal({
     console.log('Form submitted with selectedUserId:', selectedUserId)
     if (!selectedUserId) return
 
-    const selectedUser = assignableUsers.find(user => user.id === selectedUserId)
+    const selectedUser = filteredAssignableUsers.find(user => user.id === selectedUserId)
     console.log('Selected user:', selectedUser)
     if (selectedUser) {
       console.log('Calling onAssign with:', selectedUserId, selectedUser.name)
@@ -1738,10 +1921,10 @@ function AssignLeadModal({
                 <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
                 <span className="text-neutral-600">Loading agents...</span>
               </div>
-            ) : assignableUsers.length === 0 ? (
+            ) : filteredAssignableUsers.length === 0 ? (
               <div className="p-4 border border-neutral-300 rounded-lg text-center">
                 <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
-                <p className="text-neutral-600">No agents available for assignment</p>
+                <p className="text-neutral-600">No agents available for assignment from this organization</p>
               </div>
             ) : (
               <select
@@ -1751,7 +1934,7 @@ function AssignLeadModal({
                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
               >
                 <option value="">Select a profile...</option>
-                {assignableUsers.map((user) => (
+                {filteredAssignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>
                     {user.name} ({user.email}) - {user.role === 'manager' ? 'Manager' : 'Agent'}
                   </option>
