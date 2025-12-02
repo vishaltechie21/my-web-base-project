@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
@@ -84,23 +84,20 @@ export default function Leads() {
   // Check if user has permission to view leads
   const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent'
 
+  // Track whether we've already applied URL-based filters to avoid re-running effects
+  const hasAppliedUrlFilters = useRef(false)
+
   // Handle URL parameters for organization filter
   useEffect(() => {
+    if (hasAppliedUrlFilters.current) {
+      return
+    }
+
     const organizationParam = searchParams.get('organization')
     if (organizationParam && profile?.role === 'administrator') {
       setOrganizationFilter(organizationParam)
     }
-  }, [searchParams, profile?.role])
-
-  // Handle URL parameters for status filter
-  useEffect(() => {
-    const statusParam = searchParams.get('status')
-    if (statusParam && statusParam !== 'all') {
-      setStatusFilter(statusParam)
-    } else if (statusParam === 'all') {
-      setStatusFilter('all') // Explicitly set to 'all' to show all leads
-    }
-  }, [searchParams])
+  }, [searchParams, profile?.role, hasAppliedUrlFilters])
 
   useEffect(() => {
     let isMounted = true
@@ -450,6 +447,48 @@ export default function Leads() {
     setZohoFilters(null)
     setCurrentPage(1)
   }
+
+  // Handle URL parameters for status filter and ensure "all" shows every lead without saved filters
+  useEffect(() => {
+    if (hasAppliedUrlFilters.current) {
+      return
+    }
+
+    const statusParam = searchParams.get('status')
+
+    if (!statusParam) {
+      return
+    }
+
+    if (statusParam === 'all') {
+      // When coming from links like /leads?status=all, clear all saved filters
+      const emptyFilterGroup: FilterGroup = {
+        id: 'empty',
+        name: 'Empty',
+        conditions: [],
+        logic: 'AND'
+      }
+
+      setAdvancedFilters(emptyFilterGroup)
+      setLeadSourceFilter('all')
+      setSearchTerm('')
+      setStatusFilter('all')
+      setZohoFilters(null)
+
+      try {
+        localStorage.removeItem('filters-leads')
+      } catch (error) {
+        console.error('Failed to clear saved filters from localStorage:', error)
+      }
+
+      FilterUtils.clearSavedFilters()
+      setCurrentPage(1)
+    } else {
+      setStatusFilter(statusParam)
+    }
+
+    hasAppliedUrlFilters.current = true
+  }, [searchParams])
 
   // Enhanced filtering logic that combines basic and advanced filters with performance tracking
   const filteredRows = useMemo(() => {
@@ -1219,6 +1258,7 @@ export default function Leads() {
 
             {/* Stats Cards - Show for all roles including administrators */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+                {/* Total Leads */}
                 <div 
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1242,25 +1282,23 @@ export default function Leads() {
                   </div>
                 </div>
 
+                {/* Total Deals – moved directly after total leads */}
                 <div 
-                  onClick={() => setStatusFilter('Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Contacted' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
+                  onClick={() => navigate('/deals')}
+                  className="bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 border hover:border-primary"
                 >
                   <div className="flex items-center">
-                    <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-phone text-primary text-lg"></i>
+                    <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-handshake text-success text-lg"></i>
                     </div>
                     <div>
-                      <p className="text-xs font-medium text-neutral-600">Contacted</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Contacted').length}</p>
+                      <p className="text-xs font-medium text-neutral-600">Total Deals</p>
+                      <p className="text-xl font-bold text-neutral-900">{totalDeals}</p>
                     </div>
                   </div>
                 </div>
 
+                {/* Not Contacted */}
                 <div 
                   onClick={() => setStatusFilter('Not Contacted')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1280,6 +1318,27 @@ export default function Leads() {
                   </div>
                 </div>
 
+                {/* Attempted to Contact */}
+                <div 
+                  onClick={() => setStatusFilter('Attempted to Contact')}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'Attempted to Contact' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
+                >
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-clock text-warning-dark text-lg"></i>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-neutral-600">Attempted to Contact</p>
+                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Attempted to Contact').length}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Other */}
                 <div 
                   onClick={() => setStatusFilter('Other')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
@@ -1295,23 +1354,8 @@ export default function Leads() {
                     <div>
                       <p className="text-xs font-medium text-neutral-600">Other</p>
                       <p className="text-xl font-bold text-neutral-900">
-                        {rows.filter(r => r.status === 'Unqualified' || r.status === 'Junk Lead' || r.status === 'Attempted to Contact').length}
+                        {rows.filter(r => r.status === 'Unqualified' || r.status === 'Junk Lead').length}
                       </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div 
-                  onClick={() => navigate('/deals')}
-                  className="bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 border hover:border-primary"
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-handshake text-success text-lg"></i>
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">Total Deals</p>
-                      <p className="text-xl font-bold text-neutral-900">{totalDeals}</p>
                     </div>
                   </div>
                 </div>
