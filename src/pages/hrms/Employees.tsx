@@ -311,9 +311,16 @@ export default function Employees() {
                         </td>
                         <td className="py-3 px-4 text-neutral-700">{employee.email}</td>
                         <td className="py-3 px-4">
-                          <span className="px-2 py-1 bg-primary/10 text-primary rounded text-sm capitalize">
-                            {employee.role}
-                          </span>
+                          <div className="flex flex-col gap-1">
+                            <span className="px-2 py-1 bg-primary/10 text-primary rounded text-sm capitalize">
+                              {employee.role}
+                            </span>
+                            {employee.role === 'other' && employee.profile_type && (
+                              <span className="px-2 py-1 bg-neutral-100 text-neutral-700 rounded text-xs">
+                                {employee.profile_type}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-4">
                           <span

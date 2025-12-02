@@ -38,8 +38,9 @@ export class HrmsDashboardController {
     try {
       const { userRole, userId } = getRequestContext(req);
 
-      if (userRole !== 'hr' || !userId) {
-        res.status(403).json({ success: false, error: 'Only HR accounts can access this dashboard' });
+      // Allow both 'hr' and 'other' roles to access HR dashboard
+      if ((userRole !== 'hr' && userRole !== 'other') || !userId) {
+        res.status(403).json({ success: false, error: 'Only HR and Other role accounts can access this dashboard' });
         return;
       }
 

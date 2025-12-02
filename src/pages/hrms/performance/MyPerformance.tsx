@@ -64,17 +64,23 @@ export default function MyPerformance() {
     return employeeData
       .sort((a, b) => b.performance_score - a.performance_score)
       .map((emp) => {
-        const completionRate = emp.total_tasks > 0 
-          ? Number(((emp.completed_tasks / emp.total_tasks) * 100).toFixed(1))
-          : 0
+        const userName = emp.user_name && emp.user_name.trim().length > 0 ? emp.user_name : 'Unknown'
+        const completed = emp.completed_tasks ?? 0
+        const total = emp.total_tasks ?? 0
+        const overdue = emp.overdue_tasks ?? 0
+        const rawScore = typeof emp.performance_score === 'number' ? emp.performance_score : 0
+
+        const completionRate =
+          total > 0 ? Number(((completed / total) * 100).toFixed(1)) : 0
+
         return {
-          name: emp.user_name.length > 15 ? `${emp.user_name.substring(0, 15)}...` : emp.user_name,
-          fullName: emp.user_name,
-          score: Number(emp.performance_score.toFixed(1)),
+          name: userName.length > 15 ? `${userName.substring(0, 15)}...` : userName,
+          fullName: userName,
+          score: Number(rawScore.toFixed(1)),
           completionRate,
-          completed: emp.completed_tasks,
-          total: emp.total_tasks,
-          overdue: emp.overdue_tasks,
+          completed,
+          total,
+          overdue,
         }
       })
   }, [employeeData, isOrganizationOrHr])
@@ -83,10 +89,16 @@ export default function MyPerformance() {
   const pipelineColumns = useMemo(() => {
     if (!isOrganizationOrHr || employeeData.length === 0) return []
 
-    const excellent = employeeData.filter(emp => emp.performance_score >= 80)
-    const good = employeeData.filter(emp => emp.performance_score >= 60 && emp.performance_score < 80)
-    const needsImprovement = employeeData.filter(emp => emp.performance_score >= 40 && emp.performance_score < 60)
-    const poor = employeeData.filter(emp => emp.performance_score < 40)
+    const excellent = employeeData.filter(emp => (typeof emp.performance_score === 'number' ? emp.performance_score : 0) >= 80)
+    const good = employeeData.filter(emp => {
+      const score = typeof emp.performance_score === 'number' ? emp.performance_score : 0
+      return score >= 60 && score < 80
+    })
+    const needsImprovement = employeeData.filter(emp => {
+      const score = typeof emp.performance_score === 'number' ? emp.performance_score : 0
+      return score >= 40 && score < 60
+    })
+    const poor = employeeData.filter(emp => (typeof emp.performance_score === 'number' ? emp.performance_score : 0) < 40)
 
     return [
       { title: 'Excellent (80-100)', employees: excellent, color: 'bg-success', textColor: 'text-success', borderColor: 'border-success' },
@@ -130,6 +142,36 @@ export default function MyPerformance() {
     if (score >= 40) return 'rgb(227, 123, 0)' // warning
     return 'rgb(211, 50, 47)' // error
   }
+
+  // Calculate overall performance metrics for HR/Organization
+  const overallMetrics = useMemo(() => {
+    if (!isOrganizationOrHr || employeeData.length === 0) {
+      return {
+        averageKpiScore: 0,
+        totalEmployees: 0,
+        totalTasks: 0,
+        totalCompletedTasks: 0,
+        totalOverdueTasks: 0,
+        overallCompletionRate: 0,
+      }
+    }
+
+    const totalTasks = employeeData.reduce((sum, emp) => sum + (emp.total_tasks ?? 0), 0)
+    const totalCompleted = employeeData.reduce((sum, emp) => sum + (emp.completed_tasks ?? 0), 0)
+    const totalOverdue = employeeData.reduce((sum, emp) => sum + (emp.overdue_tasks ?? 0), 0)
+    const sumScores = employeeData.reduce((sum, emp) => sum + (typeof emp.performance_score === 'number' ? emp.performance_score : 0), 0)
+    const averageScore = employeeData.length > 0 ? sumScores / employeeData.length : 0
+    const completionRate = totalTasks > 0 ? (totalCompleted / totalTasks) * 100 : 0
+
+    return {
+      averageKpiScore: Number(averageScore.toFixed(1)),
+      totalEmployees: employeeData.length,
+      totalTasks,
+      totalCompletedTasks: totalCompleted,
+      totalOverdueTasks: totalOverdue,
+      overallCompletionRate: Number(completionRate.toFixed(1)),
+    }
+  }, [employeeData, isOrganizationOrHr])
 
   const score = data?.performance_score ?? 0
   const progressWidth = `${Math.min(100, Math.max(0, score))}%`
@@ -177,6 +219,60 @@ export default function MyPerformance() {
           </div>
         ) : (
           <>
+            {/* Overall Performance Summary Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
+                    <i className="fas fa-chart-line text-primary text-xl"></i>
+                  </div>
+                </div>
+                <h3 className="text-sm font-medium text-neutral-600 mb-1">Overall KPI Score</h3>
+                <p className="text-3xl font-bold text-primary">{overallMetrics.averageKpiScore} / 100</p>
+                <div className="mt-3 w-full bg-neutral-200 rounded-full h-2">
+                  <div
+                    className="bg-primary h-2 rounded-full transition-all"
+                    style={{ width: `${Math.min(100, Math.max(0, overallMetrics.averageKpiScore))}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
+                    <i className="fas fa-users text-success text-xl"></i>
+                  </div>
+                </div>
+                <h3 className="text-sm font-medium text-neutral-600 mb-1">Total Employees</h3>
+                <p className="text-3xl font-bold text-success">{overallMetrics.totalEmployees}</p>
+                <p className="text-xs text-neutral-500 mt-2">Active employees tracked</p>
+              </div>
+
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
+                    <i className="fas fa-tasks text-warning text-xl"></i>
+                  </div>
+                </div>
+                <h3 className="text-sm font-medium text-neutral-600 mb-1">Completion Rate</h3>
+                <p className="text-3xl font-bold text-warning">{overallMetrics.overallCompletionRate}%</p>
+                <p className="text-xs text-neutral-500 mt-2">
+                  {overallMetrics.totalCompletedTasks} / {overallMetrics.totalTasks} tasks
+                </p>
+              </div>
+
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center">
+                    <i className="fas fa-exclamation-triangle text-error text-xl"></i>
+                  </div>
+                </div>
+                <h3 className="text-sm font-medium text-neutral-600 mb-1">Overdue Tasks</h3>
+                <p className="text-3xl font-bold text-error">{overallMetrics.totalOverdueTasks}</p>
+                <p className="text-xs text-neutral-500 mt-2">Requires attention</p>
+              </div>
+            </div>
+
             {/* Bar Chart Section */}
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
@@ -270,14 +366,16 @@ export default function MyPerformance() {
                     {column.employees.length === 0 ? (
                       <p className="text-neutral-500 text-sm text-center py-4">No employees in this category</p>
                     ) : (
-                      column.employees.map((employee) => (
+                      column.employees.map((employee) => {
+                        const userName = employee.user_name && employee.user_name.trim().length > 0 ? employee.user_name : 'Unknown'
+                        return (
                         <div
                           key={employee.user_id}
                           className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow"
                         >
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex-1">
-                              <h3 className="font-semibold text-neutral-900 text-sm">{employee.user_name}</h3>
+                              <h3 className="font-semibold text-neutral-900 text-sm">{userName}</h3>
                               {employee.user_email && (
                                 <p className="text-xs text-neutral-500 mt-1">{employee.user_email}</p>
                               )}
@@ -292,32 +390,33 @@ export default function MyPerformance() {
                             <div className="flex items-center justify-between">
                               <span className="text-xs text-neutral-600">KPI Score</span>
                               <span className={`text-sm font-bold ${column.textColor}`}>
-                                {employee.performance_score.toFixed(1)} / 100
+                                {(typeof employee.performance_score === 'number' ? employee.performance_score : 0).toFixed(1)} / 100
                               </span>
                             </div>
                             <div className="w-full bg-neutral-200 rounded-full h-2">
                               <div
                                 className={`${column.color} h-2 rounded-full transition-all`}
-                                style={{ width: `${Math.min(100, Math.max(0, employee.performance_score))}%` }}
+                                style={{ width: `${Math.min(100, Math.max(0, typeof employee.performance_score === 'number' ? employee.performance_score : 0))}%` }}
                               />
                             </div>
                             <div className="flex items-center justify-between text-xs text-neutral-600 mt-2">
-                              <span>Tasks: {employee.completed_tasks}/{employee.total_tasks}</span>
-                              {employee.overdue_tasks > 0 && (
+                              <span>Tasks: {employee.completed_tasks ?? 0}/{employee.total_tasks ?? 0}</span>
+                              {(employee.overdue_tasks ?? 0) > 0 && (
                                 <span className="text-error font-semibold">
-                                  Overdue: {employee.overdue_tasks}
+                                  Overdue: {employee.overdue_tasks ?? 0}
                                 </span>
                               )}
                             </div>
                           </div>
                         </div>
-                      ))
+                        )
+                      })
                     )}
                   </div>
                 </div>
               ))}
+              </div>
             </div>
-          </div>
           </>
         )}
       </div>

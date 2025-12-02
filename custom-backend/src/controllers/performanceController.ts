@@ -33,7 +33,7 @@ export class PerformanceController {
         return;
       }
 
-      if (!['agent', 'manager', 'hr', 'organization'].includes(userRole)) {
+      if (!['agent', 'manager', 'hr', 'organization', 'other'].includes(userRole)) {
         res.status(403).json({ success: false, error: 'Role not allowed for performance view' });
         return;
       }

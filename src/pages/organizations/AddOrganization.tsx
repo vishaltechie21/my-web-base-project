@@ -10,6 +10,7 @@ import { OrganizationLeadStatusService } from '../../services/organizationLeadSt
 import { NumberInput } from '../../components/NumberInput'
 import { FaUserShield } from 'react-icons/fa'
 import PasswordInput from '../../components/PasswordInput'
+import { sanitizeAlphabeticInput, validateNameInput, MAX_NAME_LENGTH } from '../../utils/inputSanitizers'
 
 const AVAILABLE_FEATURES = getAvailableFeatures()
 const AVAILABLE_PERMISSIONS = getAvailablePermissions()
@@ -84,18 +85,22 @@ export default function AddOrganization() {
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
+  const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>({})
 
   const trimmedOrganizationName = organization.name.trim()
   const trimmedOrganizationEmail = organization.email.trim()
   const isOrganizationNameEmail = trimmedOrganizationName.length > 0 && emailRegex.test(trimmedOrganizationName)
+  const [organizationNameValidationError, setOrganizationNameValidationError] = useState<string | null>(null)
   const organizationNameError =
     trimmedOrganizationName.length === 0
       ? null
-      : isOrganizationNameEmail
-        ? 'Organization name cannot be an email address.'
-        : trimmedOrganizationName.length < 2
-          ? 'Organization name must contain at least 2 characters.'
-          : null
+      : organizationNameValidationError
+        ? organizationNameValidationError
+        : isOrganizationNameEmail
+          ? 'Organization name cannot be an email address.'
+          : trimmedOrganizationName.length < 2
+            ? 'Organization name must contain at least 2 characters.'
+            : null
   const organizationEmailError =
     trimmedOrganizationEmail.length === 0
       ? null
@@ -589,7 +594,14 @@ export default function AddOrganization() {
                   placeholder="Enter organization name"
                   value={organization.name}
                   autoComplete='off'
-                  onChange={(e) => setOrganization((p) => ({ ...p, name: e.target.value }))}
+                  onChange={(e) => {
+                    const originalValue = e.target.value
+                    const sanitized = sanitizeAlphabeticInput(originalValue)
+                    setOrganization((p) => ({ ...p, name: sanitized }))
+                    const nameValidationError = validateNameInput(sanitized, originalValue)
+                    setOrganizationNameValidationError(nameValidationError)
+                  }}
+                  maxLength={MAX_NAME_LENGTH}
                   aria-invalid={organizationNameError ? 'true' : 'false'}
                   className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
                     organizationNameError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
@@ -1045,10 +1057,27 @@ export default function AddOrganization() {
                         type="text"
                         placeholder="Manager name"
                         value={s.name}
-                        onChange={(e) => updateManager(s.id, { name: e.target.value })}
+                        onChange={(e) => {
+                          const originalValue = e.target.value
+                          const sanitized = sanitizeAlphabeticInput(originalValue)
+                          updateManager(s.id, { name: sanitized })
+                          // Validate using sanitized value and original to detect when limit is reached
+                          const error = validateNameInput(sanitized, originalValue)
+                          setManagerNameErrors(prev => ({ ...prev, [s.id]: error }))
+                        }}
+                        maxLength={MAX_NAME_LENGTH}
                         autoComplete='off'
-                        className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
+                          managerNameErrors[s.id]
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                        }`}
                       />
+                      {managerNameErrors[s.id] && (
+                        <p className="mt-1 text-xs text-error" role="alert">
+                          {managerNameErrors[s.id]}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Email</label>

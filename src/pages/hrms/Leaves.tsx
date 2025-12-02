@@ -100,7 +100,7 @@ export default function Leaves() {
           // If filtering by specific team member, use userId filter
           if (filteredTeamMemberId && profile.role === 'manager') {
             requestFilters.userId = filteredTeamMemberId
-          } else if (profile.role === 'agent') {
+          } else if (profile.role === 'agent' || profile.role === 'other') {
             requestFilters.userId = profile.id
           } else if (profile.role === 'manager') {
             requestFilters.managerId = profile.id
@@ -111,9 +111,9 @@ export default function Leaves() {
           const requests = await leaveService.getLeaveRequests(requestFilters)
           setLeaveRequests(requests)
 
-          // Load leave balances only for employees (agents and managers), not for organizations
+          // Load leave balances only for employees (agents, managers, and other role users), not for organizations
           // Organizations manage leaves but don't have their own leave balances
-          if (profile.role === 'agent' || profile.role === 'manager') {
+          if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other') {
             const balanceService = new LeaveBalanceService(profile)
             let balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
             

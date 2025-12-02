@@ -5,7 +5,7 @@ import { OnboardingManagementService } from '../../../services/onboardingManagem
 import { HrManagementService } from '../../../services/hrManagementService'
 import { supabase } from '../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
-import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
+import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12
@@ -32,7 +32,6 @@ export default function CreateOnboarding() {
     email: '',
     phone: '',
     department: '',
-    designation: '',
     employment_type: 'full_time',
     salary: undefined,
     hr_manager_id: '',
@@ -47,7 +46,8 @@ export default function CreateOnboarding() {
     emergency_contact_phone: '',
     emergency_contact_relation: '',
     source: 'portal',
-    role: 'agent'
+    role: 'agent',
+    profile_type: undefined
   })
 
   useEffect(() => {
@@ -131,7 +131,7 @@ export default function CreateOnboarding() {
       }
 
       // Validate required fields
-      if (!formData.name || !formData.email || !formData.department || !formData.designation || !formData.hr_manager_id || !formData.date_of_joining) {
+      if (!formData.name || !formData.email || !formData.department || !formData.hr_manager_id || !formData.date_of_joining) {
         throw new Error('Please fill all required fields')
       }
 
@@ -145,6 +145,10 @@ export default function CreateOnboarding() {
 
       if (formData.pan && formData.pan.length > PAN_MAX_LENGTH) {
         throw new Error('PAN must be at most 15 characters')
+      }
+
+      if (formData.role === 'other' && !formData.profile_type?.trim()) {
+        throw new Error('Profile Type is required when role is "Other"')
       }
 
       const service = new OnboardingManagementService(profile)
@@ -162,7 +166,7 @@ export default function CreateOnboarding() {
     }
   }
 
-  if (profile && !['organization', 'hr'].includes(profile.role)) {
+  if (profile && !['organization', 'hr', 'administrator'].includes(profile.role)) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="text-center py-12">
@@ -170,7 +174,7 @@ export default function CreateOnboarding() {
             <i className="fas fa-ban text-error text-2xl"></i>
           </div>
           <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
-          <p className="text-neutral-600">Only Organization and HR can create onboarding.</p>
+          <p className="text-neutral-600">Only Organization, HR, and Administrators can create onboarding.</p>
         </div>
       </div>
     )
@@ -313,19 +317,6 @@ export default function CreateOnboarding() {
 
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Designation <span className="text-error">*</span>
-            </label>
-            <input
-              type="text"
-              value={formData.designation}
-              onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
               Employment Type <span className="text-error">*</span>
             </label>
             <select
@@ -347,14 +338,37 @@ export default function CreateOnboarding() {
             </label>
             <select
               value={formData.role}
-              onChange={(e) => setFormData({ ...formData, role: e.target.value as 'agent' | 'manager' })}
+              onChange={(e) => setFormData({ ...formData, role: e.target.value as 'agent' | 'manager' | 'other', profile_type: e.target.value === 'other' ? formData.profile_type : undefined })}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             >
               <option value="agent">Agent</option>
               <option value="manager">Manager</option>
+              <option value="other">Other</option>
             </select>
           </div>
+
+          {formData.role === 'other' && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Profile Type <span className="text-error">*</span>
+              </label>
+              <select
+                value={formData.profile_type || ''}
+                onChange={(e) => setFormData({ ...formData, profile_type: e.target.value ? (e.target.value as ProfileType) : undefined })}
+                className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                required
+              >
+                <option value="">Select Profile Type</option>
+                <option value="site_manager">Site Manager</option>
+                <option value="engineer">Engineer</option>
+                <option value="accountant">Accountant (acc)</option>
+                <option value="receptionist">Receptionist</option>
+                <option value="it">IT</option>
+              </select>
+              <p className="text-xs text-neutral-500 mt-1">Select the specialized profile type for this user</p>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">Salary</label>

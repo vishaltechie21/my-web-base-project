@@ -13,7 +13,7 @@ import { OrganizationLeadStatusService } from '../../services/organizationLeadSt
 import { hasPermission } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, MAX_NAME_LENGTH } from '../../utils/inputSanitizers'
 
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
@@ -1451,6 +1451,8 @@ function CreateManagerModal({
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
+  const [managerNameError, setManagerNameError] = useState<string | null>(null)
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1495,8 +1497,12 @@ function CreateManagerModal({
     }
   }
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string, originalValue?: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setManagerNameError(error)
+    }
   }
 
   const handleProfileImageChange = async (file?: File) => {
@@ -1521,7 +1527,7 @@ function CreateManagerModal({
     }
   }
 
-  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string) => {
+  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string, originalValue?: string) => {
     setAgents(prevAgents =>
       prevAgents.map((agent, agentIndex) => {
         if (agentIndex !== index) {
@@ -1530,6 +1536,10 @@ function CreateManagerModal({
         return { ...agent, [field]: value }
       })
     )
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setAgentNameErrors(prev => ({ ...prev, [index]: error }))
+    }
   }
 
   const handleAgentProfileImageChange = async (index: number, file?: File) => {
@@ -1640,11 +1650,25 @@ function CreateManagerModal({
                   type="text"
                   id="name"
                   value={formData.name}
-                  onChange={(e) => handleInputChange('name', sanitizeAlphabeticInput(e.target.value))}
-                  className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
+                  onChange={(e) => {
+                    const originalValue = e.target.value
+                    const sanitized = sanitizeAlphabeticInput(originalValue)
+                    handleInputChange('name', sanitized, originalValue)
+                  }}
+                  maxLength={MAX_NAME_LENGTH}
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                    managerNameError
+                      ? 'border-error focus:ring-error focus:border-error'
+                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                  }`}
                   placeholder="Enter manager name"
                   required
                 />
+                {managerNameError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerNameError}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1778,11 +1802,25 @@ function CreateManagerModal({
                           <input
                             type="text"
                             value={agent.name}
-                            onChange={(event) => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
-                            className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                            onChange={(event) => {
+                              const originalValue = event.target.value
+                              const sanitized = sanitizeAlphabeticInput(originalValue)
+                              handleAgentChange(index, 'name', sanitized, originalValue)
+                            }}
+                            maxLength={MAX_NAME_LENGTH}
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                              agentNameErrors[index]
+                                ? 'border-error focus:ring-error focus:border-error'
+                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            }`}
                             placeholder="Enter agent name"
                             required
                           />
+                          {agentNameErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentNameErrors[index]}
+                            </p>
+                          )}
                         </div>
 
                         <div className="sm:col-span-1">
@@ -1933,6 +1971,7 @@ function CreateAgentModal({
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
+  const [agentNameError, setAgentNameError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1954,8 +1993,12 @@ function CreateAgentModal({
     }
   }
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string, originalValue?: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setAgentNameError(error)
+    }
   }
 
   const handleProfileImageChange = async (file?: File) => {
@@ -2045,11 +2088,25 @@ function CreateAgentModal({
                 type="text"
                 id="agent-name"
                 value={formData.name}
-                onChange={(e) => handleInputChange('name', sanitizeAlphabeticInput(e.target.value))}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                onChange={(e) => {
+                  const originalValue = e.target.value
+                  const sanitized = sanitizeAlphabeticInput(originalValue)
+                  handleInputChange('name', sanitized, originalValue)
+                }}
+                maxLength={MAX_NAME_LENGTH}
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
+                  agentNameError
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                }`}
                 placeholder="Enter agent name"
                 required
               />
+              {agentNameError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {agentNameError}
+                </p>
+              )}
             </div>
 
             <div>

@@ -8,6 +8,7 @@ import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
+import { sanitizeAlphabeticInput, validateNameInput, MAX_NAME_LENGTH } from '../../utils/inputSanitizers';
 
 type LeadFormState = {
   id: string;
@@ -429,9 +430,9 @@ const LeadForm: React.FC = () => {
   };
 
   /**
-   * Sanitize name inputs to allow only alphabetic characters and spaces
+   * Sanitize name inputs to allow only alphabetic characters and spaces, limited to MAX_NAME_LENGTH
    */
-  const sanitizeNameInput = (value: string): string => value.replace(/[^A-Za-z\s]/g, '')
+  const sanitizeNameInput = (value: string): string => sanitizeAlphabeticInput(value)
 
   /**
    * Sanitize alpha-only inputs (city/state/country)
@@ -478,12 +479,26 @@ const LeadForm: React.FC = () => {
       setEmailDuplicate(null);
     }
     
-    // Clear validation error for the field being updated
-    setErrors((prev) => {
-      const newErrors = { ...prev };
-      delete newErrors[key];
-      return newErrors;
-    });
+    // Validate name fields
+    if (key === 'firstName' || key === 'lastName') {
+      const nameError = validateNameInput(value);
+      setErrors((prev) => {
+        const newErrors = { ...prev };
+        if (nameError) {
+          newErrors[key] = nameError;
+        } else {
+          delete newErrors[key];
+        }
+        return newErrors;
+      });
+    } else {
+      // Clear validation error for the field being updated
+      setErrors((prev) => {
+        const newErrors = { ...prev };
+        delete newErrors[key];
+        return newErrors;
+      });
+    }
   };
 
   /**
@@ -1142,8 +1157,11 @@ const LeadForm: React.FC = () => {
                     type="text"
                     value={form.firstName}
                     onChange={(e) => updateField('firstName', sanitizeNameInput(e.target.value))}
+                    maxLength={MAX_NAME_LENGTH}
                     placeholder="Enter first name"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.firstName ? 'border-error focus:ring-error/20' : ''}`}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
+                      errors.firstName ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                    }`}
                     aria-invalid={!!errors.firstName}
                     aria-describedby={errors.firstName ? 'firstname-error' : undefined}
                     required
@@ -1162,9 +1180,17 @@ const LeadForm: React.FC = () => {
                   type="text"
                   value={form.lastName}
                   onChange={(e) => updateField('lastName', sanitizeNameInput(e.target.value))}
+                  maxLength={MAX_NAME_LENGTH}
                   placeholder="Enter last name"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
+                    errors.lastName ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                  }`}
                 />
+                {errors.lastName && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {errors.lastName}
+                  </p>
+                )}
               </div>
 
               <div>

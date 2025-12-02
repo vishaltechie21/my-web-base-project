@@ -2407,6 +2407,7 @@ export type Database = {
           pincode: string | null
           preferences: Json | null
           profile_image: string | null
+          profile_type: string | null
           reporting_manager_id: string | null
           resume_path: string | null
           role: Database["public"]["Enums"]["crm_role"]
@@ -2466,6 +2467,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -2525,6 +2527,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -2656,7 +2659,13 @@ export type Database = {
         | "integration_sync"
         | "task_reminder"
         | "message"
-      crm_role: "administrator" | "organization" | "manager" | "agent" | "hr"
+      crm_role:
+        | "administrator"
+        | "organization"
+        | "manager"
+        | "agent"
+        | "hr"
+        | "other"
       crm_user_status: "active" | "inactive" | "suspended"
       employment_status: "active" | "on_leave" | "terminated" | "resigned"
       employment_type: "full_time" | "part_time" | "contract" | "intern"
@@ -2841,7 +2850,14 @@ export const Constants = {
         "task_reminder",
         "message",
       ],
-      crm_role: ["administrator", "organization", "manager", "agent", "hr"],
+      crm_role: [
+        "administrator",
+        "organization",
+        "manager",
+        "agent",
+        "hr",
+        "other",
+      ],
       crm_user_status: ["active", "inactive", "suspended"],
       employment_status: ["active", "on_leave", "terminated", "resigned"],
       employment_type: ["full_time", "part_time", "contract", "intern"],
