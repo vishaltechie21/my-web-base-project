@@ -9,7 +9,9 @@ import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileTyp
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12
-const PAN_MAX_LENGTH = 15
+const PAN_LENGTH = 10
+const BANK_ACCOUNT_MAX_LENGTH = 30
+const CONTACT_NAME_MAX_LENGTH = 30
 
 type ManagerOption = {
   id: string
@@ -143,8 +145,29 @@ export default function CreateOnboarding() {
         throw new Error('Aadhaar number must be exactly 12 digits')
       }
 
-      if (formData.pan && formData.pan.length > PAN_MAX_LENGTH) {
-        throw new Error('PAN must be at most 15 characters')
+      if (formData.pan && formData.pan.length !== PAN_LENGTH) {
+        throw new Error('PAN must be exactly 10 characters (letters and digits only)')
+      }
+      if (formData.pan && !/^[A-Z0-9]{10}$/.test(formData.pan)) {
+        throw new Error('PAN must contain only uppercase letters and digits')
+      }
+      
+      if (formData.bank_account && !/^\d+$/.test(formData.bank_account)) {
+        throw new Error('Bank account number must contain only digits')
+      }
+      if (formData.bank_account && formData.bank_account.length > BANK_ACCOUNT_MAX_LENGTH) {
+        throw new Error(`Bank account number must be at most ${BANK_ACCOUNT_MAX_LENGTH} digits`)
+      }
+      
+      if (formData.emergency_contact_name && !/^[A-Za-z\s]+$/.test(formData.emergency_contact_name)) {
+        throw new Error('Contact name must contain only letters')
+      }
+      if (formData.emergency_contact_name && formData.emergency_contact_name.length > CONTACT_NAME_MAX_LENGTH) {
+        throw new Error(`Contact name must be at most ${CONTACT_NAME_MAX_LENGTH} characters`)
+      }
+      
+      if (formData.emergency_contact_relation && !/^[A-Za-z\s]+$/.test(formData.emergency_contact_relation)) {
+        throw new Error('Relation must contain only letters')
       }
 
       if (formData.role === 'other' && !formData.profile_type?.trim()) {
@@ -471,14 +494,15 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">PAN Number</label>
             <input
               type="text"
-              maxLength={PAN_MAX_LENGTH}
+              maxLength={PAN_LENGTH}
               value={formData.pan}
               onChange={(e) => {
-                const value = e.target.value.replace(/\s/g, '').slice(0, PAN_MAX_LENGTH)
+                // Allow only alphanumeric, convert to uppercase, remove spaces
+                const value = e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, PAN_LENGTH)
                 setFormData({ ...formData, pan: value })
               }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary tracking-widest"
-              placeholder="PAN / Tax ID (max 15 chars)"
+              placeholder="ABCDE1234F (10 chars, uppercase)"
             />
           </div>
 
@@ -494,9 +518,15 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">Bank Account Number</label>
             <input
               type="text"
+              maxLength={BANK_ACCOUNT_MAX_LENGTH}
               value={formData.bank_account}
-              onChange={(e) => setFormData({ ...formData, bank_account: e.target.value })}
+              onChange={(e) => {
+                // Allow only digits
+                const value = e.target.value.replace(/\D/g, '').slice(0, BANK_ACCOUNT_MAX_LENGTH)
+                setFormData((prev) => ({ ...prev, bank_account: value }))
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Numbers only (max 30 digits)"
             />
           </div>
 
@@ -522,20 +552,37 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">Contact Name</label>
             <input
               type="text"
+              maxLength={CONTACT_NAME_MAX_LENGTH}
               value={formData.emergency_contact_name}
-              onChange={(e) => setFormData({ ...formData, emergency_contact_name: e.target.value })}
+              onChange={(e) => {
+                // Allow only letters and spaces
+                const value = e.target.value.replace(/[^A-Za-z\s]/g, '').slice(0, CONTACT_NAME_MAX_LENGTH)
+                setFormData({ ...formData, emergency_contact_name: value })
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="Letters only (max 30)"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">Contact Phone</label>
-            <input
-              type="tel"
-              value={formData.emergency_contact_phone}
-              onChange={(e) => setFormData({ ...formData, emergency_contact_phone: e.target.value })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-            />
+            <div className="flex">
+              <span className="inline-flex items-center px-3 text-sm text-neutral-600 border border-r-0 border-neutral-300 rounded-l-lg bg-neutral-50">
+                +91
+              </span>
+              <input
+                type="tel"
+                maxLength={PHONE_LENGTH}
+                value={formData.emergency_contact_phone}
+                onChange={(e) => {
+                  // Allow only digits
+                  const value = e.target.value.replace(/\D/g, '').slice(0, PHONE_LENGTH)
+                  setFormData({ ...formData, emergency_contact_phone: value })
+                }}
+                className="flex-1 px-4 py-2 border border-neutral-300 rounded-r-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="10-digit number"
+              />
+            </div>
           </div>
 
           <div>
@@ -543,7 +590,11 @@ export default function CreateOnboarding() {
             <input
               type="text"
               value={formData.emergency_contact_relation}
-              onChange={(e) => setFormData({ ...formData, emergency_contact_relation: e.target.value })}
+              onChange={(e) => {
+                // Allow only letters and spaces
+                const value = e.target.value.replace(/[^A-Za-z\s]/g, '')
+                setFormData({ ...formData, emergency_contact_relation: value })
+              }}
               placeholder="e.g., Spouse, Parent, Sibling"
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
             />
