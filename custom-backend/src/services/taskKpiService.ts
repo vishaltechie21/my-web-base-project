@@ -12,6 +12,9 @@ interface HrmsTaskRecord {
   priority: HrmsTaskPriority;
   due_date: string;
   completed_at: string | null;
+  last_updated_at: string | null;
+  created_at: string;
+  update_reminder_hours: number;
 }
 
 interface EmployeeKpiResult {
@@ -68,7 +71,9 @@ export class TaskKpiService {
 
     const { data, error } = await supabase
       .from(this.TASKS_TABLE)
-      .select('id, assigned_to, status, priority, due_date, completed_at')
+      .select(
+        'id, assigned_to, status, priority, due_date, completed_at, last_updated_at, created_at, update_reminder_hours'
+      )
       .gte('due_date', start.toISOString())
       .lte('due_date', end.toISOString());
 
@@ -312,7 +317,9 @@ export class TaskKpiService {
   private static async loadTasksForUser(userId: string, start: Date, end: Date): Promise<HrmsTaskRecord[]> {
     const { data, error } = await supabase
       .from(this.TASKS_TABLE)
-      .select('id, assigned_to, status, priority, due_date, completed_at')
+      .select(
+        'id, assigned_to, status, priority, due_date, completed_at, last_updated_at, created_at, update_reminder_hours'
+      )
       .eq('assigned_to', userId)
       .gte('due_date', start.toISOString())
       .lte('due_date', end.toISOString());
@@ -342,11 +349,14 @@ export class TaskKpiService {
     let totalWeightedScore = 0;
     let maxWeightedScore = 0;
     let completedTasks = 0;
+    // This represents tasks that are either overdue or performance impacted
     let overdueTasks = 0;
 
     for (const task of tasks) {
       const { baseScore, isCompleted, isOverdue } = this.getTaskBaseScore(task, periodEnd);
       const priorityWeight = this.getPriorityWeight(task.priority);
+
+      const isImpacted = this.isTaskNotUpdated(task, periodEnd);
 
       const taskWeightedScore = baseScore * priorityWeight;
       const taskMaxScore = 100 * priorityWeight;
@@ -358,7 +368,7 @@ export class TaskKpiService {
         completedTasks += 1;
       }
 
-      if (isOverdue) {
+      if (isOverdue || isImpacted) {
         overdueTasks += 1;
       }
     }
@@ -401,6 +411,41 @@ export class TaskKpiService {
     }
 
     return { baseScore: 0, isCompleted: false, isOverdue: false };
+  }
+
+  /**
+   * Determine if a task is performance impacted because it was not updated
+   * within the configured reminder window, even if it is not yet overdue.
+   * This mirrors the client-side logic in `HrmsTaskService.isTaskNotUpdated`
+   * so that KPI calculations stay in sync with the HRMS task list.
+   */
+  private static isTaskNotUpdated(task: HrmsTaskRecord, evaluationDate: Date): boolean {
+    if (task.status === 'completed' || task.status === 'cancelled') {
+      return false;
+    }
+
+    const dueDate = new Date(task.due_date);
+
+    // If task is already overdue, we treat it as overdue rather than "not updated"
+    if (evaluationDate > dueDate) {
+      return false;
+    }
+
+    const lastUpdatedSource = task.last_updated_at ?? task.created_at;
+    const lastUpdate = new Date(lastUpdatedSource);
+
+    if (Number.isNaN(lastUpdate.getTime())) {
+      return false;
+    }
+
+    const reminderHours =
+      typeof task.update_reminder_hours === 'number' && task.update_reminder_hours > 0
+        ? task.update_reminder_hours
+        : 24;
+
+    const updateDeadline = new Date(lastUpdate.getTime() + reminderHours * 60 * 60 * 1000);
+
+    return updateDeadline < evaluationDate && dueDate > evaluationDate;
   }
 
   private static getPriorityWeight(priority: HrmsTaskPriority): number {

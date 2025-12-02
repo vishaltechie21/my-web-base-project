@@ -219,7 +219,7 @@ export default function OffboardingDashboard() {
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
               <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
             </div>
-            <p className="text-neutral-600">Loading offboarding records...</p>
+            <p className="text-neutral-600">Loading employees...</p>
           </div>
         ) : filteredOffboardings.length === 0 ? (
           <div className="py-16 text-center text-neutral-600">
