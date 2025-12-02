@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useProfile } from '../../hooks/useProfile'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import type { CrmRole } from '../../types/user'
 import { ModuleContext, type ModuleType } from './module-context'
 
 export function ModuleProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
   const getRoleFromStorage = () => {
     if (typeof window === 'undefined') {
       return null
@@ -86,7 +89,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    navigate('/dashboard')
+    navigate(getRoleBasedRoute('/dashboard', profile?.role))
   }, [navigate, storedRole])
 
   return (

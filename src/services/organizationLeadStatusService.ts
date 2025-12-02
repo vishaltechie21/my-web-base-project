@@ -30,7 +30,11 @@ export class OrganizationLeadStatusService {
   /**
    * Default statuses that are always included for all organizations
    */
-  static readonly DEFAULT_STATUSES: string[] = ['Not Contacted', 'Contacted']
+  static readonly DEFAULT_STATUSES: string[] = [
+    'Not Contacted',
+    'Attempted to Contact',
+    'Contacted'
+  ]
 
   /**
    * All available lead status options with their metadata

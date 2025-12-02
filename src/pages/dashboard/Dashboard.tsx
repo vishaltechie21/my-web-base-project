@@ -4,6 +4,8 @@ import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
 import type { Database } from '../../../supabase/types/database.types'
 import { useNavigate } from 'react-router-dom'
+import { useProfile } from '../../hooks/useProfile'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback } from 'react'
@@ -30,7 +32,13 @@ interface TeamMemberWithPerformance extends UserRow {
 
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
+  const { data: profile } = useProfile()
   const navigate = useNavigate()
+  
+  // Helper to navigate with role-based routes
+  const navigateTo = (path: string) => {
+    navigate(getRoleBasedRoute(path, profile?.role))
+  }
 
   // State for System Analytics date range
   const [analyticsData, setAnalyticsData] = useState<SystemAnalyticsData[] | undefined>(dashboardData?.systemAnalytics)
@@ -263,7 +271,7 @@ export default function Dashboard() {
               ? 'sm:grid-cols-2 lg:grid-cols-4'
               : 'sm:grid-cols-1 lg:grid-cols-2'
         }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard, agentCount)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard, agentCount, profile)}
       </div>
 
       {/* Main Content Grid */}
@@ -359,7 +367,7 @@ export default function Dashboard() {
       )} */}
 
       {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData)}
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
     </div>
   )
 }
@@ -821,7 +829,7 @@ function TeamMembersList({ members, navigate }: {
   )
 }
 
-function RecentLeadsList({ leads, navigate, showMoreButton = false }: { 
+function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: { 
   leads: Array<{ 
     id: string; 
     full_name: string | null; 
@@ -834,16 +842,18 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false }: {
   }>, 
   navigate?: (path: string) => void;
   showMoreButton?: boolean;
+  profile?: CrmUserProfile | null;
 }) {
   const handleLeadClick = (leadId: string) => {
     if (navigate) {
-      navigate(`/leads/profile/${leadId}`)
+      const basePath = getRoleBasedRoute('/leads', profile?.role)
+      navigate(`${basePath}/profile/${leadId}`)
     }
   }
 
   const handleShowMore = () => {
-    if (navigate) {
-      navigate('/leads')
+    if (navigate && profile) {
+      navigate(getRoleBasedRoute('/leads', profile?.role))
     }
   }
 
@@ -1043,7 +1053,14 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
   teamMembers?: UserRow[],
   activeCard?: string | null,
   setActiveCard?: (card: string | null) => void,
-  agentCount?: number) {
+  agentCount?: number,
+  profile?: CrmUserProfile | null) {
+  
+  // Helper to navigate with role-based routes
+  const navigateTo = (path: string) => {
+    navigate(getRoleBasedRoute(path, profile?.role))
+  }
+  
   switch (userRole) {
     case 'administrator':
       return (
@@ -1054,7 +1071,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-building"
             onClick={() => {
               setActiveCard?.('organizations')
-              navigate('/organizations')
+              navigateTo('/organizations')
             }}
             isActive={activeCard === 'organizations'}
           />
@@ -1069,7 +1086,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-chart-bar"
             onClick={() => {
               setActiveCard?.('leads')
-              navigate('/leads')
+              navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
           />
@@ -1085,7 +1102,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-users"
             onClick={() => {
               setActiveCard?.('leads')
-              navigate('/leads')
+              navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
           />
@@ -1095,7 +1112,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-user-tie"
             onClick={() => {
               setActiveCard?.('users')
-              navigate('/my-organization')
+              navigate(getRoleBasedRoute('/my-organization', profile?.role))
             }}
             isActive={activeCard === 'users'}
           />
@@ -1105,7 +1122,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-handshake"
             onClick={() => {
               setActiveCard?.('deals')
-              navigate('/deals')
+              navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
           />
@@ -1115,7 +1132,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-tasks"
             onClick={() => {
               setActiveCard?.('tasks')
-              navigate('/activities')
+              navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
             isActive={activeCard === 'tasks'}
           />
@@ -1131,7 +1148,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-users"
             onClick={() => {
               setActiveCard?.('leads')
-              navigate('/leads')
+              navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
           />
@@ -1141,7 +1158,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-handshake"
             onClick={() => {
               setActiveCard?.('deals')
-              navigate('/deals')
+              navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
           />
@@ -1151,7 +1168,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-user-tie"
             onClick={() => {
               setActiveCard?.('agents')
-              navigate('/manager/my-team')
+              navigateTo('/manager/my-team')
             }}
             isActive={activeCard === 'agents'}
           />
@@ -1168,7 +1185,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-chart-bar"
             onClick={() => {
               setActiveCard?.('all-leads')
-              navigate('/leads?status=all')
+              navigateTo('/leads?status=all')
             }}
             isActive={activeCard === 'all-leads'}
           />
@@ -1178,7 +1195,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-handshake"
             onClick={() => {
               setActiveCard?.('deals')
-              navigate('/deals')
+              navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
           />
@@ -1188,7 +1205,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-phone"
             onClick={() => {
               setActiveCard?.('contacted-leads')
-              navigate('/leads?status=Contacted')
+              navigateTo('/leads?status=Contacted')
             }}
             isActive={activeCard === 'contacted-leads'}
           />
@@ -1198,7 +1215,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="fas fa-user-clock"
             onClick={() => {
               setActiveCard?.('uncontacted-leads')
-              navigate('/leads?status=Not Contacted')
+              navigateTo('/leads?status=Not Contacted')
             }}
             isActive={activeCard === 'uncontacted-leads'}
           />
@@ -1221,7 +1238,8 @@ function getRoleSpecificSections(
   pipelineLoading?: boolean,
   pipelineAnalyticsData?: PipelineAnalyticsData[],
   managerTeamMembers?: TeamMemberWithPerformance[] | undefined,
-  loadManagerData?: () => void
+  loadManagerData?: () => void,
+  profile?: CrmUserProfile | null
 ) {
   switch (userRole) {
     case 'administrator':
@@ -1274,6 +1292,7 @@ function getRoleSpecificSections(
                     }))} 
                     navigate={navigate}
                     showMoreButton={true}
+                    profile={profile}
                   />
                 </div>
               </div>
@@ -1713,20 +1732,21 @@ function SystemAnalyticsControls({
 // Quick Actions Panel Component
 function QuickActionsPanel() {
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
 
   const actions = [
     {
       title: 'Create Organization',
       description: 'Add a new organization',
       icon: '🏢',
-      onClick: () => navigate('/organizations/new'),
+      onClick: () => navigate(getRoleBasedRoute('/organizations/create', profile?.role)),
       color: 'bg-primary-50 hover:bg-primary-100 border-primary-200'
     },
     {
       title: 'Manage Organizations',
       description: 'View all organizations',
       icon: '📋',
-      onClick: () => navigate('/organizations'),
+      onClick: () => navigate(getRoleBasedRoute('/organizations', profile?.role)),
       color: 'bg-success-light hover:bg-success border-success'
     }
   ]
@@ -1793,6 +1813,7 @@ function AssignedLeadsSection({ user }: { user: CrmUserProfile | null }) {
   const [assignedLeads, setAssignedLeads] = useState<(LeadRow & { assigned_user?: { name: string; email: string } | null })[]>([])
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
 
   useEffect(() => {
     const fetchAssignedLeads = async () => {
@@ -1840,7 +1861,10 @@ function AssignedLeadsSection({ user }: { user: CrmUserProfile | null }) {
         <div
           key={lead.id}
           className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg cursor-pointer hover:bg-primary-50 transition-colors duration-200"
-          onClick={() => navigate(`/leads/${lead.id}`)}
+          onClick={() => {
+            const basePath = getRoleBasedRoute('/leads', profile?.role)
+            navigate(`${basePath}/profile/${lead.id}`)
+          }}
         >
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
@@ -1870,7 +1894,7 @@ function AssignedLeadsSection({ user }: { user: CrmUserProfile | null }) {
       {assignedLeads.length > 5 && (
         <div className="text-center pt-2">
           <button
-            onClick={() => navigate('/leads')}
+            onClick={() => navigate(getRoleBasedRoute('/leads', profile?.role))}
             className="text-sm text-primary hover:text-primary-dark font-medium"
           >
             View all {assignedLeads.length} assigned leads
