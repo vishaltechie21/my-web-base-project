@@ -211,13 +211,7 @@ export default function App() {
                         </FeatureGuard>
                       </RoleGuard>
                     } />
-                    <Route path="/leads/import" element={
-                      <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                        <FeatureGuard feature="leads">
-                          <ImportLeads />
-                        </FeatureGuard>
-                      </RoleGuard>
-                    } />
+                    <Route path="/leads/import" element={<RoleBasedRedirect />} />
                     <Route path="/integrations" element={
                       <RoleGuard allowedRoles={['organization']}>
                         <FeatureGuard feature="integrations">
@@ -626,6 +620,13 @@ export default function App() {
                         </FeatureGuard>
                       </RoleGuard>
                     } />
+                    <Route path="/agent/leads/import" element={
+                      <RoleGuard allowedRoles={['agent']}>
+                        <FeatureGuard feature="leads">
+                          <ImportLeads />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
                     <Route path="/agent/deals" element={
                       <RoleGuard allowedRoles={['agent']}>
                         <FeatureGuard feature="deals">
@@ -714,6 +715,13 @@ export default function App() {
                       <RoleGuard allowedRoles={['manager']}>
                         <FeatureGuard feature="leads">
                           <LeadForm />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/manager/leads/import" element={
+                      <RoleGuard allowedRoles={['manager']}>
+                        <FeatureGuard feature="leads">
+                          <ImportLeads />
                         </FeatureGuard>
                       </RoleGuard>
                     } />
@@ -819,6 +827,13 @@ export default function App() {
                       <RoleGuard allowedRoles={['organization']}>
                         <FeatureGuard feature="leads">
                           <LeadForm />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/organization/leads/import" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="leads">
+                          <ImportLeads />
                         </FeatureGuard>
                       </RoleGuard>
                     } />

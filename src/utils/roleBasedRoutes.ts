@@ -89,6 +89,15 @@ export function getRoleBasedRoute(
   // Remove query parameters for matching
   const pathWithoutQuery = path.split('?')[0]
   
+  // If path already starts with a role prefix, return it as-is (avoid infinite loops)
+  if (pathWithoutQuery.startsWith('/agent/') || 
+      pathWithoutQuery.startsWith('/manager/') || 
+      pathWithoutQuery.startsWith('/organization/') || 
+      pathWithoutQuery.startsWith('/superadmin/')) {
+    const query = path.includes('?') ? path.substring(path.indexOf('?')) : ''
+    return `${pathWithoutQuery}${query}`
+  }
+  
   // Special mappings based on plan.txt
   const pathMappings: Record<string, Record<string, string>> = {
     '/dashboard': {
