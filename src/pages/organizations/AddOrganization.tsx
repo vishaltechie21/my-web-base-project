@@ -11,6 +11,8 @@ import { NumberInput } from '../../components/NumberInput'
 import { FaUserShield } from 'react-icons/fa'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
+import { useProfile } from '../../hooks/useProfile'
 
 const AVAILABLE_FEATURES = getAvailableFeatures()
 const AVAILABLE_PERMISSIONS = getAvailablePermissions()
@@ -67,6 +69,7 @@ type PlannedUser = {
 
 export default function AddOrganization() {
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [organization, setOrganization] = useState<OrganizationForm>({
     name: '',
@@ -470,7 +473,7 @@ export default function AddOrganization() {
       
       // Redirect to organizations page after a brief delay to show success message
       setTimeout(() => {
-        navigate('/organizations')
+        navigate(getRoleBasedRoute('/organizations', profile?.role))
       }, 1000)
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Something went wrong.'

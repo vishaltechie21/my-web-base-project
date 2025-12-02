@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 
 interface RoleGuardProps {
   allowedRoles: string[]
@@ -23,7 +24,8 @@ export function RoleGuard({ allowedRoles, children, fallback }: RoleGuardProps) 
   }
 
   if (!profile || !allowedRoles.includes(profile.role)) {
-    return fallback || <Navigate to="/dashboard" replace />
+    const dashboardRoute = getRoleBasedRoute('/dashboard', profile?.role)
+    return fallback || <Navigate to={dashboardRoute} replace />
   }
 
   return <>{children}</>
