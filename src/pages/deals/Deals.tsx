@@ -69,11 +69,14 @@ export default function Deals() {
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
-  // Determine view type based on route
+  // Determine view type based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const viewType = useMemo(() => {
-    if (location.pathname === '/deals/won') return 'won'
-    if (location.pathname === '/deals/lost') return 'lost'
-    if (location.pathname === '/deals/reopen') return 'reopen'
+    const path = location.pathname
+
+    if (path.endsWith('/deals/won')) return 'won'
+    if (path.endsWith('/deals/lost')) return 'lost'
+    if (path.endsWith('/deals/reopen') || path.endsWith('/deals/reopen-requests')) return 'reopen'
+
     return 'all'
   }, [location.pathname])
 

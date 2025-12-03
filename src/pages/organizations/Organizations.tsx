@@ -13,7 +13,7 @@ import { OrganizationLeadStatusService } from '../../services/organizationLeadSt
 import { hasPermission } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_PASSWORD_LENGTH, MAX_EMAIL_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
@@ -53,6 +53,27 @@ export default function Organizations() {
   const [selectedOrganizationForFeatures, setSelectedOrganizationForFeatures] = useState<string | null>(null)
   const [selectedOrganizationForStatus, setSelectedOrganizationForStatus] = useState<string | null>(null)
   const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
+
+  useEffect(() => {
+    const active = showEditModal || editingOrganization !== null
+    const detail = active
+      ? { disabled: true, message: 'Please save or cancel the organization edit before navigating away.' }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [showEditModal, editingOrganization])
 
   // Fetch organizations data
   const fetchOrganizations = async () => {
@@ -169,11 +190,11 @@ export default function Organizations() {
         return
       }
 
-      const invalidPassword = sanitizedAgents.find(agent => agent.password.length < 8)
+      const invalidPassword = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
       if (invalidPassword) {
         await Swal.fire({
           title: 'Add Agent Password',
-          text: 'Agent passwords must be at least 8 characters long.',
+          text: validatePasswordLength(invalidPassword.password) ?? 'Agent passwords must be between 8 and 16 characters.',
           icon: 'warning',
           confirmButtonText: 'OK'
         })
@@ -1476,9 +1497,9 @@ function CreateManagerModal({
       return
     }
 
-    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    const invalidAgent = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
     if (invalidAgent) {
-      setFormError('Agent passwords must be at least 8 characters long.')
+      setFormError(validatePasswordLength(invalidAgent.password) ?? 'Agent passwords must be between 8 and 16 characters.')
       return
     }
 
@@ -1512,7 +1533,7 @@ function CreateManagerModal({
       setManagerEmailError(error)
     }
     if (field === 'password') {
-      const error = validateInputLength(value, 'password')
+      const error = validatePasswordLength(value)
       setManagerPasswordError(error)
     }
   }
@@ -1557,7 +1578,7 @@ function CreateManagerModal({
       setAgentEmailErrors(prev => ({ ...prev, [index]: error }))
     }
     if (field === 'password') {
-      const error = validateInputLength(value, 'password')
+      const error = validatePasswordLength(value)
       setAgentPasswordErrors(prev => ({ ...prev, [index]: error }))
     }
   }
@@ -1724,6 +1745,7 @@ function CreateManagerModal({
                   id="password"
                   value={formData.password}
                   onChange={(e) => handleInputChange('password', e.target.value)}
+                  minLength={MIN_PASSWORD_LENGTH}
                   maxLength={MAX_PASSWORD_LENGTH}
                   className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
                     managerPasswordError
@@ -1732,14 +1754,15 @@ function CreateManagerModal({
                   }`}
                   placeholder="Enter Password"
                   required
-                  minLength={6}
                 />
                 {managerPasswordError && (
                   <p className="mt-1 text-xs text-error" role="alert">
                     {managerPasswordError}
                   </p>
                 )}
-                <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
+                <p className="text-xs text-neutral-500 mt-1">
+                  Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
+                </p>
               </div>
 
               <div>
@@ -1894,14 +1917,14 @@ function CreateManagerModal({
                           <PasswordInput
                             value={agent.password}
                             onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
+                            minLength={MIN_PASSWORD_LENGTH}
                             maxLength={MAX_PASSWORD_LENGTH}
                             className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
                               agentPasswordErrors[index]
                                 ? 'border-error focus:ring-error focus:border-error'
                                 : 'border-neutral-300 focus:ring-primary focus:border-primary'
                             }`}
-                            placeholder="At least 8 characters"
-                            minLength={8}
+                            placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                             required
                           />
                           {agentPasswordErrors[index] && (
@@ -2066,7 +2089,7 @@ function CreateAgentModal({
       setAgentEmailError(error)
     }
     if (field === 'password') {
-      const error = validateInputLength(value, 'password')
+      const error = validatePasswordLength(value)
       setAgentPasswordError(error)
     }
   }
@@ -2218,6 +2241,7 @@ function CreateAgentModal({
                   const originalValue = e.target.value
                   handleInputChange('password', originalValue, originalValue)
                 }}
+                minLength={MIN_PASSWORD_LENGTH}
                 maxLength={MAX_PASSWORD_LENGTH}
                 className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
                   agentPasswordError
@@ -2226,14 +2250,15 @@ function CreateAgentModal({
                 }`}
                 placeholder="Enter Password"
                 required
-                minLength={6}
               />
               {agentPasswordError && (
                 <p className="mt-1 text-xs text-error" role="alert">
                   {agentPasswordError}
                 </p>
               )}
-              <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
+              <p className="text-xs text-neutral-500 mt-1">
+                Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
+              </p>
             </div>
 
             <div>

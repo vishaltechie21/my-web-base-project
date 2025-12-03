@@ -3,7 +3,7 @@ import { useState, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { supabase } from '../../../supabase/lib/supabase'
-import { validateInputLength, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function Login() {
   const { signInWithPassword } = useAuth()
@@ -191,9 +191,10 @@ export default function Login() {
                   onChange={(e) => {
                     const value = e.target.value
                     setPassword(value)
-                    const error = validateInputLength(value, 'password')
+                    const error = validatePasswordLength(value)
                     setPasswordError(error)
                   }}
+                  minLength={MIN_PASSWORD_LENGTH}
                   maxLength={MAX_PASSWORD_LENGTH}
                   onFocus={() => setPasswordFocused(true)}
                   onBlur={() => setPasswordFocused(false)}

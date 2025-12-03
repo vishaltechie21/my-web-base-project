@@ -149,6 +149,27 @@ export default function PlotDetailsModal({
   }, [plot, formData, plotSizeValue, plotSizeUnit, unitLocation, width, length, dimensionUnit, defaultUserName])
 
   useEffect(() => {
+    const active = isOpen && hasFormChanges
+    const detail = active
+      ? { disabled: true, message: 'Please save or cancel the unit before navigating away.' }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [isOpen, hasFormChanges])
+
+  useEffect(() => {
     const fetchOrganizationUsers = async () => {
       if (!profile) {
         setUserSuggestions([])

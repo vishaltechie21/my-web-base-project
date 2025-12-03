@@ -4,6 +4,7 @@ import Swal from 'sweetalert2'
 import { useProfile } from '../../../hooks/useProfile'
 import { HrManagementService } from '../../../services/hrManagementService'
 import PasswordInput from '../../../components/PasswordInput'
+import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../../utils/inputSanitizers'
 
 interface FormState {
   name: string
@@ -43,12 +44,9 @@ export default function CreateHr() {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       nextErrors.email = 'Enter a valid email'
     }
-    if (!form.password.trim()) {
-      nextErrors.password = 'Password is required'
-    } else if (form.password.trim().length < 8) {
-      nextErrors.password = 'Minimum 8 characters required'
-    } else if (!/^(?=.*[A-Za-z])(?=.*\d).+$/.test(form.password.trim())) {
-      nextErrors.password = 'Include at least one letter and one number'
+    const passwordError = validatePasswordLength(form.password)
+    if (passwordError) {
+      nextErrors.password = passwordError
     }
     setErrors(nextErrors)
     return Object.keys(nextErrors).length === 0
@@ -182,13 +180,15 @@ export default function CreateHr() {
               name="password"
               value={form.password}
               onChange={handleChange}
+              minLength={MIN_PASSWORD_LENGTH}
+              maxLength={MAX_PASSWORD_LENGTH}
               className="w-full border border-neutral-200 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="Enter secure password"
+              placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
               autoComplete="new-password"
             />
             {errors.password && <p className="text-sm text-error mt-1">{errors.password}</p>}
             <p className="text-xs text-neutral-500 mt-2">
-              Minimum 8 characters with at least one letter and one number.
+              Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
             </p>
           </div>
 

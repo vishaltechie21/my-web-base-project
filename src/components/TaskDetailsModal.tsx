@@ -217,6 +217,26 @@ export default function TaskDetailsModal({
     }
   })
 
+  useEffect(() => {
+    const detail = shouldGuardNavigation
+      ? { disabled: true, message: guardMessage }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [shouldGuardNavigation, guardMessage])
+
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
       case 'call':

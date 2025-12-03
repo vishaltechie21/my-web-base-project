@@ -25,7 +25,7 @@ export default function AppLayout() {
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [organizationImageError, setOrganizationImageError] = useState(false)
   const { data: profile } = useProfile()
-  const { attemptNavigation } = useNavigationGuard()
+  const { guardState, attemptNavigation } = useNavigationGuard()
   const { activeModule, switchToModule } = useModule()
   const { hasFeature } = useFeatures()
   const hasHRMSFeature = hasFeature('hrms')
@@ -369,8 +369,10 @@ export default function AppLayout() {
                 (profile?.role !== 'other' || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
                   <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                     <button
-                      onClick={() => switchToModule('crm')}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
+                      onClick={() => { void attemptNavigation('/dashboard') }}
+                      disabled={guardState.disabled}
+                      aria-disabled={guardState.disabled}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${
                         activeModule === 'crm'
                           ? 'bg-primary text-white'
                           : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
@@ -381,8 +383,10 @@ export default function AppLayout() {
                       <span className="hidden sm:inline">CRM</span>
                     </button>
                     <button
-                      onClick={() => switchToModule('hrms')}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
+                      onClick={() => { void attemptNavigation('/hrms') }}
+                      disabled={guardState.disabled}
+                      aria-disabled={guardState.disabled}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${
                         activeModule === 'hrms'
                           ? 'bg-primary text-white'
                           : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'

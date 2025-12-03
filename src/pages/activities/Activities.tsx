@@ -36,8 +36,16 @@ export default function Activities() {
   // Debounce search input
   const debouncedSearchTerm = useDebounce(searchInput, 300)
 
-  // Determine task status based on route
-  const isClosedTasksPage = location.pathname === '/activities/closed'
+  // Determine task status based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
+  const isClosedTasksPage = useMemo(() => {
+    const path = location.pathname
+    const normalizedPath = path.endsWith('/') ? path.slice(0, -1) : path
+
+    return (
+      normalizedPath.endsWith('/activities/closed') ||
+      normalizedPath.endsWith('/tasks/closed')
+    )
+  }, [location.pathname])
   const taskStatus: TaskStatus = isClosedTasksPage ? 'closed' : 'open'
   
   // Check if we're viewing a single task
