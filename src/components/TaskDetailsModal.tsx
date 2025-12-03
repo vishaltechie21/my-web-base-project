@@ -1,19 +1,24 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
-import { useNavigate, type NavigateOptions, type To } from 'react-router-dom'
-import { TaskService } from '../services/taskService'
-import { useProfile } from '../hooks/useProfile'
-import type { TaskWithDetails, TaskStatus, TaskPriority, TaskMetadata } from '../types/timeline'
-import Swal from 'sweetalert2'
-import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt'
-import { useNavigationGuard } from '../hooks/useNavigationGuard'
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useNavigate, type NavigateOptions, type To } from "react-router-dom";
+import { TaskService } from "../services/taskService";
+import { useProfile } from "../hooks/useProfile";
+import type {
+  TaskWithDetails,
+  TaskStatus,
+  TaskPriority,
+  TaskMetadata,
+} from "../types/timeline";
+import Swal from "sweetalert2";
+import { useUnsavedChangesPrompt } from "../hooks/useUnsavedChangesPrompt";
+import { useNavigationGuard } from "../hooks/useNavigationGuard";
 
 interface TaskDetailsModalProps {
-  isOpen: boolean
-  onClose: () => void
-  onTaskUpdated: () => void
-  task: TaskWithDetails | null
-  asPage?: boolean // When true, renders as page instead of modal
-  showBackButton?: boolean // When rendering as a page, control visibility of back button
+  isOpen: boolean;
+  onClose: () => void;
+  onTaskUpdated: () => void;
+  task: TaskWithDetails | null;
+  asPage?: boolean; // When true, renders as page instead of modal
+  showBackButton?: boolean; // When rendering as a page, control visibility of back button
 }
 
 export default function TaskDetailsModal({
@@ -22,263 +27,281 @@ export default function TaskDetailsModal({
   onTaskUpdated,
   task,
   asPage = false,
-  showBackButton = true
+  showBackButton = true,
 }: TaskDetailsModalProps) {
-  const { data: profile } = useProfile()
-  const navigate = useNavigate()
-  const [isEditing, setIsEditing] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { data: profile } = useProfile();
+  const navigate = useNavigate();
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
-    description: '',
-    task_status: 'open' as TaskStatus,
-    task_priority: 'normal' as TaskPriority
-  })
-  const guardMessage = 'Please save or cancel your changes before leaving the task.'
-  const shouldGuardNavigation = Boolean(isOpen && isEditing && profile?.role === 'agent')
+    description: "",
+    task_status: "open" as TaskStatus,
+    task_priority: "normal" as TaskPriority,
+  });
+  const guardMessage =
+    "Please save or cancel your changes before leaving the task.";
+  const shouldGuardNavigation = Boolean(
+    isOpen && isEditing && profile?.role === "agent"
+  );
 
-  const navigationTargetTimeoutRef = useRef<number | null>(null)
+  const navigationTargetTimeoutRef = useRef<number | null>(null);
 
   const releaseAndNavigate = useCallback(
     (target: To | number, options?: NavigateOptions) => {
       if (!asPage) {
-        onClose()
+        onClose();
         if (navigationTargetTimeoutRef.current) {
-          window.clearTimeout(navigationTargetTimeoutRef.current)
+          window.clearTimeout(navigationTargetTimeoutRef.current);
         }
         navigationTargetTimeoutRef.current = window.setTimeout(() => {
-          if (typeof target === 'number') {
-            navigate(target)
+          if (typeof target === "number") {
+            navigate(target);
           } else {
-            navigate(target, options)
+            navigate(target, options);
           }
-        }, 80)
-        return
+        }, 80);
+        return;
       }
 
-      if (typeof target === 'number') {
-        navigate(target)
+      if (typeof target === "number") {
+        navigate(target);
       } else {
-        navigate(target, options)
+        navigate(target, options);
       }
     },
     [asPage, navigate, onClose]
-  )
+  );
 
-  const { attemptNavigation } = useNavigationGuard(guardMessage)
+  const { attemptNavigation } = useNavigationGuard(guardMessage);
 
   // Check if user can edit (not organization)
-  const canEditTask = profile?.role !== 'organization'
+  const canEditTask = profile?.role !== "organization";
 
   // Initialize form data when task changes
   useEffect(() => {
     if (task) {
       setFormData({
-        description: task.description || '',
+        description: task.description || "",
         task_status: task.task_metadata.task_status,
-        task_priority: task.task_metadata.task_priority
-      })
-      setIsEditing(false)
+        task_priority: task.task_metadata.task_priority,
+      });
+      setIsEditing(false);
     }
-  }, [task])
+  }, [task]);
 
   // Handle escape key (only for modal, not page)
   useEffect(() => {
-    if (asPage) return
+    if (asPage) return;
 
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         if (isEditing) {
-          handleCancelEdit()
+          handleCancelEdit();
         } else {
-          onClose()
+          onClose();
         }
       }
-    }
+    };
 
     if (isOpen) {
-      document.addEventListener('keydown', handleEscape)
-      document.body.style.overflow = 'hidden'
+      document.addEventListener("keydown", handleEscape);
+      document.body.style.overflow = "hidden";
     }
 
     return () => {
-      document.removeEventListener('keydown', handleEscape)
-      document.body.style.overflow = 'unset'
-    }
-  }, [isOpen, isEditing, onClose, asPage])
+      document.removeEventListener("keydown", handleEscape);
+      document.body.style.overflow = "unset";
+    };
+  }, [isOpen, isEditing, onClose, asPage]);
 
   useEffect(() => {
     return () => {
       if (navigationTargetTimeoutRef.current) {
-        window.clearTimeout(navigationTargetTimeoutRef.current)
+        window.clearTimeout(navigationTargetTimeoutRef.current);
       }
-    }
-  }, [])
+    };
+  }, []);
 
   const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [field]: value
-    }))
-  }
+      [field]: value,
+    }));
+  };
 
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (!task) {
-      return false
+      return false;
     }
 
-    if (profile?.role === 'organization') {
-      alert('Organization users do not have permission to update tasks')
-      return false
+    if (profile?.role === "organization") {
+      alert("Organization users do not have permission to update tasks");
+      return false;
     }
 
-    setIsSubmitting(true)
+    setIsSubmitting(true);
 
     try {
-      const updates: Partial<TaskMetadata> = {}
+      const updates: Partial<TaskMetadata> = {};
 
       if (formData.task_status !== task.task_metadata.task_status) {
-        updates.task_status = formData.task_status
+        updates.task_status = formData.task_status;
       }
 
       if (formData.task_priority !== task.task_metadata.task_priority) {
-        updates.task_priority = formData.task_priority
+        updates.task_priority = formData.task_priority;
       }
 
-      const descriptionChanged = formData.description !== (task.description || '')
+      const descriptionChanged =
+        formData.description !== (task.description || "");
 
       await TaskService.updateTask(
         task.id,
         updates,
         descriptionChanged ? formData.description : undefined,
         profile?.id
-      )
+      );
 
-      onTaskUpdated()
-      setIsEditing(false)
-      return true
+      onTaskUpdated();
+      setIsEditing(false);
+      return true;
     } catch (error) {
-      console.error('Error updating task:', error)
+      console.error("Error updating task:", error);
       const errorMessage =
-        error instanceof Error ? error.message : 'Failed to update task. Please try again.'
+        error instanceof Error
+          ? error.message
+          : "Failed to update task. Please try again.";
 
       await Swal.fire({
-        title: 'Update Failed',
+        title: "Update Failed",
         text: errorMessage,
-        icon: 'error',
-        confirmButtonText: 'Got it',
-        confirmButtonColor: '#1F2937',
+        icon: "error",
+        confirmButtonText: "Got it",
+        confirmButtonColor: "#1F2937",
         didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
+          const container = document.querySelector(
+            ".swal2-container"
+          ) as HTMLElement;
           if (container) {
-            container.style.zIndex = '10010'
+            container.style.zIndex = "10010";
           }
-          const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement
+          const backdrop = document.querySelector(
+            ".swal2-backdrop-show"
+          ) as HTMLElement;
           if (backdrop) {
-            backdrop.style.zIndex = '10009'
+            backdrop.style.zIndex = "10009";
           }
-        }
-      })
-      return false
+        },
+      });
+      return false;
     } finally {
-      setIsSubmitting(false)
+      setIsSubmitting(false);
     }
-  }, [task, profile?.role, formData.task_status, formData.task_priority, formData.description, onTaskUpdated, profile?.id])
+  }, [
+    task,
+    profile?.role,
+    formData.task_status,
+    formData.task_priority,
+    formData.description,
+    onTaskUpdated,
+    profile?.id,
+  ]);
 
   const handleCancelEdit = () => {
     if (task) {
       setFormData({
-        description: task.description || '',
+        description: task.description || "",
         task_status: task.task_metadata.task_status,
-        task_priority: task.task_metadata.task_priority
-      })
+        task_priority: task.task_metadata.task_priority,
+      });
     }
-    setIsEditing(false)
-  }
+    setIsEditing(false);
+  };
 
   useUnsavedChangesPrompt({
     active: shouldGuardNavigation,
     message: guardMessage,
-    confirmText: 'Save Changes',
-    denyText: 'Discard Changes',
-    cancelText: 'Cancel',
-    icon: 'warning',
+    confirmText: "Save Changes",
+    denyText: "Discard Changes",
+    cancelText: "Cancel",
+    icon: "warning",
     onConfirm: async (to, options) => {
-      const success = await handleSave()
+      const success = await handleSave();
       if (!success) {
-        return false
+        return false;
       }
-      releaseAndNavigate(to, options)
-      return false
+      releaseAndNavigate(to, options);
+      return false;
     },
     onDeny: async (to, options) => {
-      handleCancelEdit()
-      releaseAndNavigate(to, options)
-      return false
-    }
-  })
+      handleCancelEdit();
+      releaseAndNavigate(to, options);
+      return false;
+    },
+  });
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
-      case 'call':
-        return 'fas fa-phone'
-      case 'meeting':
-        return 'fas fa-calendar-alt'
-      case 'email':
-        return 'fas fa-envelope'
+      case "call":
+        return "fas fa-phone";
+      case "meeting":
+        return "fas fa-calendar-alt";
+      case "email":
+        return "fas fa-envelope";
       default:
-        return 'fas fa-tasks'
+        return "fas fa-tasks";
     }
-  }
+  };
 
   const getTaskTypeColor = (taskType: string) => {
     switch (taskType) {
-      case 'call':
-        return 'text-blue-600 bg-blue-100'
-      case 'meeting':
-        return 'text-green-600 bg-green-100'
-      case 'email':
-        return 'text-purple-600 bg-purple-100'
+      case "call":
+        return "text-blue-600 bg-blue-100";
+      case "meeting":
+        return "text-green-600 bg-green-100";
+      case "email":
+        return "text-purple-600 bg-purple-100";
       default:
-        return 'text-gray-600 bg-gray-100'
+        return "text-gray-600 bg-gray-100";
     }
-  }
+  };
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case 'urgent':
-        return 'text-red-600 bg-red-100'
-      case 'high':
-        return 'text-orange-600 bg-orange-100'
-      case 'normal':
-        return 'text-blue-600 bg-blue-100'
-      case 'low':
-        return 'text-gray-600 bg-gray-100'
+      case "urgent":
+        return "text-red-600 bg-red-100";
+      case "high":
+        return "text-orange-600 bg-orange-100";
+      case "normal":
+        return "text-blue-600 bg-blue-100";
+      case "low":
+        return "text-gray-600 bg-gray-100";
       default:
-        return 'text-gray-600 bg-gray-100'
+        return "text-gray-600 bg-gray-100";
     }
-  }
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'open':
-        return 'text-yellow-700 bg-yellow-100'
-      case 'closed':
-        return 'text-green-700 bg-green-100'
+      case "open":
+        return "text-yellow-700 bg-yellow-100";
+      case "closed":
+        return "text-green-700 bg-green-100";
       default:
-        return 'text-gray-600 bg-gray-100'
+        return "text-gray-600 bg-gray-100";
     }
-  }
+  };
 
   const formatRoleLabel = (role?: string | null) => {
-    if (!role) return ''
-    return role.charAt(0).toUpperCase() + role.slice(1)
-  }
+    if (!role) return "";
+    return role.charAt(0).toUpperCase() + role.slice(1);
+  };
 
   const formatNameWithRole = (name?: string | null, role?: string | null) => {
-    if (!name || !name.trim()) return ''
-    const roleLabel = formatRoleLabel(role)
-    return roleLabel ? `${name} (${roleLabel})` : name
-  }
+    if (!name || !name.trim()) return "";
+    const roleLabel = formatRoleLabel(role);
+    return roleLabel ? `${name} (${roleLabel})` : name;
+  };
 
   const renderDetailItem = (
     label: string,
@@ -286,7 +309,9 @@ export default function TaskDetailsModal({
     action?: { label: string; onClick: () => void }
   ) => (
     <div className="space-y-1">
-      <span className="text-neutral-600 text-xs uppercase tracking-wide">{label}</span>
+      <span className="text-neutral-600 text-xs uppercase tracking-wide">
+        {label}
+      </span>
       <div className="flex items-center gap-3">
         <div className="font-medium text-neutral-900 text-base">{value}</div>
         {action && (
@@ -301,69 +326,76 @@ export default function TaskDetailsModal({
         )}
       </div>
     </div>
-  )
+  );
 
   const handleViewLead = (leadId: string | null) => {
     if (!leadId) {
-      return
+      return;
     }
 
-    const target = `/leads/profile/${leadId}`
+    const target = `/leads/profile/${leadId}`;
     if (shouldGuardNavigation) {
-      void attemptNavigation(target)
-      return
+      void attemptNavigation(target);
+      return;
     }
 
-    releaseAndNavigate(target)
-  }
+    releaseAndNavigate(target);
+  };
 
   const handleBackClick = () => {
     if (shouldGuardNavigation) {
-      void attemptNavigation(-1)
-      return
+      void attemptNavigation(-1);
+      return;
     }
 
     if (asPage) {
-      navigate(-1)
+      navigate(-1);
     } else {
-      onClose()
+      onClose();
     }
-  }
+  };
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
     const year = date.getFullYear();
     return `${day}/${month}/${year}`;
-  }
+  };
 
   const formatDateTime = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  }
+    return new Date(dateString).toLocaleString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
 
-  if (!isOpen || !task) return null
+  if (!isOpen || !task) return null;
 
   const renderLeadAssignmentSection = () => {
     const assignedAgentDisplay =
       formatNameWithRole(task.assigned_agent_name, task.assigned_agent_role) ||
-      (task.assigned_agent_id ? 'Assigned agent details unavailable' : 'Not assigned yet')
+      (task.assigned_agent_id
+        ? "Assigned agent details unavailable"
+        : "Not assigned yet");
 
     const leadDisplay =
-      task.lead_name && task.lead_name.trim().length > 0 ? task.lead_name : 'Lead unavailable'
-    const createdByDisplay = formatNameWithRole(task.creator_name, task.creator_role) || 'Unknown'
-    const createdOnDisplay = formatDateTime(task.created_at)
+      task.lead_name && task.lead_name.trim().length > 0
+        ? task.lead_name
+        : "Lead unavailable";
+    const createdByDisplay =
+      formatNameWithRole(task.creator_name, task.creator_role) || "Unknown";
+    const createdOnDisplay = formatDateTime(task.created_at);
     const closedByDisplay =
-      task.task_metadata.task_status === 'closed'
-        ? formatNameWithRole(task.task_metadata.completed_by_name ?? null, task.task_metadata.completed_by_role ?? null) ||
-          'Agent details unavailable'
-        : 'Task not closed yet'
+      task.task_metadata.task_status === "closed"
+        ? formatNameWithRole(
+            task.task_metadata.completed_by_name ?? null,
+            task.task_metadata.completed_by_role ?? null
+          ) || "Agent details unavailable"
+        : "Task not closed yet";
 
     return (
       <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-5">
@@ -373,35 +405,37 @@ export default function TaskDetailsModal({
         </h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
           {renderDetailItem(
-            'Lead',
+            "Lead",
             leadDisplay,
             task.lead_id
               ? {
-                  label: 'View Lead',
-                  onClick: () => handleViewLead(task.lead_id)
+                  label: "View Lead",
+                  onClick: () => handleViewLead(task.lead_id),
                 }
               : undefined
           )}
-          {renderDetailItem('Lead Owner', assignedAgentDisplay)}
-          {renderDetailItem('Created on', createdOnDisplay)}
-          {renderDetailItem('Created by', createdByDisplay)}
-          {renderDetailItem('Closed by', closedByDisplay)}
+          {renderDetailItem("Lead Owner", assignedAgentDisplay)}
+          {renderDetailItem("Created on", createdOnDisplay)}
+          {renderDetailItem("Created by", createdByDisplay)}
+          {renderDetailItem("Closed by", closedByDisplay)}
         </div>
       </div>
-    )
-  }
+    );
+  };
 
   const renderTaskInformationSection = () => {
-    if (task.task_metadata.task_status !== 'closed') {
-      return null
+    if (task.task_metadata.task_status !== "closed") {
+      return null;
     }
 
     const closedByDisplay =
-      formatNameWithRole(task.task_metadata.completed_by_name ?? null, task.task_metadata.completed_by_role ?? null) ||
-      'Agent details unavailable'
+      formatNameWithRole(
+        task.task_metadata.completed_by_name ?? null,
+        task.task_metadata.completed_by_role ?? null
+      ) || "Agent details unavailable";
     const completionDate = task.task_metadata.completed_at
       ? formatDateTime(task.task_metadata.completed_at)
-      : 'Completion date unavailable'
+      : "Completion date unavailable";
 
     return (
       <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-5">
@@ -410,17 +444,17 @@ export default function TaskDetailsModal({
           Task Information
         </h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-          {renderDetailItem('Completed on', completionDate)}
-          {renderDetailItem('Closed by', closedByDisplay)}
+          {renderDetailItem("Completed on", completionDate)}
+          {renderDetailItem("Closed by", closedByDisplay)}
         </div>
       </div>
-    )
-  }
+    );
+  };
 
   const hasChanges =
-    formData.description !== (task.description || '') ||
+    formData.description !== (task.description || "") ||
     formData.task_status !== task.task_metadata.task_status ||
-    formData.task_priority !== task.task_metadata.task_priority
+    formData.task_priority !== task.task_metadata.task_priority;
 
   // Render as page or modal based on asPage prop
   if (asPage) {
@@ -437,8 +471,16 @@ export default function TaskDetailsModal({
                 <i className="fas fa-arrow-left text-xl"></i>
               </button>
               {/* Task Type Icon */}
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
-                <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-lg`} />
+              <div
+                className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(
+                  task.task_metadata.task_type
+                )}`}
+              >
+                <i
+                  className={`${getTaskTypeIcon(
+                    task.task_metadata.task_type
+                  )} text-lg`}
+                />
               </div>
 
               <div className="flex-1 min-w-0">
@@ -446,7 +488,9 @@ export default function TaskDetailsModal({
                   {task.task_metadata.task_subject}
                 </h3>
                 <p className="text-sm text-neutral-500">
-                  {task.task_metadata.task_type.charAt(0).toUpperCase() + task.task_metadata.task_type.slice(1)} Task
+                  {task.task_metadata.task_type.charAt(0).toUpperCase() +
+                    task.task_metadata.task_type.slice(1)}{" "}
+                  Task
                 </p>
               </div>
             </div>
@@ -483,7 +527,13 @@ export default function TaskDetailsModal({
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Status, Priority, and Due Date Section */}
-          <div className={`grid gap-6 ${task.task_metadata.due_date ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
+          <div
+            className={`grid gap-6 ${
+              task.task_metadata.due_date
+                ? "grid-cols-1 md:grid-cols-3"
+                : "grid-cols-1 md:grid-cols-2"
+            }`}
+          >
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
               <label className="block text-sm font-semibold text-neutral-700 mb-3">
                 Status
@@ -491,7 +541,9 @@ export default function TaskDetailsModal({
               {isEditing && canEditTask ? (
                 <select
                   value={formData.task_status}
-                  onChange={(e) => handleInputChange('task_status', e.target.value)}
+                  onChange={(e) =>
+                    handleInputChange("task_status", e.target.value)
+                  }
                   className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 >
                   <option value="open">Open</option>
@@ -499,8 +551,13 @@ export default function TaskDetailsModal({
                 </select>
               ) : (
                 <div className="mt-1">
-                  <span className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getStatusColor(task.task_metadata.task_status)}`}>
-                    {task.task_metadata.task_status.charAt(0).toUpperCase() + task.task_metadata.task_status.slice(1)}
+                  <span
+                    className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getStatusColor(
+                      task.task_metadata.task_status
+                    )}`}
+                  >
+                    {task.task_metadata.task_status.charAt(0).toUpperCase() +
+                      task.task_metadata.task_status.slice(1)}
                   </span>
                 </div>
               )}
@@ -513,7 +570,9 @@ export default function TaskDetailsModal({
               {isEditing && canEditTask ? (
                 <select
                   value={formData.task_priority}
-                  onChange={(e) => handleInputChange('task_priority', e.target.value)}
+                  onChange={(e) =>
+                    handleInputChange("task_priority", e.target.value)
+                  }
                   className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 >
                   <option value="low">Low</option>
@@ -523,8 +582,13 @@ export default function TaskDetailsModal({
                 </select>
               ) : (
                 <div className="mt-1">
-                  <span className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
-                    {task.task_metadata.task_priority.charAt(0).toUpperCase() + task.task_metadata.task_priority.slice(1)}
+                  <span
+                    className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getPriorityColor(
+                      task.task_metadata.task_priority
+                    )}`}
+                  >
+                    {task.task_metadata.task_priority.charAt(0).toUpperCase() +
+                      task.task_metadata.task_priority.slice(1)}
                   </span>
                 </div>
               )}
@@ -534,7 +598,7 @@ export default function TaskDetailsModal({
             {task.task_metadata.due_date && (
               <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                  Due Date{task.task_metadata.due_time && ' & Time'}
+                  Due Date{task.task_metadata.due_time && " & Time"}
                 </label>
                 <div className="flex items-center gap-3 text-neutral-700">
                   <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
@@ -542,7 +606,8 @@ export default function TaskDetailsModal({
                   </div>
                   <span className="font-medium">
                     {formatDate(task.task_metadata.due_date)}
-                    {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                    {task.task_metadata.due_time &&
+                      ` at ${task.task_metadata.due_time}`}
                   </span>
                 </div>
               </div>
@@ -550,7 +615,7 @@ export default function TaskDetailsModal({
           </div>
 
           {/* Meeting Details (for meeting tasks) */}
-          {task.task_metadata.task_type === 'meeting' && (
+          {task.task_metadata.task_type === "meeting" && (
             <div className="bg-success-light border border-success rounded-lg p-5">
               <h4 className="font-semibold text-success-dark mb-4 flex items-center gap-2">
                 <i className="fas fa-calendar-alt text-success" />
@@ -562,7 +627,9 @@ export default function TaskDetailsModal({
                     <div className="w-6 h-6 bg-success/20 rounded flex items-center justify-center">
                       <i className="fas fa-calendar text-success text-xs" />
                     </div>
-                    <span className="font-medium">Date: {formatDate(task.task_metadata.meeting_date)}</span>
+                    <span className="font-medium">
+                      Date: {formatDate(task.task_metadata.meeting_date)}
+                    </span>
                   </div>
                 )}
                 {task.task_metadata.meeting_time && (
@@ -570,7 +637,9 @@ export default function TaskDetailsModal({
                     <div className="w-6 h-6 bg-success/20 rounded flex items-center justify-center">
                       <i className="fas fa-clock text-success text-xs" />
                     </div>
-                    <span className="font-medium">Time: {task.task_metadata.meeting_time}</span>
+                    <span className="font-medium">
+                      Time: {task.task_metadata.meeting_time}
+                    </span>
                   </div>
                 )}
               </div>
@@ -587,17 +656,24 @@ export default function TaskDetailsModal({
             {isEditing && canEditTask ? (
               <textarea
                 value={formData.description}
-                onChange={(e) => handleInputChange('description', e.target.value)}
+                onChange={(e) =>
+                  handleInputChange("description", e.target.value)
+                }
+                maxLength={200}
                 rows={5}
                 className="w-full px-4 py-3 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
                 placeholder="Enter task description..."
               />
             ) : (
-              <div className="p-4 bg-white border border-neutral-200 rounded-lg min-h-[120px]">
+              <div className="p-4 bg-white border border-neutral-200 rounded-lg min-h-[120px] break-words overflow-hidden w-full">
                 {task.description ? (
-                  <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed">{task.description}</p>
+                  <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed break-words w-full overflow-hidden">
+                    {task.description}
+                  </p>
                 ) : (
-                  <p className="text-neutral-400 italic">No description provided</p>
+                  <p className="text-neutral-400 italic">
+                    No description provided
+                  </p>
                 )}
               </div>
             )}
@@ -617,7 +693,9 @@ export default function TaskDetailsModal({
                 Cancel
               </button>
               <button
-                onClick={() => { void handleSave() }}
+                onClick={() => {
+                  void handleSave();
+                }}
                 disabled={isSubmitting || !hasChanges}
                 className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
               >
@@ -634,32 +712,30 @@ export default function TaskDetailsModal({
                 )}
               </button>
             </div>
-          ) : (
-            asPage ? (
-              showBackButton ? (
-                <div className="flex justify-end">
-                  <button
-                    onClick={handleBackClick}
-                    className="px-3 py-1.5 text-sm bg-error text-white rounded-lg hover:bg-error-dark transition-colors cursor-pointer"
-                  >
-                    Back
-                  </button>
-                </div>
-              ) : null
-            ) : (
+          ) : asPage ? (
+            showBackButton ? (
               <div className="flex justify-end">
                 <button
-                  onClick={onClose}
+                  onClick={handleBackClick}
                   className="px-3 py-1.5 text-sm bg-error text-white rounded-lg hover:bg-error-dark transition-colors cursor-pointer"
                 >
-                  Close
+                  Back
                 </button>
               </div>
-            )
+            ) : null
+          ) : (
+            <div className="flex justify-end">
+              <button
+                onClick={onClose}
+                className="px-3 py-1.5 text-sm bg-error text-white rounded-lg hover:bg-error-dark transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           )}
         </div>
       </div>
-    )
+    );
   }
 
   // Render as modal (original behavior)
@@ -678,8 +754,16 @@ export default function TaskDetailsModal({
           <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
             <div className="flex items-center gap-3 flex-1 min-w-0">
               {/* Task Type Icon */}
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
-                <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-lg`} />
+              <div
+                className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(
+                  task.task_metadata.task_type
+                )}`}
+              >
+                <i
+                  className={`${getTaskTypeIcon(
+                    task.task_metadata.task_type
+                  )} text-lg`}
+                />
               </div>
 
               <div className="flex-1 min-w-0">
@@ -687,7 +771,9 @@ export default function TaskDetailsModal({
                   {task.task_metadata.task_subject}
                 </h3>
                 <p className="text-sm text-gray-500">
-                  {task.task_metadata.task_type.charAt(0).toUpperCase() + task.task_metadata.task_type.slice(1)} Task
+                  {task.task_metadata.task_type.charAt(0).toUpperCase() +
+                    task.task_metadata.task_type.slice(1)}{" "}
+                  Task
                 </p>
               </div>
             </div>
@@ -708,7 +794,13 @@ export default function TaskDetailsModal({
           {/* Content */}
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             {/* Status, Priority, and Due Date Section */}
-            <div className={`grid gap-6 ${task.task_metadata.due_date ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
+            <div
+              className={`grid gap-6 ${
+                task.task_metadata.due_date
+                  ? "grid-cols-1 md:grid-cols-3"
+                  : "grid-cols-1 md:grid-cols-2"
+              }`}
+            >
               <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
                   Status
@@ -716,7 +808,9 @@ export default function TaskDetailsModal({
                 {isEditing && canEditTask ? (
                   <select
                     value={formData.task_status}
-                    onChange={(e) => handleInputChange('task_status', e.target.value)}
+                    onChange={(e) =>
+                      handleInputChange("task_status", e.target.value)
+                    }
                     className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   >
                     <option value="open">Open</option>
@@ -724,8 +818,13 @@ export default function TaskDetailsModal({
                   </select>
                 ) : (
                   <div className="mt-1">
-                    <span className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getStatusColor(task.task_metadata.task_status)}`}>
-                      {task.task_metadata.task_status.charAt(0).toUpperCase() + task.task_metadata.task_status.slice(1)}
+                    <span
+                      className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getStatusColor(
+                        task.task_metadata.task_status
+                      )}`}
+                    >
+                      {task.task_metadata.task_status.charAt(0).toUpperCase() +
+                        task.task_metadata.task_status.slice(1)}
                     </span>
                   </div>
                 )}
@@ -738,7 +837,9 @@ export default function TaskDetailsModal({
                 {isEditing && canEditTask ? (
                   <select
                     value={formData.task_priority}
-                    onChange={(e) => handleInputChange('task_priority', e.target.value)}
+                    onChange={(e) =>
+                      handleInputChange("task_priority", e.target.value)
+                    }
                     className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   >
                     <option value="low">Low</option>
@@ -748,8 +849,15 @@ export default function TaskDetailsModal({
                   </select>
                 ) : (
                   <div className="mt-1">
-                    <span className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
-                      {task.task_metadata.task_priority.charAt(0).toUpperCase() + task.task_metadata.task_priority.slice(1)}
+                    <span
+                      className={`inline-flex px-4 py-2 rounded-lg text-sm font-medium ${getPriorityColor(
+                        task.task_metadata.task_priority
+                      )}`}
+                    >
+                      {task.task_metadata.task_priority
+                        .charAt(0)
+                        .toUpperCase() +
+                        task.task_metadata.task_priority.slice(1)}
                     </span>
                   </div>
                 )}
@@ -759,7 +867,7 @@ export default function TaskDetailsModal({
               {task.task_metadata.due_date && (
                 <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                   <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                    Due Date{task.task_metadata.due_time && ' & Time'}
+                    Due Date{task.task_metadata.due_time && " & Time"}
                   </label>
                   <div className="flex items-center gap-3 text-neutral-700">
                     <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
@@ -767,7 +875,8 @@ export default function TaskDetailsModal({
                     </div>
                     <span className="font-medium">
                       {formatDate(task.task_metadata.due_date)}
-                      {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                      {task.task_metadata.due_time &&
+                        ` at ${task.task_metadata.due_time}`}
                     </span>
                   </div>
                 </div>
@@ -775,7 +884,7 @@ export default function TaskDetailsModal({
             </div>
 
             {/* Meeting Details (for meeting tasks) */}
-            {task.task_metadata.task_type === 'meeting' && (
+            {task.task_metadata.task_type === "meeting" && (
               <div className="bg-success-light border border-success rounded-lg p-5">
                 <h4 className="font-semibold text-success-dark mb-4 flex items-center gap-2">
                   <i className="fas fa-calendar-alt text-success" />
@@ -787,7 +896,9 @@ export default function TaskDetailsModal({
                       <div className="w-6 h-6 bg-success/20 rounded flex items-center justify-center">
                         <i className="fas fa-calendar text-success text-xs" />
                       </div>
-                      <span className="font-medium">Date: {formatDate(task.task_metadata.meeting_date)}</span>
+                      <span className="font-medium">
+                        Date: {formatDate(task.task_metadata.meeting_date)}
+                      </span>
                     </div>
                   )}
                   {task.task_metadata.meeting_time && (
@@ -795,14 +906,16 @@ export default function TaskDetailsModal({
                       <div className="w-6 h-6 bg-success/20 rounded flex items-center justify-center">
                         <i className="fas fa-clock text-success text-xs" />
                       </div>
-                      <span className="font-medium">Time: {task.task_metadata.meeting_time}</span>
+                      <span className="font-medium">
+                        Time: {task.task_metadata.meeting_time}
+                      </span>
                     </div>
                   )}
                 </div>
               </div>
             )}
 
-          {renderLeadAssignmentSection()}
+            {renderLeadAssignmentSection()}
 
             {/* Description Section */}
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
@@ -812,17 +925,24 @@ export default function TaskDetailsModal({
               {isEditing && canEditTask ? (
                 <textarea
                   value={formData.description}
-                  onChange={(e) => handleInputChange('description', e.target.value)}
+                  onChange={(e) =>
+                    handleInputChange("description", e.target.value)
+                  }
+                  maxLength={200}
                   rows={5}
                   className="w-full px-4 py-3 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
                   placeholder="Enter task description..."
                 />
               ) : (
-                <div className="p-4 bg-white border border-neutral-200 rounded-lg min-h-[120px]">
+                <div className="p-4 bg-white border border-neutral-200 rounded-lg min-h-[120px] break-words overflow-hidden w-full">
                   {task.description ? (
-                    <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed">{task.description}</p>
+                    <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed break-words w-full overflow-hidden">
+                      {task.description}
+                    </p>
                   ) : (
-                    <p className="text-neutral-400 italic">No description provided</p>
+                    <p className="text-neutral-400 italic">
+                      No description provided
+                    </p>
                   )}
                 </div>
               )}
@@ -842,7 +962,9 @@ export default function TaskDetailsModal({
                   Cancel
                 </button>
                 <button
-                  onClick={() => { void handleSave() }}
+                  onClick={() => {
+                    void handleSave();
+                  }}
                   disabled={isSubmitting || !hasChanges}
                   className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                 >
@@ -873,5 +995,5 @@ export default function TaskDetailsModal({
         </div>
       </div>
     </div>
-  )
+  );
 }
