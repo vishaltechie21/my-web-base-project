@@ -219,15 +219,15 @@ export default function OffboardingDetail() {
           <p className="text-2xl font-semibold text-neutral-900">
             {new Date(offboarding.exit_date).toLocaleDateString()}
           </p>
-          <p className="text-neutral-500 text-sm mt-3">{offboarding.exit_reason}</p>
+          <p className="text-neutral-500 text-sm mt-3 break-words">{offboarding.exit_reason}</p>
         </div>
         <div className="bg-background-secondary border rounded-lg p-6 shadow-lg">
           <p className="text-neutral-500 text-sm mb-1">Assigned HR</p>
           {offboarding.assigned_hr ? (
-            <>
-              <p className="text-xl font-semibold text-neutral-900">{offboarding.assigned_hr.name}</p>
-              <p className="text-neutral-500 text-sm">{offboarding.assigned_hr.email}</p>
-            </>
+            <div className="space-y-1 break-words">
+              <p className="text-xl font-semibold text-neutral-900 break-words break-all">{offboarding.assigned_hr.name}</p>
+              <p className="text-neutral-500 text-sm break-words break-all">{offboarding.assigned_hr.email}</p>
+            </div>
           ) : (
             <p className="text-neutral-500 text-sm">Not assigned</p>
           )}

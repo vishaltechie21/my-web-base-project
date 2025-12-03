@@ -22,6 +22,7 @@ export default function CreateOffboarding() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const EXIT_REASON_MAX_LENGTH = 100
   const [formData, setFormData] = useState<CreateOffboardingRequest>({
     userId: '',
     checklistTemplateId: '',
@@ -271,7 +272,7 @@ export default function CreateOffboarding() {
                 // Split by newlines, sanitize each line, then rejoin
                 const lines = event.target.value.split('\n')
                 const sanitizedLines = lines.map(line => line.replace(/[^A-Za-z0-9\s,.-]/g, ''))
-                const value = sanitizedLines.join('\n')
+                const value = sanitizedLines.join('\n').slice(0, EXIT_REASON_MAX_LENGTH)
                 setFormData((prev) => ({ ...prev, exitReason: value }))
               }}
               rows={4}
@@ -279,7 +280,10 @@ export default function CreateOffboarding() {
               placeholder="Describe the reason for exit..."
               required
             />
-            <p className="text-xs text-neutral-500 mt-1">Letters, numbers, spaces, commas, periods, hyphens, and slashes only</p>
+            <p className="text-xs text-neutral-500 mt-1">
+              Letters, numbers, spaces, commas, periods, hyphens, and slashes only — max {EXIT_REASON_MAX_LENGTH} characters.
+              ({formData.exitReason.length}/{EXIT_REASON_MAX_LENGTH})
+            </p>
           </div>
 
           {/* HR Assignment */}
