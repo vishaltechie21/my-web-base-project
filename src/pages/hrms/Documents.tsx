@@ -546,7 +546,10 @@ export default function Documents() {
               >
                 <option value="">All Employees</option>
                 {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>{emp.name}</option>
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name}
+                    {emp.email ? ` (${emp.email})` : ''}
+                  </option>
                 ))}
               </select>
             </div>

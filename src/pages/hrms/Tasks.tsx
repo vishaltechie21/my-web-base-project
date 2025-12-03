@@ -656,9 +656,7 @@ export default function Tasks() {
                               {task.assigned_to_user ? (
                                 <>
                                   <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                                    <span className="text-primary text-xs font-bold">
-                                      {task.assigned_to_user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                                    </span>
+                                    <i className="fas fa-user text-primary text-xs"></i>
                                   </div>
                                   <div>
                                     <div className="text-sm font-medium text-neutral-900">{task.assigned_to_user.name}</div>
