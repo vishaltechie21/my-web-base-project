@@ -17,8 +17,8 @@ import { formatDate } from '../../utils/dateFormat'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
-const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024 // 2MB
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 
 const readFileAsDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
