@@ -527,7 +527,7 @@ export default function Attendance() {
     }
   }
 
-  // Manual attendance marking (for HR/Managers)
+  // Manual attendance marking (for HR)
   const handleManualAttendance = async () => {
     if (!profile || profile.role !== 'hr' || !manualForm.employee_id) return
 
