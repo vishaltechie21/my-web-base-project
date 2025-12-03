@@ -677,6 +677,13 @@ export default function App() {
                         </FeatureGuard>
                       </RoleGuard>
                     } />
+                    <Route path="/agent/calls/:callId" element={
+                      <RoleGuard allowedRoles={['agent']}>
+                        <FeatureGuard feature="calling">
+                          <CallDetails />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
                     <Route path="/agent/calls/completed" element={
                       <RoleGuard allowedRoles={['agent']}>
                         <FeatureGuard feature="calling">
