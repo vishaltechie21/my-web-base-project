@@ -136,6 +136,7 @@ export class OnboardingManagementService {
           department: data.department.trim(),
           employment_type: data.employment_type,
           date_of_joining: data.date_of_joining,
+          date_of_birth: data.date_of_birth || null,
           salary: data.salary || null,
           address: data.address?.trim() || null,
           aadhaar_number: data.aadhaar?.trim() || null,
