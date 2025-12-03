@@ -36,6 +36,24 @@ interface CallStats {
   callsByAgent: { [key: string]: number };
 }
 
+const normalizePhone = (phone?: string | null): string => {
+  if (!phone) return '';
+  return String(phone).replace(/\D/g, '');
+};
+
+const buildPhoneVariants = (phone?: string | null): string[] => {
+  const digits = normalizePhone(phone);
+  if (!digits) return [];
+
+  const base = digits.length > 10 ? digits.slice(-10) : digits;
+  const variants = new Set<string>();
+  variants.add(base);
+  variants.add(`0${base}`);
+  variants.add(`91${base}`);
+
+  return Array.from(variants);
+};
+
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -172,11 +190,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Apply role-based filtering
       if (user?.role === 'agent') {
-        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
-        if (user.phone) {
-          // Normalize phone number (remove non-digits for comparison)
-          const normalizedPhone = user.phone.replace(/\D/g, '');
-          query = query.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
+        // Agent: Show only calls where their phone number (in any common format)
+        // matches caller_number or called_number, OR agent_id matches.
+        const variants = buildPhoneVariants(user.phone);
+
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          query = query.or(orParts.join(','));
         } else {
           // If no phone, only show calls where agent_id matches
           query = query.eq('agent_id', user.id);
@@ -370,11 +395,16 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Apply role-based filtering (same as loadCallDataFromDatabase)
       if (user?.role === 'agent') {
-        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
-        if (user.phone) {
-          // Normalize phone number (remove non-digits for comparison)
-          const normalizedPhone = user.phone.replace(/\D/g, '');
-          statsQuery = statsQuery.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
+        const variants = buildPhoneVariants(user.phone);
+
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          statsQuery = statsQuery.or(orParts.join(','));
         } else {
           // If no phone, only show calls where agent_id matches
           statsQuery = statsQuery.eq('agent_id', user.id);
