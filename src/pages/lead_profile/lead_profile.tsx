@@ -421,38 +421,16 @@ export default function LeadProfile() {
                             }
                         }
 
-                        // For non-managers (agents/organizations), do date validation
-                        // Only set if this is a legitimate existing request (not auto-created)
-                        // Verify the request was created before the deal was closed as lost
-                        try {
-                            const requestDate = new Date(pendingRequest.event_date || '')
-                            const dealCloseDate = lead.deal_end_date ? new Date(lead.deal_end_date + 'T00:00:00') : null
-                            
-                            // Only set request if it was created before the deal was closed (to prevent auto-created requests)
-                            // Add 1 second buffer to handle timing edge cases
-                            if (!dealCloseDate || isNaN(requestDate.getTime()) || requestDate.getTime() < (dealCloseDate.getTime() - 1000)) {
-                                setLatestReopenRequest({
-                                    reason: (metadata.reason as string) || '',
-                                    requested_stage: (metadata.requested_stage as string) || 'Qualified',
-                                    requested_by: (metadata.requested_by as string) || 'Unknown',
-                                    requested_by_id: requestedById || '',
-                                    requested_by_role: (metadata.requested_by_role as string) || 'agent',
-                                    event_id: pendingRequest.id,
-                                    metadata
-                                })
-                            } else {
-                                // Ignore requests created after deal was closed (likely auto-created bug)
-                                console.warn('Ignoring reopen request created after deal was closed as lost', {
-                                    requestDate: requestDate.toISOString(),
-                                    dealCloseDate: dealCloseDate?.toISOString()
-                                })
-                                setLatestReopenRequest(null)
-                            }
-                        } catch (dateError) {
-                            // If date comparison fails, err on the side of caution and don't show the request
-                            console.error('Error comparing dates for reopen request:', dateError)
-                            setLatestReopenRequest(null)
-                        }
+                        // For non-managers (agents/organizations), directly set the latest pending request
+                        setLatestReopenRequest({
+                            reason: (metadata.reason as string) || '',
+                            requested_stage: (metadata.requested_stage as string) || 'Qualified',
+                            requested_by: (metadata.requested_by as string) || 'Unknown',
+                            requested_by_id: requestedById || '',
+                            requested_by_role: (metadata.requested_by_role as string) || 'agent',
+                            event_id: pendingRequest.id,
+                            metadata
+                        })
                     } else {
                         setLatestReopenRequest(null)
                     }

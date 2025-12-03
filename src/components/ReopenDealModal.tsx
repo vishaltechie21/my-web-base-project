@@ -66,7 +66,6 @@ export default function ReopenDealModal({
     const handleClose = () => {
         setReopenDescription('')
         setReopenSelectedStage('Qualified')
-        onLatestRequestChange(null)
         onClose()
     }
 
@@ -176,25 +175,38 @@ export default function ReopenDealModal({
                 }
 
                 // Create timeline event for the request
+                const metadata: Record<string, unknown> = {
+                    request_type: 'reopen_deal',
+                    requested_by: userName,
+                    requested_by_role: currentUserRole,
+                    requested_by_id: userId,
+                    requested_stage: reopenSelectedStage,
+                    reason: reopenDescription.trim(),
+                    current_stage: lead.deal_stage || 'Closed',
+                    status: 'pending',
+                    timestamp: new Date().toISOString()
+                }
+
                 const eventId = await timelineService.createTimelineEvent({
                     lead_id: lead.id,
                     event_type: 'status_change',
                     event_subtype: 'status_updated',
                     title: 'Deal Reopen Request',
                     description: `${userName} (${currentUserRole}) requested to reopen this deal. Reason: ${reopenDescription.trim()}. Requested stage: ${reopenSelectedStage}`,
-                    metadata: {
-                        request_type: 'reopen_deal',
-                        requested_by: userName,
-                        requested_by_role: currentUserRole,
-                        requested_by_id: userId,
-                        requested_stage: reopenSelectedStage,
-                        reason: reopenDescription.trim(),
-                        current_stage: lead.deal_stage || 'Closed',
-                        status: 'pending',
-                        timestamp: new Date().toISOString()
-                    },
+                    metadata: metadata as Json,
                     priority: 'high',
                     is_private: false
+                })
+
+                // Immediately reflect pending state in parent so header button updates
+                onLatestRequestChange({
+                    reason: reopenDescription.trim(),
+                    requested_stage: reopenSelectedStage,
+                    requested_by: userName,
+                    requested_by_id: userId || '',
+                    requested_by_role: currentUserRole,
+                    event_id: eventId || undefined,
+                    metadata
                 })
 
                 // Dispatch custom event to notify timeline components to refresh
