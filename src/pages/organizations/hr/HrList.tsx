@@ -93,7 +93,7 @@ export default function OrganizationHrList() {
 
   if (profileLoading || loading) {
     return (
-      <div className="mx-auto w-full max-w-7xl">
+      <div className="mx-auto w-full max-w-7xl p-6">
         <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
             <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
@@ -105,7 +105,7 @@ export default function OrganizationHrList() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <div className="mx-auto w-full max-w-7xl p-6">
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">

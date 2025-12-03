@@ -54,7 +54,10 @@ export default function Employees() {
         }
 
         if (organizationId) {
-          const data = await employeeService.getEmployeesByOrganization(organizationId)
+          const data = await employeeService.getEmployeesByOrganization(organizationId, {
+            // Show all employee-type roles in the HRMS Employees list
+            roles: ['manager', 'agent', 'hr', 'other']
+          })
           setEmployees(data)
         }
       } catch (error) {

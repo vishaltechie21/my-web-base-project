@@ -144,6 +144,7 @@ export class EmployeeService {
 
   /**
    * Get employees by organization with filters
+   * By default returns managers and agents; pass roles to include additional employee types.
    */
   async getEmployeesByOrganization(
     organizationId: string,
@@ -153,6 +154,7 @@ export class EmployeeService {
       employment_type?: EmploymentType
       employment_status?: EmploymentStatus
       search?: string
+      roles?: string[]
     }
   ): Promise<CrmUserProfile[]> {
     try {
@@ -161,11 +163,13 @@ export class EmployeeService {
         throw new Error('You do not have permission to view all employees')
       }
 
+      const roles = filters?.roles && filters.roles.length > 0 ? filters.roles : ['manager', 'agent']
+
       let query = supabase
         .from('users')
         .select('*')
         .eq('organization_id', organizationId)
-        .in('role', ['manager', 'agent'])
+        .in('role', roles)
 
       if (filters?.department) {
         query = query.eq('department', filters.department)

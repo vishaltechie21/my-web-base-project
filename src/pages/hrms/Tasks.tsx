@@ -983,12 +983,16 @@ export default function Tasks() {
       {/* Task Detail Modal */}
       {showTaskModal && selectedTask && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-4">{selectedTask.title}</h2>
+          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto overflow-x-hidden">
+            <h2 className="text-2xl font-bold text-neutral-900 mb-4 break-words">
+              {selectedTask.title}
+            </h2>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-1">Description</label>
-                <p className="text-neutral-600">{selectedTask.description || 'No description'}</p>
+                <p className="text-neutral-600 break-words">
+                  {selectedTask.description || 'No description'}
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
