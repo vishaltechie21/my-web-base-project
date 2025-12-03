@@ -29,6 +29,9 @@ export default function CreateOnboarding() {
   const [managers, setManagers] = useState<ManagerOption[]>([])
   const [departments, setDepartments] = useState<string[]>([])
 
+  // Today in YYYY-MM-DD format for date validation and min attribute
+  const todayIsoDate = new Date().toISOString().split('T')[0]
+
   const [formData, setFormData] = useState<CreateOnboardingData & { resume?: File }>({
     name: '',
     email: '',
@@ -135,6 +138,15 @@ export default function CreateOnboarding() {
       // Validate required fields
       if (!formData.name || !formData.email || !formData.department || !formData.hr_manager_id || !formData.date_of_joining) {
         throw new Error('Please fill all required fields')
+      }
+
+      // Validate Date of Joining is not in the past
+      const joiningDate = new Date(formData.date_of_joining)
+      const today = new Date(todayIsoDate)
+      joiningDate.setHours(0, 0, 0, 0)
+      today.setHours(0, 0, 0, 0)
+      if (joiningDate < today) {
+        throw new Error('Date of Joining cannot be in the past')
       }
 
       if (formData.phone && formData.phone.length !== PHONE_LENGTH) {
@@ -446,6 +458,7 @@ export default function CreateOnboarding() {
             <input
               type="date"
               value={formData.date_of_joining}
+              min={todayIsoDate}
               onChange={(e) => setFormData({ ...formData, date_of_joining: e.target.value })}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
