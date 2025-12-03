@@ -143,26 +143,43 @@ export default function OffboardingDashboard() {
         )}
       </div>
 
-      {/* Stats */}
+      {/* Stats - aligned with Onboarding dashboard styles */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
-        {[
-          { label: 'Total', value: stats.total, icon: 'fa-users' },
-          { label: 'Pending', value: stats.pending, icon: 'fa-hourglass-start' },
-          { label: 'In Progress', value: stats.in_progress, icon: 'fa-spinner' },
-          { label: 'Completed', value: stats.completed, icon: 'fa-check-circle' }
-        ].map((card) => (
-          <div key={card.label} className="bg-background-secondary border rounded-lg p-6 shadow-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-neutral-500 text-sm">{card.label}</p>
-                <p className="text-3xl font-bold text-neutral-900 mt-1">{card.value}</p>
-              </div>
-              <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary text-xl">
-                <i className={`fas ${card.icon}`} aria-hidden></i>
-              </div>
-            </div>
+        {/* Total */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-sm font-medium text-neutral-600">Total</h3>
+            <i className="fas fa-users text-primary text-xl"></i>
           </div>
-        ))}
+          <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
+        </div>
+
+        {/* Pending */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
+            <i className="fas fa-hourglass-start text-neutral-500 text-xl"></i>
+          </div>
+          <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
+        </div>
+
+        {/* In Progress */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
+            <i className="fas fa-spinner text-warning text-xl"></i>
+          </div>
+          <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
+        </div>
+
+        {/* Completed */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
+            <i className="fas fa-check-circle text-success text-xl"></i>
+          </div>
+          <p className="text-3xl font-bold text-success">{stats.completed}</p>
+        </div>
       </div>
 
       {/* Filters */}
