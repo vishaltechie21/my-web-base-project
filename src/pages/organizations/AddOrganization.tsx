@@ -91,6 +91,7 @@ export default function AddOrganization() {
   const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>({})
   const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
   const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
+  const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>({})
   const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
   const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
 
@@ -258,6 +259,22 @@ export default function AddOrganization() {
 
   function canContinueFromStep3(): boolean {
     return organization.permissions.length > 0
+  }
+
+  const validateManagerPhoneInput = (raw: string): string | null => {
+    const managerPhone = raw.trim()
+    if (!managerPhone) {
+      return 'Mobile number is required.'
+    }
+    const managerPhoneDigits = managerPhone.replace(/\D/g, '')
+    if (managerPhone.startsWith('+91')) {
+      if (managerPhoneDigits.length !== 12) {
+        return 'Enter a valid mobile number (10 digits after +91).'
+      }
+    } else if (managerPhoneDigits.length !== 10) {
+      return 'Enter a valid 10-digit mobile number.'
+    }
+    return null
   }
 
   function validateTeamStructure(): { valid: boolean; message: string | null } {
@@ -1163,17 +1180,31 @@ export default function AddOrganization() {
                         </p>
                       )}
                     </div>
-                  <div className="space-y-2">
-                    <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
-                    <input
-                      type="tel"
-                      placeholder="Enter manager mobile number"
-                      value={s.phone}
-                      onChange={(e) => updateManager(s.id, { phone: e.target.value })}
-                      autoComplete="tel"
-                      className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                    />
-                  </div>
+                    <div className="space-y-2">
+                      <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
+                      <input
+                        type="tel"
+                        placeholder="Enter manager mobile number"
+                        value={s.phone}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          updateManager(s.id, { phone: value })
+                          const error = validateManagerPhoneInput(value)
+                          setManagerPhoneErrors(prev => ({ ...prev, [s.id]: error }))
+                        }}
+                        autoComplete="tel"
+                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
+                          managerPhoneErrors[s.id]
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                        }`}
+                      />
+                      {managerPhoneErrors[s.id] && (
+                        <p className="mt-1 text-xs text-error" role="alert">
+                          {managerPhoneErrors[s.id]}
+                        </p>
+                      )}
+                    </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Agents to Create</label>
                       <NumberInput
