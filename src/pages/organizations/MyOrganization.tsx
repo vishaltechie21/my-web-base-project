@@ -12,7 +12,7 @@ import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
 
 type Lead = Database['public']['Tables']['leads']['Row']
@@ -249,11 +249,11 @@ export default function MyOrganization() {
         return
       }
 
-      const invalidPassword = sanitizedAgents.find(agent => agent.password.length < 8)
+      const invalidPassword = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
       if (invalidPassword) {
         await Swal.fire({
           title: 'Add Agent Password',
-          text: 'Agent passwords must be at least 8 characters long.',
+          text: validatePasswordLength(invalidPassword.password) ?? 'Agent passwords must be between 8 and 16 characters.',
           icon: 'warning',
           confirmButtonText: 'OK'
         })
@@ -2125,6 +2125,7 @@ function AddAgentModal({
             <PasswordInput
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
+              minLength={MIN_PASSWORD_LENGTH}
               maxLength={MAX_PASSWORD_LENGTH}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                 agentPasswordError
@@ -2280,7 +2281,7 @@ function AddManagerModal({
       setAgentEmailErrors(prev => ({ ...prev, [index]: error }))
     }
     if (field === 'password') {
-      const error = validateInputLength(value, 'password')
+      const error = validatePasswordLength(value)
       setAgentPasswordErrors(prev => ({ ...prev, [index]: error }))
     }
   }
@@ -2423,9 +2424,9 @@ function AddManagerModal({
       return
     }
 
-    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    const invalidAgent = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
     if (invalidAgent) {
-      setFormError('Agent passwords must be at least 8 characters long.')
+      setFormError(validatePasswordLength(invalidAgent.password) ?? 'Agent passwords must be between 8 and 16 characters.')
       return
     }
 
@@ -2587,6 +2588,7 @@ function AddManagerModal({
               <PasswordInput
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
+                minLength={MIN_PASSWORD_LENGTH}
                 maxLength={MAX_PASSWORD_LENGTH}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                   managerPasswordError
@@ -2743,14 +2745,14 @@ function AddManagerModal({
                     <PasswordInput
                       value={agent.password}
                       onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
+                      minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
                       className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                         agentPasswordErrors[index]
                           ? 'border-error focus:ring-error'
                           : 'border-neutral-300 focus:ring-success'
                       }`}
-                    placeholder="At least 8 characters"
-                    minLength={8}
+                      placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                     required
                     />
                     {agentPasswordErrors[index] && (

@@ -14,6 +14,7 @@ import { DocumentService } from './documentService'
 import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'
 import { NotificationService } from './notificationService'
 import { hashPassword } from '../utils/hash'
+import { validatePasswordLength } from '../utils/inputSanitizers'
 
 /**
  * Enhanced Onboarding Management Service
@@ -513,8 +514,8 @@ export class OnboardingManagementService {
       }
 
       // Validate password
-      if (!password || password.trim().length < 8) {
-        throw new Error('Password must be at least 8 characters long')
+      if (!password || validatePasswordLength(password)) {
+        throw new Error('Password must be between 8 and 16 characters')
       }
 
       // Hash and set password
@@ -933,8 +934,8 @@ export class OnboardingManagementService {
       }
 
       // Validate password
-      if (!password || password.trim().length < 8) {
-        throw new Error('Password must be at least 8 characters long')
+      if (!password || validatePasswordLength(password)) {
+        throw new Error('Password must be between 8 and 16 characters')
       }
 
       // Get user details

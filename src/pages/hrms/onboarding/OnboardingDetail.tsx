@@ -7,6 +7,7 @@ import Swal from 'sweetalert2'
 import type { OnboardingListItem, ChecklistItem, OnboardingStatus } from '../../../types/hrms'
 import type { HRMSDocument } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../../utils/inputSanitizers'
 
 export default function OnboardingDetail() {
   const { id } = useParams<{ id: string }>()
@@ -89,8 +90,9 @@ export default function OnboardingDetail() {
               id="swal-password"
               type="password"
               class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="Enter password (min 8 characters)"
-              minlength="8"
+              placeholder="Enter password (${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters)"
+              minlength="${MIN_PASSWORD_LENGTH}"
+              maxlength="${MAX_PASSWORD_LENGTH}"
             />
           </div>
           <div>
@@ -100,10 +102,11 @@ export default function OnboardingDetail() {
               type="password"
               class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               placeholder="Confirm password"
-              minlength="8"
+              minlength="${MIN_PASSWORD_LENGTH}"
+              maxlength="${MAX_PASSWORD_LENGTH}"
             />
           </div>
-          <p class="text-xs text-neutral-500 mt-3">Password must be at least 8 characters long.</p>
+          <p class="text-xs text-neutral-500 mt-3">Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.</p>
         </div>
       `,
       focusConfirm: false,
@@ -116,8 +119,8 @@ export default function OnboardingDetail() {
         const password = (document.getElementById('swal-password') as HTMLInputElement)?.value
         const confirmPassword = (document.getElementById('swal-confirm-password') as HTMLInputElement)?.value
 
-        if (!password || password.length < 8) {
-          Swal.showValidationMessage('Password must be at least 8 characters long')
+        if (!password || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+          Swal.showValidationMessage(`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`)
           return false
         }
 
@@ -202,8 +205,9 @@ export default function OnboardingDetail() {
               id="swal-password"
               type="password"
               class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="Enter new password (min 8 characters)"
-              minlength="8"
+              placeholder="Enter new password (${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters)"
+              minlength="${MIN_PASSWORD_LENGTH}"
+              maxlength="${MAX_PASSWORD_LENGTH}"
             />
           </div>
           <div>
@@ -213,10 +217,11 @@ export default function OnboardingDetail() {
               type="password"
               class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               placeholder="Confirm new password"
-              minlength="8"
+              minlength="${MIN_PASSWORD_LENGTH}"
+              maxlength="${MAX_PASSWORD_LENGTH}"
             />
           </div>
-          <p class="text-xs text-neutral-500 mt-3">Password must be at least 8 characters long.</p>
+          <p class="text-xs text-neutral-500 mt-3">Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.</p>
         </div>
       `,
       focusConfirm: false,
@@ -229,8 +234,8 @@ export default function OnboardingDetail() {
         const password = (document.getElementById('swal-password') as HTMLInputElement)?.value
         const confirmPassword = (document.getElementById('swal-confirm-password') as HTMLInputElement)?.value
 
-        if (!password || password.length < 8) {
-          Swal.showValidationMessage('Password must be at least 8 characters long')
+        if (!password || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+          Swal.showValidationMessage(`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`)
           return false
         }
 

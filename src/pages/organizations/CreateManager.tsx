@@ -6,7 +6,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { UserService } from '../../services/userService'
 import { supabase } from '../../../supabase/lib/supabase'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_PASSWORD_LENGTH, MAX_EMAIL_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import PasswordInput from '../../components/PasswordInput'
 
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
@@ -367,7 +367,7 @@ export default function CreateManager() {
       setManagerImageError(null)
     }
     if (field === 'password' && value !== null) {
-      const error = validateInputLength(value, 'password')
+      const error = validatePasswordLength(value)
       setManagerPasswordError(error)
     }
     if (field === 'email' && value !== null) {
@@ -405,7 +405,7 @@ export default function CreateManager() {
       setAgentNameErrors(prev => ({ ...prev, [index]: error }))
     }
     if (field === 'password') {
-      const error = validateInputLength(value, 'password')
+      const error = validatePasswordLength(value)
       setAgentPasswordErrors(prev => ({ ...prev, [index]: error }))
     }
     if (field === 'email') {
@@ -655,8 +655,10 @@ export default function CreateManager() {
       return
     }
 
-    if (formData.password.trim().length < 8) {
-      setFormError('Manager password must be at least 8 characters long.')
+    const managerPasswordValidation = validatePasswordLength(formData.password)
+    if (managerPasswordValidation) {
+      setManagerPasswordError(managerPasswordValidation)
+      setFormError(managerPasswordValidation)
       return
     }
 
@@ -675,9 +677,11 @@ export default function CreateManager() {
       return
     }
 
-    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    const invalidAgent = sanitizedAgents.find(agent => {
+      return validatePasswordLength(agent.password) !== null
+    })
     if (invalidAgent) {
-      setFormError('Agent passwords must be at least 8 characters long.')
+      setFormError(validatePasswordLength(invalidAgent.password) ?? 'Invalid agent password.')
       return
     }
 
@@ -933,6 +937,7 @@ export default function CreateManager() {
                   <PasswordInput
                     value={formData.password}
                     onChange={event => handleManagerInputChange('password', event.target.value)}
+                    minLength={MIN_PASSWORD_LENGTH}
                     maxLength={MAX_PASSWORD_LENGTH}
                     className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 ${
                       managerPasswordError
@@ -940,7 +945,6 @@ export default function CreateManager() {
                         : 'border-neutral-300 focus:ring-primary'
                     }`}
                     placeholder="Enter manager password"
-                    minLength={8}
                     required
                   />
                   {managerPasswordError && (
@@ -948,7 +952,9 @@ export default function CreateManager() {
                       {managerPasswordError}
                     </p>
                   )}
-                  <p className="mt-1 text-xs text-neutral-500">Use at least 8 characters.</p>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
+                  </p>
                 </div>
               )}
 
@@ -1168,6 +1174,7 @@ export default function CreateManager() {
                               onChange={event =>
                                 handleAgentChange(index, 'password', event.target.value)
                               }
+                              minLength={MIN_PASSWORD_LENGTH}
                               maxLength={MAX_PASSWORD_LENGTH}
                               className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 text-sm ${
                                 agentPasswordErrors[index]
@@ -1175,7 +1182,6 @@ export default function CreateManager() {
                                   : 'border-neutral-300 focus:ring-primary'
                               }`}
                               placeholder="Temporary password"
-                              minLength={8}
                               required
                             />
                             {agentPasswordErrors[index] && (

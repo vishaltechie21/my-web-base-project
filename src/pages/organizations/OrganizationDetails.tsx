@@ -12,7 +12,7 @@ type Lead = Database['public']['Tables']['leads']['Row']
 import { UserService } from '../../services/userService'
 import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 /**
  * Sanitize email input - removes invalid characters and trims whitespace
@@ -210,11 +210,11 @@ export default function OrganizationDetails() {
         return
       }
 
-      const invalidPassword = sanitizedAgents.find(agent => agent.password.length < 8)
+      const invalidPassword = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
       if (invalidPassword) {
         await Swal.fire({
           title: 'Add Agent Password',
-          text: 'Agent passwords must be at least 8 characters long.',
+          text: validatePasswordLength(invalidPassword.password) ?? 'Agent passwords must be between 8 and 16 characters.',
           icon: 'warning',
           confirmButtonText: 'OK'
         })
@@ -1537,7 +1537,7 @@ function EditManagerModal({
       setManagerEmailError(error)
     }
     if (field === 'password') {
-      const error = validateInputLength(value, 'password')
+      const error = validatePasswordLength(value)
       setManagerPasswordError(error)
     }
   }
@@ -1972,6 +1972,7 @@ function AddAgentModal({
             <PasswordInput
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
+              minLength={MIN_PASSWORD_LENGTH}
               maxLength={MAX_PASSWORD_LENGTH}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                 agentPasswordError
@@ -2058,7 +2059,7 @@ function AddManagerModal({
       setAgentEmailErrors(prev => ({ ...prev, [index]: error }))
     }
     if (field === 'password') {
-      const error = validateInputLength(value, 'password')
+      const error = validatePasswordLength(value)
       setAgentPasswordErrors(prev => ({ ...prev, [index]: error }))
     }
   }
@@ -2097,9 +2098,9 @@ function AddManagerModal({
       return
     }
 
-    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    const invalidAgent = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
     if (invalidAgent) {
-      setFormError('Agent passwords must be at least 8 characters long.')
+      setFormError(validatePasswordLength(invalidAgent.password) ?? 'Agent passwords must be between 8 and 16 characters.')
       return
     }
 
@@ -2125,7 +2126,7 @@ function AddManagerModal({
       setManagerEmailError(error)
     }
     if (field === 'password') {
-      const error = validateInputLength(value, 'password')
+      const error = validatePasswordLength(value)
       setManagerPasswordError(error)
     }
   }
@@ -2214,6 +2215,7 @@ function AddManagerModal({
               <PasswordInput
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
+              minLength={MIN_PASSWORD_LENGTH}
                 maxLength={MAX_PASSWORD_LENGTH}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                   managerPasswordError
@@ -2305,15 +2307,16 @@ function AddManagerModal({
 
                   <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">
-                    Password
+                      Password
                     </label>
                     <PasswordInput
                       value={agent.password}
                       onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      maxLength={MAX_PASSWORD_LENGTH}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-                    placeholder="At least 8 characters"
-                    minLength={8}
-                    required
+                      placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
+                      required
                     />
                   </div>
                 </div>

@@ -7,7 +7,7 @@ import { ExportService } from '../../services/exportService'
 import Swal from 'sweetalert2'
 import Avatar from '../../components/Avatar'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -335,22 +335,12 @@ export default function ProfileSettings() {
       return
     }
 
-    if (securityData.newPassword.length < 6) {
+    const newPasswordError = validatePasswordLength(securityData.newPassword)
+    if (newPasswordError) {
       await Swal.fire({
         icon: 'error',
-        title: 'Password Too Short',
-        text: 'Password must be at least 6 characters long.',
-        confirmButtonText: 'Try Again',
-        confirmButtonColor: '#ef4444'
-      })
-      return
-    }
-
-    if (securityData.newPassword === securityData.currentPassword) {
-      await Swal.fire({
-        icon: 'error',
-        title: 'Same Password',
-        text: 'New password must be different from your current password.',
+        title: 'Invalid Password',
+        text: newPasswordError,
         confirmButtonText: 'Try Again',
         confirmButtonColor: '#ef4444'
       })
@@ -907,6 +897,8 @@ export default function ProfileSettings() {
                       id="currentPassword"
                       value={securityData.currentPassword}
                       onChange={(e) => setSecurityData({ ...securityData, currentPassword: e.target.value })}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      maxLength={MAX_PASSWORD_LENGTH}
                       className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
                         profile?.role === 'administrator' 
                           ? 'bg-white text-neutral-900' 
@@ -924,6 +916,8 @@ export default function ProfileSettings() {
                       id="newPassword"
                       value={securityData.newPassword}
                       onChange={(e) => setSecurityData({ ...securityData, newPassword: e.target.value })}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      maxLength={MAX_PASSWORD_LENGTH}
                       className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
                         profile?.role === 'administrator' 
                           ? 'bg-white text-neutral-900' 
@@ -931,7 +925,9 @@ export default function ProfileSettings() {
                       }`}
                       disabled={profile?.role !== 'administrator'}
                     />
-                    <p className="text-xs text-neutral-500 mt-1">Password must be at least 6 characters long.</p>
+                    <p className="text-xs text-neutral-500 mt-1">
+                      Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
+                    </p>
                   </div>
 
                   <div>
@@ -944,9 +940,10 @@ export default function ProfileSettings() {
                       onChange={(e) => {
                         const value = e.target.value
                         setSecurityData({ ...securityData, confirmPassword: value })
-                        const error = validateInputLength(value, 'password')
+                        const error = validatePasswordLength(value)
                         setConfirmPasswordError(error)
                       }}
+                      minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
                       className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
                         confirmPasswordError
