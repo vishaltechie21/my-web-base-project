@@ -31,6 +31,34 @@ type TimelineEventPayload = {
   duration?: number | null;
 };
 
+const TATA_TELE_IST_OFFSET = '+05:30';
+
+const normalizeTataTimestampToIso = (rawTimestamp?: string | null): string | null => {
+  if (!rawTimestamp) {
+    return null;
+  }
+
+  const trimmed = rawTimestamp.trim();
+
+  // If Tata Tele already includes an explicit timezone (Z or +hh:mm / -hh:mm),
+  // we can trust the string and convert directly.
+  const hasTimezone =
+    /[zZ]$/.test(trimmed) ||
+    /[+-]\d{2}:\d{2}$/.test(trimmed) ||
+    /[+-]\d{4}$/.test(trimmed);
+
+  const base = trimmed.replace(' ', 'T');
+
+  if (hasTimezone) {
+    return new Date(base).toISOString();
+  }
+
+  // Common case: Tata Tele sends local IST without offset, e.g. "2025-12-03 16:49:00".
+  // Treat it explicitly as IST to avoid double-shifting when converting to UTC.
+  const istString = `${base}${TATA_TELE_IST_OFFSET}`;
+  return new Date(istString).toISOString();
+};
+
 export class TataTeleService {
   
   /**
@@ -591,7 +619,7 @@ export class TataTeleService {
                   email_opt_out: false,
                   // Add any additional data from payload if available
                   description: `Inbound call received via Tata Tele. Call ID: ${payload.uuid}${payload.recording_url ? ` Recording: ${payload.recording_url}` : ''}`,
-                  activity_time: payload.start_stamp ? new Date(payload.start_stamp).toISOString() : new Date().toISOString()
+                  activity_time: normalizeTataTimestampToIso(payload.start_stamp) || new Date().toISOString()
                 };
 
                 const { data: createdLead, error: createError } = await supabase
@@ -644,8 +672,8 @@ export class TataTeleService {
         called_number: callType === 'inbound' ? payload.call_to_number : payload.caller_id_number,
         call_status: callStatus,
         call_duration: callDuration,
-        call_start_time: payload.start_stamp ? new Date(payload.start_stamp).toISOString() : null,
-        call_end_time: payload.end_stamp ? new Date(payload.end_stamp).toISOString() : null,
+        call_start_time: normalizeTataTimestampToIso(payload.start_stamp),
+        call_end_time: normalizeTataTimestampToIso(payload.end_stamp),
         recording_url: payload.recording_url,
         call_outcome: null,
         lead_id: leadId, // Link to created or existing lead
@@ -724,7 +752,7 @@ export class TataTeleService {
               },
               priority: 'normal',
               is_private: false,
-              event_date: payload.start_stamp ? new Date(payload.start_stamp).toISOString() : new Date().toISOString(),
+              event_date: normalizeTataTimestampToIso(payload.start_stamp) || new Date().toISOString(),
               agent_id: resolvedAgentId,
               organization_id: organizationId,
               duration: callDuration || null
