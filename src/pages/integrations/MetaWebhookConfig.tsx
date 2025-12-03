@@ -27,6 +27,27 @@ export default function MetaWebhookConfig() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingConfig, setEditingConfig] = useState<MetaWebhookConfig | null>(null);
 
+  useEffect(() => {
+    const active = showAddForm || editingConfig !== null;
+    const detail = active
+      ? { disabled: true, message: 'Please save or cancel the configuration before navigating away.' }
+      : { disabled: false };
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    );
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      );
+    };
+  }, [showAddForm, editingConfig]);
+
   // Form state - all 4 required fields
   const [formData, setFormData] = useState({
     app_id: '',

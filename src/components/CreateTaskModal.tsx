@@ -182,6 +182,26 @@ export default function CreateTaskModal({
     }
   })
 
+  useEffect(() => {
+    const detail = shouldGuardNavigation
+      ? { disabled: true, message: guardMessage }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [shouldGuardNavigation, guardMessage])
+
   // Handle escape key (only for modal, not page)
   useEffect(() => {
     if (asPage) return
