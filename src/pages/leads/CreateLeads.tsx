@@ -815,6 +815,26 @@ const LeadForm: React.FC = () => {
     }
   });
 
+  useEffect(() => {
+    const detail = isBlockingActive
+      ? { disabled: true, message: 'Please save or cancel the lead before navigating away.' }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [isBlockingActive])
+
   /**
    * Handles form submission with proper error handling and early returns
    * @param e - Form submission event

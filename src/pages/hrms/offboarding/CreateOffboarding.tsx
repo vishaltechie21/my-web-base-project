@@ -266,12 +266,20 @@ export default function CreateOffboarding() {
             </label>
             <textarea
               value={formData.exitReason}
-              onChange={(event) => setFormData((prev) => ({ ...prev, exitReason: event.target.value }))}
+              onChange={(event) => {
+                // Allow alphanumeric, spaces, commas, periods, hyphens, and newlines
+                // Split by newlines, sanitize each line, then rejoin
+                const lines = event.target.value.split('\n')
+                const sanitizedLines = lines.map(line => line.replace(/[^A-Za-z0-9\s,.-]/g, ''))
+                const value = sanitizedLines.join('\n')
+                setFormData((prev) => ({ ...prev, exitReason: value }))
+              }}
               rows={4}
               className="w-full rounded-lg border border-neutral-300 px-4 py-3 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
               placeholder="Describe the reason for exit..."
               required
             />
+            <p className="text-xs text-neutral-500 mt-1">Letters, numbers, spaces, commas, periods, hyphens, and slashes only</p>
           </div>
 
           {/* HR Assignment */}

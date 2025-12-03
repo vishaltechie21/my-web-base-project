@@ -71,6 +71,26 @@ export default function CreateAssignmentRule() {
     }
   });
 
+  useEffect(() => {
+    const detail = isBlockingActive
+      ? { disabled: true, message: 'Please save or cancel the assignment rule before navigating away.' }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [isBlockingActive])
+
   const loadRuleData = useCallback(async () => {
     if (!ruleId || !profile?.organization_id) return;
     

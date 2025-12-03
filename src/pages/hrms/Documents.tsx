@@ -840,6 +840,7 @@ export default function Documents() {
                       type="date"
                       value={uploadForm.expiry_date}
                       onChange={(e) => setUploadForm({ ...uploadForm, expiry_date: e.target.value })}
+                      min={new Date().toISOString().split('T')[0]}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </div>

@@ -1287,7 +1287,24 @@ function LeaveTypesTab({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
+                  disabled={
+                    !formData.name.trim() || 
+                    formData.max_days_per_year === '' || 
+                    typeof formData.max_days_per_year !== 'number' || 
+                    formData.max_days_per_year <= 0 ||
+                    !!nameError ||
+                    !!maxDaysError
+                  }
+                  className={`px-4 py-2 rounded-lg transition-colors ${
+                    !formData.name.trim() || 
+                    formData.max_days_per_year === '' || 
+                    typeof formData.max_days_per_year !== 'number' || 
+                    formData.max_days_per_year <= 0 ||
+                    !!nameError ||
+                    !!maxDaysError
+                      ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                      : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
+                  }`}
                 >
                   {editingType ? 'Update' : 'Create'}
                 </button>

@@ -1,7 +1,8 @@
 // Field length constants
 const MAX_NAME_LENGTH = 30
 const MAX_EMAIL_LENGTH = 50
-const MAX_PASSWORD_LENGTH = 15
+const MIN_PASSWORD_LENGTH = 8
+const MAX_PASSWORD_LENGTH = 16
 const MAX_PHONE_LENGTH = 10
 const MAX_COMPANY_LENGTH = 100
 const MAX_ADDRESS_LENGTH = 200
@@ -62,6 +63,20 @@ export const validateInputLength = (
 }
 
 /**
+ * Validates password length and returns error message if outside the allowed range
+ */
+export const validatePasswordLength = (value: string): string | null => {
+  const length = value.trim().length
+  if (!length) {
+    return 'Password is required'
+  }
+  if (length < MIN_PASSWORD_LENGTH || length > MAX_PASSWORD_LENGTH) {
+    return `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`
+  }
+  return null
+}
+
+/**
  * Gets the maximum length for a field type
  */
 const getMaxLengthForFieldType = (fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text'): number => {
@@ -108,6 +123,7 @@ const getFieldLabel = (fieldType: 'password' | 'email' | 'phone' | 'company' | '
 export {
   MAX_NAME_LENGTH,
   MAX_EMAIL_LENGTH,
+  MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH,
   MAX_PHONE_LENGTH,
   MAX_COMPANY_LENGTH,

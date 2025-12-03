@@ -786,7 +786,7 @@ export default function LeadProfileOverview({
                             <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 relative group">
                                 {editingFields.has('date') ? (
                                     <>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Visit Date *</label>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Visit Date <span className="text-error">*</span></label>
                                         <input
                                             type="date"
                                             value={individualFieldValues.date || lead.date || ''}
@@ -834,7 +834,7 @@ export default function LeadProfileOverview({
                             <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 relative group">
                                 {editingFields.has('time') ? (
                                     <>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Visit Time *</label>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Visit Time <span className="text-error">*</span></label>
                                         <select
                                             value={individualFieldValues.time || lead.time || ''}
                                             onChange={(e) => handleFieldValueChange('time', e.target.value)}
@@ -890,7 +890,7 @@ export default function LeadProfileOverview({
                             <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20 relative group">
                                 {editingFields.has('project_interested') ? (
                                     <>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Property *</label>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Property <span className="text-error">*</span></label>
                                         <input
                                             type="text"
                                             value={individualFieldValues.project_interested || lead.project_interested || ''}

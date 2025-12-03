@@ -37,7 +37,6 @@ export default function Attendance() {
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null)
   const [employeeTodayAttendance, setEmployeeTodayAttendance] = useState<Map<string, AttendanceRecord>>(new Map())
   const [showManualForm, setShowManualForm] = useState(false)
-  const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null)
   const [isCheckingIn, setIsCheckingIn] = useState(false)
   const [isCheckingOut, setIsCheckingOut] = useState(false)
   const [manualForm, setManualForm] = useState({
@@ -51,7 +50,7 @@ export default function Attendance() {
   
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -60,9 +59,10 @@ export default function Attendance() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
   // Define role-based flags early (before useEffects that use them)
-  const canMarkAttendance = profile?.role === 'administrator' || profile?.role === 'organization'
+  // Organizations should only monitor attendance; HR can manage attendance for assigned employees
+  const canMarkAttendance = profile?.role === 'hr'
   const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
-  const isViewOnly = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
+  const isViewOnly = profile?.role !== 'hr'
 
   useEffect(() => {
     if (!profile) return
@@ -72,12 +72,10 @@ export default function Attendance() {
       try {
         const attendanceService = new AttendanceService(profile)
         const employeeService = new EmployeeService(profile)
-        const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
 
         // Get today's date
         const today = new Date()
         today.setHours(0, 0, 0, 0)
-        const todayStr = today.toISOString().split('T')[0]
 
         // For agents, managers, and other role users, show only their own attendance
         if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other') {
@@ -170,8 +168,9 @@ export default function Attendance() {
               setTodayAbsent(1)
             }
           }
-        } else if (organizationId) {
-          // For organizations/administrators, load all employees
+        } else if (profile.role === 'organization') {
+          // For organizations, load all employees in the organization (view-only)
+          const organizationId = profile.organization_id || profile.id
           const emps = await employeeService.getEmployeesByOrganization(organizationId)
           setEmployees(emps)
           setTotalEmployees(emps.length)
@@ -233,6 +232,54 @@ export default function Attendance() {
           setAttendanceRecords(allRecords)
           
           console.log(`Loaded ${allRecords.length} attendance records for ${emps.length} employees`)
+        } else if (profile.role === 'hr') {
+          // For HR, load only employees assigned to this HR (hr_manager_id)
+          const { data: hrEmployees, error } = await import('../../../supabase/lib/supabase').then(({ supabase }) =>
+            supabase
+              .from('users')
+              .select('*')
+              .eq('hr_manager_id', profile.id)
+              .in('role', ['manager', 'agent'])
+          )
+
+          if (error) {
+            console.error('Error loading HR employees:', error)
+            setEmployees([])
+            setTotalEmployees(0)
+          } else {
+            const emps = (hrEmployees || []) as CrmUserProfile[]
+            setEmployees(emps)
+            setTotalEmployees(emps.length)
+
+            // Count today's present and absent employees and store today's attendance for each employee
+            let presentCount = 0
+            let absentCount = 0
+            const todayAttendanceMap = new Map<string, AttendanceRecord>()
+
+            for (const emp of emps) {
+              try {
+                const records = await attendanceService.getAttendanceRecords(emp.id, today, today)
+                if (records.length > 0) {
+                  const record = records[0]
+                  todayAttendanceMap.set(emp.id, record)
+                  if (record.status === 'present') {
+                    presentCount++
+                  } else if (record.status === 'absent') {
+                    absentCount++
+                  }
+                } else {
+                  absentCount++
+                }
+              } catch (err) {
+                console.error(`Error loading attendance for employee ${emp.id}:`, err)
+                absentCount++
+              }
+            }
+
+            setTodayPresent(presentCount)
+            setTodayAbsent(absentCount)
+            setEmployeeTodayAttendance(todayAttendanceMap)
+          }
         } else if (profile.role === 'administrator') {
           // For administrators, show limited data or allow organization selection
           setEmployees([])
@@ -246,7 +293,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile])
+  }, [profile, todayAttendance])
 
   // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
   useEffect(() => {
@@ -341,7 +388,7 @@ export default function Attendance() {
           today.setHours(0, 0, 0, 0)
           
           if (fromDate || toDate) {
-            filtered = filtered.filter(emp => {
+            filtered = filtered.filter((_emp) => {
               // For date range, we check if employee has attendance in that range
               // Since we're showing today's attendance, we check if today is in the range
               if (fromDate && today < fromDate) return false
@@ -480,9 +527,9 @@ export default function Attendance() {
     }
   }
 
-  // Manual attendance marking (for HR/Managers)
+  // Manual attendance marking (for HR)
   const handleManualAttendance = async () => {
-    if (!profile || !manualForm.employee_id) return
+    if (!profile || profile.role !== 'hr' || !manualForm.employee_id) return
 
     try {
       const attendanceService = new AttendanceService(profile)
@@ -499,11 +546,9 @@ export default function Attendance() {
         selectedDate
       )
 
-      let attendanceRecord: AttendanceRecord
-
       if (existingRecords.length > 0) {
         // Update existing record
-        attendanceRecord = await attendanceService.updateAttendanceStatus(
+        await attendanceService.updateAttendanceStatus(
           existingRecords[0].id,
           manualForm.status,
           manualForm.remarks || undefined
@@ -519,7 +564,7 @@ export default function Attendance() {
         }
       } else {
         // Create new attendance record
-        attendanceRecord = await attendanceService.markAttendance(
+        const createdRecord = await attendanceService.markAttendance(
           manualForm.employee_id, 
           checkInDateTime, 
           'manual', 
@@ -530,37 +575,10 @@ export default function Attendance() {
 
         // Update status if not 'present'
         if (manualForm.status !== 'present') {
-          attendanceRecord = await attendanceService.updateAttendanceStatus(
-            attendanceRecord.id,
+          await attendanceService.updateAttendanceStatus(
+            createdRecord.id,
             manualForm.status,
             manualForm.remarks || undefined
-          )
-        }
-      }
-
-      // If check-out time is provided, mark check-out
-      if (manualForm.check_out_time) {
-        const [checkOutHours, checkOutMinutes] = manualForm.check_out_time.split(':').map(Number)
-        const checkOutDate = new Date(selectedDate)
-        checkOutDate.setHours(checkOutHours, checkOutMinutes, 0, 0)
-
-        if (existingRecords.length > 0) {
-          await attendanceService.markCheckOut(
-            manualForm.employee_id,
-            existingRecords[0].id,
-            checkOutDate,
-            {
-              remarks: manualForm.remarks || undefined
-            }
-          )
-        } else {
-          await attendanceService.markCheckOut(
-            manualForm.employee_id,
-            attendanceRecord.id,
-            checkOutDate,
-            {
-              remarks: manualForm.remarks || undefined
-            }
           )
         }
       }
@@ -1187,7 +1205,6 @@ export default function Attendance() {
                               ) : (
                                 <button
                                   onClick={() => {
-                                    setSelectedEmployee(employee.id)
                                     setManualForm({
                                       ...manualForm,
                                       employee_id: employee.id,
@@ -1271,13 +1288,13 @@ export default function Attendance() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Check-out Time (Optional)
+                  Check-out Time (disabled for manual attendance)
                 </label>
                 <input
                   type="time"
-                  value={manualForm.check_out_time}
-                  onChange={(e) => setManualForm({ ...manualForm, check_out_time: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  value=""
+                  disabled
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-400 cursor-not-allowed"
                 />
               </div>
               <div>
