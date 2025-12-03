@@ -82,14 +82,25 @@ export default function CallDetails() {
       // Role-based access:
       // - Organization: can see all calls for the org
       // - Manager: can see calls of agents under them
-      // - Agent: can see only their own calls
+      // - Agent: can see only their own calls (by phone variants or agent_id)
       if (user.role === 'agent') {
         if (user.phone) {
-          // Match by normalized phone OR explicit agent_id
-          const normalizedPhone = user.phone.replace(/\D/g, '');
-          query = query.or(
-            `caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`
-          );
+          const normalizePhone = (phone?: string | null): string =>
+            phone ? String(phone).replace(/\D/g, '') : '';
+          const digits = normalizePhone(user.phone);
+          if (digits) {
+            const base = digits.length > 10 ? digits.slice(-10) : digits;
+            const variants = new Set<string>([base, `0${base}`, `91${base}`]);
+            const orParts: string[] = [];
+            variants.forEach((v) => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+            orParts.push(`agent_id.eq.${user.id}`);
+            query = query.or(orParts.join(','));
+          } else {
+            query = query.eq('agent_id', user.id);
+          }
         } else {
           query = query.eq('agent_id', user.id);
         }

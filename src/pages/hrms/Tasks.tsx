@@ -715,21 +715,18 @@ export default function Tasks() {
                             </div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="flex items-center">
-                              {task.assigned_to_user ? (
-                                <>
-                                  <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                                    <i className="fas fa-user text-primary text-xs"></i>
-                                  </div>
-                                  <div>
-                                    <div className="text-sm font-medium text-neutral-900">{task.assigned_to_user.name}</div>
-                                    <div className="text-xs text-neutral-500 capitalize">{task.assigned_to_user.role}</div>
-                                  </div>
-                                </>
-                              ) : (
-                                <span className="text-sm text-neutral-400">Unknown</span>
-                              )}
-                            </div>
+                            {task.assigned_to_user ? (
+                              <div className="flex flex-col min-w-[180px]">
+                                <span className="text-sm font-medium text-neutral-900 truncate">
+                                  {task.assigned_to_user.name}
+                                </span>
+                                <span className="text-xs text-neutral-500 capitalize">
+                                  {task.assigned_to_user.role}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-sm text-neutral-400">Unknown</span>
+                            )}
                           </td>
                           <td className="py-3 px-4">
                             <span className={`px-2 py-1 rounded text-sm capitalize ${getPriorityColor(task.priority)}`}>
@@ -940,9 +937,8 @@ export default function Tasks() {
                 <input
                   type="number"
                   value={createForm.update_reminder_hours}
-                  onChange={(e) => setCreateForm({ ...createForm, update_reminder_hours: parseInt(e.target.value) || 24 })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  min={1}
+                  disabled
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-500 cursor-not-allowed"
                   placeholder="24"
                 />
                 <p className="text-xs text-neutral-500 mt-1">
