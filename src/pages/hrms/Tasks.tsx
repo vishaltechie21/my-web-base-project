@@ -940,9 +940,8 @@ export default function Tasks() {
                 <input
                   type="number"
                   value={createForm.update_reminder_hours}
-                  onChange={(e) => setCreateForm({ ...createForm, update_reminder_hours: parseInt(e.target.value) || 24 })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  min={1}
+                  disabled
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-500 cursor-not-allowed"
                   placeholder="24"
                 />
                 <p className="text-xs text-neutral-500 mt-1">
