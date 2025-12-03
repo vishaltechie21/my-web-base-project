@@ -252,10 +252,34 @@ export default function Tasks() {
   }, [zohoFilters])
 
   const handleCreateTask = async () => {
-    if (!profile || !createForm.title || !createForm.assigned_to || !createForm.due_date) {
+    if (!profile) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'User information is missing. Please refresh and try again.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    const trimmedTitle = createForm.title.trim()
+    const trimmedDescription = (createForm.description || '').trim()
+    const descriptionLength = trimmedDescription.length
+
+    if (!trimmedTitle || !createForm.assigned_to || !createForm.due_date) {
       await Swal.fire({
         title: 'Validation Error',
         text: 'Please fill in all required fields',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (descriptionLength < 5 || descriptionLength > 200) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Description must be between 5 and 200 characters.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -302,6 +326,8 @@ export default function Tasks() {
       const taskService = new HrmsTaskService(profile)
       await taskService.createTask({
         ...createForm,
+        title: trimmedTitle,
+        description: trimmedDescription,
         due_date: formattedDueDate
       })
       
@@ -780,14 +806,22 @@ export default function Tasks() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Description</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Description <span className="text-error">*</span>
+                  <span className="text-xs text-neutral-500 ml-1">(5–200 characters)</span>
+                </label>
                 <textarea
                   value={createForm.description}
                   onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter task description"
                   rows={4}
+                  maxLength={200}
+                  required
                 />
+                <p className="text-xs text-neutral-500 mt-1">
+                  Minimum 5 and maximum 200 characters.
+                </p>
               </div>
 
               <div>
