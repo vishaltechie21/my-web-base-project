@@ -746,7 +746,7 @@ export default function ProfileSettings() {
                               Upload Photo
                               <input
                                 type="file"
-                                accept="image/jpeg,image/jpg,image/png"
+                                accept="image/jpeg,image/jpg,image/png,image/webp"
                                 className="hidden"
                                 onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                               />

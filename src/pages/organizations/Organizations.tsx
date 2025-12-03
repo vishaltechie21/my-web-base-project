@@ -1809,7 +1809,7 @@ function CreateManagerModal({
                       Upload
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
                         className="hidden"
                         onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                       />
@@ -1824,7 +1824,7 @@ function CreateManagerModal({
                         Remove
                       </button>
                     )}
-                    <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                    <p className="text-xs text-neutral-500 w-full">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                     {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
                   </div>
                 </div>
@@ -1978,7 +1978,7 @@ function CreateManagerModal({
                                 Upload
                                 <input
                                   type="file"
-                                  accept="image/*"
+                                  accept="image/jpeg,image/jpg,image/png,image/webp"
                                   className="hidden"
                                   onChange={(event) => handleAgentProfileImageChange(index, event.target.files?.[0])}
                                 />
@@ -2305,7 +2305,7 @@ function CreateAgentModal({
                     Upload
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
                       className="hidden"
                       onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                     />
@@ -2320,7 +2320,7 @@ function CreateAgentModal({
                       Remove
                     </button>
                   )}
-                  <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                  <p className="text-xs text-neutral-500 w-full">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                   {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
                 </div>
               </div>

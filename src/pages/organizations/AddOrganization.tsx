@@ -720,7 +720,7 @@ export default function AddOrganization() {
                       Upload Image
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
                         className="hidden"
                         onChange={(event) => handleOrganizationProfileImageChange(event.target.files?.[0])}
                       />
@@ -1247,7 +1247,7 @@ export default function AddOrganization() {
                             Upload
                             <input
                               type="file"
-                              accept="image/*"
+                              accept="image/jpeg,image/jpg,image/png,image/webp"
                               className="hidden"
                               onChange={(event) => handleManagerProfileImageChange(s.id, event.target.files?.[0])}
                             />
@@ -1737,7 +1737,7 @@ function PlannedUsersEditor({
                           Upload
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/jpg,image/png,image/webp"
                             className="hidden"
                             onChange={(event) => handleAgentProfileImageChange(u.id, event.target.files?.[0])}
                           />

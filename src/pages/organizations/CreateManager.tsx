@@ -850,14 +850,14 @@ export default function CreateManager() {
                         Upload
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/jpg,image/png,image/webp"
                           className="hidden"
                           onChange={event =>
                             handleManagerProfileImageChange(event.target.files?.[0] ?? undefined)
                           }
                         />
                       </label>
-                      <p className="text-xs text-neutral-500 text-center">Supports JPG or PNG up to 2MB.</p>
+                      <p className="text-xs text-neutral-500 text-center">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                     </>
                   ) : (
                     <>
@@ -869,7 +869,7 @@ export default function CreateManager() {
                         <i className="fas fa-times mr-2"></i>
                         Remove
                       </button>
-                      <p className="text-xs text-neutral-500 text-center">Supports JPG or PNG up to 2MB.</p>
+                      <p className="text-xs text-neutral-500 text-center">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                     </>
                   )}
 
@@ -1080,7 +1080,7 @@ export default function CreateManager() {
                                 Upload
                                 <input
                                   type="file"
-                                  accept="image/*"
+                                  accept="image/jpeg,image/jpg,image/png,image/webp"
                                   className="hidden"
                                   onChange={event =>
                                     handleAgentProfileImageChange(index, event.target.files?.[0])
@@ -1088,7 +1088,7 @@ export default function CreateManager() {
                                 />
                               </label>
                               <p className="text-xs text-neutral-500 text-center">
-                                Supports JPG or PNG up to 2MB.
+                                Supports JPG, PNG, JPEG or WEBP up to 250KB.
                               </p>
                             </>
                           ) : (
@@ -1102,7 +1102,7 @@ export default function CreateManager() {
                                 Remove
                               </button>
                               <p className="text-xs text-neutral-500 text-center">
-                                Supports JPG or PNG up to 2MB.
+                                Supports JPG, PNG, JPEG or WEBP up to 250KB.
                               </p>
                             </>
                           )}
