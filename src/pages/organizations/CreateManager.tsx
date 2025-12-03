@@ -9,8 +9,8 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import PasswordInput from '../../components/PasswordInput'
 
-const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 const PROFILE_IMAGE_COMPRESSED_LIMIT_BYTES = 450 * 1024 // ~0.45 MB payload to keep API request small
 const PROFILE_IMAGE_MAX_DIMENSION = 600
 const PROFILE_IMAGE_COMPRESSION_QUALITY = 0.75
@@ -850,14 +850,14 @@ export default function CreateManager() {
                         Upload
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/jpg,image/png,image/webp"
                           className="hidden"
                           onChange={event =>
                             handleManagerProfileImageChange(event.target.files?.[0] ?? undefined)
                           }
                         />
                       </label>
-                      <p className="text-xs text-neutral-500 text-center">Supports JPG or PNG up to 2MB.</p>
+                      <p className="text-xs text-neutral-500 text-center">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                     </>
                   ) : (
                     <>
@@ -869,7 +869,7 @@ export default function CreateManager() {
                         <i className="fas fa-times mr-2"></i>
                         Remove
                       </button>
-                      <p className="text-xs text-neutral-500 text-center">Supports JPG or PNG up to 2MB.</p>
+                      <p className="text-xs text-neutral-500 text-center">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                     </>
                   )}
 
@@ -1080,7 +1080,7 @@ export default function CreateManager() {
                                 Upload
                                 <input
                                   type="file"
-                                  accept="image/*"
+                                  accept="image/jpeg,image/jpg,image/png,image/webp"
                                   className="hidden"
                                   onChange={event =>
                                     handleAgentProfileImageChange(index, event.target.files?.[0])
@@ -1088,7 +1088,7 @@ export default function CreateManager() {
                                 />
                               </label>
                               <p className="text-xs text-neutral-500 text-center">
-                                Supports JPG or PNG up to 2MB.
+                                Supports JPG, PNG, JPEG or WEBP up to 250KB.
                               </p>
                             </>
                           ) : (
@@ -1102,7 +1102,7 @@ export default function CreateManager() {
                                 Remove
                               </button>
                               <p className="text-xs text-neutral-500 text-center">
-                                Supports JPG or PNG up to 2MB.
+                                Supports JPG, PNG, JPEG or WEBP up to 250KB.
                               </p>
                             </>
                           )}

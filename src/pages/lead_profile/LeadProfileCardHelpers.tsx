@@ -176,6 +176,13 @@ export const createRenderEditableCard = ({
                                 }
                                 setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
                             }}
+                            maxLength={
+                                fieldName === 'company'
+                                    ? 100
+                                    : fieldName === 'title'
+                                        ? 50
+                                        : undefined
+                            }
                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                             autoFocus
                         />

@@ -1068,9 +1068,7 @@ export default function Attendance() {
                                 />
                               ) : (
                                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3 flex-shrink-0">
-                                  <span className="text-primary text-sm font-semibold">
-                                    {employee?.name?.charAt(0).toUpperCase() || '?'}
-                                  </span>
+                                  <i className="fas fa-user text-primary text-sm"></i>
                                 </div>
                               )}
                               <div className="min-w-0">

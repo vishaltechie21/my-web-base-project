@@ -52,9 +52,11 @@ const io = new SocketIOServer(server, {
 let errorCount = 0;
 
 // Middleware
+const JSON_BODY_LIMIT = '600kb';
+
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true })); 
+app.use(express.json({ limit: JSON_BODY_LIMIT }));
+app.use(express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT })); 
 
 
 // General health check endpoint
