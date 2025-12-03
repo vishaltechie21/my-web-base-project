@@ -20,6 +20,8 @@ export default function ManualAttendance() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [attendanceMarked, setAttendanceMarked] = useState(false)
+  const [checkingAttendance, setCheckingAttendance] = useState(false)
   const [form, setForm] = useState<ManualFormState>(() => ({
     employee_id: '',
     date: new Date().toISOString().split('T')[0],
@@ -70,6 +72,38 @@ export default function ManualAttendance() {
 
     void loadEmployees()
   }, [profile])
+
+  // Check if attendance already exists for the selected employee and date
+  useEffect(() => {
+    const checkExistingAttendance = async () => {
+      if (!profile || !isHr || !form.employee_id || !form.date) {
+        setAttendanceMarked(false)
+        return
+      }
+
+      setCheckingAttendance(true)
+      try {
+        const attendanceService = new AttendanceService(profile)
+        const selectedDate = new Date(form.date)
+        selectedDate.setHours(0, 0, 0, 0)
+
+        const existingRecords = await attendanceService.getAttendanceRecords(
+          form.employee_id,
+          selectedDate,
+          selectedDate
+        )
+
+        setAttendanceMarked(existingRecords.length > 0)
+      } catch (err) {
+        console.error('Error checking existing attendance:', err)
+        setAttendanceMarked(false)
+      } finally {
+        setCheckingAttendance(false)
+      }
+    }
+
+    void checkExistingAttendance()
+  }, [profile, isHr, form.employee_id, form.date])
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -128,6 +162,9 @@ export default function ManualAttendance() {
           )
         }
       }
+
+      // Mark attendance as completed
+      setAttendanceMarked(true)
 
       await Swal.fire({
         title: 'Success!',
@@ -203,109 +240,162 @@ export default function ManualAttendance() {
             <p>You don&apos;t have any employees assigned to you yet.</p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-6 max-w-xl">
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                Employee <span className="text-error">*</span>
-              </label>
-              <select
-                value={form.employee_id}
-                onChange={(e) => setForm({ ...form, employee_id: e.target.value })}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-              >
-                <option value="">Select employee</option>
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Form Section - Takes 2 columns */}
+            <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-2">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Date <span className="text-error">*</span>
+                  Employee <span className="text-error">*</span>
                 </label>
-                <input
-                  type="date"
-                  value={form.date}
-                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                <select
+                  value={form.employee_id}
+                  onChange={(e) => {
+                    setForm({ ...form, employee_id: e.target.value })
+                    setAttendanceMarked(false) // Reset when employee changes
+                  }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   required
-                />
+                >
+                  <option value="">Select employee</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name}
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    Date <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={form.date}
+                    onChange={(e) => {
+                      setForm({ ...form, date: e.target.value })
+                      setAttendanceMarked(false) // Reset when date changes
+                    }}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    Check-in Time <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="time"
+                    value={form.check_in_time}
+                    onChange={(e) => setForm({ ...form, check_in_time: e.target.value })}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    required
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Check-in Time <span className="text-error">*</span>
+                  Status <span className="text-error">*</span>
                 </label>
-                <input
-                  type="time"
-                  value={form.check_in_time}
-                  onChange={(e) => setForm({ ...form, check_in_time: e.target.value })}
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value as AttendanceStatus })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   required
+                >
+                  <option value="present">Present</option>
+                  <option value="absent">Absent</option>
+                  <option value="half_day">Half Day</option>
+                  <option value="on_leave">On Leave</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Remarks
+                </label>
+                <textarea
+                  value={form.remarks}
+                  onChange={(e) => setForm({ ...form, remarks: e.target.value })}
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  rows={3}
+                  placeholder="Optional remarks..."
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                Status <span className="text-error">*</span>
-              </label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value as AttendanceStatus })}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-              >
-                <option value="present">Present</option>
-                <option value="absent">Absent</option>
-                <option value="half_day">Half Day</option>
-                <option value="on_leave">On Leave</option>
-              </select>
-            </div>
+              {attendanceMarked && (
+                <div className="rounded-lg border border-success/20 bg-success/10 px-4 py-3 text-success">
+                  <i className="fas fa-check-circle mr-2"></i>
+                  Attendance has already been marked for this employee on the selected date.
+                </div>
+              )}
 
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                Remarks
-              </label>
-              <textarea
-                value={form.remarks}
-                onChange={(e) => setForm({ ...form, remarks: e.target.value })}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                rows={3}
-                placeholder="Optional remarks..."
-              />
-            </div>
+              <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm({
+                      employee_id: employees[0]?.id ?? '',
+                      date: new Date().toISOString().split('T')[0],
+                      check_in_time: new Date().toTimeString().slice(0, 5),
+                      status: 'present',
+                      remarks: ''
+                    })
+                    setAttendanceMarked(false) // Reset when form is reset
+                  }}
+                  className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
+                  disabled={submitting || checkingAttendance}
+                >
+                  Reset
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed"
+                  disabled={submitting || attendanceMarked || checkingAttendance || !form.employee_id}
+                >
+                  {submitting ? 'Saving...' : checkingAttendance ? 'Checking...' : attendanceMarked ? 'Already Marked' : 'Mark Attendance'}
+                </button>
+              </div>
+            </form>
 
-            <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
-              <button
-                type="button"
-                onClick={() =>
-                  setForm({
-                    employee_id: employees[0]?.id ?? '',
-                    date: new Date().toISOString().split('T')[0],
-                    check_in_time: new Date().toTimeString().slice(0, 5),
-                    status: 'present',
-                    remarks: ''
-                  })
-                }
-                className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
-                disabled={submitting}
-              >
-                Reset
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-60"
-                disabled={submitting}
-              >
-                {submitting ? 'Saving...' : 'Mark Attendance'}
-              </button>
+            {/* Information Panel - Takes 1 column */}
+            <div className="lg:col-span-1">
+              <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 h-full">
+                <h3 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+                  <i className="fas fa-info-circle text-primary mr-2"></i>
+                  Quick Guide
+                </h3>
+                <div className="space-y-4 text-sm text-neutral-700">
+                  <div>
+                    <p className="font-medium text-neutral-900 mb-1">Status Options:</p>
+                    <ul className="space-y-1 ml-4 list-disc">
+                      <li><span className="font-medium">Present:</span> Employee is present</li>
+                      <li><span className="font-medium">Absent:</span> Employee is absent</li>
+                      <li><span className="font-medium">Half Day:</span> Employee worked half day</li>
+                      <li><span className="font-medium">On Leave:</span> Employee is on leave</li>
+                    </ul>
+                  </div>
+                  <div className="pt-4 border-t border-neutral-200">
+                    <p className="font-medium text-neutral-900 mb-1">Tips:</p>
+                    <ul className="space-y-1 ml-4 list-disc">
+                      <li>Select the employee from the dropdown</li>
+                      <li>Choose the date and check-in time</li>
+                      <li>Select appropriate status</li>
+                      <li>Add remarks if needed (optional)</li>
+                    </ul>
+                  </div>
+                  <div className="pt-4 border-t border-neutral-200">
+                    <p className="font-medium text-neutral-900 mb-1">Note:</p>
+                    <p className="text-neutral-600">
+                      If attendance already exists for the selected date, it will be updated instead of creating a new record.
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
-          </form>
+          </div>
         )}
       </div>
     </div>
