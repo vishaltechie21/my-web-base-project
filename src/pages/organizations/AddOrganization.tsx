@@ -10,7 +10,7 @@ import { OrganizationLeadStatusService } from '../../services/organizationLeadSt
 import { NumberInput } from '../../components/NumberInput'
 import { FaUserShield } from 'react-icons/fa'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useProfile } from '../../hooks/useProfile'
 
@@ -209,15 +209,16 @@ export default function AddOrganization() {
     })()
   }, [])
   const totalUsers = managers.reduce((acc, manager) => {
-    const validAgents = plannedUsers.filter(
-      (user) =>
+    const validAgents = plannedUsers.filter((user) => {
+      const passwordValid = !!user.password && !validatePasswordLength(user.password)
+      return (
         user.managerId === manager.id &&
         user.name.trim().length > 1 &&
         user.email.includes('@') &&
-        !!user.password &&
-        user.password.trim().length >= 8 &&
+        passwordValid &&
         !!user.phone?.trim()
-    )
+      )
+    })
     return acc + validAgents.length
   }, 0)
 
@@ -247,7 +248,7 @@ export default function AddOrganization() {
       trimmedOrganizationName.length > 1 &&
       !isOrganizationNameEmail &&
       emailRegex.test(trimmedOrganizationEmail) &&
-      organization.password.length >= 8
+      !validatePasswordLength(organization.password)
     )
   }
 
@@ -275,8 +276,8 @@ export default function AddOrganization() {
       if (!email.includes('@')) {
         return { valid: false, message: `Enter a valid email for ${label}.` }
       }
-      if (manager.password.length < 8) {
-        return { valid: false, message: `Use a password with at least 8 characters for ${label}.` }
+      if (validatePasswordLength(manager.password)) {
+        return { valid: false, message: validatePasswordLength(manager.password) ?? `Enter a valid password for ${label}.` }
       }
       const managerPhone = manager.phone.trim()
       const managerPhoneDigits = managerPhone.replace(/\D/g, '')
@@ -292,7 +293,7 @@ export default function AddOrganization() {
         (agent) =>
           agent.name.trim().length > 0 ||
           agent.email.trim().length > 0 ||
-          (agent.password?.trim().length ?? 0) > 0
+          !!agent.password?.trim()
       )
 
       if (filledAgents.length === 0) {
@@ -304,14 +305,14 @@ export default function AddOrganization() {
           agent.name.trim().length <= 1 ||
           !agent.email.includes('@') ||
           !agent.password ||
-          agent.password.trim().length < 8 ||
+          validatePasswordLength(agent.password) !== null ||
           !(agent.phone?.trim().length)
       )
 
       if (incompleteAgent) {
         return {
           valid: false,
-          message: `Provide name, valid email, and password (8+ chars) for every agent planned under ${label}.`
+          message: `Provide name, valid email, and password (${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} chars) for every agent planned under ${label}.`
         }
       }
     }
@@ -427,7 +428,7 @@ export default function AddOrganization() {
           (agent) =>
             agent.name.length > 1 &&
             agent.email.includes('@') &&
-            agent.password.length >= 8 &&
+            !validatePasswordLength(agent.password) &&
             (() => {
               const digits = agent.phone.replace(/\D/g, '')
               if (!agent.phone.trim()) return false
@@ -437,7 +438,7 @@ export default function AddOrganization() {
 
         if (!allAgentsValid) {
           throw new Error(
-            `Provide name, valid email, mobile number, and password (8+ chars) for every agent planned under ${managerLabel}.`
+            `Provide name, valid email, mobile number, and password (${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} chars) for every agent planned under ${managerLabel}.`
           )
         }
 
@@ -651,9 +652,10 @@ export default function AddOrganization() {
                   onChange={(e) => {
                     const value = e.target.value
                     setOrganization((p) => ({ ...p, password: value }))
-                    const passwordError = validateInputLength(value, 'password')
+                    const passwordError = validatePasswordLength(value)
                     setOrganizationPasswordError(passwordError)
                   }}
+                  minLength={MIN_PASSWORD_LENGTH}
                   maxLength={MAX_PASSWORD_LENGTH}
                   autoComplete="new-password"
                   className={`w-full rounded-xl border px-4 py-3 pr-12 focus:ring-2 transition-colors duration-200 ${
@@ -665,7 +667,9 @@ export default function AddOrganization() {
                     {organizationPasswordError}
                   </p>
                 )}
-                <p className="text-xs text-neutral-500">Minimum 8 characters required</p>
+                <p className="text-xs text-neutral-500">
+                  Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
+                </p>
               </div>
             </div>
 
@@ -1141,9 +1145,10 @@ export default function AddOrganization() {
                         onChange={(e) => {
                           const value = e.target.value
                           updateManager(s.id, { password: value })
-                          const error = validateInputLength(value, 'password')
+                          const error = validatePasswordLength(value)
                           setManagerPasswordErrors(prev => ({ ...prev, [s.id]: error }))
                         }}
+                        minLength={MIN_PASSWORD_LENGTH}
                         maxLength={MAX_PASSWORD_LENGTH}
                         autoComplete="new-password"
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
@@ -1602,9 +1607,11 @@ function PlannedUsersEditor({
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-neutral-600">Password</label>
                   <PasswordInput
-                    placeholder="Password"
+                    placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                     value={u.password ?? ''}
                     onChange={(e) => updateRow(u.id, { password: e.target.value })}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    maxLength={MAX_PASSWORD_LENGTH}
                     autoComplete="new-password"
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   />
