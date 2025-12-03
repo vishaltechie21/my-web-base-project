@@ -93,7 +93,7 @@ export default function ProfileSettings() {
     }
   }, [activeTab, profile?.role])
 
-  const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
+  const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
 
   const handleProfileImageChange = async (file?: File) => {
     setProfileImageError(null)

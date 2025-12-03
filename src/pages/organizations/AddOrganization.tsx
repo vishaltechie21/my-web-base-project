@@ -19,8 +19,8 @@ const AVAILABLE_PERMISSIONS = getAvailablePermissions()
 const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
 
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 
 const readFileAsDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
