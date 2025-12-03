@@ -55,7 +55,7 @@ export class OrganizationLeadStatusService {
     { status: 'Unqualified', category: 'qualification', icon: 'fa-times-circle', color: 'bg-error-light text-error-dark border-error-light' },
     { status: 'Cold Lead', category: 'qualification', icon: 'fa-snowflake', color: 'bg-neutral-100 text-neutral-600 border-neutral-200' },
     { status: 'Warm Lead', category: 'qualification', icon: 'fa-sun', color: 'bg-warning-light text-warning-dark border-warning-light' },
-    { status: 'Hot Lead', category: 'qualification', icon: 'fa-fire', color: 'bg-error text-white border-error' },
+    { status: 'Hot Lead', category: 'qualification', icon: 'fa-fire', color: 'bg-neutral-50 text-neutral-700 border-neutral-200' },
     { status: 'Pending Review', category: 'qualification', icon: 'fa-hourglass-half', color: 'bg-info-light text-info-dark border-info-light' },
     
     // Engagement statuses
