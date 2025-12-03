@@ -276,6 +276,16 @@ export default function Tasks() {
       return
     }
 
+    if (trimmedTitle.length < 50 || trimmedTitle.length > 100) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Title must be between 50 and 100 characters.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
     if (descriptionLength < 5 || descriptionLength > 200) {
       await Swal.fire({
         title: 'Validation Error',
@@ -794,6 +804,7 @@ export default function Tasks() {
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Title <span className="text-error">*</span>
+                  <span className="text-xs text-neutral-500 ml-1">(50–100 characters)</span>
                 </label>
                 <input
                   type="text"
@@ -801,6 +812,7 @@ export default function Tasks() {
                   onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter task title"
+                  maxLength={100}
                   required
                 />
               </div>
