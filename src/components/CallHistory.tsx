@@ -34,7 +34,14 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
 
   const handleNavigateToCallDetails = (callId: string) => {
     if (!callId) return;
-    navigate(`/calls/${callId}`);
+
+    if (user?.role === 'agent') {
+      navigate(`/agent/calls/${callId}`);
+    } else if (user?.role === 'manager') {
+      navigate(`/manager/calls/${callId}`);
+    } else {
+      navigate(`/calls/${callId}`);
+    }
   };
 
   const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>, callId: string) => {

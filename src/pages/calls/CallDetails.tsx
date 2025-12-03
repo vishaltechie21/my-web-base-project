@@ -45,10 +45,10 @@ export default function CallDetails() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (callId && user?.organization_token) {
-      loadCallDetails();
+    if (callId && user) {
+      void loadCallDetails();
     }
-  }, [callId, user?.organization_token]);
+  }, [callId, user?.id, user?.role, user?.organization_id]);
 
   const loadCallDetails = async () => {
     try {
@@ -60,13 +60,16 @@ export default function CallDetails() {
         return;
       }
 
-      if (!user?.organization_token) {
-        setError('Organization token not found');
+      if (!user) {
+        setError('User not loaded');
         return;
       }
 
-      // Fetch real call details from the database
-      const { data, error } = await supabase
+      // Determine organization scope
+      const organizationId = user.organization_id || user.id;
+
+      // Base query for this call within the organization
+      let query = supabase
         .from('call_logs')
         .select(`
           *,
@@ -74,8 +77,39 @@ export default function CallDetails() {
           users!call_logs_agent_id_fkey(id, name, phone)
         `)
         .eq('id', callId)
-        .eq('organization_id', user.id)
-        .single();
+        .eq('organization_id', organizationId);
+
+      // Role-based access:
+      // - Organization: can see all calls for the org
+      // - Manager: can see calls of agents under them
+      // - Agent: can see only their own calls
+      if (user.role === 'agent') {
+        if (user.phone) {
+          // Match by normalized phone OR explicit agent_id
+          const normalizedPhone = user.phone.replace(/\D/g, '');
+          query = query.or(
+            `caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`
+          );
+        } else {
+          query = query.eq('agent_id', user.id);
+        }
+      } else if (user.role === 'manager') {
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', user.id)
+          .eq('role', 'agent');
+
+        const agentIds = (teamAgents || []).map(agent => agent.id);
+        if (agentIds.length > 0) {
+          query = query.in('agent_id', agentIds);
+        } else {
+          // No agents under this manager; effectively no calls
+          query = query.eq('id', 'no-matching-calls-manager-no-agents');
+        }
+      }
+
+      const { data, error } = await query.single();
 
       if (error) {
         console.error('Error loading call details:', error);
@@ -314,19 +348,6 @@ export default function CallDetails() {
                     >
                       Your browser does not support the audio element.
                     </audio>
-
-                    {/* Download Link as Fallback */}
-                    <div className="text-sm">
-                      <a
-                        href={callDetails.recording_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:text-primary-dark cursor-pointer inline-flex items-center"
-                      >
-                        <i className="fas fa-download mr-1"></i>
-                        Download Recording
-                      </a>
-                    </div>
                   </div>
                 ) : (
                   <span className="text-neutral-500 italic">No recording available</span>

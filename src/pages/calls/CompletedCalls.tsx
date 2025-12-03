@@ -176,12 +176,35 @@ export default function CompletedCalls() {
       setLoading(true);
       setError(null);
 
-      // Build query with filters - filter for completed/answered status
+      // Build base query with filters - filter for completed/answered status
+      const organizationId = user?.organization_id || user?.id;
+
       let query = supabase
         .from('call_logs')
         .select('*', { count: 'exact' })
-        .eq('organization_id', user?.organization_id || user?.id)
+        .eq('organization_id', organizationId)
         .in('call_status', ['completed', 'answered']);
+
+      // Role-based visibility
+      if (user?.role === 'agent') {
+        // Agent: only their own calls
+        query = query.eq('agent_id', user.id);
+      } else if (user?.role === 'manager') {
+        // Manager: calls from agents under this manager
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', user.id)
+          .eq('role', 'agent');
+
+        const agentIds = (teamAgents || []).map(a => a.id);
+        if (agentIds.length > 0) {
+          query = query.in('agent_id', agentIds);
+        } else {
+          // No team agents → no calls
+          query = query.eq('id', 'no-matching-calls-manager-no-agents');
+        }
+      }
 
       // Apply date range filter
       if (filters.dateRange.start) {
@@ -690,7 +713,15 @@ export default function CompletedCalls() {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                               <button
-                                onClick={() => navigate(`/calls/${call.id}`)}
+                                onClick={() => {
+                                  if (user?.role === 'agent') {
+                                    navigate(`/agent/calls/${call.id}`);
+                                  } else if (user?.role === 'manager') {
+                                    navigate(`/manager/calls/${call.id}`);
+                                  } else {
+                                    navigate(`/calls/${call.id}`);
+                                  }
+                                }}
                                 className="text-primary hover:text-primary-dark"
                               >
                                 <i className="fas fa-eye mr-1"></i>
