@@ -93,6 +93,13 @@ export default function CreateHr() {
     setErrors((prev) => ({ ...prev, [name]: undefined }))
   }
 
+  const handleNameChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    // Allow only alphabetic characters and spaces
+    const sanitizedValue = event.target.value.replace(/[^A-Za-z\s]/g, '')
+    setForm((prev) => ({ ...prev, name: sanitizedValue }))
+    setErrors((prev) => ({ ...prev, name: undefined }))
+  }
+
   if (profileLoading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -139,11 +146,12 @@ export default function CreateHr() {
                 id="name"
                 name="name"
                 value={form.name}
-                onChange={handleChange}
+                onChange={handleNameChange}
                 className="w-full border border-neutral-200 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
                 placeholder="Enter full name"
               />
               {errors.name && <p className="text-sm text-error mt-1">{errors.name}</p>}
+              <p className="text-xs text-neutral-500 mt-1">Only letters and spaces allowed</p>
             </div>
             <div>
               <label htmlFor="email" className="block text-sm font-semibold text-neutral-700 mb-1">
