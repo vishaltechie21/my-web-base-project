@@ -371,6 +371,7 @@ export interface CreateOnboardingData {
   hr_manager_id: string
   reporting_manager_id?: string
   date_of_joining: string
+   date_of_birth?: string
   address?: string
   aadhaar?: string
   pan?: string

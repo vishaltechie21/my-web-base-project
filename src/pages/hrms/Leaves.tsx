@@ -1035,7 +1035,12 @@ function LeaveTypesTab({
               }`}
             >
               <div className="flex items-start justify-between mb-3">
-                <h3 className="text-lg font-semibold text-neutral-900">{type.name}</h3>
+                <h3
+                  className="text-lg font-semibold text-neutral-900 truncate max-w-xs"
+                  title={type.name}
+                >
+                  {type.name}
+                </h3>
                 <span
                   className={`px-2 py-1 rounded text-xs font-medium ${
                     type.is_active
