@@ -6,6 +6,7 @@ import { HrManagementService } from '../../../services/hrManagementService'
 import { supabase } from '../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
+import { sanitizeAlphabeticInput, MAX_NAME_LENGTH } from '../../../utils/inputSanitizers'
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12
@@ -260,14 +261,16 @@ export default function CreateOnboarding() {
               type="text"
               value={formData.name}
               onChange={(e) => {
-                // Allow only alphabetic characters and spaces
-                const value = e.target.value.replace(/[^A-Za-z\s]/g, '')
+                const value = sanitizeAlphabeticInput(e.target.value)
                 setFormData({ ...formData, name: value })
               }}
+              maxLength={MAX_NAME_LENGTH}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
-            <p className="text-xs text-neutral-500 mt-1">Only letters and spaces allowed</p>
+            <p className="text-xs text-neutral-500 mt-1">
+              Only letters and spaces allowed, up to {MAX_NAME_LENGTH} characters
+            </p>
           </div>
 
           <div>
