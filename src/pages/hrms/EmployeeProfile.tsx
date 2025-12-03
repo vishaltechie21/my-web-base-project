@@ -190,6 +190,65 @@ export default function EmployeeProfile() {
           documents={documents}
           onManageFeatures={() => setShowFeatureModal(true)}
           canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator'}
+          canChangeStatus={profile?.role === 'organization'}
+          onChangeStatus={async () => {
+            if (!profile || profile.role !== 'organization') {
+              return
+            }
+
+            const { value: newStatus, isDismissed } = await Swal.fire({
+              title: 'Change Employee Status',
+              input: 'select',
+              inputOptions: {
+                active: 'Active',
+                inactive: 'Inactive',
+                terminated: 'Terminated'
+              },
+              inputValue: employee.status || 'active',
+              showCancelButton: true,
+              confirmButtonText: 'Update Status',
+              cancelButtonText: 'Cancel'
+            })
+
+            if (isDismissed || !newStatus) {
+              return
+            }
+
+            try {
+              const { error } = await supabase
+                .from('users')
+                .update({ status: newStatus, employment_status: newStatus })
+                .eq('id', employee.id)
+
+              if (error) {
+                throw error
+              }
+
+              setEmployee((prev) => (prev ? { ...prev, status: newStatus } : prev))
+              setEmployeeData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      employment_status: newStatus
+                    }
+                  : prev
+              )
+
+              await Swal.fire({
+                title: 'Success',
+                text: 'Employee status updated successfully.',
+                icon: 'success',
+                confirmButtonText: 'OK'
+              })
+            } catch (error) {
+              await Swal.fire({
+                title: 'Error',
+                text: error instanceof Error ? error.message : 'Failed to update employee status',
+                icon: 'error',
+                confirmButtonText: 'OK'
+              })
+            }
+          }}
         />
       ) : (
         /* Timeline Tab */

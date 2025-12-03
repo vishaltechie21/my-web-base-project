@@ -245,7 +245,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
             collapsed={collapsed}
           />
           {!collapsed && boardingOpen && (
-            <div className="pl-6 space-y-2">
+            <div className="pl-6 space-y-2 mt-2">
               {canAccessOnboarding && (
                 <NavItem
                   to="/hrms/onboarding"
