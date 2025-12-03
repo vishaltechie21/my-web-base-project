@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from '../../api';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
+import { formatCallTime } from '../../utils/timeFormat';
 
 interface CallDetails {
   id: string;
@@ -118,16 +118,9 @@ export default function CallDetails() {
     return Math.max(0, diffInSeconds);
   };
 
-  const formatDateTime = (dateString: string): string => {
-    return new Date(dateString).toLocaleString('en-IN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    });
+  const formatDateTime = (timestamp: string): string => {
+    const { date, time } = formatCallTime(timestamp);
+    return `${date} ${time}`;
   };
 
   const getStatusColor = (status: string): string => {
@@ -216,7 +209,7 @@ export default function CallDetails() {
             <div>
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Details</h1>
               <p className="text-neutral-600 text-lg">
-                Detailed information about call ID: {callDetails.id}
+                Detailed information about call ID: {callDetails.smartflo_call_id}
               </p>
             </div>
           </div>
