@@ -1,14 +1,14 @@
-import { useState, useEffect } from 'react'
-import { TaskService } from '../services/taskService'
-import type { TaskWithDetails, TaskStatus } from '../types/timeline'
+import { useState, useEffect } from "react";
+import { TaskService } from "../services/taskService";
+import type { TaskWithDetails, TaskStatus } from "../types/timeline";
 
 interface TaskListModalProps {
-  isOpen: boolean
-  onClose: () => void
-  onTaskClick: (task: TaskWithDetails) => void
-  leadId: string
-  status: TaskStatus
-  title: string
+  isOpen: boolean;
+  onClose: () => void;
+  onTaskClick: (task: TaskWithDetails) => void;
+  leadId: string;
+  status: TaskStatus;
+  title: string;
 }
 
 export default function TaskListModal({
@@ -17,110 +17,110 @@ export default function TaskListModal({
   onTaskClick,
   leadId,
   status,
-  title
+  title,
 }: TaskListModalProps) {
-  const [tasks, setTasks] = useState<TaskWithDetails[]>([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Load tasks when modal opens
   useEffect(() => {
     if (isOpen) {
-      loadTasks()
+      loadTasks();
     }
-  }, [isOpen, leadId, status])
+  }, [isOpen, leadId, status]);
 
   // Handle escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
+      if (e.key === "Escape") {
+        onClose();
       }
-    }
+    };
 
     if (isOpen) {
-      document.addEventListener('keydown', handleEscape)
-      document.body.style.overflow = 'hidden'
+      document.addEventListener("keydown", handleEscape);
+      document.body.style.overflow = "hidden";
     }
 
     return () => {
-      document.removeEventListener('keydown', handleEscape)
-      document.body.style.overflow = 'unset'
-    }
-  }, [isOpen, onClose])
+      document.removeEventListener("keydown", handleEscape);
+      document.body.style.overflow = "unset";
+    };
+  }, [isOpen, onClose]);
 
   const loadTasks = async () => {
-    setLoading(true)
-    setError(null)
+    setLoading(true);
+    setError(null);
 
     try {
-      const taskData = await TaskService.getTasksForLead(leadId, status)
-      setTasks(taskData)
+      const taskData = await TaskService.getTasksForLead(leadId, status);
+      setTasks(taskData);
     } catch (err) {
-      console.error('Error loading tasks:', err)
-      setError('Failed to load tasks')
+      console.error("Error loading tasks:", err);
+      setError("Failed to load tasks");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
-      case 'call':
-        return 'fas fa-phone'
-      case 'meeting':
-        return 'fas fa-calendar-alt'
-      case 'email':
-        return 'fas fa-envelope'
+      case "call":
+        return "fas fa-phone";
+      case "meeting":
+        return "fas fa-calendar-alt";
+      case "email":
+        return "fas fa-envelope";
       default:
-        return 'fas fa-tasks'
+        return "fas fa-tasks";
     }
-  }
+  };
 
   const getTaskTypeColor = (taskType: string) => {
     switch (taskType) {
-      case 'call':
-        return 'text-blue-600 bg-blue-100'
-      case 'meeting':
-        return 'text-green-600 bg-green-100'
-      case 'email':
-        return 'text-purple-600 bg-purple-100'
+      case "call":
+        return "text-blue-600 bg-blue-100";
+      case "meeting":
+        return "text-green-600 bg-green-100";
+      case "email":
+        return "text-purple-600 bg-purple-100";
       default:
-        return 'text-gray-600 bg-gray-100'
+        return "text-gray-600 bg-gray-100";
     }
-  }
+  };
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case 'urgent':
-        return 'text-red-600 bg-red-100'
-      case 'high':
-        return 'text-orange-600 bg-orange-100'
-      case 'normal':
-        return 'text-blue-600 bg-blue-100'
-      case 'low':
-        return 'text-gray-600 bg-gray-100'
+      case "urgent":
+        return "text-red-600 bg-red-100";
+      case "high":
+        return "text-orange-600 bg-orange-100";
+      case "normal":
+        return "text-blue-600 bg-blue-100";
+      case "low":
+        return "text-gray-600 bg-gray-100";
       default:
-        return 'text-gray-600 bg-gray-100'
+        return "text-gray-600 bg-gray-100";
     }
-  }
+  };
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
     const year = date.getFullYear();
     return `${day}/${month}/${year}`;
-  }
+  };
 
   const formatTime = (dateString: string) => {
-    return new Date(dateString).toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  }
+    return new Date(dateString).toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
 
-  if (!isOpen) return null
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
@@ -137,11 +137,17 @@ export default function TaskListModal({
           <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
             <div>
               <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                <i className={`fas ${status === 'open' ? 'fa-folder-open text-yellow-600' : 'fa-check-circle text-green-600'}`} />
+                <i
+                  className={`fas ${
+                    status === "open"
+                      ? "fa-folder-open text-yellow-600"
+                      : "fa-check-circle text-green-600"
+                  }`}
+                />
                 {title}
               </h3>
               <p className="text-sm text-gray-500 mt-1">
-                {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'} found
+                {tasks.length} {tasks.length === 1 ? "task" : "tasks"} found
               </p>
             </div>
             <button
@@ -177,15 +183,18 @@ export default function TaskListModal({
             ) : tasks.length === 0 ? (
               <div className="flex items-center justify-center py-12">
                 <div className="text-center">
-                  <i className={`fas ${status === 'open' ? 'fa-folder-open' : 'fa-check-circle'} text-4xl text-gray-300 mb-4`} />
+                  <i
+                    className={`fas ${
+                      status === "open" ? "fa-folder-open" : "fa-check-circle"
+                    } text-4xl text-gray-300 mb-4`}
+                  />
                   <h4 className="text-lg font-medium text-gray-900 mb-2">
                     No {status} tasks found
                   </h4>
                   <p className="text-gray-500">
-                    {status === 'open'
-                      ? 'All tasks for this lead have been completed or no tasks have been created yet.'
-                      : 'No tasks have been completed for this lead yet.'
-                    }
+                    {status === "open"
+                      ? "All tasks for this lead have been completed or no tasks have been created yet."
+                      : "No tasks have been completed for this lead yet."}
                   </p>
                 </div>
               </div>
@@ -202,8 +211,16 @@ export default function TaskListModal({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-3 mb-2">
                           {/* Task Type Icon */}
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
-                            <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-sm`} />
+                          <div
+                            className={`w-8 h-8 rounded-full flex items-center justify-center ${getTaskTypeColor(
+                              task.task_metadata.task_type
+                            )}`}
+                          >
+                            <i
+                              className={`${getTaskTypeIcon(
+                                task.task_metadata.task_type
+                              )} text-sm`}
+                            />
                           </div>
 
                           {/* Task Subject */}
@@ -212,28 +229,34 @@ export default function TaskListModal({
                           </h4>
 
                           {/* Priority Badge */}
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
+                          <span
+                            className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(
+                              task.task_metadata.task_priority
+                            )}`}
+                          >
                             {task.task_metadata.task_priority.toUpperCase()}
                           </span>
                         </div>
 
                         {/* Description */}
                         {task.description && (
-                          <p className="text-sm text-gray-600 mb-2 line-clamp-2">
+                          <p className="text-sm text-gray-600 mb-2 line-clamp-2 break-words overflow-hidden">
                             {task.description}
                           </p>
                         )}
 
                         {/* Meeting Date/Time (for meeting tasks) */}
-                        {task.task_metadata.task_type === 'meeting' && task.task_metadata.meeting_date && (
-                          <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
-                            <i className="fas fa-calendar text-xs" />
-                            <span>
-                              {formatDate(task.task_metadata.meeting_date)}
-                              {task.task_metadata.meeting_time && ` at ${task.task_metadata.meeting_time}`}
-                            </span>
-                          </div>
-                        )}
+                        {task.task_metadata.task_type === "meeting" &&
+                          task.task_metadata.meeting_date && (
+                            <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
+                              <i className="fas fa-calendar text-xs" />
+                              <span>
+                                {formatDate(task.task_metadata.meeting_date)}
+                                {task.task_metadata.meeting_time &&
+                                  ` at ${task.task_metadata.meeting_time}`}
+                              </span>
+                            </div>
+                          )}
 
                         {/* Due Date */}
                         {task.task_metadata.due_date && (
@@ -241,7 +264,8 @@ export default function TaskListModal({
                             <i className="fas fa-clock text-xs" />
                             <span>
                               Due: {formatDate(task.task_metadata.due_date)}
-                              {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                              {task.task_metadata.due_time &&
+                                ` at ${task.task_metadata.due_time}`}
                             </span>
                           </div>
                         )}
@@ -249,23 +273,30 @@ export default function TaskListModal({
                         {/* Creator and Date */}
                         <div className="flex items-center gap-4 text-xs text-gray-500">
                           <span>
-                            Created by {task.creator_name} ({task.creator_role.charAt(0).toUpperCase() + task.creator_role.slice(1)})
+                            Created by {task.creator_name} (
+                            {task.creator_role.charAt(0).toUpperCase() +
+                              task.creator_role.slice(1)}
+                            )
                           </span>
                           <span>•</span>
                           <span>
-                            {formatDate(task.created_at)} at {formatTime(task.created_at)}
+                            {formatDate(task.created_at)} at{" "}
+                            {formatTime(task.created_at)}
                           </span>
                         </div>
                       </div>
 
                       {/* Status and Action */}
                       <div className="flex items-center gap-2 ml-4">
-                        {status === 'closed' && task.task_metadata.completed_at && (
-                          <div className="text-xs text-gray-500 text-right">
-                            <div>Completed</div>
-                            <div>{formatDate(task.task_metadata.completed_at)}</div>
-                          </div>
-                        )}
+                        {status === "closed" &&
+                          task.task_metadata.completed_at && (
+                            <div className="text-xs text-gray-500 text-right">
+                              <div>Completed</div>
+                              <div>
+                                {formatDate(task.task_metadata.completed_at)}
+                              </div>
+                            </div>
+                          )}
                         <i className="fas fa-chevron-right text-gray-400 group-hover:text-blue-600 transition-colors" />
                       </div>
                     </div>
@@ -287,5 +318,5 @@ export default function TaskListModal({
         </div>
       </div>
     </div>
-  )
+  );
 }

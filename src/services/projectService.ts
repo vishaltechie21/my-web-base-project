@@ -101,7 +101,7 @@ export class ProjectService {
   }
 
   /**
-   * Get all projects for an organization
+   * Get all projects for an organization based on logged-in user
    */
   static async getProjects(user: CrmUserProfile): Promise<Project[]> {
     try {
@@ -129,22 +129,53 @@ export class ProjectService {
   }
 
   /**
-   * Get a single project with all its plots
+   * Get all projects for a specific organization ID
+   * Used by administrators when viewing inventory for an organization
    */
-  static async getProject(projectId: string, user: CrmUserProfile): Promise<ProjectWithPlots> {
+  static async getProjectsForOrganizationId(organizationId: string): Promise<Project[]> {
     try {
-      const organizationId = this.getOrganizationId(user)
       if (!organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      // Fetch project
-      const { data: projectData, error: projectError } = await supabase
+      const { data, error } = await supabase
+        .from('projects')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        console.error('Error fetching projects for organization:', error)
+        throw new Error(`Failed to fetch projects: ${error.message}`)
+      }
+
+      return (data as Project[]) || []
+    } catch (error) {
+      console.error('Error in getProjectsForOrganizationId:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get a single project with all its plots
+   */
+  static async getProject(projectId: string, user: CrmUserProfile): Promise<ProjectWithPlots> {
+    try {
+      // Administrators can view any project's inventory irrespective of organization
+      let projectQuery = supabase
         .from('projects')
         .select('*')
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (user.role !== 'administrator') {
+        const organizationId = this.getOrganizationId(user)
+        if (!organizationId) {
+          throw new Error('Organization ID not found')
+        }
+        projectQuery = projectQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: projectData, error: projectError } = await projectQuery.single()
 
       if (projectError) {
         console.error('Error fetching project:', projectError)

@@ -184,12 +184,8 @@ export default function Leads() {
             if (agentsError) throw agentsError
 
             const agentIds = managerAgents?.map(agent => agent.id) || []
-            if (agentIds.length > 0) {
-              query = query.in('assigned_to', agentIds)
-            } else {
-              // If manager has no agents, show no leads
-              query = query.eq('id', 'no-leads-for-manager')
-            }
+            const allowedAssignees = [profile.id, ...agentIds]
+            query = query.in('assigned_to', allowedAssignees)
           } else if (profile?.role === 'agent') {
             // Agents can only see leads assigned to them
             query = query.eq('assigned_to', profile.id)
@@ -242,7 +238,7 @@ export default function Leads() {
           .order('name')
 
         if (profile.role === 'organization') {
-          query = query.in('role', ['manager', 'agent']).eq('organization_id', profile.id)
+          query = query.eq('role', 'agent').eq('organization_id', profile.id)
         } else if (profile.role === 'manager') {
           query = query.eq('parent_id', profile.id).eq('role', 'agent')
         } else {
@@ -298,12 +294,8 @@ export default function Leads() {
             if (agentsError) throw agentsError
 
             const agentIds = managerAgents?.map(agent => agent.id) || []
-            if (agentIds.length > 0) {
-              query = query.in('assigned_to', agentIds)
-            } else {
-              // If manager has no agents, show no deals
-              query = query.eq('id', 'no-deals-for-manager')
-            }
+            const allowedAssignees = [profile.id, ...agentIds]
+            query = query.in('assigned_to', allowedAssignees)
           } else if (profile.role === 'agent') {
             // Agents can only see deals assigned to them
             query = query.eq('assigned_to', profile.id)
@@ -362,12 +354,8 @@ export default function Leads() {
             if (agentsError) throw agentsError
 
             const agentIds = managerAgents?.map(agent => agent.id) || []
-            if (agentIds.length > 0) {
-              query = query.in('assigned_to', agentIds)
-            } else {
-              // If manager has no agents, show no leads
-              query = query.eq('id', 'no-leads-for-manager')
-            }
+            const allowedAssignees = [profile.id, ...agentIds]
+            query = query.in('assigned_to', allowedAssignees)
           } else if (profile.role === 'agent') {
             // Agents can only see leads assigned to them
             query = query.eq('assigned_to', profile.id)
@@ -1849,7 +1837,9 @@ function AssignLeadModal({
       ? assignableUsers.filter(user => user.organization_id === lead.organization_id)
       : assignableUsers
 
-    return byOrganization.filter(user => user.id !== lead.assigned_to)
+    return byOrganization
+      .filter(user => user.id !== lead.assigned_to)
+      .filter(user => user.role === 'agent')
   }, [assignableUsers, lead.organization_id, lead.assigned_to])
 
   // Reset form when modal opens
@@ -1908,13 +1898,13 @@ function AssignLeadModal({
               Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
             </h3>
             <p className="text-neutral-600 text-sm">
-              Select a user or manager to assign this lead to:
+              Select an agent to assign this lead to:
             </p>
           </div>
 
           <div className="mb-6">
             <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Select Profile *
+              Select Agent *
             </label>
             {loadingUsers ? (
               <div className="flex items-center justify-center p-4 border border-neutral-300 rounded-lg">
@@ -1936,7 +1926,7 @@ function AssignLeadModal({
                 <option value="">Select a profile...</option>
                 {filteredAssignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>
-                    {user.name} ({user.email}) - {user.role === 'manager' ? 'Manager' : 'Agent'}
+                    {user.name} ({user.email}) - Agent
                   </option>
                 ))}
               </select>

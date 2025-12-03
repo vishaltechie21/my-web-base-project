@@ -467,10 +467,10 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                     >
                                         <option value="" disabled>Choose an agent...</option>
                                         {assignableUsers
-                                            .filter(user => user.id !== lead.assigned_to)
+                                            .filter(user => user.id !== lead.assigned_to && user.role === 'agent')
                                             .map((user) => (
                                                 <option key={user.id} value={user.id}>
-                                                    {user.name} {user.email ? `(${user.email})` : ''} - {user.role === 'manager' ? 'Manager' : 'Agent'}
+                                                    {user.name} {user.email ? `(${user.email})` : ''} - Agent
                                                 </option>
                                             ))}
                                     </select>
@@ -480,7 +480,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                     <p className="mt-2 mb-4 text-xs text-neutral-600">
                                         <i className="fas fa-info-circle mr-1 text-primary"></i>
                                         {profile?.role === 'organization'
-                                            ? 'You can reassign to any manager or agent in your organization'
+                                            ? 'You can reassign to any agent in your organization'
                                             : 'You can reassign to any agent under your management'}
                                     </p>
                                 )}
@@ -541,7 +541,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                 className="px-4 py-2.5 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2 shadow-sm"
                             >
                                 <i className="fas fa-check"></i>
-                                {lead.assigned_to ? 'Confirm Reassignment' : 'Assign Agent'}
+                                {lead.assigned_to ? 'Confirm Reassignment' : 'Assign'}
                             </button>
                         </div>
                     </div>

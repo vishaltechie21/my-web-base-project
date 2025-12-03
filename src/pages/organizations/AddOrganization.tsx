@@ -91,6 +91,7 @@ export default function AddOrganization() {
   const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>({})
   const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
   const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
+  const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>({})
   const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
   const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
 
@@ -258,6 +259,22 @@ export default function AddOrganization() {
 
   function canContinueFromStep3(): boolean {
     return organization.permissions.length > 0
+  }
+
+  const validateManagerPhoneInput = (raw: string): string | null => {
+    const managerPhone = raw.trim()
+    if (!managerPhone) {
+      return 'Mobile number is required.'
+    }
+    const managerPhoneDigits = managerPhone.replace(/\D/g, '')
+    if (managerPhone.startsWith('+91')) {
+      if (managerPhoneDigits.length !== 12) {
+        return 'Enter a valid mobile number (10 digits after +91).'
+      }
+    } else if (managerPhoneDigits.length !== 10) {
+      return 'Enter a valid 10-digit mobile number.'
+    }
+    return null
   }
 
   function validateTeamStructure(): { valid: boolean; message: string | null } {
@@ -1163,17 +1180,31 @@ export default function AddOrganization() {
                         </p>
                       )}
                     </div>
-                  <div className="space-y-2">
-                    <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
-                    <input
-                      type="tel"
-                      placeholder="Enter manager mobile number"
-                      value={s.phone}
-                      onChange={(e) => updateManager(s.id, { phone: e.target.value })}
-                      autoComplete="tel"
-                      className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                    />
-                  </div>
+                    <div className="space-y-2">
+                      <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
+                      <input
+                        type="tel"
+                        placeholder="Enter manager mobile number"
+                        value={s.phone}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          updateManager(s.id, { phone: value })
+                          const error = validateManagerPhoneInput(value)
+                          setManagerPhoneErrors(prev => ({ ...prev, [s.id]: error }))
+                        }}
+                        autoComplete="tel"
+                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
+                          managerPhoneErrors[s.id]
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                        }`}
+                      />
+                      {managerPhoneErrors[s.id] && (
+                        <p className="mt-1 text-xs text-error" role="alert">
+                          {managerPhoneErrors[s.id]}
+                        </p>
+                      )}
+                    </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Agents to Create</label>
                       <NumberInput
@@ -1552,106 +1583,172 @@ function PlannedUsersEditor({
         </div>
       ) : (
         <div className="space-y-3">
-          {existing.map((u, i) => (
-            <div key={u.id} className="rounded-lg border border-neutral-200 p-4 bg-neutral-100">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center space-x-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100">
-                    <span className="text-xs font-semibold text-primary">{i + 1}</span>
-                  </div>
-                  <div className="text-sm font-semibold text-neutral-800">Agent {i + 1}</div>
-                </div>
-                <button
-                  type="button"
-                  className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200 cursor-pointer"
-                  onClick={() => removeRow(u.id)}
-                >
-                  <i className="fas fa-trash"></i>
-                </button>
-              </div>
+          {existing.map((u, i) => {
+            const trimmedName = (u.name ?? '').trim()
+            const nameError =
+              trimmedName.length > 0 && trimmedName.length <= 1
+                ? 'Name must be at least 2 characters.'
+                : null
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Name</label>
-                  <input
-                    type="text"
-                    placeholder="Full name"
-                    value={u.name}
-                    onChange={(e) => updateRow(u.id, { name: e.target.value })}
-                    autoComplete='off'
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Email</label>
-                  <input
-                    type="email"
-                    placeholder="Enter your email"
-                    value={u.email}
-                    autoComplete='off'
-                    onChange={(e) => updateRow(u.id, { email: e.target.value })}
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Mobile Number</label>
-                  <input
-                    type="tel"
-                    placeholder="Mobile number"
-                    value={u.phone ?? ''}
-                    autoComplete="tel"
-                    onChange={(e) => updateRow(u.id, { phone: e.target.value })}
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Password</label>
-                  <PasswordInput
-                    placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
-                    value={u.password ?? ''}
-                    onChange={(e) => updateRow(u.id, { password: e.target.value })}
-                    minLength={MIN_PASSWORD_LENGTH}
-                    maxLength={MAX_PASSWORD_LENGTH}
-                    autoComplete="new-password"
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Profile Image (Optional)</label>
-                  <div className="rounded-xl border border-dashed border-primary bg-primary-50/40 px-3 py-3 flex flex-col items-center gap-2">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white shadow-inner border border-neutral-200 overflow-hidden">
-                      {u.profileImage ? (
-                        <img src={u.profileImage} alt="Agent profile preview" className="h-full w-full object-cover" />
-                      ) : (
-                        <i className="fas fa-id-badge text-primary text-sm"></i>
-                      )}
+            const trimmedEmail = (u.email ?? '').trim()
+            const emailError =
+              trimmedEmail.length > 0 && !trimmedEmail.includes('@')
+                ? 'Enter a valid email address.'
+                : null
+
+            const rawPhone = (u.phone ?? '').trim()
+            const phoneDigits = rawPhone.replace(/\D/g, '')
+            const phoneError =
+              rawPhone.length === 0
+                ? null
+                : rawPhone.startsWith('+91')
+                  ? phoneDigits.length !== 12
+                    ? 'Enter a valid mobile number (10 digits after +91).'
+                    : null
+                  : phoneDigits.length !== 10
+                    ? 'Enter a valid 10-digit mobile number.'
+                    : null
+
+            const rawPassword = (u.password ?? '').trim()
+            const passwordError = rawPassword.length > 0 ? validatePasswordLength(rawPassword) : null
+
+            return (
+              <div key={u.id} className="rounded-lg border border-neutral-200 p-4 bg-neutral-100">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center space-x-2">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100">
+                      <span className="text-xs font-semibold text-primary">{i + 1}</span>
                     </div>
-                    {u.profileImage ? (
-                      <button
-                        type="button"
-                        onClick={() => handleAgentProfileImageChange(u.id, undefined)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-1 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
-                      >
-                        <i className="fas fa-times"></i>
-                        Remove
-                      </button>
-                    ) : (
-                      <label className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-white shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
-                        <i className="fas fa-upload"></i>
-                        Upload
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(event) => handleAgentProfileImageChange(u.id, event.target.files?.[0])}
-                        />
-                      </label>
+                    <div className="text-sm font-semibold text-neutral-800">Agent {i + 1}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200 cursor-pointer"
+                    onClick={() => removeRow(u.id)}
+                  >
+                    <i className="fas fa-trash"></i>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Name</label>
+                    <input
+                      type="text"
+                      placeholder="Full name"
+                      value={u.name}
+                      onChange={(e) => updateRow(u.id, { name: e.target.value })}
+                      autoComplete='off'
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
+                        nameError
+                          ? 'border-error focus:ring-error focus:border-error'
+                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                      }`}
+                    />
+                    {nameError && (
+                      <p className="mt-0.5 text-[11px] text-error" role="alert">
+                        {nameError}
+                      </p>
                     )}
                   </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Email</label>
+                    <input
+                      type="email"
+                      placeholder="Enter your email"
+                      value={u.email}
+                      autoComplete='off'
+                      onChange={(e) => updateRow(u.id, { email: e.target.value })}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
+                        emailError
+                          ? 'border-error focus:ring-error focus:border-error'
+                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                      }`}
+                    />
+                    {emailError && (
+                      <p className="mt-0.5 text-[11px] text-error" role="alert">
+                        {emailError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Mobile Number</label>
+                    <input
+                      type="tel"
+                      placeholder="Mobile number"
+                      value={u.phone ?? ''}
+                      autoComplete="tel"
+                      onChange={(e) => updateRow(u.id, { phone: e.target.value })}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
+                        phoneError
+                          ? 'border-error focus:ring-error focus:border-error'
+                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                      }`}
+                    />
+                    {phoneError && (
+                      <p className="mt-0.5 text-[11px] text-error" role="alert">
+                        {phoneError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Password</label>
+                    <PasswordInput
+                      placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
+                      value={u.password ?? ''}
+                      onChange={(e) => updateRow(u.id, { password: e.target.value })}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      maxLength={MAX_PASSWORD_LENGTH}
+                      autoComplete="new-password"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
+                        passwordError
+                          ? 'border-error focus:ring-error focus:border-error'
+                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                      }`}
+                    />
+                    {passwordError && (
+                      <p className="mt-0.5 text-[11px] text-error" role="alert">
+                        {passwordError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Profile Image (Optional)</label>
+                    <div className="rounded-xl border border-dashed border-primary bg-primary-50/40 px-3 py-3 flex flex-col items-center gap-2">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white shadow-inner border border-neutral-200 overflow-hidden">
+                        {u.profileImage ? (
+                          <img src={u.profileImage} alt="Agent profile preview" className="h-full w-full object-cover" />
+                        ) : (
+                          <i className="fas fa-id-badge text-primary text-sm"></i>
+                        )}
+                      </div>
+                      {u.profileImage ? (
+                        <button
+                          type="button"
+                          onClick={() => handleAgentProfileImageChange(u.id, undefined)}
+                          className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-1 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
+                        >
+                          <i className="fas fa-times"></i>
+                          Remove
+                        </button>
+                      ) : (
+                        <label className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-white shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                          <i className="fas fa-upload"></i>
+                          Upload
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(event) => handleAgentProfileImageChange(u.id, event.target.files?.[0])}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
