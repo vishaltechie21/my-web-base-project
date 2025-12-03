@@ -15,8 +15,8 @@ import Swal from 'sweetalert2'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
-const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 
 const readFileAsDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -1809,7 +1809,7 @@ function CreateManagerModal({
                       Upload
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
                         className="hidden"
                         onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                       />
@@ -1824,7 +1824,7 @@ function CreateManagerModal({
                         Remove
                       </button>
                     )}
-                    <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                    <p className="text-xs text-neutral-500 w-full">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                     {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
                   </div>
                 </div>
@@ -1978,7 +1978,7 @@ function CreateManagerModal({
                                 Upload
                                 <input
                                   type="file"
-                                  accept="image/*"
+                                  accept="image/jpeg,image/jpg,image/png,image/webp"
                                   className="hidden"
                                   onChange={(event) => handleAgentProfileImageChange(index, event.target.files?.[0])}
                                 />
@@ -2305,7 +2305,7 @@ function CreateAgentModal({
                     Upload
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
                       className="hidden"
                       onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                     />
@@ -2320,7 +2320,7 @@ function CreateAgentModal({
                       Remove
                     </button>
                   )}
-                  <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                  <p className="text-xs text-neutral-500 w-full">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                   {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
                 </div>
               </div>

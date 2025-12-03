@@ -19,8 +19,8 @@ const AVAILABLE_PERMISSIONS = getAvailablePermissions()
 const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
 
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 
 const readFileAsDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -720,7 +720,7 @@ export default function AddOrganization() {
                       Upload Image
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
                         className="hidden"
                         onChange={(event) => handleOrganizationProfileImageChange(event.target.files?.[0])}
                       />
@@ -1247,7 +1247,7 @@ export default function AddOrganization() {
                             Upload
                             <input
                               type="file"
-                              accept="image/*"
+                              accept="image/jpeg,image/jpg,image/png,image/webp"
                               className="hidden"
                               onChange={(event) => handleManagerProfileImageChange(s.id, event.target.files?.[0])}
                             />
@@ -1737,7 +1737,7 @@ function PlannedUsersEditor({
                           Upload
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/jpg,image/png,image/webp"
                             className="hidden"
                             onChange={(event) => handleAgentProfileImageChange(u.id, event.target.files?.[0])}
                           />
