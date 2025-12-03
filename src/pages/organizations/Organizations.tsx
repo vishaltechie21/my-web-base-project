@@ -54,6 +54,27 @@ export default function Organizations() {
   const [selectedOrganizationForStatus, setSelectedOrganizationForStatus] = useState<string | null>(null)
   const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
 
+  useEffect(() => {
+    const active = showEditModal || editingOrganization !== null
+    const detail = active
+      ? { disabled: true, message: 'Please save or cancel the organization edit before navigating away.' }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [showEditModal, editingOrganization])
+
   // Fetch organizations data
   const fetchOrganizations = async () => {
     if (!me || me.role !== 'administrator') return

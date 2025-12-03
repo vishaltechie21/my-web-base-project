@@ -264,6 +264,26 @@ export default function CreateProject() {
     return !hasFormErrors && !hasBlockAllocationError
   }
 
+  useEffect(() => {
+    const detail = hasFormChanges
+      ? { disabled: true, message: 'Please save or cancel the project before navigating away.' }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [hasFormChanges])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 

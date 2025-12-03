@@ -190,6 +190,26 @@ export default function EditProject() {
     }
   }
 
+  useEffect(() => {
+    const detail = hasFormChanges
+      ? { disabled: true, message: 'Please save or cancel the project before navigating away.' }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [hasFormChanges])
+
   const updateField = (field: keyof UpdateProjectData, value: string | number) => {
     let sanitizedValue: string | number = value
     
