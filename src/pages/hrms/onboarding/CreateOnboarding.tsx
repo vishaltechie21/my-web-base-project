@@ -259,10 +259,15 @@ export default function CreateOnboarding() {
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) => {
+                // Allow only alphabetic characters and spaces
+                const value = e.target.value.replace(/[^A-Za-z\s]/g, '')
+                setFormData({ ...formData, name: value })
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
+            <p className="text-xs text-neutral-500 mt-1">Only letters and spaces allowed</p>
           </div>
 
           <div>
@@ -272,10 +277,22 @@ export default function CreateOnboarding() {
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              onChange={(e) => {
+                const value = e.target.value.trim()
+                setFormData({ ...formData, email: value })
+              }}
+              onBlur={(e) => {
+                const value = e.target.value.trim()
+                if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+                  setError('Please enter a valid email address')
+                } else {
+                  setError(null)
+                }
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
+            <p className="text-xs text-neutral-500 mt-1">Enter a valid email address</p>
           </div>
 
           <div>
@@ -329,13 +346,18 @@ export default function CreateOnboarding() {
               type="text"
               list="departments"
               value={formData.department}
-              onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+              onChange={(e) => {
+                // Allow alphanumeric, spaces, hyphens, and underscores
+                const value = e.target.value.replace(/[^A-Za-z0-9\s\-_]/g, '')
+                setFormData({ ...formData, department: value })
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
             <datalist id="departments">
               {departments.map(dept => <option key={dept} value={dept} />)}
             </datalist>
+            <p className="text-xs text-neutral-500 mt-1">Letters, numbers, spaces, hyphens, and underscores only</p>
           </div>
 
           <div>
@@ -398,10 +420,23 @@ export default function CreateOnboarding() {
             <input
               type="number"
               step="0.01"
+              min="0"
               value={formData.salary || ''}
-              onChange={(e) => setFormData({ ...formData, salary: e.target.value ? parseFloat(e.target.value) : undefined })}
+              onChange={(e) => {
+                const value = e.target.value
+                if (value === '') {
+                  setFormData({ ...formData, salary: undefined })
+                } else {
+                  const numValue = parseFloat(value)
+                  // Prevent negative values
+                  if (numValue >= 0) {
+                    setFormData({ ...formData, salary: numValue })
+                  }
+                }
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
             />
+            <p className="text-xs text-neutral-500 mt-1">Enter a positive number (no negative values)</p>
           </div>
 
           <div>
@@ -468,10 +503,18 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">Address</label>
             <textarea
               value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              onChange={(e) => {
+                // Allow alphanumeric, spaces, commas, periods, hyphens, and newlines
+                // Split by newlines, sanitize each line, then rejoin
+                const lines = e.target.value.split('\n')
+                const sanitizedLines = lines.map(line => line.replace(/[^A-Za-z0-9\s,.-]/g, ''))
+                const value = sanitizedLines.join('\n')
+                setFormData({ ...formData, address: value })
+              }}
               rows={3}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
             />
+            <p className="text-xs text-neutral-500 mt-1">Letters, numbers, spaces, commas, periods, hyphens, and slashes only</p>
           </div>
 
           <div>
@@ -534,10 +577,31 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">IFSC Code</label>
             <input
               type="text"
+              maxLength={11}
               value={formData.bank_ifsc}
-              onChange={(e) => setFormData({ ...formData, bank_ifsc: e.target.value })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              onChange={(e) => {
+                // IFSC format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)
+                const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+                // Enforce format: first 4 must be letters, 5th must be 0, rest alphanumeric
+                let formatted = value
+                if (value.length > 0) {
+                  // First 4 characters must be letters
+                  const firstFour = value.slice(0, 4).replace(/[^A-Z]/g, '')
+                  if (value.length > 4) {
+                    // 5th character must be 0
+                    const fifth = value[4] === '0' ? '0' : ''
+                    const rest = value.slice(5).replace(/[^A-Z0-9]/g, '').slice(0, 6)
+                    formatted = firstFour + (fifth ? fifth + rest : '')
+                  } else {
+                    formatted = firstFour
+                  }
+                }
+                setFormData({ ...formData, bank_ifsc: formatted })
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary tracking-widest"
+              placeholder="ABCD0123456"
             />
+            <p className="text-xs text-neutral-500 mt-1">Format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)</p>
           </div>
 
           {/* Emergency Contact */}

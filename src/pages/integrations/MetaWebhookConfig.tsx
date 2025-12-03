@@ -27,6 +27,27 @@ export default function MetaWebhookConfig() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingConfig, setEditingConfig] = useState<MetaWebhookConfig | null>(null);
 
+  useEffect(() => {
+    const active = showAddForm || editingConfig !== null;
+    const detail = active
+      ? { disabled: true, message: 'Please save or cancel the configuration before navigating away.' }
+      : { disabled: false };
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    );
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      );
+    };
+  }, [showAddForm, editingConfig]);
+
   // Form state - all 4 required fields
   const [formData, setFormData] = useState({
     app_id: '',
@@ -577,7 +598,7 @@ export default function MetaWebhookConfig() {
           <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-neutral-600">App ID *</label>
+                <label className="block text-sm font-semibold text-neutral-600">App ID <span className="text-error">*</span></label>
                 <input
                   type="text"
                   placeholder="Enter Meta Ads App ID"
@@ -588,7 +609,7 @@ export default function MetaWebhookConfig() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-neutral-600">App Secret *</label>
+                <label className="block text-sm font-semibold text-neutral-600">App Secret <span className="text-error">*</span></label>
                 <PasswordInput
                   placeholder="Enter Meta Ads App Secret"
                   value={formData.app_secret}
@@ -598,7 +619,7 @@ export default function MetaWebhookConfig() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-neutral-600">Page ID *</label>
+                <label className="block text-sm font-semibold text-neutral-600">Page ID <span className="text-error">*</span></label>
                 <input
                   type="text"
                   placeholder="Enter Facebook Page ID"
@@ -609,7 +630,7 @@ export default function MetaWebhookConfig() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-neutral-600">Page Token *</label>
+                <label className="block text-sm font-semibold text-neutral-600">Page Token <span className="text-error">*</span></label>
                 <PasswordInput
                   placeholder="Enter Facebook Page Access Token"
                   value={formData.page_token}

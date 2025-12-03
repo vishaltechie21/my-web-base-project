@@ -143,6 +143,8 @@ const FIELD_LABELS: Record<string, string> = {
 
 const sanitizeAlphaInput = (value: string) => value.replace(/[^A-Za-z\s]/g, '')
 const sanitizePostalInput = (value: string) => value.replace(/\D/g, '').slice(0, 6)
+const sanitizeAlphaNumericInput = (value: string) => value.replace(/[^A-Za-z0-9\s,./#-]/g, '')
+const sanitizeFaxInput = (value: string) => value.replace(/\D/g, '').slice(0, 15)
 
 const validateLeadField = (fieldName: keyof LeadRow, rawValue: unknown): string | null => {
     if (!VALIDATED_FIELD_ORDER.includes(fieldName)) {
@@ -207,6 +209,7 @@ export default function LeadProfile() {
     const [isEditing, setIsEditing] = useState(false)
     const [formData, setFormData] = useState<Partial<LeadRow>>({})
     const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>({})
+    const [formErrors, setFormErrors] = useState<Partial<Record<keyof LeadRow, string>>>({})
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     // State for individually editing fields
     const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
@@ -787,6 +790,18 @@ export default function LeadProfile() {
 
     const handleEditLead = () => {
         if (isEditing) {
+            // Validate all fields before saving
+            const validationErrors = collectLeadValidationErrors(formData)
+            if (validationErrors.length > 0) {
+                void Swal.fire({
+                    title: 'Invalid Input',
+                    html: `<ul class="text-left space-y-1">${validationErrors.map(error => `<li>${error}</li>`).join('')}</ul>`,
+                    icon: 'warning',
+                    confirmButtonText: 'OK',
+                    confirmButtonColor: '#6366f1'
+                })
+                return
+            }
             // Save changes
             handleSaveLead()
         } else {
@@ -795,6 +810,8 @@ export default function LeadProfile() {
             setIndividualFieldValues({})
             // Save original form data for comparison
             setOriginalFormData({ ...formData })
+            // Clear any existing errors
+            setFormErrors({})
             // Enter edit mode
             setIsEditing(true)
             // Ensure Timeline is disabled while editing
@@ -806,6 +823,7 @@ export default function LeadProfile() {
         setIsEditing(false)
         setFormData(lead || {})
         setOriginalFormData({})
+        setFormErrors({})
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())
         setIndividualFieldValues({})
@@ -1777,11 +1795,77 @@ export default function LeadProfile() {
             }
         }
 
+        // Additional validation for fields not in VALIDATED_FIELD_ORDER
+        const additionalErrors: string[] = []
+        
+        // Validate street address
+        if (formData.street?.trim()) {
+            if (!/[A-Za-z]/.test(formData.street.trim())) {
+                additionalErrors.push('Street address must include alphabetic characters')
+            }
+        }
+        
+        // Validate date of birth
+        if (formData.date_of_birth) {
+            const selectedDate = new Date(formData.date_of_birth)
+            const today = new Date()
+            today.setHours(23, 59, 59, 999)
+            if (selectedDate > today) {
+                additionalErrors.push('Date of birth cannot be in the future')
+            }
+        }
+        
+        // Validate phone
+        if (formData.phone?.trim()) {
+            const phoneValue = formData.phone.trim()
+            const phoneDigits = phoneValue.replace(/\D/g, '')
+            if (phoneValue.startsWith('+91')) {
+                if (phoneDigits.length !== 12) {
+                    additionalErrors.push('Phone number must be exactly 10 digits after +91 (e.g., +919876543210)')
+                }
+            } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+                additionalErrors.push('Phone number must be between 10 and 13 digits')
+            }
+        }
+        
+        // Validate mobile
+        if (formData.mobile?.trim()) {
+            const mobileDigits = extractWhatsappDigits(formData.mobile)
+            if (mobileDigits.length > 0 && mobileDigits.length !== 10) {
+                additionalErrors.push('Mobile number must be exactly 10 digits')
+            }
+        }
+        
+        // Validate website/web_page URLs
+        if (formData.website?.trim()) {
+            const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/
+            if (!urlPattern.test(formData.website.trim()) && !formData.website.trim().startsWith('www.')) {
+                additionalErrors.push('Website must be a valid URL (e.g., example.com or https://example.com)')
+            }
+        }
+        
+        if (formData.web_page?.trim()) {
+            const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/
+            if (!urlPattern.test(formData.web_page.trim()) && !formData.web_page.trim().startsWith('www.')) {
+                additionalErrors.push('Web page must be a valid URL (e.g., example.com or https://example.com)')
+            }
+        }
+        
+        // Validate Twitter handle
+        if (formData.twitter?.trim()) {
+            const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
+            if (!twitterPattern.test(formData.twitter.trim())) {
+                additionalErrors.push('Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.')
+            }
+        }
+
         const validationErrors = collectLeadValidationErrors(formData)
-        if (validationErrors.length > 0) {
+        const allErrors = [...validationErrors, ...additionalErrors]
+        
+        if (allErrors.length > 0) {
             await Swal.fire({
                 title: 'Invalid Input',
-                html: `<ul class="text-left space-y-1">${validationErrors.map(error => `<li>${error}</li>`).join('')}</ul>`,
+                html: `<ul class="text-left space-y-1">${allErrors.map(error => `<li>${error}</li>`).join('')}</ul>`,
                 icon: 'warning',
                 confirmButtonText: 'OK',
                 confirmButtonColor: '#6366f1'
@@ -1849,6 +1933,8 @@ export default function LeadProfile() {
                 // Reset original form data after successful save
                 setOriginalFormData(data[0])
             }
+            // Clear form errors on successful save
+            setFormErrors({})
             setIsEditing(false)
 
             // Create timeline event for the update (exclude phone from changes as it's non-editable)
@@ -1893,6 +1979,9 @@ export default function LeadProfile() {
 
         const isAlphaField = ALPHA_ONLY_FIELDS.has(fieldName)
         const isPostalField = fieldName === 'postal_code'
+        const isStreetField = fieldName === 'street'
+        const isFaxField = fieldName === 'fax'
+        
         const getSanitizedValue = (inputValue: string) => {
             if (isAlphaField) {
                 return sanitizeAlphaInput(inputValue)
@@ -1900,7 +1989,96 @@ export default function LeadProfile() {
             if (isPostalField) {
                 return sanitizePostalInput(inputValue)
             }
+            if (isStreetField) {
+                return sanitizeAlphaNumericInput(inputValue)
+            }
+            if (isFaxField) {
+                return sanitizeFaxInput(inputValue)
+            }
             return inputValue
+        }
+
+        const validateField = (fieldName: keyof LeadRow, value: string): string | null => {
+            const trimmedValue = value.trim()
+            
+            // Validate on blur/change for real-time feedback
+            if (fieldName === 'postal_code' && trimmedValue) {
+                if (!POSTAL_CODE_REGEX.test(trimmedValue)) {
+                    return 'Postal Code must be exactly 6 digits'
+                }
+            }
+            
+            if (ALPHA_ONLY_FIELDS.has(fieldName) && trimmedValue) {
+                if (!LETTERS_ONLY_REGEX.test(trimmedValue)) {
+                    return `${FIELD_LABELS[fieldName as string] || 'Field'} must contain only letters`
+                }
+            }
+            
+            if ((fieldName === 'email' || fieldName === 'secondary_email') && trimmedValue) {
+                if (!EMAIL_REGEX.test(trimmedValue)) {
+                    return `${FIELD_LABELS[fieldName as string] || 'Email'} must be a valid email address`
+                }
+            }
+            
+            // Validate street address - must include alphabetic characters
+            if (fieldName === 'street' && trimmedValue) {
+                if (!/[A-Za-z]/.test(trimmedValue)) {
+                    return 'Street address must include alphabetic characters'
+                }
+            }
+            
+            // Validate date of birth - cannot be in the future
+            if (fieldName === 'date_of_birth' && trimmedValue) {
+                const selectedDate = new Date(trimmedValue)
+                const today = new Date()
+                today.setHours(23, 59, 59, 999) // Set to end of today
+                if (selectedDate > today) {
+                    return 'Date of birth cannot be in the future'
+                }
+            }
+            
+            // Validate phone - must be valid format (10-13 digits, or 12 digits if starts with +91)
+            if (fieldName === 'phone' && trimmedValue) {
+                const phoneDigits = trimmedValue.replace(/\D/g, '')
+                if (trimmedValue.startsWith('+91')) {
+                    if (phoneDigits.length !== 12) {
+                        return 'Phone number must be exactly 10 digits after +91 (e.g., +919876543210)'
+                    }
+                } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+                    return 'Phone number must be between 10 and 13 digits'
+                }
+            }
+            
+            // Validate mobile - if provided, must be exactly 10 digits after +91
+            if (fieldName === 'mobile' && trimmedValue) {
+                const mobileDigits = extractWhatsappDigits(trimmedValue)
+                if (mobileDigits.length > 0 && mobileDigits.length !== 10) {
+                    return 'Mobile number must be exactly 10 digits'
+                }
+            }
+            
+            // Validate website/web_page - should be valid URL format if provided
+            if ((fieldName === 'website' || fieldName === 'web_page') && trimmedValue) {
+                try {
+                    // Allow URLs with or without protocol
+                    const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/
+                    if (!urlPattern.test(trimmedValue) && !trimmedValue.startsWith('www.')) {
+                        return 'Please enter a valid URL (e.g., example.com or https://example.com)'
+                    }
+                } catch {
+                    return 'Please enter a valid URL'
+                }
+            }
+            
+            // Validate Twitter handle - should start with @ or be valid format
+            if (fieldName === 'twitter' && trimmedValue) {
+                const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
+                if (!twitterPattern.test(trimmedValue)) {
+                    return 'Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.'
+                }
+            }
+            
+            return null
         }
 
         // Global edit mode - show input field
@@ -1925,16 +2103,53 @@ export default function LeadProfile() {
                                         ...prev,
                                         [fieldName]: buildWhatsappValue(nextDigits)
                                     }))
+                                    // Clear error when user starts typing
+                                    if (formErrors[fieldName]) {
+                                        setFormErrors(prev => {
+                                            const newErrors = { ...prev }
+                                            delete newErrors[fieldName]
+                                            return newErrors
+                                        })
+                                    }
+                                }}
+                                onBlur={(e) => {
+                                    // Validate mobile number on blur
+                                    const error = validateField(fieldName, buildWhatsappValue(extractWhatsappDigits(e.target.value)) || '')
+                                    if (error) {
+                                        setFormErrors(prev => ({ ...prev, [fieldName]: error }))
+                                    } else {
+                                        setFormErrors(prev => {
+                                            const newErrors = { ...prev }
+                                            delete newErrors[fieldName]
+                                            return newErrors
+                                        })
+                                    }
                                 }}
                                 maxLength={10}
                                 placeholder="9876543210"
-                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary ${
+                                    formErrors[fieldName] 
+                                        ? 'border-error focus:ring-error focus:border-error' 
+                                        : 'border-neutral-300'
+                                }`}
+                                aria-invalid={!!formErrors[fieldName]}
+                                aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
                             />
                         </div>
-                        <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
+                        {formErrors[fieldName] && (
+                            <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">
+                                {formErrors[fieldName]}
+                            </p>
+                        )}
+                        {!formErrors[fieldName] && (
+                            <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
+                        )}
                     </div>
                 )
             }
+            const fieldError = formErrors[fieldName]
+            const hasError = !!fieldError
+            
             return (
                 <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
@@ -1944,12 +2159,44 @@ export default function LeadProfile() {
                         onChange={(e) => {
                             const sanitizedValue = getSanitizedValue(e.target.value)
                             setFormData(prev => ({ ...prev, [fieldName]: sanitizedValue }))
+                            // Clear error when user starts typing
+                            if (formErrors[fieldName]) {
+                                setFormErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors[fieldName]
+                                    return newErrors
+                                })
+                            }
                         }}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                        onBlur={(e) => {
+                            // Validate on blur for real-time feedback
+                            const error = validateField(fieldName, e.target.value)
+                            if (error) {
+                                setFormErrors(prev => ({ ...prev, [fieldName]: error }))
+                            } else {
+                                setFormErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors[fieldName]
+                                    return newErrors
+                                })
+                            }
+                        }}
+                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${
+                            hasError 
+                                ? 'border-error focus:ring-error focus:border-error' 
+                                : 'border-neutral-300'
+                        }`}
                         maxLength={isPostalField ? 6 : undefined}
                         inputMode={isPostalField ? 'numeric' : undefined}
+                        aria-invalid={hasError}
+                        aria-describedby={hasError ? `${fieldName}-error` : undefined}
                     />
-                    {isPostalField && (
+                    {hasError && (
+                        <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">
+                            {fieldError}
+                        </p>
+                    )}
+                    {isPostalField && !hasError && (
                         <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
                     )}
                 </div>

@@ -104,6 +104,7 @@ function SectionHeader({
 
 export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const { data: profile } = useProfile()
+  const [attendanceOpen, setAttendanceOpen] = useState(false)
   const [integrationsOpen, setIntegrationsOpen] = useState(false)
   const [hrAdminOpen, setHrAdminOpen] = useState(false)
   const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false)
@@ -148,13 +149,45 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
 
       {/* Attendance */}
       <div>
-        <NavItem 
-          to={isHr ? '/hr/attendance' : '/hrms/attendance'} 
-          icon={<i className="fas fa-calendar-check" aria-hidden></i>} 
-          label="Attendance" 
-          onClick={onNavigate} 
-          collapsed={collapsed}
-        />
+        {(isOrganization || isHr) ? (
+          <>
+            <SectionHeader
+              title="Attendance"
+              icon={<i className="fas fa-calendar-check" aria-hidden></i>}
+              isOpen={attendanceOpen}
+              onClick={() => setAttendanceOpen(!attendanceOpen)}
+              collapsed={collapsed}
+            />
+            {!collapsed && attendanceOpen && (
+              <div className="pl-6 space-y-2 mt-2">
+                <NavItem
+                  to={isHr ? '/hr/attendance' : '/hrms/attendance'}
+                  icon={<i className="fas fa-list" aria-hidden></i>}
+                  label="Attendance Records"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                />
+                {isHr && (
+                  <NavItem
+                    to="/hrms/attendance/manual"
+                    icon={<i className="fas fa-edit" aria-hidden></i>}
+                    label="Manual Attendance"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                  />
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <NavItem 
+            to="/hrms/attendance" 
+            icon={<i className="fas fa-calendar-check" aria-hidden></i>} 
+            label="Attendance" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        )}
       </div>
 
       {/* Leaves */}

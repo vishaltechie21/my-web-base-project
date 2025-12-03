@@ -182,6 +182,26 @@ export default function CreateTaskModal({
     }
   })
 
+  useEffect(() => {
+    const detail = shouldGuardNavigation
+      ? { disabled: true, message: guardMessage }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [shouldGuardNavigation, guardMessage])
+
   // Handle escape key (only for modal, not page)
   useEffect(() => {
     if (asPage) return
@@ -243,21 +263,33 @@ export default function CreateTaskModal({
       setValidationError(null)
     }
 
+    let sanitizedValue = value
+
+    // Sanitize task_subject: allow alphanumeric, spaces, and common punctuation
     if (field === 'task_subject') {
-      if (!value.trim()) {
+      sanitizedValue = value.replace(/[^A-Za-z0-9\s\-_.,!?()]/g, '')
+      if (!sanitizedValue.trim()) {
         setTaskSubjectError(null)
-      } else if (!TASK_SUBJECT_ALPHA_REGEX.test(value)) {
+      } else if (!TASK_SUBJECT_ALPHA_REGEX.test(sanitizedValue)) {
         setTaskSubjectError('Task subject must include at least one alphabetic character.')
       } else {
         setTaskSubjectError(null)
       }
     }
+    
+    // Sanitize description: allow alphanumeric, spaces, and common punctuation
+    if (field === 'description') {
+      sanitizedValue = value.replace(/[^A-Za-z0-9\s\-_.,!?()\n]/g, '')
+    }
+    
+    // Use sanitized value for updates
+    const finalValue = field === 'task_subject' || field === 'description' ? sanitizedValue : value
 
     // Auto-sync due date/time with meeting date/time for meeting tasks
     if (selectedTaskType === 'meeting') {
       if (field === 'meeting_date') {
         // Validate meeting date first
-        const selectedDate = new Date(value)
+        const selectedDate = new Date(finalValue)
         const today = new Date()
         today.setHours(0, 0, 0, 0)
         selectedDate.setHours(0, 0, 0, 0)
@@ -283,8 +315,8 @@ export default function CreateTaskModal({
         // Auto-sync due date to match meeting date
         setFormData(prev => ({
           ...prev,
-          meeting_date: value,
-          due_date: value
+          meeting_date: finalValue,
+          due_date: finalValue
         }))
         return
       }
@@ -292,7 +324,7 @@ export default function CreateTaskModal({
       if (field === 'meeting_time') {
         // Validate meeting time first
         if (formData.meeting_date) {
-          const [hours, minutes] = value.split(':').map(Number)
+          const [hours, minutes] = finalValue.split(':').map(Number)
           const meetingDate = new Date(formData.meeting_date)
           const meetingDateTime = new Date(meetingDate)
           meetingDateTime.setHours(hours, minutes, 0, 0)
@@ -307,16 +339,16 @@ export default function CreateTaskModal({
         // Auto-sync due time to match meeting time
         setFormData(prev => ({
           ...prev,
-          meeting_time: value,
-          due_time: value
+          meeting_time: finalValue,
+          due_time: finalValue
         }))
         return
       }
     }
 
     // Validate due date if being set (for non-meeting tasks)
-    if (field === 'due_date' && value) {
-      const selectedDate = new Date(value)
+    if (field === 'due_date' && finalValue) {
+      const selectedDate = new Date(finalValue)
       const today = new Date()
       today.setHours(0, 0, 0, 0)
       selectedDate.setHours(0, 0, 0, 0)
@@ -341,8 +373,8 @@ export default function CreateTaskModal({
     }
 
     // Validate due time if being set and due_date exists (for non-meeting tasks)
-    if (field === 'due_time' && value && formData.due_date) {
-      const [hours, minutes] = value.split(':').map(Number)
+    if (field === 'due_time' && finalValue && formData.due_date) {
+      const [hours, minutes] = finalValue.split(':').map(Number)
       const dueDate = new Date(formData.due_date)
       const dueDateTime = new Date(dueDate)
       dueDateTime.setHours(hours, minutes, 0, 0)
@@ -355,8 +387,8 @@ export default function CreateTaskModal({
     }
 
     // Validate meeting date if being set (for meeting tasks - fallback validation)
-    if (field === 'meeting_date' && value) {
-      const selectedDate = new Date(value)
+    if (field === 'meeting_date' && finalValue) {
+      const selectedDate = new Date(finalValue)
       const today = new Date()
       today.setHours(0, 0, 0, 0)
       selectedDate.setHours(0, 0, 0, 0)
@@ -381,8 +413,8 @@ export default function CreateTaskModal({
     }
 
     // Validate meeting time if being set and meeting_date exists (for meeting tasks - fallback validation)
-    if (field === 'meeting_time' && value && formData.meeting_date) {
-      const [hours, minutes] = value.split(':').map(Number)
+    if (field === 'meeting_time' && finalValue && formData.meeting_date) {
+      const [hours, minutes] = finalValue.split(':').map(Number)
       const meetingDate = new Date(formData.meeting_date)
       const meetingDateTime = new Date(meetingDate)
       meetingDateTime.setHours(hours, minutes, 0, 0)
@@ -393,10 +425,10 @@ export default function CreateTaskModal({
         return
       }
     }
-
+    
     setFormData(prev => ({
       ...prev,
-      [field]: value
+      [field]: finalValue
     }))
   }
 
