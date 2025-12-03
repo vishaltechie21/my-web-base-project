@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import type { Project } from '../../types/project'
@@ -12,6 +12,7 @@ export default function Projects() {
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [searchParams] = useSearchParams()
 
   useEffect(() => {
     if (profile && !profileLoading) {
@@ -25,8 +26,18 @@ export default function Projects() {
     try {
       setLoading(true)
       setError(null)
-      const data = await ProjectService.getProjects(profile)
-      setProjects(data)
+      const organizationId = searchParams.get('organization')
+
+      if (profile.role === 'administrator') {
+        if (!organizationId) {
+          throw new Error('Organization ID not found')
+        }
+        const data = await ProjectService.getProjectsForOrganizationId(organizationId)
+        setProjects(data)
+      } else {
+        const data = await ProjectService.getProjects(profile)
+        setProjects(data)
+      }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch projects'
       setError(errorMessage)

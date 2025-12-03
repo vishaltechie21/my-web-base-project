@@ -398,8 +398,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
       {/* Inventory Management Section - Hidden for Administrators and Agents */}
       {hasInventoryManagementFeature &&
-        profile?.role !== 'administrator' &&
-        profile?.role !== 'agent' && (
+        profile?.role !== 'agent' &&
+        profile?.role !== 'administrator' && (
         <div>
           <SectionHeader
             title="Inventory Management"
