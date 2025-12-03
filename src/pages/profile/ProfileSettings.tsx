@@ -7,7 +7,7 @@ import { ExportService } from '../../services/exportService'
 import Swal from 'sweetalert2'
 import Avatar from '../../components/Avatar'
 import PasswordInput from '../../components/PasswordInput'
-import { validateInputLength, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -17,6 +17,7 @@ export default function ProfileSettings() {
   const isAdministrator = profile?.role === 'administrator'
   const [profileImage, setProfileImage] = useState<string | null>(null)
   const [profileImageError, setProfileImageError] = useState<string | null>(null)
+  const [nameError, setNameError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null)
@@ -778,10 +779,30 @@ export default function ProfileSettings() {
                           type="text"
                           id="name"
                           value={formData.name}
-                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-neutral-50 text-neutral-500"
+                          onChange={(e) => {
+                            const originalValue = e.target.value
+                            const sanitized = sanitizeAlphabeticInput(originalValue)
+                            setFormData({ ...formData, name: sanitized })
+                            const error = validateNameInput(sanitized, originalValue)
+                            setNameError(error)
+                          }}
+                          onBlur={(e) => {
+                            const error = validateNameInput(e.target.value)
+                            setNameError(error)
+                          }}
+                          maxLength={MAX_NAME_LENGTH}
+                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                            nameError
+                              ? 'border-error focus:ring-error'
+                              : 'border-neutral-300'
+                          } bg-neutral-50 text-neutral-500`}
                           disabled
                         />
+                        {nameError && (
+                          <p className="mt-1 text-xs text-error" role="alert">
+                            {nameError}
+                          </p>
+                        )}
                       </div>
 
                       <div>

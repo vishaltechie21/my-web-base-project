@@ -6,7 +6,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { UserService } from '../../services/userService'
 import { supabase } from '../../../supabase/lib/supabase'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_PASSWORD_LENGTH, MAX_EMAIL_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_PASSWORD_LENGTH, MAX_EMAIL_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import PasswordInput from '../../components/PasswordInput'
 
 const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
@@ -130,8 +130,10 @@ export default function CreateManager() {
   const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
   const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
   const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
+  const [managerPhoneError, setManagerPhoneError] = useState<string | null>(null)
   const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
   const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
+  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<number, string | null>>({})
   const [submitting, setSubmitting] = useState(false)
   const [loadingExisting, setLoadingExisting] = useState<boolean>(isEditMode)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -209,6 +211,7 @@ export default function CreateManager() {
           name: managerData.name ?? '',
           email: managerData.email ?? '',
           password: '',
+          phone: managerData.phone ?? '',
           profileImage: managerData.profile_image ?? null,
           status: managerData.status ?? 'active'
         }
@@ -219,6 +222,7 @@ export default function CreateManager() {
             name: agent.name ?? '',
             email: agent.email ?? '',
             password: '',
+            phone: agent.phone ?? '',
             profileImage: agent.profile_image ?? null,
             status: agent.status ?? 'active'
           })) ?? []
@@ -255,6 +259,7 @@ export default function CreateManager() {
     const managerChanged =
       formData.name.trim() !== initialSnapshot.manager.name.trim() ||
       formData.email.trim() !== initialSnapshot.manager.email.trim() ||
+      (formData.phone?.trim() || '') !== (initialSnapshot.manager.phone?.trim() || '') ||
       formData.status !== initialSnapshot.manager.status ||
       formData.profileImage !== initialSnapshot.manager.profileImage
 
@@ -275,6 +280,7 @@ export default function CreateManager() {
       return (
         agent.name.trim() !== match.name.trim() ||
         agent.email.trim() !== match.email.trim() ||
+        (agent.phone?.trim() || '') !== (match.phone?.trim() || '') ||
         agent.status !== match.status ||
         agent.profileImage !== match.profileImage
       )
@@ -327,6 +333,33 @@ export default function CreateManager() {
     }
   }, [hasUnsavedChanges, isEditMode])
 
+  /**
+   * Sanitize phone input to digits only (max 10 digits)
+   */
+  const sanitizePhoneInput = (value: string): string => {
+    return value.replace(/\D/g, '').slice(0, MAX_PHONE_LENGTH)
+  }
+
+  /**
+   * Validate phone input
+   */
+  const validatePhoneInput = (value: string): string | null => {
+    if (!value) {
+      return null // Phone is optional
+    }
+    const digitsOnly = value.replace(/\D/g, '')
+    if (digitsOnly.length === 0) {
+      return 'Phone number must contain at least one digit'
+    }
+    if (digitsOnly.length < 10) {
+      return 'Phone number must be 10 digits'
+    }
+    if (digitsOnly.length > MAX_PHONE_LENGTH) {
+      return `Phone number must be at most ${MAX_PHONE_LENGTH} digits`
+    }
+    return null
+  }
+
   const handleManagerInputChange = (field: keyof ManagerFormState, value: string | null) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     setFormError(null)
@@ -341,11 +374,15 @@ export default function CreateManager() {
       const error = validateInputLength(value, 'email')
       setManagerEmailError(error)
     }
+    if (field === 'phone' && value !== null) {
+      const error = validatePhoneInput(value)
+      setManagerPhoneError(error)
+    }
   }
 
   const handleAgentChange = (
     index: number,
-    field: 'name' | 'email' | 'password' | 'status',
+    field: 'name' | 'email' | 'password' | 'phone' | 'status',
     value: string,
     originalValue?: string
   ) => {
@@ -374,6 +411,10 @@ export default function CreateManager() {
     if (field === 'email') {
       const error = validateInputLength(value, 'email')
       setAgentEmailErrors(prev => ({ ...prev, [index]: error }))
+    }
+    if (field === 'phone') {
+      const error = validatePhoneInput(value)
+      setAgentPhoneErrors(prev => ({ ...prev, [index]: error }))
     }
   }
 
@@ -533,6 +574,7 @@ export default function CreateManager() {
               .update({
                 name: formData.name.trim(),
                 email: formData.email.trim(),
+                phone: formData.phone?.trim() || null,
                 status: formData.status,
                 profile_image: formData.profileImage,
                 updated_at: new Date().toISOString()
@@ -554,6 +596,7 @@ export default function CreateManager() {
           const changed =
             agent.name.trim() !== initialAgent.name.trim() ||
             agent.email.trim() !== initialAgent.email.trim() ||
+            (agent.phone?.trim() || '') !== (initialAgent.phone?.trim() || '') ||
             agent.status !== initialAgent.status ||
             agent.profileImage !== initialAgent.profileImage
 
@@ -567,6 +610,7 @@ export default function CreateManager() {
               .update({
                 name: agent.name.trim(),
                 email: agent.email.trim(),
+                phone: agent.phone?.trim() || null,
                 status: agent.status,
                 profile_image: agent.profileImage,
                 updated_at: new Date().toISOString()
@@ -909,6 +953,37 @@ export default function CreateManager() {
               )}
 
               <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">Phone</label>
+                <input
+                  type="tel"
+                  value={formData.phone || ''}
+                  onChange={event => {
+                    const sanitized = sanitizePhoneInput(event.target.value)
+                    handleManagerInputChange('phone', sanitized)
+                  }}
+                  onBlur={event => {
+                    const error = validatePhoneInput(event.target.value)
+                    setManagerPhoneError(error)
+                  }}
+                  maxLength={MAX_PHONE_LENGTH}
+                  className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 ${
+                    managerPhoneError
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-primary'
+                  }`}
+                  placeholder="Enter phone number (10 digits)"
+                />
+                {managerPhoneError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerPhoneError}
+                  </p>
+                )}
+                {!managerPhoneError && (
+                  <p className="mt-1 text-xs text-neutral-500">Enter 10 digits (optional).</p>
+                )}
+              </div>
+
+              <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
                 <select
                   value={formData.status}
@@ -1110,6 +1185,39 @@ export default function CreateManager() {
                             )}
                           </div>
                         )}
+
+                        <div>
+                          <label className="block text-xs font-medium text-neutral-600 mb-1">
+                            Phone
+                          </label>
+                          <input
+                            type="tel"
+                            value={agent.phone || ''}
+                            onChange={event => {
+                              const sanitized = sanitizePhoneInput(event.target.value)
+                              handleAgentChange(index, 'phone', sanitized)
+                            }}
+                            onBlur={event => {
+                              const error = validatePhoneInput(event.target.value)
+                              setAgentPhoneErrors(prev => ({ ...prev, [index]: error }))
+                            }}
+                            maxLength={MAX_PHONE_LENGTH}
+                            className={`w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 text-sm ${
+                              agentPhoneErrors[index]
+                                ? 'border-error focus:ring-error'
+                                : 'border-neutral-300 focus:ring-primary'
+                            }`}
+                            placeholder="Enter phone number (10 digits)"
+                          />
+                          {agentPhoneErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentPhoneErrors[index]}
+                            </p>
+                          )}
+                          {!agentPhoneErrors[index] && (
+                            <p className="mt-1 text-xs text-neutral-500">Enter 10 digits (optional).</p>
+                          )}
+                        </div>
 
                         <div>
                           <label className="block text-xs font-medium text-neutral-600 mb-1">

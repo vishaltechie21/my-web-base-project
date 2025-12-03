@@ -13,6 +13,17 @@ import { UserService } from '../../services/userService'
 import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+
+/**
+ * Sanitize email input - removes invalid characters and trims whitespace
+ * Allows: letters, numbers, @, ., -, _, +
+ */
+const sanitizeEmailInput = (value: string): string => {
+  // Remove invalid characters (keep only valid email characters)
+  const sanitized = value.replace(/[^A-Za-z0-9@._+-]/g, '')
+  // Limit to MAX_EMAIL_LENGTH
+  return sanitized.slice(0, MAX_EMAIL_LENGTH)
+}
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import PasswordInput from '../../components/PasswordInput'
 import { formatDate } from '../../utils/dateFormat'
@@ -1591,10 +1602,20 @@ function EditManagerModal({
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              onChange={(e) => handleInputChange("email", sanitizeEmailInput(e.target.value))}
+              maxLength={MAX_EMAIL_LENGTH}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                managerEmailError
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-primary'
+              }`}
               required
             />
+            {managerEmailError && (
+              <p className="mt-1 text-xs text-error" role="alert">
+                {managerEmailError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -1653,6 +1674,7 @@ function EditAgentModal({
   })
   const [loading, setLoading] = useState(false)
   const [agentNameError, setAgentNameError] = useState<string | null>(null)
+  const [agentEmailError, setAgentEmailError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1733,10 +1755,20 @@ function EditAgentModal({
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              onChange={(e) => handleInputChange("email", sanitizeEmailInput(e.target.value))}
+              maxLength={MAX_EMAIL_LENGTH}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                agentEmailError
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-success'
+              }`}
               required
             />
+            {agentEmailError && (
+              <p className="mt-1 text-xs text-error" role="alert">
+                {agentEmailError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -1852,10 +1884,6 @@ function AddAgentModal({
       const error = validateInputLength(value, 'email')
       setAgentEmailError(error)
     }
-    if (field === 'password') {
-      const error = validateInputLength(value, 'password')
-      setAgentPasswordError(error)
-    }
   }
 
   return (
@@ -1921,7 +1949,7 @@ function AddAgentModal({
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
+              onChange={(e) => handleInputChange("email", sanitizeEmailInput(e.target.value))}
               maxLength={MAX_EMAIL_LENGTH}
               className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                 agentEmailError
@@ -2163,7 +2191,7 @@ function AddManagerModal({
               <input
                 type="email"
                 value={formData.email}
-                onChange={(e) => handleInputChange('email', e.target.value)}
+                onChange={(e) => handleInputChange('email', sanitizeEmailInput(e.target.value))}
                 maxLength={MAX_EMAIL_LENGTH}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                   managerEmailError
@@ -2259,10 +2287,20 @@ function AddManagerModal({
                     <input
                       type="email"
                       value={agent.email}
-                      onChange={(event) => handleAgentChange(index, 'email', event.target.value)}
-                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                      onChange={(event) => handleAgentChange(index, 'email', sanitizeEmailInput(event.target.value))}
+                      maxLength={MAX_EMAIL_LENGTH}
+                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                        agentEmailErrors[index]
+                          ? 'border-error focus:ring-error'
+                          : 'border-neutral-300 focus:ring-success'
+                      }`}
                       required
                     />
+                    {agentEmailErrors[index] && (
+                      <p className="mt-1 text-xs text-error" role="alert">
+                        {agentEmailErrors[index]}
+                      </p>
+                    )}
                   </div>
 
                   <div>

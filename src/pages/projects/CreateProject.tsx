@@ -95,8 +95,117 @@ export default function CreateProject() {
     }
   }, [profile, navigate])
 
+  // Sanitization functions
+  const MAX_PROJECT_NAME_LENGTH = 50
+  const MAX_DESCRIPTION_LENGTH = 100
+  const MAX_BLOCK_NAME_LENGTH = 50
+
+  /**
+   * Sanitize project name - must contain at least one alphabet, max 50 characters
+   */
+  const sanitizeProjectName = (value: string): string => {
+    // Allow alphanumeric and common project name characters (spaces, hyphens, etc.)
+    const sanitized = value.replace(/[^A-Za-z0-9\s\-_]/g, '')
+    return sanitized.slice(0, MAX_PROJECT_NAME_LENGTH)
+  }
+
+  /**
+   * Sanitize description - max 100 characters
+   */
+  const sanitizeDescription = (value: string): string => {
+    return value.slice(0, MAX_DESCRIPTION_LENGTH)
+  }
+
+  /**
+   * Sanitize project address - alphanumeric with address characters
+   */
+  const sanitizeProjectAddress = (value: string): string => {
+    // Allow alphanumeric and common address characters
+    return value.replace(/[^A-Za-z0-9\s,./#-]/g, '')
+  }
+
+  /**
+   * Sanitize block name - must contain at least one alphabet, max 50 characters
+   */
+  const sanitizeBlockName = (value: string): string => {
+    // Allow alphanumeric and common block name characters
+    const sanitized = value.replace(/[^A-Za-z0-9\s\-_]/g, '')
+    return sanitized.slice(0, MAX_BLOCK_NAME_LENGTH)
+  }
+
+  /**
+   * Validate project name - must contain at least one alphabet
+   */
+  const validateProjectName = (value: string): string | null => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return 'Project name is required'
+    }
+    if (!/[A-Za-z]/.test(trimmed)) {
+      return 'Project name must contain at least one letter'
+    }
+    if (trimmed.length > MAX_PROJECT_NAME_LENGTH) {
+      return `Project name must be at most ${MAX_PROJECT_NAME_LENGTH} characters`
+    }
+    return null
+  }
+
+  /**
+   * Validate description - max 100 characters
+   */
+  const validateDescription = (value: string): string | null => {
+    if (value.length > MAX_DESCRIPTION_LENGTH) {
+      return `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`
+    }
+    return null
+  }
+
+  /**
+   * Validate project address - must contain at least one alphabet
+   */
+  const validateProjectAddress = (value: string): string | null => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return 'Project address is required'
+    }
+    if (!/[A-Za-z]/.test(trimmed)) {
+      return 'Project address must contain at least one letter (alphabetic character). Numbers only are not allowed.'
+    }
+    return null
+  }
+
+  /**
+   * Validate block name - must contain at least one alphabet
+   */
+  const validateBlockName = (value: string): string | null => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return 'Section name is required'
+    }
+    if (!/[A-Za-z]/.test(trimmed)) {
+      return 'Section name must contain at least one letter'
+    }
+    if (trimmed.length > MAX_BLOCK_NAME_LENGTH) {
+      return `Section name must be at most ${MAX_BLOCK_NAME_LENGTH} characters`
+    }
+    return null
+  }
+
   const updateField = (field: keyof CreateProjectData, value: string | number) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
+    let sanitizedValue: string | number = value
+    
+    // Apply sanitization based on field type
+    if (typeof value === 'string') {
+      if (field === 'name') {
+        sanitizedValue = sanitizeProjectName(value)
+      } else if (field === 'description') {
+        sanitizedValue = sanitizeDescription(value)
+      } else if (field === 'address') {
+        sanitizedValue = sanitizeProjectAddress(value)
+      }
+    }
+    
+    setFormData(prev => ({ ...prev, [field]: sanitizedValue }))
     if (!hasFormChanges) {
       setHasFormChanges(true)
     }
@@ -113,21 +222,24 @@ export default function CreateProject() {
   const validateForm = (): boolean => {
     const newErrors: Partial<Record<keyof CreateProjectData, string>> = {}
 
-    if (!formData.name.trim()) {
-      newErrors.name = 'Project name is required'
+    // Validate project name
+    const nameError = validateProjectName(formData.name)
+    if (nameError) {
+      newErrors.name = nameError
     }
 
-    if (!formData.address.trim()) {
-      newErrors.address = 'Project address is required'
-    } else {
-      // Validate that address contains at least one alphabetic character
-      // Allow alphanumeric or alphabetic only, but reject pure numbers
-      const hasAlphabetic = /[a-zA-Z]/.test(formData.address.trim())
-      const isOnlyNumbers = /^[\d\s.,-]+$/.test(formData.address.trim())
-      
-      if (!hasAlphabetic || isOnlyNumbers) {
-        newErrors.address = 'Project address must contain at least one letter (alphabetic character). Numbers only are not allowed.'
+    // Validate description
+    if (formData.description) {
+      const descError = validateDescription(formData.description)
+      if (descError) {
+        newErrors.description = descError
       }
+    }
+
+    // Validate project address
+    const addressError = validateProjectAddress(formData.address)
+    if (addressError) {
+      newErrors.address = addressError
     }
 
     if (!formData.number_of_plots || formData.number_of_plots < 1 || formData.number_of_plots === 0) {
@@ -282,7 +394,14 @@ export default function CreateProject() {
   })
 
   const handleBlockFieldChange = (field: keyof CreateBlockData, value: string | number) => {
-    setBlockForm(prev => ({ ...prev, [field]: value }))
+    let sanitizedValue: string | number = value
+    
+    // Apply sanitization for block name
+    if (field === 'name' && typeof value === 'string') {
+      sanitizedValue = sanitizeBlockName(value)
+    }
+    
+    setBlockForm(prev => ({ ...prev, [field]: sanitizedValue }))
     if (!hasFormChanges) {
       setHasFormChanges(true)
     }
@@ -297,8 +416,10 @@ export default function CreateProject() {
   const validateBlockForm = () => {
     const newErrors: Partial<Record<keyof CreateBlockData, string>> = {}
 
-    if (!blockForm.name.trim()) {
-      newErrors.name = 'Section name is required'
+    // Validate block name
+    const blockNameError = validateBlockName(blockForm.name)
+    if (blockNameError) {
+      newErrors.name = blockNameError
     }
 
     if (!blockForm.number_of_plots || blockForm.number_of_plots < 1) {
@@ -466,8 +587,21 @@ export default function CreateProject() {
                     type="text"
                     value={formData.name}
                     onChange={(e) => updateField('name', e.target.value)}
+                    onBlur={(e) => {
+                      const error = validateProjectName(e.target.value)
+                      if (error) {
+                        setErrors(prev => ({ ...prev, name: error }))
+                      } else {
+                        setErrors(prev => {
+                          const newErrors = { ...prev }
+                          delete newErrors.name
+                          return newErrors
+                        })
+                      }
+                    }}
+                    maxLength={MAX_PROJECT_NAME_LENGTH}
                     placeholder="e.g., Green Valley Residency"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.name ? 'border-error focus:ring-error/20' : ''}`}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                     aria-invalid={!!errors.name}
                     aria-describedby={errors.name ? 'name-error' : undefined}
                     required
@@ -475,6 +609,11 @@ export default function CreateProject() {
                   {errors.name && (
                     <p id="name-error" className="text-xs text-error mt-1" role="alert">
                       {errors.name}
+                    </p>
+                  )}
+                  {!errors.name && (
+                    <p className="text-xs text-neutral-500 mt-1">
+                      Must contain at least one letter. Max {MAX_PROJECT_NAME_LENGTH} characters.
                     </p>
                   )}
                 </div>
@@ -488,10 +627,35 @@ export default function CreateProject() {
                     id="description"
                     value={formData.description || ''}
                     onChange={(e) => updateField('description', e.target.value)}
+                    onBlur={(e) => {
+                      const error = validateDescription(e.target.value)
+                      if (error) {
+                        setErrors(prev => ({ ...prev, description: error }))
+                      } else {
+                        setErrors(prev => {
+                          const newErrors = { ...prev }
+                          delete newErrors.description
+                          return newErrors
+                        })
+                      }
+                    }}
+                    maxLength={MAX_DESCRIPTION_LENGTH}
                     placeholder="Enter project description (optional)"
                     rows={4}
-                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none"
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.description ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                    aria-invalid={!!errors.description}
+                    aria-describedby={errors.description ? 'description-error' : undefined}
                   />
+                  {errors.description && (
+                    <p id="description-error" className="text-xs text-error mt-1" role="alert">
+                      {errors.description}
+                    </p>
+                  )}
+                  {!errors.description && formData.description && (
+                    <p className="text-xs text-neutral-500 mt-1">
+                      {formData.description.length}/{MAX_DESCRIPTION_LENGTH} characters
+                    </p>
+                  )}
                 </div>
 
                 {/* Address */}
@@ -503,9 +667,21 @@ export default function CreateProject() {
                     id="address"
                     value={formData.address}
                     onChange={(e) => updateField('address', e.target.value)}
+                    onBlur={(e) => {
+                      const error = validateProjectAddress(e.target.value)
+                      if (error) {
+                        setErrors(prev => ({ ...prev, address: error }))
+                      } else {
+                        setErrors(prev => {
+                          const newErrors = { ...prev }
+                          delete newErrors.address
+                          return newErrors
+                        })
+                      }
+                    }}
                     placeholder="e.g., 123 Main Street, City, State, ZIP"
                     rows={3}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.address ? 'border-error focus:ring-error/20' : ''}`}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.address ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                     aria-invalid={!!errors.address}
                     aria-describedby={errors.address ? 'address-error' : undefined}
                     required
@@ -515,9 +691,11 @@ export default function CreateProject() {
                       {errors.address}
                     </p>
                   )}
-                  <p className="text-xs text-neutral-500 mt-1">
-                    Enter a proper address with street name, city, state, and ZIP code
-                  </p>
+                  {!errors.address && (
+                    <p className="text-xs text-neutral-500 mt-1">
+                      Enter a proper address with street name, city, state, and ZIP code
+                    </p>
+                  )}
                 </div>
 
                 {/* Number of Units */}
@@ -614,11 +792,35 @@ export default function CreateProject() {
                           type="text"
                           value={blockForm.name}
                           onChange={(e) => handleBlockFieldChange('name', e.target.value)}
+                          onBlur={(e) => {
+                            const error = validateBlockName(e.target.value)
+                            if (error) {
+                              setBlockFormErrors(prev => ({ ...prev, name: error }))
+                            } else {
+                              setBlockFormErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.name
+                                return newErrors
+                              })
+                            }
+                          }}
+                          maxLength={MAX_BLOCK_NAME_LENGTH}
                           className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., Tower A"
                           disabled={!formData.number_of_plots}
+                          aria-invalid={!!blockFormErrors.name}
+                          aria-describedby={blockFormErrors.name ? 'block-name-error' : undefined}
                         />
-                        {blockFormErrors.name && <p className="text-xs text-error mt-1">{blockFormErrors.name}</p>}
+                        {blockFormErrors.name && (
+                          <p id="block-name-error" className="text-xs text-error mt-1" role="alert">
+                            {blockFormErrors.name}
+                          </p>
+                        )}
+                        {!blockFormErrors.name && (
+                          <p className="text-xs text-neutral-500 mt-1">
+                            Must contain at least one letter. Max {MAX_BLOCK_NAME_LENGTH} characters.
+                          </p>
+                        )}
                       </div>
 
                       <div>
