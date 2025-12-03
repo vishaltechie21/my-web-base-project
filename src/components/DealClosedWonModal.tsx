@@ -812,7 +812,7 @@ export default function DealClosedWonModal({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Sold To */}
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">Sold To *</label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">Sold To <span className="text-error">*</span></label>
                   <div className="relative">
                     <input
                       type="text"
@@ -842,7 +842,7 @@ export default function DealClosedWonModal({
 
           {/* Amount Field */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">Final Amount *</label>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Final Amount <span className="text-error">*</span></label>
             <div className="relative">
               <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
                 <i className="fas fa-indian-rupee-sign text-neutral-500"></i>

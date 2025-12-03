@@ -638,7 +638,7 @@ export default function DealNegotiationPlotModal({
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-1 space-y-6">
               <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm">
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Project *</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">Project <span className="text-error">*</span></label>
                 {loadingProjects ? (
                   <div className="flex items-center justify-center py-6 text-neutral-500">
                     <i className="fas fa-spinner fa-spin mr-2" />
@@ -723,7 +723,7 @@ export default function DealNegotiationPlotModal({
 
               <div className="bg-background-secondary border border-neutral-200 rounded-lg p-4 shadow-sm space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-3">Hold Type *</label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-3">Hold Type <span className="text-error">*</span></label>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {HOLD_STATUS_OPTIONS.map(option => (
                       <button
@@ -747,7 +747,7 @@ export default function DealNegotiationPlotModal({
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">Hold By *</label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">Hold By <span className="text-error">*</span></label>
                   <input
                     type="text"
                     value={holdByName}
