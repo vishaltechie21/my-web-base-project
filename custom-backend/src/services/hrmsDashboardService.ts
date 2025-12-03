@@ -196,12 +196,14 @@ export class HrmsDashboardService {
     }
 
     const today = this.getTodayDate();
+
+    // Treat both full-day present and half-day as "present" for dashboard purposes
     const { error, count } = await supabase
       .from(ATTENDANCE_TABLE)
       .select('id', { count: 'exact', head: true })
       .in('user_id', userIds)
       .eq('date', today)
-      .eq('status', 'present' as AttendanceStatus);
+      .in('status', ['present', 'half_day'] as AttendanceStatus[]);
 
     if (error) {
       throw new Error(error.message || 'Failed to load attendance stats');
