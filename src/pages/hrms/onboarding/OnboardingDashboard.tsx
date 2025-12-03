@@ -271,7 +271,11 @@ export default function OnboardingDashboard() {
                       <td className="py-3 px-4 text-neutral-700">{onboarding.designation || 'N/A'}</td>
                       <td className="py-3 px-4 text-neutral-700">
                         {onboarding.date_of_joining
-                          ? new Date(onboarding.date_of_joining).toLocaleDateString()
+                          ? new Date(onboarding.date_of_joining).toLocaleDateString('en-GB', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric'
+                            })
                           : 'N/A'}
                       </td>
                       <td className="py-3 px-4">

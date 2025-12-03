@@ -254,10 +254,26 @@ export default function OnboardingDetail() {
 
     setUpdating(true)
     setError(null)
+
+    const showLoading = () =>
+      Swal.fire({
+        title: 'Setting Password...',
+        text: 'Please wait while we update the employee password.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
     try {
+      showLoading()
       const service = new OnboardingManagementService(profile)
       await service.resetEmployeePassword(onboarding.user_id, formValues)
-      
+      Swal.close()
+
+      setSuccessMessage(`Password updated for ${employeeEmail}`)
       await Swal.fire({
         title: 'Password Set Successfully!',
         text: `Password has been set for ${employeeEmail}. The employee can now login with this password.`,
@@ -266,6 +282,7 @@ export default function OnboardingDetail() {
         confirmButtonColor: '#10b981'
       })
     } catch (error) {
+      Swal.close()
       setError(error instanceof Error ? error.message : 'Failed to set password')
       await Swal.fire({
         title: 'Error',

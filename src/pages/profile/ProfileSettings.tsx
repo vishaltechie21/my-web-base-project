@@ -93,7 +93,7 @@ export default function ProfileSettings() {
     }
   }, [activeTab, profile?.role])
 
-  const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
+  const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
 
   const handleProfileImageChange = async (file?: File) => {
     setProfileImageError(null)
@@ -746,7 +746,7 @@ export default function ProfileSettings() {
                               Upload Photo
                               <input
                                 type="file"
-                                accept="image/jpeg,image/jpg,image/png"
+                                accept="image/jpeg,image/jpg,image/png,image/webp"
                                 className="hidden"
                                 onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                               />

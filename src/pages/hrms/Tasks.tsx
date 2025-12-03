@@ -8,6 +8,7 @@ import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../com
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } from '../../types/hrms'
+import { formatDate } from '../../utils/dateFormat'
 
 type TaskAssignableUser = {
   id: string
@@ -251,10 +252,44 @@ export default function Tasks() {
   }, [zohoFilters])
 
   const handleCreateTask = async () => {
-    if (!profile || !createForm.title || !createForm.assigned_to || !createForm.due_date) {
+    if (!profile) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'User information is missing. Please refresh and try again.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    const trimmedTitle = createForm.title.trim()
+    const trimmedDescription = (createForm.description || '').trim()
+    const descriptionLength = trimmedDescription.length
+
+    if (!trimmedTitle || !createForm.assigned_to || !createForm.due_date) {
       await Swal.fire({
         title: 'Validation Error',
         text: 'Please fill in all required fields',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (trimmedTitle.length < 50 || trimmedTitle.length > 100) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Title must be between 50 and 100 characters.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (descriptionLength < 5 || descriptionLength > 200) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Description must be between 5 and 200 characters.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -301,6 +336,8 @@ export default function Tasks() {
       const taskService = new HrmsTaskService(profile)
       await taskService.createTask({
         ...createForm,
+        title: trimmedTitle,
+        description: trimmedDescription,
         due_date: formattedDueDate
       })
       
@@ -474,6 +511,18 @@ export default function Tasks() {
     const lastUpdate = task.last_updated_at ? new Date(task.last_updated_at) : new Date(task.created_at)
     const updateDeadline = new Date(lastUpdate.getTime() + task.update_reminder_hours * 60 * 60 * 1000)
     return updateDeadline < new Date() && new Date(task.due_date) > new Date()
+  }
+
+  const formatDateTime = (value: string): string => {
+    if (!value) return '--/--/----'
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return '--/--/----'
+    const datePart = formatDate(date)
+    const timePart = date.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+    return `${datePart} ${timePart}`
   }
 
   if (loading) {
@@ -656,9 +705,7 @@ export default function Tasks() {
                               {task.assigned_to_user ? (
                                 <>
                                   <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                                    <span className="text-primary text-xs font-bold">
-                                      {task.assigned_to_user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                                    </span>
+                                    <i className="fas fa-user text-primary text-xs"></i>
                                   </div>
                                   <div>
                                     <div className="text-sm font-medium text-neutral-900">{task.assigned_to_user.name}</div>
@@ -682,7 +729,7 @@ export default function Tasks() {
                           </td>
                           <td className="py-3 px-4">
                             <div className="text-sm text-neutral-700">
-                              {new Date(task.due_date).toLocaleDateString()}
+                              {formatDate(task.due_date)}
                             </div>
                             {isOverdue && (
                               <div className="text-xs text-error mt-1">
@@ -755,6 +802,7 @@ export default function Tasks() {
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Title <span className="text-error">*</span>
+                  <span className="text-xs text-neutral-500 ml-1">(50–100 characters)</span>
                 </label>
                 <input
                   type="text"
@@ -762,19 +810,28 @@ export default function Tasks() {
                   onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter task title"
+                  maxLength={100}
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Description</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Description <span className="text-error">*</span>
+                  <span className="text-xs text-neutral-500 ml-1">(5–200 characters)</span>
+                </label>
                 <textarea
                   value={createForm.description}
                   onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter task description"
                   rows={4}
+                  maxLength={200}
+                  required
                 />
+                <p className="text-xs text-neutral-500 mt-1">
+                  Minimum 5 and maximum 200 characters.
+                </p>
               </div>
 
               <div>
@@ -935,14 +992,14 @@ export default function Tasks() {
 
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-1">Due Date</label>
-                <p className="text-neutral-600">{new Date(selectedTask.due_date).toLocaleString()}</p>
+                <p className="text-neutral-600">{formatDateTime(selectedTask.due_date)}</p>
               </div>
 
               {selectedTask.completed_at && (
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Completed</label>
                   <p className="text-neutral-600">
-                    {new Date(selectedTask.completed_at).toLocaleString()} by {selectedTask.completed_by_user?.name || 'Unknown'}
+                    {formatDateTime(selectedTask.completed_at)} by {selectedTask.completed_by_user?.name || 'Unknown'}
                   </p>
                 </div>
               )}
@@ -951,7 +1008,7 @@ export default function Tasks() {
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Last Updated</label>
                   <p className="text-neutral-600">
-                    {new Date(selectedTask.last_updated_at).toLocaleString()} by {selectedTask.last_updated_by_user?.name || 'Unknown'}
+                    {formatDateTime(selectedTask.last_updated_at)} by {selectedTask.last_updated_by_user?.name || 'Unknown'}
                   </p>
                 </div>
               )}
