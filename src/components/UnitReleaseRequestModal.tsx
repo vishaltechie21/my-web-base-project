@@ -116,7 +116,7 @@ export default function UnitReleaseRequestModal({
         <div className="p-6 space-y-5">
         <div className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-1">Reason *</label>
+            <label className="block text-sm font-medium text-neutral-700 mb-1">Reason <span className="text-error">*</span></label>
             <textarea
               className="w-full border border-neutral-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               rows={4}
