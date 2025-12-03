@@ -26,6 +26,7 @@ import { formatDate } from '../../utils/dateFormat'
 import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
+import { MAX_COMPANY_LENGTH } from '../../utils/inputSanitizers'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -1981,6 +1982,11 @@ export default function LeadProfile() {
         const isPostalField = fieldName === 'postal_code'
         const isStreetField = fieldName === 'street'
         const isFaxField = fieldName === 'fax'
+
+        const FIELD_MAX_LENGTH: Partial<Record<keyof LeadRow, number>> = {
+            title: 50,
+            company: MAX_COMPANY_LENGTH
+        }
         
         const getSanitizedValue = (inputValue: string) => {
             if (isAlphaField) {
@@ -2153,6 +2159,7 @@ export default function LeadProfile() {
             return (
                 <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
                         type={isPostalField ? 'text' : type}
                         value={(formData[fieldName] as string) || ''}
@@ -2186,7 +2193,7 @@ export default function LeadProfile() {
                                 ? 'border-error focus:ring-error focus:border-error' 
                                 : 'border-neutral-300'
                         }`}
-                        maxLength={isPostalField ? 6 : undefined}
+                        maxLength={isPostalField ? 6 : FIELD_MAX_LENGTH[fieldName]}
                         inputMode={isPostalField ? 'numeric' : undefined}
                         aria-invalid={hasError}
                         aria-describedby={hasError ? `${fieldName}-error` : undefined}
