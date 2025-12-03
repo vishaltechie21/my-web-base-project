@@ -35,6 +35,8 @@ export default function CreateHr() {
     const nextErrors: Partial<FormState> = {}
     if (!form.name.trim()) {
       nextErrors.name = 'Name is required'
+    } else if (/\d/.test(form.name.trim())) {
+      nextErrors.name = 'Name cannot contain numbers'
     }
     if (!form.email.trim()) {
       nextErrors.email = 'Email is required'
@@ -94,8 +96,9 @@ export default function CreateHr() {
   }
 
   const handleNameChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    // Allow only alphabetic characters and spaces
-    const sanitizedValue = event.target.value.replace(/[^A-Za-z\s]/g, '')
+    // Allow alphabetic characters, spaces, hyphens, apostrophes, and periods (for titles like Dr., Mr.)
+    // Block all numeric values and other special characters
+    const sanitizedValue = event.target.value.replace(/[^A-Za-z\s\-'.]/g, '')
     setForm((prev) => ({ ...prev, name: sanitizedValue }))
     setErrors((prev) => ({ ...prev, name: undefined }))
   }
@@ -151,7 +154,7 @@ export default function CreateHr() {
                 placeholder="Enter full name"
               />
               {errors.name && <p className="text-sm text-error mt-1">{errors.name}</p>}
-              <p className="text-xs text-neutral-500 mt-1">Only letters and spaces allowed</p>
+              <p className="text-xs text-neutral-500 mt-1">Only letters, spaces, hyphens, apostrophes, and periods allowed (no numbers)</p>
             </div>
             <div>
               <label htmlFor="email" className="block text-sm font-semibold text-neutral-700 mb-1">
