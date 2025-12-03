@@ -1439,6 +1439,13 @@ function OrganizationBox({
             View Details
           </button>
           <button
+            onClick={() => { void attemptNavigation(`/projects?organization=${org.id}`) }}
+            className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
+          >
+            <i className="fas fa-warehouse mr-1"></i>
+            Inventory
+          </button>
+          <button
             onClick={() => onDeleteOrganization()}
             className="flex-1 px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
           >

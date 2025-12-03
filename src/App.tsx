@@ -369,7 +369,7 @@ export default function App() {
                       </RoleGuard>
                     } />
                     <Route path="/projects" element={
-                      <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                      <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
                         <FeatureGuard feature="inventory_management">
                           <Projects />
                         </FeatureGuard>
@@ -383,7 +383,7 @@ export default function App() {
                       </RoleGuard>
                     } />
                     <Route path="/projects/:id" element={
-                      <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                      <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
                         <FeatureGuard feature="inventory_management">
                           <ProjectDetail />
                         </FeatureGuard>
