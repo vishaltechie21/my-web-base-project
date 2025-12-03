@@ -53,6 +53,7 @@ export default function Organizations() {
   const [selectedOrganizationForFeatures, setSelectedOrganizationForFeatures] = useState<string | null>(null)
   const [selectedOrganizationForStatus, setSelectedOrganizationForStatus] = useState<string | null>(null)
   const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
+  const [statusUpdatingOrgId, setStatusUpdatingOrgId] = useState<string | null>(null)
 
   useEffect(() => {
     const active = showEditModal || editingOrganization !== null
@@ -696,6 +697,11 @@ export default function Organizations() {
   }
 
   const handleToggleStatus = async (organizationId: string, currentStatus: string) => {
+    // Prevent multiple concurrent toggles for the same organization
+    if (statusUpdatingOrgId === organizationId) {
+      return
+    }
+
     const newStatus = currentStatus === 'active' ? 'suspended' : 'active'
     const organization = organizations.find(org => org.id === organizationId)
 
@@ -724,6 +730,8 @@ export default function Organizations() {
     })
 
     if (!result.isConfirmed) return
+
+    setStatusUpdatingOrgId(organizationId)
 
     try {
       const { error } = await supabase
@@ -777,6 +785,8 @@ export default function Organizations() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
+    } finally {
+      setStatusUpdatingOrgId(prev => (prev === organizationId ? null : prev))
     }
   }
 
@@ -1090,6 +1100,7 @@ export default function Organizations() {
               userCountBySub={userCountBySub}
               leadsCount={leadsCountByOrg[org.id] ?? 0}
               attemptNavigation={attemptNavigation}
+              statusUpdatingOrgId={statusUpdatingOrgId}
               onCreateManager={() => {
                 setShowCreateManagerModal(true)
               }}
@@ -1216,6 +1227,7 @@ function OrganizationBox({
   userCountBySub,
   leadsCount,
   attemptNavigation,
+  statusUpdatingOrgId,
   onViewDetails,
   onEditOrganization,
   onToggleStatus,
@@ -1229,6 +1241,7 @@ function OrganizationBox({
   userCountBySub: Record<string, number>
   leadsCount: number
   attemptNavigation: (path: string) => Promise<boolean>
+  statusUpdatingOrgId: string | null
   onCreateManager: () => void
   onCreateUser: (manager: CrmUserProfile) => void
   onDeleteManager: (id: string, name: string) => void
@@ -1401,10 +1414,16 @@ function OrganizationBox({
           </button>
           <button
             onClick={() => onToggleStatus()}
-            className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${org.status === 'active'
-              ? 'text-warning bg-warning-light hover:bg-warning-light'
-              : 'text-success bg-success-light hover:bg-success-light'
-              }`}
+            disabled={statusUpdatingOrgId === org.id}
+            className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors ${
+              statusUpdatingOrgId === org.id
+                ? 'cursor-not-allowed opacity-60 bg-neutral-200 text-neutral-500'
+                : `cursor-pointer ${
+                    org.status === 'active'
+                      ? 'text-warning bg-warning-light hover:bg-warning-light'
+                      : 'text-success bg-success-light hover:bg-success-light'
+                  }`
+            }`}
           >
             <i className={`fas ${org.status === 'active' ? 'fa-pause' : 'fa-play'} mr-1`}></i>
             {org.status === 'active' ? 'Suspend' : 'Activate'}
