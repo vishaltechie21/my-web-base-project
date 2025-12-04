@@ -290,6 +290,41 @@ export default function Tasks() {
       return
     }
 
+    // Prevent creating tasks with a due date/time in the past
+    try {
+      const rawDueDate = createForm.due_date
+      const localDueDate = rawDueDate ? new Date(rawDueDate) : null
+
+      if (!localDueDate || Number.isNaN(localDueDate.getTime())) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Please select a valid due date and time.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      const now = new Date()
+      if (localDueDate < now) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Due date and time cannot be in the past. Please select the current time or a future time.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+    } catch {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Please select a valid due date and time.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
     if (nextErrors.title || nextErrors.description) {
       await Swal.fire({
         title: 'Validation Error',
