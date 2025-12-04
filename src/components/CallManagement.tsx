@@ -10,6 +10,7 @@ import { formatCallTime } from '../utils/timeFormat';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from './filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
+import { buildPhoneVariants } from '../utils/phoneUtils';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -35,24 +36,6 @@ interface CallStats {
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
 }
-
-const normalizePhone = (phone?: string | null): string => {
-  if (!phone) return '';
-  return String(phone).replace(/\D/g, '');
-};
-
-const buildPhoneVariants = (phone?: string | null): string[] => {
-  const digits = normalizePhone(phone);
-  if (!digits) return [];
-
-  const base = digits.length > 10 ? digits.slice(-10) : digits;
-  const variants = new Set<string>();
-  variants.add(base);
-  variants.add(`0${base}`);
-  variants.add(`91${base}`);
-
-  return Array.from(variants);
-};
 
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
