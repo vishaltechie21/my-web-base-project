@@ -494,7 +494,7 @@ export default function Leads() {
 
       const matchesStatus = statusFilter === 'all' || 
         row.status === statusFilter ||
-        (statusFilter === 'Other' && (row.status === 'Unqualified' || row.status === 'Junk Lead' || row.status === 'Attempted to Contact'))
+        (statusFilter === 'Other' && (row.status === 'Unqualified' || row.status === 'Junk Lead'))
 
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
@@ -1306,22 +1306,22 @@ export default function Leads() {
                   </div>
                 </div>
 
-                {/* Attempted to Contact */}
+                {/* Contacted */}
                 <div 
-                  onClick={() => setStatusFilter('Attempted to Contact')}
+                  onClick={() => setStatusFilter('Contacted')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Attempted to Contact' 
+                    statusFilter === 'Contacted' 
                       ? 'border-2 border-primary bg-primary-50' 
                       : 'border hover:border-primary'
                   }`}
                 >
                   <div className="flex items-center">
-                    <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-clock text-warning-dark text-lg"></i>
+                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-phone text-primary text-lg"></i>
                     </div>
                     <div>
-                      <p className="text-xs font-medium text-neutral-600">Attempted to Contact</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Attempted to Contact').length}</p>
+                      <p className="text-xs font-medium text-neutral-600">Contacted</p>
+                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Contacted').length}</p>
                     </div>
                   </div>
                 </div>

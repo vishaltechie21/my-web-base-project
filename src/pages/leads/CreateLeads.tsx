@@ -1382,40 +1382,6 @@ const LeadForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Website</label>
-                <input
-                  type="url"
-                  value={form.website}
-                  onChange={(e) => updateField('website', e.target.value.slice(0, MAX_GENERAL_TEXT_LENGTH))}
-                  placeholder="https://www.example.com"
-                  maxLength={MAX_GENERAL_TEXT_LENGTH}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.website ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
-                  aria-invalid={!!errors.website}
-                  aria-describedby={errors.website ? 'website-error' : undefined}
-                />
-                {errors.website && (
-                  <p id="website-error" className="text-xs text-error mt-1" role="alert">{errors.website}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700">Web Page</label>
-                <input
-                  type="url"
-                  value={form.webPage}
-                  onChange={(e) => updateField('webPage', e.target.value.slice(0, MAX_GENERAL_TEXT_LENGTH))}
-                  placeholder="https://www.example.com/page"
-                  maxLength={MAX_GENERAL_TEXT_LENGTH}
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.webPage ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
-                  aria-invalid={!!errors.webPage}
-                  aria-describedby={errors.webPage ? 'webpage-error' : undefined}
-                />
-                {errors.webPage && (
-                  <p id="webpage-error" className="text-xs text-error mt-1" role="alert">{errors.webPage}</p>
-                )}
-              </div>
-
-              <div>
                 <label className="block text-sm font-medium text-neutral-700">Secondary Email</label>
                 <input
                   type="email"
