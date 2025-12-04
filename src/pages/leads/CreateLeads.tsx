@@ -8,7 +8,7 @@ import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH } from '../../utils/inputSanitizers';
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers';
 
 type LeadFormState = {
   id: string;
@@ -479,38 +479,44 @@ const LeadForm: React.FC = () => {
       setEmailDuplicate(null);
     }
     
-    // Validate name fields
     if (key === 'firstName' || key === 'lastName') {
-      const nameError = validateNameInput(value);
-      setErrors((prev) => {
-        const newErrors = { ...prev };
-        if (nameError) {
-          newErrors[key] = nameError;
-        } else {
-          delete newErrors[key];
-        }
-        return newErrors;
-      });
-    }
-    
-    // Validate email length
-    if (key === 'email') {
-      const emailLengthError = validateInputLength(value, 'email');
-      setErrors((prev) => {
-        const newErrors = { ...prev };
-        if (emailLengthError) {
-          newErrors[key] = emailLengthError;
-        } else if (newErrors[key] && newErrors[key]?.includes('maximum character limit')) {
-          delete newErrors[key];
-        }
-        return newErrors;
-      });
+      const msg = validateNameInput(value);
+      setErrors(prev => { const next = { ...prev }; if (msg) next[key] = msg; else delete next[key]; return next; });
     } else {
-      // Clear validation error for the field being updated
-      setErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[key];
-        return newErrors;
+      setErrors(prev => {
+        const next = { ...prev };
+        switch (key) {
+          case 'email': {
+            const len = validateInputLength(value, 'email');
+            if (len) { next[key] = len; break; }
+            const v = value.trim();
+            if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) next[key] = 'Please enter a valid email address'; else delete next[key];
+            break;
+          }
+          case 'secondaryEmail': {
+            const len = validateInputLength(value, 'email');
+            if (len) { next[key] = len; break; }
+            const v = value.trim();
+            if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) next[key] = 'Please enter a valid secondary email'; else delete next[key];
+            break;
+          }
+          case 'company': { const msg = validateInputLength(value, 'company'); if (msg) next[key] = msg; else delete next[key]; break; }
+          case 'title': { const msg = validateInputLength(value, 'text'); if (msg) next[key] = msg; else delete next[key]; break; }
+          case 'street': { const msg = validateInputLength(value, 'address'); if (msg) next[key] = msg; else if (value.trim() && !/[A-Za-z]/.test(value.trim())) next[key] = 'Street must include alphabetic characters'; else delete next[key]; break; }
+          case 'city': { const msg = validateInputLength(value, 'text'); if (msg) next[key] = msg; else if (value.trim() && !/^[A-Za-z\s]+$/.test(value.trim())) next[key] = 'City can contain only alphabets and spaces'; else delete next[key]; break; }
+          case 'state': { const msg = validateInputLength(value, 'text'); if (msg) next[key] = msg; else if (value.trim() && !/^[A-Za-z\s]+$/.test(value.trim())) next[key] = 'State can contain only alphabets and spaces'; else delete next[key]; break; }
+          case 'country': { const msg = validateInputLength(value, 'text'); if (msg) next[key] = msg; else if (value.trim() && !/^[A-Za-z\s]+$/.test(value.trim())) next[key] = 'Country can contain only alphabets and spaces'; else delete next[key]; break; }
+          case 'postalCode': { const v = value.trim(); if (v && v.length !== 6) next[key] = 'Postal code must be exactly 6 digits'; else delete next[key]; break; }
+          case 'website':
+          case 'webPage': { const len = validateInputLength(value, 'text'); if (len) { next[key] = len; break; } const v = value.trim(); if (v && !/^(https?:\/\/)?([A-Za-z0-9.-]+\.[A-Za-z]{2,})(\/\S*)?$/.test(v)) next[key] = 'Please enter a valid URL'; else delete next[key]; break; }
+          case 'fax': { const digits = value.replace(/\D/g, ''); if (digits && (digits.length < 6 || digits.length > 15)) next[key] = 'Fax number must be between 6 and 15 digits'; else delete next[key]; break; }
+          case 'twitter': { const len = validateInputLength(value, 'text', 15); if (len) next[key] = len; else { const v = value.trim(); if (v && !/^@?[A-Za-z0-9_]{1,15}$/.test(v)) next[key] = 'Twitter username can contain letters, numbers, and underscores (max 15 characters)'; else delete next[key]; } break; }
+          case 'phone': { const v = value.trim(); if (!v) next[key] = 'Phone number is required'; else { const digits = v.replace(/\D/g, ''); if (v.startsWith('+91')) { if (digits.length !== 12) next[key] = 'Mobile number must be exactly 10 digits after +91 (e.g., +919876543210)'; else delete next[key]; } else if (digits.length < 10 || digits.length > 13) next[key] = 'Mobile number must be between 10 and 13 digits'; else delete next[key]; } break; }
+          case 'mobile': { const v = value.trim(); const digits = v.replace(/\D/g, ''); if (v && digits.length > 2) { if (v.startsWith('+91')) { const d = digits.length - 2; if (d !== 10) next[key] = 'Alternate number must be exactly 10 digits after +91'; else delete next[key]; } else if (digits.length !== 10) next[key] = 'Alternate number must be exactly 10 digits'; else delete next[key]; } else delete next[key]; break; }
+          case 'description': { const len = validateInputLength(value, 'text'); if (len) next[key] = len; else if (value && value.length < 20) next[key] = `Description must contain at least 20 characters. Current character count: ${value.length}`; else delete next[key]; break; }
+          default: { delete next[key]; }
+        }
+        return next;
       });
     }
   };
@@ -1138,10 +1144,28 @@ const LeadForm: React.FC = () => {
                   <input
                     type="text"
                     value={form.title}
-                    onChange={(e) => updateField('title', e.target.value)}
+                    onChange={(e) => {
+                      const original = e.target.value
+                      const truncated = original.slice(0, MAX_GENERAL_TEXT_LENGTH)
+                      updateField('title', truncated)
+                      const msg = validateInputLength(truncated, 'text')
+                      setErrors(prev => {
+                        const next = { ...prev }
+                        if (msg) next.title = msg; else delete next.title
+                        return next
+                      })
+                    }}
                     placeholder="e.g., CEO, Director, Manager"
-                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                    maxLength={MAX_GENERAL_TEXT_LENGTH}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.title ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
+                    aria-invalid={!!errors.title}
+                    aria-describedby={errors.title ? 'title-error' : undefined}
                   />
+                  {errors.title && (
+                    <p id="title-error" className="text-xs text-error mt-1" role="alert">
+                      {errors.title}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -1152,9 +1176,20 @@ const LeadForm: React.FC = () => {
                     id="company"
                     type="text"
                     value={form.company}
-                    onChange={(e) => updateField('company', e.target.value)}
+                    onChange={(e) => {
+                      const original = e.target.value
+                      const truncated = original.slice(0, MAX_COMPANY_LENGTH)
+                      updateField('company', truncated)
+                      const msg = validateInputLength(truncated, 'company')
+                      setErrors(prev => {
+                        const next = { ...prev }
+                        if (msg) next.company = msg; else delete next.company
+                        return next
+                      })
+                    }}
                     placeholder="Enter company name"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.company ? 'border-error focus:ring-error/20' : ''}`}
+                    maxLength={MAX_COMPANY_LENGTH}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.company ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
                     aria-invalid={!!errors.company}
                     aria-describedby={errors.company ? 'company-error' : undefined}
                   />
@@ -1190,7 +1225,17 @@ const LeadForm: React.FC = () => {
                   <input
                     type="text"
                     value={form.firstName}
-                    onChange={(e) => updateField('firstName', sanitizeNameInput(e.target.value))}
+                    onChange={(e) => {
+                      const original = e.target.value
+                      const sanitized = sanitizeNameInput(original)
+                      updateField('firstName', sanitized)
+                      const nameError = validateNameInput(sanitized, original)
+                      setErrors(prev => {
+                        const next = { ...prev }
+                        if (nameError) next.firstName = nameError; else delete next.firstName
+                        return next
+                      })
+                    }}
                     maxLength={MAX_NAME_LENGTH}
                     placeholder="Enter first name"
                     className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
@@ -1213,7 +1258,17 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.lastName}
-                  onChange={(e) => updateField('lastName', sanitizeNameInput(e.target.value))}
+                  onChange={(e) => {
+                    const original = e.target.value
+                    const sanitized = sanitizeNameInput(original)
+                    updateField('lastName', sanitized)
+                    const nameError = validateNameInput(sanitized, original)
+                    setErrors(prev => {
+                      const next = { ...prev }
+                      if (nameError) next.lastName = nameError; else delete next.lastName
+                      return next
+                    })
+                  }}
                   maxLength={MAX_NAME_LENGTH}
                   placeholder="Enter last name"
                   className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
@@ -1251,15 +1306,15 @@ const LeadForm: React.FC = () => {
               <div>
                 <label className="block text-sm font-medium text-neutral-700">Email</label>
                 <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => updateField('email', e.target.value)}
-                  onBlur={handleEmailBlur}
-                  maxLength={MAX_EMAIL_LENGTH}
-                  placeholder="e.g., john.doe@example.com"
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.email || emailDuplicate ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                  disabled={checkingEmailDuplicate}
-                />
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => updateField('email', e.target.value.slice(0, MAX_EMAIL_LENGTH))}
+                    onBlur={handleEmailBlur}
+                    maxLength={MAX_EMAIL_LENGTH}
+                    placeholder="e.g., john.doe@example.com"
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.email || emailDuplicate ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
+                    disabled={checkingEmailDuplicate}
+                  />
                 {checkingEmailDuplicate && (
                   <p className="text-xs text-neutral-500 mt-1">Checking for duplicates...</p>
                 )}
@@ -1321,6 +1376,7 @@ const LeadForm: React.FC = () => {
                   value={form.fax}
                   onChange={(e) => updateField('fax', sanitizeFaxInput(e.target.value))}
                   placeholder="e.g., +1234567890"
+                  maxLength={15}
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
               </div>
@@ -1330,10 +1386,16 @@ const LeadForm: React.FC = () => {
                 <input
                   type="email"
                   value={form.secondaryEmail}
-                  onChange={(e) => updateField('secondaryEmail', e.target.value)}
+                  onChange={(e) => updateField('secondaryEmail', e.target.value.slice(0, MAX_EMAIL_LENGTH))}
                   placeholder="e.g., alternate@example.com"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  maxLength={MAX_EMAIL_LENGTH}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.secondaryEmail ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
+                  aria-invalid={!!errors.secondaryEmail}
+                  aria-describedby={errors.secondaryEmail ? 'secondaryemail-error' : undefined}
                 />
+                {errors.secondaryEmail && (
+                  <p id="secondaryemail-error" className="text-xs text-error mt-1" role="alert">{errors.secondaryEmail}</p>
+                )}
               </div>
 
               <div>
@@ -1358,9 +1420,12 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.twitter}
-                  onChange={(e) => updateField('twitter', e.target.value)}
+                  onChange={(e) => updateField('twitter', e.target.value.slice(0, 15))}
                   placeholder="@username"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                  maxLength={15}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.twitter ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
+                  aria-invalid={!!errors.twitter}
+                  aria-describedby={errors.twitter ? 'twitter-error' : undefined}
                 />
               </div>
             </div>
@@ -1377,9 +1442,10 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.street}
-                  onChange={(e) => updateField('street', sanitizeAlphaNumericInput(e.target.value))}
+                  onChange={(e) => updateField('street', sanitizeAlphaNumericInput(e.target.value).slice(0, MAX_ADDRESS_LENGTH))}
                   placeholder="Enter street address"
-                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.street ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                  maxLength={MAX_ADDRESS_LENGTH}
+                  className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.street ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
                   aria-invalid={!!errors.street}
                   aria-describedby={errors.street ? 'street-error' : undefined}
                 />
@@ -1395,7 +1461,7 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.city}
-                  onChange={(e) => updateField('city', sanitizeAlphaInput(e.target.value))}
+                  onChange={(e) => updateField('city', sanitizeAlphaInput(e.target.value).slice(0, MAX_GENERAL_TEXT_LENGTH))}
                   placeholder="Enter city name"
                   className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.city ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                   aria-invalid={!!errors.city}
@@ -1413,7 +1479,7 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.state}
-                  onChange={(e) => updateField('state', sanitizeAlphaInput(e.target.value))}
+                  onChange={(e) => updateField('state', sanitizeAlphaInput(e.target.value).slice(0, MAX_GENERAL_TEXT_LENGTH))}
                   placeholder="Enter state or province"
                   className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.state ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                   aria-invalid={!!errors.state}
@@ -1449,7 +1515,7 @@ const LeadForm: React.FC = () => {
                 <input
                   type="text"
                   value={form.country}
-                  onChange={(e) => updateField('country', sanitizeAlphaInput(e.target.value))}
+                  onChange={(e) => updateField('country', sanitizeAlphaInput(e.target.value).slice(0, MAX_GENERAL_TEXT_LENGTH))}
                   placeholder="Enter country name"
                   className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.country ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                   aria-invalid={!!errors.country}
@@ -1572,7 +1638,8 @@ const LeadForm: React.FC = () => {
                 onChange={(e) => updateField('description', e.target.value)}
                 rows={4}
                 placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
-                className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-y ${errors.description ? 'border-error focus:ring-error/20' : ''}`}
+                maxLength={MAX_GENERAL_TEXT_LENGTH}
+                className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors resize-y ${errors.description ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
                 aria-invalid={!!errors.description}
                 aria-describedby={errors.description ? 'description-error' : undefined}
               />
