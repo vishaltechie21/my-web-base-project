@@ -196,7 +196,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
-
+        
         if (teamAgents && teamAgents.length > 0) {
           const agentIds = teamAgents.map(a => a.id as string);
           const orParts: string[] = [];
@@ -417,7 +417,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
-
+        
         if (teamAgents && teamAgents.length > 0) {
           const agentIds = teamAgents.map(a => a.id as string);
           const orParts: string[] = [];
@@ -824,7 +824,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     } else if (user?.role === 'manager') {
       navigate(`/manager/calls/${call.id}`);
     } else {
-      navigate(`/calls/${call.id}`);
+    navigate(`/calls/${call.id}`);
     }
   };
 
@@ -1109,27 +1109,27 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             {user?.role !== 'agent' && (
-              <div
-                className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
-                  }`}
-                onClick={() => {
-                  setActiveCard('available-agents');
-                  // Toggle showing available agents
-                  setShowAvailableAgents(!showAvailableAgents);
-                }}
-              >
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
-                    <i className="fas fa-users text-xl text-info"></i>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-neutral-600">Available Agents</p>
-                    <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
-                  </div>
+            <div
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
+                }`}
+              onClick={() => {
+                setActiveCard('available-agents');
+                // Toggle showing available agents
+                setShowAvailableAgents(!showAvailableAgents);
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-users text-xl text-info"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Available Agents</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
                 </div>
               </div>
+            </div>
             )}
 
           </div>
