@@ -25,7 +25,7 @@ interface CallFilters {
     end: string;
   };
   callType: 'all' | 'inbound' | 'outbound';
-  callStatus: 'all' | 'completed' | 'missed' | 'failed' | 'no_answer';
+  callStatus: 'all' | 'completed' | 'missed' | 'failed' | 'no_answer' | 'other';
   agentId: string;
   leadId: string;
   searchTerm: string;
@@ -36,6 +36,7 @@ interface CallStats {
   availableAgents: number;
   completedCalls: number;
   missedCalls: number;
+  otherCalls: number;
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
 }
@@ -70,6 +71,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     availableAgents: 0,
     completedCalls: 0,
     missedCalls: 0,
+    otherCalls: 0,
     callsByDay: {},
     callsByAgent: {}
   });
@@ -246,6 +248,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         if (filters.callStatus === 'completed') {
           // Include both 'completed' and 'answered' status for completed filter
           query = query.in('call_status', ['completed', 'answered']);
+        } else if (filters.callStatus === 'other') {
+          // Other = everything except completed/answered/missed
+          query = query.not('call_status', 'in', '("completed","answered","missed")');
         } else {
           query = query.eq('call_status', filters.callStatus);
         }
@@ -524,14 +529,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       // This shows all calls ever received (with role-based filtering, but no date filter)
       const totalCalls = allTimeTotalCalls || 0;
 
-      // Calculate completed and missed calls
+      // Calculate completed/answered, missed and "other" calls
       let completedCalls = 0;
       let missedCalls = 0;
+      let otherCalls = 0;
       allCalls?.forEach(call => {
         if (call.call_status === 'completed' || call.call_status === 'answered') {
           completedCalls++;
         } else if (call.call_status === 'missed') {
           missedCalls++;
+        } else {
+          // Anything that is not completed/answered/missed goes into "other"
+          otherCalls++;
         }
       });
 
@@ -565,6 +574,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         availableAgents: availableAgentsCount,
         completedCalls,
         missedCalls,
+        otherCalls,
         callsByDay,
         callsByAgent
       };
@@ -1035,7 +1045,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           {/* Stats Cards */}
           <div
             className={`grid grid-cols-1 md:grid-cols-2 ${
-              user?.role === 'agent' ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+              user?.role === 'agent' ? 'lg:grid-cols-4' : 'lg:grid-cols-5'
             } gap-6 mb-8`}
           >
             <div
@@ -1078,6 +1088,29 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <div>
                   <p className="text-sm font-medium text-neutral-600">Completed Calls</p>
                   <p className="text-2xl font-bold text-neutral-900">{stats.completedCalls}</p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
+                activeCard === 'other-calls'
+                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                  : 'hover:shadow-xl hover:border-primary-200'
+              }`}
+              onClick={() => {
+                setActiveCard('other-calls');
+                // Filter list to show all non-completed/non-missed calls
+                handleFilterChange('callStatus', 'other');
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-play-circle text-xl text-warning"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Other Calls</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.otherCalls}</p>
                 </div>
               </div>
             </div>
