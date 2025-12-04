@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { formatCallTime } from '../../utils/timeFormat';
+import { buildPhoneVariants, normalizePhone } from '../../utils/phoneUtils';
 
 interface CallDetails {
   id: string;
@@ -45,10 +46,10 @@ export default function CallDetails() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (callId && user?.organization_token) {
-      loadCallDetails();
+    if (callId && user) {
+      void loadCallDetails();
     }
-  }, [callId, user?.organization_token]);
+  }, [callId, user?.id, user?.role, user?.organization_id]);
 
   const loadCallDetails = async () => {
     try {
@@ -60,13 +61,16 @@ export default function CallDetails() {
         return;
       }
 
-      if (!user?.organization_token) {
-        setError('Organization token not found');
+      if (!user) {
+        setError('User not loaded');
         return;
       }
 
-      // Fetch real call details from the database
-      const { data, error } = await supabase
+      // Determine organization scope
+      const organizationId = user.organization_id || user.id;
+
+      // Base query for this call within the organization
+      let query = supabase
         .from('call_logs')
         .select(`
           *,
@@ -74,8 +78,63 @@ export default function CallDetails() {
           users!call_logs_agent_id_fkey(id, name, phone)
         `)
         .eq('id', callId)
-        .eq('organization_id', user.id)
-        .single();
+        .eq('organization_id', organizationId);
+
+      // Role-based access:
+      // - Organization: can see all calls for the org
+      // - Manager: can see calls of agents under them
+      // - Agent: can see only their own calls (by phone variants or agent_id)
+    if (user.role === 'agent') {
+      if (user.phone) {
+        const variants = buildPhoneVariants(user.phone);
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach(v => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          query = query.or(orParts.join(','));
+        } else {
+          query = query.eq('agent_id', user.id);
+        }
+      } else {
+        query = query.eq('agent_id', user.id);
+      }
+      } else if (user.role === 'manager') {
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id, phone')
+          .eq('parent_id', user.id)
+          .eq('role', 'agent');
+
+        if (teamAgents && teamAgents.length > 0) {
+          const orParts: string[] = [];
+
+          // Match explicit agent_ids
+          teamAgents.forEach(agent => {
+            orParts.push(`agent_id.eq.${agent.id as string}`);
+          });
+
+          // Match by each agent's phone variants
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          }
+        } else {
+          // No agents under this manager; effectively no calls
+          query = query.eq('id', 'no-matching-calls-manager-no-agents');
+        }
+      }
+
+      const { data, error } = await query.single();
 
       if (error) {
         console.error('Error loading call details:', error);
@@ -314,19 +373,6 @@ export default function CallDetails() {
                     >
                       Your browser does not support the audio element.
                     </audio>
-
-                    {/* Download Link as Fallback */}
-                    <div className="text-sm">
-                      <a
-                        href={callDetails.recording_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:text-primary-dark cursor-pointer inline-flex items-center"
-                      >
-                        <i className="fas fa-download mr-1"></i>
-                        Download Recording
-                      </a>
-                    </div>
                   </div>
                 ) : (
                   <span className="text-neutral-500 italic">No recording available</span>

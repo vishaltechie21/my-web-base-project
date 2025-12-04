@@ -6,6 +6,7 @@ import { RoleGuard } from '../../../components/layout/RoleGuard'
 import type { LeaveBalance, LeaveRequest } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
 import { useNavigate } from 'react-router-dom'
+import Loader from '../../../components/Loader'
 
 export default function LeaveBalance() {
   const { data: profile } = useProfile()
@@ -48,16 +49,7 @@ export default function LeaveBalance() {
   }, [profile, year])
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   return (

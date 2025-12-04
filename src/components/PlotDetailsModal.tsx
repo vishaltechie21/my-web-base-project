@@ -669,7 +669,8 @@ export default function PlotDetailsModal({
 
   const isSold = formData.status === 'sold'
   const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
-  const isReadOnly = plot?.status === 'sold' // Sold units are read-only
+  const isRoleReadOnly = profile?.role === 'administrator'
+  const isReadOnly = isRoleReadOnly || plot?.status === 'sold'
   const disableSubmitButton =
     submitting ||
     isReadOnly ||
@@ -697,7 +698,7 @@ export default function PlotDetailsModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">
-                {plot ? 'Edit Unit' : 'Add Unit'}
+                {isRoleReadOnly ? 'View Unit' : (plot ? 'Edit Unit' : 'Add Unit')}
               </h2>
               <p className="text-success-light text-sm mt-1">
                 Grid Position: Row {gridRow + 1}, Col {gridCol + 1}

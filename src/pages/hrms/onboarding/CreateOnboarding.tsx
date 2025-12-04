@@ -7,6 +7,7 @@ import { supabase } from '../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
 import { sanitizeAlphabeticInput, MAX_NAME_LENGTH } from '../../../utils/inputSanitizers'
+import Loader from '../../../components/Loader'
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12
@@ -43,6 +44,7 @@ export default function CreateOnboarding() {
     hr_manager_id: '',
     reporting_manager_id: '',
     date_of_joining: '',
+    date_of_birth: '',
     address: '',
     aadhaar: '',
     pan: '',
@@ -150,6 +152,15 @@ export default function CreateOnboarding() {
         throw new Error('Date of Joining cannot be in the past')
       }
 
+      // Validate Date of Birth if provided (must be in the past)
+      if (formData.date_of_birth) {
+        const dob = new Date(formData.date_of_birth)
+        dob.setHours(0, 0, 0, 0)
+        if (dob >= today) {
+          throw new Error('Date of Birth must be in the past')
+        }
+      }
+
       if (formData.phone && formData.phone.length !== PHONE_LENGTH) {
         throw new Error('Phone number must be exactly 10 digits')
       }
@@ -216,17 +227,9 @@ export default function CreateOnboarding() {
     )
   }
 
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+
+    if (loading) {
+    return <Loader />
   }
 
   return (
@@ -328,6 +331,18 @@ export default function CreateOnboarding() {
               />
             </div>
             <p className="text-xs text-neutral-500 mt-1">Indian mobile format, 10 digits only</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Date of Birth</label>
+            <input
+              type="date"
+              value={formData.date_of_birth || ''}
+              max={todayIsoDate}
+              onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+            <p className="text-xs text-neutral-500 mt-1">Optional; must be a past date</p>
           </div>
 
           <div>

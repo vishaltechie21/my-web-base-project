@@ -4,6 +4,7 @@ import { useProfile } from '../../../hooks/useProfile'
 import { OffboardingService } from '../../../services/offboardingService'
 import type { OffboardingListItem, OnboardingStatus } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
+import Loader from '../../../components/Loader'
 
 const STATUS_BADGE: Record<OnboardingStatus, string> = {
   pending: 'bg-warning/10 text-warning',
@@ -233,12 +234,7 @@ export default function OffboardingDashboard() {
         </div>
 
         {loading ? (
-          <div className="py-16 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
-              <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-            </div>
-            <p className="text-neutral-600">Loading employees...</p>
-          </div>
+          <Loader embedded />
         ) : filteredOffboardings.length === 0 ? (
           <div className="py-16 text-center text-neutral-600">
             <p className="text-lg font-semibold text-neutral-800 mb-2">No offboarding records found</p>

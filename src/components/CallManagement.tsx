@@ -10,6 +10,10 @@ import { formatCallTime } from '../utils/timeFormat';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from './filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
+import { buildPhoneVariants } from '../utils/phoneUtils';
+import Loader from './Loader';
+
+
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -172,11 +176,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Apply role-based filtering
       if (user?.role === 'agent') {
-        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
-        if (user.phone) {
-          // Normalize phone number (remove non-digits for comparison)
-          const normalizedPhone = user.phone.replace(/\D/g, '');
-          query = query.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
+        // Agent: Show only calls where their phone number (in any common format)
+        // matches caller_number or called_number, OR agent_id matches.
+        const variants = buildPhoneVariants(user.phone);
+
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          query = query.or(orParts.join(','));
         } else {
           // If no phone, only show calls where agent_id matches
           query = query.eq('agent_id', user.id);
@@ -185,13 +196,31 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         // Manager: Show calls from agents under this manager
         const { data: teamAgents } = await supabase
           .from('users')
-          .select('id')
+          .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
         
         if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id);
-          query = query.in('agent_id', agentIds);
+          const agentIds = teamAgents.map(a => a.id as string);
+          const orParts: string[] = [];
+
+          // Match by agent_id for any team agent
+          agentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+
+          // Also match by each agent's phone variants in caller/called numbers
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          }
         } else {
           // No agents under this manager, return empty result
           query = query.eq('id', 'no-matching-calls-manager-no-agents');
@@ -370,11 +399,16 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Apply role-based filtering (same as loadCallDataFromDatabase)
       if (user?.role === 'agent') {
-        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
-        if (user.phone) {
-          // Normalize phone number (remove non-digits for comparison)
-          const normalizedPhone = user.phone.replace(/\D/g, '');
-          statsQuery = statsQuery.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
+        const variants = buildPhoneVariants(user.phone);
+
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          statsQuery = statsQuery.or(orParts.join(','));
         } else {
           // If no phone, only show calls where agent_id matches
           statsQuery = statsQuery.eq('agent_id', user.id);
@@ -383,13 +417,31 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         // Manager: Show calls from agents under this manager
         const { data: teamAgents } = await supabase
           .from('users')
-          .select('id')
+          .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
         
         if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id);
-          statsQuery = statsQuery.in('agent_id', agentIds);
+          const agentIds = teamAgents.map(a => a.id as string);
+          const orParts: string[] = [];
+
+          // Match by agent_id for any team agent
+          agentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+
+          // Also match by each agent's phone variants in caller/called numbers
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            statsQuery = statsQuery.or(orParts.join(','));
+          }
         } else {
           // No agents under this manager, return empty result
           statsQuery = statsQuery.eq('id', 'no-matching-calls-manager-no-agents');
@@ -770,7 +822,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   const handleCallDetails = (call: TataTeleCallLog) => {
     setSelectedCall(call);
+    if (user?.role === 'agent') {
+      navigate(`/agent/calls/${call.id}`);
+    } else if (user?.role === 'manager') {
+      navigate(`/manager/calls/${call.id}`);
+    } else {
     navigate(`/calls/${call.id}`);
+    }
   };
 
   const handleUpdateOutcome = (call: TataTeleCallLog) => {
@@ -779,14 +837,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-error mx-auto mb-4"></div>
-          <p className="text-neutral-600">Loading call data...</p>
-        </div>
-      </div>
-    );
+    return <Loader embedded />
   }
 
   return (
@@ -982,7 +1033,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           )}
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 ${
+              user?.role === 'agent' ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+            } gap-6 mb-8`}
+          >
             <div
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'total-calls'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
@@ -1049,6 +1104,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               </div>
             </div>
 
+            {user?.role !== 'agent' && (
             <div
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
@@ -1070,6 +1126,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 </div>
               </div>
             </div>
+            )}
 
           </div>
 

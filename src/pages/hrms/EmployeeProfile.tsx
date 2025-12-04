@@ -15,6 +15,7 @@ import type { CrmUserProfile, CRMFeature } from '../../types/user'
 import EmployeeProfileHeader from './EmployeeProfileHeader'
 import EmployeeProfileOverview from './EmployeeProfileOverview'
 import EmployeeTimelineView from './EmployeeTimelineView'
+import Loader from '../../components/Loader'
 
 export default function EmployeeProfile() {
   const { id } = useParams<{ id: string }>()
@@ -112,16 +113,7 @@ export default function EmployeeProfile() {
   }, [id, profile])
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   if (!employee) {
@@ -190,6 +182,65 @@ export default function EmployeeProfile() {
           documents={documents}
           onManageFeatures={() => setShowFeatureModal(true)}
           canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator'}
+          canChangeStatus={profile?.role === 'organization'}
+          onChangeStatus={async () => {
+            if (!profile || profile.role !== 'organization') {
+              return
+            }
+
+            const { value: newStatus, isDismissed } = await Swal.fire({
+              title: 'Change Employee Status',
+              input: 'select',
+              inputOptions: {
+                active: 'Active',
+                inactive: 'Inactive',
+                terminated: 'Terminated'
+              },
+              inputValue: employee.status || 'active',
+              showCancelButton: true,
+              confirmButtonText: 'Update Status',
+              cancelButtonText: 'Cancel'
+            })
+
+            if (isDismissed || !newStatus) {
+              return
+            }
+
+            try {
+              const { error } = await supabase
+                .from('users')
+                .update({ status: newStatus, employment_status: newStatus })
+                .eq('id', employee.id)
+
+              if (error) {
+                throw error
+              }
+
+              setEmployee((prev) => (prev ? { ...prev, status: newStatus } : prev))
+              setEmployeeData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      employment_status: newStatus
+                    }
+                  : prev
+              )
+
+              await Swal.fire({
+                title: 'Success',
+                text: 'Employee status updated successfully.',
+                icon: 'success',
+                confirmButtonText: 'OK'
+              })
+            } catch (error) {
+              await Swal.fire({
+                title: 'Error',
+                text: error instanceof Error ? error.message : 'Failed to update employee status',
+                icon: 'error',
+                confirmButtonText: 'OK'
+              })
+            }
+          }}
         />
       ) : (
         /* Timeline Tab */

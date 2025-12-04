@@ -8,7 +8,9 @@ import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../com
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } from '../../types/hrms'
+import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
+import Loader from '../../components/Loader'
 
 type TaskAssignableUser = {
   id: string
@@ -52,6 +54,7 @@ export default function Tasks() {
     due_date: '',
     update_reminder_hours: 24
   })
+  const [createFormErrors, setCreateFormErrors] = useState<{ title?: string; description?: string }>({})
   
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
@@ -264,7 +267,19 @@ export default function Tasks() {
 
     const trimmedTitle = createForm.title.trim()
     const trimmedDescription = (createForm.description || '').trim()
-    const descriptionLength = trimmedDescription.length
+
+    // Validate lengths using shared sanitization utils
+    const titleLengthError = validateInputLength(trimmedTitle, 'text', Math.min(100, MAX_GENERAL_TEXT_LENGTH))
+    const descriptionLengthError = validateInputLength(trimmedDescription, 'text', Math.min(200, MAX_GENERAL_TEXT_LENGTH))
+
+    const nextErrors: { title?: string; description?: string } = {}
+    if (titleLengthError) {
+      nextErrors.title = titleLengthError
+    }
+    if (descriptionLengthError) {
+      nextErrors.description = descriptionLengthError
+    }
+    setCreateFormErrors(nextErrors)
 
     if (!trimmedTitle || !createForm.assigned_to || !createForm.due_date) {
       await Swal.fire({
@@ -276,20 +291,45 @@ export default function Tasks() {
       return
     }
 
-    if (trimmedTitle.length < 50 || trimmedTitle.length > 100) {
+    // Prevent creating tasks with a due date/time in the past
+    try {
+      const rawDueDate = createForm.due_date
+      const localDueDate = rawDueDate ? new Date(rawDueDate) : null
+
+      if (!localDueDate || Number.isNaN(localDueDate.getTime())) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Please select a valid due date and time.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      const now = new Date()
+      if (localDueDate < now) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Due date and time cannot be in the past. Please select the current time or a future time.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+    } catch {
       await Swal.fire({
         title: 'Validation Error',
-        text: 'Title must be between 50 and 100 characters.',
+        text: 'Please select a valid due date and time.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
       return
     }
 
-    if (descriptionLength < 5 || descriptionLength > 200) {
+    if (nextErrors.title || nextErrors.description) {
       await Swal.fire({
         title: 'Validation Error',
-        text: 'Description must be between 5 and 200 characters.',
+        text: 'Please respect the character limits for title and description.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -526,16 +566,7 @@ export default function Tasks() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   return (
@@ -690,32 +721,39 @@ export default function Tasks() {
                             hasPerformanceImpact ? 'bg-error/5' : ''
                           }`}
                         >
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 max-w-xs">
                             <div className="flex items-center">
                               <div className="flex-1 min-w-0">
-                                <div className="font-medium text-neutral-900 truncate">{task.title}</div>
+                                <div
+                                  className="font-medium text-neutral-900 truncate"
+                                  title={task.title}
+                                >
+                                  {task.title}
+                                </div>
                                 {task.description && (
-                                  <div className="text-sm text-neutral-500 truncate mt-1">{task.description}</div>
+                                  <div
+                                    className="text-sm text-neutral-500 truncate mt-1"
+                                    title={task.description}
+                                  >
+                                    {task.description}
+                                  </div>
                                 )}
                               </div>
                             </div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="flex items-center">
-                              {task.assigned_to_user ? (
-                                <>
-                                  <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                                    <i className="fas fa-user text-primary text-xs"></i>
-                                  </div>
-                                  <div>
-                                    <div className="text-sm font-medium text-neutral-900">{task.assigned_to_user.name}</div>
-                                    <div className="text-xs text-neutral-500 capitalize">{task.assigned_to_user.role}</div>
-                                  </div>
-                                </>
-                              ) : (
-                                <span className="text-sm text-neutral-400">Unknown</span>
-                              )}
-                            </div>
+                            {task.assigned_to_user ? (
+                              <div className="flex flex-col min-w-[180px]">
+                                <span className="text-sm font-medium text-neutral-900 truncate">
+                                  {task.assigned_to_user.name}
+                                </span>
+                                <span className="text-xs text-neutral-500 capitalize">
+                                  {task.assigned_to_user.role}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-sm text-neutral-400">Unknown</span>
+                            )}
                           </td>
                           <td className="py-3 px-4">
                             <span className={`px-2 py-1 rounded text-sm capitalize ${getPriorityColor(task.priority)}`}>
@@ -802,36 +840,53 @@ export default function Tasks() {
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Title <span className="text-error">*</span>
-                  <span className="text-xs text-neutral-500 ml-1">(50–100 characters)</span>
+                  <span className="text-xs text-neutral-500 ml-1">(max {Math.min(100, MAX_GENERAL_TEXT_LENGTH)} characters)</span>
                 </label>
                 <input
                   type="text"
                   value={createForm.title}
-                  onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setCreateForm({ ...createForm, title: value })
+                    const error = validateInputLength(value, 'text', Math.min(100, MAX_GENERAL_TEXT_LENGTH))
+                    setCreateFormErrors((prev) => ({ ...prev, title: error || undefined }))
+                  }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter task title"
-                  maxLength={100}
+                  maxLength={Math.min(100, MAX_GENERAL_TEXT_LENGTH)}
                   required
                 />
+                {createFormErrors.title && (
+                  <p className="mt-1 text-xs text-error">{createFormErrors.title}</p>
+                )}
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Description <span className="text-error">*</span>
-                  <span className="text-xs text-neutral-500 ml-1">(5–200 characters)</span>
+                  <span className="text-xs text-neutral-500 ml-1">(max {Math.min(200, MAX_GENERAL_TEXT_LENGTH)} characters)</span>
                 </label>
                 <textarea
                   value={createForm.description}
-                  onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setCreateForm({ ...createForm, description: value })
+                    const error = validateInputLength(value, 'text', Math.min(200, MAX_GENERAL_TEXT_LENGTH))
+                    setCreateFormErrors((prev) => ({ ...prev, description: error || undefined }))
+                  }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter task description"
                   rows={4}
-                  maxLength={200}
+                  maxLength={Math.min(200, MAX_GENERAL_TEXT_LENGTH)}
                   required
                 />
-                <p className="text-xs text-neutral-500 mt-1">
-                  Minimum 5 and maximum 200 characters.
-                </p>
+                {createFormErrors.description ? (
+                  <p className="mt-1 text-xs text-error">{createFormErrors.description}</p>
+                ) : (
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Maximum {Math.min(200, MAX_GENERAL_TEXT_LENGTH)} characters.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -909,9 +964,8 @@ export default function Tasks() {
                 <input
                   type="number"
                   value={createForm.update_reminder_hours}
-                  onChange={(e) => setCreateForm({ ...createForm, update_reminder_hours: parseInt(e.target.value) || 24 })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  min={1}
+                  disabled
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-500 cursor-not-allowed"
                   placeholder="24"
                 />
                 <p className="text-xs text-neutral-500 mt-1">
@@ -952,12 +1006,16 @@ export default function Tasks() {
       {/* Task Detail Modal */}
       {showTaskModal && selectedTask && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-4">{selectedTask.title}</h2>
+          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto overflow-x-hidden">
+            <h2 className="text-2xl font-bold text-neutral-900 mb-4 break-words">
+              {selectedTask.title}
+            </h2>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-1">Description</label>
-                <p className="text-neutral-600">{selectedTask.description || 'No description'}</p>
+                <p className="text-neutral-600 break-words">
+                  {selectedTask.description || 'No description'}
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">

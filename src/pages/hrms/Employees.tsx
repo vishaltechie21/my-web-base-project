@@ -5,6 +5,7 @@ import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { CrmUserProfile } from '../../types/user'
+import Loader from '../../components/Loader'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -54,7 +55,10 @@ export default function Employees() {
         }
 
         if (organizationId) {
-          const data = await employeeService.getEmployeesByOrganization(organizationId)
+          const data = await employeeService.getEmployeesByOrganization(organizationId, {
+            // Show all employee-type roles in the HRMS Employees list
+            roles: ['manager', 'agent', 'hr', 'other']
+          })
           setEmployees(data)
         }
       } catch (error) {
@@ -150,16 +154,7 @@ export default function Employees() {
   }, [zohoFilters])
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   return (

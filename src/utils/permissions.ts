@@ -76,8 +76,8 @@ export function clearAllPermissionCaches() {
 export async function hasPermission(user: CrmUserProfile | null, permission: OrganizationPermission): Promise<boolean> {
   if (!user) return false
 
-  // Administrator has all permissions
-  if (user.role === 'administrator') return true
+  // Administrator is read-only
+  if (user.role === 'administrator') return false
 
   // Organization checks their own permissions
   if (user.role === 'organization') {
@@ -98,8 +98,8 @@ export async function hasPermission(user: CrmUserProfile | null, permission: Org
 export function hasPermissionSync(user: CrmUserProfile | null, permission: OrganizationPermission, orgPermissions?: OrganizationPermission[]): boolean {
   if (!user) return false
 
-  // Administrator has all permissions
-  if (user.role === 'administrator') return true
+  // Administrator is read-only
+  if (user.role === 'administrator') return false
 
   // Organization checks their own permissions
   if (user.role === 'organization') {
@@ -130,9 +130,9 @@ export function hasPermissionSync(user: CrmUserProfile | null, permission: Organ
 export async function getUserPermissions(user: CrmUserProfile | null): Promise<OrganizationPermission[]> {
   if (!user) return []
 
-  // Administrator has all permissions
+  // Administrator is read-only
   if (user.role === 'administrator') {
-    return getAvailablePermissions()
+    return []
   }
 
   // Organization gets permissions from their own record
