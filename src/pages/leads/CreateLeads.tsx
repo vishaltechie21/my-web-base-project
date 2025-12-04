@@ -1548,7 +1548,7 @@ const LeadForm: React.FC = () => {
               Additional Information
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-              <div>
+              {/* <div>
                 <label className="block text-sm font-medium text-neutral-700">Activity Time</label>
                 <input
                   type="datetime-local"
@@ -1557,7 +1557,7 @@ const LeadForm: React.FC = () => {
                   placeholder="Select date and time"
                   className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                 />
-              </div>
+              </div> */}
 
               <div>
                 <label className="block text-sm font-medium text-neutral-700">Date of Birth</label>
