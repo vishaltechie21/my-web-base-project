@@ -8,6 +8,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+import Loader from '../../components/Loader'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -424,16 +425,7 @@ export default function Documents() {
   const canDelete = profile?.role === 'administrator' || profile?.role === 'organization'
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   return (

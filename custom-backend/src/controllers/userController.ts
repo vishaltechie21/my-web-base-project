@@ -156,6 +156,7 @@ export class UserController {
           status: 'active',
           permissions: permissions || [],
           features: features || [],
+          profile_image: profileImage || null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -255,7 +256,8 @@ export class UserController {
         name: agent?.name?.trim() ?? '',
         email: agent?.email?.trim() ?? '',
         password: agent?.password?.trim() ?? '',
-        phone: agent?.phone?.trim() ?? ''
+        phone: agent?.phone?.trim() ?? '',
+        profileImage: agent?.profileImage ?? null
       }));
 
       for (const agentCandidate of agentsPayload) {
@@ -467,6 +469,7 @@ export class UserController {
           parent_id: organizationId,
           organization_id: organizationId,
           status: 'active',
+          profile_image: profileImage || null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -508,6 +511,7 @@ export class UserController {
             reporting_manager_id: insertedManager.id,
             organization_id: organizationId,
             status: 'active',
+            profile_image: agentCandidate.profileImage || null,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString()
           })
@@ -722,6 +726,7 @@ export class UserController {
           reporting_manager_id: managerId,
           organization_id: organizationId,
           status: 'active',
+          profile_image: profileImage || null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })

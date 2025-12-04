@@ -81,7 +81,7 @@ export default function MissedCallNotifications() {
             query = query.eq('agent_id', user.id);
           }
         } else {
-          query = query.eq('agent_id', user.id);
+        query = query.eq('agent_id', user.id);
         }
       } else if (user?.role === 'manager') {
         const { data: teamAgents } = await supabase

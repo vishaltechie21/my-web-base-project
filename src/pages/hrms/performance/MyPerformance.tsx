@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { TaskPerformanceService, type EmployeeKpi, type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts'
+import Loader from '../../../components/Loader'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()
@@ -203,14 +204,7 @@ export default function MyPerformance() {
         </div>
 
         {loading ? (
-          <div className="mx-auto w-full max-w-7xl p-6">
-            <div className="p-12 text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-              </div>
-              <p className="text-neutral-600 text-lg">Loading my performance...</p>
-            </div>
-          </div>
+          <Loader embedded />
         ) : error ? (
           <div className="bg-error/10 border border-error rounded-lg p-4 text-center">
             <p className="text-error font-semibold">{error}</p>
@@ -452,14 +446,7 @@ export default function MyPerformance() {
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
         {loading ? (
-          <div className="mx-auto w-full max-w-7xl p-6">
-            <div className="p-12 text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-              </div>
-              <p className="text-neutral-600 text-lg">Loading employees...</p>
-            </div>
-          </div>
+          <Loader embedded />
         ) : error ? (
           <div className="bg-error/10 border border-error rounded-lg p-4 text-center">
             <p className="text-error font-semibold">{error}</p>

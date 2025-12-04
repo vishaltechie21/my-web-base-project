@@ -7,6 +7,7 @@ import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
 import { useProfile } from '../hooks/useProfile'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
+import Loader from './Loader'
 
 const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
@@ -702,12 +703,7 @@ export default function DealClosedWonModal({
     }
 
     if (isLoadingDetails) {
-      return (
-        <div className="flex items-center justify-center py-4 text-neutral-500">
-          <i className="fas fa-spinner fa-spin mr-2" />
-          Loading unit details...
-        </div>
-      )
+      return <Loader embedded />
     }
 
     if (!plotIds.length || unitDetails.length === 0) {
