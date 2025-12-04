@@ -41,7 +41,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     } else if (user?.role === 'manager') {
       navigate(`/manager/calls/${callId}`);
     } else {
-      navigate(`/calls/${callId}`);
+    navigate(`/calls/${callId}`);
     }
   };
 
