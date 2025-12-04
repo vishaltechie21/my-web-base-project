@@ -727,7 +727,7 @@ export default function ImportLeads() {
             leadId: notifData.leadId,
             leadName: notifData.leadName,
             assignedToUserId: notifData.assignedToUserId,
-            assignedToUserName: notifData.assignedToUserName,
+            assignedToUserName: notifData.assignedToUserName, 
             assignedToUserRole: notifData.assignedToUserRole || 'agent',
             assignedByUserId: notifData.assignedByUserId,
             assignedByUserName: notifData.assignedByUserName,
