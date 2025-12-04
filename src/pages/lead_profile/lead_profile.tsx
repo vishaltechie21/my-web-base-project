@@ -2099,7 +2099,6 @@ export default function LeadProfile() {
                                         ...prev,
                                         [fieldName]: buildWhatsappValue(nextDigits)
                                     }))
-                                    // Clear error when user starts typing
                                     if (formErrors[fieldName]) {
                                         setFormErrors(prev => {
                                             const newErrors = { ...prev }
@@ -2109,7 +2108,6 @@ export default function LeadProfile() {
                                     }
                                 }}
                                 onBlur={(e) => {
-                                    // Validate mobile number on blur
                                     const error = validateField(fieldName, buildWhatsappValue(extractWhatsappDigits(e.target.value)) || '')
                                     if (error) {
                                         setFormErrors(prev => ({ ...prev, [fieldName]: error }))
@@ -2123,7 +2121,8 @@ export default function LeadProfile() {
                                 }}
                                 maxLength={10}
                                 placeholder="9876543210"
-                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary ${
+                                title={digits}
+                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${
                                     formErrors[fieldName] 
                                         ? 'border-error focus:ring-error focus:border-error' 
                                         : 'border-neutral-300'
@@ -2182,7 +2181,8 @@ export default function LeadProfile() {
                                 setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
                             }
                         }}
-                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${
+                        title={(formData[fieldName] as string) || ''}
+                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${
                             hasError 
                                 ? 'border-error focus:ring-error focus:border-error' 
                                 : 'border-neutral-300'
@@ -2229,7 +2229,8 @@ export default function LeadProfile() {
                                 }}
                                 maxLength={10}
                                 placeholder="9876543210"
-                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                                title={digits}
+                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap"
                                 autoFocus
                                 data-field-input={fieldName}
                             />
@@ -2282,7 +2283,8 @@ export default function LeadProfile() {
                                 })
                             }
                         }}
-                        className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary ${formErrors[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
+                        title={individualFieldValues[fieldName] || ''}
+                        className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
                         autoFocus
                         data-field-input={fieldName}
                         maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
@@ -2290,6 +2292,9 @@ export default function LeadProfile() {
                         aria-invalid={!!formErrors[fieldName]}
                         aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
                     />
+                    {formErrors[fieldName] && (
+                        <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
+                    )}
                     {formErrors[fieldName] && (
                         <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
                     )}
@@ -2323,7 +2328,9 @@ export default function LeadProfile() {
             <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                 <div className="flex items-center gap-3 group">
-                    <p className="text-neutral-900 flex-1 min-w-0">{value ?? '-'}</p>
+                    <Tooltip content={value || ''} className="flex-1 min-w-0 block" maxLength={50}>
+                        <p className="text-neutral-900 flex-1 min-w-0 truncate overflow-hidden text-ellipsis whitespace-nowrap">{value ?? '-'}</p>
+                    </Tooltip>
                     {!isEditing && (
                         <button
                             onClick={() => handleStartIndividualEdit(fieldName)}

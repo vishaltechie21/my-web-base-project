@@ -161,9 +161,9 @@ export default function LeadProfileOverview({
                                         <Tooltip
                                             content={lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
                                             className="w-full"
-                                            maxLength={20}
+                                            maxLength={30}
                                         >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none">
+                                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap">
                                                 {lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
                                             </p>
                                         </Tooltip>
