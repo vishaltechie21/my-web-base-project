@@ -10,6 +10,7 @@ import Swal from 'sweetalert2'
 import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } from '../../types/hrms'
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
+import Loader from '../../components/Loader'
 
 type TaskAssignableUser = {
   id: string
@@ -290,6 +291,41 @@ export default function Tasks() {
       return
     }
 
+    // Prevent creating tasks with a due date/time in the past
+    try {
+      const rawDueDate = createForm.due_date
+      const localDueDate = rawDueDate ? new Date(rawDueDate) : null
+
+      if (!localDueDate || Number.isNaN(localDueDate.getTime())) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Please select a valid due date and time.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      const now = new Date()
+      if (localDueDate < now) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Due date and time cannot be in the past. Please select the current time or a future time.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+    } catch {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Please select a valid due date and time.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
     if (nextErrors.title || nextErrors.description) {
       await Swal.fire({
         title: 'Validation Error',
@@ -530,16 +566,7 @@ export default function Tasks() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   return (

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { usePermissions } from './permissions-context'
 import type { OrganizationPermission } from '../../types/user'
+import Loader from '../Loader'
 
 interface PermissionGuardProps {
   permission: OrganizationPermission
@@ -12,7 +13,7 @@ export function PermissionGuard({ permission, children, fallback }: PermissionGu
   const { hasPermission, isLoading } = usePermissions()
 
   if (isLoading) {
-    return <div className="text-center py-4">Loading...</div>
+    return <Loader label="Loading permissions..." fullScreen />
   }
 
   if (!hasPermission(permission)) {

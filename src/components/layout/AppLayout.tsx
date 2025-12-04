@@ -224,9 +224,15 @@ export default function AppLayout() {
 
   const isHRMSModule = activeModule === 'hrms'
   const sidebarBrand = isHRMSModule ? 'Maxpine HRMS' : 'Maxpine CRM'
-  const sidebarLogoClick = isHRMSModule 
-    ? () => { void attemptNavigation('/hrms') }
-    : () => { void attemptNavigation('/dashboard') }
+
+  const handleSidebarLogoClick = async () => {
+    const targetPath = isHRMSModule ? '/hrms' : '/dashboard'
+    const ok = await attemptNavigation(targetPath)
+    if (ok) {
+      // Force a full hard refresh so the entire application state is reset
+      window.location.href = targetPath
+    }
+  }
 
   return (
     <div className="h-screen overflow-hidden bg-neutral-50 text-neutral-900">
@@ -241,7 +247,7 @@ export default function AppLayout() {
             <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
               <div
                 className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
-                onClick={sidebarLogoClick}
+                onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to Dashboard"
               >
                 <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
@@ -262,7 +268,7 @@ export default function AppLayout() {
             <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
               <div
                 className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
-                onClick={sidebarLogoClick}
+                onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to HRMS Dashboard"
               >
                 {organization && organization.profile_image && !organizationImageError ? (

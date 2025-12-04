@@ -83,19 +83,19 @@ export default function Attendance() {
           setEmployees([profile])
           setTotalEmployees(1)
 
+          // Declare todayRecords outside try blocks for scope
+          let todayRecords: AttendanceRecord[] = []
+
           // Load today's attendance for current user
           try {
-            const todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
-            console.log('Today attendance records:', todayRecords)
+            todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
             if (todayRecords.length > 0) {
               const todayRecord = todayRecords[0]
-              console.log('Setting today attendance:', todayRecord)
               setTodayAttendance(todayRecord)
               const todayAttendanceMap = new Map<string, AttendanceRecord>()
               todayAttendanceMap.set(profile.id, todayRecord)
               setEmployeeTodayAttendance(todayAttendanceMap)
             } else {
-              console.log('No attendance record found for today')
               setTodayAttendance(null)
               setEmployeeTodayAttendance(new Map())
             }
@@ -134,36 +134,32 @@ export default function Attendance() {
               return recordDate.getTime() === today.getTime()
             })
             
-            if (todayRecordFromHistory && !todayAttendance) {
-              console.log('Found today record in history, setting todayAttendance:', todayRecordFromHistory)
+            if (todayRecordFromHistory && todayRecords.length === 0) {
               setTodayAttendance(todayRecordFromHistory)
               const todayAttendanceMap = new Map<string, AttendanceRecord>()
               todayAttendanceMap.set(profile.id, todayRecordFromHistory)
               setEmployeeTodayAttendance(todayAttendanceMap)
             }
+            
+            // Set stats for single employee based on loaded todayAttendance
+            // Use the record we already loaded above, or check the records we just loaded
+            const currentTodayRecord = todayRecords.length > 0 ? todayRecords[0] : todayRecordFromHistory
+            
+            if (currentTodayRecord) {
+              setTodayPresent(currentTodayRecord.status === 'present' ? 1 : 0)
+              setTodayAbsent(currentTodayRecord.status === 'present' ? 0 : 1)
+            } else {
+              setTodayPresent(0)
+              setTodayAbsent(1)
+            }
           } catch (error) {
             console.error('Error loading attendance records:', error)
             setAttendanceRecords([])
-          }
-
-          // Set stats for single employee - use already loaded todayAttendance or fetch again
-          if (todayAttendance) {
-            setTodayPresent(todayAttendance.status === 'present' ? 1 : 0)
-            setTodayAbsent(todayAttendance.status === 'present' ? 0 : 1)
-          } else {
-            // Fallback: fetch again if not set
-            try {
-              const todayRecord = await attendanceService.getAttendanceRecords(profile.id, today, today)
-              if (todayRecord.length > 0) {
-                setTodayAttendance(todayRecord[0])
-                setTodayPresent(todayRecord[0].status === 'present' ? 1 : 0)
-                setTodayAbsent(todayRecord[0].status === 'present' ? 0 : 1)
-              } else {
-                setTodayPresent(0)
-                setTodayAbsent(1)
-              }
-            } catch (error) {
-              console.error('Error fetching today record for stats:', error)
+            // Set default stats if error
+            if (todayRecords.length > 0) {
+              setTodayPresent(todayRecords[0].status === 'present' ? 1 : 0)
+              setTodayAbsent(todayRecords[0].status === 'present' ? 0 : 1)
+            } else {
               setTodayPresent(0)
               setTodayAbsent(1)
             }
@@ -230,8 +226,6 @@ export default function Attendance() {
           // Sort by date descending (most recent first)
           allRecords.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
           setAttendanceRecords(allRecords)
-          
-          console.log(`Loaded ${allRecords.length} attendance records for ${emps.length} employees`)
         } else if (profile.role === 'hr') {
           // For HR, load only employees assigned to this HR (hr_manager_id)
           const { data: hrEmployees, error } = await import('../../../supabase/lib/supabase').then(({ supabase }) =>
@@ -293,7 +287,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile, todayAttendance])
+  }, [profile])
 
   // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
   useEffect(() => {
@@ -308,14 +302,14 @@ export default function Attendance() {
       })
       
       if (todayRecord) {
-        console.log('Syncing todayAttendance from attendanceRecords:', todayRecord)
         setTodayAttendance(todayRecord)
         const todayAttendanceMap = new Map<string, AttendanceRecord>()
         todayAttendanceMap.set(profile.id, todayRecord)
         setEmployeeTodayAttendance(todayAttendanceMap)
       }
     }
-  }, [attendanceRecords, isEmployee, profile, todayAttendance])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attendanceRecords, isEmployee, profile])
 
   // Apply filters and search to employees based on their attendance
   const filteredEmployees = useMemo(() => {
@@ -438,7 +432,7 @@ export default function Attendance() {
         remarks: 'Manual check-in'
       })
 
-      // Update state immediately
+      // Update state immediately without blocking
       setTodayAttendance(newRecord)
       const todayAttendanceMap = new Map<string, AttendanceRecord>()
       todayAttendanceMap.set(profile.id, newRecord)
@@ -451,19 +445,26 @@ export default function Attendance() {
         return updated
       })
 
-      await Swal.fire({
+      // Show non-blocking success notification
+      void Swal.fire({
         title: 'Success!',
         text: 'Check-in marked successfully',
         icon: 'success',
-        confirmButtonText: 'OK'
+        timer: 2000,
+        showConfirmButton: false,
+        toast: true,
+        position: 'top-end'
       })
     } catch (error) {
       console.error('Check-in error:', error)
-      await Swal.fire({
+      void Swal.fire({
         title: 'Error',
         text: error instanceof Error ? error.message : 'Failed to mark check-in',
         icon: 'error',
-        confirmButtonText: 'OK'
+        timer: 3000,
+        showConfirmButton: false,
+        toast: true,
+        position: 'top-end'
       })
     } finally {
       setIsCheckingIn(false)
@@ -483,38 +484,32 @@ export default function Attendance() {
         remarks: 'Manual check-out'
       })
 
-      await Swal.fire({
+      // Update state immediately without blocking
+      if (todayAttendance) {
+        const updatedRecord = { ...todayAttendance, check_out_time: now.toISOString() }
+        setTodayAttendance(updatedRecord)
+        const todayAttendanceMap = new Map<string, AttendanceRecord>()
+        todayAttendanceMap.set(profile.id, updatedRecord)
+        setEmployeeTodayAttendance(todayAttendanceMap)
+        
+        // Update in attendance records
+        setAttendanceRecords(prev => {
+          const updated = prev.map(r => r.id === todayAttendance.id ? updatedRecord : r)
+          updated.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+          return updated
+        })
+      }
+
+      // Show non-blocking success notification
+      void Swal.fire({
         title: 'Success!',
         text: 'Check-out marked successfully',
         icon: 'success',
-        confirmButtonText: 'OK'
+        timer: 2000,
+        showConfirmButton: false,
+        toast: true,
+        position: 'top-end'
       })
-
-      // Reload today's attendance immediately
-      try {
-        const today = new Date()
-        today.setHours(0, 0, 0, 0)
-        const todayRecords = await attendanceService.getAttendanceRecords(profile.id, today, today)
-        if (todayRecords.length > 0) {
-          setTodayAttendance(todayRecords[0])
-          const todayAttendanceMap = new Map<string, AttendanceRecord>()
-          todayAttendanceMap.set(profile.id, todayRecords[0])
-          setEmployeeTodayAttendance(todayAttendanceMap)
-        }
-        // Reload all records
-        const startDate = new Date()
-        startDate.setMonth(startDate.getMonth() - 3)
-        startDate.setDate(1)
-        startDate.setHours(0, 0, 0, 0)
-        const endDate = new Date()
-        endDate.setHours(23, 59, 59, 999)
-        const records = await attendanceService.getAttendanceRecords(profile.id, startDate, endDate)
-        records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-        setAttendanceRecords(records)
-      } catch (error) {
-        console.error('Error reloading data after check-out:', error)
-        window.location.reload()
-      }
     } catch (error) {
       await Swal.fire({
         title: 'Error',

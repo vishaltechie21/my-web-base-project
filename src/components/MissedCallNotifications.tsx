@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { formatDateTime } from '../utils/timeFormat';
+import { buildPhoneVariants } from '../utils/phoneUtils';
 
 interface MissedCallNotification {
   id: string;
@@ -28,7 +29,7 @@ export default function MissedCallNotifications() {
 
   const loadMissedCalls = async () => {
     try {
-      setLoading(true);
+      set(true);
 
       // Determine the organization ID based on user role
       let orgId: string | undefined;
@@ -45,7 +46,7 @@ export default function MissedCallNotifications() {
         return;
       }
 
-      // Build query based on user role - get latest 5 missed calls (no date filter)
+      // Base query: latest missed/no_answer calls in this organization
       let query = supabase
         .from('call_logs')
         .select(`
@@ -55,15 +56,61 @@ export default function MissedCallNotifications() {
           smartflo_call_id,
           tata_agent_name,
           leads!left(full_name),
-          agent:users!agent_id(name)
+          agent:users!call_logs_agent_id_fkey(name)
         `)
         .eq('organization_id', orgId)
         .in('call_status', ['missed', 'no_answer'])
         .order('call_start_time', { ascending: false });
 
-      // If agent, only show their missed calls
+      // Role-based visibility:
+      // - Organization: last 5 org-wide missed calls
+      // - Manager: last 5 missed calls for their agents
+      // - Agent: last 5 missed calls of their own
       if (user?.role === 'agent') {
+        if (user.phone) {
+          const variants = buildPhoneVariants(user.phone);
+          if (variants.length > 0) {
+            const orParts: string[] = [];
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+            orParts.push(`agent_id.eq.${user.id}`);
+            query = query.or(orParts.join(','));
+          } else {
+            query = query.eq('agent_id', user.id);
+          }
+        } else {
         query = query.eq('agent_id', user.id);
+        }
+      } else if (user?.role === 'manager') {
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id, phone')
+          .eq('parent_id', user.id)
+          .eq('role', 'agent');
+
+        if (teamAgents && teamAgents.length > 0) {
+          const orParts: string[] = [];
+
+          teamAgents.forEach(agent => {
+            orParts.push(`agent_id.eq.${agent.id as string}`);
+          });
+
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          }
+        } else {
+          query = query.eq('id', 'no-matching-missed-calls-manager-no-agents');
+        }
       }
 
       const { data, error } = await query.limit(5);
