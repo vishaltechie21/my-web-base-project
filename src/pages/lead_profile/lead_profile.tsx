@@ -26,7 +26,7 @@ import { formatDate } from '../../utils/dateFormat'
 import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
-import { MAX_COMPANY_LENGTH } from '../../utils/inputSanitizers'
+import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -1962,8 +1962,20 @@ export default function LeadProfile() {
         const isFaxField = fieldName === 'fax'
 
         const FIELD_MAX_LENGTH: Partial<Record<keyof LeadRow, number>> = {
-            title: 50,
-            company: MAX_COMPANY_LENGTH
+            first_name: MAX_NAME_LENGTH,
+            last_name: MAX_NAME_LENGTH,
+            title: MAX_GENERAL_TEXT_LENGTH,
+            company: MAX_COMPANY_LENGTH,
+            email: MAX_EMAIL_LENGTH,
+            secondary_email: MAX_EMAIL_LENGTH,
+            street: MAX_ADDRESS_LENGTH,
+            city: MAX_GENERAL_TEXT_LENGTH,
+            state: MAX_GENERAL_TEXT_LENGTH,
+            country: MAX_GENERAL_TEXT_LENGTH,
+            website: MAX_GENERAL_TEXT_LENGTH,
+            web_page: MAX_GENERAL_TEXT_LENGTH,
+            twitter: 15,
+            postal_code: 6
         }
         
         const getSanitizedValue = (inputValue: string) => {
@@ -2087,7 +2099,6 @@ export default function LeadProfile() {
                                         ...prev,
                                         [fieldName]: buildWhatsappValue(nextDigits)
                                     }))
-                                    // Clear error when user starts typing
                                     if (formErrors[fieldName]) {
                                         setFormErrors(prev => {
                                             const newErrors = { ...prev }
@@ -2097,7 +2108,6 @@ export default function LeadProfile() {
                                     }
                                 }}
                                 onBlur={(e) => {
-                                    // Validate mobile number on blur
                                     const error = validateField(fieldName, buildWhatsappValue(extractWhatsappDigits(e.target.value)) || '')
                                     if (error) {
                                         setFormErrors(prev => ({ ...prev, [fieldName]: error }))
@@ -2111,7 +2121,8 @@ export default function LeadProfile() {
                                 }}
                                 maxLength={10}
                                 placeholder="9876543210"
-                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary ${
+                                title={digits}
+                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${
                                     formErrors[fieldName] 
                                         ? 'border-error focus:ring-error focus:border-error' 
                                         : 'border-neutral-300'
@@ -2142,36 +2153,41 @@ export default function LeadProfile() {
                         type={isPostalField ? 'text' : type}
                         value={(formData[fieldName] as string) || ''}
                         onChange={(e) => {
-                            const sanitizedValue = getSanitizedValue(e.target.value)
-                            setFormData(prev => ({ ...prev, [fieldName]: sanitizedValue }))
-                            // Clear error when user starts typing
-                            if (formErrors[fieldName]) {
-                                setFormErrors(prev => {
-                                    const newErrors = { ...prev }
-                                    delete newErrors[fieldName]
-                                    return newErrors
-                                })
+                            let val = getSanitizedValue(e.target.value)
+                            const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
+                            val = val.slice(0, max)
+                            setFormData(prev => ({ ...prev, [fieldName]: val }))
+                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text'>> = {
+                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'text', website: 'text', web_page: 'text', twitter: 'text'
+                            }
+                            const typeKey = fieldTypeMap[fieldName] || 'text'
+                            const limitMsg = validateInputLength(val, typeKey)
+                            if (limitMsg) {
+                                setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
+                                return
+                            }
+                            const otherError = validateField(fieldName, val)
+                            if (otherError) {
+                                setFormErrors(prev => ({ ...prev, [fieldName]: otherError }))
+                            } else {
+                                setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
                             }
                         }}
                         onBlur={(e) => {
-                            // Validate on blur for real-time feedback
                             const error = validateField(fieldName, e.target.value)
                             if (error) {
                                 setFormErrors(prev => ({ ...prev, [fieldName]: error }))
                             } else {
-                                setFormErrors(prev => {
-                                    const newErrors = { ...prev }
-                                    delete newErrors[fieldName]
-                                    return newErrors
-                                })
+                                setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
                             }
                         }}
-                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${
+                        title={(formData[fieldName] as string) || ''}
+                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${
                             hasError 
                                 ? 'border-error focus:ring-error focus:border-error' 
                                 : 'border-neutral-300'
                         }`}
-                        maxLength={isPostalField ? 6 : FIELD_MAX_LENGTH[fieldName]}
+                        maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
                         inputMode={isPostalField ? 'numeric' : undefined}
                         aria-invalid={hasError}
                         aria-describedby={hasError ? `${fieldName}-error` : undefined}
@@ -2213,7 +2229,8 @@ export default function LeadProfile() {
                                 }}
                                 maxLength={10}
                                 placeholder="9876543210"
-                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                                title={digits}
+                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap"
                                 autoFocus
                                 data-field-input={fieldName}
                             />
@@ -2246,15 +2263,41 @@ export default function LeadProfile() {
                         type={isPostalField ? 'text' : type}
                         value={individualFieldValues[fieldName] || ''}
                         onChange={(e) => {
-                            const sanitizedValue = getSanitizedValue(e.target.value)
-                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: sanitizedValue }))
+                            let val = getSanitizedValue(e.target.value)
+                            const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
+                            val = val.slice(0, max)
+                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text'>> = {
+                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'text', website: 'text', web_page: 'text', twitter: 'text'
+                            }
+                            const typeKey = fieldTypeMap[fieldName] || 'text'
+                            const limitMsg = validateInputLength(val, typeKey)
+                            if (limitMsg) {
+                                setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
+                            } else {
+                                const otherError = validateField(fieldName, val)
+                                setFormErrors(prev => {
+                                    const ne = { ...prev }
+                                    if (otherError) ne[fieldName] = otherError; else delete ne[fieldName]
+                                    return ne
+                                })
+                            }
                         }}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                        title={individualFieldValues[fieldName] || ''}
+                        className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
                         autoFocus
                         data-field-input={fieldName}
-                        maxLength={isPostalField ? 6 : undefined}
+                        maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
                         inputMode={isPostalField ? 'numeric' : undefined}
+                        aria-invalid={!!formErrors[fieldName]}
+                        aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
                     />
+                    {formErrors[fieldName] && (
+                        <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
+                    )}
+                    {formErrors[fieldName] && (
+                        <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
+                    )}
                     {isPostalField && (
                         <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
                     )}
@@ -2285,7 +2328,9 @@ export default function LeadProfile() {
             <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                 <div className="flex items-center gap-3 group">
-                    <p className="text-neutral-900 flex-1 min-w-0">{value ?? '-'}</p>
+                    <Tooltip content={value || ''} className="flex-1 min-w-0 block" maxLength={50}>
+                        <p className="text-neutral-900 flex-1 min-w-0 truncate overflow-hidden text-ellipsis whitespace-nowrap">{value ?? '-'}</p>
+                    </Tooltip>
                     {!isEditing && (
                         <button
                             onClick={() => handleStartIndividualEdit(fieldName)}

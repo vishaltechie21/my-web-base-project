@@ -504,7 +504,7 @@ export default function Deals() {
             'Requested By': row.reopenRequest?.requestedBy || '',
             'Requester Role': row.reopenRequest?.requestedByRole || '',
             'Reason': row.reopenRequest?.reason || '',
-          'Requested On': row.reopenRequest?.requestedAt ? `${formatDate(row.reopenRequest.requestedAt)} ${new Date(row.reopenRequest.requestedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '',
+            'Requested On': row.reopenRequest?.requestedAt ? formatDate(row.reopenRequest.requestedAt) : '',
             'Current Stage': row.deal_stage || '',
             'Assigned To': row.assigned_user?.name || ''
           }
@@ -939,7 +939,7 @@ export default function Deals() {
                         </Tooltip>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
-                        {row.reopenRequest?.requestedAt ? new Date(row.reopenRequest.requestedAt).toLocaleString() : '-'}
+                        {row.reopenRequest?.requestedAt ? formatDate(row.reopenRequest.requestedAt) : '-'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
                         {row.assigned_user?.name || 'Unassigned'}
