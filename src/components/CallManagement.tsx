@@ -210,13 +210,31 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         // Manager: Show calls from agents under this manager
         const { data: teamAgents } = await supabase
           .from('users')
-          .select('id')
+          .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
-        
+
         if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id);
-          query = query.in('agent_id', agentIds);
+          const agentIds = teamAgents.map(a => a.id as string);
+          const orParts: string[] = [];
+
+          // Match by agent_id for any team agent
+          agentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+
+          // Also match by each agent's phone variants in caller/called numbers
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          }
         } else {
           // No agents under this manager, return empty result
           query = query.eq('id', 'no-matching-calls-manager-no-agents');
@@ -413,13 +431,31 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         // Manager: Show calls from agents under this manager
         const { data: teamAgents } = await supabase
           .from('users')
-          .select('id')
+          .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
-        
+
         if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id);
-          statsQuery = statsQuery.in('agent_id', agentIds);
+          const agentIds = teamAgents.map(a => a.id as string);
+          const orParts: string[] = [];
+
+          // Match by agent_id for any team agent
+          agentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+
+          // Also match by each agent's phone variants in caller/called numbers
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            statsQuery = statsQuery.or(orParts.join(','));
+          }
         } else {
           // No agents under this manager, return empty result
           statsQuery = statsQuery.eq('id', 'no-matching-calls-manager-no-agents');
