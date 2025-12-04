@@ -24,6 +24,7 @@ interface CallDetails {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  tata_agent_name?: string | null;
   leads?: {
     id: string;
     full_name: string;
@@ -413,7 +414,7 @@ export default function CallDetails() {
       )}
 
       {/* Agent Information */}
-      {callDetails.users && (
+      {(callDetails.users || callDetails.tata_agent_name || callDetails.agent_number || callDetails.agent_id) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
             <i className="fas fa-user-tie text-primary mr-2"></i>
@@ -423,15 +424,21 @@ export default function CallDetails() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">Agent Name</label>
-              <p className="text-lg text-neutral-800">{callDetails.users.name}</p>
+              <p className="text-lg text-neutral-800">
+                {callDetails.users?.name || callDetails.tata_agent_name || 'Unknown'}
+              </p>
             </div>
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">Agent Phone</label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.users.phone}</p>
+              <p className="text-lg font-mono text-neutral-800">
+                {callDetails.users?.phone || callDetails.agent_number || 'Unknown'}
+              </p>
             </div>
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">Agent ID</label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.users.id}</p>
+              <p className="text-lg font-mono text-neutral-800">
+                {callDetails.users?.id || callDetails.agent_id || 'N/A'}
+              </p>
             </div>
           </div>
         </div>

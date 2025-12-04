@@ -215,7 +215,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className="grid grid-cols-3 gap-4 text-sm">
                 <div>
                   <span className="text-neutral-500">Duration:</span>
                   <span className="ml-2 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration)}</span>
@@ -225,6 +225,10 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                   <span className="ml-2 font-medium">
                     {call.call_type === 'inbound' ? call.caller_number : call.called_number}
                   </span>
+                </div>
+                <div>
+                  <span className="text-neutral-500">Direction:</span>
+                  <span className="ml-2 font-medium capitalize">{call.call_type}</span>
                 </div>
               </div>
 

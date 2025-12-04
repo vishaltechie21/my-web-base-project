@@ -357,15 +357,15 @@ export default function LeadProfile() {
         const fetchPendingRequest = async () => {
             if (!lead?.id) return
             const isDealClosedLost = lead.is_deal === true && lead.deal_stage === 'Closed Lost'
-            
+
             if (isDealClosedLost) {
                 try {
                     const events = await timelineService.getLeadTimelineEvents(lead.id)
                     const pendingRequest = events.find(
-                        (e) => 
+                        (e) =>
                             e.lead_id === lead.id &&
-                            e.title === 'Deal Reopen Request' && 
-                            e.metadata && 
+                            e.title === 'Deal Reopen Request' &&
+                            e.metadata &&
                             typeof e.metadata === 'object' &&
                             'request_type' in e.metadata &&
                             e.metadata.request_type === 'reopen_deal' &&
@@ -377,7 +377,7 @@ export default function LeadProfile() {
                         const metadata = pendingRequest.metadata as Record<string, unknown>
                         const requestedById = typeof metadata.requested_by_id === 'string' ? metadata.requested_by_id : null
                         let isManagerAgentRequest = false
-                        
+
                         // For managers, check if the request is from one of their agents
                         if (profile?.role === 'manager' && requestedById) {
                             try {
@@ -396,13 +396,13 @@ export default function LeadProfile() {
                                 const agentIds = managerAgents?.map(agent => agent.id) || []
                                 // Check if request is from one of the manager's agents
                                 isManagerAgentRequest = agentIds.includes(requestedById)
-                                
+
                                 // If not from manager's agents, don't show the request
                                 if (!isManagerAgentRequest) {
                                     setLatestReopenRequest(null)
                                     return
                                 }
-                                
+
                                 // For managers, if request is from their agent, set it immediately (bypass date check)
                                 // This allows managers to see that their agent has already requested
                                 setLatestReopenRequest({
@@ -740,7 +740,7 @@ export default function LeadProfile() {
     // Check if there are unsaved changes
     const hasUnsavedChanges = useCallback(() => {
         if (!isEditing || !lead) return false
-        
+
         // Compare formData with originalFormData
         const keysToCheck: (keyof LeadRow)[] = [
             'salutation', 'first_name', 'last_name', 'full_name', 'company',
@@ -750,11 +750,11 @@ export default function LeadProfile() {
             'currency', 'private', 'description', 'title', 'industry',
             'status', 'date', 'time', 'project_interested', 'number_of_visitor', 'message'
         ]
-        
+
         for (const key of keysToCheck) {
             const currentValue = formData[key]
             const originalValue = originalFormData[key]
-            
+
             // Handle null/undefined comparison
             if (currentValue !== originalValue) {
                 // Additional check for empty strings vs null/undefined
@@ -763,7 +763,7 @@ export default function LeadProfile() {
                 }
             }
         }
-        
+
         return false
     }, [isEditing, formData, originalFormData, lead])
 
@@ -830,10 +830,10 @@ export default function LeadProfile() {
     // Check if current editing field has unsaved changes
     const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof LeadRow): boolean => {
         if (!lead || !editingFields.has(fieldName)) return false
-        
+
         const currentValue = individualFieldValues[fieldName]?.trim() || ''
         const originalValue = originalFieldValues[fieldName]?.trim() || ''
-        
+
         // Compare values (handle null/undefined)
         return String(currentValue) !== String(originalValue)
     }, [lead, editingFields, individualFieldValues, originalFieldValues])
@@ -938,24 +938,24 @@ export default function LeadProfile() {
 
         const handleLinkClick = async (e: MouseEvent) => {
             const target = e.target as HTMLElement
-            
+
             // Check if click is on SweetAlert dialog
             if (target.closest('.swal2-container')) {
                 return
             }
-            
+
             // Check if click is on top action buttons (WhatsApp, Email, Convert to Deal, Contacted, etc.)
             const topActionButton = target.closest('button[data-top-action-button], select[data-top-action-button]')
             if (topActionButton) {
                 // Store the button element for later execution
                 const buttonElement = topActionButton as HTMLElement
                 const buttonType = buttonElement.tagName
-                
+
                 // Prevent the default action
                 e.preventDefault()
                 e.stopPropagation()
                 e.stopImmediatePropagation()
-                
+
                 // Show confirmation dialog
                 try {
                     const result = await Swal.fire({
@@ -978,7 +978,7 @@ export default function LeadProfile() {
                             }
                         }
                     })
-                    
+
                     if (result.isConfirmed) {
                         // Save changes
                         await handleSaveLead()
@@ -1034,16 +1034,16 @@ export default function LeadProfile() {
                 }
                 return // Exit early since we've handled the top action button
             }
-            
+
             // Find the closest anchor tag (React Router NavLink renders as <a>)
             const link = target.closest('a[href]') as HTMLAnchorElement | null
-            
+
             if (!link) return
-            
+
             // Get the href
             const href = link.getAttribute('href')
             if (!href) return
-            
+
             // Skip non-navigation links
             if (href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('http://') || href.startsWith('https://')) {
                 // Allow external links to work normally
@@ -1052,16 +1052,16 @@ export default function LeadProfile() {
                 }
                 return
             }
-            
+
             // Don't intercept if it's the current page
             const currentPath = window.location.pathname
             if (currentPath === href) return
-            
+
             // Prevent default navigation
             e.preventDefault()
             e.stopPropagation()
             e.stopImmediatePropagation()
-            
+
             // Show confirmation dialog
             try {
                 const result = await Swal.fire({
@@ -1084,11 +1084,11 @@ export default function LeadProfile() {
                         }
                     }
                 })
-                
+
                 if (result.isConfirmed) {
                     // Save changes using ref
-                        if (handleSaveLeadRef.current) {
-                            await handleSaveLeadRef.current()
+                    if (handleSaveLeadRef.current) {
+                        await handleSaveLeadRef.current()
                     }
                     // Small delay to ensure state is updated
                     setTimeout(() => {
@@ -1096,8 +1096,8 @@ export default function LeadProfile() {
                     }, 100)
                 } else if (result.isDenied) {
                     // Discard changes using ref
-                        if (handleCancelEditRef.current) {
-                            handleCancelEditRef.current()
+                    if (handleCancelEditRef.current) {
+                        handleCancelEditRef.current()
                     }
                     // Small delay to ensure state is updated
                     setTimeout(() => {
@@ -1113,7 +1113,7 @@ export default function LeadProfile() {
         // Add event listener to document to catch all link clicks
         // Use capture phase to intercept before React Router handles it
         document.addEventListener('click', handleLinkClick, true)
-        
+
         return () => {
             document.removeEventListener('click', handleLinkClick, true)
         }
@@ -1134,20 +1134,20 @@ export default function LeadProfile() {
             if (bypassInterceptorRef.current) {
                 return
             }
-            
+
             const target = e.target as HTMLElement
 
             // Check if click is on a save or cancel button (using data attributes)
             if (target.closest('button[data-field-save]') || target.closest('button[data-field-cancel]')) {
                 return // Allow save/cancel buttons to work
             }
-            
+
             // Check if click is within the editing field container (the div with save/cancel buttons)
             const editingContainer = target.closest('[data-field-edit-controls]')
             if (editingContainer) {
                 return // Allow clicks within the editing container
             }
-            
+
             // Check if click is on the input field itself (within editing container)
             const clickedInput = target.closest('input, textarea, select')
             if (clickedInput) {
@@ -1156,31 +1156,31 @@ export default function LeadProfile() {
                     return // This is the editing field's input, allow it
                 }
             }
-            
+
             // Check if click is on a navigation link (let navigation blocking handle it if in global edit mode)
             const link = target.closest('a[href]')
             if (link && isEditing) {
                 // Let global navigation blocking handle it
                 return
             }
-            
+
             // Check if click is on SweetAlert dialog
             if (target.closest('.swal2-container')) {
                 return
             }
-            
+
             // Check if click is on top action buttons (WhatsApp, Email, Convert to Deal, Contacted, etc.)
             const topActionButton = target.closest('button[data-top-action-button], select[data-top-action-button]')
             if (topActionButton) {
                 // Store the button element for later execution
                 const buttonElement = topActionButton as HTMLElement
                 const buttonType = buttonElement.tagName
-                
+
                 // Prevent the default action
                 e.preventDefault()
                 e.stopPropagation()
                 e.stopImmediatePropagation()
-                
+
                 // Show confirmation dialog
                 try {
                     const result = await Swal.fire({
@@ -1203,7 +1203,7 @@ export default function LeadProfile() {
                             }
                         }
                     })
-                    
+
                     if (result.isConfirmed) {
                         // Save the field using ref
                         if (handleIndividualFieldSaveRef.current) {
@@ -1263,12 +1263,12 @@ export default function LeadProfile() {
                 }
                 return // Exit early since we've handled the top action button
             }
-            
+
             // For all other clicks, show confirmation if there are unsaved changes
             e.preventDefault()
             e.stopPropagation()
             e.stopImmediatePropagation()
-            
+
             // Show confirmation dialog
             try {
                 const result = await Swal.fire({
@@ -1291,7 +1291,7 @@ export default function LeadProfile() {
                         }
                     }
                 })
-                
+
                 if (result.isConfirmed) {
                     // Save the field using ref
                     if (handleIndividualFieldSaveRef.current) {
@@ -1313,7 +1313,7 @@ export default function LeadProfile() {
         const timeoutId = setTimeout(() => {
             document.addEventListener('click', handleOutsideClick, true)
         }, 200)
-        
+
         return () => {
             clearTimeout(timeoutId)
             document.removeEventListener('click', handleOutsideClick, true)
@@ -1347,19 +1347,19 @@ export default function LeadProfile() {
         }
 
         const valueString = currentValue?.toString() || ''
-        
+
         // Store original value for comparison
         setOriginalFieldValues(prev => ({
             ...prev,
             [fieldName]: valueString
         }))
-        
+
         setEditingFields(prev => new Set(prev).add(fieldName))
         setIndividualFieldValues(prev => ({
             ...prev,
             [fieldName]: valueString
         }))
-        
+
         // Track active editing field
         activeEditingFieldRef.current = fieldName
     }
@@ -1381,7 +1381,7 @@ export default function LeadProfile() {
             delete newValues[fieldName]
             return newValues
         })
-        
+
         // Clear active editing field
         if (activeEditingFieldRef.current === fieldName) {
             activeEditingFieldRef.current = null
@@ -1488,7 +1488,7 @@ export default function LeadProfile() {
 
             // Exit individual edit mode
             handleCancelIndividualEdit(fieldName)
-            
+
             // Clear active editing field
             if (activeEditingFieldRef.current === fieldName) {
                 activeEditingFieldRef.current = null
@@ -1776,14 +1776,14 @@ export default function LeadProfile() {
 
         // Additional validation for fields not in VALIDATED_FIELD_ORDER
         const additionalErrors: string[] = []
-        
+
         // Validate street address
         if (formData.street?.trim()) {
             if (!/[A-Za-z]/.test(formData.street.trim())) {
                 additionalErrors.push('Street address must include alphabetic characters')
             }
         }
-        
+
         // Validate date of birth
         if (formData.date_of_birth) {
             const selectedDate = new Date(formData.date_of_birth)
@@ -1793,7 +1793,7 @@ export default function LeadProfile() {
                 additionalErrors.push('Date of birth cannot be in the future')
             }
         }
-        
+
         // Validate phone
         if (formData.phone?.trim()) {
             const phoneValue = formData.phone.trim()
@@ -1806,7 +1806,7 @@ export default function LeadProfile() {
                 additionalErrors.push('Phone number must be between 10 and 13 digits')
             }
         }
-        
+
         // Validate mobile
         if (formData.mobile?.trim()) {
             const mobileDigits = extractWhatsappDigits(formData.mobile)
@@ -1814,7 +1814,7 @@ export default function LeadProfile() {
                 additionalErrors.push('Mobile number must be exactly 10 digits')
             }
         }
-        
+
         // Validate website/web_page URLs
         if (formData.website?.trim()) {
             const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/
@@ -1822,14 +1822,14 @@ export default function LeadProfile() {
                 additionalErrors.push('Website must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
-        
+
         if (formData.web_page?.trim()) {
             const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/
             if (!urlPattern.test(formData.web_page.trim()) && !formData.web_page.trim().startsWith('www.')) {
                 additionalErrors.push('Web page must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
-        
+
         // Validate Twitter handle
         if (formData.twitter?.trim()) {
             const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
@@ -1840,7 +1840,7 @@ export default function LeadProfile() {
 
         const validationErrors = collectLeadValidationErrors(formData)
         const allErrors = [...validationErrors, ...additionalErrors]
-        
+
         if (allErrors.length > 0) {
             await Swal.fire({
                 title: 'Invalid Input',
@@ -1977,7 +1977,7 @@ export default function LeadProfile() {
             twitter: 15,
             postal_code: 6
         }
-        
+
         const getSanitizedValue = (inputValue: string) => {
             if (isAlphaField) {
                 return sanitizeAlphaInput(inputValue)
@@ -1996,33 +1996,33 @@ export default function LeadProfile() {
 
         const validateField = (fieldName: keyof LeadRow, value: string): string | null => {
             const trimmedValue = value.trim()
-            
+
             // Validate on blur/change for real-time feedback
             if (fieldName === 'postal_code' && trimmedValue) {
                 if (!POSTAL_CODE_REGEX.test(trimmedValue)) {
                     return 'Postal Code must be exactly 6 digits'
                 }
             }
-            
+
             if (ALPHA_ONLY_FIELDS.has(fieldName) && trimmedValue) {
                 if (!LETTERS_ONLY_REGEX.test(trimmedValue)) {
                     return `${FIELD_LABELS[fieldName as string] || 'Field'} must contain only letters`
                 }
             }
-            
+
             if ((fieldName === 'email' || fieldName === 'secondary_email') && trimmedValue) {
                 if (!EMAIL_REGEX.test(trimmedValue)) {
                     return `${FIELD_LABELS[fieldName as string] || 'Email'} must be a valid email address`
                 }
             }
-            
+
             // Validate street address - must include alphabetic characters
             if (fieldName === 'street' && trimmedValue) {
                 if (!/[A-Za-z]/.test(trimmedValue)) {
                     return 'Street address must include alphabetic characters'
                 }
             }
-            
+
             // Validate date of birth - cannot be in the future
             if (fieldName === 'date_of_birth' && trimmedValue) {
                 const selectedDate = new Date(trimmedValue)
@@ -2032,7 +2032,7 @@ export default function LeadProfile() {
                     return 'Date of birth cannot be in the future'
                 }
             }
-            
+
             // Validate phone - must be valid format (10-13 digits, or 12 digits if starts with +91)
             if (fieldName === 'phone' && trimmedValue) {
                 const phoneDigits = trimmedValue.replace(/\D/g, '')
@@ -2044,7 +2044,7 @@ export default function LeadProfile() {
                     return 'Phone number must be between 10 and 13 digits'
                 }
             }
-            
+
             // Validate mobile - if provided, must be exactly 10 digits after +91
             if (fieldName === 'mobile' && trimmedValue) {
                 const mobileDigits = extractWhatsappDigits(trimmedValue)
@@ -2052,7 +2052,7 @@ export default function LeadProfile() {
                     return 'Mobile number must be exactly 10 digits'
                 }
             }
-            
+
             // Validate website/web_page - should be valid URL format if provided
             if ((fieldName === 'website' || fieldName === 'web_page') && trimmedValue) {
                 try {
@@ -2065,7 +2065,7 @@ export default function LeadProfile() {
                     return 'Please enter a valid URL'
                 }
             }
-            
+
             // Validate Twitter handle - should start with @ or be valid format
             if (fieldName === 'twitter' && trimmedValue) {
                 const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
@@ -2073,7 +2073,7 @@ export default function LeadProfile() {
                     return 'Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.'
                 }
             }
-            
+
             return null
         }
 
@@ -2122,11 +2122,10 @@ export default function LeadProfile() {
                                 maxLength={10}
                                 placeholder="9876543210"
                                 title={digits}
-                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${
-                                    formErrors[fieldName] 
-                                        ? 'border-error focus:ring-error focus:border-error' 
+                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName]
+                                        ? 'border-error focus:ring-error focus:border-error'
                                         : 'border-neutral-300'
-                                }`}
+                                    }`}
                                 aria-invalid={!!formErrors[fieldName]}
                                 aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
                             />
@@ -2144,10 +2143,9 @@ export default function LeadProfile() {
             }
             const fieldError = formErrors[fieldName]
             const hasError = !!fieldError
-            
+
             return (
                 <div>
-                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
                         type={isPostalField ? 'text' : type}
@@ -2182,11 +2180,10 @@ export default function LeadProfile() {
                             }
                         }}
                         title={(formData[fieldName] as string) || ''}
-                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${
-                            hasError 
-                                ? 'border-error focus:ring-error focus:border-error' 
+                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${hasError
+                                ? 'border-error focus:ring-error focus:border-error'
                                 : 'border-neutral-300'
-                        }`}
+                            }`}
                         maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
                         inputMode={isPostalField ? 'numeric' : undefined}
                         aria-invalid={hasError}
