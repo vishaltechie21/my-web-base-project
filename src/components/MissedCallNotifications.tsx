@@ -29,7 +29,7 @@ export default function MissedCallNotifications() {
 
   const loadMissedCalls = async () => {
     try {
-      set(true);
+      setLoading(true);
 
       // Determine the organization ID based on user role
       let orgId: string | undefined;
