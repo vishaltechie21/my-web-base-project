@@ -602,6 +602,19 @@ export default function ImportLeads() {
 
       // Track assigned leads to avoid duplicate timeline events
       const assignedLeadIds = new Set<string>()
+      // Collect notification data to send after all assignments are complete
+      const notificationQueue: Array<{
+        leadId: string
+        leadName: string
+        assignedToUserId: string
+        assignedToUserName: string
+        assignedToUserRole: string | null
+        assignedByUserId: string
+        assignedByUserName: string
+        organizationId: string
+        lead: Database['public']['Tables']['leads']['Row']
+        assignedUser: { id: string; name: string; email: string | null; role: string | null }
+      }> = []
 
       // Assign each lead sequentially to preserve round-robin order
       let assignedCount = 0
@@ -652,12 +665,12 @@ export default function ImportLeads() {
           console.log(`✅ Lead ${lead.id} assigned to ${assignedUser.name}`)
           assignedLeadIds.add(lead.id)
 
-          // Send notifications
           const leadName = lead.full_name || 
             `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 
             'Unknown Lead'
 
-          sendLeadAssignmentNotifications({
+          // Queue notification to send after all assignments are complete
+          notificationQueue.push({
             leadId: lead.id,
             leadName: leadName,
             assignedToUserId: assignedUser.id,
@@ -665,11 +678,12 @@ export default function ImportLeads() {
             assignedToUserRole: assignedUser.role,
             assignedByUserId: profile.id,
             assignedByUserName: profile.name,
-            organizationId: organizationId
-          }).catch(err => {
-            console.error('⚠️ Failed to send notification:', err)
+            organizationId: organizationId,
+            lead: lead,
+            assignedUser: assignedUser
           })
 
+          // Create timeline event for assignment (this happens after import, so we create assignment timeline)
           try {
             await createAutoTimelineEvent({
               leadId: lead.id,
@@ -704,6 +718,26 @@ export default function ImportLeads() {
           failedCount++
         }
       }
+
+      // Send all notifications after assignments are complete
+      console.log(`📧 Sending ${notificationQueue.length} notifications after assignment completion...`)
+      await Promise.allSettled(
+        notificationQueue.map(notifData =>
+          sendLeadAssignmentNotifications({
+            leadId: notifData.leadId,
+            leadName: notifData.leadName,
+            assignedToUserId: notifData.assignedToUserId,
+            assignedToUserName: notifData.assignedToUserName,
+            assignedToUserRole: notifData.assignedToUserRole || 'agent',
+            assignedByUserId: notifData.assignedByUserId,
+            assignedByUserName: notifData.assignedByUserName,
+            organizationId: notifData.organizationId
+          }).catch(err => {
+            console.error(`⚠️ Failed to send notification for lead ${notifData.leadId}:`, err)
+          })
+        )
+      )
+      console.log('✅ All notifications sent')
 
       console.log('📊 Assignment summary:', {
         total: leads.length,
@@ -815,8 +849,6 @@ export default function ImportLeads() {
           })
 
           const { assignedCount, assignedLeadIds } = await assignLeadsToRule(leadIds, selectedRule)
-          const unassignedLeads = insertedLeads.filter(lead => !assignedLeadIds.has(lead.id))
-          await logLeadCreationEvents(unassignedLeads)
           
           if (assignedCount === 0) {
             // No leads were assigned - show error message
@@ -925,17 +957,14 @@ export default function ImportLeads() {
             }
           })
         } else {
-          await logLeadCreationEvents(insertedLeads)
           // No rule selected, show normal success popup
           showSuccessPopupFinal(importedCount)
         }
       } else {
-        await logLeadCreationEvents(insertedLeads)
         // User skipped assignment
         showSuccessPopupFinal(importedCount)
       }
     } else {
-      await logLeadCreationEvents(insertedLeads)
       // No rules available, show normal success popup
       showSuccessPopupFinal(importedCount)
     }
@@ -1297,6 +1326,12 @@ export default function ImportLeads() {
         
         const leadIds = insertData?.map(lead => lead.id) || []
         
+        // Create timeline events for ALL imported leads immediately after import
+        // This ensures timeline is created even if assignment is skipped or fails
+        if (insertData && insertData.length > 0) {
+          await logLeadCreationEvents(insertData)
+        }
+        
           try {
             if (profile && leadsToImport.length > 0) {
               const organizationId = profile.role === 'organization' ? profile.id : profile.organization_id
@@ -1314,7 +1349,6 @@ export default function ImportLeads() {
         
         // Show success popup with duplicate info
         if (duplicateCount > 0) {
-          await logLeadCreationEvents(insertData ?? [])
           await Swal.fire({
             title: 'Import Complete!',
             html: `
