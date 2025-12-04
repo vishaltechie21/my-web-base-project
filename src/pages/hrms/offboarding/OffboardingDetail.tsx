@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OffboardingService } from '../../../services/offboardingService'
 import type { ChecklistItem, OffboardingListItem } from '../../../types/hrms'
+import Loader from '../../../components/Loader'
 
 const STATUS_BADGE: Record<string, string> = {
   pending: 'bg-warning/10 text-warning',
@@ -146,16 +147,7 @@ export default function OffboardingDetail() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   if (!offboarding) {

@@ -7,6 +7,7 @@ import { supabase } from '../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
 import { sanitizeAlphabeticInput, MAX_NAME_LENGTH } from '../../../utils/inputSanitizers'
+import Loader from '../../../components/Loader'
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12
@@ -226,17 +227,9 @@ export default function CreateOnboarding() {
     )
   }
 
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+
+    if (loading) {
+    return <Loader />
   }
 
   return (

@@ -5,6 +5,7 @@ import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
 import { formatDateTime } from '../utils/timeFormat';
+import Loader from './Loader';
 
 interface CallHistoryProps {
   leadId: string;
@@ -154,16 +155,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   };
 
   if (loading) {
-    return (
-      <div className={`space-y-3 ${className}`}>
-        <h3 className="text-lg font-semibold text-neutral-800">Call History</h3>
-        <div className="animate-pulse space-y-2">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="bg-neutral-200 h-16 rounded"></div>
-          ))}
-        </div>
-      </div>
-    );
+    return <Loader embedded />
   }
 
   return (

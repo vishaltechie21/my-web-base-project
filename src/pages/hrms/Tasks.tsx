@@ -10,6 +10,7 @@ import Swal from 'sweetalert2'
 import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } from '../../types/hrms'
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
+import Loader from '../../components/Loader'
 
 type TaskAssignableUser = {
   id: string
@@ -530,16 +531,7 @@ export default function Tasks() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   return (

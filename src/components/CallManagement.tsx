@@ -11,6 +11,9 @@ import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from './filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
 import { buildPhoneVariants } from '../utils/phoneUtils';
+import Loader from './Loader';
+
+
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -834,14 +837,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-error mx-auto mb-4"></div>
-          <p className="text-neutral-600">Loading call data...</p>
-        </div>
-      </div>
-    );
+    return <Loader embedded />
   }
 
   return (
