@@ -1326,28 +1326,6 @@ const LeadForm: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700">Website</label>
-                <input
-                  type="url"
-                  value={form.website}
-                  onChange={(e) => updateField('website', e.target.value)}
-                  placeholder="https://www.example.com"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700">Web Page</label>
-                <input
-                  type="url"
-                  value={form.webPage}
-                  onChange={(e) => updateField('webPage', e.target.value)}
-                  placeholder="https://www.example.com/page"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                />
-              </div>
-
-              <div>
                 <label className="block text-sm font-medium text-neutral-700">Secondary Email</label>
                 <input
                   type="email"
