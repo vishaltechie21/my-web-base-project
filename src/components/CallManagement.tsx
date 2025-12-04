@@ -10,6 +10,10 @@ import { formatCallTime } from '../utils/timeFormat';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from './filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
+import { buildPhoneVariants } from '../utils/phoneUtils';
+import Loader from './Loader';
+
+
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -35,24 +39,6 @@ interface CallStats {
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
 }
-
-const normalizePhone = (phone?: string | null): string => {
-  if (!phone) return '';
-  return String(phone).replace(/\D/g, '');
-};
-
-const buildPhoneVariants = (phone?: string | null): string[] => {
-  const digits = normalizePhone(phone);
-  if (!digits) return [];
-
-  const base = digits.length > 10 ? digits.slice(-10) : digits;
-  const variants = new Set<string>();
-  variants.add(base);
-  variants.add(`0${base}`);
-  variants.add(`91${base}`);
-
-  return Array.from(variants);
-};
 
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
@@ -210,13 +196,31 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         // Manager: Show calls from agents under this manager
         const { data: teamAgents } = await supabase
           .from('users')
-          .select('id')
+          .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
         
         if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id);
-          query = query.in('agent_id', agentIds);
+          const agentIds = teamAgents.map(a => a.id as string);
+          const orParts: string[] = [];
+
+          // Match by agent_id for any team agent
+          agentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+
+          // Also match by each agent's phone variants in caller/called numbers
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          }
         } else {
           // No agents under this manager, return empty result
           query = query.eq('id', 'no-matching-calls-manager-no-agents');
@@ -413,13 +417,31 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         // Manager: Show calls from agents under this manager
         const { data: teamAgents } = await supabase
           .from('users')
-          .select('id')
+          .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
         
         if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id);
-          statsQuery = statsQuery.in('agent_id', agentIds);
+          const agentIds = teamAgents.map(a => a.id as string);
+          const orParts: string[] = [];
+
+          // Match by agent_id for any team agent
+          agentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+
+          // Also match by each agent's phone variants in caller/called numbers
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            statsQuery = statsQuery.or(orParts.join(','));
+          }
         } else {
           // No agents under this manager, return empty result
           statsQuery = statsQuery.eq('id', 'no-matching-calls-manager-no-agents');
@@ -805,7 +827,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     } else if (user?.role === 'manager') {
       navigate(`/manager/calls/${call.id}`);
     } else {
-      navigate(`/calls/${call.id}`);
+    navigate(`/calls/${call.id}`);
     }
   };
 
@@ -815,14 +837,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-error mx-auto mb-4"></div>
-          <p className="text-neutral-600">Loading call data...</p>
-        </div>
-      </div>
-    );
+    return <Loader embedded />
   }
 
   return (
@@ -1090,27 +1105,27 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             {user?.role !== 'agent' && (
-              <div
-                className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
-                  }`}
-                onClick={() => {
-                  setActiveCard('available-agents');
-                  // Toggle showing available agents
-                  setShowAvailableAgents(!showAvailableAgents);
-                }}
-              >
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
-                    <i className="fas fa-users text-xl text-info"></i>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-neutral-600">Available Agents</p>
-                    <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
-                  </div>
+            <div
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
+                }`}
+              onClick={() => {
+                setActiveCard('available-agents');
+                // Toggle showing available agents
+                setShowAvailableAgents(!showAvailableAgents);
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-users text-xl text-info"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Available Agents</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
                 </div>
               </div>
+            </div>
             )}
 
           </div>

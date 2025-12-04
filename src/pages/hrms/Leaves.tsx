@@ -10,6 +10,7 @@ import type { LeaveRequest, LeaveType, LeaveBalance } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
 import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
+import Loader from '../../components/Loader'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
@@ -277,16 +278,7 @@ export default function Leaves() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   const totalAvailableDays = displayBalances.reduce((sum, balance) => {
@@ -772,6 +764,15 @@ function LeaveTypesTab({
   const MAX_DAYS_LIMIT = 365
   const MAX_NAME_LENGTH = 50
   const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+
+  const hasFormChanges = editingType
+    ? formData.name.trim() !== editingType.name.trim() ||
+      (typeof formData.max_days_per_year === 'number'
+        ? formData.max_days_per_year
+        : 0) !== (editingType.max_days_per_year ?? 0) ||
+      formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
+      formData.requires_approval !== editingType.requires_approval
+    : true
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1298,7 +1299,8 @@ function LeaveTypesTab({
                     typeof formData.max_days_per_year !== 'number' || 
                     formData.max_days_per_year <= 0 ||
                     !!nameError ||
-                    !!maxDaysError
+                    !!maxDaysError ||
+                    (editingType !== null && !hasFormChanges)
                   }
                   className={`px-4 py-2 rounded-lg transition-colors ${
                     !formData.name.trim() || 
@@ -1306,7 +1308,8 @@ function LeaveTypesTab({
                     typeof formData.max_days_per_year !== 'number' || 
                     formData.max_days_per_year <= 0 ||
                     !!nameError ||
-                    !!maxDaysError
+                    !!maxDaysError ||
+                    (editingType !== null && !hasFormChanges)
                       ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
                       : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
                   }`}

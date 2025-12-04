@@ -438,6 +438,7 @@ export default function ProjectDetail() {
 
   const handlePlotClick = (gridRow: number, gridCol: number) => {
     if (!project) return
+    if (profile?.role === 'administrator') return
 
     // Find plot at this grid position within filtered context
     const plot =
@@ -455,6 +456,7 @@ export default function ProjectDetail() {
   }
 
   const handlePlotRowClick = (plot: Plot) => {
+    if (profile?.role === 'administrator') return
     // Allow viewing sold plots (for timeline), but they will be read-only in the modal
     setSelectedPlot({
       plot,
@@ -467,6 +469,7 @@ export default function ProjectDetail() {
 
   const handleEmptySlotSelection = (blockId: string | null, gridRow: number, gridCol: number) => {
     if (!project) return
+    if (profile?.role === 'administrator') return
     setSelectedPlot({
       plot: null,
       gridRow,
@@ -626,7 +629,7 @@ export default function ProjectDetail() {
   }
 
   const isPlotEditable = (plot: Plot | null): boolean => {
-    // Empty plots and non-sold plots are editable
+    if (profile?.role === 'administrator') return false
     if (!plot) return true
     return plot.status !== 'sold'
   }

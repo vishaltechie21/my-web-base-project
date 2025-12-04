@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { formatCallTime } from '../../utils/timeFormat';
+import { buildPhoneVariants, normalizePhone } from '../../utils/phoneUtils';
 
 interface CallDetails {
   id: string;
@@ -83,37 +84,50 @@ export default function CallDetails() {
       // - Organization: can see all calls for the org
       // - Manager: can see calls of agents under them
       // - Agent: can see only their own calls (by phone variants or agent_id)
-      if (user.role === 'agent') {
-        if (user.phone) {
-          const normalizePhone = (phone?: string | null): string =>
-            phone ? String(phone).replace(/\D/g, '') : '';
-          const digits = normalizePhone(user.phone);
-          if (digits) {
-            const base = digits.length > 10 ? digits.slice(-10) : digits;
-            const variants = new Set<string>([base, `0${base}`, `91${base}`]);
-            const orParts: string[] = [];
-            variants.forEach((v) => {
-              orParts.push(`caller_number.ilike.%${v}%`);
-              orParts.push(`called_number.ilike.%${v}%`);
-            });
-            orParts.push(`agent_id.eq.${user.id}`);
-            query = query.or(orParts.join(','));
-          } else {
-            query = query.eq('agent_id', user.id);
-          }
+    if (user.role === 'agent') {
+      if (user.phone) {
+        const variants = buildPhoneVariants(user.phone);
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach(v => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          query = query.or(orParts.join(','));
         } else {
           query = query.eq('agent_id', user.id);
         }
+      } else {
+        query = query.eq('agent_id', user.id);
+      }
       } else if (user.role === 'manager') {
         const { data: teamAgents } = await supabase
           .from('users')
-          .select('id')
+          .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
 
-        const agentIds = (teamAgents || []).map(agent => agent.id);
-        if (agentIds.length > 0) {
-          query = query.in('agent_id', agentIds);
+        if (teamAgents && teamAgents.length > 0) {
+          const orParts: string[] = [];
+
+          // Match explicit agent_ids
+          teamAgents.forEach(agent => {
+            orParts.push(`agent_id.eq.${agent.id as string}`);
+          });
+
+          // Match by each agent's phone variants
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          }
         } else {
           // No agents under this manager; effectively no calls
           query = query.eq('id', 'no-matching-calls-manager-no-agents');
