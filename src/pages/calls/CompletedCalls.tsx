@@ -667,6 +667,9 @@ export default function CompletedCalls() {
                             Date & Time
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Direction
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                             Duration
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
@@ -702,6 +705,11 @@ export default function CompletedCalls() {
                               <div className="text-sm text-neutral-500">
                                 {call.call_start_time ? formatDate(call.call_start_time) : ''}
                               </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
+                                {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
+                              </span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">

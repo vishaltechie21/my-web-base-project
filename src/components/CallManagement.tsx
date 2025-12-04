@@ -1304,6 +1304,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                           Time
                         </th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Direction
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                           Status
                         </th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
@@ -1356,6 +1359,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="text-sm text-neutral-900">{callTime.time}</div>
                                 <div className="text-xs text-neutral-400">{callTime.relative}</div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
+                                  {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
+                                </span>
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${call.call_status === 'completed'
