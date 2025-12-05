@@ -6,6 +6,8 @@ import type { AssignmentRule, AssignmentMethod, Manager, Agent, AssignmentAlgori
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
+import { validateInputLength, MAX_GENERAL_TEXT_LENGTH, MAX_NAME_LENGTH, sanitizeAlphabeticInput, validateNameInput
+ } from '../../utils/inputSanitizers';
 
 export default function CreateAssignmentRule() {
   const navigate = useNavigate();
@@ -34,6 +36,7 @@ export default function CreateAssignmentRule() {
   const [agentsFromManagers, setAgentsFromManagers] = useState<Agent[]>([]);
   const [allSelectedAgents, setAllSelectedAgents] = useState<Agent[]>([]);
   const [excludedAgents, setExcludedAgents] = useState<string[]>([]); // Agents excluded even if under manager
+  const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>({});
 
   const navigateWithGuardRelease = useCallback(
     (target: To | number, options?: NavigateOptions) => {
@@ -236,6 +239,32 @@ export default function CreateAssignmentRule() {
   }, [calculateAgentCounts]);
 
   const handleInputChange = (field: string, value: string) => {
+    if (field === 'rule_name') {
+      const original = value;
+      const sanitized = sanitizeAlphabeticInput(original);
+      const limited = sanitized.slice(0, MAX_NAME_LENGTH);
+      const nameMsg = validateNameInput(limited, original);
+      setRuleErrors(prev => {
+        const next = { ...prev };
+        if (nameMsg) next.rule_name = nameMsg; else delete next.rule_name;
+        return next;
+      });
+      setFormData(prev => ({ ...prev, rule_name: limited }));
+      setIsBlockingActive(true);
+      return;
+    }
+    if (field === 'description') {
+      const val = value.slice(0, MAX_GENERAL_TEXT_LENGTH);
+      const limitMsg = validateInputLength(val, 'text');
+      setRuleErrors(prev => {
+        const next = { ...prev };
+        if (limitMsg) next.description = limitMsg; else delete next.description;
+        return next;
+      });
+      setFormData(prev => ({ ...prev, description: val }));
+      setIsBlockingActive(true);
+      return;
+    }
     setFormData(prev => ({ ...prev, [field]: value }));
     setIsBlockingActive(true);
   };
@@ -461,11 +490,17 @@ export default function CreateAssignmentRule() {
                 id="rule_name"
                 value={formData.rule_name}
                 onChange={(e) => handleInputChange('rule_name', e.target.value)}
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                placeholder="Enter rule name (e.g., Sales Team, Support Team)"
+                maxLength={MAX_NAME_LENGTH}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 transition-colors duration-200 ${ruleErrors.rule_name ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'}`}
+                placeholder="Enter rule name (letters and spaces only)"
                 required
                 disabled={rule?.is_default}
+                aria-invalid={!!ruleErrors.rule_name}
+                aria-describedby={ruleErrors.rule_name ? 'rule_name-error' : undefined}
               />
+              {ruleErrors.rule_name && (
+                <p id="rule_name-error" className="mt-2 text-xs text-error" role="alert">{ruleErrors.rule_name}</p>
+              )}
               {rule?.is_default && (
                 <p className="mt-2 text-sm text-warning">
                   Default rule names cannot be changed
@@ -483,9 +518,15 @@ export default function CreateAssignmentRule() {
                 value={formData.description}
                 onChange={(e) => handleInputChange('description', e.target.value)}
                 rows={3}
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200 resize-none"
+                maxLength={MAX_GENERAL_TEXT_LENGTH}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 transition-colors duration-200 resize-none ${ruleErrors.description ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'}`}
                 placeholder="Describe the purpose of this rule"
+                aria-invalid={!!ruleErrors.description}
+                aria-describedby={ruleErrors.description ? 'description-error' : undefined}
               />
+              {ruleErrors.description && (
+                <p id="description-error" className="mt-2 text-xs text-error" role="alert">{ruleErrors.description}</p>
+              )}
             </div>
 
             {/* Assignment Algorithm */}
