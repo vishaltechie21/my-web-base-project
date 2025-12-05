@@ -7,6 +7,7 @@ const MAX_PHONE_LENGTH = 10
 const MAX_COMPANY_LENGTH = 100
 const MAX_ADDRESS_LENGTH = 200
 const MAX_GENERAL_TEXT_LENGTH = 200
+const MAX_TITLE_LENGTH = 30
 
 /**
  * Sanitizes alphabetic input by removing numbers and special characters
@@ -40,6 +41,26 @@ export const validateNameInput = (value: string, originalValue?: string): string
   return null
 }
 
+export const sanitizeTitleInput = (value: string): string => {
+  const sanitized = value.replace(/[^A-Za-z\s\-_,.&()]/g, '')
+  return sanitized.slice(0, MAX_TITLE_LENGTH)
+}
+
+export const validateTitleInput = (value: string, originalValue?: string): string | null => {
+  const sanitized = sanitizeTitleInput(value)
+  const original = originalValue ?? value
+  if (sanitized.length >= MAX_TITLE_LENGTH) {
+    return `You have reached the maximum character limit for the title (${MAX_TITLE_LENGTH} characters)`
+  }
+  if (original !== sanitized && original.length > 0) {
+    return 'Title should only contain letters, spaces, and limited symbols'
+  }
+  if (sanitized.length > 0 && !/[A-Za-z]/.test(sanitized)) {
+    return 'Title must contain at least one letter'
+  }
+  return null
+}
+
 /**
  * Validates input field and returns error message if limit is reached
  * @param value - The input value to validate
@@ -49,7 +70,7 @@ export const validateNameInput = (value: string, originalValue?: string): string
  */
 export const validateInputLength = (
   value: string,
-  fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text',
+  fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text' | 'title',
   maxLength?: number
 ): string | null => {
   const length = maxLength ?? getMaxLengthForFieldType(fieldType)
@@ -79,7 +100,7 @@ export const validatePasswordLength = (value: string): string | null => {
 /**
  * Gets the maximum length for a field type
  */
-const getMaxLengthForFieldType = (fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text'): number => {
+const getMaxLengthForFieldType = (fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'): number => {
   switch (fieldType) {
     case 'password':
       return MAX_PASSWORD_LENGTH
@@ -93,6 +114,8 @@ const getMaxLengthForFieldType = (fieldType: 'password' | 'email' | 'phone' | 'c
       return MAX_ADDRESS_LENGTH
     case 'text':
       return MAX_GENERAL_TEXT_LENGTH
+    case 'title':
+      return MAX_TITLE_LENGTH
     default:
       return MAX_GENERAL_TEXT_LENGTH
   }
@@ -101,7 +124,7 @@ const getMaxLengthForFieldType = (fieldType: 'password' | 'email' | 'phone' | 'c
 /**
  * Gets a user-friendly label for a field type
  */
-const getFieldLabel = (fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text'): string => {
+const getFieldLabel = (fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'): string => {
   switch (fieldType) {
     case 'password':
       return 'the password'
@@ -115,6 +138,8 @@ const getFieldLabel = (fieldType: 'password' | 'email' | 'phone' | 'company' | '
       return 'the address'
     case 'text':
       return 'this field'
+    case 'title':
+      return 'the title'
     default:
       return 'this field'
   }
@@ -128,5 +153,6 @@ export {
   MAX_PHONE_LENGTH,
   MAX_COMPANY_LENGTH,
   MAX_ADDRESS_LENGTH,
-  MAX_GENERAL_TEXT_LENGTH
+  MAX_GENERAL_TEXT_LENGTH,
+  MAX_TITLE_LENGTH
 }

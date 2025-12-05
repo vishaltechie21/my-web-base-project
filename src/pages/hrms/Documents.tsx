@@ -9,6 +9,7 @@ import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
+import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -42,6 +43,7 @@ export default function Documents() {
     is_confidential: false,
     expiry_date: ''
   })
+  const [titleError, setTitleError] = useState<string | null>(null)
   
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
@@ -787,11 +789,22 @@ export default function Documents() {
                 <input
                   type="text"
                   value={uploadForm.title}
-                  onChange={(e) => setUploadForm({ ...uploadForm, title: e.target.value })}
+                  onChange={(e) => {
+                    const original = e.target.value
+                    const sanitized = sanitizeTitleInput(original)
+                    const lengthMsg = validateInputLength(sanitized, 'title')
+                    const invalidMsg = validateTitleInput(original)
+                    setTitleError(lengthMsg || invalidMsg)
+                    setUploadForm({ ...uploadForm, title: sanitized })
+                  }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter document title"
+                  maxLength={MAX_TITLE_LENGTH}
                   required
                 />
+                {titleError && (
+                  <p className="mt-1 text-xs text-error">{titleError}</p>
+                )}
               </div>
               
               <div>
@@ -800,10 +813,15 @@ export default function Documents() {
                   type="file"
                   onChange={(e) => {
                     const file = e.target.files?.[0] || null
+                    const derivedTitle = file ? (uploadForm.title || file.name) : uploadForm.title
+                    const sanitizedTitle = derivedTitle ? sanitizeTitleInput(derivedTitle) : derivedTitle
+                    const lengthMsg = sanitizedTitle ? validateInputLength(sanitizedTitle, 'title') : null
+                    const invalidMsg = derivedTitle ? validateTitleInput(derivedTitle) : null
+                    setTitleError(lengthMsg || invalidMsg)
                     setUploadForm({ 
                       ...uploadForm, 
                       file,
-                      title: file ? (uploadForm.title || file.name) : uploadForm.title
+                      title: sanitizedTitle || ''
                     })
                   }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
@@ -861,7 +879,7 @@ export default function Documents() {
                 </button>
                 <button
                   onClick={handleUpload}
-                  disabled={!uploadForm.file || !uploadForm.document_type || !uploadForm.title}
+                  disabled={!uploadForm.file || !uploadForm.document_type || !uploadForm.title || !!titleError}
                   className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Upload
