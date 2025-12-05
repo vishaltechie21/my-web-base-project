@@ -4,7 +4,7 @@ const MAX_EMAIL_LENGTH = 50
 const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 16
 const MAX_PHONE_LENGTH = 10
-const MAX_COMPANY_LENGTH = 100
+const MAX_COMPANY_LENGTH = 50
 const MAX_ADDRESS_LENGTH = 200
 const MAX_GENERAL_TEXT_LENGTH = 200
 const MAX_TITLE_LENGTH = 30
@@ -46,17 +46,37 @@ export const sanitizeTitleInput = (value: string): string => {
   return sanitized.slice(0, MAX_TITLE_LENGTH)
 }
 
-export const validateTitleInput = (value: string, originalValue?: string): string | null => {
+export const validateTitleInput = (value: string, originalValue?: string, maxLength: number = MAX_TITLE_LENGTH): string | null => {
   const sanitized = sanitizeTitleInput(value)
   const original = originalValue ?? value
-  if (sanitized.length >= MAX_TITLE_LENGTH) {
-    return `You have reached the maximum character limit for the title (${MAX_TITLE_LENGTH} characters)`
+  if (sanitized.length >= maxLength) {
+    return `You have reached the maximum character limit for the title (${maxLength} characters)`
   }
   if (original !== sanitized && original.length > 0) {
     return 'Title should only contain letters, spaces, and limited symbols'
   }
   if (sanitized.length > 0 && !/[A-Za-z]/.test(sanitized)) {
     return 'Title must contain at least one letter'
+  }
+  return null
+}
+
+export const sanitizeCompanyInput = (value: string): string => {
+  const sanitized = value.replace(/[^A-Za-z0-9\s\-_,.&()']/g, '')
+  return sanitized.slice(0, MAX_COMPANY_LENGTH)
+}
+
+export const validateCompanyInput = (value: string, originalValue?: string, maxLength: number = MAX_COMPANY_LENGTH): string | null => {
+  const sanitized = sanitizeCompanyInput(value)
+  const original = originalValue ?? value
+  if (sanitized.length >= maxLength) {
+    return `You have reached the maximum character limit for the company name (${maxLength} characters)`
+  }
+  if (original !== sanitized && original.length > 0) {
+    return 'Company name can use letters, numbers, spaces, and basic symbols'
+  }
+  if (sanitized.length > 0 && !/[A-Za-z0-9]/.test(sanitized)) {
+    return 'Company name must contain at least one alphanumeric character'
   }
   return null
 }
