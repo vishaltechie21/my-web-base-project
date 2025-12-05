@@ -12,7 +12,7 @@ import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, sanitizeEmailInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
 
 type Lead = Database['public']['Tables']['leads']['Row']
@@ -2023,6 +2023,10 @@ function AddAgentModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setAgentEmailError(error)
+    }
   }
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2479,6 +2483,10 @@ function AddManagerModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setManagerEmailError(error)
+    }
   }
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2576,7 +2584,7 @@ function AddManagerModal({
               <input
                 type="email"
                 value={formData.email}
-                onChange={(e) => handleInputChange('email', e.target.value)}
+                onChange={(e) => handleInputChange('email', sanitizeEmailInput(e.target.value))}
                 maxLength={MAX_EMAIL_LENGTH}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                   managerEmailError
@@ -2733,7 +2741,7 @@ function AddManagerModal({
                     <input
                       type="email"
                       value={agent.email}
-                      onChange={(event) => handleAgentChange(index, 'email', event.target.value)}
+                      onChange={(event) => handleAgentChange(index, 'email', sanitizeEmailInput(event.target.value))}
                       maxLength={MAX_EMAIL_LENGTH}
                       className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
                         agentEmailErrors[index]
