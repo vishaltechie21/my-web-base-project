@@ -27,17 +27,17 @@ export const sanitizeAlphabeticInput = (value: string): string => {
 export const validateNameInput = (value: string, originalValue?: string): string | null => {
   const sanitized = sanitizeAlphabeticInput(value)
   const original = originalValue ?? value
-  
+
   // Check if user has reached the character limit (show error when at max length)
   if (sanitized.length >= MAX_NAME_LENGTH) {
     return `You have reached the maximum character limit for the name (${MAX_NAME_LENGTH} characters)`
   }
-  
+
   // Check if value contains invalid characters (numbers or special chars)
   if (original !== sanitized && original.length > 0) {
     return 'Name should only contain letters and spaces'
   }
-  
+
   return null
 }
 
@@ -94,12 +94,12 @@ export const validateInputLength = (
   maxLength?: number
 ): string | null => {
   const length = maxLength ?? getMaxLengthForFieldType(fieldType)
-  
+
   if (value.length >= length) {
     const fieldLabel = getFieldLabel(fieldType)
     return `You have reached the maximum character limit for ${fieldLabel} (${length} characters)`
   }
-  
+
   return null
 }
 
@@ -120,6 +120,24 @@ export const validatePasswordLength = (value: string): string | null => {
 export const sanitizeEmailInput = (value: string): string => {
   const sanitized = value.replace(/[^A-Za-z0-9@._+-]/g, '')
   return sanitized.slice(0, MAX_EMAIL_LENGTH)
+}
+
+/**
+ * Validates email format and returns error message if invalid
+ * @param value - The email value to validate
+ * @returns Error message string or null if valid
+ */
+export const validateEmailFormat = (value: string): string | null => {
+  if (!value || !value.trim()) {
+    return null // Empty is handled by required attribute
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  if (!emailRegex.test(value.trim())) {
+    return 'Please enter a valid email address'
+  }
+
+  return null
 }
 
 /**
