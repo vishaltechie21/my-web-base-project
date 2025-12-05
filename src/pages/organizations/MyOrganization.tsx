@@ -1258,7 +1258,18 @@ export default function MyOrganization() {
 
                   {/* Stats */}
                   <div className="mb-4">
-                    <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                    <div
+                      className="text-center p-3 bg-neutral-100 rounded-lg cursor-pointer hover:bg-neutral-200 transition-colors"
+                      onClick={() => handleViewAgents(manager)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          handleViewAgents(manager)
+                        }
+                      }}
+                    >
                       <div className="text-lg font-bold text-neutral-800">
                         {allOrganizationAgents.filter(agent => agent.parent_id === manager.id).length}
                       </div>
