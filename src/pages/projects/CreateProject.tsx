@@ -99,6 +99,7 @@ export default function CreateProject() {
   const MAX_PROJECT_NAME_LENGTH = 50
   const MAX_DESCRIPTION_LENGTH = 100
   const MAX_BLOCK_NAME_LENGTH = 50
+  const MAX_ADDRESS_LENGTH = 200
 
   /**
    * Sanitize project name - must contain at least one alphabet, max 50 characters
@@ -117,11 +118,11 @@ export default function CreateProject() {
   }
 
   /**
-   * Sanitize project address - alphanumeric with address characters
+   * Sanitize project address - alphanumeric with address characters, max 200 chars
    */
   const sanitizeProjectAddress = (value: string): string => {
-    // Allow alphanumeric and common address characters
-    return value.replace(/[^A-Za-z0-9\s,./#-]/g, '')
+    // Allow alphanumeric and common address characters and enforce max length
+    return value.replace(/[^A-Za-z0-9\s,./#-]/g, '').slice(0, MAX_ADDRESS_LENGTH)
   }
 
   /**
@@ -699,6 +700,7 @@ export default function CreateProject() {
                         })
                       }
                     }}
+                    maxLength={MAX_ADDRESS_LENGTH}
                     placeholder="e.g., 123 Main Street, City, State, ZIP"
                     rows={3}
                     className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.address ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
@@ -711,7 +713,10 @@ export default function CreateProject() {
                       {errors.address}
                     </p>
                   )}
-                  {!errors.address && (
+                  {!errors.address && formData.address.length >= MAX_ADDRESS_LENGTH && (
+                    <p className="text-xs text-error mt-1">max limit of char in address field is 200</p>
+                  )}
+                  {!errors.address && formData.address.length < MAX_ADDRESS_LENGTH && (
                     <p className="text-xs text-neutral-500 mt-1">
                       Enter a proper address with street name, city, state, and ZIP code
                     </p>
