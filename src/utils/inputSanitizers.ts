@@ -97,6 +97,11 @@ export const validatePasswordLength = (value: string): string | null => {
   return null
 }
 
+export const sanitizeEmailInput = (value: string): string => {
+  const sanitized = value.replace(/[^A-Za-z0-9@._+-]/g, '')
+  return sanitized.slice(0, MAX_EMAIL_LENGTH)
+}
+
 /**
  * Gets the maximum length for a field type
  */
