@@ -14,7 +14,7 @@ import { formatDate } from '../../utils/dateFormat'
 import LeadUnitHoldCard from './LeadUnitHoldCard'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 
-import { sanitizeAlphabeticInput, validateNameInput, MAX_NAME_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
 
 /**
@@ -406,6 +406,7 @@ export default function LeadProfileOverview({
                                     onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
                                     placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
+                                    maxLength={MAX_GENERAL_TEXT_LENGTH}
                                 />
                                 <div className="mt-2 flex items-center justify-between text-sm">
                                     <span className="text-neutral-500">
@@ -413,9 +414,16 @@ export default function LeadProfileOverview({
                                             {countCharacters(formData.description ?? lead.description ?? '')}
                                         </span>
                                     </span>
-                                    {countCharacters(formData.description ?? lead.description ?? '') < 20 && countCharacters(formData.description ?? lead.description ?? '') > 0 && (
-                                        <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
-                                    )}
+                                    <span className="flex items-center gap-2">
+                                        {countCharacters(formData.description ?? lead.description ?? '') < 20 && countCharacters(formData.description ?? lead.description ?? '') > 0 && (
+                                            <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
+                                        )}
+                                        {validateInputLength(formData.description ?? lead.description ?? '', 'text') && (
+                                            <span className="text-error text-xs font-medium">
+                                                {validateInputLength(formData.description ?? lead.description ?? '', 'text')}
+                                            </span>
+                                        )}
+                                    </span>
                                 </div>
                             </div>
                         ) : (
@@ -427,6 +435,7 @@ export default function LeadProfileOverview({
                                             onChange={(e) => handleFieldValueChange('description', e.target.value)}
                                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
                                             placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
+                                            maxLength={MAX_GENERAL_TEXT_LENGTH}
                                             autoFocus
                                         />
                                         <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls="description">
@@ -454,9 +463,16 @@ export default function LeadProfileOverview({
                                                     {countCharacters(individualFieldValues.description ?? lead.description ?? '')}
                                                 </span>
                                             </span>
-                                            {countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20 && countCharacters(individualFieldValues.description ?? lead.description ?? '') > 0 && (
-                                                <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
-                                            )}
+                                            <span className="flex items-center gap-2">
+                                                {countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20 && countCharacters(individualFieldValues.description ?? lead.description ?? '') > 0 && (
+                                                    <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
+                                                )}
+                                                {validateInputLength(individualFieldValues.description ?? lead.description ?? '', 'text') && (
+                                                    <span className="text-error text-xs font-medium">
+                                                        {validateInputLength(individualFieldValues.description ?? lead.description ?? '', 'text')}
+                                                    </span>
+                                                )}
+                                            </span>
                                         </div>
                                     </div>
                                 ) : (
