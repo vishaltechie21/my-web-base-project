@@ -4,6 +4,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import { timelineService } from '../services/timelineService'
+import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { QuotationExpiryService } from '../services/quotationExpiryService.ts'
 import { UnitSelectionList } from './UnitSelectionList'
 import type { Project, ProjectWithPlots } from '../types/project'
@@ -40,6 +41,27 @@ const getOrganizationId = (profile: CrmUserProfile | null): string | null => {
   return profile.organization_id
 }
 
+/**
+ * Normalizes lead plot IDs from various fields (plot_ids, primary_plot_id, plot_id)
+ * Ensures consistent access across all storage patterns
+ */
+const normalizeLeadPlotIds = (lead?: {
+  plot_ids?: string[] | null
+  primary_plot_id?: string | null
+  plot_id?: string | null
+}): string[] => {
+  if (lead?.plot_ids && lead.plot_ids.length > 0) {
+    return lead.plot_ids.filter(Boolean) as string[]
+  }
+  if (lead?.primary_plot_id) {
+    return [lead.primary_plot_id]
+  }
+  if (lead?.plot_id) {
+    return [lead.plot_id]
+  }
+  return []
+}
+
 export default function DealNegotiationPlotModal({
   isOpen,
   onClose,
@@ -57,10 +79,11 @@ export default function DealNegotiationPlotModal({
   const [selectedUnitIds, setSelectedUnitIds] = useState<Set<string>>(new Set())
   const [searchTerm, setSearchTerm] = useState('')
   const [holdStatus, setHoldStatus] = useState<HoldStatus>('hold')
-  const [holdByName, setHoldByName] = useState(assignedUserName || '')
+  const [holdByName, setHoldByName] = useState(profile?.name || '')
   const [loadingProjects, setLoadingProjects] = useState(false)
   const [loadingUnits, setLoadingUnits] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [currentLeadPlotIds, setCurrentLeadPlotIds] = useState<Set<string>>(new Set())
 
   // Reset modal state when closed
   useEffect(() => {
@@ -71,12 +94,38 @@ export default function DealNegotiationPlotModal({
       setSelectedUnitIds(new Set())
       setSearchTerm('')
       setHoldStatus('hold')
-      setHoldByName(assignedUserName || '')
+      setHoldByName(profile?.name || '')
       setLoadingProjects(false)
       setLoadingUnits(false)
       setSaving(false)
+      setCurrentLeadPlotIds(new Set())
     }
-  }, [isOpen, assignedUserName])
+  }, [isOpen, profile?.name])
+
+  // Load current lead data when modal opens to track associated units
+  useEffect(() => {
+    const loadCurrentLead = async () => {
+      if (!isOpen || !leadId) return
+
+      try {
+        const { data: currentLead } = await supabase
+          .from('leads')
+          .select('plot_id, primary_plot_id, plot_ids')
+          .eq('id', leadId)
+          .single()
+
+        if (currentLead) {
+          const normalizedIds = normalizeLeadPlotIds(currentLead)
+          setCurrentLeadPlotIds(new Set(normalizedIds))
+        }
+      } catch (error) {
+        console.error('Error loading current lead:', error)
+        // Don't block modal if this fails
+      }
+    }
+
+    void loadCurrentLead()
+  }, [isOpen, leadId])
 
   // Load projects and check for quotation units when modal opens
   useEffect(() => {
@@ -156,6 +205,13 @@ export default function DealNegotiationPlotModal({
     void loadProjects()
   }, [isOpen, profile, leadId])
 
+  // Update holdByName when profile changes to always use logged-in user's name
+  useEffect(() => {
+    if (profile?.name) {
+      setHoldByName(profile.name)
+    }
+  }, [profile?.name])
+
   // Load project details when a project is selected
   useEffect(() => {
     const loadProjectDetails = async () => {
@@ -177,53 +233,63 @@ export default function DealNegotiationPlotModal({
           setSelectedSectionId('')
         }
 
-        // Pre-populate with unit from Quotation modal if available
-        let unitToSelect = currentPlotId
+        // Pre-select ALL units from quotation, not just primary
+        const unitsToPreSelect = new Set<string>()
 
-        // Check for units from Quotation timeline event
-        if (!unitToSelect) {
-          try {
-            const events = await timelineService.getLeadTimelineEvents(leadId)
-            const quotationEvent = events.find(
-              (event) =>
-                event.title === 'Deal Stage Changed to Quotation' &&
-                event.metadata &&
-                typeof event.metadata === 'object' &&
-                'primary_unit_id' in event.metadata
-            )
-
-            if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
-              const metadata = quotationEvent.metadata as Record<string, unknown>
-              const primaryUnitId = metadata.primary_unit_id as string | undefined
-              if (primaryUnitId) {
-                unitToSelect = primaryUnitId
-              }
-            }
-          } catch (timelineError) {
-            console.error('Error loading quotation units:', timelineError)
-          }
+        // First check currentPlotId if provided
+        if (currentPlotId && details.plots.some(plot => plot.id === currentPlotId)) {
+          unitsToPreSelect.add(currentPlotId)
         }
 
-        if (unitToSelect) {
-          const existingUnit = details.plots.find(plot => plot.id === unitToSelect)
-          if (existingUnit) {
-            setSelectedUnitIds(new Set([existingUnit.id]))
-            if (existingUnit.block_id) {
-              setSelectedSectionId(existingUnit.block_id)
-            }
-            if (existingUnit.status === 'strong_hold') {
-              setHoldStatus('strong_hold')
-            }
-            if (existingUnit.hold_by) {
-              setHoldByName(existingUnit.hold_by)
-            } else if (assignedUserName) {
-              // Use assigned user name if unit doesn't have hold_by yet
-              setHoldByName(assignedUserName)
+        // Then check for units from Quotation timeline event
+        try {
+          const events = await timelineService.getLeadTimelineEvents(leadId)
+          const quotationEvent = events.find(
+            (event) =>
+              event.title === 'Deal Stage Changed to Quotation' &&
+              event.metadata &&
+              typeof event.metadata === 'object' &&
+              'selected_unit_ids' in event.metadata
+          )
+
+          if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+            const metadata = quotationEvent.metadata as Record<string, unknown>
+            const selectedUnitIdsFromQuotation = metadata.selected_unit_ids as string[] | undefined
+            const primaryUnitId = metadata.primary_unit_id as string | undefined
+
+            // Pre-select ALL units from quotation that exist in current project
+            if (selectedUnitIdsFromQuotation && selectedUnitIdsFromQuotation.length > 0) {
+              selectedUnitIdsFromQuotation.forEach(unitId => {
+                if (details.plots.some(plot => plot.id === unitId)) {
+                  unitsToPreSelect.add(unitId)
+                }
+              })
+            } else if (primaryUnitId && details.plots.some(plot => plot.id === primaryUnitId)) {
+              // Fallback to primary if selected_unit_ids not available
+              unitsToPreSelect.add(primaryUnitId)
             }
           }
-        } else if (assignedUserName) {
-          // Set hold_by to assigned user if no unit is pre-selected
-          setHoldByName(assignedUserName)
+        } catch (timelineError) {
+          console.error('Error loading quotation units:', timelineError)
+        }
+
+        // Set all pre-selected units
+        if (unitsToPreSelect.size > 0) {
+          setSelectedUnitIds(unitsToPreSelect)
+
+          // Set section and hold status from first unit
+          const firstUnitId = Array.from(unitsToPreSelect)[0]
+          const firstUnit = details.plots.find(plot => plot.id === firstUnitId)
+          if (firstUnit) {
+            if (firstUnit.block_id) {
+              setSelectedSectionId(firstUnit.block_id)
+            }
+            if (firstUnit.status === 'strong_hold') {
+              setHoldStatus('strong_hold')
+            }
+            // Don't change holdByName - always use logged-in user's name
+            // holdByName is already set to profile.name via useEffect
+          }
         }
       } catch (error) {
         console.error('Error loading project details:', error)
@@ -238,7 +304,7 @@ export default function DealNegotiationPlotModal({
     }
 
     void loadProjectDetails()
-  }, [selectedProjectId, profile, currentPlotId])
+  }, [selectedProjectId, profile, currentPlotId, leadId])
 
   const sectionOptions = useMemo(() => {
     if (!projectDetails?.blocks?.length) {
@@ -313,6 +379,21 @@ export default function DealNegotiationPlotModal({
     setSaving(true)
     try {
       const selectedUnitIdsArray = Array.from(selectedUnitIds)
+
+      // Fetch current lead data BEFORE validation (fixes race condition)
+      const { data: currentLead, error: leadFetchError } = await supabase
+        .from('leads')
+        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
+        .eq('id', leadId)
+        .single()
+
+      if (leadFetchError) {
+        throw leadFetchError
+      }
+
+      const currentLeadUnitIds = normalizeLeadPlotIds(currentLead || undefined)
+      const currentLeadUnitIdsSet = new Set(currentLeadUnitIds)
+
       const { data: unitsData, error: unitsFetchError } = await supabase
         .from('plots')
         .select('id, status, hold_by, plot_number, project_id, block_id')
@@ -329,6 +410,7 @@ export default function DealNegotiationPlotModal({
       const soldUnits: string[] = []
       const heldByOthers: string[] = []
 
+      // Allow reselection if unit belongs to current lead or same holder
       for (const unit of unitsData) {
         if (unit.status === 'sold') {
           soldUnits.push(unit.plot_number)
@@ -337,7 +419,14 @@ export default function DealNegotiationPlotModal({
           unit.hold_by &&
           unit.hold_by.trim() !== holdByName.trim()
         ) {
-          heldByOthers.push(`${unit.plot_number} (held by ${unit.hold_by})`)
+          // Check if unit belongs to current lead - allow reselection
+          const belongsToCurrentLead = currentLeadUnitIdsSet.has(unit.id)
+
+          if (!belongsToCurrentLead) {
+            // Unit is held by someone else and not part of this deal
+            heldByOthers.push(`${unit.plot_number} (held by ${unit.hold_by})`)
+          }
+          // If belongsToCurrentLead is true, allow it (no error)
         }
       }
 
@@ -359,7 +448,21 @@ export default function DealNegotiationPlotModal({
         return
       }
 
-      const nowIso = new Date().toISOString()
+      // Check for pending release requests
+      const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(selectedUnitIdsArray)
+      if (pendingRequests.size > 0) {
+        const affectedUnits = Array.from(pendingRequests.values())
+          .map(req => `${req.plot_number} (${req.reason})`)
+          .join('<br>')
+        await Swal.fire({
+          title: 'Cannot Change Status',
+          html: `The following units have pending release requests and cannot be updated:<br>${affectedUnits}<br><br>Please wait for the release request to be processed.`,
+          icon: 'warning'
+        })
+        setSaving(false)
+        return
+      }
+
       const holdBy = holdByName.trim()
 
       // Update units using ProjectService to ensure timeline events are created
@@ -382,17 +485,6 @@ export default function DealNegotiationPlotModal({
           )
         )
       )
-
-      // Fetch current lead data
-      const { data: currentLead, error: leadFetchError } = await supabase
-        .from('leads')
-        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
-        .eq('id', leadId)
-        .single()
-
-      if (leadFetchError) {
-        throw leadFetchError
-      }
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
 
@@ -717,6 +809,8 @@ export default function DealNegotiationPlotModal({
                     selectionMode="multiple"
                     onSelect={handleUnitSelection}
                     className="max-h-[360px] overflow-y-auto pr-1"
+                    allowedUnitIds={currentLeadPlotIds}
+                    currentHoldByName={holdByName}
                   />
                 )}
               </div>
@@ -751,12 +845,12 @@ export default function DealNegotiationPlotModal({
                   <input
                     type="text"
                     value={holdByName}
-                    onChange={(event) => setHoldByName(event.target.value)}
-                    placeholder="Agent or team member name"
-                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                    readOnly
+                    disabled
+                    className="w-full px-4 py-2 border-2 border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
                   />
                   <p className="text-xs text-neutral-500 mt-2">
-                    Default is the assigned agent. Update if another team member is managing this deal.
+                    This field is automatically set to the logged-in user's name.
                   </p>
                 </div>
               </div>

@@ -172,6 +172,41 @@ class UnitReleaseRequestService {
     )
   }
 
+  /**
+   * Check if any of the given units have pending release requests
+   * Returns a map of unit IDs to their pending request details
+   */
+  async checkPendingReleaseRequests(plotIds: string[]): Promise<Map<string, { plot_number: string; reason: string }>> {
+    if (plotIds.length === 0) {
+      return new Map()
+    }
+
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select('plot_id, plot:plots(plot_number), reason')
+      .in('plot_id', plotIds)
+      .eq('status', 'requested')
+
+    if (error) {
+      console.error('Error checking pending release requests:', error)
+      return new Map()
+    }
+
+    const pendingMap = new Map<string, { plot_number: string; reason: string }>()
+    if (data) {
+      for (const request of data) {
+        const plot = request.plot as { plot_number?: string } | null
+        const plotNumber = plot?.plot_number || request.plot_id
+        pendingMap.set(request.plot_id, {
+          plot_number: plotNumber,
+          reason: request.reason || 'No reason provided'
+        })
+      }
+    }
+
+    return pendingMap
+  }
+
   private isRequestFromManagersAgent(
     request: Partial<UnitReleaseRequestWithRelations>,
     managerId: string
@@ -332,7 +367,7 @@ class UnitReleaseRequestService {
 
     const { data, error } = await supabase
       .from('leads')
-      .select('plot_id, primary_plot_id, plot_ids')
+      .select('plot_id, primary_plot_id, plot_ids, deal_stage, full_name')
       .eq('id', leadId)
       .single()
 
@@ -355,8 +390,64 @@ class UnitReleaseRequestService {
       updatePayload.primary_plot_id = nextIds[0] ?? null
     }
 
+    // Check if all units are released and deal is in Negotiation stage
+    // All units are released if:
+    // 1. plot_ids array will be empty after update (nextIds.length === 0)
+    // 2. plot_id will be null (either it was the released unit, or it's already null)
+    // 3. primary_plot_id will be null (either it was the released unit, or it's already null)
+    // Note: We need to check all three fields because they might not always be in sync
+    const finalPlotId = data.plot_id === plotId ? (nextIds[0] ?? null) : data.plot_id
+    const finalPrimaryPlotId = data.primary_plot_id === plotId ? (nextIds[0] ?? null) : data.primary_plot_id
+    
+    // All units are released if plot_ids array is empty AND both plot_id and primary_plot_id are null
+    const allUnitsReleased = 
+      nextIds.length === 0 && 
+      !finalPlotId && 
+      !finalPrimaryPlotId
+    
+    const isNegotiationStage = data.deal_stage === 'Negotiation'
+
+    // Auto-revert to Quotation if all units are released from Negotiation
+    if (allUnitsReleased && isNegotiationStage) {
+      updatePayload.deal_stage = 'Quotation'
+    }
+
     if (Object.keys(updatePayload).length > 0) {
       await supabase.from('leads').update(updatePayload).eq('id', leadId)
+
+      // Create timeline event for automatic stage reversion
+      if (allUnitsReleased && isNegotiationStage) {
+        const unitName = (await supabase
+          .from('plots')
+          .select('plot_number')
+          .eq('id', plotId)
+          .single()).data?.plot_number || plotId
+
+        const eventId = await timelineService.createTimelineEvent({
+          lead_id: leadId,
+          event_type: 'status_change',
+          event_subtype: 'status_updated',
+          title: 'Deal Stage Changed to Quotation',
+          description: `Deal automatically reverted from "Negotiation" to "Quotation" because all units were released. Last unit released: ${unitName}.`,
+          metadata: {
+            old_stage: 'Negotiation',
+            new_stage: 'Quotation',
+            field: 'deal_stage',
+            changed_by: profile.name,
+            reason: 'All units released via unit release request',
+            auto_reverted: true,
+            last_released_unit: unitName,
+            last_released_unit_id: plotId
+          },
+          priority: 'normal',
+          is_private: false
+        })
+
+        // Dispatch custom event to notify timeline components to refresh
+        window.dispatchEvent(new CustomEvent('timelineEventCreated', {
+          detail: { leadId, eventId }
+        }))
+      }
     }
   }
 

@@ -8,6 +8,49 @@ const MAX_COMPANY_LENGTH = 50
 const MAX_ADDRESS_LENGTH = 200
 const MAX_GENERAL_TEXT_LENGTH = 200
 const MAX_TITLE_LENGTH = 30
+const MAX_UNIT_NUMBER_LENGTH = 10
+const MAX_UNIT_LOCATION_LENGTH = 100
+const MAX_PRICE_LENGTH = 10
+
+/**
+ * Validates unit number
+ */
+export const validateUnitNumber = (value: string): string | null => {
+  if (!value) return 'Unit number is required'
+  const trimmed = value.trim()
+  if (trimmed.length > MAX_UNIT_NUMBER_LENGTH) {
+    return `Unit number cannot exceed ${MAX_UNIT_NUMBER_LENGTH} characters`
+  }
+  if (!/[A-Za-z0-9]/.test(trimmed)) {
+    return 'Unit number must contain at least one alphanumeric character'
+  }
+  return null
+}
+
+/**
+ * Validates unit location
+ */
+export const validateUnitLocation = (value: string): string | null => {
+  if (!value) return 'Unit location is required'
+  const trimmed = value.trim()
+  if (trimmed.length > MAX_UNIT_LOCATION_LENGTH) {
+    return `Unit location cannot exceed ${MAX_UNIT_LOCATION_LENGTH} characters`
+  }
+  if (!/[A-Za-z]/.test(trimmed)) {
+    return 'Unit location must include at least one alphabet'
+  }
+  return null
+}
+
+/**
+ * Validates price
+ */
+export const validatePrice = (value: string): string | null => {
+  if (value && value.length > MAX_PRICE_LENGTH) {
+    return `Price cannot exceed ${MAX_PRICE_LENGTH} digits`
+  }
+  return null
+}
 
 /**
  * Sanitizes alphabetic input by removing numbers and special characters
@@ -90,7 +133,7 @@ export const validateCompanyInput = (value: string, originalValue?: string, maxL
  */
 export const validateInputLength = (
   value: string,
-  fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text' | 'title',
+  fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text' | 'title' | 'unit_number' | 'unit_location' | 'price',
   maxLength?: number
 ): string | null => {
   const length = maxLength ?? getMaxLengthForFieldType(fieldType)
@@ -143,7 +186,7 @@ export const validateEmailFormat = (value: string): string | null => {
 /**
  * Gets the maximum length for a field type
  */
-const getMaxLengthForFieldType = (fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'): number => {
+const getMaxLengthForFieldType = (fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text' | 'title' | 'unit_number' | 'unit_location' | 'price'): number => {
   switch (fieldType) {
     case 'password':
       return MAX_PASSWORD_LENGTH
@@ -159,6 +202,12 @@ const getMaxLengthForFieldType = (fieldType: 'password' | 'email' | 'phone' | 'c
       return MAX_GENERAL_TEXT_LENGTH
     case 'title':
       return MAX_TITLE_LENGTH
+    case 'unit_number':
+      return MAX_UNIT_NUMBER_LENGTH
+    case 'unit_location':
+      return MAX_UNIT_LOCATION_LENGTH
+    case 'price':
+      return MAX_PRICE_LENGTH
     default:
       return MAX_GENERAL_TEXT_LENGTH
   }
@@ -167,7 +216,7 @@ const getMaxLengthForFieldType = (fieldType: 'password' | 'email' | 'phone' | 'c
 /**
  * Gets a user-friendly label for a field type
  */
-const getFieldLabel = (fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'): string => {
+const getFieldLabel = (fieldType: 'password' | 'email' | 'phone' | 'company' | 'address' | 'text' | 'title' | 'unit_number' | 'unit_location' | 'price'): string => {
   switch (fieldType) {
     case 'password':
       return 'the password'
@@ -183,6 +232,14 @@ const getFieldLabel = (fieldType: 'password' | 'email' | 'phone' | 'company' | '
       return 'this field'
     case 'title':
       return 'the title'
+    case 'title':
+      return 'the title'
+    case 'unit_number':
+      return 'the unit number'
+    case 'unit_location':
+      return 'the unit location'
+    case 'price':
+      return 'the price'
     default:
       return 'this field'
   }
@@ -197,5 +254,8 @@ export {
   MAX_COMPANY_LENGTH,
   MAX_ADDRESS_LENGTH,
   MAX_GENERAL_TEXT_LENGTH,
-  MAX_TITLE_LENGTH
+  MAX_TITLE_LENGTH,
+  MAX_UNIT_NUMBER_LENGTH,
+  MAX_UNIT_LOCATION_LENGTH,
+  MAX_PRICE_LENGTH
 }

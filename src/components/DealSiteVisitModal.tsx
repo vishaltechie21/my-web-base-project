@@ -5,6 +5,7 @@ import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
 import { useProfile } from '../hooks/useProfile'
 import { useFeatures } from './layout/FeatureProvider'
+import { formatDate } from '../utils/dateFormat'
 import type { Project } from '../types/project'
 
 const bringSwalToFront = () => {
@@ -358,12 +359,28 @@ export default function DealSiteVisitModal({
 
       // Create timeline event for site visit using timelineService directly to get eventId
       try {
+        // Format date to DD/MM/YYYY for description
+        const formatDateForDescription = (dateStr: string): string => {
+          if (!dateStr) return dateStr
+          // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
+          if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
+            const [year, month, day] = dateStr.split('-')
+            return `${day}/${month}/${year}`
+          }
+          // Otherwise, try to format using formatDate utility
+          try {
+            return formatDate(new Date(dateStr))
+          } catch {
+            return dateStr
+          }
+        }
+
         const eventId = await timelineService.createTimelineEvent({
           lead_id: leadId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Stage Changed to Site Visit',
-          description: `Deal stage changed from "${oldStage}" to "Site Visit" by ${userName}. Site visit scheduled for ${formattedDate} at ${preferredTime} at ${siteVisitProjectName}.`,
+          description: `Deal stage changed from "${oldStage}" to "Site Visit" by ${userName}. Site visit scheduled for ${formatDateForDescription(formattedDate)} at ${preferredTime} at ${siteVisitProjectName}.`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Site Visit',
@@ -390,8 +407,24 @@ export default function DealSiteVisitModal({
         // Add note with site visit details
         if (eventId) {
           try {
+            // Format date to DD/MM/YYYY for note content
+            const formatDateForNote = (dateStr: string): string => {
+              if (!dateStr) return dateStr
+              // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
+              if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
+                const [year, month, day] = dateStr.split('-')
+                return `${day}/${month}/${year}`
+              }
+              // Otherwise, try to format using formatDate utility
+              try {
+                return formatDate(new Date(dateStr))
+              } catch {
+                return dateStr
+              }
+            }
+
             let noteContent = `Site visit scheduled:\n`
-            noteContent += `• Date: ${formattedDate}\n`
+            noteContent += `• Date: ${formatDateForNote(formattedDate)}\n`
             noteContent += `• Time: ${preferredTime}\n`
             noteContent += `• Project: ${siteVisitProjectName}\n`
             if (numberOfVisitors && numberOfVisitors !== '1') {

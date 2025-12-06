@@ -14,6 +14,7 @@ import type {
   UpdateBlockData
 } from '../types/project'
 import { unitTimelineService } from './unitTimelineService'
+import { unitReleaseRequestService } from './unitReleaseRequestService'
 
 type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'other'
 type TimelineChangeData = Record<string, Json | undefined>
@@ -945,6 +946,17 @@ export class ProjectService {
 
         if (existingPlotNumber) {
           throw new Error(`Plot number "${data.plot_number}" already exists in this project`)
+        }
+      }
+
+      // Check for pending release requests if status is being changed
+      if (data.status && data.status !== previousStatus) {
+        const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests([plotId])
+        if (pendingRequests.has(plotId)) {
+          const request = pendingRequests.get(plotId)!
+          throw new Error(
+            `Cannot change status: Unit ${request.plot_number} has a pending release request. Reason: ${request.reason}`
+          )
         }
       }
 

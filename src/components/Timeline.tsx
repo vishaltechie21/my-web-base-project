@@ -13,6 +13,19 @@ export function Timeline({ leadId }: TimelineProps) {
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [newEvent, setNewEvent] = useState<Partial<CreateTimelineEventData>>({});
 
+  // Format dates in note content from YYYY-MM-DD to DD/MM/YYYY
+  const formatDatesInNoteContent = (content: string): string => {
+    if (!content) return content
+    
+    // Match YYYY-MM-DD format (standalone or followed by space, newline, colon, end of string, or T for datetime)
+    const datePattern = /(\d{4})-(\d{2})-(\d{2})(?=\s|$|\n|:|T|\.)/g
+    
+    return content.replace(datePattern, (match) => {
+      const [year, month, day] = match.split('-')
+      return `${day}/${month}/${year}`
+    })
+  }
+
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEvent.title || !newEvent.event_type || !newEvent.event_subtype) return;
@@ -183,7 +196,7 @@ export function Timeline({ leadId }: TimelineProps) {
               </div>
 
               {event.description && (
-                <p className="text-gray-700 mb-3">{event.description}</p>
+                <p className="text-gray-700 mb-3">{formatDatesInNoteContent(event.description)}</p>
               )}
 
               {event.outcome && (
@@ -206,9 +219,9 @@ export function Timeline({ leadId }: TimelineProps) {
                   <div className="space-y-2">
                     {event.notes.map((note) => (
                       <div key={note.id} className="bg-gray-50 p-3 rounded">
-                        <p className="text-sm text-gray-700">{note.content}</p>
+                        <p className="text-sm text-gray-700">{formatDatesInNoteContent(note.content)}</p>
                         <div className="text-xs text-gray-500 mt-1">
-                          {note.author.name} • {note.created_at ? new Date(note.created_at).toLocaleString() : 'No date'}
+                          {note.author.name} • {note.created_at ? formatDate(note.created_at) : 'No date'}
                         </div>
                       </div>
                     ))}

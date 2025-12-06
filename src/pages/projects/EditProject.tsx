@@ -63,6 +63,7 @@ export default function EditProject() {
   const MAX_PROJECT_NAME_LENGTH = 50
   const MAX_DESCRIPTION_LENGTH = 100
   const MAX_BLOCK_NAME_LENGTH = 50
+  const MAX_ADDRESS_LENGTH = 200
 
   /**
    * Sanitize project name - must contain at least one alphabet, max 50 characters
@@ -212,26 +213,61 @@ export default function EditProject() {
 
   const updateField = (field: keyof UpdateProjectData, value: string | number) => {
     let sanitizedValue: string | number = value
-    
+
     // Apply sanitization based on field type
     if (typeof value === 'string') {
       if (field === 'name') {
         sanitizedValue = sanitizeProjectName(value)
+
+        // Immediate validation for max length
+        if (sanitizedValue.length >= MAX_PROJECT_NAME_LENGTH) {
+          setErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the project name (${MAX_PROJECT_NAME_LENGTH} characters)` }))
+        } else if (errors.name) {
+          setErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors.name
+            return newErrors
+          })
+        }
       } else if (field === 'description') {
         sanitizedValue = sanitizeDescription(value)
+
+        // Immediate validation for max length
+        if (sanitizedValue.length >= MAX_DESCRIPTION_LENGTH) {
+          setErrors(prev => ({ ...prev, description: `You have reached the maximum character limit for the description (${MAX_DESCRIPTION_LENGTH} characters)` }))
+        } else if (errors.description) {
+          setErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors.description
+            return newErrors
+          })
+        }
       } else if (field === 'address') {
         sanitizedValue = sanitizeProjectAddress(value)
+
+        // Immediate validation for max length
+        if (sanitizedValue.length >= MAX_ADDRESS_LENGTH) {
+          setErrors(prev => ({ ...prev, address: `You have reached the maximum character limit for the address (${MAX_ADDRESS_LENGTH} characters)` }))
+        } else if (errors.address) {
+          setErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors.address
+            return newErrors
+          })
+        }
       }
     }
-    
+
     setFormData(prev => ({ ...prev, [field]: sanitizedValue }))
     if (!hasFormChanges) {
       setHasFormChanges(true)
     }
-    // Clear error when user starts typing
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: undefined }))
-    }
+
+    // Note: We handled explicit limit errors above. 
+    // For other fields or safety, we can keep the generic clearing if not handled, 
+    // but we must not clear the limit error we just set.
+    // Since we handled name, description, address above, only number_of_plots falls through implicitly if passed as string/number here but usually handled via NumberInput.
+
     // Reset formSubmitted flag when user makes changes
     if (formSubmitted) {
       setFormSubmitted(false)
@@ -450,47 +486,66 @@ export default function EditProject() {
     if (!hasFormChanges) {
       setHasFormChanges(true)
     }
-    // Clear block errors when user starts typing
-    const errorKeyMap: Record<string, string> = {
-      name: 'name',
-      number_of_plots: 'plots',
-      grid_rows: 'grid_rows',
-      grid_cols: 'grid_cols'
-    }
-    const errorKey = `${block.id}_${errorKeyMap[field]}`
-    if (blockErrors[errorKey]) {
-      setBlockErrors(prev => {
-        const newErrors = { ...prev }
-        delete newErrors[errorKey]
-        return newErrors
-      })
+
+    let nextValue = value
+
+    // Apply sanitization
+    if (field === 'name' && typeof value === 'string') {
+      nextValue = sanitizeBlockName(value)
+    } else if (field !== 'name' && typeof value === 'string') {
+      const parsed = parseInt(value, 10)
+      nextValue = Number.isNaN(parsed) ? 0 : parsed
     }
 
-    if (field === 'number_of_plots') {
-      const rowsKey = `${block.id}_grid_rows`
-      const colsKey = `${block.id}_grid_cols`
-      if (blockErrors[rowsKey] || blockErrors[colsKey]) {
+    // Validation
+    if (field === 'name' && typeof nextValue === 'string') {
+      const nameErrorKey = `${block.id}_name`
+      if (nextValue.length >= MAX_BLOCK_NAME_LENGTH) {
+        setBlockErrors(prev => ({
+          ...prev,
+          [nameErrorKey]: `You have reached the maximum character limit for the section name (${MAX_BLOCK_NAME_LENGTH} characters)`
+        }))
+      } else if (blockErrors[nameErrorKey]) {
         setBlockErrors(prev => {
           const newErrors = { ...prev }
-          delete newErrors[rowsKey]
-          delete newErrors[colsKey]
+          delete newErrors[nameErrorKey]
           return newErrors
         })
       }
+    } else {
+      const errorKeyMap: Record<string, string> = {
+        name: 'name',
+        number_of_plots: 'plots',
+        grid_rows: 'grid_rows',
+        grid_cols: 'grid_cols'
+      }
+      const errorKey = `${block.id}_${errorKeyMap[field]}`
+
+      if (blockErrors[errorKey]) {
+        setBlockErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors[errorKey]
+          return newErrors
+        })
+      }
+
+      if (field === 'number_of_plots') {
+        const rowsKey = `${block.id}_grid_rows`
+        const colsKey = `${block.id}_grid_cols`
+        if (blockErrors[rowsKey] || blockErrors[colsKey]) {
+          setBlockErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors[rowsKey]
+            delete newErrors[colsKey]
+            return newErrors
+          })
+        }
+      }
     }
 
-    // Clear block section error
+    // Update State
     setBlockEdits(prev => {
       const prevEdits = prev[block.id] ?? {}
-      let nextValue = value
-      
-      // Apply sanitization for block name
-      if (field === 'name' && typeof value === 'string') {
-        nextValue = sanitizeBlockName(value)
-      } else if (field !== 'name' && typeof value === 'string') {
-        const parsed = parseInt(value, 10)
-        nextValue = Number.isNaN(parsed) ? 0 : parsed
-      }
 
       let updatedEdits = {
         ...prevEdits,
@@ -534,7 +589,6 @@ export default function EditProject() {
       setBlockSectionError(null)
     }
 
-    // Reset formSubmitted flag when user makes changes
     if (formSubmitted) {
       setFormSubmitted(false)
     }
@@ -546,16 +600,16 @@ export default function EditProject() {
 
     // Check project fields
     const projectChanged = formData.name?.trim() !== project.name.trim() ||
-           formData.description?.trim() !== (project.description || '').trim() ||
-           formData.address?.trim() !== project.address.trim() ||
-           formData.number_of_plots !== project.number_of_plots
+      formData.description?.trim() !== (project.description || '').trim() ||
+      formData.address?.trim() !== project.address.trim() ||
+      formData.number_of_plots !== project.number_of_plots
 
     // Check block edits
     const hasBlockChanges = Object.keys(blockEdits).length > 0 && blocks.some(block => {
       const edits = blockEdits[block.id]
       if (!edits) return false
       return (edits.name !== undefined && edits.name.trim() !== block.name.trim()) ||
-             (edits.number_of_plots !== undefined && edits.number_of_plots !== block.number_of_plots)
+        (edits.number_of_plots !== undefined && edits.number_of_plots !== block.number_of_plots)
     })
 
     return projectChanged || hasBlockChanges
@@ -794,6 +848,7 @@ export default function EditProject() {
                     aria-invalid={!!errors.address}
                     aria-describedby={errors.address ? 'address-error' : undefined}
                     required
+                    maxLength={MAX_ADDRESS_LENGTH}
                   />
                   {errors.address && (
                     <p id="address-error" className="text-xs text-error mt-1" role="alert">
@@ -821,6 +876,11 @@ export default function EditProject() {
                     }}
                     onChange={(e) => {
                       const inputValue = e.target.value
+                      // Strict limit check: max 4 digits
+                      if (inputValue.length > 4) {
+                        return
+                      }
+
                       // Allow empty string, 0, or valid positive numbers
                       if (inputValue === '') {
                         updateField('number_of_plots', 0)
@@ -843,6 +903,9 @@ export default function EditProject() {
                     <p id="number_of_plots-error" className="text-xs text-error mt-1" role="alert">
                       {errors.number_of_plots}
                     </p>
+                  )}
+                  {!errors.number_of_plots && formData.number_of_plots !== undefined && formData.number_of_plots.toString().length >= 4 && (
+                    <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
                   )}
                   {formData.number_of_plots && formData.number_of_plots > 0 && !hasBlocks && (() => {
                     const gridDims = calculateGridDimensions(formData.number_of_plots)
@@ -910,9 +973,8 @@ export default function EditProject() {
                                   }
                                 }}
                                 maxLength={MAX_BLOCK_NAME_LENGTH}
-                                className={`w-full px-3 py-2 rounded-lg border bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
-                                  blockErrors[`${block.id}_name`] ? 'border-error focus:ring-error/20' : 'border-neutral-300'
-                                }`}
+                                className={`w-full px-3 py-2 rounded-lg border bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_name`] ? 'border-error focus:ring-error/20' : 'border-neutral-300'
+                                  }`}
                                 placeholder="e.g., Tower A"
                                 aria-invalid={!!blockErrors[`${block.id}_name`]}
                                 aria-describedby={blockErrors[`${block.id}_name`] ? `${block.id}_name-error` : undefined}
@@ -937,19 +999,25 @@ export default function EditProject() {
                               <NumberInput
                                 value={blockPlots}
                                 onChange={(e) => {
+                                  // Strict limit check: max 4 digits
+                                  if (e.target.value.length > 4) {
+                                    return
+                                  }
                                   const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
                                   if (!isNaN(value) && value >= 0) {
                                     updateBlockField(block, 'number_of_plots', value)
                                   }
                                 }}
                                 min={1}
-                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
-                                  blockErrors[`${block.id}_plots`] ? 'border-error focus:ring-error/20' : ''
-                                }`}
+                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_plots`] ? 'border-error focus:ring-error/20' : ''
+                                  }`}
                                 placeholder="e.g., 8"
                               />
                               {blockErrors[`${block.id}_plots`] && (
                                 <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_plots`]}</p>
+                              )}
+                              {!blockErrors[`${block.id}_plots`] && blockPlots !== undefined && blockPlots.toString().length >= 4 && (
+                                <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
                               )}
                             </div>
 
@@ -961,19 +1029,25 @@ export default function EditProject() {
                               <NumberInput
                                 value={blockRows}
                                 onChange={(e) => {
+                                  // Strict limit check: max 4 digits
+                                  if (e.target.value.length > 4) {
+                                    return
+                                  }
                                   const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
                                   if (!isNaN(value) && value >= 0) {
                                     updateBlockField(block, 'grid_rows', value)
                                   }
                                 }}
                                 min={1}
-                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
-                                  blockErrors[`${block.id}_grid_rows`] ? 'border-error focus:ring-error/20' : ''
-                                }`}
+                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_grid_rows`] ? 'border-error focus:ring-error/20' : ''
+                                  }`}
                                 placeholder="e.g., 4"
                               />
                               {blockErrors[`${block.id}_grid_rows`] && (
                                 <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_rows`]}</p>
+                              )}
+                              {!blockErrors[`${block.id}_grid_rows`] && blockRows !== undefined && blockRows.toString().length >= 4 && (
+                                <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
                               )}
                             </div>
 
@@ -985,19 +1059,25 @@ export default function EditProject() {
                               <NumberInput
                                 value={blockCols}
                                 onChange={(e) => {
+                                  // Strict limit check: max 4 digits
+                                  if (e.target.value.length > 4) {
+                                    return
+                                  }
                                   const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
                                   if (!isNaN(value) && value >= 0) {
                                     updateBlockField(block, 'grid_cols', value)
                                   }
                                 }}
                                 min={1}
-                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${
-                                  blockErrors[`${block.id}_grid_cols`] ? 'border-error focus:ring-error/20' : ''
-                                }`}
+                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_grid_cols`] ? 'border-error focus:ring-error/20' : ''
+                                  }`}
                                 placeholder="e.g., 3"
                               />
                               {blockErrors[`${block.id}_grid_cols`] && (
                                 <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_cols`]}</p>
+                              )}
+                              {!blockErrors[`${block.id}_grid_cols`] && blockCols !== undefined && blockCols.toString().length >= 4 && (
+                                <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
                               )}
                             </div>
 
@@ -1041,28 +1121,26 @@ export default function EditProject() {
                         const remainingPlots = projectTotalPlots - totalBlockPlots
 
                         return (
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-neutral-700">Total Units Summary</p>
-                          <p className="text-xs text-neutral-600 mt-1">
-                            Project Total: {projectTotalPlots} units
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className={`text-sm font-semibold ${
-                            totalBlockPlots === projectTotalPlots ? 'text-success' : 'text-error'
-                          }`}>
-                            Sections Total: {totalBlockPlots} units
-                          </p>
-                          {remainingPlots !== 0 && (
-                            <p className={`text-xs mt-1 ${
-                              remainingPlots > 0 ? 'text-warning' : 'text-error'
-                            }`}>
-                              {remainingPlots > 0 ? `+${remainingPlots} units remaining` : `${Math.abs(remainingPlots)} units over`}
-                            </p>
-                          )}
-                        </div>
-                      </div>
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="text-sm font-medium text-neutral-700">Total Units Summary</p>
+                              <p className="text-xs text-neutral-600 mt-1">
+                                Project Total: {projectTotalPlots} units
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className={`text-sm font-semibold ${totalBlockPlots === projectTotalPlots ? 'text-success' : 'text-error'
+                                }`}>
+                                Sections Total: {totalBlockPlots} units
+                              </p>
+                              {remainingPlots !== 0 && (
+                                <p className={`text-xs mt-1 ${remainingPlots > 0 ? 'text-warning' : 'text-error'
+                                  }`}>
+                                  {remainingPlots > 0 ? `+${remainingPlots} units remaining` : `${Math.abs(remainingPlots)} units over`}
+                                </p>
+                              )}
+                            </div>
+                          </div>
                         )
                       })()}
                     </div>
