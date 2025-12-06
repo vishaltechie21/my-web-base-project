@@ -1353,7 +1353,7 @@ const InventoryListView = memo(function InventoryListView({
                 {section.blockName}
               </span>
               <span className="text-xs text-neutral-500">
-                {section.columns} cols • {section.rows} rows • {section.totalSlots} slots • {section.actualUnits} units
+                {section.rows} rows × {section.columns} cols • {section.totalSlots} slots • {section.actualUnits} units
               </span>
             </div>
             <div

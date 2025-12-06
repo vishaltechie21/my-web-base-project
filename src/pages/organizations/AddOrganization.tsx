@@ -10,7 +10,7 @@ import { OrganizationLeadStatusService } from '../../services/organizationLeadSt
 import { NumberInput } from '../../components/NumberInput'
 import { FaUserShield } from 'react-icons/fa'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useProfile } from '../../hooks/useProfile'
 
@@ -266,12 +266,23 @@ export default function AddOrganization() {
     if (!managerPhone) {
       return 'Mobile number is required.'
     }
-    const managerPhoneDigits = managerPhone.replace(/\D/g, '')
-    if (managerPhone.startsWith('+91')) {
-      if (managerPhoneDigits.length !== 12) {
+    const digitsOnly = managerPhone.replace(/\D/g, '')
+
+    if (managerPhone.startsWith('+91') && digitsOnly.startsWith('91')) {
+      const afterPrefix = digitsOnly.slice(2)
+      if (afterPrefix.length > MAX_PHONE_LENGTH) {
+        return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+      }
+      if (afterPrefix.length !== MAX_PHONE_LENGTH) {
         return 'Enter a valid mobile number (10 digits after +91).'
       }
-    } else if (managerPhoneDigits.length !== 10) {
+      return null
+    }
+
+    if (digitsOnly.length > MAX_PHONE_LENGTH) {
+      return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+    }
+    if (digitsOnly.length !== MAX_PHONE_LENGTH) {
       return 'Enter a valid 10-digit mobile number.'
     }
     return null
@@ -1184,15 +1195,36 @@ export default function AddOrganization() {
                       <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
                       <input
                         type="tel"
+                        inputMode="numeric"
                         placeholder="Enter manager mobile number"
                         value={s.phone}
                         onChange={(e) => {
-                          const value = e.target.value
-                          updateManager(s.id, { phone: value })
-                          const error = validateManagerPhoneInput(value)
+                          const raw = e.target.value
+                          const trimmed = raw.trim()
+                          const hasCountryPrefix = trimmed.startsWith('+91')
+                          const digitsOnly = raw.replace(/\D/g, '')
+
+                          let limited = ''
+                          let exceeded = false
+
+                          if (hasCountryPrefix && digitsOnly.startsWith('91')) {
+                            const after = digitsOnly.slice(2)
+                            exceeded = after.length > MAX_PHONE_LENGTH
+                            limited = '+91' + after.slice(0, MAX_PHONE_LENGTH)
+                          } else {
+                            exceeded = digitsOnly.length > MAX_PHONE_LENGTH
+                            limited = digitsOnly.slice(0, MAX_PHONE_LENGTH)
+                          }
+
+                          updateManager(s.id, { phone: limited })
+
+                          const error = exceeded
+                            ? `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+                            : validateManagerPhoneInput(limited)
                           setManagerPhoneErrors(prev => ({ ...prev, [s.id]: error }))
                         }}
                         autoComplete="tel"
+                        aria-invalid={Boolean(managerPhoneErrors[s.id])}
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerPhoneErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'

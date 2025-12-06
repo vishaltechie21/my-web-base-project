@@ -26,7 +26,7 @@ import { formatDate } from '../../utils/dateFormat'
 import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
-import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
+import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_PHONE_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -1964,7 +1964,7 @@ export default function LeadProfile() {
         const FIELD_MAX_LENGTH: Partial<Record<keyof LeadRow, number>> = {
             first_name: MAX_NAME_LENGTH,
             last_name: MAX_NAME_LENGTH,
-            title: MAX_GENERAL_TEXT_LENGTH,
+            title: MAX_TITLE_LENGTH,
             company: MAX_COMPANY_LENGTH,
             email: MAX_EMAIL_LENGTH,
             secondary_email: MAX_EMAIL_LENGTH,
@@ -1990,6 +1990,9 @@ export default function LeadProfile() {
             }
             if (isFaxField) {
                 return sanitizeFaxInput(inputValue)
+            }
+            if (fieldName === 'title') {
+                return sanitizeTitleInput(inputValue)
             }
             return inputValue
         }
@@ -2155,8 +2158,8 @@ export default function LeadProfile() {
                             const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
                             val = val.slice(0, max)
                             setFormData(prev => ({ ...prev, [fieldName]: val }))
-                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text'>> = {
-                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'text', website: 'text', web_page: 'text', twitter: 'text'
+                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
+                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
                             }
                             const typeKey = fieldTypeMap[fieldName] || 'text'
                             const limitMsg = validateInputLength(val, typeKey)
@@ -2264,8 +2267,8 @@ export default function LeadProfile() {
                             const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
                             val = val.slice(0, max)
                             setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
-                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text'>> = {
-                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'text', website: 'text', web_page: 'text', twitter: 'text'
+                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
+                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
                             }
                             const typeKey = fieldTypeMap[fieldName] || 'text'
                             const limitMsg = validateInputLength(val, typeKey)
