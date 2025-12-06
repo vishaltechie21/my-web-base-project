@@ -199,15 +199,14 @@ export default function DealQuotationModal({
 
     const currentProjectId = selectedProjectId
     const currentAmount = quotationAmount
-    const currentDate = quotationDate
     const currentExpiryDate = expiryDate
     const currentNotes = notes.trim()
     const currentUnitIds = selectedUnitIds
 
     // Compare all values
+    // Note: quotation date is always today (non-editable), so we don't compare it
     const projectChanged = currentProjectId !== initialValues.projectId
     const amountChanged = currentAmount !== initialValues.amount
-    const dateChanged = currentDate !== initialValues.date
     const expiryChanged = currentExpiryDate !== initialValues.expiryDate
     const notesChanged = currentNotes !== initialValues.notes
     
@@ -217,7 +216,7 @@ export default function DealQuotationModal({
       Array.from(currentUnitIds).some(id => !initialValues.unitIds.has(id)) ||
       Array.from(initialValues.unitIds).some(id => !currentUnitIds.has(id))
 
-    return projectChanged || amountChanged || dateChanged || expiryChanged || notesChanged || unitIdsChanged
+    return projectChanged || amountChanged || expiryChanged || notesChanged || unitIdsChanged
   }, [initialValues, selectedProjectId, quotationAmount, quotationDate, expiryDate, notes, selectedUnitIds])
 
   const handleUnitToggle = (unitId: string) => {
@@ -348,8 +347,9 @@ export default function DealQuotationModal({
         }
 
         // Get amount and dates
+        // Note: quotation date is always set to today (non-editable), so use today for comparison
         initialAmount = metadata.quotation_amount ? String(metadata.quotation_amount) : ''
-        initialDate = metadata.quotation_date ? String(metadata.quotation_date) : ''
+        initialDate = new Date().toISOString().split('T')[0] // Always use today for quotation date
         initialExpiryDate = metadata.expiry_date ? String(metadata.expiry_date) : ''
         initialNotes = metadata.notes ? String(metadata.notes) : ''
 
@@ -529,19 +529,11 @@ export default function DealQuotationModal({
       return
     }
 
+    // Quotation date is always set to today automatically, so no validation needed
+    // Ensure it's set if somehow it's not
     if (!quotationDate) {
-      await Swal.fire({
-        title: 'Quotation Date Required!',
-        text: 'Please select a quotation date.',
-        icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
-      })
-      return
+      const today = new Date().toISOString().split('T')[0]
+      setQuotationDate(today)
     }
 
     // Validate expiry date if provided
@@ -1381,11 +1373,11 @@ export default function DealQuotationModal({
               <input
                 type="date"
                 value={quotationDate}
-                onChange={(e) => setQuotationDate(e.target.value)}
-                max={today}
-                className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                readOnly
+                disabled
+                className="w-full px-4 py-2 border-2 border-primary rounded-lg bg-neutral-100 cursor-not-allowed opacity-75"
               />
-              <p className="mt-1 text-xs text-neutral-500">Date when quotation is created</p>
+              <p className="mt-1 text-xs text-neutral-500">Date when quotation is created (automatically set to today)</p>
             </div>
 
             {/* Expiry Date */}
