@@ -10,6 +10,8 @@ interface UnitSelectionListProps {
   onSelect: (unitId: string) => void
   className?: string
   holdFallbackDate?: string
+  allowedUnitIds?: Set<string> // Units that can be selected even if on hold (e.g., held by same person or linked to current deal)
+  currentHoldByName?: string // Current hold_by name to allow reselection of units held by same person
 }
 
 const STATUS_STYLES: Record<
@@ -56,7 +58,9 @@ export function UnitSelectionList({
   selectionMode = 'single',
   onSelect,
   className = '',
-  holdFallbackDate
+  holdFallbackDate,
+  allowedUnitIds,
+  currentHoldByName
 }: UnitSelectionListProps) {
   const isMultiple = selectionMode === 'multiple'
 
@@ -120,7 +124,19 @@ export function UnitSelectionList({
     const isSelected = isMultiple
       ? Boolean(selectedUnitIds?.has(unit.id))
       : unit.id === selectedUnitId
-    const isDisabled = unit.status !== 'available' && !(isMultiple && isSelected)
+    
+    // Allow selection if:
+    // 1. Unit is available, OR
+    // 2. Unit is already selected (for deselection), OR
+    // 3. Unit is in allowedUnitIds (linked to current deal), OR
+    // 4. Unit is held by the same person (currentHoldByName matches unit.hold_by)
+    const isAllowedToSelect =
+      unit.status === 'available' ||
+      (isMultiple && isSelected) ||
+      (allowedUnitIds && allowedUnitIds.has(unit.id)) ||
+      (currentHoldByName && unit.hold_by && unit.hold_by.trim() === currentHoldByName.trim())
+    
+    const isDisabled = unit.status === 'sold' || (!isAllowedToSelect && unit.status !== 'available')
     const tooltipLines = formatTooltipLines(unit)
 
     const handleClick = () => {
