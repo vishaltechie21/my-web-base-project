@@ -124,7 +124,7 @@ export default function CreateOffboarding() {
       formData.checklistTemplateId.trim().length > 0 ||
       formData.exitDate.trim().length > 0 ||
       formData.exitReason.trim().length > 0 ||
-      formData.assignedHrId.trim().length > 0
+      (formData.assignedHrId?.trim().length ?? 0) > 0
   }, [formData])
 
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the offboarding before navigating away.')

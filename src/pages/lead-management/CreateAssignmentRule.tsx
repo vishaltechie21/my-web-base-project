@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useParams, type NavigateOptions, type To } from 'react-router-dom';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { useProfile } from '../../hooks/useProfile';
@@ -6,6 +6,7 @@ import type { AssignmentRule, AssignmentMethod, Manager, Agent, AssignmentAlgori
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
+import { useFormContext } from '../../components/layout/FormContext';
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH, MAX_NAME_LENGTH, sanitizeAlphabeticInput, validateNameInput
  } from '../../utils/inputSanitizers';
 
@@ -27,9 +28,10 @@ export default function CreateAssignmentRule() {
   const [loading, setLoading] = useState(false);
   const [managersLoading, setManagersLoading] = useState(true);
   const [ruleLoading, setRuleLoading] = useState(false);
-  const [isBlockingActive, setIsBlockingActive] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
+  const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext();
   
   // State for tracking actual agent counts and selected agents list
   const [totalAgentCount, setTotalAgentCount] = useState(0);
@@ -40,21 +42,61 @@ export default function CreateAssignmentRule() {
 
   const navigateWithGuardRelease = useCallback(
     (target: To | number, options?: NavigateOptions) => {
-      setIsBlockingActive(false);
+      setIsFormActive(false);
+      setHasUserInteracted(false);
       if (typeof target === 'number') {
         navigate(target);
       } else {
         navigate(target, options);
       }
     },
-    [navigate]
+    [navigate, setIsFormActive, setHasUserInteracted]
   );
+
+  // Initialize form context for create form
+  useEffect(() => {
+    setFormType(ruleId ? 'edit' : 'create');
+    setIsFormActive(ruleId ? true : false); // Edit mode: active immediately, Create mode: inactive until user interacts
+    setHasUserInteracted(ruleId ? true : false);
+    
+    return () => {
+      setIsFormActive(false);
+      setFormType(null);
+      setHasUserInteracted(false);
+    };
+  }, [ruleId, setIsFormActive, setFormType, setHasUserInteracted]);
+
+  // Check if user has interacted with any input field (excluding default values)
+  const hasAnyInput = useMemo(() => {
+    // Default values that shouldn't trigger form active state
+    const defaultValues = {
+      assignment_method: 'round_robin'
+    };
+    
+    const hasFormData = formData.rule_name.trim().length > 0 ||
+      formData.description.trim().length > 0 ||
+      (formData.assignment_method !== defaultValues.assignment_method);
+    
+    const hasSelections = selectedManagers.length > 0 ||
+      selectedIndividualAgents.length > 0 ||
+      excludedAgents.length > 0;
+    
+    return hasFormData || hasSelections;
+  }, [formData, selectedManagers, selectedIndividualAgents, excludedAgents]);
+
+  // Update form active state based on user interaction
+  useEffect(() => {
+    if (hasAnyInput) {
+      setHasUserInteracted(true);
+      setIsFormActive(true);
+    }
+  }, [hasAnyInput, setHasUserInteracted, setIsFormActive]);
 
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the assignment rule before navigating away.');
 
   useUnsavedChangesPrompt({
-    active: isBlockingActive,
-    message: 'Please save or cancel the assignment rule before navigating away.',
+    active: hasAnyInput && !submitting,
+    message: 'You have unsaved changes. What would you like to do?',
     confirmText: 'Save Rule',
     denyText: 'Discard Changes',
     cancelText: 'Cancel',
@@ -68,31 +110,22 @@ export default function CreateAssignmentRule() {
       return false;
     },
     onDeny: async (to, options) => {
+      // Reset form and navigate
+      setFormData({
+        rule_name: '',
+        description: '',
+        assignment_method: 'round_robin'
+      });
+      setSelectedManagers([]);
+      setSelectedIndividualAgents([]);
+      setExcludedAgents([]);
+      setRuleErrors({});
       pendingNavigationRef.current = null;
       navigateWithGuardRelease(to, options);
       return false;
-    }
-  });
-
-  useEffect(() => {
-    const detail = isBlockingActive
-      ? { disabled: true, message: 'Please save or cancel the assignment rule before navigating away.' }
-      : { disabled: false }
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    )
-
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      )
-    }
-  }, [isBlockingActive])
+    },
+    beforeUnload: true
+  })
 
   const loadRuleData = useCallback(async () => {
     if (!ruleId || !profile?.organization_id) return;
@@ -250,7 +283,6 @@ export default function CreateAssignmentRule() {
         return next;
       });
       setFormData(prev => ({ ...prev, rule_name: limited }));
-      setIsBlockingActive(true);
       return;
     }
     if (field === 'description') {
@@ -262,11 +294,9 @@ export default function CreateAssignmentRule() {
         return next;
       });
       setFormData(prev => ({ ...prev, description: val }));
-      setIsBlockingActive(true);
       return;
     }
     setFormData(prev => ({ ...prev, [field]: value }));
-    setIsBlockingActive(true);
   };
 
   const handleManagerToggle = async (managerId: string) => {
@@ -278,7 +308,6 @@ export default function CreateAssignmentRule() {
         : [...prev, managerId];
       return newSelection;
     });
-    setIsBlockingActive(true);
 
     // If deselecting a manager, clean up excluded agents that belong to that manager
     if (isDeselecting && profile?.organization_id) {
@@ -295,7 +324,6 @@ export default function CreateAssignmentRule() {
         : [...prev, agentId];
       return newSelection;
     });
-    setIsBlockingActive(true);
   };
 
   // Handle agent toggle from preview section
@@ -314,7 +342,6 @@ export default function CreateAssignmentRule() {
         handleIndividualAgentToggle(agentId);
       }
     }
-    setIsBlockingActive(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -349,6 +376,7 @@ export default function CreateAssignmentRule() {
       return;
     }
 
+    setSubmitting(true);
     setLoading(true);
 
     try {
@@ -412,6 +440,10 @@ export default function CreateAssignmentRule() {
         });
       }
 
+      // Reset form state
+      setIsFormActive(false);
+      setHasUserInteracted(false);
+      
       const pendingNavigation = pendingNavigationRef.current;
       if (pendingNavigation) {
         pendingNavigationRef.current = null;
@@ -427,6 +459,7 @@ export default function CreateAssignmentRule() {
         confirmButtonText: 'OK'
       });
     } finally {
+      setSubmitting(false);
       setLoading(false);
     }
   };
